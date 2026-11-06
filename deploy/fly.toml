@@ -10,8 +10,15 @@
 #   fly secrets set ADMINIUM_SECRET=$(openssl rand -hex 32)
 #   fly deploy
 #
-# DRAFT: authored against the published image; not yet validated by a live Fly
-# deploy (workplan / owner step).
+# No database for your own data comes with this file: connect the one you have
+# in the first-run wizard. (Fly's managed Postgres is a separate paid product.)
+#
+# Fly gives the volume to the image's own user (uid 1000, `node`), so unlike
+# Railway nothing has to run as root. The live test checks it.
+#
+# DRAFT: authored against the published image and Fly's configuration reference
+# of November 2026; not yet validated by a live Fly deploy. The owner's test is
+# in deploy/README.md, "Live-account checklist".
 app = "adminium"
 primary_region = "iad"
 
@@ -76,7 +83,9 @@ primary_region = "iad"
 [http_service]
   internal_port = 4600
   force_https = true
-  auto_stop_machines = false
+  # 'off', not false: the string is what Fly documents now (the boolean is
+  # still accepted). One machine always running: the volume is attached to it.
+  auto_stop_machines = 'off'
   min_machines_running = 1
 
 [[http_service.checks]]
