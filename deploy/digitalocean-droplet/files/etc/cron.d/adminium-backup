@@ -1,0 +1,6 @@
+# A nightly copy of Adminium's meta store, your data and the data folder, kept
+# for 7 nights in /var/backups/adminium. It is on the same disk: also turn on
+# Droplet backups, or copy the folder off the Droplet.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 3 * * * root /usr/local/bin/adminium-droplet backup >>/var/log/adminium-backup.log 2>&1

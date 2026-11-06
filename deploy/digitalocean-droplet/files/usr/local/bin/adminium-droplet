@@ -1,0 +1,173 @@
+#!/bin/bash
+# adminium-droplet — look after Adminium on this 1-Click Droplet.
+#
+#   adminium-droplet status            what runs, which version, which address
+#   adminium-droplet domain <name>     serve on <name> with HTTPS (DNS first)
+#   adminium-droplet ip                go back to serving on the IP
+#   adminium-droplet update <version>  back up, then move to an exact version
+#   adminium-droplet backup            back up now (also runs every night)
+#   adminium-droplet logs              follow Adminium's log
+#
+# Everything lives in /opt/adminium. The secrets are in /opt/adminium/.env
+# and a copy is in /root/.digitalocean_passwords.
+set -euo pipefail
+
+DIR=/opt/adminium
+ENV_FILE="$DIR/.env"
+CADDYFILE="$DIR/caddy/Caddyfile"
+DATA_DIR=/var/lib/adminium
+BACKUP_ROOT=/var/backups/adminium
+KEEP_BACKUPS=7
+
+die() { echo "adminium-droplet: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "run this as root"; }
+compose() { docker compose --project-directory "$DIR" -f "$DIR/docker-compose.yml" --env-file "$ENV_FILE" "$@"; }
+env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
+set_env_value() {
+  local key=$1 value=$2
+  if grep -q "^$key=" "$ENV_FILE"; then
+    sed -i "s|^$key=.*|$key=$value|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+  fi
+}
+public_ip() {
+  curl -fsS --max-time 3 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null ||
+    hostname -I | awk '{print $1}'
+}
+reload_caddy() { compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; }
+
+# The IP site: plain HTTP, behind the setup password from the first boot, so
+# nobody who finds the address first can claim the first-run wizard. The
+# password is in /root/.digitalocean_passwords.
+write_ip_caddyfile() {
+  local hash
+  hash=$(cat "$DIR/setup-password.hash" 2>/dev/null || true)
+  [ -n "$hash" ] || die "no setup password hash in $DIR/setup-password.hash"
+  cat >"$CADDYFILE.new" <<EOF
+# Serving on the Droplet's IP, over plain HTTP, behind the setup password.
+# Set a domain with: adminium-droplet domain admin.example.com
+:80 {
+	basic_auth {
+		setup $hash
+	}
+	reverse_proxy adminium:4600
+}
+EOF
+  mv "$CADDYFILE.new" "$CADDYFILE"
+}
+
+write_domain_caddyfile() {
+  local domain=$1
+  cat >"$CADDYFILE.new" <<EOF
+# Serving on $domain. Caddy gets and renews the certificate by itself.
+# Go back to the IP with: adminium-droplet ip
+$domain {
+	reverse_proxy adminium:4600
+}
+EOF
+  mv "$CADDYFILE.new" "$CADDYFILE"
+}
+
+cmd_status() {
+  echo "Version:  $(env_value ADMINIUM_VERSION)"
+  local domain
+  domain=$(env_value ADMINIUM_DOMAIN)
+  if [ -n "$domain" ]; then
+    echo "Address:  https://$domain"
+  else
+    echo "Address:  http://$(public_ip)  (user: setup, password in /root/.digitalocean_passwords)"
+  fi
+  echo "Ready:    $(compose exec -T adminium node -e "fetch('http://127.0.0.1:4600/api/v1/readyz').then(r=>{console.log(r.status===200?'yes':'no ('+r.status+')')}).catch(()=>console.log('no'))" 2>/dev/null || echo no)"
+  echo
+  compose ps
+}
+
+cmd_domain() {
+  need_root
+  local domain=${1:-}
+  [ -n "$domain" ] || die "usage: adminium-droplet domain admin.example.com"
+  [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] && [[ "$domain" == *.* ]] ||
+    die "'$domain' is not a host name (no https://, no path)"
+  local ip resolved
+  ip=$(public_ip)
+  resolved=$(getent ahostsv4 "$domain" | awk 'NR==1{print $1}' || true)
+  if [ "$resolved" != "$ip" ]; then
+    echo "$domain points at '${resolved:-nothing}', and this Droplet is $ip."
+    echo "Add an A record for $domain with the value $ip at your DNS provider,"
+    echo "wait until it shows up, and run this again. Caddy cannot get a"
+    echo "certificate for a name that does not point here."
+    exit 1
+  fi
+  write_domain_caddyfile "$domain"
+  set_env_value ADMINIUM_DOMAIN "$domain"
+  reload_caddy
+  echo "Done. Open https://$domain (the certificate can take a minute)."
+  echo "The setup password no longer applies: the domain is served without it."
+  echo "Set Studio -> Settings -> Email -> 'Address in email links' to https://$domain"
+  echo "if it still shows the IP."
+}
+
+cmd_ip() {
+  need_root
+  write_ip_caddyfile
+  set_env_value ADMINIUM_DOMAIN ""
+  reload_caddy
+  echo "Serving on http://$(public_ip) again, behind the setup password."
+}
+
+cmd_backup() {
+  need_root
+  local stamp dest
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  dest="$BACKUP_ROOT/$stamp"
+  mkdir -p "$dest"
+  chmod 700 "$BACKUP_ROOT"
+  # The meta store. `.backup`, not cp: SQLite in WAL mode is not one file.
+  if [ -f "$DATA_DIR/meta.db" ]; then
+    sqlite3 "$DATA_DIR/meta.db" ".backup '$dest/meta.db'"
+  fi
+  # Your data.
+  compose exec -T data-db pg_dump -U app -d app --format=custom >"$dest/app.dump"
+  # Files, installed apps and add-ons (everything in the data folder except
+  # the live database files and Adminium's own pre-upgrade snapshots).
+  tar -C "$DATA_DIR" --exclude='./meta.db*' --exclude='./backups' -czf "$dest/data.tar.gz" .
+  # The secret: without it the meta store is unreadable.
+  cp "$ENV_FILE" "$dest/env"
+  chmod -R go-rwx "$dest"
+  # Keep the newest $KEEP_BACKUPS.
+  find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -"$KEEP_BACKUPS" | xargs -r rm -rf
+  echo "Backed up to $dest"
+  echo "This copy is on the same disk. Turn on Droplet backups, or copy it off the Droplet."
+}
+
+cmd_update() {
+  need_root
+  local version=${1:-}
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] ||
+    die "usage: adminium-droplet update 0.3.49 (an exact version, never latest)"
+  local current
+  current=$(env_value ADMINIUM_VERSION)
+  [ "$version" != "$current" ] || die "already on $version"
+  docker pull "ghcr.io/mosofi/adminium:$version" >/dev/null || die "no image for $version"
+  echo "Backing up before the upgrade (migrations only go forward)..."
+  cmd_backup
+  set_env_value ADMINIUM_VERSION "$version"
+  compose up -d
+  echo "Moved from $current to $version. Watch it start with: adminium-droplet logs"
+  echo "To go back, restore the backup above; an older version refuses a newer meta store."
+}
+
+cmd_logs() { compose logs -f --tail=100 adminium; }
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  domain) shift; cmd_domain "$@" ;;
+  ip) cmd_ip ;;
+  update) shift; cmd_update "$@" ;;
+  backup) cmd_backup ;;
+  logs) cmd_logs ;;
+  write-ip-caddyfile) need_root; write_ip_caddyfile ;; # used by the first boot
+  -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try: adminium-droplet help)" ;;
+esac

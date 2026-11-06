@@ -1,0 +1,79 @@
+# Adminium on a DigitalOcean 1-Click Droplet.
+#
+# Three containers on one Docker network:
+#   adminium  the published image, pinned to one exact version (.env)
+#   data-db   PostgreSQL for YOUR data: the database the back office runs on,
+#             empty at first, so the first-run wizard can create tables in it
+#   caddy     HTTPS in front: on the Droplet's IP (plain HTTP, behind a setup
+#             password) until a domain is set with `adminium-droplet domain`
+#
+# Only Caddy publishes ports. Adminium's 4600 and Postgres's 5432 are reachable
+# on the Docker network only, which is what makes ADMINIUM_TRUST_PROXY=on safe.
+#
+# The values come from /opt/adminium/.env, which the first boot writes
+# (/var/lib/cloud/scripts/per-instance/001_onboot). Never edit ADMINIUM_SECRET:
+# it derives the key every stored secret is encrypted with.
+name: adminium
+
+services:
+  adminium:
+    image: ghcr.io/mosofi/adminium:${ADMINIUM_VERSION:?set ADMINIUM_VERSION in /opt/adminium/.env}
+    restart: unless-stopped
+    environment:
+      ADMINIUM_SECRET: '${ADMINIUM_SECRET:?set by the first boot}'
+      ADMINIUM_DATA_DIR: /data
+      # Caddy terminates TLS and connects from this Docker network
+      # (172.16.0.0/12), which the default ADMINIUM_TRUSTED_PROXIES covers.
+      ADMINIUM_TRUST_PROXY: 'on'
+      # The local database for your own data. It is seeded once, on the first
+      # boot; the meta store (Adminium's own state) stays in SQLite under /data.
+      # The host is the service name, not localhost, so production's loopback
+      # guard does not refuse it.
+      ADMINIUM_SOURCE_URL: 'postgres://app:${DATA_DB_PASSWORD:?set by the first boot}@data-db:5432/app'
+    volumes:
+      # A host folder, not a named volume, so `adminium-droplet backup` and
+      # DigitalOcean's Droplet backups can read it directly. Owned by uid 1000,
+      # the image's `node` user.
+      - /var/lib/adminium:/data
+    depends_on:
+      data-db:
+        condition: service_healthy
+    expose:
+      - '4600'
+
+  data-db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: '${DATA_DB_PASSWORD:?set by the first boot}'
+      POSTGRES_DB: app
+    volumes:
+      - /var/lib/adminium-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d app']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    expose:
+      - '5432'
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      # The folder, not the file: `adminium-droplet` replaces the Caddyfile,
+      # and a single-file mount would keep showing Caddy the old one.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - adminium
+
+volumes:
+  caddy-data:
+  caddy-config:
