@@ -324,6 +324,16 @@ export default defineConfig({
             { label: 'Overview & requirements', link: '/self-hosting/' },
             { label: 'Docker Compose', link: '/self-hosting/docker-compose/' },
             { label: 'A VPS without Docker', link: '/self-hosting/vps/' },
+            {
+              label: 'After you deploy',
+              items: [
+                { label: 'Overview', link: '/self-hosting/after-deploy/' },
+                { label: 'Railway', link: '/self-hosting/after-deploy/railway/' },
+                { label: 'Render', link: '/self-hosting/after-deploy/render/' },
+                { label: 'Fly.io', link: '/self-hosting/after-deploy/fly/' },
+                { label: 'DigitalOcean Droplet', link: '/self-hosting/after-deploy/digitalocean-droplet/' },
+              ],
+            },
             { label: 'Environment variables', link: '/self-hosting/env-vars/' },
             { label: 'Where to put the meta store', link: '/self-hosting/meta-store/' },
             { label: 'Behind a reverse proxy', link: '/self-hosting/reverse-proxy/' },

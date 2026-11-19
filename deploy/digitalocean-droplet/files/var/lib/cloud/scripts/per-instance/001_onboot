@@ -1,0 +1,65 @@
+#!/bin/bash
+# First boot of a Droplet made from the Adminium 1-Click image. cloud-init runs
+# this once per new Droplet. It makes this Droplet's own secrets (none are in
+# the image), starts Adminium, and then lets root log in.
+set -euo pipefail
+exec > >(tee -a /var/log/adminium-setup.log) 2>&1
+echo "Adminium first boot: $(date -u)"
+
+DIR=/opt/adminium
+ENV_FILE="$DIR/.env"
+umask 077
+
+# 1. Secrets, once. The image carries only ADMINIUM_VERSION in .env.
+if ! grep -q '^ADMINIUM_SECRET=' "$ENV_FILE"; then
+  secret=$(openssl rand -hex 32)
+  db_password=$(openssl rand -hex 24)
+  setup_password=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-20)
+  setup_hash=$(docker run --rm caddy:2 caddy hash-password --plaintext "$setup_password")
+  {
+    echo "ADMINIUM_SECRET=$secret"
+    echo "DATA_DB_PASSWORD=$db_password"
+    echo "ADMINIUM_DOMAIN="
+  } >>"$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  # Not in .env: a bcrypt hash is full of `$`, which Compose would expand there.
+  printf '%s\n' "$setup_hash" >"$DIR/setup-password.hash"
+  chmod 600 "$DIR/setup-password.hash"
+  cat >/root/.digitalocean_passwords <<PASSWORDS
+# Adminium on this Droplet. Keep a copy of this file somewhere safe.
+
+# Setup password: the browser asks for it on http://<this Droplet's IP>
+# until you set a domain (adminium-droplet domain admin.example.com).
+# User name: setup
+SETUP_PASSWORD=$setup_password
+
+# ADMINIUM_SECRET encrypts every password and key Adminium stores. Never change
+# it; without it a backup cannot be read.
+ADMINIUM_SECRET=$secret
+
+# The local PostgreSQL that holds your data (database "app", user "app"),
+# reachable only inside this Droplet's Docker network as data-db:5432.
+DATA_DB_PASSWORD=$db_password
+PASSWORDS
+  chmod 600 /root/.digitalocean_passwords
+fi
+
+# 2. Swap. A Droplet has none, and Adminium, PostgreSQL, Caddy and Docker share
+# its memory; 1 GB of swap keeps a short peak from killing a process.
+if ! swapon --show | grep -q /swapfile; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
+# 3. Serve on the IP, behind the setup password, and start everything.
+/usr/local/bin/adminium-droplet write-ip-caddyfile
+docker compose --project-directory "$DIR" -f "$DIR/docker-compose.yml" --env-file "$ENV_FILE" up -d
+
+# 4. Let root in (03-force-ssh-logout.sh kept it out while this ran).
+sed -e '/Match User root/d' -e '/.*ForceCommand.*droplet.*/d' -i /etc/ssh/sshd_config
+systemctl restart ssh
+
+echo "Adminium first boot done: $(date -u)"

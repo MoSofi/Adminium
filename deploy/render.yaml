@@ -10,8 +10,19 @@
 # add-ons are stored on it too, and without it every deploy loses them
 # (deploy/README.md, "Apps and add-ons on a host with no disk").
 #
-# DRAFT: authored against the published image; not yet validated by a live
-# Render deploy (workplan / owner step).
+# The `databases:` block at the end adds a Render Postgres for the user's OWN
+# data (the database the back office runs on), wired in as ADMINIUM_SOURCE_URL.
+# Adminium's own state stays in SQLite on the disk. Remove both the block and
+# the variable to connect a database you already have in the wizard instead.
+#
+# THE DEPLOY BUTTON reads `render.yaml` at the ROOT of the repository it points
+# at; it takes no path. This file has to be copied there (or into a repo of its
+# own) before a button can use it. A Blueprint made by hand in the dashboard
+# can name this path instead.
+#
+# DRAFT: authored against the published image and Render's Blueprint spec of
+# November 2026; not yet validated by a live Render deploy. The owner's test is
+# in deploy/README.md, "Live-account checklist".
 services:
   - type: web
     name: adminium
@@ -48,6 +59,13 @@ services:
       # router connects from; setting that list while this is off stops the boot.
       - key: ADMINIUM_TRUST_PROXY
         value: 'on'
+      # The user's data: the internal connection string of the
+      # database below, on Render's private network. Read once, on the first
+      # boot; the wizard then skips its database step.
+      - key: ADMINIUM_SOURCE_URL
+        fromDatabase:
+          name: adminium-postgres
+          property: connectionString
     # The disk is also where files land: uploads, record attachments, export
     # artifacts, the branding logo and imported schema files are written under
     # /data/files, with nothing to configure. 1 GB is a starting size, not a
@@ -60,3 +78,15 @@ services:
       name: adminium-data
       mountPath: /data
       sizeGB: 1
+
+databases:
+  # basic-256mb (Render's newer id: 0.1c-256mb), $6 a month: the smallest plan
+  # that does not expire. The free plan is deleted after 30 days, with your
+  # data, so it is never used here.
+  - name: adminium-postgres
+    plan: basic-256mb
+    databaseName: app
+    user: app
+    postgresMajorVersion: '16'
+    # Reachable only from services in this Render workspace's private network.
+    ipAllowList: []

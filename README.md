@@ -84,17 +84,23 @@ run beside it, and **1 GB** on a managed host that runs the container for you �
 disk also works, as long as the meta store is a managed Postgres or MySQL
 database and files go to a storage bucket.
 
-| Platform | How it runs | Meta store | Files | Setup |
-|----------|-------------|------------|-------|-------|
-| Any VPS or server, e.g. a DigitalOcean Droplet | Docker Compose, or Node.js under systemd | SQLite on the disk, or Postgres/MySQL | the disk | [`docker-compose.yml`](docker-compose.yml) · [VPS guide](https://docs.adminium.dev/self-hosting/vps/) |
-| Railway | the published image, with a volume | SQLite on the volume, or Railway Postgres | the volume, or a bucket | [`deploy/README.md`](deploy/README.md#railway) |
-| Render | the published image, with a disk | SQLite on the disk | the disk | [`deploy/render.yaml`](deploy/render.yaml) |
-| Fly.io | the published image, with a volume | SQLite on the volume | the volume, or Tigris via `fly storage create` | [`deploy/fly.toml`](deploy/fly.toml) |
-| DigitalOcean App Platform | the published image, with no disk | managed Postgres | **a storage destination is required** | [`deploy/do-app.yaml`](deploy/do-app.yaml) |
+| Platform | How it runs | Meta store | Your data | Files | Setup | Tried live |
+|----------|-------------|------------|-----------|-------|-------|------------|
+| Any VPS or server | Docker Compose, or Node.js under systemd | SQLite on the disk, or Postgres/MySQL | your own | the disk | [`docker-compose.yml`](docker-compose.yml) · [VPS guide](https://docs.adminium.dev/self-hosting/vps/) | yes, end to end |
+| DigitalOcean Droplet, 1-Click image | Docker Compose with Caddy | SQLite on the disk | a local PostgreSQL | the disk | [`deploy/digitalocean-droplet`](deploy/digitalocean-droplet/) | not yet |
+| Railway | the published image, with a volume | SQLite on the volume | Railway Postgres | the volume | [`deploy/railway.md`](deploy/railway.md) (template) | not yet |
+| Render | the published image, with a disk | SQLite on the disk | Render Postgres | the disk | [`deploy/render.yaml`](deploy/render.yaml) | not yet |
+| Fly.io | the published image, with a volume | SQLite on the volume | your own | the volume, or Tigris via `fly storage create` | [`deploy/fly.toml`](deploy/fly.toml) | not yet |
+| DigitalOcean App Platform | the published image, with no disk | managed Postgres | your own | **a storage destination is required** | [`deploy/do-app.yaml`](deploy/do-app.yaml), no button: installed apps are lost on every deploy | not planned |
 
-Docker Compose and the VPS guide have been run end to end. The Railway, Render,
-Fly.io and App Platform setups are written against the published image and have
-not yet been tried on a live account.
+Docker Compose and the VPS guide have been run end to end. The other rows are
+written against the published image and have not yet been tried on a live
+account; a row gets a date, and a deploy button, only once
+[the live-account checklist](deploy/README.md#live-account-checklist) passes
+for it. After deploying, [After you deploy](https://docs.adminium.dev/self-hosting/after-deploy/)
+covers updates, backups, email, a domain and AI keys on each host. Hosts that
+package Adminium themselves (Elestio, PikaPods) get
+[`deploy/partner-facts.md`](deploy/partner-facts.md).
 
 *Files* means uploads, record attachments, export artifacts and the branding
 logo. They go to `ADMINIUM_DATA_DIR/files` on the server's own disk unless
