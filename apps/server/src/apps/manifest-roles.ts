@@ -52,7 +52,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appRefundPermission, type AccountAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appPeoplePermission, appRefundPermission, type AccountAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -86,6 +86,8 @@ const PRIVACY_PEOPLE_GRANT = 'system:privacy:people';
 const PAYMENTS_REFUND = /^payments:@:refund$/;
 /** What a role may do about a row's connected account: connect it, send a link for it, or end it. */
 const ACCOUNTS = /^accounts:@:(connect|send-link|disconnect)$/;
+/** Inviting and stopping the app's ordinary staff through its own door. */
+const PEOPLE_MANAGE = /^people:@:manage$/;
 
 /**
  * An app role's slug: `<key>-<role>` for the install holding the bare
@@ -277,6 +279,9 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (ACCOUNTS.test(grant)) {
         // Whose outside account is connected is the business's to say, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+      } else if (PEOPLE_MANAGE.test(grant)) {
+        // Who gets an account is the business's to say, through its own app's roles.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
       } else if (PRIVACY_PEOPLE.test(grant)) {
         // An add-on's role is never given people's data: it is the business's to give, through its own apps' roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -288,7 +293,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund or accounts:@:connect|send-link|disconnect)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage or accounts:@:connect|send-link|disconnect)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -370,6 +375,16 @@ export function refundGrantsOf(manifest: Manifest): { role: string; roleName: st
 }
 
 /**
+ * The roles that would invite and stop the app's staff (`people:@:manage`):
+ * shown on the install check, and asked about when an update adds one.
+ */
+export function peopleGrantsOf(manifest: Manifest): { role: string; roleName: string }[] {
+  if (!ownsBlocks(manifest) || manifest.kind !== 'app') return [];
+  const roles = manifest.roles ?? [];
+  return roles.flatMap((role) => (grantsOf(role, roles).some((grant) => PEOPLE_MANAGE.test(grant)) ? [{ role: roleSlugFor(manifest.key, role.key), roleName: role.name }] : []));
+}
+
+/**
  * What a new version's roles are given that the running version's were not,
  * by role: the add-on settings (`addOn:<key>:settings`) and finding and
  * erasing people's data (`privacy:@:people`). An update gives them only when
@@ -380,15 +395,17 @@ export function refundGrantsOf(manifest: Manifest): { role: string; roleName: st
 export function grantsAdded(
   running: Manifest | null,
   next: Manifest,
-): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf> } {
-  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [] };
+): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf> } {
+  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [] };
   const had = new Set(addOnGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.addOn}`));
   const erased = new Set(privacyGrantsOf(running).map((grant) => grant.role));
   const refunding = new Set(refundGrantsOf(running).map((grant) => grant.role));
+  const managing = new Set(peopleGrantsOf(running).map((grant) => grant.role));
   return {
     addOnGrants: addOnGrantsOf(next).filter((grant) => !had.has(`${grant.role}\u0000${grant.addOn}`)),
     privacyGrants: privacyGrantsOf(next).filter((grant) => !erased.has(grant.role)),
     refundGrants: refundGrantsOf(next).filter((grant) => !refunding.has(grant.role)),
+    peopleGrants: peopleGrantsOf(next).filter((grant) => !managing.has(grant.role)),
   };
 }
 
@@ -526,6 +543,9 @@ export async function writeManifestRoles(input: {
     } else if (ACCOUNTS.test(grant)) {
       const row = matrixRowsFromGrants([appAccountsPermission(manifest.key, ACCOUNTS.exec(grant)![1] as AccountAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (PEOPLE_MANAGE.test(grant)) {
+      const row = matrixRowsFromGrants([appPeoplePermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (ADD_ON_SETTINGS.test(grant)) {
       const row = matrixRowsFromGrants([grant]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -639,6 +659,11 @@ export async function writeManifestRoles(input: {
       } else if (ACCOUNTS.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appAccountsPermission(manifest.key, ACCOUNTS.exec(grant)![1] as AccountAction)]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (PEOPLE_MANAGE.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appPeoplePermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (ADD_ON_SETTINGS.test(grant)) {

@@ -164,6 +164,18 @@ export function appAccountsPermission(appKey: string, action: AccountAction): st
 }
 const APP_ACCOUNTS_REF = /^accounts-(connect|send-link|disconnect)\/(.+)$/;
 
+/**
+ * `people:<grantKey>:manage`: invite, suspend and issue a sign-in link for the
+ * app's ordinary staff, through the app's own door. Keyed by install (`hr~kiln`
+ * is its own), and stored like the refund right, as an `app` row whose ref holds
+ * a `/` no app key can. Concrete only, so no wildcard ever reaches it, and never
+ * an `app:<key>:people`: an `app` grant ignores its action.
+ */
+export function appPeoplePermission(grantKey: string, action: 'manage' = 'manage'): string {
+  return `people:${grantKey}:${action}`;
+}
+const APP_PEOPLE_REF_PREFIX = 'people-manage/';
+
 /** The matrix row ref an add-on's settings grant is stored under. */
 export function addOnSettingsRef(addOnKey: string): string {
   return `${ADD_ON_SETTINGS_REF_PREFIX}${addOnKey}`;
@@ -177,7 +189,8 @@ export type ParsedGrant =
   | { kind: 'app'; appKey: string; action: 'staff' }
   | { kind: 'addOn'; addOnKey: string; action: 'settings' }
   | { kind: 'payments'; appKey: string; action: 'refund' }
-  | { kind: 'accounts'; appKey: string; action: AccountAction };
+  | { kind: 'accounts'; appKey: string; action: AccountAction }
+  | { kind: 'people'; appKey: string; action: 'manage' };
 
 /** A concrete (wildcard-free) permission, as passed to `can()`/`require()`. */
 export type ParsedPermission =
@@ -187,7 +200,8 @@ export type ParsedPermission =
   | { kind: 'app'; appKey: string; action: 'staff' }
   | { kind: 'addOn'; addOnKey: string; action: 'settings' }
   | { kind: 'payments'; appKey: string; action: 'refund' }
-  | { kind: 'accounts'; appKey: string; action: AccountAction };
+  | { kind: 'accounts'; appKey: string; action: AccountAction }
+  | { kind: 'people'; appKey: string; action: 'manage' };
 
 const SYSTEM_KEY_SET: ReadonlySet<string> = new Set(SYSTEM_ACTION_KEYS);
 const TABLE_ACTION_SET: ReadonlySet<string> = new Set(TABLE_ACTIONS);
@@ -256,6 +270,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'accounts', appKey, action: action as AccountAction };
   }
 
+  if (kind === 'people' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's people, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'manage') return null;
+    return { kind: 'people', appKey, action: 'manage' };
+  }
+
   return null;
 }
 
@@ -321,6 +342,10 @@ export function grantMatches(grant: string, required: string): boolean {
       const ga = g as Extract<ParsedGrant, { kind: 'accounts' }>;
       return ga.appKey === r.appKey && ga.action === r.action;
     }
+    case 'people': {
+      const gp = g as Extract<ParsedGrant, { kind: 'people' }>;
+      return gp.appKey === r.appKey && gp.action === r.action;
+    }
   }
 }
 
@@ -379,6 +404,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
       const accounts = APP_ACCOUNTS_REF.exec(row.resourceRef);
       if (accounts !== null) {
         grants.push(appAccountsPermission(accounts[2]!, accounts[1] as AccountAction));
+      } else if (row.resourceRef.startsWith(APP_PEOPLE_REF_PREFIX)) {
+        grants.push(appPeoplePermission(row.resourceRef.slice(APP_PEOPLE_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
         grants.push(appRefundPermission(row.resourceRef.slice(APP_REFUND_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(ADD_ON_SETTINGS_REF_PREFIX)) {
@@ -448,6 +475,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'accounts') {
       appRefs.add(`accounts-${parsed.action}/${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'people') {
+      appRefs.add(`${APP_PEOPLE_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'table') {
