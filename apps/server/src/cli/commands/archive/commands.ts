@@ -21,6 +21,7 @@ import { storageRootPolicyFor } from '../../../files/root-guard.js';
 import { envVarFor } from '../../../project/adopt.js';
 import { PROJECT_KEY_PATTERN } from '../../../project/config.js';
 import { prepareProject } from '../../../project/boot.js';
+import { operatorOneOff, operatorProjectRoot, withoutOperatorProjectEnv } from '../../../project/operator-project.js';
 import { addToDotEnv, oneLine, type DotEnvEntry } from '../../../project/dotenv.js';
 import { APP_VERSION } from '../../../version.js';
 import { boolFlag, parseFlags, stringFlag } from '../../args.js';
@@ -29,6 +30,7 @@ import { CliError, CliUsageError, EXIT_ERROR, EXIT_OK, type ExitCode } from '../
 import type { CliIo } from '../../io.js';
 import { loadCliEnv } from '../../runtime.js';
 import { formatBytes } from '../export-zip.js';
+import { YOURS_KEY } from '../../../project/your-database.js';
 
 const STORE_FLAGS = {
   'data-dir': {
@@ -57,7 +59,7 @@ function onePath(positionals: readonly string[], command: string): string {
 export const archiveCreateCommand: Command = {
   name: 'create',
   summary: 'Write this instance into one archive file',
-  usage: 'adminium archive create <file> [--export]',
+  usage: 'adminium archive create <file> [--export] [--without-your-database]',
   describe:
     'Writes the meta store (any engine), uploads kept on this server, local SQLite\n' +
     'databases, the project folder and a list of installed apps and add-ons into\n' +
@@ -68,6 +70,11 @@ export const archiveCreateCommand: Command = {
     'keys or tokens, unsigned, and read back with `adminium import-zip`.',
   flags: {
     export: { type: 'boolean', describe: 'Leave out password hashes, secrets and keys', defaultDescription: 'off' },
+    'without-your-database': {
+      type: 'boolean',
+      describe: 'Leave out the connection string of the user’s own database (project key "yours"); a restore asks for it again',
+      defaultDescription: 'off',
+    },
     ...STORE_FLAGS,
   },
 
@@ -76,9 +83,11 @@ export const archiveCreateCommand: Command = {
     const out = resolve(deps.cwd, onePath(positionals, 'archive create'));
     const dataDir = stringFlag(values['data-dir']);
     const metaUrl = stringFlag(values['meta-url']);
-    const project = await prepareProject({ cwd: deps.cwd, env: deps.env, version: APP_VERSION });
+    // A stopped operator-project trial's one-off: its project from the environment, with no server mode.
+    const oneOff = operatorOneOff(deps.env);
+    const project = await prepareProject({ cwd: deps.cwd, env: deps.env, version: APP_VERSION, operator: { oneOff } });
     const env = loadCliEnv(
-      project?.env ?? deps.env,
+      oneOff ? withoutOperatorProjectEnv(project?.env ?? deps.env) : (project?.env ?? deps.env),
       { ...(dataDir === undefined ? {} : { dataDir }), ...(metaUrl === undefined ? {} : { metaUrl }) },
       project?.sources,
     );
@@ -94,6 +103,7 @@ export const archiveCreateCommand: Command = {
         secret: env.ADMINIUM_SECRET,
         dsnCrypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
         signing: archiveSigningKey(env),
+        ...(boolFlag(values['without-your-database']) ? { withoutConnectionStrings: [YOURS_KEY] } : {}),
       });
       const { manifest } = result;
       io.out(`Wrote ${result.path} (${formatBytes(result.bytes)}).`);
@@ -187,14 +197,17 @@ export const archiveRestoreCommand: Command = {
   async run({ io, deps, argv }) {
     const { values, positionals } = parseFlags(argv, archiveRestoreCommand.flags, 'archive restore');
     const file = resolve(deps.cwd, onePath(positionals, 'archive restore'));
+    // An operator-project trial's one-off: its folder is the one the trial will boot from.
+    const oneOff = operatorOneOff(deps.env);
     const named = stringFlag(values['project-dir']) ?? deps.env.ADMINIUM_PROJECT_DIR;
-    const projectRoot = named === undefined || named.trim() === '' ? null : resolve(deps.cwd, named);
+    const projectRoot =
+      named === undefined || named.trim() === '' ? (oneOff ? operatorProjectRoot(deps.env, deps.cwd) : null) : resolve(deps.cwd, named);
     const dataDirFlag = stringFlag(values['data-dir']);
     const metaUrl = stringFlag(values['meta-url']);
     // Beside a restored project, its data dir is where the project expects it.
     const dataDir =
-      dataDirFlag ?? (projectRoot !== null && (deps.env.ADMINIUM_DATA_DIR ?? '') === '' ? join(projectRoot, 'data') : undefined);
-    const env = loadCliEnv(deps.env, { ...(dataDir === undefined ? {} : { dataDir }), ...(metaUrl === undefined ? {} : { metaUrl }) });
+      dataDirFlag ?? (!oneOff && projectRoot !== null && (deps.env.ADMINIUM_DATA_DIR ?? '') === '' ? join(projectRoot, 'data') : undefined);
+    const env = loadCliEnv(oneOff ? withoutOperatorProjectEnv(deps.env) : deps.env, { ...(dataDir === undefined ? {} : { dataDir }), ...(metaUrl === undefined ? {} : { metaUrl }) });
     const store = await openMetaStore({ metaUrl: env.ADMINIUM_META_URL, dataDir: env.ADMINIUM_DATA_DIR, secret: env.ADMINIUM_SECRET, poolSize: env.ADMINIUM_META_POOL_MAX });
     try {
       const result = await restoreArchive({
@@ -202,6 +215,7 @@ export const archiveRestoreCommand: Command = {
         meta: store.meta,
         dataDir: env.ADMINIUM_DATA_DIR,
         projectRoot,
+        operatorProject: oneOff,
         secret: env.ADMINIUM_SECRET,
         dsnCrypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
         signing: archiveSigningKey(env),

@@ -52,8 +52,14 @@ export interface CountLeft {
   };
 }
 
+/** An add-on's words about the row a link of the record names (`inventory:stock` of `variant_id`): written by an app, shown, never built here. */
+export interface WordsLeft {
+  words: string;
+  of: string;
+}
+
 export interface Condition {
-  left: FieldLeft | CountLeft;
+  left: FieldLeft | CountLeft | WordsLeft;
   op: ConditionOp;
   right?: ConditionOperand | undefined;
 }
@@ -149,6 +155,12 @@ export type Action =
    * read from the add-on (`Sources`), never kept here.
    */
   | { kind: 'add-on.step'; addOn: string; step: string; addOnName?: string | undefined; inputs: Record<string, string> }
+  /**
+   * Fills in a company record's EMPTY details from a lead source add-on's
+   * free registers (never a website, a paid source or a people source), by
+   * its number, else its name and town.
+   */
+  | { kind: 'company.fill'; addOn: string; sources: string[]; addOnName?: string | undefined }
   | {
       kind: 'webhook';
       url: string | null;

@@ -2025,6 +2025,19 @@ export interface AdminiumChatAiDaysTable {
   changedAt: Ts;
 }
 
+/** Wave 0099 — the calls one source of a lead source add-on was asked on one UTC day, per spender (a staff id, `step`, or `*` for the day's total). */
+export interface AdminiumSourceDaysTable {
+  installId: string;
+  source: string;
+  /** `YYYY-MM-DD`, UTC. */
+  day: string;
+  spender: string;
+  calls: number;
+  /** The calls running now, let go when each settles. */
+  held: number;
+  changedAt: Ts;
+}
+
 /**
  * Wave 0095 (made again over 0094's) — one model call the chat answerer made
  * for a network address (a keyed hash, never the address), with no
@@ -2374,6 +2387,7 @@ export interface MetaDB {
   adminium_view_days: AdminiumViewDaysTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
+  adminium_source_days: AdminiumSourceDaysTable;
 }
 
 /**
@@ -2488,4 +2502,5 @@ export const META_TABLE_NAMES = [
   'adminium_view_days',
   'adminium_visitors',
   'adminium_visits',
+  'adminium_source_days',
 ] as const satisfies readonly (keyof MetaDB)[];

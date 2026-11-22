@@ -110,13 +110,18 @@ export default {
       "emptyTitle": "Nothing installed yet",
       "missing": "Mangler",
       "missingBody": "Dens filer findes ikke på denne server, så intet af den indlæses. Installer den igen, eller fjern den.",
+      "untrusted": "Dens kode blev ikke indlæst: Adminium ved ikke, hvem der har lavet denne pakke (den følger hverken med denne version eller kommer fra kataloget). Installer den fra kataloget for at bruge den.",
+      "notLoaded": "En del af dens kode blev ikke indlæst. Serverens log fortæller hvorfor.",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "Opsæt under Betalinger",
-      "paymentsWho": "En med tilladelsen »Opsæt betalinger« sætter det op under Betalinger."
+      "paymentsWho": "En med tilladelsen »Opsæt betalinger« sætter det op under Betalinger.",
+      "sourcesWhere": "Opsæt dens kilder på dens egen skærm Kilder.",
+      "sourceEgress": "{source} må kontakte: {hosts}",
+      "sourceWebsite": "{source}: Adminium læser selv hver virksomheds hjemmeside"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -161,7 +166,8 @@ export default {
         "title": "{name} {version} er uploadet",
         "body": "Installer det fra listen ovenfor."
       },
-      "untrusted": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den del, der træffer afgørelser, mens en post gemmes, bliver ikke kørt."
+      "untrusted": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den del, der træffer afgørelser, mens en post gemmes, bliver ikke kørt.",
+      "untrustedCode": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den kode, den kører i Adminium, bliver ikke kørt. Installer den fra kataloget for at bruge den."
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1181,7 +1187,8 @@ export default {
       "rename": "Omdøb",
       "resume": "Genoptag",
       "test": "Test",
-      "saveAsApp": "Gem som app"
+      "saveAsApp": "Gem som app",
+      "changeOwnDatabase": "Skift på din konto"
     },
     "card": {
       "lastIntrospected": "Senest introspiceret",
@@ -4681,7 +4688,15 @@ export default {
       "namePlaceholder": "Din virksomheds juridiske navn",
       "url": "Adresse på privatlivserklæringen",
       "help": "Vises på hver formular, i chatten og i cookiebanneret.",
-      "save": "Gem"
+      "save": "Gem",
+      "dpo": "Kontakt om databeskyttelse (valgfrit)",
+      "dpoPlaceholder": "privatliv@dit-firma.dk",
+      "dpoHelp": "Hvem folk skriver til om deres oplysninger, fx jeres databeskyttelsesrådgiver. Nævnt i den e-mail, der fortæller en fundet person, hvor oplysningerne kom fra.",
+      "dpoError": "Brug én e-mailadresse, fx privacy@example.com.",
+      "peopleFoundHeading": "Jeres privatlivserklæring skal også nævne",
+      "peopleFoundSources": "{addOn} gemmer folks arbejdsoplysninger. Sig, hvor de kommer fra:",
+      "peopleFoundWebsite": "Virksomhedens egen hjemmeside",
+      "peopleFoundRecipients": "Og hvem der modtager det, der søges efter: {hosts}"
     },
     "person": {
       "locked": "Denne server kan ikke læse sine adressenøgler (dens hemmelighed er ændret), så ingen kan findes eller slettes. Spørg den, der driver serveren.",
@@ -4703,7 +4718,8 @@ export default {
         "appRows": "Rækker i en app",
         "answers": "Formularsvar",
         "invitations": "Invitationer til undersøgelser",
-        "answerFiles": "Filer sendt med formularsvar"
+        "answerFiles": "Filer sendt med formularsvar",
+        "reviews": "Anmeldelser"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
@@ -4734,7 +4750,8 @@ export default {
       "invitations": "{count, plural, one {# invitation} other {# invitationer}}",
       "files": "{count, plural, one {# fil} other {# filer}}",
       "chats": "{count, plural, one {# samtale} other {# samtaler}}",
-      "chatMessages": "{count, plural, one {# besked} other {# beskeder}}"
+      "chatMessages": "{count, plural, one {# besked} other {# beskeder}}",
+      "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}"
     },
     "erase": {
       "goes": {
@@ -4747,7 +4764,9 @@ export default {
         "answers": "{count, plural, one {# formularsvar} other {# formularsvar}} i {label}",
         "invitations": "{count, plural, one {# invitation til en undersøgelse} other {# invitationer til undersøgelser}} i {label}, gemt uden adressen",
         "answerFiles": "{count, plural, one {# fil} other {# filer}} sendt med formularsvar i {label}",
-        "chats": "{count, plural, one {# chatsamtale} other {# chatsamtaler}} i {label}, med deres beskeder"
+        "chats": "{count, plural, one {# chatsamtale} other {# chatsamtaler}} i {label}, med deres beskeder",
+        "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
+        "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn"
       },
       "stays": {
         "forGood": "Gemmes for altid.",
@@ -4815,7 +4834,10 @@ export default {
       "viewsKeptFor": "Gemmes i: {what}",
       "viewsSave": "Gem",
       "viewsSaved": "Gemt",
-      "viewsSaveFailed": "Hvor længe ting gemmes, blev ikke gemt. Prøv igen."
+      "viewsSaveFailed": "Hvor længe ting gemmes, blev ikke gemt. Prøv igen.",
+      "foundPeople": "Fundne personer — {addOn}",
+      "foundPeopleYears": "{count, plural, one {Gemmes i # år} other {Gemmes i # år}}",
+      "foundPeopleWhy": "Indstillet i {addOn}s indstillinger, fra de blev fundet eller sidste gang de skrev. Den, der ikke har fået at vide, hvor oplysningerne kom fra, inden fristen, slettes da."
     },
     "downloads": {
       "processing": "Bliver lavet…",
@@ -5113,6 +5135,7 @@ export default {
         "skippedNotAgreed": "Sprunget over — har ikke givet samtykke",
         "skippedNotMarked": "Sprunget over — fik ikke mulighed for at sige nej",
         "skippedOutOfReach": "Sprunget over — ikke længere inden for rækkevidde",
+        "skippedNotTold": "Sprunget over — fundet person, endnu ikke informeret",
         "skippedReserved": "Sprunget over — testadresse",
         "skippedReview": "Sprunget over — venter på gennemgang",
         "skippedSample": "Sprunget over — eksempelrække",

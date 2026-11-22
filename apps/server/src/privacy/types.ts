@@ -32,6 +32,12 @@ export const SOURCE_KINDS = [
   'chat-choices',
   // "Pages they saw": the pages a visitor who said yes to "Per visitor" saw, joined to the address of a form they sent.
   'page-visits',
+  // A person a source found (`addOn.leads`): who found them and when, the tell mails sent to them, and the sources of their fields.
+  'found-people',
+  'found-people-mail',
+  'found-people-fields',
+  // A reviews add-on's reviews one of their people rows left (`reviews.ts`): kept, without their name, by an erasure.
+  'reviews',
 ] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 

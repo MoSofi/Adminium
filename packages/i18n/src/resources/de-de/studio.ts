@@ -110,13 +110,18 @@ export default {
       "emptyTitle": "Noch nichts installiert",
       "missing": "Fehlt",
       "missingBody": "Seine Dateien liegen nicht auf diesem Server, daher wird nichts davon geladen. Installieren Sie es erneut oder entfernen Sie es.",
+      "untrusted": "Sein Code wurde nicht geladen: Adminium weiß nicht, von wem dieses Paket stammt (es ist weder eines, das diese Version mitbringt, noch eines aus dem Katalog). Installieren Sie es aus dem Katalog, um es zu nutzen.",
+      "notLoaded": "Ein Teil seines Codes wurde nicht geladen. Das Protokoll des Servers nennt den Grund.",
       "notConnected": "Nicht verbunden",
       "off": "aus",
       "on": "an",
       "title": "Installiert",
       "uninstall": "Deinstallieren",
       "setUpInPayments": "In Zahlungen einrichten",
-      "paymentsWho": "Eingerichtet wird das in Zahlungen, von jemandem mit der Berechtigung „Zahlungen einrichten“."
+      "paymentsWho": "Eingerichtet wird das in Zahlungen, von jemandem mit der Berechtigung „Zahlungen einrichten“.",
+      "sourcesWhere": "Richten Sie seine Quellen auf seinem eigenen Bildschirm „Quellen“ ein.",
+      "sourceEgress": "{source} darf Folgendes kontaktieren: {hosts}",
+      "sourceWebsite": "{source}: Adminium liest die Website jeder Firma selbst"
     },
     "job": {
       "body": "Wird geladen und geprüft. Installiert wird erst auf Ihr Wort.",
@@ -161,7 +166,8 @@ export default {
         "title": "{name} {version} hochgeladen",
         "body": "Installieren Sie es über die Liste oben."
       },
-      "untrusted": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Teil, der beim Speichern eines Datensatzes Entscheidungen trifft, wird nicht ausgeführt."
+      "untrusted": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Teil, der beim Speichern eines Datensatzes Entscheidungen trifft, wird nicht ausgeführt.",
+      "untrustedCode": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Code, den es in Adminium ausführt, wird nicht ausgeführt. Installieren Sie es aus dem Katalog, um es zu nutzen."
     },
     "subtitle": "Zusätzliche Funktionen für Ihre Apps – Versand, Grafik, Daten. Jedes sagt vor der Installation, was es benötigt.",
     "title": "Add-ons",
@@ -1181,7 +1187,8 @@ export default {
       "rename": "Umbenennen",
       "resume": "Fortsetzen",
       "test": "Testen",
-      "saveAsApp": "Als App speichern"
+      "saveAsApp": "Als App speichern",
+      "changeOwnDatabase": "In Ihrem Konto ändern"
     },
     "card": {
       "lastIntrospected": "Zuletzt introspiziert",
@@ -4681,7 +4688,15 @@ export default {
       "namePlaceholder": "Der rechtliche Name Ihres Unternehmens",
       "url": "Adresse des Datenschutzhinweises",
       "help": "Wird auf jedem Formular, im Chat und im Cookie-Banner angezeigt.",
-      "save": "Speichern"
+      "save": "Speichern",
+      "dpo": "Kontakt für Datenschutz (optional)",
+      "dpoPlaceholder": "datenschutz@ihre-firma.de",
+      "dpoHelp": "An wen sich Personen wegen ihrer Daten wenden, etwa Ihre Datenschutzbeauftragte oder Ihr Datenschutzbeauftragter. Genannt in der E-Mail, die einer gefundenen Person sagt, woher ihre Daten stammen.",
+      "dpoError": "Verwenden Sie eine E-Mail-Adresse, etwa privacy@example.com.",
+      "peopleFoundHeading": "Ihr Datenschutzhinweis muss außerdem nennen",
+      "peopleFoundSources": "{addOn} bewahrt geschäftliche Daten von Personen auf. Nennen Sie, woher sie stammen:",
+      "peopleFoundWebsite": "Die eigene Website des Unternehmens",
+      "peopleFoundRecipients": "Und wer erhält, wonach gesucht wird: {hosts}"
     },
     "person": {
       "locked": "Dieser Server kann seine Adressschlüssel nicht lesen (sein Geheimnis wurde geändert), daher kann niemand gefunden oder gelöscht werden. Fragen Sie die Person, die diesen Server betreibt.",
@@ -4703,7 +4718,8 @@ export default {
         "appRows": "Zeilen in einer App",
         "answers": "Formularantworten",
         "invitations": "Umfrageeinladungen",
-        "answerFiles": "Mit Formularantworten gesendete Dateien"
+        "answerFiles": "Mit Formularantworten gesendete Dateien",
+        "reviews": "Bewertungen"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
@@ -4734,7 +4750,8 @@ export default {
       "invitations": "{count, plural, one {# Einladung} other {# Einladungen}}",
       "files": "{count, plural, one {# Datei} other {# Dateien}}",
       "chats": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}",
-      "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}"
+      "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
+      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}"
     },
     "erase": {
       "goes": {
@@ -4747,7 +4764,9 @@ export default {
         "answers": "{count, plural, one {# Formularantwort} other {# Formularantworten}} in {label}",
         "invitations": "{count, plural, one {# Umfrageeinladung} other {# Umfrageeinladungen}} in {label}, ohne ihre Adresse aufbewahrt",
         "answerFiles": "{count, plural, one {# Datei} other {# Dateien}} aus Formularantworten in {label}",
-        "chats": "{count, plural, one {# Chat-Unterhaltung} other {# Chat-Unterhaltungen}} in {label}, mit ihren Nachrichten"
+        "chats": "{count, plural, one {# Chat-Unterhaltung} other {# Chat-Unterhaltungen}} in {label}, mit ihren Nachrichten",
+        "foundPeople": "{count, plural, one {# Eintrag} other {# Einträge}} darüber, wo die Person gefunden wurde, in {label}, mit den E-Mails, die es ihr sagten",
+        "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",
@@ -4815,7 +4834,10 @@ export default {
       "viewsKeptFor": "Aufbewahrt für: {what}",
       "viewsSave": "Speichern",
       "viewsSaved": "Gespeichert",
-      "viewsSaveFailed": "Die Aufbewahrungsdauer wurde nicht gespeichert. Versuchen Sie es erneut."
+      "viewsSaveFailed": "Die Aufbewahrungsdauer wurde nicht gespeichert. Versuchen Sie es erneut.",
+      "foundPeople": "Gefundene Personen — {addOn}",
+      "foundPeopleYears": "{count, plural, one {# Jahr aufbewahrt} other {# Jahre aufbewahrt}}",
+      "foundPeopleWhy": "Festgelegt in den Einstellungen von {addOn}, ab dem Fund oder ab dem Tag, an dem die Person zuletzt geschrieben hat. Wer bis zu seinem Stichtag nicht erfahren hat, woher seine Daten stammen, wird dann gelöscht."
     },
     "downloads": {
       "processing": "Wird erstellt…",
@@ -5113,6 +5135,7 @@ export default {
         "skippedNotAgreed": "Übersprungen — nicht zugestimmt",
         "skippedNotMarked": "Übersprungen — keine Widerspruchsmöglichkeit angeboten",
         "skippedOutOfReach": "Übersprungen — nicht mehr erreichbar",
+        "skippedNotTold": "Übersprungen — gefundene Person, noch nicht informiert",
         "skippedReserved": "Übersprungen — Testadresse",
         "skippedReview": "Übersprungen — wartet auf Prüfung",
         "skippedSample": "Übersprungen — Beispielzeile",

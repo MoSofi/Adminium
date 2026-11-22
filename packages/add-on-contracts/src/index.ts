@@ -50,6 +50,12 @@ export {
   addOnEventSchema,
   addOnNavGroupSchema,
   addOnNetworkSchema,
+  ADD_ON_SOURCES_MAX,
+  RESERVED_SOURCE_IDS,
+  SOURCE_READS_WEBSITE,
+  addOnSourceSchema,
+  sourceConsentLines,
+  type AddOnSource,
   addOnPageNavSchema,
   addOnPageSchema,
   attachTargetSchema,
@@ -350,6 +356,51 @@ export {
 export { DEMO_TAPS, DEMO_TERMINAL_KEY, createDemoTerminalBackend, type DemoTap, type DemoTerminalBackend } from './terminal-demo.js';
 
 export {
+  LEAD_SOURCE_ANSWER_SCHEMAS,
+  LEAD_SOURCE_CALL_FOR,
+  LEAD_SOURCE_CONTRACT,
+  LEAD_SOURCE_ERROR_CODES,
+  LEAD_SOURCE_FACTORY,
+  LEAD_SOURCE_GIVES,
+  LEAD_SOURCE_PAGE_MAX,
+  LEAD_SOURCE_PERSON_PAGES_MAX,
+  LEAD_SOURCE_VERSION,
+  companiesFoundSchema,
+  companyFactsSchema,
+  foundAddressSchema,
+  foundCompanySchema,
+  foundOfficerSchema,
+  foundPersonSchema,
+  isLeadSourceError,
+  keyCheckedSchema,
+  leadSourceErrorSchema,
+  leadSourceUrlSchema,
+  parseLeadSourceAnswer,
+  peopleFoundSchema,
+  type CompaniesFound,
+  type CompanyFacts,
+  type CreateLeadSource,
+  type FillQuery,
+  type FindQuery,
+  type FoundAddress,
+  type FoundCompany,
+  type FoundPerson,
+  type KeyChecked,
+  type LeadSource,
+  type LeadSourceAnswers,
+  type LeadSourceCall,
+  type LeadSourceContext,
+  type LeadSourceError,
+  type LeadSourceErrorCode,
+  type LeadSourceGive,
+  type LeadSourceHttpClient,
+  type LeadSourceHttpResponse,
+  type PeopleFound,
+  type PeopleQuery,
+  type WebsitePage,
+} from './lead-source.js';
+
+export {
   RECORD_TABS_MAX,
   RECORD_TAB_COLUMNS_MAX,
   recordTabIssues,
@@ -359,6 +410,7 @@ export {
   type RecordTabTable,
 } from './record-tabs.js';
 export { RECORD_PANELS_MAX, recordPanelIssues, recordPanelSchema, recordPanelsSchema, type RecordPanel, type RecordPanelProps } from './record-panels.js';
+export { RECORD_ACTION_KINDS, type RecordActionKind, type RecordActionProps } from './record-actions.js';
 
 export {
   ADD_ON_STEP_INPUT_KINDS,

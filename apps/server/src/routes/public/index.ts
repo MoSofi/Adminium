@@ -48,7 +48,7 @@ import { availabilityOf } from '../../surfaces/settings.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Dialect } from '@adminium/engine';
-import { sql, type Kysely } from 'kysely';
+import { sql, type Expression, type Kysely, type SqlBool } from 'kysely';
 import { runList } from '../../crud/list.js';
 import { renewedBy } from '../../crud/code-renew.js';
 import { opensByLongOwnCode } from '../../crud/code-lookup.js';
@@ -61,6 +61,12 @@ import type { FileReconciler } from '../../files/reconcile.js';
 import { registerAssets } from './assets.js';
 import { cardInputs, CODE_HEADER, GuessesSpent, guessRung, treeRung, writeRung, type WriteRung, rungOf, treeTypesCode, typedCodeOf, typesCode, unlockedByRow, unlockedKeys } from './code-guesses.js';
 import { compileFilter, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
+import { shopperAsks, throughCondition } from '../../public-api/shopper.js';
+import { hostReviewOf } from '../../reviews/host.js';
+import { forgetReviews } from '../../reviews/erase.js';
+import { lostToAnother, reviewOpen, reviewProved, shownNameFor, takeReview } from '../../reviews/take.js';
+import { reviewText } from '../../public-api/plain-text.js';
+import type { AddOnInstalls } from '../../apps/table-ref.js';
 import type { PublicKeyResolver, ResolvedKey } from '../../public-api/resolve.js';
 import {
   createPublicResolver,
@@ -76,7 +82,7 @@ import { priceAnswer, type AppliedReply, type PriceAnswer } from '../../crud/adj
 import { DesignRefused } from '../../crud/check/step.js';
 import type { AdjustedOrder } from '../../crud/adjust/step.js';
 import { paymentOf } from '../../ledgers/payment.js';
-import { ratioText, sameDecimal, toRatio } from '@adminium/manifest';
+import { ratioText, REVIEW_BODY_MAX, REVIEW_TITLE_MAX, sameDecimal, SHOPPER_COUNT_MOST, SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN, SHOPPER_SEARCHES_A_MINUTE, toRatio } from '@adminium/manifest';
 import { CLIENT_KEY_FORMAT, childValues, clientKeyHash, clientKeySecret, hiddenInQuote, placeOf, placeheldTexts, placesOfColumn, quotePlaceholders, treeShape } from './tree.js';
 import { afterNow, aheadWithin, beforeToday, fromToday, isMomentWindow, isTimeWindow, mandatoryAt } from '../../public-api/relative-filters.js';
 import { publicWindows, withPublicWindows } from '../../public-api/moment-windows.js';
@@ -270,6 +276,9 @@ import {
   publicDocumentParams,
   publicDocumentReply,
   publicDocumentsReply,
+  publicReviewBody,
+  publicReviewStateReply,
+  publicReviewTakenReply,
 } from './schema.js';
 import type { PublicErrorCode } from './schema.js';
 import {
@@ -285,6 +294,7 @@ import { parseBearerPublishableKey, parsePublicSessionToken } from '../../public
 import { createConsentTicks } from '../../public-api/consent-tick.js';
 import type { PeopleConsent } from '../../people/consent-writes.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { scrubUrlForLog } from '../../log-scrub.js';
 
 export interface PublicRoutesDeps {
   env: Env;
@@ -315,6 +325,8 @@ export interface PublicRoutesDeps {
   peopleConsent?: Pick<PeopleConsent, 'withdrawOnForget'> | undefined;
   /** The add-ons a stock-words entry is answered by. Absent = nothing answers, and such an entry says every row is in. */
   ledgers?: LedgerRuntime | undefined;
+  /** What is installed, for a customer's review of a row (`reviews/`): the app's word and its keeping add-on. Absent: no review is taken. */
+  reviews?: { installs: () => Promise<AddOnInstalls> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
   pay?: PublicPay | undefined;
   /** The card-testing breakers: what a public start may still start (`payments/card-testing.ts`). */
@@ -616,6 +628,10 @@ export const SESSION_ENDED_HEADER = 'x-adminium-session-ended';
 
 /** What "Make a new link" charges, and how many new links one row may have made online a day. */
 const NEW_LINK_PURPOSE = 'new-link';
+/** A customer's tries at a review: so many an hour from one session, refused ones counted too. */
+const REVIEW_PURPOSE = 'review';
+const REVIEW_TRIES = 10;
+const REVIEW_TRIES_WINDOW_MS = 3_600_000;
 const NEW_LINKS_PER_DAY = 5;
 /** How many of a forgotten person's rows are read at a time when their own links are stopped. */
 const OWN_LINKS_PAGE = 500;
@@ -1019,6 +1035,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     origin: 'public',
     hops: 0,
     actor: { kind: 'public', id: null, label: `public:${ok.key.keyId}` },
+    // Through a key: the stranger's own write, never Adminium's (a table only Adminium writes refuses it).
+    publicKey: ok.key.keyId,
     request,
     claimed,
     ...(consentTick === undefined ? {} : { consentTick }),
@@ -1250,6 +1268,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
        * never spends what a save needs.
        */
       bucket?: string;
+      /**
+       * A search (`q=`): on a shopper's list it is counted in its own bucket
+       * (`<ref>#search`), at its own rate — thirty a minute — so typing never
+       * spends what browsing needs, and searching costs the database no more
+       * than that.
+       */
+      search?: boolean;
     } = {},
   ): Promise<{ key: ResolvedKey; session: PublicSessionContext | null } | null> => {
     /*
@@ -1471,7 +1496,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * without — every scope written before endpoints existed — by its class, as always.
      * The claim bucket is never replaced: it is the brute-force guard.
      */
-    const rated = typeof ref === 'string' && limit !== 'public-claim' ? key.scope.byRef.get(ref)?.rate ?? null : null;
+    const named = typeof ref === 'string' && limit !== 'public-claim' ? key.scope.byRef.get(ref) : undefined;
+    const searching = opts.search === true && named?.shopper !== null && named?.shopper !== undefined;
+    const rated = searching ? { max: SHOPPER_SEARCHES_A_MINUTE, windowMs: 60_000 } : (named?.rate ?? null);
+    const bucket = searching && typeof ref === 'string' ? `${ref}#search` : opts.bucket;
     if (rated !== null && typeof ref === 'string') {
       const cost = opts.cost ?? 1;
       // A request that could never fit is a refusal, not a wait: answered
@@ -1482,7 +1510,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         });
         return null;
       }
-      if (!admit(reply, limiter.hitEndpoint({ ...counted, ref: opts.bucket ?? ref, kind: key.kind }, rated, cost))) return null;
+      // A search spends the list's own counter as well as its own: never more reads of the list than the list allows.
+      if (searching && named?.rate !== null && named?.rate !== undefined && !admit(reply, limiter.hitEndpoint({ ...counted, ref, kind: key.kind }, named.rate, cost))) return null;
+      if (!admit(reply, limiter.hitEndpoint({ ...counted, ref: bucket ?? ref, kind: key.kind }, rated, cost))) return null;
     } else if (!admit(reply, limiter.hit(counts, counted))) {
       return null;
     }
@@ -2067,7 +2097,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // U+0000 in the path or the query: the parameter the caller sent, named back to them.
       if (error instanceof NulInRequest) return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', 'That request is not permitted here.', { parameter: error.parameter });
       // Logged in full server-side; the caller gets a code and nothing else.
-      request.log.warn({ err: error, url: request.url }, 'public API request failed');
+      request.log.warn({ err: error, url: scrubUrlForLog(request.url) }, 'public API request failed');
       const code: PublicErrorCode =
         status === 400 || status === 422 ? 'PUBLIC_QUERY_REFUSED' : 'PUBLIC_UPSTREAM_UNAVAILABLE';
       const outward = status === 400 || status === 422 ? 400 : 503;
@@ -2139,13 +2169,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         },
       },
       async (request, reply) => {
-        const ok = await gate(request, reply, 'public-read');
+        // A search on a shopper's list is counted in its own bucket, at its own rate.
+        const ok = await gate(request, reply, 'public-read', { search: typeof request.query.q === 'string' && request.query.q.length > 0 });
         if (ok === null) return reply;
 
         const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
         if (found === null) return reply;
         const { resource, view, table, db, dialect, predicate } = found;
         const single = resource.response.shape === 'single';
+        // A shopper's list: its operators, its filter through another list, its count (null: an endpoint's lists as before).
+        const shopper = resource.shopper ?? null;
 
         const q = request.query;
         // A code travels in a header: a URL is kept by every log and proxy on the way.
@@ -2163,19 +2196,53 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (q.q !== undefined && q.q.length > 0 && searchable.length === 0) {
           return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_SEARCH, { parameter: 'q' });
         }
+        // A shopper searches from two characters: one letter matches nearly every row, at a full scan's cost.
+        if (shopper !== null && q.q !== undefined && q.q.length > 0 && [...q.q.trim()].length < SHOPPER_SEARCH_MIN) {
+          return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', `A search is at least ${String(SHOPPER_SEARCH_MIN)} characters.`, { parameter: 'q' });
+        }
+        // Deep pages are read by cursor: an offset sorts and skips every row before it, on every request.
+        if (shopper !== null && q.offset !== undefined && q.offset > SHOPPER_OFFSET_MOST) {
+          return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', `An offset is at most ${String(SHOPPER_OFFSET_MOST)}: page further by cursor.`, { parameter: 'offset' });
+        }
         let where: string | undefined;
         if (q.where !== undefined) {
           try {
             const parsed = parseWhereParam(q.where);
             const named = collectFilterColumns(parsed);
             const outside = named.filter((c) => !resource.filterable.has(c) || withheld.columns.has(c));
-            if (outside.length > 0) {
+            // A shopper's filter asks each column only what it takes, ANDed: no `or`, no pattern, a short `in`.
+            if (outside.length > 0 || (shopper !== null && !shopperAsks(parsed, shopper.ops))) {
               return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_WHERE, { parameter: 'where' });
             }
             where = q.where;
           } catch {
             return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_WHERE, { parameter: 'where' });
           }
+        }
+        /*
+         * A filter through another list's rows: ONE EXISTS on that list's
+         * table, under its own fixed filters, asking only what the list names.
+         */
+        let through: ((outer: string) => Expression<SqlBool>) | undefined;
+        if (q.via !== undefined) {
+          const via = shopper?.via ?? null;
+          const other = via === null ? undefined : ok.key.scope.byRef.get(via.ref);
+          let asked: RecordFilter | null = null;
+          try {
+            asked = parseWhereParam(q.via);
+          } catch {
+            asked = null;
+          }
+          if (via === null || other === undefined || asked === null || !shopperAsks(asked, via.ops)) {
+            return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_WHERE, { parameter: 'via' });
+          }
+          let otherTable: ResolvedTable;
+          try {
+            otherTable = view.table(other.table);
+          } catch {
+            return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_WHERE, { parameter: 'via' });
+          }
+          through = throughCondition({ db, dialect, view, table, through: otherTable, on: via.on, fixed: mandatoryAt(other.where, otherTable, ok.key.scope.timezone), asked });
         }
         if (q.order !== undefined) {
           const named = q.order
@@ -2215,6 +2282,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             ...(q.cursor === undefined ? {} : { cursor: q.cursor }),
             count: 'none',
           },
+          ...(through === undefined ? {} : { through }),
+          // A shopper's list that counts: its first page says how many rows it holds, to a thousand.
+          ...(shopper?.count === true && !single ? { countCap: SHOPPER_COUNT_MOST } : {}),
           // Anonymous callers never see PII-masked columns, whatever the scope
           // says: masking is a second line and the allow-list is the boundary.
           // A person who proved their mailbox reads their OWN row as it is.
@@ -5732,7 +5802,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         }
         const delivery = await emailDocument(
-          { meta, runtime: deps.documents?.runtime ?? (() => null), logger: request.log },
+          { meta, runtime: deps.documents?.runtime ?? (() => null), logger: request.log, untold: deps.documents?.untold },
           { document: row, profile: null, to },
         );
         return reply.send({ data: { ...documentView(row), delivery } });
@@ -5886,6 +5956,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             await stopOwnLinks(request, ok, found.view, found.db, found.dialect, forget.links!, session.grant.value, now);
           } catch (error) {
             request.log.warn({ err: error }, 'a forgotten person\'s own links could not all be stopped');
+            if (lostRace(error)) return busy(reply);
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
+        }
+        // Their reviews keep their stars and words and lose their name (`reviews/erase.ts`): first, so a person told they are forgotten is.
+        if (deps.reviews !== undefined && found.table.primaryKey.length === 1) {
+          try {
+            await forgetReviews({ meta, installs: await deps.reviews.installs(), view: found.view, db: found.db }, { table: found.table, key: String(row[found.table.primaryKey[0]!]), app: ok.key.managedBy });
+          } catch (error) {
+            request.log.warn({ err: error }, 'a forgotten person\'s reviews could not lose their name');
             if (lostRace(error)) return busy(reply);
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
@@ -6189,6 +6269,173 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if ('unsent' in asked) return fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A new link cannot be sent right now. Get in touch instead.');
         (settle as (() => void) | null)?.();
         return reply.code(202).send({ data: {} });
+      },
+    );
+
+    /*
+     * A CUSTOMER'S REVIEW OF A ROW THEY READ (`reviews/`): what may be
+     * reviewed, and the review taken. Only through a person's own rows —
+     * a session that signed in, or a row's own link, at the verified level,
+     * on an entry that is claimed or seen with a parent that is — of a table
+     * the key's app gives a `review` word. Anything else is the one 404 an
+     * unknown row gets; "not yet" and "done" are told only of a row the
+     * session already reads.
+     */
+    /** The row a review is asked about, as the session reads it, with the app's word; null when answered (refused). */
+    const reviewAt = async (request: FastifyRequest, params: { ref: string; id: string }, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }) => {
+      const session = ok.session;
+      if (ok.key.managedBy === null || ok.key.requiresStaff !== null || session === null || deps.reviews === undefined) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        return null;
+      }
+      const found = await resolveResource(request, reply, ok, params.ref, 'read');
+      if (found === null) return null;
+      // A person's own rows: claimed, or seen with a parent that is. A list anyone reads takes no review.
+      if (found.resource.claim === null && parentOf(found.resource) === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        return null;
+      }
+      if (session.level !== 'verified') {
+        fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
+        return null;
+      }
+      let pk: Row;
+      try {
+        pk = parseRecordId(found.table, params.id);
+      } catch {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        return null;
+      }
+      // Read as `GET /public/records/:ref/:id` reads it: the entry's own filters, the session's claim, a parent the session reaches.
+      const byKey: RecordFilter[] = Object.entries(pk).map(([column, value]) => ({ column, op: 'eq', value }) as RecordFilter);
+      const only = combinePredicates(found.predicate, byKey.length === 1 ? byKey[0]! : { and: byKey })!;
+      const reader = readerFor(found, found.table, found.visibility);
+      let row: Row | null;
+      try {
+        row =
+          ((await reader
+            .selectFrom(found.table.id)
+            .selectAll()
+            .where((eb) => compileFilter(eb as never, { view: found.view, table: found.table, canReadPii: true, dynamic: reader.dynamic, dialect: found.dialect }, only))
+            .executeTakeFirst()) as Row | undefined) ?? null;
+      } catch {
+        row = null;
+      }
+      if (row === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        return null;
+      }
+      const installs = await deps.reviews.installs();
+      const host = await hostReviewOf(meta, installs, found.view, ok.key.managedBy, found.table.id);
+      if (host === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        return null;
+      }
+      return { found, row, pk, host, installs, session };
+    };
+    app.options('/public/records/:ref/:id/review', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/records/:ref/:id/review',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { params: publicRecordParams, response: { 200: publicReviewStateReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const at = await reviewAt(request, request.params, reply, ok);
+        if (at === null) return reply;
+        const { found, row, host } = at;
+        // Reviews off for the app: nothing to offer, and the page hides its reviews.
+        if (host.keeper === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        // A row's own link, on a row whose person never proved who they are (a guest's typed address), is not told
+        // that person's name, nor offered the review: it would be written in their name.
+        const linkOnly = at.session.kind === 'token' && !(await reviewProved(found.db, found.view, found.table, row, host.word));
+        const stamped = row[host.word.stamp];
+        const reviewedAt = stamped === null || stamped === undefined || stamped === '' ? null : wallTimesAsInstants({ at: stamped }, new Map([['at', found.table.columns.get(host.word.stamp)!]]), found.dialect)['at'];
+        return reply.send({
+          data: {
+            open: !linkOnly && (await reviewOpen(found.db, found.view, found.table, row, host.word)),
+            reviewedAt: reviewedAt === null || reviewedAt === undefined ? null : String(reviewedAt instanceof Date ? reviewedAt.toISOString() : reviewedAt),
+            shownName: linkOnly ? '' : ((await shownNameFor(found.db, found.view, found.table, row, host.word)) ?? ''),
+          },
+        });
+      },
+    );
+    app.post(
+      '/public/records/:ref/:id/review',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: {
+          params: publicRecordParams,
+          body: publicReviewBody,
+          response: { 201: publicReviewTakenReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+        },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const at = await reviewAt(request, request.params, reply, ok);
+        if (at === null) return reply;
+        const { found, pk, host, session } = at;
+        // So many tries an hour from one session, refused ones counted too: no flood of guesses at which rows are reviewable.
+        const now = Date.now();
+        const subject = `review:${session.id}`;
+        if ((await challenges.sentSince(subject, now - REVIEW_TRIES_WINDOW_MS, REVIEW_PURPOSE)) >= REVIEW_TRIES) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
+        await challenges.mark({ keyId: ok.key.keyId, ref: request.params.ref, sessionId: session.id, subject, purpose: REVIEW_PURPOSE }, now);
+        if (host.keeper === null) return fail(reply, 409, 'PUBLIC_SWITCHED_OFF', 'Reviews are not taken right now.');
+        // Through a row's own link, only a row whose person proved who they are: never a review in a stranger's name.
+        if (session.kind === 'token' && !(await reviewProved(found.db, found.view, found.table, at.row, host.word))) {
+          return fail(reply, 409, 'PUBLIC_REVIEW_NOT_YET', 'This can be reviewed once you sign in.');
+        }
+        const reviews = found.view.linkTable(host.keeper.reviews);
+        if (reviews === null) return fail(reply, 409, 'PUBLIC_SWITCHED_OFF', 'Reviews are not taken right now.');
+        // The words: plain text, never an address; empty is none.
+        const words = (value: string | null | undefined, max: number): string | null | false => {
+          if (value === null || value === undefined || value.trim() === '') return null;
+          const judged = reviewText(value, max);
+          return judged === null ? false : judged === '' ? null : judged;
+        };
+        const title = words(request.body.title, REVIEW_TITLE_MAX);
+        const body = words(request.body.body, REVIEW_BODY_MAX);
+        if (title === false) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', 'A title is plain words, with no web or e-mail address.', { column: 'title' });
+        if (body === false) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', 'A review is plain words, with no web or e-mail address.', { column: 'body' });
+        // The person the session is, when it signed in on the people's table itself: the row's person must be them.
+        const grantTable = ok.key.scope.byRef.get(session.grant.ref)?.table;
+        const sessionPerson = session.kind === 'token' || grantTable === undefined ? null : { table: found.view.linkTable(grantTable)?.id ?? grantTable, column: session.grant.column, value: String(session.grant.value) };
+        const forgottenStamp = [...ok.key.scope.byRef.values()].find((resource) => resource.claim !== null && resource.forget?.stamp !== undefined && resource.ref === session.grant.ref)?.forget?.stamp ?? null;
+
+        let taken: Awaited<ReturnType<typeof takeReview>>;
+        try {
+          taken = await takeReview({
+            db: found.db,
+            dialect: found.dialect,
+            view: found.view,
+            table: found.table,
+            pk,
+            app: host.app,
+            word: host.word,
+            tableRef: host.tableRef,
+            refOf: host.refOf,
+            reviews,
+            sessionPerson,
+            forgottenStamp,
+            sent: { stars: request.body.stars, title, body },
+            now: new Date(now),
+          });
+        } catch (error) {
+          if (lostToAnother(error) || lostRace(error) || heldBusy(error)) return busy(reply);
+          throw error;
+        }
+        if (taken.kind === 'done') return fail(reply, 409, 'PUBLIC_REVIEW_DONE', 'This has been reviewed already.');
+        if (taken.kind === 'not-yet') return fail(reply, 409, 'PUBLIC_REVIEW_NOT_YET', 'This cannot be reviewed yet.');
+        if (taken.kind !== 'taken') return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+        // Told by the row reviewed — never the words — and to the app's rules as a change of that row.
+        const entity: RecordRef = { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) };
+        await auditWrite(request, ok, 'public.review.created', { ref: request.params.ref }, entity);
+        invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+        await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: taken.before, after: taken.after, origin: 'public' });
+        return reply.code(201).send({ data: { reviewedAt: taken.reviewedAt } });
       },
     );
 

@@ -26,7 +26,7 @@ import { ShortcutsProvider } from '../shell/ShortcutsProvider.js';
 import { Topbar } from '../shell/Topbar.js';
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 import { TrialMount } from './TrialMount.js';
-import { daysLeftAt } from './TrialStrips.js';
+import { daysLeftAt, ownDatabaseReasonWords } from './TrialStrips.js';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
@@ -176,6 +176,13 @@ describe('the trial strips', () => {
   });
 });
 
+describe('why your database cannot be reached, in words', () => {
+  it('says a locked login as that, not as an address this server refuses', () => {
+    expect(ownDatabaseReasonWords('locked')).toBe('its login was refused too often, so it waits up to an hour');
+    expect(ownDatabaseReasonWords('refused-by-us')).toBe('this server does not connect to that address');
+  });
+});
+
 describe('the strips’ own mounts outside the shell', () => {
   beforeAll(() => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { data: { appName: 'Adminium', logoUrl: null, showVersion: false } })));
@@ -308,5 +315,55 @@ describe('Upgrade in the user menu', () => {
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(await screen.findByRole('menuitem', { name: 'Upgrade' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Put this online…' })).toBeNull();
+  });
+});
+
+describe('a trial on the visitor’s own database', () => {
+  const own = { state: 'ready' as const, reason: null, readOnly: false };
+
+  function withOwn(info: Partial<SystemInfo>, signedIn?: Partial<NonNullable<ReturnType<typeof makeBootstrap>['ownDatabase']>>): ReactNode {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(['system', 'info'], { deployLink: false, trial: trialEnding(9 * DAY), ...info });
+    if (signedIn !== undefined) {
+      client.setQueryData(['bootstrap'], makeBootstrap({ ownDatabase: { ...own, host: 'db.acme.io', label: 'Harbor books', editUrl: null, connectionId: 'conn_yours', ...signedIn } }));
+    }
+    return (
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <TooltipProvider>
+            <TrialMount shell />
+          </TooltipProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  it('signed in: "Using your database at {host}" in place of the test-environment line, with Change', async () => {
+    render(withOwn({ ownDatabase: own }, { editUrl: 'https://adminium.app/account/' }));
+    const line = await screen.findByTestId('trial-own-database');
+    expect(line.textContent).toContain('Using your database at db.acme.io');
+    expect(line.getAttribute('role')).toBe('note');
+    expect(screen.queryByTestId('trial-test-environment')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('https://adminium.app/account/');
+    expect(screen.getByTestId('trial-days')).toBeTruthy();
+  });
+
+  it('while it is down: "Can’t reach your database at {host}: why", as a status', async () => {
+    render(withOwn({ ownDatabase: { ...own, state: 'down', reason: 'auth' } }, { state: 'down', reason: 'auth' }));
+    const line = await screen.findByTestId('trial-own-database');
+    expect(line.textContent).toContain('Can’t reach your database at db.acme.io: the user name or password was refused');
+    expect(line.getAttribute('role')).toBe('status');
+    expect(screen.queryByRole('link', { name: 'Change' })).toBeNull();
+  });
+
+  it('before sign-in: no host (the open reply never names one)', async () => {
+    render(withOwn({ ownDatabase: { ...own, state: 'down', reason: 'unreachable' } }));
+    expect((await screen.findByTestId('trial-own-database')).textContent).toContain('Can’t reach your database: it does not answer');
+  });
+
+  it('without one: the test-environment line, as before', async () => {
+    render(withOwn({ ownDatabase: null }));
+    expect((await screen.findByTestId('trial-test-environment')).textContent).toBe(SENTENCE);
+    expect(screen.queryByTestId('trial-own-database')).toBeNull();
   });
 });

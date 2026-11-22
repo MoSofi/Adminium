@@ -100,13 +100,18 @@
       "emptyTitle": "Rien d’installé pour l’instant",
       "missing": "Introuvable",
       "missingBody": "Ses fichiers ne sont pas sur ce serveur, rien n'en est donc chargé. Réinstallez-le, ou supprimez-le.",
+      "untrusted": "Son code n’a pas été chargé : Adminium ne sait pas qui a créé ce paquet (ce n’est ni un paquet livré avec cette version, ni un paquet du catalogue). Installez-le depuis le catalogue pour l’utiliser.",
+      "notLoaded": "Une partie de son code n’a pas été chargée. Le journal du serveur indique pourquoi.",
       "notConnected": "Non connecté",
       "off": "désactivé",
       "on": "activé",
       "title": "Installés",
       "uninstall": "Désinstaller",
       "setUpInPayments": "Configurer dans Paiements",
-      "paymentsWho": "Une personne ayant l’autorisation « Configurer les paiements » le configure dans Paiements."
+      "paymentsWho": "Une personne ayant l’autorisation « Configurer les paiements » le configure dans Paiements.",
+      "sourcesWhere": "Configurez ses sources sur son écran « Sources ».",
+      "sourceEgress": "{source} peut contacter : {hosts}",
+      "sourceWebsite": "{source} : Adminium lit lui-même le site de chaque entreprise"
     },
     "job": {
       "body": "Récupération et vérification. Rien n’est installé sans votre accord.",
@@ -151,7 +156,8 @@
         "title": "{name} {version} téléversé",
         "body": "Installez-le depuis la liste ci-dessus."
       },
-      "untrusted": "Le paquet est enregistré et peut être installé, mais Adminium ne sait pas qui l’a créé : la partie qui prend des décisions pendant l’enregistrement d’une fiche ne s’exécutera pas."
+      "untrusted": "Le paquet est enregistré et peut être installé, mais Adminium ne sait pas qui l’a créé : la partie qui prend des décisions pendant l’enregistrement d’une fiche ne s’exécutera pas.",
+      "untrustedCode": "Le paquet est enregistré et peut être installé, mais Adminium ne sait pas qui l’a créé : le code qu’il exécute dans Adminium ne s’exécutera pas. Installez-le depuis le catalogue pour l’utiliser."
     },
     "subtitle": "Des capacités supplémentaires pour vos applications — expédition, graphisme, données. Chacune indique ce dont elle a besoin avant l’installation.",
     "title": "Modules",
@@ -1171,7 +1177,8 @@
       "rename": "Renommer",
       "resume": "Reprendre",
       "test": "Tester",
-      "saveAsApp": "Enregistrer comme application"
+      "saveAsApp": "Enregistrer comme application",
+      "changeOwnDatabase": "Modifier dans votre compte"
     },
     "card": {
       "lastIntrospected": "Dernière introspection",
@@ -4671,7 +4678,15 @@
       "namePlaceholder": "La raison sociale de votre entreprise",
       "url": "Adresse de l’avis de confidentialité",
       "help": "Affiché sur chaque formulaire, dans le chat et dans la bannière de cookies.",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "dpo": "Contact pour la confidentialité des données (facultatif)",
+      "dpoPlaceholder": "confidentialite@votre-entreprise.fr",
+      "dpoHelp": "À qui les personnes écrivent au sujet de leurs coordonnées, comme votre délégué à la confidentialité des données. Indiqué dans l’e-mail qui dit à une personne trouvée d’où viennent ses coordonnées.",
+      "dpoError": "Utilisez une seule adresse e-mail, comme privacy@example.com.",
+      "peopleFoundHeading": "Votre avis de confidentialité doit aussi indiquer",
+      "peopleFoundSources": "{addOn} garde les coordonnées de travail de personnes. Dites d’où elles viennent :",
+      "peopleFoundWebsite": "Le site web de l’entreprise elle-même",
+      "peopleFoundRecipients": "Et qui reçoit ce qui est recherché : {hosts}"
     },
     "person": {
       "locked": "Ce serveur ne peut pas lire ses clés d’adresse (son secret a été changé) : personne ne peut être trouvé ni effacé. Demandez à la personne qui gère ce serveur.",
@@ -4693,7 +4708,8 @@
         "appRows": "Lignes dans une app",
         "answers": "Réponses aux formulaires",
         "invitations": "Invitations aux enquêtes",
-        "answerFiles": "Fichiers envoyés avec les réponses aux formulaires"
+        "answerFiles": "Fichiers envoyés avec les réponses aux formulaires",
+        "reviews": "Avis"
       },
       "onList": "oui",
       "rows": "{count, plural, one {# ligne} other {# lignes}}",
@@ -4724,7 +4740,8 @@
       "invitations": "{count, plural, one {# invitation} other {# invitations}}",
       "files": "{count, plural, one {# fichier} other {# fichiers}}",
       "chats": "{count, plural, one {# conversation} other {# conversations}}",
-      "chatMessages": "{count, plural, one {# message} other {# messages}}"
+      "chatMessages": "{count, plural, one {# message} other {# messages}}",
+      "reviews": "{count, plural, one {# avis} other {# avis}}"
     },
     "erase": {
       "goes": {
@@ -4737,7 +4754,9 @@
         "answers": "{count, plural, one {# réponse à un formulaire} other {# réponses à des formulaires}} dans {label}",
         "invitations": "{count, plural, one {# invitation à une enquête} other {# invitations à des enquêtes}} dans {label}, conservées sans l’adresse",
         "answerFiles": "{count, plural, one {# fichier envoyé} other {# fichiers envoyés}} avec des réponses à des formulaires dans {label}",
-        "chats": "{count, plural, one {# conversation de chat} other {# conversations de chat}} dans {label}, avec leurs messages"
+        "chats": "{count, plural, one {# conversation de chat} other {# conversations de chat}} dans {label}, avec leurs messages",
+        "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
+        "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
@@ -4805,7 +4824,10 @@
       "viewsKeptFor": "Conservé : {what}",
       "viewsSave": "Enregistrer",
       "viewsSaved": "Enregistré",
-      "viewsSaveFailed": "La durée de conservation n’a pas été enregistrée. Réessayez."
+      "viewsSaveFailed": "La durée de conservation n’a pas été enregistrée. Réessayez.",
+      "foundPeople": "Personnes trouvées — {addOn}",
+      "foundPeopleYears": "{count, plural, one {Conservées # an} other {Conservées # ans}}",
+      "foundPeopleWhy": "Réglé dans les paramètres de {addOn}, à partir du moment où elles ont été trouvées ou de leur dernier message. Une personne qui n’a pas été informée de l’origine de ses coordonnées à sa date limite est alors supprimée."
     },
     "downloads": {
       "processing": "En préparation…",
@@ -5103,6 +5125,7 @@
         "skippedNotAgreed": "Ignoré — n’a pas accepté",
         "skippedNotMarked": "Ignoré — aucun moyen de refuser proposé",
         "skippedOutOfReach": "Ignoré — plus accessible",
+        "skippedNotTold": "Ignoré — personne trouvée, pas encore informée",
         "skippedReserved": "Ignoré — adresse de test",
         "skippedReview": "Ignoré — en attente de vérification",
         "skippedSample": "Ignoré — ligne d’exemple",

@@ -203,7 +203,13 @@
     "delete": "Supprimer",
     "close": "Fermer",
     "settings": "Réglages",
-    "documentNote": "Cette étape appartient à un mappage de document. Modifiez ce qu’elle génère, et à qui elle l’envoie, dans Studio › Mappages de documents."
+    "documentNote": "Cette étape appartient à un mappage de document. Modifiez ce qu’elle génère, et à qui elle l’envoie, dans Studio › Mappages de documents.",
+    "wordsIs": "{link} : {addOn} indique {state}",
+    "wordsNot": "{link} : {addOn} n’indique pas {state}",
+    "wordsIn": "en stock",
+    "wordsLow": "stock bas",
+    "wordsOut": "en rupture",
+    "wordsNote": "Un module complémentaire répond à cette condition. Elle est fausse tant que le module est désactivé ou ne peut pas répondre."
   },
   "op": {
     "is": "est",
@@ -412,7 +418,7 @@
       "ok": "{smtp} · remis à {to}",
       "fail": "ERREUR · {reason}",
       "would": "Enverrait « {subject} » à {to}",
-      "noSmtp": "SMTP n'est pas configuré — Réglages → E-mail",
+      "noSmtp": "SMTP n'est pas configuré — Paramètres → E-mail",
       "noRecipient": "Aucun destinataire : {column} est vide",
       "unfilled": "rien n’a rempli {names}"
     },
@@ -521,5 +527,18 @@
     "subService": "E-mail de service",
     "recheck": "Revérifie le consentement et la liste « Pas d’e-mail » à l’envoi.",
     "older": "Enregistré avant les types d’e-mail : il part comme e-mail de service tant que vous ne choisissez pas."
+  },
+  "companyFill": {
+    "label": "Compléter l’entreprise",
+    "desc": "Les champs vides, depuis des registres gratuits",
+    "title": "Compléter l’entreprise · {addOn}",
+    "by": "Rechercher par",
+    "byValue": "Numéro d’entreprise, sinon nom et ville",
+    "registers": "Registres",
+    "registersOnly": "Les règles n’utilisent que les registres gratuits. Les sites web, les sources payantes et les recherches de personnes ne sont lus que lorsque quelqu’un clique sur Compléter.",
+    "emptyOnly": "Ne remplit que les champs vides. Rien de ce qu’une personne a saisi n’est modifié.",
+    "budget": "Jusqu’à 50 recherches par jour pour les règles, sur chaque registre.",
+    "pick": "Registres · en choisir un",
+    "summary": "Champs vides depuis {registers}"
   }
 }

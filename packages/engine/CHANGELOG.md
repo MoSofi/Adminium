@@ -1,5 +1,37 @@
 # @adminium/engine
 
+## 0.3.70
+
+### Patch Changes
+
+- @adminium/widgets@0.3.70
+
+## 0.3.69
+
+### Patch Changes
+
+- @adminium/widgets@0.3.69
+
+## 0.3.68
+
+### Patch Changes
+
+- @adminium/widgets@0.3.68
+
+## 0.3.67
+
+### Patch Changes
+
+- @adminium/widgets@0.3.67
+
+## 0.3.66
+
+### Patch Changes
+
+- Updated dependencies [949f8a1]
+- Updated dependencies [8607fc5]
+  - @adminium/widgets@0.3.66
+
 ## 0.3.65
 
 ### Patch Changes

@@ -1639,7 +1639,8 @@ export default {
       "system": "System",
       "addOn": "Tilføjelser",
       "app": "Apps",
-      "payments": "Betalinger"
+      "payments": "Betalinger",
+      "leads": "Virksomhedssøgning"
     },
     "column": {
       "action": "Handling",
@@ -2232,6 +2233,23 @@ export default {
     "ended": "Denne prøveperiode er slut.",
     "readOnly": "Skrivebeskyttet: denne prøveperiode er slut",
     "readOnlyChip": "Skrivebeskyttet",
-    "upgradeLine": "Behold denne installation: alt forbliver, som det er."
+    "upgradeLine": "Behold denne installation: alt forbliver, som det er.",
+    "ownDatabase": "Bruger din database på {host}",
+    "ownDatabaseNoHost": "Bruger din egen database",
+    "ownDatabaseDown": "Kan ikke nå din database på {host}: {reason}",
+    "ownDatabaseDownNoHost": "Kan ikke nå din database: {reason}",
+    "ownDatabaseChange": "Skift",
+    "ownDatabaseReason": {
+      "auth": "brugernavn eller adgangskode blev afvist",
+      "unreachable": "den svarer ikke",
+      "dns": "dens adresse kan ikke findes",
+      "tls": "den sikre forbindelse mislykkedes",
+      "refusedByUs": "denne server forbinder ikke til den adresse",
+      "locked": "login blev afvist for mange gange, så der ventes op til en time",
+      "ipv6Only": "den kan kun nås over IPv6",
+      "noDatabase": "databasen findes ikke",
+      "noPermission": "dette login må ikke læse den",
+      "empty": "den har ingen tabeller"
+    }
   }
 } as const;

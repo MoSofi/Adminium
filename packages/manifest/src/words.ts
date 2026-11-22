@@ -318,6 +318,22 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.pagination',
   'publicAccess.rateLimit',
   'publicAccess.response',
+  // A shopper's lists on a list anyone reads: filters, search, order, a filter through another list, a count; and an
+  // entry's own pages from any file, not only one made on an Adminium.
+  'publicAccess.filterable',
+  'publicAccess.searchable',
+  'publicAccess.orderable',
+  'publicAccess.via',
+  'publicAccess.count',
+  'publicAccess.appPagination',
+  // A rule's condition that asks an add-on's words about a row the record links to.
+  'automations.words',
+  // A customer's review of a row, kept by an add-on; the add-on's tables of reviews; an app's role held to its app's rows.
+  'table.review',
+  // Whether a reviewed row's person proved who they are: a row's own link reviews only a proved one.
+  'table.review.proved',
+  'addOn.reviews',
+  'appGrants.appColumn',
   // A new row that moves the earlier rows sharing its link on (a proof sent again).
   'states.supersedes',
   // Words of a sample FILE, not of the manifest: an app's rows for an add-on that ship files of their own, and
@@ -351,6 +367,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'outbox.manyProducers',
   // Further plain columns an online payment's move to paid writes (a ticket order's paid_method).
   'payments.statusSet',
+  // Where an add-on finds companies and people: its sources, each with its hosts and its key; the contract they answer
+  // by; the add-on's tables for what they found; and where a company's details go on an app's companies table.
+  'addOn.sources',
+  'provides.lead-source',
+  'addOn.leads',
+  'people.lead',
+  // A record action Adminium's own record page shows on a kind of declared table (a companies table's "Fill in details").
+  'addOn.slots.on',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -656,6 +680,24 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.producerPayments': '0.3.62',
   'outbox.manyProducers': '0.3.62',
   'payments.statusSet': '0.3.62',
+  // A release before refuses the keys, and the contract as one it does not know (CONTRACT_UNKNOWN).
+  'addOn.sources': '0.3.66',
+  'provides.lead-source': '0.3.66',
+  'addOn.leads': '0.3.66',
+  'people.lead': '0.3.66',
+  'addOn.slots.on': '0.3.66',
+  // A release before refuses the keys (and pages from a file not made on an Adminium).
+  'publicAccess.filterable': '0.3.68',
+  'publicAccess.searchable': '0.3.68',
+  'publicAccess.orderable': '0.3.68',
+  'publicAccess.via': '0.3.68',
+  'publicAccess.count': '0.3.68',
+  'publicAccess.appPagination': '0.3.68',
+  'automations.words': '0.3.68',
+  'table.review': '0.3.68',
+  'table.review.proved': '0.3.70',
+  'addOn.reviews': '0.3.68',
+  'appGrants.appColumn': '0.3.68',
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -696,7 +738,20 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (block['forms'] !== undefined) out.push({ word: 'addOn.forms', path: 'addOn.forms' });
     if (block['chat'] !== undefined) out.push({ word: 'addOn.chat', path: 'addOn.chat' });
     if (block['landing'] !== undefined) out.push({ word: 'addOn.landing', path: 'addOn.landing' });
+    if (block['reviews'] !== undefined) out.push({ word: 'addOn.reviews', path: 'addOn.reviews' });
     if (block['scope'] !== undefined) out.push({ word: 'addOn.scope', path: 'addOn.scope' });
+    if (block['sources'] !== undefined) out.push({ word: 'addOn.sources', path: 'addOn.sources' });
+    if (block['leads'] !== undefined) out.push({ word: 'addOn.leads', path: 'addOn.leads' });
+    // A fill the generated record page draws: the kind of table it acts on, and its words and icon.
+    list(block['slots']).forEach((fill, f) => {
+      if (isDoc(fill) && (fill['on'] !== undefined || fill['label'] !== undefined || fill['labels'] !== undefined || fill['icon'] !== undefined)) {
+        out.push({ word: 'addOn.slots.on', path: `addOn.slots.${String(f)}.on` });
+      }
+    });
+    // A contract named after the release that knows it: an older one would call it unknown, not name the release.
+    list(block['provides']).forEach((entry, p) => {
+      if (isDoc(entry) && entry['contract'] === 'lead-source') out.push({ word: 'provides.lead-source', path: `addOn.provides.${String(p)}.contract` });
+    });
     // A step's person, its record named by a column and filtered, a choice's help line, and the record's own table and key.
     list(block['steps']).forEach((step, s) => {
       if (!isDoc(step)) return;
@@ -795,6 +850,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(copy) && copy['holds'] === 'details') out.push({ word: 'people.copyDetails', path: `people.${String(e)}.copies.${String(c)}.holds` });
         if (isDoc(copy) && copy['from'] !== undefined) out.push({ word: 'people.addOnCopyFrom', path: `people.${String(e)}.copies.${String(c)}.from` });
       });
+      if (isDoc(entry) && entry['lead'] !== undefined) out.push({ word: 'people.lead', path: `people.${String(e)}.lead` });
     });
   }
 
@@ -823,6 +879,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['postings'] !== undefined) out.push({ word: 'table.postings', path: `${at}.postings` });
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
+    if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });
+    if (isDoc(table['review']) && table['review']['proved'] !== undefined) out.push({ word: 'table.review.proved', path: `${at}.review.proved` });
     if (table['belongs'] !== undefined) out.push({ word: 'table.belongs', path: `${at}.belongs` });
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
@@ -837,6 +895,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
     if (table['builtOn'] !== undefined && isDoc(table['states']) && table['states']['create'] !== undefined) out.push({ word: 'shape.create', path: `${at}.states.create` });
     if (table['appGrants'] !== undefined) out.push({ word: 'table.appGrants', path: `${at}.appGrants` });
+    if (isDoc(table['appGrants']) && table['appGrants']['appColumn'] !== undefined) out.push({ word: 'appGrants.appColumn', path: `${at}.appGrants.appColumn` });
     if (isDoc(table['appGrants'])) {
       const actions = list(table['appGrants']['actions']);
       // A table a ledger's code writes, by the add-on's own ledgers.
@@ -1119,6 +1178,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
           if (isDoc(value) && value['setting'] !== undefined && value['else'] !== undefined) out.push({ word: 'automations.settingElse', path: `${at}.${String(n)}.action.values.${ref}` });
           if (isDoc(value) && value['daysAfter'] !== undefined) out.push({ word: 'automations.daysAfter', path: `${at}.${String(n)}.action.values.${ref}` });
         }
+        // A condition or branch step that asks an add-on's words.
+        if (isDoc(node['condition']) && isDoc(node['condition']['left']) && node['condition']['left']['words'] !== undefined) out.push({ word: 'automations.words', path: `${at}.${String(n)}.condition.left.words` });
         list(node['branches']).forEach((branch, b) => steps(isDoc(branch) ? branch['nodes'] : undefined, `${at}.${String(n)}.branches.${String(b)}.nodes`));
       });
     };
@@ -1177,6 +1238,14 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     for (const [key, word] of [['path', 'publicAccess.path'], ['pagination', 'publicAccess.pagination'], ['rateLimit', 'publicAccess.rateLimit'], ['response', 'publicAccess.response']] as const) {
       if (isDoc(entry) && entry[key] !== undefined) out.push({ word, path: `publicAccess.${String(e)}.${key}` });
+    }
+    // A shopper's lists, and pages said by a file not made on an Adminium.
+    for (const key of ['filterable', 'searchable', 'orderable', 'via', 'count'] as const) {
+      if (isDoc(entry) && entry[key] !== undefined) out.push({ word: `publicAccess.${key}`, path: `publicAccess.${String(e)}.${key}` });
+    }
+    const publisher = isDoc(document['publisher']) ? document['publisher']['id'] : undefined;
+    if (isDoc(entry) && entry['pagination'] !== undefined && publisher !== 'local') {
+      out.push({ word: 'publicAccess.appPagination', path: `publicAccess.${String(e)}.pagination` });
     }
   });
   return out;

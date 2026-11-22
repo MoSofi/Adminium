@@ -44,7 +44,7 @@ file. Every file is 8 KB or less.
 | `references/guides/take-payments--overview.md` | Take payments | 399 |
 | `references/guides/take-payments--who-the-seller-is.md` | Who the seller is | 883 |
 | `references/guides/take-payments--what-you-need.md` | What you need | 693 |
-| `references/guides/take-payments--who-may-do-what.md` | Who may do what | 662 |
+| `references/guides/take-payments--who-may-do-what.md` | Who may do what | 1001 |
 | `references/guides/take-payments--set-it-up.md` | Set it up | 5140 |
 | `references/guides/take-payments--on-a-record.md` | On a record | 1326 |
 | `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4111 |
@@ -100,4 +100,5 @@ file. Every file is 8 KB or less.
 | `references/cli/apply-llm-response.md` | `apply-llm-response` | 1251 |
 | `references/cli/export-zip.md` | `export-zip` | 1077 |
 | `references/cli/import-zip.md` | `import-zip` | 3981 |
-| `references/cli/archive.md` | `archive` | 1487 |
+| `references/cli/archive.md` | `archive` | 2229 |
+| `references/cli/check-source.md` | `check-source` | 1480 |

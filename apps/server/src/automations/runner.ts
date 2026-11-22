@@ -72,9 +72,13 @@ import {
   dryRunDocumentRenderAction,
   runDocumentRenderAction,
 } from './actions/document-render.js';
+import { dryRunCompanyFillAction, runCompanyFillAction } from './actions/company-fill.js';
 import type { RenderDeps } from '../documents/render.js';
 import { ActionFailure, type ActionContext, type ActionSource } from './actions/types.js';
 import { evaluateCondition, type ConditionContext } from './conditions.js';
+import { askWords } from './words-condition.js';
+import type { LedgerRuntime } from '../ledgers/registry.js';
+import { connectionTenantConfig } from '@adminium/meta';
 import { countRelatedRows } from './related-count.js';
 import { loadRelated, relatedUses } from './related.js';
 import { staffNamesOf } from './staff-recipient.js';
@@ -111,6 +115,13 @@ export interface RunnerDeps {
    * step fails saying its add-on is not installed.
    */
   steps?: (() => Promise<StepLookup>) | undefined;
+  /** How a `company.fill` step reaches a lead source add-on (`actions/company-fill.ts`). */
+  leadSources?: ActionContext['leadSources'];
+  /**
+   * The installed add-ons' ledgers, for a condition step that asks an
+   * add-on's words (`words-condition.ts`). Absent: such a condition is false.
+   */
+  ledgers?: LedgerRuntime | undefined;
   progress?: ((pct: number, message: string) => void) | undefined;
 }
 
@@ -236,6 +247,7 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
     text,
     secret: deps.secret,
     documents: deps.documents,
+    ...(deps.leadSources === undefined ? {} : { leadSources: deps.leadSources }),
     ...(deps.storage === undefined ? {} : { storage: deps.storage }),
     ...(deps.hub === undefined ? {} : { hub: deps.hub }),
     ...(deps.createTransport === undefined ? {} : { createTransport: deps.createTransport }),
@@ -274,6 +286,21 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
     row: source?.row ?? null,
     table: source?.table ?? null,
     now,
+    // An add-on's words about a link of the record, asked as the step reaches them, on the venue's clock.
+    askWords:
+      source === null
+        ? undefined
+        : async (ask) =>
+            askWords(ask, {
+              ledgers: deps.ledgers,
+              view: source.view,
+              db: source.db,
+              timezone: (await connectionTenantConfig(deps.meta, source.connectionId))?.timezone ?? 'UTC',
+              app: input.rule.managedBy,
+              table: source.table,
+              row: source.row,
+              now: new Date(now),
+            }),
     countRelated:
       source === null
         ? undefined
@@ -478,6 +505,8 @@ async function runAction(node: AutomationNode, ctx: ActionContext) {
       return runDocumentRenderAction(node.action, ctx);
     case 'add-on.step':
       return runAddOnStepAction(node.action, ctx);
+    case 'company.fill':
+      return runCompanyFillAction(node.action, ctx);
   }
 }
 
@@ -500,6 +529,8 @@ async function dryRunAction(node: AutomationNode, ctx: ActionContext) {
       return dryRunDocumentRenderAction(node.action, ctx);
     case 'add-on.step':
       return dryRunAddOnStepAction(node.action, ctx);
+    case 'company.fill':
+      return dryRunCompanyFillAction(node.action, ctx);
   }
 }
 

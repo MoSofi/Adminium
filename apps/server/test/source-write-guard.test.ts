@@ -20,6 +20,12 @@ const SRC = join(import.meta.dirname, '..', 'src');
 
 const ALLOWED: Record<string, string> = {
   'crud/write-service.ts': 'the write service itself',
+  'reviews/take.ts':
+    "a customer's review, written by Adminium into the add-on's own reviews table with the row's stamp, in one transaction under the row's lock: every column the server's own, the add-on's table one no person, hook or rule writes, and the stamp the reviewed row's only change, told to the rules as a change of that row after it commits",
+  'reviews/tables.ts':
+    "a reviews add-on's totals, kept by Adminium alone inside the write of the review whose state moved (or worked out again from the published reviews): a table no person, hook or rule writes",
+  'reviews/erase.ts':
+    "a forgotten person's reviews losing their name and whose they are, inside the forgetting or the erasure: Adminium's own columns of the add-on's table, as an erasure empties a person's other rows",
   'crud/band.ts':
     "a total's band picked again inside the write service's own settle (`settleParent`): the link and what is copied through it, Adminium's own columns of the parent row it already holds, written as the settle writes its totals and formulas — no rule of the table decides them and no hook or live frame is owed for a value nobody typed",
   'schema-ddl/sqlite-rebuild.ts': 'a schema change: rows are copied into the rebuilt table unchanged',
@@ -61,8 +67,22 @@ const ALLOWED: Record<string, string> = {
     "a named survey's invitation marked answered by the answer sent with its token, in that answer's own transaction and only while still unanswered, so two sends with one token spend it once: Adminium's own record of a link it made, never a person's save",
   'chat/store.ts':
     "a live chat's conversation moved with its messages (its last message, its automatic count, its state, the visitor's heartbeat, the details they typed, the row it became), in a chat add-on's own conversations table, which Adminium alone writes (the manifest refuses any role, grant, step or public entry that would): the inserts go through the write service's check, and each change publishes the table's live frame itself",
+  'leads/found-store.ts':
+    "a found person's row, which only Adminium writes: marked told or not when their tell mail goes or fails, and given its outbox row — a row no person writes, so no rule, hook or live frame is owed for it (`compose.ts` refuses a person's own write)",
+  'privacy/found-people.ts':
+    "a found person's rows, tell mails and fields' sources deleted by key, as the system, by a person's erasure under the privacy action and the keeping sweep, as a chat's conversations are (chat/transcripts.ts)",
+  'routes/mail-door/object.ts':
+    "a found person's own people row deleted once they objected and were erased in place, and only when no other row links to it: the person asked for it, through their mail's signed link, with nothing of theirs left in it to tell a rule or a screen",
   'chat/transcripts.ts':
     "a chat add-on's conversations removed with their messages and the answerer's choices, by key, as the system: by a person's erasure under the privacy action, and by the daily keeping sweep the add-on's own setting asks for, as form answers are (forms/answers.ts) — rows no person writes, so no rule, hook or live frame is owed for them",
+  'leads/write.ts':
+    "a field's source noted in a lead source add-on's fields' sources table, which Adminium alone writes (`compose.ts` refuses a person's own write): the one before it replaced and the new one checked by the write service, beside the fill or add the person made through the data routes — a row no person writes, so no rule, hook or live frame is owed for it",
+  'leads/sole-trader.ts':
+    "a sole trader's mark in a lead source add-on's fields' sources table, which Adminium alone writes (`compose.ts` refuses a person's own write): the one before it replaced and the new one checked by the write service, taken away again when the person is not kept — a row no person writes, so no rule, hook or live frame is owed for it",
+  'leads/people.ts':
+    "what keeping a found person half-wrote, taken away again as the engine when the rest could not be written (their tell mail, their found person's row, the contact the staff member's save had just made): the person was never kept, so no rule, screen or live frame is owed a removal of what nobody was told was there",
+  'routes/leads/index.ts':
+    "the company row the lead door had just added for a sole trader, removed as the engine when the person it is could not be kept, whoever asked: a person's details may not stay with nobody told, and a rep's missing delete grant must not keep them",
   'forms/files.ts':
     "a form answer's files in the forms add-on's own files table, which Adminium alone writes (the manifest refuses any role, grant, step or public entry that would): written with the answer they belong to and removed with it, as a ledger's receipts are — no rule, hook or live frame is owed for rows no person writes",
 };

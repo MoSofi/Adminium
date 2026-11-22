@@ -13,6 +13,7 @@
  * to translate later — and it avoids serving translation bundles to anonymous
  * callers, which `routes/i18n/index.ts` refuses in writing.
  */
+import { SHOPPER_OPS } from '@adminium/manifest';
 import { z } from 'zod';
 
 import { PUBLIC_ACTIONS, PUBLIC_RESPONSE_SHAPES } from '../../public-api/scope.js';
@@ -31,6 +32,8 @@ export const publicListQuery = z.object({
   q: z.string().max(256).optional(),
   order: z.string().max(256).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
+  /** On a shopper's list that filters through another ref's rows: the conditions ONE of those rows must hold, in `where`'s grammar (AND only). */
+  via: z.string().max(4096).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   cursor: z.string().max(2048).optional(),
   // No `count`: the vocabulary is `none` and nothing else.
@@ -159,6 +162,19 @@ export const publicConfigReply = z.object({
         orderable: z.array(z.string()),
         writable: z.array(z.string()),
         limit: z.number().int(),
+        /**
+         * A shopper's list: the operators each filterable column takes (no
+         * `or`, no pattern); what may be asked of another ref's rows through
+         * `via` (sent as `via=`, all of it held by ONE of those rows); and
+         * whether the first page says how many rows there are (`count`).
+         */
+        shopper: z
+          .object({
+            ops: z.record(z.string(), z.array(z.enum(SHOPPER_OPS))),
+            via: z.object({ ref: z.string(), ops: z.record(z.string(), z.array(z.enum(SHOPPER_OPS))) }).optional(),
+            count: z.literal(true).optional(),
+          })
+          .optional(),
         /** How a list of this ref answers. */
         response: z.object({ shape: z.enum(PUBLIC_RESPONSE_SHAPES) }),
         /** Present on an availability ref: ask `/availability/<ref>`, never `/records`. */
@@ -191,6 +207,8 @@ export const publicListReply = z.object({
     })
     .optional(),
   cursor: z.object({ next: z.string().nullable() }).optional(),
+  /** A shopper's list that counts: on its first page, the rows it holds, to a thousand (`atLeast`: a thousand or more). */
+  count: z.object({ rows: z.number().int(), atLeast: z.boolean() }).optional(),
 });
 
 /**
@@ -597,6 +615,9 @@ export const PUBLIC_ERROR_CODES = [
   'SURFACE_OFF',
   /** A sign-in or shared link that opens nothing any more: used, expired, stopped or taken back (410). */
   'LINK_EXPIRED',
+  // A customer's review (`reviews/`): the row was reviewed already; it cannot be reviewed yet (the order is not shipped).
+  'PUBLIC_REVIEW_DONE',
+  'PUBLIC_REVIEW_NOT_YET',
 ] as const;
 export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 
@@ -686,3 +707,12 @@ export const tokenClaimBody = z.object({ token: z.string().min(8).max(40) }).str
 
 /** A resend always answers the same: nothing about the link or its person. */
 export const linkResendReply = z.object({ data: z.object({}) });
+
+/** A customer's review of a row they read (`POST /public/records/:ref/:id/review`): whole stars, and plain words. */
+export const publicReviewBody = z
+  .object({ stars: z.number().int().min(1).max(5), title: z.string().max(400).nullable().optional(), body: z.string().max(8_000).nullable().optional() })
+  .strict();
+/** Whether a row may be reviewed now, when it was, and the name its review shows (`GET …/review`). */
+export const publicReviewStateReply = z.object({ data: z.object({ open: z.boolean(), reviewedAt: z.string().nullable(), shownName: z.string() }) });
+/** A review taken: the moment the row was stamped. */
+export const publicReviewTakenReply = z.object({ data: z.object({ reviewedAt: z.string() }) });

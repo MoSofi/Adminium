@@ -110,13 +110,18 @@ export default {
       "emptyTitle": "Nothing installed yet",
       "missing": "Chybí",
       "missingBody": "Jeho soubory na tomto serveru nejsou, takže se z něj nenačte nic. Nainstalujte jej znovu, nebo jej odeberte.",
+      "untrusted": "Jeho kód se nenačetl: Adminium neví, kdo tento balíček vytvořil (není to balíček dodaný s touto verzí ani balíček z katalogu). Chcete-li ho používat, nainstalujte ho z katalogu.",
+      "notLoaded": "Část jeho kódu se nenačetla. Důvod uvádí protokol serveru.",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "Nastavit v Platbách",
-      "paymentsWho": "Nastaví ho v Platbách někdo s oprávněním „Nastavit platby“."
+      "paymentsWho": "Nastaví ho v Platbách někdo s oprávněním „Nastavit platby“.",
+      "sourcesWhere": "Zdroje nastavte na jeho obrazovce Zdroje.",
+      "sourceEgress": "{source} smí kontaktovat: {hosts}",
+      "sourceWebsite": "{source}: Adminium čte web každé firmy samo"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -161,7 +166,8 @@ export default {
         "title": "Nahráno: {name} {version}",
         "body": "Nainstalujte ho ze seznamu výše."
       },
-      "untrusted": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: jeho část, která rozhoduje při ukládání záznamu, se nespustí."
+      "untrusted": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: jeho část, která rozhoduje při ukládání záznamu, se nespustí.",
+      "untrustedCode": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: kód, který spouští uvnitř Adminium, se nespustí. Chcete-li ho používat, nainstalujte ho z katalogu."
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1181,7 +1187,8 @@ export default {
       "rename": "Přejmenovat",
       "resume": "Obnovit",
       "test": "Otestovat",
-      "saveAsApp": "Uložit jako aplikaci"
+      "saveAsApp": "Uložit jako aplikaci",
+      "changeOwnDatabase": "Změnit ve vašem účtu"
     },
     "card": {
       "lastIntrospected": "Poslední introspekce",
@@ -4681,7 +4688,15 @@ export default {
       "namePlaceholder": "Oficiální název vaší firmy",
       "url": "Adresa zásad ochrany osobních údajů",
       "help": "Zobrazuje se u každého formuláře, v chatu a v cookie liště.",
-      "save": "Uložit"
+      "save": "Uložit",
+      "dpo": "Kontakt ve věcech soukromí údajů (nepovinné)",
+      "dpoPlaceholder": "soukromi@vase-firma.cz",
+      "dpoHelp": "Komu lidé píší ohledně svých údajů, například váš pověřenec. Uveden v e-mailu, který nalezené osobě říká, odkud její údaje pocházejí.",
+      "dpoError": "Použijte jednu e-mailovou adresu, například privacy@example.com.",
+      "peopleFoundHeading": "Vaše zásady ochrany osobních údajů musí uvádět také",
+      "peopleFoundSources": "{addOn} uchovává pracovní údaje lidí. Uveďte, odkud pocházejí:",
+      "peopleFoundWebsite": "Vlastní web firmy",
+      "peopleFoundRecipients": "A kdo dostává to, co se hledá: {hosts}"
     },
     "person": {
       "locked": "Tento server nemůže přečíst své klíče adres (jeho tajný klíč byl změněn), takže nikoho nelze najít ani vymazat. Obraťte se na toho, kdo server spravuje.",
@@ -4703,7 +4718,8 @@ export default {
         "appRows": "Řádky v aplikaci",
         "answers": "Odpovědi z formulářů",
         "invitations": "Pozvánky do průzkumů",
-        "answerFiles": "Soubory odeslané s odpověďmi z formulářů"
+        "answerFiles": "Soubory odeslané s odpověďmi z formulářů",
+        "reviews": "Recenze"
       },
       "onList": "ano",
       "rows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
@@ -4734,7 +4750,8 @@ export default {
       "invitations": "{count, plural, one {# pozvánka} few {# pozvánky} many {# pozvánky} other {# pozvánek}}",
       "files": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}}",
       "chats": "{count, plural, one {# konverzace} few {# konverzace} many {# konverzace} other {# konverzací}}",
-      "chatMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}"
+      "chatMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
+      "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}"
     },
     "erase": {
       "goes": {
@@ -4747,7 +4764,9 @@ export default {
         "answers": "{count, plural, one {# odpověď z formuláře} few {# odpovědi z formulářů} many {# odpovědi z formulářů} other {# odpovědí z formulářů}} v {label}",
         "invitations": "{count, plural, one {# pozvánka do průzkumu} few {# pozvánky do průzkumu} many {# pozvánky do průzkumu} other {# pozvánek do průzkumu}} v {label}, uchováno bez adresy",
         "answerFiles": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}} z odpovědí na formuláře v {label}",
-        "chats": "{count, plural, one {# konverzace v chatu} few {# konverzace v chatu} many {# konverzace v chatu} other {# konverzací v chatu}} v {label}, i se zprávami"
+        "chats": "{count, plural, one {# konverzace v chatu} few {# konverzace v chatu} many {# konverzace v chatu} other {# konverzací v chatu}} v {label}, i se zprávami",
+        "foundPeople": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} o tom, kde byli nalezeni, v {label}, s e-maily, které jim to sdělily",
+        "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",
@@ -4815,7 +4834,10 @@ export default {
       "viewsKeptFor": "Uchováno: {what}",
       "viewsSave": "Uložit",
       "viewsSaved": "Uloženo",
-      "viewsSaveFailed": "Doba uchování se neuložila. Zkuste to znovu."
+      "viewsSaveFailed": "Doba uchování se neuložila. Zkuste to znovu.",
+      "foundPeople": "Nalezení lidé — {addOn}",
+      "foundPeopleYears": "{count, plural, one {Uchováno # rok} few {Uchováno # roky} many {Uchováno # roku} other {Uchováno # let}}",
+      "foundPeopleWhy": "Nastaveno v nastavení doplňku {addOn}, od chvíle nalezení nebo od chvíle, kdy naposledy napsali. Kdo se do svého termínu nedozvěděl, odkud jeho údaje pocházejí, je pak smazán."
     },
     "downloads": {
       "processing": "Připravuje se…",
@@ -5113,6 +5135,7 @@ export default {
         "skippedNotAgreed": "Přeskočeno — nesouhlasil(a)",
         "skippedNotMarked": "Přeskočeno — nebyla nabídnuta možnost odmítnout",
         "skippedOutOfReach": "Přeskočeno — už není v dosahu",
+        "skippedNotTold": "Přeskočeno — nalezená osoba, zatím nebyla informována",
         "skippedReserved": "Přeskočeno — testovací adresa",
         "skippedReview": "Přeskočeno — čeká na kontrolu",
         "skippedSample": "Přeskočeno — ukázkový řádek",

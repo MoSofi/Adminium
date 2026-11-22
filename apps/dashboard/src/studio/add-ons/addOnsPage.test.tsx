@@ -231,6 +231,39 @@ describe('AddOnsPage', () => {
     expect(await screen.findByRole('tab', { name: 'Setup' })).toBeTruthy();
   });
 
+  it('sends an add-on with sources to its own Sources screen: no connect form, no Connected badge, no Disconnect', async () => {
+    await renderPage({
+      installed: [
+        makeAddOn({
+          key: 'company-finder',
+          name: 'Company finder',
+          connected: true,
+          connectKind: 'api-key',
+          provides: [{ contract: 'lead-source', version: 1 }],
+          networkAllow: ['api.company-information.service.gov.uk', 'api.hunter.io', 'status.example'],
+          sources: [
+            { source: 'companies-house', hosts: ['api.company-information.service.gov.uk'], readsWebsites: false },
+            { source: 'hunter', hosts: ['api.hunter.io'], readsWebsites: false },
+            { source: 'website', hosts: [], readsWebsites: true },
+          ],
+        }),
+        // One with no key saved yet: still no connect form.
+        makeAddOn({ key: 'people-finder', name: 'People finder', connected: false, connectKind: 'api-key', provides: [{ contract: 'lead-source', version: 1 }], settings: [{ key: 'hunter_key', type: 'string', secret: true }] as never }),
+      ],
+    });
+    expect((await screen.findByTestId('add-on-company-finder-sources-where')).textContent).toBe('Set up its sources on its own Sources screen.');
+    expect(screen.getByTestId('add-on-people-finder-sources-where')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+    expect(screen.queryByText('Connected')).toBeNull();
+    expect(screen.queryByText('Not connected')).toBeNull();
+    // Each source's hosts on a line of their own; a host no source names, after them.
+    expect(screen.getByTestId('add-on-company-finder-source-companies-house-egress').textContent).toContain('companies-house may contact: api.company-information.service.gov.uk');
+    expect(screen.getByTestId('add-on-company-finder-source-hunter-egress').textContent).toContain('hunter may contact: api.hunter.io');
+    expect(screen.getByTestId('add-on-company-finder-source-website-egress').textContent).toContain('website: Adminium reads each company’s own website itself');
+    expect(screen.getByText(/May contact: status\.example$/)).toBeTruthy();
+  });
+
   it('says who sets a payment service up, to someone without a payments key', async () => {
     await renderPage({
       respond: (_method, url) => (url.startsWith('/api/v1/bootstrap') ? { status: 200, body: { data: makeBootstrap({ nav: { groups: [] }, roles: ['admin'], systemActions: ['manifests.manage'] }) } } : undefined),
@@ -274,6 +307,15 @@ describe('AddOnsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText(/Adminium does not know who made it: the part of it that decides things while a record is saved will not run/)).toBeTruthy();
+  });
+
+  it('says before consent that a package nobody vouches for installs without the code it runs inside Adminium', async () => {
+    const user = userEvent.setup();
+    await renderPage({ respond: (method, url) => (method === 'GET' && url.endsWith('/holiday-calendars/plan') ? { status: 200, body: { plan: makePlan(), providerWillNotRun: true } } : undefined) });
+    await user.click(await screen.findByRole('button', { name: 'Install' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/Adminium does not know who made it: the code it runs inside Adminium will not run/)).toBeTruthy();
+    expect(within(dialog).queryByText(/decides things while a record is saved/)).toBeNull();
   });
 
   it('refuses to offer Install when the plan cannot be applied', async () => {
@@ -463,6 +505,24 @@ describe('AddOnsPage', () => {
       expect(
         screen.getByText(/Its files are not on this server, so none of it loads/),
       ).toBeTruthy();
+    });
+
+    it('says on its row when an installed add-on’s code was left out because nobody vouches for its package', async () => {
+      await renderPage({ installed: [makeAddOn({ notLoaded: [{ reason: 'UNTRUSTED_PROVIDER', contract: 'document-render@1' }] })] });
+      const note = await screen.findByText(/Its code did not load: Adminium does not know who made this package/);
+      expect(note.closest('[data-part="add-on-not-loaded"]')).not.toBeNull();
+      expect(screen.getByText(/Install it from the catalogue to use it/)).toBeTruthy();
+    });
+
+    it('says part of an installed add-on’s code did not load for any other reason', async () => {
+      await renderPage({ installed: [makeAddOn({ notLoaded: [{ reason: 'IMPORT_FAILED', contract: 'document-render@1' }] })] });
+      expect(await screen.findByText('Part of its code did not load. The server’s log says why.')).toBeTruthy();
+    });
+
+    it('says nothing of the kind when all of an installed add-on’s code loaded', async () => {
+      await renderPage({ installed: [makeAddOn({ notLoaded: [] })] });
+      expect((await screen.findAllByText(makeAddOn().name)).length).toBeGreaterThan(0);
+      expect(document.querySelector('[data-part="add-on-not-loaded"]')).toBeNull();
     });
 
     it('marks an installed add-on whose files are gone, and offers the re-download', async () => {
@@ -902,6 +962,18 @@ describe('AddOnsPage', () => {
       await user.type(screen.getByLabelText(/Integrity/), 'sha512-abc==');
       await user.click(screen.getByRole('button', { name: 'Upload' }));
       expect(await screen.findByText(/The package is stored and can be installed, but Adminium does not know who made it/)).toBeTruthy();
+    });
+
+    it('a package stored whose provider or event code nobody vouches for says, with the upload, that code will not run', async () => {
+      const user = userEvent.setup();
+      await renderPage({ upload: { status: 201, body: { key: 'kit', version: '1.0.0', name: 'Kit', files: 3, integrity: 'sha512-abc==', providerWillNotRun: true } } });
+      await screen.findByRole('button', { name: 'Upload' });
+      await user.upload(screen.getByLabelText('Package file (.tgz)'), new File([new Uint8Array([1, 2, 3])], 'kit.tgz', { type: 'application/gzip' }));
+      await user.type(screen.getByLabelText(/Integrity/), 'sha512-abc==');
+      await user.click(screen.getByRole('button', { name: 'Upload' }));
+      expect(await screen.findByText(/Uploaded Kit 1.0.0/)).toBeTruthy();
+      expect(screen.getByText(/the code it runs inside Adminium will not run/).closest('[data-part="add-on-upload-untrusted-code"]')).not.toBeNull();
+      expect(screen.queryByText(/decides things while a record is saved/)).toBeNull();
     });
   });
 

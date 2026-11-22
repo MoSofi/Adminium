@@ -30,10 +30,14 @@
  *     their files) and the survey invitations sent to them lose the address
  *     and the name (`form-answers.ts`); their website chats are deleted with
  *     their messages and the answerer's choices (`chat-transcripts.ts`),
- *     found by the address and by the rows of theirs a chat became; an entry written about one of those
+ *     found by the address and by the rows of theirs a chat became; a person
+ *     a source found loses their found person's rows, their tell mails and
+ *     their fields' sources (`found-people.ts`), and only the days they were
+ *     told on are kept, in the audit entry below; an entry written about one of those
  *     rows while the erasure ran is emptied too;
- *  7. one audit entry of its own says what was done: counts, and the keyed
- *     hash of the address. Never the address, never the name.
+ *  7. one audit entry of its own says what was done: counts, the keyed
+ *     hash of the address, and the days a found person was told on. Never
+ *     the address, never the name.
  *
  * Done in that order so that one cut short can be run again: until step 6
  * their rows still hold the address, and the next run finds them and does
@@ -60,9 +64,14 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
 import type { FileStore } from '../files/store.js';
 import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type CopyLink, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
-import { findPersonRows, writePersonRows, type ErasedSource, type LeftColumn, type PersonRows } from './erase-rows.js';
+import { blankRow, findPersonRows, pkOf, writePersonRows, type ErasedSource, type LeftColumn, type PersonRows } from './erase-rows.js';
 import { eraseFormRows, findFormRows, formImageTargets } from './form-answers.js';
+import { blankReviews } from '../reviews/erase.js';
+import { findReviewsOf } from './reviews.js';
+import type { AddOnInstalls } from '../apps/table-ref.js';
 import { eraseChatRows, findChatRows, type TheirRow } from './chat-transcripts.js';
+import { eraseFoundPeopleRows, findFoundPeopleRows, type FoundPersonRows } from './found-people.js';
+import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { erasePageVisits, findPageVisits } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
 import type { AnswerFilesRemover } from '../forms/answers.js';
@@ -87,6 +96,8 @@ export interface EraseDeps {
    * its address, and sends nothing (`public-api/identity-email-watch.ts`).
    */
   signIns?: ((event: RecordWriteEvent) => Promise<void>) | undefined;
+  /** What is installed: a reviews add-on's reviews of theirs keep their stars and words and lose their name (`reviews/erase.ts`). */
+  reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -94,10 +105,71 @@ export interface EraseDeps {
 export interface EraseScope {
   apps: AppScope;
   by: string;
+  /**
+   * The keeping sweep's erasure of one found person (`leads/sweep.ts`): only
+   * these people rows of theirs (their contact, while it still holds the
+   * address), and these found people's own rows (`findFoundPersonRows`).
+   * Nothing else kept at the address: what they gave the business since is
+   * kept for its own purpose. Their address goes on the do-not-email list.
+   */
+  only?: { rows: readonly TheirRow[]; found: readonly FoundPersonRows[] } | undefined;
+}
+
+/** The rows of `found` that are these people rows of theirs, and nothing else (no copy, no mail). */
+function onlyTheseRows(found: PersonRows, rows: readonly TheirRow[]): PersonRows {
+  const wanted = new Set(rows.map((row) => `${row.connectionId}\u0000${row.table}\u0000${row.key}`));
+  const databases = found.databases
+    .map((database) => ({
+      ...database,
+      sources: database.sources
+        .filter((source) => source.kind === 'people')
+        .map((source) => ({ ...source, rows: source.rows.filter((row) => wanted.has(`${source.connectionId}\u0000${source.table.id}\u0000${row.key}`)) }))
+        .filter((source) => source.rows.length > 0),
+    }))
+    .filter((database) => database.sources.length > 0);
+  const tables = new Set(databases.flatMap((database) => database.sources.map((source) => `${source.connectionId}\u0000${source.table.id}`)));
+  return { address: found.address, databases, left: found.left.filter((one) => tables.has(`${one.connectionId}\u0000${one.table}`)) };
+}
+
+/**
+ * A sole trader's company rows (`found-people.ts`), emptied in place with their rows: each a source of the erasure's
+ * own, so its audit images are scrubbed and it is written in its database's one transaction.
+ */
+async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonly FoundPersonRows[], erasedName: string): Promise<PersonRows> {
+  const out: PersonRows = { ...rows, databases: [...rows.databases], left: [...rows.left] };
+  for (const one of found) {
+    if (one.companies.length === 0) continue;
+    let database = out.databases.find((held) => held.connectionId === one.connectionId);
+    if (database === undefined) {
+      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forOthers: true }), sources: [] };
+      out.databases.push(database);
+    } else {
+      database = { ...database, sources: [...database.sources] };
+      out.databases[out.databases.findIndex((held) => held.connectionId === one.connectionId)] = database;
+    }
+    const left = new Map<string, number>();
+    for (const company of one.companies) {
+      const blank = blankRow(company.table, company.row, company.columns, one.dialect, erasedName, left);
+      database.sources.push({
+        id: `found-people-company-${one.addOn.key}`,
+        kind: 'copy',
+        connectionId: one.connectionId,
+        table: company.table,
+        app: one.addOn.key,
+        ref: 'sole-trader',
+        label: company.table.table.label ?? company.table.name,
+        copies: [],
+        rows: [{ key: company.key, pk: pkOf(company.table, company.row), before: company.row, ...blank }],
+      });
+      for (const [column, count] of left) out.left.push({ connectionId: one.connectionId, table: company.table.id, column, rows: count });
+      left.clear();
+    }
+  }
+  return out;
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -126,6 +198,12 @@ export interface EraseResult {
   filesFailed: number;
   /** The keyed hash the erasure's own audit entry keeps. */
   address: { hash: string; version: number };
+  /**
+   * The days a person a source found was told on (`YYYY-MM-DD`), one per
+   * found person erased who was told: all the erasure keeps of them, in its
+   * own audit entry beside the hash ("told on {date}").
+   */
+  told: string[];
 }
 
 /** Their copies' rows, with the columns of each that are theirs: what their files are read from (`copyFileIds`). */
@@ -212,6 +290,15 @@ export async function previewErasure(deps: EraseDeps, rawAddress: string, scope?
     const table = one.addOn.conversations;
     if (table !== null && one.conversations.length > 0) goes.push({ kind: 'chat-conversations', count: one.conversations.length, connectionId: one.connectionId, table: table.id, app: one.addOn.key, label: table.table.label ?? table.name });
   }
+  // A narrowed erasure reaches the found people its rows' links reach, never one found by the address alone.
+  for (const one of await findFoundPeopleRows(deps, whole ? address : '', theirRows(rows))) {
+    const table = one.addOn.foundPeople;
+    if (table !== null && one.found.length > 0) goes.push({ kind: 'found-people', count: one.found.length, connectionId: one.connectionId, table: table.id, app: one.addOn.key, label: table.table.label ?? table.name });
+  }
+  // Their reviews: kept, without their name or whose they are.
+  for (const { found } of await findReviewsOf(deps, people, apps)) {
+    goes.push({ kind: 'reviews', count: found.keys.length, connectionId: found.connectionId, table: found.table.id, app: found.addOn, label: found.table.table.label ?? found.table.name });
+  }
   const consent = await consentIds(deps.consent, address, people, whole);
   if (consent > 0) goes.push({ kind: 'consent', count: consent });
   const visits = whole ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0;
@@ -231,21 +318,28 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   const now = deps.now ?? Date.now;
   const address = searchAddress(rawAddress);
   const apps = scope?.apps ?? null;
-  const whole = apps === null;
+  const only = scope?.only;
+  const whole = apps === null && only === undefined;
   const started = now();
   // The keys first: while they cannot be read, nothing is touched (the caller answers 503).
   const hash = await personHash(meta, deps.secret, address);
   const hashes = await personHashes(meta, deps.secret, address);
   const erasedName = await erasedNameOf(meta);
-  const rows = await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps);
+  const all = await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps);
+  const narrowed = only === undefined ? all : onlyTheseRows(all, only.rows);
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
-  const chats = whole ? await findChatRows(deps, address, theirRows(rows)) : [];
+  const chats = whole ? await findChatRows(deps, address, theirRows(narrowed)) : [];
+  // …and so is a found person's row, which names their row by its key (a narrowed erasure: only by their rows).
+  const foundPeople = only !== undefined ? only.found : await findFoundPeopleRows(deps, whole ? address : '', theirRows(narrowed));
+  // A sole trader's company row is theirs: emptied with them.
+  const rows = await withSoleTraders(deps, narrowed, foundPeople, erasedName);
   const people = peopleRefs(rows);
   const counts: Record<string, number> = {};
 
   // 1. Still stopped, by the hash alone. The do-not-email list is the workspace's: an erasure for some apps leaves it.
-  if (whole) {
+  //    The keeping sweep's stops the found person: a source that finds them again is refused.
+  if (whole || only !== undefined) {
     await consent.eraseDisplay(address, { addIfMissing: true, at: started });
     counts['stop-list'] = 1;
   }
@@ -299,8 +393,16 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   counts['files'] = files.purged;
   filesFailed += files.failed;
 
+  // Their reviews, found while their rows still name them: blanked with their rows, and scrubbed from the log with them.
+  const reviewed = await findReviewsOf(deps, people, apps);
+
   // 5. The audit log and the removed-row history.
-  const targets = [...rows.databases.flatMap((database) => database.sources.map(imageTarget)), ...formImageTargets(forms)];
+  const targets = [
+    ...rows.databases.flatMap((database) => database.sources.map(imageTarget)),
+    ...formImageTargets(forms),
+    // A review's name and whose it is, in what the log kept of it.
+    ...reviewed.map(({ found }): ImageTarget => ({ connectionId: found.connectionId, table: found.table.id, keys: found.keys, columns: new Map(found.keys.map((key) => [key, ['shown_name', 'person_table', 'person_key']])), own: false })),
+  ];
   const removed = await scrubRemovedRows(meta, targets, copyLinks(rows));
   let audit = await scrubAuditImages(meta, [...targets, ...removed.copies]);
   const swept = await sweepAddress(meta, address);
@@ -309,7 +411,13 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   // 6. Their rows.
   Object.assign(counts, await writePersonRows(rows));
   Object.assign(counts, await eraseFormRows(forms, erasedName, deps.answerFiles));
+  let blanked = 0;
+  for (const { db, found } of reviewed) blanked += await blankReviews(db, found);
+  if (blanked > 0) counts['reviews'] = blanked;
   Object.assign(counts, await eraseChatRows(chats, deps.chatForget));
+  // The people a source found: gone, but for the days they were told on.
+  const found = await eraseFoundPeopleRows(foundPeople);
+  Object.assign(counts, found.counts);
   // "Pages they saw": the visitors joined to their address, with their visits.
   if (whole) {
     const gone = await erasePageVisits(meta, deps.secret, address);
@@ -319,5 +427,5 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   audit += await scrubAuditImages(meta, targets, started);
   counts['audit'] = audit + swept.audit;
 
-  return { counts, left: rows.left, filesFailed, address: { hash: hash.hash, version: hash.version } };
+  return { counts, left: rows.left, filesFailed, address: { hash: hash.hash, version: hash.version }, told: found.told };
 }

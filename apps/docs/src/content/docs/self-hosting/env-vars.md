@@ -63,6 +63,10 @@ half-configured and fail later.
 | `ADMINIUM_OPERATOR_MAIL_FROM` | With `ADMINIUM_OPERATOR_SMTP_URL` | — | The address your mail server pins for this installation, `shop-7f3a9c@mail.example.com`. Each needs the other, or the boot fails. |
 | `ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY` | No | `500` | Mail people write, a day, through `ADMINIUM_OPERATOR_SMTP_URL`. Account mail is not counted. |
 | `ADMINIUM_HOSTED_MODE` | No | `off` | `on` runs a paid installation on your server: the trial's host list, network policy, own-code and address rules stay; the clock, banners and caps go. Needs `ADMINIUM_PUBLIC_ORIGIN` and `ADMINIUM_DATABASE_HOSTS`. |
+| `ADMINIUM_OPERATOR_PROJECT` | No | `off` | Trial or hosted mode only: `on` runs the instance as a project with no config file. Its config is built from the environment (`main` is `ADMINIUM_SOURCE_URL`), its folder is `<ADMINIUM_DATA_DIR>/project` (or `ADMINIUM_PROJECT_DIR`) with only `apps/` and `.adminium/`, and nothing written into that folder is ever read as configuration or run. `adminium archive create` and `archive restore` also take it without either mode, for a stopped trial's one-off. |
+| `ADMINIUM_YOUR_DATABASE` | No | *(unset)* | Needs `ADMINIUM_OPERATOR_PROJECT`: the user's own Postgres or MySQL database, as JSON `{"url", "intent", "tables", "readOnly", "label", "notes"}`. Connected after the server listens (a 5-second check, then retries at 1, 2, 5 and 15 minutes), so a database that is down never holds up the boot. `read-only-analytics` forces read-only. `notes` (at most 2,000 characters, addresses and passwords taken out) go to the schema assistant once. If your AI server refuses that run with a 429 before answering, nothing is counted: the run waits for the `Retry-After` it was given (30 seconds when none; 15 minutes for one over 5 minutes, such as a daily cap, or after 10 refusals in a row) and starts again by itself, after a restart too. `GET /api/v1/llm/yours-assist` shows `waiting` and the time. It never runs again on a store restored from an archive. A secret: taken out of the environment at boot. |
+| `ADMINIUM_DATABASE_USER_HOST` | No | *(unset)* | Trial or hosted mode: the one `host:port` of the user's own database, outside `ADMINIUM_DATABASE_HOSTS`. Public addresses only; the port is required, 1024 or above, and not a known non-database service. With `ADMINIUM_YOUR_DATABASE` it must be that database's host and port. |
+| `ADMINIUM_DATABASE_DENY_ADDRESSES` | No | *(unset)* | CSV of IP addresses and CIDR ranges (v4 or v6) no source database may resolve to, on top of the private and reserved ranges. |
 | `ADMINIUM_OPERATOR_DOMAINS` | No | *(unset)* | CSV of the user's own verified domains: plain lower-case host names, `shop.example.com`. No wildcard, address, port or path. Honoured with or without trial mode: the instance answers on these and `ADMINIUM_PUBLIC_ORIGIN`'s host, links in email point at `https://` and the first one, and only these can be mapped to an app's side or the add-on pages. |
 | `ADMINIUM_OPERATOR_TOKEN` | No | *(unset)* | The [operator endpoint](/self-hosting/operator-endpoint/)'s bearer token, and the key [instance events](#adminium_operator_events_url) are signed with: 32 random bytes or more (`openssl rand -hex 32`), one per instance. Needs `ADMINIUM_OPERATOR_LISTEN`, `ADMINIUM_OPERATOR_EVENTS_URL` or both. A secret: takes `_FILE`. |
 | `ADMINIUM_OPERATOR_LISTEN` | No | *(unset)* | `address:port` the [operator endpoint](/self-hosting/operator-endpoint/) listens on, on your own network: `10.0.0.2:4601`. Never `0.0.0.0`, a name, or `PORT`. Needs `ADMINIUM_OPERATOR_TOKEN`. The public listener never serves `/api/v1/operator/*`. |
@@ -79,6 +83,7 @@ half-configured and fail later.
 | `ADMINIUM_AI_OPENAI_API_KEY` | No | — | An OpenAI key, the same way. |
 | `ADMINIUM_AI_COMPATIBLE_BASE_URL` | No | — | The address of an OpenAI-compatible server (`http://localhost:8000/v1`). |
 | `ADMINIUM_AI_COMPATIBLE_API_KEY` | No | — | The key for that server, when it wants one. |
+| `ADMINIUM_AI_BUILD_API_KEY` | No | — | A second key for the OpenAI-compatible server: the Designer and schema-assistant runs use it instead of `ADMINIUM_AI_COMPATIBLE_API_KEY` (same address, model and budget), so you can tell build spending apart. Unset: they use the compatible key. |
 | `ADMINIUM_AI_OLLAMA_BASE_URL` | No | — | The address of Ollama (`http://localhost:11434`). |
 | `ADMINIUM_AI_GOOGLE_API_KEY` | No | — | A Google AI Studio key, used only to [make pictures with Gemini](/projects/designer/#make-a-picture-with-ai) in the Designer. It is no chat connection. |
 | `ADMINIUM_AI_MODEL` | No | — | The model in use, as `<provider>/<model>`: `anthropic/claude-sonnet-5-5`, `ollama/qwen3`. |
@@ -693,18 +698,49 @@ this is set — the browser blocks mixed content on its own.
 
 ## `ADMINIUM_ADD_ON_DEV_TRUST`
 
-For somebody **writing** an add-on that keeps a ledger. A comma-separated list of add-on keys
-whose [deciding code](/guides/add-ons-with-tables/#a-ledger-and-code-that-decides) this server
-runs whatever its bytes:
+For somebody **writing** an add-on, or testing an app with add-ons built from source. A
+comma-separated list of add-on keys whose server code this server runs whatever its bytes: its
+[deciding code](/guides/add-ons-with-tables/#a-ledger-and-code-that-decides), the providers of
+the contracts it fills (documents, artwork, delivery companies, personalisation, payments,
+company sources) and its event code:
 
 ```sh
 ADMINIUM_ADD_ON_DEV_TRUST='stock-kit,my-ledger'
 ```
 
 Without it, such code runs only from a package this server can vouch for — bundled with the
-release, or downloaded from the catalogue — and a package uploaded by hand installs with every
-save that would ask its code refused. The variable is **ignored when `NODE_ENV` is `production`**:
-it is not a way to run unreleased code on a live server.
+release, or downloaded from the catalogue — and a package uploaded by hand installs with that
+code left out (a save that would ask deciding code is refused; a document kind it would draw is
+not there), and the Add-ons page says so on its row. A test that uploads an add-on it built
+itself (an app's contract run, say) sets this to that add-on's key, for example
+`ADMINIUM_ADD_ON_DEV_TRUST='invoices'`.
+
+It works only on a server that says it is for tests or development: set `NODE_ENV=test` or
+`NODE_ENV=development` with it. The server **refuses to start** with it set and `NODE_ENV` unset
+or any other value, since an npm install run as a service and the desktop app set no `NODE_ENV`,
+and a copy left in an env file must not run unvouched code there. With `NODE_ENV=production` (the
+Docker image sets it) it is **ignored**, and the server says so in its log at every start. On a
+trial or a hosted server it is refused whatever `NODE_ENV` says: it is not a way to run unreleased
+code on a live server. While it is read, the server names the add-ons it trusts in its log at every
+start. `adminium app try` needs none of this: it trusts the packages it tries for its own run.
+
+## `ADMINIUM_LEAD_SOURCE_DEMO`
+
+For **testing** an add-on that finds companies, end to end, without reaching any register. A
+comma-separated list of add-on keys whose sources are answered with made-up companies and people
+(the add-on contract's demo) instead of the add-on's own code:
+
+```sh
+ADMINIUM_LEAD_SOURCE_DEMO='lead-finder'
+```
+
+Everything else holds as on any server: the source's switch, its saved key, the add-on loaded
+from a package this server vouches for, the daily caps and Stop. It works only on a server that
+says it is for tests: the server **refuses to start** with it set unless `NODE_ENV` is `test` or
+`development`, and on a trial or on a hosted server whatever `NODE_ENV` says, and it is read as
+off there too. An npm install run as a service and the desktop app set no `NODE_ENV`, so a copy
+left in an env file stops the boot rather than showing made-up companies on a live server. While
+it is on, the server says so in its log at every start.
 
 ## `ADMINIUM_TRUST_PROXY`
 
@@ -1055,6 +1091,7 @@ the last two. Either fails on a value that contradicts it:
 | `ADMINIUM_NETWORK_POLICY=open` | Both run `strict`. |
 | `ADMINIUM_LOCAL_DATABASES=setting` | Both keep databases on this server off; only the host list counts. |
 | `ADMINIUM_RATE_LIMIT_SCALE`, `ADMINIUM_ADD_ON_DEV_TRUST` | They widen limits or trust add-on code. |
+| `ADMINIUM_LEAD_SOURCE_DEMO` | It answers lead sources with made-up companies, for tests only (refused unless `NODE_ENV` is `test` or `development` too). |
 | `NODE_OPTIONS` with anything but `--max-old-space-size=<MB>` or `--max-semi-space-size=<MB>` | It changes what the server loads. The Docker image's own heap ceiling (`--max-old-space-size=512`) is allowed. |
 | `ADMINIUM_BRIDGE_ORIGINS`, `ADMINIUM_DEMO_SEED_SCRIPT`, `ADMINIUM_RUNTIME=desktop` | Not for a server other people use. |
 | `ADMINIUM_STORAGE_URL`, `AWS_ENDPOINT_URL_S3` | Files stay in the data folder. |

@@ -182,6 +182,16 @@ const untrustedInWords = (): string =>
     'The package is stored and can be installed, but Adminium does not know who made it: the part of it that decides things while a record is saved will not run.',
   );
 
+/** The same, for a package whose other code Adminium imports (a provider, event code). */
+const untrustedCodeInWords = (): string =>
+  t(
+    'studio:addOns.sideload.untrustedCode',
+    'The package is stored and can be installed, but Adminium does not know who made it: the code it runs inside Adminium will not run. Install it from the catalogue to use it.',
+  );
+
+/** Whether the server left an installed add-on's code out because nobody vouches for its package. */
+const UNTRUSTED_LOADS = new Set(['UNTRUSTED_PROVIDER', 'UNTRUSTED_DECIDER']);
+
 /**
  * An install that stopped part way, or a package stored but not trusted, in
  * words a person can act on. Null for any other failure: its own message stands.
@@ -290,6 +300,12 @@ function ConsentDialog({
                 <p role="note" data-part="add-on-plan-untrusted" className="flex items-start gap-2 text-sm text-fg">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
                   {untrustedInWords()}
+                </p>
+              )}
+              {check?.providerWillNotRun === true && (
+                <p role="note" data-part="add-on-plan-untrusted-code" className="flex items-start gap-2 text-sm text-fg">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
+                  {untrustedCodeInWords()}
                 </p>
               )}
               {check?.formsWillNotServe === true && (
@@ -668,6 +684,12 @@ function SideloadCard({
             })}
           >
             {t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')}
+            {uploaded.providerWillNotRun === true && (
+              <span data-part="add-on-upload-untrusted-code" className="mt-1 flex items-start gap-2">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
+                {untrustedCodeInWords()}
+              </span>
+            )}
           </Alert>
         )}
         <FormField label={t('studio:addOns.sideload.file', 'Package file (.tgz)')}>
@@ -748,6 +770,40 @@ export function forgetStaleAsk(): void {
 /** An add-on that provides `payment-provider`: set up in Studio → Payments, never with the connect form. */
 function isPaymentAddOn(addOn: { provides: { contract: string }[] }): boolean {
   return addOn.provides.some((entry) => entry.contract === 'payment-provider');
+}
+
+/**
+ * What an add-on may contact. An add-on with sources lists the hosts per
+ * source (each source's calls reach only its own), and the website reader,
+ * which Adminium runs itself; any other declared host is listed after them.
+ */
+function EgressLines({ addOn }: { addOn: AddOnDto }) {
+  const sources = addOn.sources ?? [];
+  const bySource = new Set(sources.flatMap((one) => one.hosts));
+  const rest = addOn.networkAllow.filter((host) => !bySource.has(host));
+  return (
+    <>
+      {sources.map((one) => (
+        <p key={one.source} className="text-xs text-fg-muted" data-testid={`add-on-${addOn.key}-source-${one.source}-egress`}>
+          <ShieldCheck className="inline size-3" />{' '}
+          {one.readsWebsites
+            ? t('studio:addOns.installed.sourceWebsite', '{source}: Adminium reads each company’s own website itself', { source: one.source })
+            : t('studio:addOns.installed.sourceEgress', '{source} may contact: {hosts}', { source: one.source, hosts: one.hosts.join(', ') })}
+        </p>
+      ))}
+      {rest.length > 0 && (
+        <p className="text-xs text-fg-muted">
+          <ShieldCheck className="inline size-3" />{' '}
+          {t('studio:addOns.installed.egress', 'May contact: {hosts}', { hosts: rest.join(', ') })}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** An add-on that speaks for several sources (`lead-source`): each source's key is set on its own Sources screen, never with the connect form. */
+function isSourcesAddOn(addOn: { provides: { contract: string }[] }): boolean {
+  return addOn.provides.some((entry) => entry.contract === 'lead-source');
 }
 
 export function AddOnsPage() {
@@ -1156,7 +1212,7 @@ export function AddOnsPage() {
                         {t('studio:addOns.installed.missing', 'Missing')}
                       </Badge>
                     )}
-                    {addOn.connectKind !== 'none' && (
+                    {addOn.connectKind !== 'none' && !isSourcesAddOn(addOn) && (
                       <Badge tone={addOn.connected ? 'pos' : 'warn'}>
                         {addOn.connected
                           ? t('studio:addOns.installed.connected', 'Connected')
@@ -1174,14 +1230,20 @@ export function AddOnsPage() {
                     </p>
                   )}
 
-                  {addOn.networkAllow.length > 0 && (
-                    <p className="text-xs text-fg-muted">
-                      <ShieldCheck className="inline size-3" />{' '}
-                      {t('studio:addOns.installed.egress', 'May contact: {hosts}', {
-                        hosts: addOn.networkAllow.join(', '),
-                      })}
+                  {/* What the server left out of its code, said here and not only in the server's log. */}
+                  {!addOn.missing && (addOn.notLoaded ?? []).length > 0 && (
+                    <p role="note" data-part="add-on-not-loaded" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {(addOn.notLoaded ?? []).some((one) => UNTRUSTED_LOADS.has(one.reason))
+                        ? t(
+                            'studio:addOns.installed.untrusted',
+                            'Its code did not load: Adminium does not know who made this package (it is neither one this version ships nor one from the catalogue). Install it from the catalogue to use it.',
+                          )
+                        : t('studio:addOns.installed.notLoaded', 'Part of its code did not load. The server’s log says why.')}
                     </p>
                   )}
+
+                  <EgressLines addOn={addOn} />
 
                   {(addOn.usedBy ?? []).length === 0 ? null : <UsedByLine uses={addOn.usedBy ?? []} />}
 
@@ -1224,7 +1286,15 @@ export function AddOnsPage() {
                     </p>
                   )}
 
-                  {!addOn.connected && !isPaymentAddOn(addOn) && (
+                  {/* A source add-on keeps one key per source, saved and checked one at a
+                      time on its own Sources screen. The generic form would refuse it. */}
+                  {isSourcesAddOn(addOn) && (
+                    <p className="text-[12.5px] text-fg-muted" data-testid={`add-on-${addOn.key}-sources-where`}>
+                      {t('studio:addOns.installed.sourcesWhere', 'Set up its sources on its own Sources screen.')}
+                    </p>
+                  )}
+
+                  {!addOn.connected && !isPaymentAddOn(addOn) && !isSourcesAddOn(addOn) && (
                     <ConnectForm
                       addOn={addOn}
                       busy={busy}
@@ -1246,7 +1316,7 @@ export function AddOnsPage() {
                   <SampleDataCard appKey={addOn.key} kind="add-on" connectionName={null} />
 
                   <div className="flex gap-2">
-                    {addOn.connected && (
+                    {addOn.connected && !isSourcesAddOn(addOn) && (
                       <Button
                         size="sm"
                         variant="ghost"

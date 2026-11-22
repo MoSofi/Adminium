@@ -412,6 +412,8 @@ export const auditCategorySchema = z.enum([
   // refund, a flag resolved, the switch to live. Its own category because
   // "who touched where the money goes" is asked on its own.
   'payments',
+  // Finding companies and people: a search, a company added or filled in, people kept, a source's key, an objection.
+  'leads',
 ]);
 export type AuditCategory = z.infer<typeof auditCategorySchema>;
 
@@ -452,6 +454,11 @@ export const connectionSettingsSchema = z.object({
   intent: z.enum(['full-admin', 'read-only-analytics', 'crud', 'support-console']).optional(),
   highVolumeUnchecked: z.boolean().optional(),
   placeholderRows: z.boolean().optional(),
+  /**
+   * Read-only whatever a probe finds: the operator opened this database read-only (the user's own database in an
+   * operator project, `ADMINIUM_YOUR_DATABASE`). `recordTestResult` never lowers `readOnly` while it is set.
+   */
+  readOnlyForced: z.boolean().optional(),
 });
 export type ConnectionSettings = z.infer<typeof connectionSettingsSchema>;
 
@@ -1064,15 +1071,43 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   /*
    * The owner's word on a table an app declares as people (its `people`
    * entry): whether campaigns may mail it, and which columns hold the address
-   * and the name, when the owner's differ from the app's. A key left out
+   * and the name, when the owner's differ from the app's. On a companies
+   * table, also which columns a company's details go in (`lead`: its number,
+   * website, phone, address, activity, about and owner). A key left out
    * keeps the app's.
    */
   z.object({
     op: z.literal('table.people'),
     value: z
-      .object({ canEmail: z.boolean().optional(), email: z.string().min(1).max(128).optional(), name: z.string().min(1).max(128).optional() })
+      .object({
+        canEmail: z.boolean().optional(),
+        email: z.string().min(1).max(128).optional(),
+        name: z.string().min(1).max(128).optional(),
+        lead: z
+          .object({
+            number: z.string().min(1).max(128).optional(),
+            website: z.string().min(1).max(128).optional(),
+            phone: z.string().min(1).max(128).optional(),
+            address: z
+              .object({
+                lines: z.string().min(1).max(128).optional(),
+                town: z.string().min(1).max(128).optional(),
+                region: z.string().min(1).max(128).optional(),
+                postalCode: z.string().min(1).max(128).optional(),
+                country: z.string().min(1).max(128).optional(),
+              })
+              .strict()
+              .optional(),
+            activity: z.string().min(1).max(128).optional(),
+            about: z.string().min(1).max(128).optional(),
+            owner: z.string().min(1).max(128).optional(),
+          })
+          .strict()
+          .refine((lead) => Object.keys(lead).length > 0, 'the owner\'s word on a company\'s details names at least one column')
+          .optional(),
+      })
       .strict()
-      .refine((value) => Object.keys(value).length > 0, 'the owner\'s word on a people table says canEmail, email or name'),
+      .refine((value) => Object.keys(value).length > 0, 'the owner\'s word on a people table says canEmail, email, name or lead'),
   }),
   /*
    * The owner's switch "Existing customers may get marketing mail without
@@ -2034,6 +2069,19 @@ const automationCountLeftSchema = z.object({
   }),
 });
 
+/**
+ * An add-on's words about the row a link of the record names (`words`:
+ * `<add-on key>:<words id>`; `of`: the link column), compared with `is` or
+ * `is_not` and `in`, `low` or `out`. An app's shipped rule asks them in a
+ * condition or branch step; the runner answers false when the add-on cannot
+ * (see `automations/words-condition.ts`).
+ */
+const automationWordsLeftSchema = z.object({
+  words: z.string().regex(/^[a-z][a-z0-9-]{1,79}:[a-z][a-z0-9-]{0,39}$/),
+  of: z.string().max(128),
+});
+export const AUTOMATION_WORDS_STATES = ['in', 'low', 'out'] as const;
+
 function refineOperandShape(
   condition: { left: unknown; op: AutomationConditionOp; right?: unknown },
   ctx: z.RefinementCtx,
@@ -2059,12 +2107,16 @@ function refineOperandShape(
 
 export const automationConditionSchema = z
   .object({
-    left: z.union([automationFieldLeftSchema, automationCountLeftSchema]),
+    left: z.union([automationFieldLeftSchema, automationCountLeftSchema, automationWordsLeftSchema]),
     op: automationConditionOpSchema,
     right: automationOperandSchema.optional(),
   })
   .superRefine((condition, ctx) => {
     refineOperandShape(condition, ctx);
+    if ('words' in condition.left) {
+      if (condition.op !== 'is' && condition.op !== 'is_not') ctx.addIssue({ code: 'custom', path: ['op'], message: `an add-on's words are compared with is or is_not, not ${condition.op}` });
+      if (condition.right !== undefined && !(AUTOMATION_WORDS_STATES as readonly unknown[]).includes(condition.right)) ctx.addIssue({ code: 'custom', path: ['right'], message: `an add-on's words are ${AUTOMATION_WORDS_STATES.join(', ')}` });
+    }
     if ('count' in condition.left) {
       if (!(COUNT_OPS as readonly string[]).includes(condition.op)) {
         ctx.addIssue({ code: 'custom', path: ['op'], message: `${condition.op} cannot compare a count` });
@@ -2412,6 +2464,22 @@ export const automationActionSchema = z.discriminatedUnion('kind', [
     addOnName: z.string().max(120).default(''),
     /** What fills each of the step's inputs: text, which may carry `{{record.<column>}}`. */
     inputs: z.record(z.string().max(80), z.string().max(2000)).default({}),
+  }),
+  z.object({
+    /*
+     * FILL IN THE COMPANY: the record's EMPTY company details, from the free
+     * registers of a lead source add-on, by the company number, else its
+     * name and town. Never a website, never a paid source, never a people
+     * source: a rule runs with nobody there, often on a row a stranger's form
+     * made. On its own small daily budget per source.
+     */
+    kind: z.literal('company.fill'),
+    /** The add-on's key; '' while the step is being written. */
+    addOn: z.string().max(80).default(''),
+    /** The registers asked, in this order, until one finds the company: free ones only (judged again at every run). */
+    sources: z.array(z.string().max(32)).max(8).default([]),
+    /** The add-on's name when the step was added: what the step says of itself once the add-on is gone. */
+    addOnName: z.string().max(120).default(''),
   }),
 ]);
 export type AutomationAction = z.infer<typeof automationActionSchema>;

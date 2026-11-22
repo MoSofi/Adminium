@@ -60,6 +60,26 @@ function def<T>(
 /** Shorthand for the common case: operator-authored config that a bundle carries. */
 const P: DefOptions = { portable: true };
 
+/**
+ * `llm.yoursAssist`. `undo` is the apply's before-image (`ApplyUndo` in the
+ * server): ids and the rows an apply replaced, kept as JSON.
+ */
+const yoursAssistSchema = z.object({
+  /** `waiting`: the operator's AI refused it before answering (a 429); it starts again by itself at `until`. */
+  state: z.enum(['running', 'waiting', 'applied', 'failed', 'undone', 'interrupted']),
+  runId: z.string().nullable(),
+  connectionId: z.string(),
+  at: z.number(),
+  /** What was applied, by kind. */
+  counts: z.record(z.string(), z.number()).nullable(),
+  undo: z.unknown().nullable(),
+  /** Why it failed or waits, as a short code (`no-model`, `provider`, `invalid`, `apply`; `busy`, `cap`). */
+  reason: z.string().max(60).nullable(),
+  /** While it waits: when it starts again (ms since the epoch). */
+  until: z.number().nullable().optional(),
+});
+export type YoursAssistRecord = z.infer<typeof yoursAssistSchema>;
+
 /** The months a keeping row may be set to (Privacy → How long we keep things). */
 export const KEEPING_MONTHS: readonly number[] = [3, 6, 12, 13, 24, 36];
 
@@ -475,6 +495,13 @@ export const SETTINGS_REGISTRY = {
   'llm.model': def<string | null>(z.string().nullable(), null, 'LLM model override (null = provider default)', P),
   'llm.baseUrl': def<string | null>(z.string().nullable(), null, 'Base URL for openai-compatible / ollama', P),
   'llm.maxOutputTokens': def<number | null>(z.number().int().positive().nullable(), null, 'Max output tokens (null = provider default)', P),
+  /**
+   * The schema assistant's one run on the user's own database (`yours`, an
+   * operator project): which run, how it ended, and the before-image of its
+   * apply, so the owner can undo it later (`POST /llm/yours-assist/undo`).
+   * Written only by the server. Instance state: never portable.
+   */
+  'llm.yoursAssist': def<YoursAssistRecord | null>(yoursAssistSchema.nullable(), null, "The schema assistant's first run on the user's database, and its undo"),
   'retention.auditLogDays': def(z.number().int().min(30).max(3650), 365, 'Audit log retention in days', P),
   'retention.exportsDays': def(z.number().int().min(1).max(365), 30, 'Export artifact retention in days', P),
   'retention.webhookDeliveriesDays': def(z.number().int().min(1), 30, 'Webhook delivery log retention in days', P),
@@ -882,6 +909,14 @@ export const SETTINGS_REGISTRY = {
     'Where replies to marketing mail go (its Reply-To)',
     P,
   ),
+  // Whom a person writes to about their details (a data privacy officer, or the business's privacy address): named in
+  // the mail that tells a found person where their details came from, and on the page they object on. Optional.
+  'privacy.dpoContact': def<string | null>(
+    z.string().trim().min(3).max(254).regex(/^[^\s@,;:<>"()[\]\\]+@[^\s@,;:<>"()[\]\\]+\.[^\s@,;:<>"()[\]\\]+$/, 'must be one plain e-mail address').nullable(),
+    null,
+    'Whom a person writes to about their details (a data privacy officer), as one plain e-mail address',
+    P,
+  ),
   // ── "Your websites": the sites that may show a form in a frame ────────────
   //
   // Each an origin (`https://shop.example`: lower case, no path, no default
@@ -954,6 +989,15 @@ export const SETTINGS_REGISTRY = {
     {},
     'Kept copies of trusted add-on packages: key@version → the copy\'s hash',
   ),
+  /*
+   * Whether the add-on packages installed before every provider's code
+   * needed a vouched package (0.3.66) have been carried over: at the first
+   * boot of that release, each installed tree that loaded before and verifies
+   * as unpacked is recorded in `addOns.deciderTrust`, once, so nothing that
+   * ran stops running at the update. A package staged after is never carried
+   * over. Instance state: not portable, and never archived.
+   */
+  'addOns.trustCarriedOver': def<boolean>(z.boolean(), false, 'Whether add-on packages installed before vouching was widened were carried over'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

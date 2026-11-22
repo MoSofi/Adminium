@@ -100,13 +100,18 @@
       "emptyTitle": "Nothing installed yet",
       "missing": "遺失",
       "missingBody": "它的檔案不在此伺服器上，因此其中任何部分都不會載入。請重新安裝，或將其移除。",
+      "untrusted": "它的程式碼未載入：Adminium 不知道此套件的製作者（它既不是此版本隨附的，也不是來自目錄的）。請從目錄安裝以使用它。",
+      "notLoaded": "它的部分程式碼未載入。伺服器記錄中說明了原因。",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "在「付款」中設定",
-      "paymentsWho": "由擁有「設定付款」權限的人在「付款」中設定。"
+      "paymentsWho": "由擁有「設定付款」權限的人在「付款」中設定。",
+      "sourcesWhere": "請在它自己的「來源」頁面上設定它的來源。",
+      "sourceEgress": "{source} 可以聯絡：{hosts}",
+      "sourceWebsite": "{source}：Adminium 自行讀取每家公司的網站"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -151,7 +156,8 @@
         "title": "已上傳 {name} {version}",
         "body": "請在上方清單中安裝。"
       },
-      "untrusted": "套件已儲存，可以安裝，但 Adminium 不知道它的製作者：其中在儲存記錄時做出決定的部分不會執行。"
+      "untrusted": "套件已儲存，可以安裝，但 Adminium 不知道它的製作者：其中在儲存記錄時做出決定的部分不會執行。",
+      "untrustedCode": "套件已儲存，可以安裝，但 Adminium 不知道它的製作者：它在 Adminium 中執行的程式碼不會執行。請從目錄安裝以使用它。"
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1171,7 +1177,8 @@
       "rename": "重新命名",
       "resume": "恢復",
       "test": "測試",
-      "saveAsApp": "另存為應用程式"
+      "saveAsApp": "另存為應用程式",
+      "changeOwnDatabase": "在你的帳戶中變更"
     },
     "card": {
       "lastIntrospected": "上次內省",
@@ -4671,7 +4678,15 @@
       "namePlaceholder": "你公司的法定名稱",
       "url": "隱私聲明網址",
       "help": "顯示在每個表單、聊天和 Cookie 橫幅中。",
-      "save": "儲存"
+      "save": "儲存",
+      "dpo": "資料隱私聯絡人（選填）",
+      "dpoPlaceholder": "privacy@your-company.com",
+      "dpoHelp": "人們就其資料寫信聯絡的人，例如您的資料隱私負責人。會寫在告知被找到的人其資料來源的電子郵件中。",
+      "dpoError": "請使用一個電子郵件地址，例如 privacy@example.com。",
+      "peopleFoundHeading": "您的隱私聲明還必須寫明",
+      "peopleFoundSources": "{addOn} 保留人們的工作資料。請說明資料來自何處：",
+      "peopleFoundWebsite": "公司自己的網站",
+      "peopleFoundRecipients": "以及誰會收到所搜尋的內容：{hosts}"
     },
     "person": {
       "locked": "此伺服器無法讀取其地址金鑰（其密鑰已變更），因此無法尋找或刪除任何人。請聯絡執行此伺服器的人。",
@@ -4693,7 +4708,8 @@
         "appRows": "應用程式中的列",
         "answers": "表單回覆",
         "invitations": "問卷邀請",
-        "answerFiles": "隨表單回覆傳送的檔案"
+        "answerFiles": "隨表單回覆傳送的檔案",
+        "reviews": "評價"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 列}}",
@@ -4724,7 +4740,8 @@
       "invitations": "{count, plural, other {# 份邀請}}",
       "files": "{count, plural, other {# 個檔案}}",
       "chats": "{count, plural, other {# 個對話}}",
-      "chatMessages": "{count, plural, other {# 則訊息}}"
+      "chatMessages": "{count, plural, other {# 則訊息}}",
+      "reviews": "{count, plural, other {# 則評價}}"
     },
     "erase": {
       "goes": {
@@ -4737,7 +4754,9 @@
         "answers": "{label} 中的 {count, plural, other {# 筆表單回覆}}",
         "invitations": "{label} 中的 {count, plural, other {# 份問卷邀請}}，保留但不含地址",
         "answerFiles": "{label} 中隨表單回覆傳送的 {count, plural, other {# 個檔案}}",
-        "chats": "{label} 中的 {count, plural, other {# 個聊天對話}}，連同其訊息"
+        "chats": "{label} 中的 {count, plural, other {# 個聊天對話}}，連同其訊息",
+        "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
+        "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -4805,7 +4824,10 @@
       "viewsKeptFor": "保留時間：{what}",
       "viewsSave": "儲存",
       "viewsSaved": "已儲存",
-      "viewsSaveFailed": "保留時間未儲存。請再試一次。"
+      "viewsSaveFailed": "保留時間未儲存。請再試一次。",
+      "foundPeople": "找到的人 — {addOn}",
+      "foundPeopleYears": "{count, plural, other {保留 # 年}}",
+      "foundPeopleWhy": "在 {addOn} 的設定中設定，自找到之時或其最後一次來信時起算。到期前仍未被告知資料來源的人，屆時會被刪除。"
     },
     "downloads": {
       "processing": "正在產生…",
@@ -5103,6 +5125,7 @@
         "skippedNotAgreed": "已略過 — 未同意",
         "skippedNotMarked": "已略過 — 未提供拒絕方式",
         "skippedOutOfReach": "已略過 — 已不在可及範圍內",
+        "skippedNotTold": "已略過 — 找到的聯絡人，尚未告知",
         "skippedReserved": "已略過 — 測試地址",
         "skippedReview": "已略過 — 等待審核",
         "skippedSample": "已略過 — 範例列",

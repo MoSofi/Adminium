@@ -1,5 +1,42 @@
 # @adminium/charts
 
+## 0.3.70
+
+### Patch Changes
+
+- @adminium/i18n@0.3.70
+  - @adminium/tokens@0.3.70
+
+## 0.3.69
+
+### Patch Changes
+
+- @adminium/i18n@0.3.69
+  - @adminium/tokens@0.3.69
+
+## 0.3.68
+
+### Patch Changes
+
+- @adminium/i18n@0.3.68
+  - @adminium/tokens@0.3.68
+
+## 0.3.67
+
+### Patch Changes
+
+- @adminium/i18n@0.3.67
+  - @adminium/tokens@0.3.67
+
+## 0.3.66
+
+### Patch Changes
+
+- Updated dependencies [889261b]
+- Updated dependencies [ddd91f1]
+  - @adminium/i18n@0.3.66
+  - @adminium/tokens@0.3.66
+
 ## 0.3.65
 
 ### Patch Changes

@@ -213,7 +213,13 @@ export default {
     "delete": "刪除",
     "close": "關閉",
     "settings": "設定",
-    "documentNote": "此步驟屬於某個文件對應。要變更它產生的內容和寄送對象，請前往 Studio › 文件對應。"
+    "documentNote": "此步驟屬於某個文件對應。要變更它產生的內容和寄送對象，請前往 Studio › 文件對應。",
+    "wordsIs": "{link}：{addOn} 顯示{state}",
+    "wordsNot": "{link}：{addOn} 未顯示{state}",
+    "wordsIn": "有貨",
+    "wordsLow": "庫存不多",
+    "wordsOut": "缺貨",
+    "wordsNote": "此條件由附加元件回答。附加元件關閉或無法回答時，此條件不成立。"
   },
   "op": {
     "is": "等於",
@@ -531,5 +537,18 @@ export default {
     "subService": "服務郵件",
     "recheck": "寄送時會再次檢查同意情況和禁止寄送郵件名單。",
     "older": "儲存於郵件分類之前：在您選擇之前按服務郵件寄送。"
+  },
+  "companyFill": {
+    "label": "補全公司資料",
+    "desc": "從免費登記機構補全空白資料",
+    "title": "補全公司資料 · {addOn}",
+    "by": "查詢依據",
+    "byValue": "公司編號，否則依名稱和城市",
+    "registers": "登記機構",
+    "registersOnly": "規則只使用免費的登記機構。網站、付費來源和人員搜尋只有在有人按下「補全」時才會讀取。",
+    "emptyOnly": "只填寫空白欄位。不會變更任何人輸入的內容。",
+    "budget": "規則每天在每個登記機構最多查詢 50 次。",
+    "pick": "登記機構 · 選擇一個",
+    "summary": "從 {registers} 補全空白資料"
   }
 } as const;

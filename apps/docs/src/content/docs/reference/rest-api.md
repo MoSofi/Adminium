@@ -106,7 +106,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | Group | Ops | |
 |---|---:|---|
 | `/api/v1/about/*` | 2 | Build version, edition, and the update check |
-| `/api/v1/add-ons/*` | 36 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
+| `/api/v1/add-ons/*` | 41 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
 | `/api/v1/apps/*` | 49 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest |
@@ -141,8 +141,9 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/invoices/*` | 10 | Invoice templates and invoices — the documents, their language variations, the starters, duplicates, and building an invoice from a template |
 | `/api/v1/jobs/*` | 4 | Background jobs — enqueue, poll, cancel |
 | `/api/v1/landing/*` | 7 | A landing pages add-on, for staff: a page drafted by Milo on the person’s own allowance (no rows, every block marked, never published); the live forms a Form block may show and the live pages a form may end on; the name and steps of the rule a funnel names; a page’s own pictures; and what the editor’s page settings say (reach, notice, the pages hosts and a page’s addresses). The install is named as the add-on kit names it: the X-Adminium-Install header, else ?connectionId= |
+| `/api/v1/leads/*` | 8 | Finding companies, for staff of an add-on that finds them: search a register, look up one company, add found companies, fill in a company's details, and find and keep the people who work there — every write made as the person asking; where each filled field of a company came from, while it still holds what was filled; and the mail a found person is sent, drawn for a made-up person and never sent |
 | `/api/v1/ledgers/*` | 4 | The rules that hand rows to an add-on's ledger (stock, gift cards) — which tables post into it, whether each rule runs, how many rows hold something under it and how many saves wait to be worked out; the tables and columns a new rule may be drawn from; making the ledger's items from a table's rows; and recording the saves let through while the add-on could not be asked. Reading needs a session and the connection; the two runs need the grant that changes what a table's columns mean. A rule itself is stored under /connections/:id/tables/:table/postings. |
-| `/api/v1/llm/*` | 16 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
+| `/api/v1/llm/*` | 18 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
 | `/api/v1/me/*` | 15 | The signed-in user — profile, preferences, notifications, saved layouts |
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
@@ -154,7 +155,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 21 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 11 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 37 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 39 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -185,8 +186,7 @@ Three of these deserve a note, because the obvious guess is wrong:
   under the connection they belong to: `/connections/:id/schema/*`.
 - **There is no `/api/v1/generate/*`.** Generation is an action on a connection:
   `POST /connections/:id/generate`.
-- **`/api/v1/views` is not a page's views.** It counts how many times strangers saw
-  a landing page or a form. Shared views belong to a page
+- **There is no `/api/v1/views/*`.** Shared views belong to a page
   (`/pages/:pageId/views`); per-user saved layouts belong to you
   (`/me/views/:pageId/layout`).
 
@@ -238,6 +238,11 @@ POST /api/v1/add-ons/{key}/connect/oauth/complete
 PATCH /api/v1/add-ons/{key}
 DELETE /api/v1/add-ons/{key}
 PUT /api/v1/add-ons/{key}/settings
+GET /api/v1/add-ons/{key}/sources
+PUT /api/v1/add-ons/{key}/sources/{source}/key
+DELETE /api/v1/add-ons/{key}/sources/{source}/key
+POST /api/v1/add-ons/{key}/sources/{source}/check
+PUT /api/v1/add-ons/{key}/sources/{source}
 GET /api/v1/add-ons/{key}/sample-data
 POST /api/v1/add-ons/{key}/sample-data
 POST /api/v1/add-ons/{key}/sample-data/remove-plan
@@ -723,6 +728,19 @@ GET /api/v1/landing/live-pages
 GET /api/v1/landing/{addOn}/funnels/{key}/rule
 ```
 
+### `/leads`
+
+```http
+POST /api/v1/leads/{key}/search
+POST /api/v1/leads/{key}/add
+POST /api/v1/leads/{key}/lookup
+POST /api/v1/leads/{key}/fill
+POST /api/v1/leads/{key}/people
+POST /api/v1/leads/{key}/people/keep
+GET /api/v1/leads/{key}/notes
+GET /api/v1/leads/{key}/tell-preview
+```
+
 ### `/ledgers`
 
 ```http
@@ -751,6 +769,8 @@ GET /api/v1/llm/runs/{id}/prompt
 GET /api/v1/llm/runs/{id}/diff
 POST /api/v1/llm/runs/{id}/apply
 POST /api/v1/llm/runs/{id}/undo/{token}
+GET /api/v1/llm/yours-assist
+POST /api/v1/llm/yours-assist/undo
 ```
 
 ### `/me`
@@ -978,6 +998,8 @@ POST /api/v1/public/documents/{id}/email
 POST /api/v1/public/session/revoke-all
 DELETE /api/v1/public/account
 POST /api/v1/public/records/{ref}/{id}/new-link
+GET /api/v1/public/records/{ref}/{id}/review
+POST /api/v1/public/records/{ref}/{id}/review
 DELETE /api/v1/public/session
 ```
 
@@ -1211,7 +1233,7 @@ operator's own listener (`ADMINIUM_OPERATOR_LISTEN`), and only
 |---|---|
 | `GET /api/v1/operator/status` | Disk used, mail and AI spent, the Super Admins' last 20 sign-ins (time and address), the last sign-in, and whether the public pages are hidden |
 | `POST /api/v1/operator/public-pages` | `{ "hidden": true, "reason": "…" }` hides every public page at once (404 on every host); `{ "hidden": false }` shows them again |
-| `GET /api/v1/operator/public-content` | What the instance serves to anybody: every customer side's files, with their text, every live form's fields, and every live landing page with its pictures and links |
+| `GET /api/v1/operator/public-content` | What the instance serves to anybody: every customer side's files, with their text, and every live form's fields |
 | `POST /api/v1/operator/reinstall` | Downloads again every installed catalog app and add-on whose files are not on this server (after a restore, say), at its installed version and checked as Studio's Download checks it; answers what came back, what was already here, and what failed and why |
 
 They are for whoever runs the server, not for the people who use it, and a
@@ -1380,7 +1402,7 @@ seen in, rather than one request per order.
 
 ### The values a form loaded
 
-`seen` on a `PATCH` names up to 8 plain columns as the form loaded them. The change is made only
+`seen` on a `PATCH` names up to 16 plain columns as the form loaded them. The change is made only
 while each still holds that value: two door phones ticking one party's arrivals, or two people
 editing one note, cannot both write over what they did not see. A row that moved is refused `409`
 `ROW_CHANGED`, with `details.column`, `expected` and `retry: true`; read the row again and decide.

@@ -137,7 +137,7 @@ describe('an add-on\'s deciding file, at load', () => {
 
   it('is compiled once when one file answers both questions', async () => {
     const { installed } = await stage('kit', { 'dist/server.js': BOTH }, [...POSTS, { contract: 'price-adjust', version: 1, server: 'dist/server.js' }]);
-    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit' } });
+    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit', nodeEnv: 'test' } });
     expect(runtime.problems).toEqual([]);
     expect(runtime.deciders.get('kit')).toHaveLength(1);
     expect(deciderFor(runtime, 'kit', 'rows')).toBe(deciderFor(runtime, 'kit', 'adjust'));
@@ -145,7 +145,7 @@ describe('an add-on\'s deciding file, at load', () => {
 
   it('keeps two files apart when an add-on ships one for each question', async () => {
     const { installed } = await stage('kit', { 'dist/server.js': ROWS, 'dist/adjust.js': ADJUST }, [...POSTS, { contract: 'price-adjust', version: 1, server: 'dist/adjust.js' }]);
-    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit' } });
+    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit', nodeEnv: 'test' } });
     expect(runtime.problems).toEqual([]);
     expect(runtime.deciders.get('kit')).toHaveLength(2);
     expect(deciderFor(runtime, 'kit', 'rows')!.kinds).toEqual(['rows']);
@@ -154,7 +154,7 @@ describe('an add-on\'s deciding file, at load', () => {
 
   it('is a load problem when the file does not answer the question its contract asks', async () => {
     const { installed } = await stage('kit', { 'dist/server.js': ADJUST }, POSTS);
-    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit' } });
+    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit', nodeEnv: 'test' } });
     expect(runtime.problems).toMatchObject([{ addOnKey: 'kit', reason: 'IMPORT_FAILED' }]);
     expect(runtime.problems[0]!.message).toContain('exports no "rows"');
     expect(deciderFor(runtime, 'kit', 'rows')).toBeNull();
@@ -163,15 +163,19 @@ describe('an add-on\'s deciding file, at load', () => {
   it('is not loaded once its bytes on disk are not the ones that were installed', async () => {
     const { installed } = await stage('kit', { 'dist/server.js': ROWS }, POSTS);
     await writeFile(join(store.dirFor('kit', '1.0.0'), 'dist', 'server.js'), `${ROWS}\n// edited`);
-    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit' } });
+    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'kit', nodeEnv: 'test' } });
     expect(runtime.problems).toMatchObject([{ addOnKey: 'kit', reason: 'TREE_MODIFIED' }]);
     expect(deciderFor(runtime, 'kit', 'rows')).toBeNull();
   });
 
-  it('leaves every other add-on\'s server code loading as it always did', async () => {
+  it('imports every other add-on\'s server code as a module, never as deciding code, under the same vouching', async () => {
     const { installed } = await stage('plain', { 'dist/server.js': 'export const render = 1;' }, [{ contract: 'document-render', version: 1, server: 'dist/server.js' }]);
     const imported: string[] = [];
-    const runtime = await buildAddOnRuntime({ store, installed, importModule: async (path) => (imported.push(path), { render: 1 }) });
+    // Unvouched, a provider's code is left out too (see `add-on-vouched-contracts.test.ts`): not compiled, not imported.
+    const refused = await buildAddOnRuntime({ store, installed, importModule: async (path) => (imported.push(path), { render: 1 }) });
+    expect(refused.problems.map((problem) => problem.reason)).toEqual(['UNTRUSTED_PROVIDER']);
+    expect(imported).toEqual([]);
+    const runtime = await buildAddOnRuntime({ store, installed, trust: { ...NOBODY, devKeys: 'plain', nodeEnv: 'test' }, importModule: async (path) => (imported.push(path), { render: 1 }) });
     expect(runtime.problems).toEqual([]);
     expect(imported).toHaveLength(1);
     expect(runtime.deciders.size).toBe(0);

@@ -110,13 +110,18 @@ export default {
       "emptyTitle": "Nothing installed yet",
       "missing": "Missing",
       "missingBody": "Its files are not on this server, so none of it loads. Install it again, or remove it.",
+      "untrusted": "Its code did not load: Adminium does not know who made this package (it is neither one this version ships nor one from the catalogue). Install it from the catalogue to use it.",
+      "notLoaded": "Part of its code did not load. The server’s log says why.",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "Set up in Payments",
-      "paymentsWho": "Someone with the “Set up payments” permission sets this up in Payments."
+      "paymentsWho": "Someone with the “Set up payments” permission sets this up in Payments.",
+      "sourcesWhere": "Set up its sources on its own Sources screen.",
+      "sourceEgress": "{source} may contact: {hosts}",
+      "sourceWebsite": "{source}: Adminium reads each company’s own website itself"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -161,7 +166,8 @@ export default {
         "title": "Uploaded {name} {version}",
         "body": "Install it from the list above."
       },
-      "untrusted": "The package is stored and can be installed, but Adminium does not know who made it: the part of it that decides things while a record is saved will not run."
+      "untrusted": "The package is stored and can be installed, but Adminium does not know who made it: the part of it that decides things while a record is saved will not run.",
+      "untrustedCode": "The package is stored and can be installed, but Adminium does not know who made it: the code it runs inside Adminium will not run. Install it from the catalogue to use it."
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1181,7 +1187,8 @@ export default {
       "rename": "Rename",
       "resume": "Resume",
       "test": "Test",
-      "saveAsApp": "Save as app"
+      "saveAsApp": "Save as app",
+      "changeOwnDatabase": "Change on your account"
     },
     "card": {
       "lastIntrospected": "Last introspected",
@@ -4681,7 +4688,15 @@ export default {
       "namePlaceholder": "Your company’s legal name",
       "url": "Privacy notice address",
       "help": "Shown on every form, the chat and the cookie banner.",
-      "save": "Save"
+      "save": "Save",
+      "dpo": "Data privacy contact (optional)",
+      "dpoPlaceholder": "privacy@your-company.com",
+      "dpoHelp": "Whom people write to about their details, such as your data privacy officer. Named in the mail that tells a found person where their details came from.",
+      "dpoError": "Use one e-mail address, such as privacy@example.com.",
+      "peopleFoundHeading": "Your privacy notice must also name",
+      "peopleFoundSources": "{addOn} keeps people’s work details. Say where they come from:",
+      "peopleFoundWebsite": "The company’s own website",
+      "peopleFoundRecipients": "And who receives what is searched: {hosts}"
     },
     "person": {
       "locked": "This server can’t read its address keys (its secret was changed), so nobody can be found or erased. Ask whoever runs this server.",
@@ -4703,7 +4718,8 @@ export default {
         "appRows": "Rows in an app",
         "answers": "Form answers",
         "invitations": "Survey invitations",
-        "answerFiles": "Files sent with form answers"
+        "answerFiles": "Files sent with form answers",
+        "reviews": "Reviews"
       },
       "onList": "yes",
       "rows": "{count, plural, one {# row} other {# rows}}",
@@ -4734,7 +4750,8 @@ export default {
       "invitations": "{count, plural, one {# invitation} other {# invitations}}",
       "files": "{count, plural, one {# file} other {# files}}",
       "chats": "{count, plural, one {# conversation} other {# conversations}}",
-      "chatMessages": "{count, plural, one {# message} other {# messages}}"
+      "chatMessages": "{count, plural, one {# message} other {# messages}}",
+      "reviews": "{count, plural, one {# review} other {# reviews}}"
     },
     "erase": {
       "goes": {
@@ -4747,7 +4764,9 @@ export default {
         "answers": "{count, plural, one {# form answer} other {# form answers}} in {label}",
         "invitations": "{count, plural, one {# survey invitation} other {# survey invitations}} in {label}, kept without their address",
         "answerFiles": "{count, plural, one {# file} other {# files}} sent with form answers in {label}",
-        "chats": "{count, plural, one {# chat conversation} other {# chat conversations}} in {label}, with their messages"
+        "chats": "{count, plural, one {# chat conversation} other {# chat conversations}} in {label}, with their messages",
+        "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
+        "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name"
       },
       "stays": {
         "forGood": "Kept for good.",
@@ -4815,7 +4834,10 @@ export default {
       "viewsKeptFor": "Kept for: {what}",
       "viewsSave": "Save",
       "viewsSaved": "Saved",
-      "viewsSaveFailed": "How long things are kept was not saved. Try again."
+      "viewsSaveFailed": "How long things are kept was not saved. Try again.",
+      "foundPeople": "People found — {addOn}",
+      "foundPeopleYears": "{count, plural, one {Kept for # year} other {Kept for # years}}",
+      "foundPeopleWhy": "Set in {addOn}’s settings, from when they were found or the last time they wrote. Anyone not told where their details came from by their tell-by day is deleted then."
     },
     "downloads": {
       "processing": "Being made…",
@@ -5113,6 +5135,7 @@ export default {
         "skippedNotAgreed": "Skipped — hasn’t agreed",
         "skippedNotMarked": "Skipped — not offered a way to say no",
         "skippedOutOfReach": "Skipped — no longer in reach",
+        "skippedNotTold": "Skipped — found person, not told yet",
         "skippedReserved": "Skipped — test address",
         "skippedReview": "Skipped — waiting for review",
         "skippedSample": "Skipped — sample row",

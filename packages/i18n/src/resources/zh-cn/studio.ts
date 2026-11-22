@@ -110,13 +110,18 @@ export default {
       "emptyTitle": "Nothing installed yet",
       "missing": "缺失",
       "missingBody": "它的文件不在此服务器上，因此其中任何部分都不会加载。请重新安装，或将其移除。",
+      "untrusted": "它的代码未加载：Adminium 不知道此软件包的制作者（它既不是此版本自带的，也不是来自目录的）。请从目录安装以使用它。",
+      "notLoaded": "它的部分代码未加载。服务器日志中说明了原因。",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "在“付款”中设置",
-      "paymentsWho": "由拥有“设置付款”权限的人在“付款”中设置。"
+      "paymentsWho": "由拥有“设置付款”权限的人在“付款”中设置。",
+      "sourcesWhere": "请在它自己的“来源”页面上设置它的来源。",
+      "sourceEgress": "{source} 可以联系：{hosts}",
+      "sourceWebsite": "{source}：Adminium 自己读取每家公司的网站"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -161,7 +166,8 @@ export default {
         "title": "已上传 {name} {version}",
         "body": "请在上方列表中安装。"
       },
-      "untrusted": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：其中在保存记录时做出决定的部分不会运行。"
+      "untrusted": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：其中在保存记录时做出决定的部分不会运行。",
+      "untrustedCode": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：它在 Adminium 中运行的代码不会运行。请从目录安装以使用它。"
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1181,7 +1187,8 @@ export default {
       "rename": "重命名",
       "resume": "恢复",
       "test": "测试",
-      "saveAsApp": "另存为应用"
+      "saveAsApp": "另存为应用",
+      "changeOwnDatabase": "在你的账户中更改"
     },
     "card": {
       "lastIntrospected": "上次内省",
@@ -4681,7 +4688,15 @@ export default {
       "namePlaceholder": "你公司的法定名称",
       "url": "隐私声明地址",
       "help": "显示在每个表单、聊天和 Cookie 横幅中。",
-      "save": "保存"
+      "save": "保存",
+      "dpo": "数据隐私联系人（可选）",
+      "dpoPlaceholder": "privacy@your-company.com",
+      "dpoHelp": "人们就其信息写信联系的人，例如您的数据隐私负责人。会写在告知被找到的人其信息来源的邮件中。",
+      "dpoError": "请使用一个邮箱地址，例如 privacy@example.com。",
+      "peopleFoundHeading": "您的隐私声明还必须写明",
+      "peopleFoundSources": "{addOn} 保留人们的工作信息。请说明信息来自何处：",
+      "peopleFoundWebsite": "公司自己的网站",
+      "peopleFoundRecipients": "以及谁会收到所搜索的内容：{hosts}"
     },
     "person": {
       "locked": "此服务器无法读取其地址密钥（其密钥已更改），因此无法查找或删除任何人。请联系运行此服务器的人。",
@@ -4703,7 +4718,8 @@ export default {
         "appRows": "应用中的行",
         "answers": "表单回答",
         "invitations": "调查邀请",
-        "answerFiles": "随表单回答发送的文件"
+        "answerFiles": "随表单回答发送的文件",
+        "reviews": "评价"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
@@ -4734,7 +4750,8 @@ export default {
       "invitations": "{count, plural, other {# 份邀请}}",
       "files": "{count, plural, other {# 个文件}}",
       "chats": "{count, plural, other {# 个对话}}",
-      "chatMessages": "{count, plural, other {# 条消息}}"
+      "chatMessages": "{count, plural, other {# 条消息}}",
+      "reviews": "{count, plural, other {# 条评价}}"
     },
     "erase": {
       "goes": {
@@ -4747,7 +4764,9 @@ export default {
         "answers": "{label} 中的 {count, plural, other {# 条表单回答}}",
         "invitations": "{label} 中的 {count, plural, other {# 份调查邀请}}，保留但不含地址",
         "answerFiles": "{label} 中随表单回答发送的 {count, plural, other {# 个文件}}",
-        "chats": "{label} 中的 {count, plural, other {# 个聊天对话}}，连同其消息"
+        "chats": "{label} 中的 {count, plural, other {# 个聊天对话}}，连同其消息",
+        "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
+        "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -4815,7 +4834,10 @@ export default {
       "viewsKeptFor": "保留时长：{what}",
       "viewsSave": "保存",
       "viewsSaved": "已保存",
-      "viewsSaveFailed": "保留时长未保存。请重试。"
+      "viewsSaveFailed": "保留时长未保存。请重试。",
+      "foundPeople": "找到的人 — {addOn}",
+      "foundPeopleYears": "{count, plural, other {保留 # 年}}",
+      "foundPeopleWhy": "在 {addOn} 的设置中设定，自找到之时或其最后一次来信时起算。到期前仍未被告知信息来源的人，届时会被删除。"
     },
     "downloads": {
       "processing": "正在生成…",
@@ -5113,6 +5135,7 @@ export default {
         "skippedNotAgreed": "已跳过 — 未同意",
         "skippedNotMarked": "已跳过 — 未提供拒绝方式",
         "skippedOutOfReach": "已跳过 — 已不在可及范围内",
+        "skippedNotTold": "已跳过 — 找到的联系人，尚未告知",
         "skippedReserved": "已跳过 — 测试地址",
         "skippedReview": "已跳过 — 等待审核",
         "skippedSample": "已跳过 — 示例行",

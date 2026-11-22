@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 3822 entries. */
+/** `namespace:key` — 3832 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -150,6 +150,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'automations:canvas.insert',
   'automations:canvas.remove',
   'automations:card.toggle',
+  'automations:companyFill.by',
+  'automations:companyFill.label',
+  'automations:companyFill.title',
   'automations:delete.cancel',
   'automations:delete.confirm',
   'automations:delete.title',
@@ -344,6 +347,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:audit.category.connection',
   'common:audit.category.data',
   'common:audit.category.export',
+  'common:audit.category.leads',
   'common:audit.category.llm',
   'common:audit.category.payments',
   'common:audit.category.rbac',
@@ -1513,6 +1517,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'onboarding:connect.label',
   'onboarding:connect.title',
   'onboarding:done.label',
+  'onboarding:done.startPrompt.retry',
+  'onboarding:done.startPrompt.skip',
   'onboarding:done.title',
   'onboarding:meta.label',
   'onboarding:meta.local.title',
@@ -2085,6 +2091,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:email.log.state.skippedMailOff',
   'studio:email.log.state.skippedNotAgreed',
   'studio:email.log.state.skippedNotMarked',
+  'studio:email.log.state.skippedNotTold',
   'studio:email.log.state.skippedOutOfReach',
   'studio:email.log.state.skippedReserved',
   'studio:email.log.state.skippedReview',
@@ -2771,6 +2778,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.keeping.viewsKeptFor',
   'studio:privacy.keeping.viewsSaveFailed',
   'studio:privacy.keeping.viewsSaved',
+  'studio:privacy.notice.dpo',
+  'studio:privacy.notice.dpoPlaceholder',
   'studio:privacy.notice.loadFailed',
   'studio:privacy.notice.name',
   'studio:privacy.notice.namePlaceholder',
@@ -2795,6 +2804,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.person.kind.notifications',
   'studio:privacy.person.kind.paymentEvents',
   'studio:privacy.person.kind.payments',
+  'studio:privacy.person.kind.reviews',
   'studio:privacy.person.kind.stopList',
   'studio:privacy.person.openLabel',
   'studio:privacy.sources.visits',

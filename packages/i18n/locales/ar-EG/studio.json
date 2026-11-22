@@ -100,13 +100,18 @@
       "emptyTitle": "Nothing installed yet",
       "missing": "مفقود",
       "missingBody": "ملفاته غير موجودة على هذا الخادم، لذا لا يُحمَّل منه شيء. ثبّته مرة أخرى، أو أزله.",
+      "untrusted": "لم تُحمَّل شيفرته: لا يعرف Adminium من أنشأ هذه الحزمة (فهي ليست من الحزم المرفقة بهذا الإصدار ولا من الكتالوج). ثبّتها من الكتالوج لاستخدامها.",
+      "notLoaded": "لم يُحمَّل جزء من شيفرته. يذكر سجل الخادم السبب.",
       "notConnected": "Not connected",
       "off": "off",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
       "setUpInPayments": "الإعداد في المدفوعات",
-      "paymentsWho": "يُعدّه في المدفوعات من لديه إذن «إعداد المدفوعات»."
+      "paymentsWho": "يُعدّه في المدفوعات من لديه إذن «إعداد المدفوعات».",
+      "sourcesWhere": "اضبط مصادرها في شاشة المصادر الخاصة بها.",
+      "sourceEgress": "يمكن لـ {source} الاتصال بـ: {hosts}",
+      "sourceWebsite": "{source}: يقرأ Adminium موقع كل شركة بنفسه"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",
@@ -151,7 +156,8 @@
         "title": "تم رفع {name} {version}",
         "body": "ثبّته من القائمة أعلاه."
       },
-      "untrusted": "الحزمة محفوظة ويمكن تثبيتها، لكن Adminium لا يعرف من أنشأها: لن يعمل الجزء الذي يتخذ القرارات أثناء حفظ السجل."
+      "untrusted": "الحزمة محفوظة ويمكن تثبيتها، لكن Adminium لا يعرف من أنشأها: لن يعمل الجزء الذي يتخذ القرارات أثناء حفظ السجل.",
+      "untrustedCode": "الحزمة محفوظة ويمكن تثبيتها، لكن Adminium لا يعرف من أنشأها: لن تعمل الشيفرة التي تشغّلها داخل Adminium. ثبّتها من الكتالوج لاستخدامها."
     },
     "subtitle": "Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.",
     "title": "Add-ons",
@@ -1171,7 +1177,8 @@
       "rename": "إعادة تسمية",
       "resume": "استئناف",
       "test": "اختبار",
-      "saveAsApp": "حفظ كتطبيق"
+      "saveAsApp": "حفظ كتطبيق",
+      "changeOwnDatabase": "غيّرها من حسابك"
     },
     "card": {
       "lastIntrospected": "آخر فحص للمخطط",
@@ -4671,7 +4678,15 @@
       "namePlaceholder": "الاسم القانوني لشركتك",
       "url": "عنوان إشعار الخصوصية",
       "help": "يظهر في كل نموذج وفي المحادثة وفي شريط ملفات تعريف الارتباط.",
-      "save": "حفظ"
+      "save": "حفظ",
+      "dpo": "جهة الاتصال لخصوصية البيانات (اختياري)",
+      "dpoPlaceholder": "privacy@your-company.com",
+      "dpoHelp": "الجهة التي يكتب إليها الناس بشأن بياناتهم، مثل مسؤول خصوصية البيانات لديك. تُذكر في البريد الذي يخبر الشخص الذي وُجد بمصدر بياناته.",
+      "dpoError": "استخدم عنوان بريد إلكتروني واحدًا، مثل privacy@example.com.",
+      "peopleFoundHeading": "يجب أن يذكر إشعار الخصوصية الخاص بك أيضًا",
+      "peopleFoundSources": "يحتفظ {addOn} ببيانات عمل الأشخاص. اذكر من أين تأتي:",
+      "peopleFoundWebsite": "الموقع الإلكتروني الخاص بالشركة",
+      "peopleFoundRecipients": "ومن يتلقى ما يُبحث عنه: {hosts}"
     },
     "person": {
       "locked": "لا يستطيع هذا الخادم قراءة مفاتيح العناوين (تغيّر السر الخاص به)، لذا لا يمكن العثور على أحد أو مسحه. اسأل من يدير هذا الخادم.",
@@ -4693,7 +4708,8 @@
         "appRows": "صفوف في تطبيق",
         "answers": "إجابات النماذج",
         "invitations": "دعوات الاستبيانات",
-        "answerFiles": "ملفات أُرسلت مع إجابات النماذج"
+        "answerFiles": "ملفات أُرسلت مع إجابات النماذج",
+        "reviews": "التقييمات"
       },
       "onList": "نعم",
       "rows": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}}",
@@ -4724,7 +4740,8 @@
       "invitations": "{count, plural, zero {لا دعوات} one {دعوة واحدة} two {دعوتان} few {# دعوات} many {# دعوة} other {# دعوة}}",
       "files": "{count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
       "chats": "{count, plural, zero {لا محادثات} one {محادثة واحدة} two {محادثتان} few {# محادثات} many {# محادثة} other {# محادثة}}",
-      "chatMessages": "{count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}"
+      "chatMessages": "{count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}",
+      "reviews": "{count, plural, zero {لا تقييمات} one {تقييم واحد} two {تقييمان} few {# تقييمات} many {# تقييمًا} other {# تقييم}}"
     },
     "erase": {
       "goes": {
@@ -4737,7 +4754,9 @@
         "answers": "{count, plural, zero {لا إجابات نماذج} one {إجابة نموذج واحدة} two {إجابتا نموذج} few {# إجابات نماذج} many {# إجابة نموذج} other {# إجابة نموذج}} في {label}",
         "invitations": "{count, plural, zero {لا دعوات استبيان} one {دعوة استبيان واحدة} two {دعوتا استبيان} few {# دعوات استبيان} many {# دعوة استبيان} other {# دعوة استبيان}} في {label}، تُحفظ دون عنوانها",
         "answerFiles": "{count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} أُرسلت مع إجابات النماذج في {label}",
-        "chats": "{count, plural, zero {لا محادثات دردشة} one {محادثة دردشة واحدة} two {محادثتا دردشة} few {# محادثات دردشة} many {# محادثة دردشة} other {# محادثة دردشة}} في {label}، مع رسائلها"
+        "chats": "{count, plural, zero {لا محادثات دردشة} one {محادثة دردشة واحدة} two {محادثتا دردشة} few {# محادثات دردشة} many {# محادثة دردشة} other {# محادثة دردشة}} في {label}، مع رسائلها",
+        "foundPeople": "{count, plural, zero {لا سجلات} one {سجل واحد} two {سجلان} few {# سجلات} many {# سجلًا} other {# سجل}} عن مكان العثور عليهم في {label}، مع الرسائل التي أخبرتهم",
+        "reviews": "{count, plural, zero {لا تقييمات} one {تقييم واحد} two {تقييمان} few {# تقييمات} many {# تقييمًا} other {# تقييم}} في {label}، محفوظة دون الاسم"
       },
       "stays": {
         "forGood": "يُحتفظ به إلى الأبد.",
@@ -4805,7 +4824,10 @@
       "viewsKeptFor": "مدة الحفظ: {what}",
       "viewsSave": "حفظ",
       "viewsSaved": "تم الحفظ",
-      "viewsSaveFailed": "لم تُحفظ مدة الحفظ. حاول مرة أخرى."
+      "viewsSaveFailed": "لم تُحفظ مدة الحفظ. حاول مرة أخرى.",
+      "foundPeople": "الأشخاص الذين وُجدوا — {addOn}",
+      "foundPeopleYears": "{count, plural, zero {لا يُحتفظ بهم} one {يُحتفظ بهم سنة واحدة} two {يُحتفظ بهم سنتين} few {يُحتفظ بهم # سنوات} many {يُحتفظ بهم # سنة} other {يُحتفظ بهم # سنة}}",
+      "foundPeopleWhy": "يُضبط في إعدادات {addOn}، من وقت العثور عليهم أو من آخر مرة كتبوا فيها. ومن لم يُخبَر بمصدر بياناته حتى موعده يُحذف حينها."
     },
     "downloads": {
       "processing": "قيد الإعداد…",
@@ -5103,6 +5125,7 @@
         "skippedNotAgreed": "تم تخطيه — لم يوافق",
         "skippedNotMarked": "تم تخطيه — لم تُعرض عليه طريقة للرفض",
         "skippedOutOfReach": "تم تخطيه — لم يعد في المتناول",
+        "skippedNotTold": "تم تخطيه — شخص عُثر عليه، لم يُبلَّغ بعد",
         "skippedReserved": "تم تخطيه — عنوان اختبار",
         "skippedReview": "تم تخطيه — بانتظار المراجعة",
         "skippedSample": "تم تخطيه — صف تجريبي",

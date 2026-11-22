@@ -28,6 +28,9 @@
  *   - every installed chat add-on's conversations with the address typed in
  *     them, or that became one of their rows or copies, with their messages
  *     and the answerer's choices (`chat-transcripts.ts`);
+ *   - every installed add-on that finds people: the found person's rows that
+ *     name one of their rows or that a tell mail to the address names, those
+ *     mails, and the sources of their fields (`found-people.ts`);
  *
  *   - "Pages they saw": at "Per visitor", the visitors who said yes and sent
  *     a form with the address, and the pages each saw (`page-visits.ts`).
@@ -63,6 +66,9 @@ import { copyFileIds, type CopyRowFiles } from './erase-meta.js';
 import { erasedColumns, parsedJson } from './erase-values.js';
 import { chatSources, findChatRows, type TheirRow } from './chat-transcripts.js';
 import { findFormRows, formSources } from './form-answers.js';
+import { reviewSources } from './reviews.js';
+import type { AddOnInstalls } from '../apps/table-ref.js';
+import { findFoundPeopleRows, foundPeopleSources } from './found-people.js';
 import { findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
@@ -100,6 +106,8 @@ export interface PrivacyFindDeps {
   chatForget?: ChatForget | undefined;
   /** `ADMINIUM_SECRET`: "Pages they saw" is found by the address's keyed hash; absent, it is not searched. */
   secret?: string | undefined;
+  /** What is installed: a reviews add-on's reviews their people rows left (`reviews.ts`); absent, they are not searched. */
+  reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
 }
 
 /** A manifest reader that never touches a credential (finding and erasing read stored manifests only). */
@@ -427,8 +435,13 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
     if (named !== undefined) person = { name: named.trim(), company: null };
   }
 
+  // ── the reviews add-ons: the reviews their people rows left, within the apps searched ──
+  sources.push(...(await reviewSources(deps, peopleRows, apps ?? null, ROWS_MAX)));
+
   // ── "Pages they saw": the visitors joined to their address, and the pages each saw ──
   if (whole && deps.secret !== undefined) sources.push(...pageVisitSources(await findPageVisits(meta, deps.secret, address, ROWS_MAX)));
+  // ── the people a source found: by the rows of theirs, and by the address their tell mails went to ──
+  if (whole) sources.push(...foundPeopleSources(await findFoundPeopleRows(deps, address, theirs, ROWS_MAX)));
 
   // ── what Adminium keeps itself ────────────────────────────────────────────
   sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows) })));

@@ -1,6 +1,6 @@
 {
   "name": "@adminium/add-on-contracts",
-  "version": "0.3.65",
+  "version": "0.3.70",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -25,6 +25,10 @@
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
+    },
+    "./testing/lead-source": {
+      "types": "./dist/testing/lead-source.d.ts",
+      "default": "./dist/testing/lead-source.js"
     },
     "./forms": {
       "types": "./dist/forms/index.d.ts",

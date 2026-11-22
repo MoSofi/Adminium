@@ -12,21 +12,11 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { CliError } from '../cli/exit.js';
+import { operatorProjectAt, type OperatorProjectMode } from './operator-project.js';
 
-/** Accepted config file names, in the order they are looked for. */
-export const CONFIG_FILES = [
-  'adminium.config.ts',
-  'adminium.config.mts',
-  'adminium.config.js',
-  'adminium.config.mjs',
-] as const;
+import { CONFIG_FILES, type ProjectLocation } from './config-files.js';
 
-export interface ProjectLocation {
-  /** Absolute path of the project folder. */
-  root: string;
-  /** Absolute path of its config file. */
-  configFile: string;
-}
+export { CONFIG_FILES, type ProjectLocation };
 
 type Exists = (path: string) => boolean;
 
@@ -42,14 +32,19 @@ export function configFileIn(dir: string, exists: Exists = existsSync): string |
 }
 
 /**
- * The project `start` belongs to: `ADMINIUM_PROJECT_DIR` if set, else the
- * nearest folder at or above `start` with a config file, else null.
+ * The project `start` belongs to: an operator project (`project/operator-project.ts`,
+ * whose config is in memory and whose folder is never searched for a file),
+ * else `ADMINIUM_PROJECT_DIR` if set, else the nearest folder at or above
+ * `start` with a config file, else null.
  */
 export function findProject(
   start: string,
   env: Readonly<Record<string, string | undefined>>,
   exists: Exists = existsSync,
+  mode: OperatorProjectMode = {},
 ): ProjectLocation | null {
+  const operator = operatorProjectAt(start, env, mode);
+  if (operator !== null) return operator;
   const named = env.ADMINIUM_PROJECT_DIR?.trim() ?? '';
   if (named !== '') {
     const root = resolve(start, named);

@@ -115,6 +115,7 @@ import { up as up0094 } from './0094_chat_ai_tally.js';
 import { up as up0095 } from './0095_chat_ai_addresses.js';
 import { up as up0096 } from './0096_view_days.js';
 import { up as up0097 } from './0097_visitors.js';
+import { up as up0099 } from './0099_source_days.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -217,4 +218,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0095_chat_ai_addresses', up: up0095 },
   { name: '0096_view_days', up: up0096 },
   { name: '0097_visitors', up: up0097 },
+  { name: '0099_source_days', up: up0099 },
 ];

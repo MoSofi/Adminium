@@ -62,6 +62,79 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.70',
+    date: '2026-11-21',
+    title: 'Ready for the online shop',
+    summary:
+      'The add-ons that come with Adminium are now 1.0.33, with e-gift cards sold online, packing slips and customer reviews. Guest orders typed in somebody else’s address no longer act in their name.',
+    changes: [
+      { tag: 'New', text: 'The add-ons that come with Adminium are now 1.0.33: Inventory tells a shopper how many are left when an order is refused, Offers & gift cards sells e-gift cards online and calls one back with its sale, Invoices & Receipts prints packing slips and a receipt’s delivery and payments, and Forms & surveys keeps customers’ reviews.' },
+      { tag: 'New', text: 'An app’s review word can say who proved who they are (`proved`). An order’s own link then reviews only an order placed signed in.' },
+      { tag: 'Fixed', text: 'An e-gift card sold online is mailed to its recipient when its order is paid. A payment that lands now tells the add-ons what its order’s move set off, as every other save does.' },
+      { tag: 'Fixed', text: 'A return asked through an order’s own link can add its pieces, even when Adminium copies a link onto each piece that the link’s key does not read.' },
+      { tag: 'Fixed', text: 'A shop’s own e-mail to its staff, such as a new order, is written in the workspace’s language, not the customer’s.' },
+      { tag: 'Fixed', text: 'A catalogue can filter its products through their variants while the variants also answer stock words.' },
+      { tag: 'Security', text: 'A guest order typed in somebody else’s address no longer gives its link holder that person’s name, nor a review in it, and no longer spends their first-order code.' },
+    ],
+  },
+  {
+    version: '0.3.69',
+    date: '2026-11-20',
+    title: 'Trials built from your own database',
+    summary:
+      'A hosted trial can now be made from the visitor’s own Postgres or MySQL database: checked first, reached only at the one address it allows, and set up with the visitor’s notes. The Designer can make a trial’s first build on the host’s AI.',
+    changes: [
+      { tag: 'New', text: 'A host can start a trial on the visitor’s own database. Its pages are made from the tables they pick, for the kind of dashboard they chose, and the schema assistant then reads their notes once and names, groups and lays out what it is sure of. You can undo that later.' },
+      { tag: 'New', text: '`adminium check-source` reads a database address and says whether this server would connect to it, and if not, why: the login was refused, it could not be reached, the certificate did not match, it has no tables, and so on. It never shows the database’s own message or a row.' },
+      { tag: 'New', text: '`adminium archive create --without-your-database` leaves the visitor’s address out of an archive. After a restore, that database waits as a draft until its address is given again.' },
+      { tag: 'New', text: 'The Designer can run a trial’s first build from the visitor’s idea, once, on the host’s AI. It waits by itself when the AI server is busy.' },
+      { tag: 'Security', text: 'A trial reaches the visitor’s database only at the one host it was given, never at the host’s own servers, a private or reserved address, or a port it does not allow. Five refused logins lock that one login for an hour, never the server’s own database.' },
+    ],
+  },
+  {
+    version: '0.3.68',
+    date: '2026-11-20',
+    title: 'Reviews, shop filters, and rules that ask about stock',
+    summary:
+      'Customers can review what they bought, a shop’s catalogue can be filtered, searched and sorted by its shoppers, a rule can wait for stock to come back, and money stays hidden from a role that may not read it.',
+    changes: [
+      { tag: 'New', text: 'Customers can review what they bought once it has shipped (or a visit once it is done). Each review waits until your staff publish it, hide it for one of four reasons, or reply. The totals count published reviews only, and a forgotten customer’s reviews keep their words without their name.' },
+      { tag: 'New', text: 'A public list can let shoppers filter it, search it, sort it and count it, and filter products by their variants: “Slate and M” finds only a product with one variant that is both.' },
+      { tag: 'New', text: 'A rule can ask an add-on whether the stock a record names is back. It never goes ahead while the add-on is off or cannot answer.' },
+      { tag: 'Security', text: 'Someone whose role reads a record but not its money no longer sees its Payment panel, its paid or unpaid badge, or its total on a pay link, and cannot record a payment or take a card payment on it.' },
+      { tag: 'Fixed', text: 'Searching for “100%” or a word with an underscore finds that text as typed. On SQLite, such a search used to find nothing.' },
+    ],
+  },
+  {
+    version: '0.3.67',
+    date: '2026-11-20',
+    title: 'A developer’s add-on list stays on developer machines',
+    summary:
+      'The list of add-ons a developer trusts by name now works only on a server that says it is for tests or development, and a campaign’s send log names a person who has not been told yet.',
+    changes: [
+      { tag: 'Fixed', text: 'A campaign’s send log now names a person a lead source found, and who has not been told yet where their details came from, as “found person, not told yet”, not as someone who hasn’t agreed.' },
+      { tag: 'Security', text: 'ADMINIUM_ADD_ON_DEV_TRUST now works only with NODE_ENV set to test or development. Set anywhere else, the server refuses to start and says how to fix it; in production it is ignored, and the log says so at every start.' },
+    ],
+  },
+  {
+    version: '0.3.66',
+    date: '2026-11-20',
+    title: 'Finding companies, and telling the people you keep',
+    summary:
+      'Add-ons can now find companies for you: in the UK, French and Norwegian registers by what they do and where, and fill in a company you already have from its register and its own website. If you choose to keep the people found at a company, Adminium tells each one at once where their details came from, with a way to object.',
+    changes: [
+      { tag: 'New', text: 'An add-on that finds companies searches the registers by trade and place, adds the ones you tick to your companies table as yours, and shows a company that is already there, even one a colleague keeps, without its details.' },
+      { tag: 'New', text: 'On a company’s own page, “Fill in details” reads the company’s register and one page of its website, shows what it found beside what you have, and fills only what you tick. A filled field says where it came from and when, until someone changes it.' },
+      { tag: 'New', text: 'People found at a company are kept only if you turn that on. Each one is mailed at once, in their country’s language, with what was kept, why, for how long, their rights and an Object button that deletes them. Nobody else can write to them until that mail has gone.' },
+      { tag: 'New', text: 'Automation rules gain a step “Fill in the company”, which fills only empty details from the free registers. It never reads a website.' },
+      { tag: 'New', text: 'An add-on can now keep one key per service it uses, each saved, checked and switched on its own, with a daily limit for paid services.' },
+      { tag: 'Improved', text: 'The add-ons that come with Adminium are now 1.0.31, Landing pages among them.' },
+      { tag: 'Improved', text: 'A website reader built into Adminium reads one page of a company’s site, asks robots.txt first, and keeps only the company’s own facts: never a person’s name, a named address or a mobile number.' },
+      { tag: 'Fixed', text: 'A table’s CSV download no longer hands a spreadsheet a formula, and a link cell never opens a javascript: address.' },
+      { tag: 'Security', text: 'Every add-on whose code Adminium runs now loads only from a package Adminium can vouch for. Add-ons that were already running keep running, and one that does not load now says so on the Add-ons page.' },
+    ],
+  },
+  {
     version: '0.3.65',
     date: '2026-11-19',
     title: 'Landing pages, and counting what visitors see',

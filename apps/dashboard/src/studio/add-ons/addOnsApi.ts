@@ -70,11 +70,19 @@ export interface AddOnDto {
    * `connected`, because the credential row outlives the volume.
    */
   missing: boolean;
+  /**
+   * The parts of its code the server did not load, and why
+   * (`UNTRUSTED_PROVIDER`, `UNTRUSTED_DECIDER`: nobody vouches for the
+   * package). Absent from an older server.
+   */
+  notLoaded?: { reason: string; contract: string | null }[];
   connectionExpiresAt: number | null;
   attachments: AddOnAttachment[];
   slots: { slot: string; client: string; order: number }[];
   provides: { contract: string; version: number }[];
   networkAllow: string[];
+  /** An add-on with sources: each source and the hosts it may contact. Absent for one with none (and from an older server). */
+  sources?: { source: string; hosts: string[]; readsWebsites: boolean }[];
   /**
    * The manifest's own `settings[]`, so the panel can GENERATE its form
    * instead of hard-coding one. That hard-coded form was a single `api_key`
@@ -239,6 +247,8 @@ export interface InstallCheck {
   publicAccess?: PublicAccessCheck;
   /** Nobody vouches for the package: it installs, and its code that decides while a record is saved does not run. */
   codeWillNotRun?: true;
+  /** Nobody vouches for the package: it installs, and the other code it runs inside Adminium does not run. */
+  providerWillNotRun?: true;
   /** Nobody vouches for the package: it installs, and no stranger is served its forms. */
   formsWillNotServe?: true;
 }
@@ -425,6 +435,8 @@ export interface StagedPackage {
   name: string;
   files: number;
   integrity: string;
+  /** Nobody vouches for the package: it is stored and installs, and the code it runs inside Adminium does not run. */
+  providerWillNotRun?: true;
 }
 
 /**

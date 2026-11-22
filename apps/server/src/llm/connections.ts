@@ -135,10 +135,14 @@ export interface AiConnections {
   selected(): string | null;
   shadowed(): AiEnvName[];
   refusal(connection: AiConnection | null): ConnectionRefusal | null;
-  /** A `complete()` client. `provider` picks the connection for a run that recorded which provider it was made for. */
-  client(id: ConnectionId, model?: string | null): Promise<ResolvedClient>;
-  clientForProvider(provider: ProviderId, model?: string | null): Promise<ResolvedClient>;
-  runner(id: ConnectionId, model: string): Promise<ResolvedRunner>;
+  /**
+   * A `complete()` client. `provider` picks the connection for a run that recorded which provider it was made for.
+   * `purpose: 'build'` (the Designer, the schema assistant): the operator gateway's build key when one is set
+   * ({@link AiConnectionsDeps.buildApiKey}).
+   */
+  client(id: ConnectionId, model?: string | null, opts?: CallPurpose): Promise<ResolvedClient>;
+  clientForProvider(provider: ProviderId, model?: string | null, opts?: CallPurpose): Promise<ResolvedClient>;
+  runner(id: ConnectionId, model: string, opts?: CallPurpose): Promise<ResolvedRunner>;
   models(id: ConnectionId): Promise<{ models: ModelInfo[]; source: 'live' | 'static' }>;
   /** Try what the form holds, without saving it. */
   test(draft: ConnectionDraft, opts?: { signal?: AbortSignal }): Promise<ConnectionTest>;
@@ -170,6 +174,14 @@ export interface AiConnections {
    * Designer turn on one is held to `ADMINIUM_AI_OPERATOR_SCOPE`.
    */
   isOperator(id: string): boolean;
+}
+
+/**
+ * What a call is for. `build`: a Designer run or the schema assistant (`POST /llm/runs` and its runs), which the
+ * operator meters apart (`ADMINIUM_AI_BUILD_API_KEY`). Anything else: `other`, the default.
+ */
+export interface CallPurpose {
+  purpose?: 'build' | 'other' | undefined;
 }
 
 export interface AiConnectionsDeps {
@@ -204,6 +216,13 @@ export interface AiConnectionsDeps {
    * operator set is handed out through it. Absent: nothing is counted.
    */
   operatorAi?: OperatorAiMeter | undefined;
+  /**
+   * `ADMINIUM_AI_BUILD_API_KEY`: the operator gateway's key for builds. A `build` call on the environment's
+   * OpenAI-compatible connection (`ADMINIUM_AI_COMPATIBLE_BASE_URL`, same address and model) sends it in place of
+   * `ADMINIUM_AI_COMPATIBLE_API_KEY`, and is counted on the same meter. The operator's own environment only: never
+   * read from a project's `.env` or a host's key store.
+   */
+  buildApiKey?: string | undefined;
 }
 
 const KEY_NAME: Record<EnvProvider, AiEnvName | null> = {
@@ -260,6 +279,14 @@ function decrypt(stored: string | null, keyCrypto: LlmKeyCrypto): string | null 
   return stored.startsWith('enc:') ? keyCrypto.decrypt(stored) : stored;
 }
 
+/** How long a model check's refusal is kept before the model is asked again. */
+export const REFUSAL_KEPT_MS = 10 * 60_000;
+
+/** What a model check was asked under: the address, key and model, hashed. Never the key itself. */
+function configPrint(config: ProviderConfig): string {
+  return createHash('sha256').update(`${config.provider}\u0000${config.baseUrl ?? ''}\u0000${config.apiKey ?? ''}\u0000${config.model}`).digest('hex');
+}
+
 export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
   // Every request a provider makes to a name that was checked here goes to the address that was checked.
   setOutboundFetch(checkedFetch);
@@ -285,7 +312,22 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
   /** A draft names an address of its own, where the operator allows none. */
   const typedAddressRefused = (draft: ConnectionDraft): boolean =>
     draft.baseUrl !== undefined && draft.baseUrl !== '' && !policy.allows('aiBaseUrl').allowed;
-  const verdicts = new Map<string, CanBuild>();
+  /**
+   * Model checks kept, by connection and model. A pass is kept for the process; a refusal for
+   * {@link REFUSAL_KEPT_MS} only, and only while the connection is the one that refused: `of`
+   * fingerprints its address, key and model, so a fixed model or a new key is asked again at once.
+   */
+  const verdicts = new Map<string, { verdict: CanBuild; at: number; of: string }>();
+  const keptVerdict = (key: string, of?: string): CanBuild | null => {
+    const kept = verdicts.get(key);
+    if (kept === undefined) return null;
+    if (kept.verdict.canBuild) return kept.verdict;
+    if (Date.now() - kept.at >= REFUSAL_KEPT_MS || (of !== undefined && kept.of !== of)) {
+      verdicts.delete(key);
+      return null;
+    }
+    return kept.verdict;
+  };
   const pictures = new Map<string, boolean>();
   /** When a model could not be asked whether it reads pictures, or its server refused the picture, and what that said. */
   const unasked = new Map<string, { at: number; verdict: boolean | null }>();
@@ -356,7 +398,7 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
   }
 
   /** What a provider is built with. The one place a key is read. */
-  async function configFor(id: ConnectionId, model: string | null | undefined): Promise<{ config: ProviderConfig; connection: AiConnection; maxOutputTokens: number }> {
+  async function configFor(id: ConnectionId, model: string | null | undefined, purpose: CallPurpose['purpose'] = 'other'): Promise<{ config: ProviderConfig; connection: AiConnection; maxOutputTokens: number }> {
     if (id === 'database') {
       const connection = await databaseConnection();
       if (connection === null) throw new ProviderNotConfiguredError();
@@ -381,7 +423,9 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
     if (!isEnvProvider(provider) || !envHas(values, provider)) throw new ProviderNotConfiguredError(`No model connection "${id}" is set in the environment.`);
     const connection = envConnection(values, provider);
     const keyName = KEY_NAME[provider];
-    const apiKey = keyName === null ? undefined : values[keyName];
+    // A build on the operator's gateway goes with the build key: the same address and model, metered apart by the gateway.
+    const buildKey = purpose === 'build' && provider === 'openai-compatible' && isOperator(id) ? deps.buildApiKey : undefined;
+    const apiKey = buildKey ?? (keyName === null ? undefined : values[keyName]);
     await guard(provider, connection.baseUrl, 'environment');
     return {
       connection,
@@ -396,8 +440,8 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
     };
   }
 
-  async function client(id: ConnectionId, model?: string | null): Promise<ResolvedClient> {
-    const { config, connection, maxOutputTokens } = await configFor(id, model);
+  async function client(id: ConnectionId, model?: string | null, opts: CallPurpose = {}): Promise<ResolvedClient> {
+    const { config, connection, maxOutputTokens } = await configFor(id, model, opts.purpose);
     return { client: metered.client(id, makeClient(config)), provider: connection.provider, model: config.model ?? '', baseUrl: connection.baseUrl, maxOutputTokens };
   }
 
@@ -445,15 +489,15 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
     shadowed: () => aiEnv.shadowed(),
     refusal,
     client,
-    async clientForProvider(provider, model) {
+    async clientForProvider(provider, model, opts = {}) {
       const database = await databaseConnection();
-      if (database?.provider === provider) return client('database', model);
-      if (isEnvProvider(provider) && envHas(aiEnv.read(), provider)) return client(`env:${provider}`, model);
+      if (database?.provider === provider) return client('database', model, opts);
+      if (isEnvProvider(provider) && envHas(aiEnv.read(), provider)) return client(`env:${provider}`, model, opts);
       // Nothing matches: the database's own error says what is missing.
-      return client('database', model);
+      return client('database', model, opts);
     },
-    async runner(id, model) {
-      const { config, connection } = await configFor(id, model);
+    async runner(id, model, opts = {}) {
+      const { config, connection } = await configFor(id, model, opts.purpose);
       return { runner: metered.runner(id, makeRunner(config)), provider: connection.provider, model, connectionId: connection.id };
     },
     async models(id) {
@@ -478,7 +522,7 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
         const verdict = await canBuild(tried, draft.model, opts.signal === undefined ? {} : { signal: opts.signal });
         // The model could not be asked (a refused key shows here: the list above falls back to a built-in one): the test failed.
         if (!verdict.canBuild && verdict.reason === 'error') return { ok: false, models: [], canBuild: null, error: testError(verdict.code, verdict.message) };
-        verdicts.set(`env:${draft.provider}\u0000${draft.model}`, verdict);
+        verdicts.set(`env:${draft.provider}\u0000${draft.model}`, { verdict, at: Date.now(), of: configPrint(config) });
         return { ok: true, models, canBuild: verdict, error: null };
       } catch (error) {
         if (error instanceof ProviderError) return { ok: false, models: [], canBuild: null, error: testError(error.code, error.message) };
@@ -519,14 +563,17 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
       }
       return envConnection(now, draft.provider);
     },
-    verdict: (id, model) => verdicts.get(`${id}\u0000${model}`) ?? null,
+    verdict: (id, model) => keptVerdict(`${id}\u0000${model}`),
     async canBuildWith(id, model) {
-      const known = verdicts.get(`${id}\u0000${model}`);
-      if (known !== undefined) return known;
-      const { config } = await configFor(id, model);
+      // Asked as a build: on the operator's gateway it goes with the build key, as the Designer's runs do.
+      const { config } = await configFor(id, model, 'build');
+      const key = `${id}\u0000${model}`;
+      const of = configPrint(config);
+      const known = keptVerdict(key, of);
+      if (known !== null) return known;
       const verdict = await canBuild(metered.runner(id, makeRunner(config)), model);
       // An error is not kept: the next try may reach the server.
-      if (verdict.canBuild || verdict.reason !== 'error') verdicts.set(`${id}\u0000${model}`, verdict);
+      if (verdict.canBuild || verdict.reason !== 'error') verdicts.set(key, { verdict, at: Date.now(), of });
       return verdict;
     },
     async readsImages(id, model) {
@@ -536,7 +583,8 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
       // A model that could not be asked is not asked again at every step of a turn: once in five minutes.
       const failed = unasked.get(key);
       if (failed !== undefined && Date.now() - failed.at < 5 * 60_000) return failed.verdict;
-      const { config, connection } = await configFor(id, model);
+      // Asked for the Designer: a build, on the build key where there is one.
+      const { config, connection } = await configFor(id, model, 'build');
       // Every Claude model the catalogue lists reads pictures.
       if (connection.provider === 'anthropic') {
         pictures.set(key, true);

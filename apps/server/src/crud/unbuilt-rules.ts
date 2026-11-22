@@ -459,6 +459,35 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'instance',
   // An add-on's landing pages: drawn for strangers by the pages door (routes/pages-door), their publish sealed (landing/seal.ts).
   'addOn.landing',
+  // An add-on's sources and the contract they answer by: each source's key, switch and caps, and one call to one
+  // source with its own key and hosts (lead-sources/, routes/add-ons/sources.ts).
+  'addOn.sources',
+  'provides.lead-source',
+  // An add-on's tables for the people its sources found and its fields' sources: Adminium alone writes them, keeps a
+  // found person in a person's data, tells them at once, and erases them on objection or at the end of their keeping time.
+  'addOn.leads',
+  // Where a found company's details go on a companies table: the lead door adds and fills through those columns only,
+  // and decides "already here" by them (routes/leads, leads/).
+  'people.lead',
+  // A record action the generated record page shows on a kind of declared table, and the notes under the fields a
+  // source filled (leads/record-actions.ts, routes/leads/notes.ts).
+  'addOn.slots.on',
+  // A shopper's lists on a list anyone reads (each filter's operators, a search on its own counter, an order by a column
+  // never empty, a filter through another list's rows as ONE EXISTS, a capped count), and pages from any file.
+  'publicAccess.filterable',
+  'publicAccess.searchable',
+  'publicAccess.orderable',
+  'publicAccess.via',
+  'publicAccess.count',
+  'publicAccess.appPagination',
+  // A rule's condition or branch step that asks an add-on's words about a link of the record (automations/words-condition.ts).
+  'automations.words',
+  // A customer's review of a row, kept by an add-on (routes/public review, reviews/); its tables; an app's role held to its app's rows.
+  'table.review',
+  // Who proved who they are on a reviewed row: a row's own link reviews only a proved one (routes/public review, reviews/take.ts).
+  'table.review.proved',
+  'addOn.reviews',
+  'appGrants.appColumn',
 ];
 
 /**

@@ -20,6 +20,12 @@
  * reader sees the panel with no actions. A table nobody marked payable, and
  * that is not built on the invoice shape, has no panel at all (`data: null`).
  *
+ * A reader whose read limit hides the record's money — its total, or the
+ * column that says what is due — gets no panel either, and no row state in a
+ * list: the panel would tell the figures the record's own page leaves out (a
+ * packer who reads an order's lines and address, never what it cost). Nor
+ * may they record a payment, whose answer says what is still due.
+ *
  * ─── ONE WRITE PATH ────────────────────────────────────────────────────────
  *
  * A payment recorded by hand goes through the record job's own write
@@ -56,6 +62,7 @@ import { isTestPayable } from '../../payments/test-payables.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import type { PermissionSet } from '../../rbac/resolver.js';
+import { labelHidden, moneyHidden } from '../../payments/money-hidden.js';
 import { refundNamesOf, refundView, refundViewOf, toldRefundViewOf } from './refunds.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { mayRefundPayment } from '../../payments/app-refund-queue.js';
@@ -445,11 +452,15 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
     const { found, rowKey } = await reach(request, input, 'read');
     const kind = await kindOf(input.connectionId, found.table.id);
     if (kind === null) return null;
+    // Money the person's read of the record leaves out is not told here either: no panel, as for a table that takes no payments.
+    if (await moneyHidden(request, sources, input.connectionId, found.table)) return null;
     const ref: PayableRef = { kind, connectionId: input.connectionId, tableName: found.table.id, rowKey };
     const payable = await resolvePayable(sources, ref);
     if (payable === null) return null;
     const mayChange = await request.can(`table:${input.connectionId}:${found.table.id}:update`);
-    return viewOf(request, ref, payable, mayChange, await tablePayments(request, payable));
+    // A label read from a column the person does not read (a customer's name): the record's key instead.
+    const named = (await labelHidden(request, sources, input.connectionId, found.table)) ? { ...payable, label: rowKey } : payable;
+    return viewOf(request, ref, named, mayChange, await tablePayments(request, named));
   }
 
   /** A key's claim: a counters row in a day-long window that only one insert can make. */
@@ -585,6 +596,8 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
           const { found, rowKey } = await reach(request, body, 'update');
           const kind = await kindOf(body.connectionId, found.table.id);
           if (kind === null) throw new NotFoundError('This record takes no payments.');
+          // Its answer says what is still due: not for someone whose read of the record leaves its money out.
+          if (await moneyHidden(request, sources, body.connectionId, found.table)) throw new ForbiddenError('You may not record a payment on this record.', 'TABLE_FORBIDDEN');
           ref = { kind, connectionId: body.connectionId, tableName: found.table.id, rowKey };
         }
         const payable = await resolvePayable(sources, ref);

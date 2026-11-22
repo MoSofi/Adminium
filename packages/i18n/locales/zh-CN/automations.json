@@ -203,7 +203,13 @@
     "delete": "删除",
     "close": "关闭",
     "settings": "设置",
-    "documentNote": "此步骤属于某个文档映射。要更改它生成的内容和发送对象，请前往 Studio › 文档映射。"
+    "documentNote": "此步骤属于某个文档映射。要更改它生成的内容和发送对象，请前往 Studio › 文档映射。",
+    "wordsIs": "{link}：{addOn} 显示{state}",
+    "wordsNot": "{link}：{addOn} 未显示{state}",
+    "wordsIn": "有货",
+    "wordsLow": "库存不多",
+    "wordsOut": "缺货",
+    "wordsNote": "此条件由附加组件回答。附加组件关闭或无法回答时，此条件不成立。"
   },
   "op": {
     "is": "等于",
@@ -521,5 +527,18 @@
     "subService": "服务邮件",
     "recheck": "发送时会再次检查同意情况和禁止发送邮件名单。",
     "older": "保存于邮件分类之前：在您选择之前按服务邮件发送。"
+  },
+  "companyFill": {
+    "label": "补全公司信息",
+    "desc": "从免费登记机构补全空白信息",
+    "title": "补全公司信息 · {addOn}",
+    "by": "查询依据",
+    "byValue": "公司编号，否则按名称和城市",
+    "registers": "登记机构",
+    "registersOnly": "规则只使用免费的登记机构。网站、付费来源和人员搜索只有在有人点击“补全”时才会读取。",
+    "emptyOnly": "只填写空白字段。不会更改任何人输入的内容。",
+    "budget": "规则每天在每个登记机构最多查询 50 次。",
+    "pick": "登记机构 · 选择一个",
+    "summary": "从 {registers} 补全空白信息"
   }
 }

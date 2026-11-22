@@ -250,8 +250,8 @@ describe('a trial or hosted boot refuses what contradicts it', () => {
       refused({ ...TRIAL, [name]: value }, name);
       refused({ ...HOSTED, [name]: value }, name);
       expect(cliBoot({ ...TRIAL, [name]: value })).toMatchObject({ ok: false, message: expect.stringContaining(name) });
-      // Without either profile each is an ordinary value.
-      if (name !== 'ADMINIUM_RUNTIME' && name !== 'ADMINIUM_DEMO_SEED_SCRIPT') booted({ ADMINIUM_SECRET: TEST_SECRET, [name]: value });
+      // Without either profile each is an ordinary value (the developer's add-on list on a development server).
+      if (name !== 'ADMINIUM_RUNTIME' && name !== 'ADMINIUM_DEMO_SEED_SCRIPT') booted({ ADMINIUM_SECRET: TEST_SECRET, [name]: value, ...(name === 'ADMINIUM_ADD_ON_DEV_TRUST' ? { NODE_ENV: 'development' } : {}) });
     });
   }
 
@@ -349,9 +349,11 @@ describe('implied values are enforced, never defaults', () => {
 
 describe('the operator-decided list', () => {
   it('names every trial and operator variable the schema validates', () => {
-    const pattern = /^ADMINIUM_(TRIAL_|HOSTED_MODE$|PUBLIC_ORIGIN$|DATABASE_HOSTS$|LOCAL_DATABASES$|NETWORK_POLICY$|SQLITE_DIRS$|STORAGE_DIRS$|SETUP_TOKEN$|DEPLOY_LINK$|OPERATOR_|AI_OPERATOR_|SUPABASE_CONNECT_URL$|DESIGNER_START_PROMPT)/;
+    const pattern =
+      /^ADMINIUM_(TRIAL_|HOSTED_MODE$|PUBLIC_ORIGIN$|DATABASE_HOSTS$|LOCAL_DATABASES$|NETWORK_POLICY$|SQLITE_DIRS$|STORAGE_DIRS$|SETUP_TOKEN$|DEPLOY_LINK$|OPERATOR_|AI_OPERATOR_|SUPABASE_CONNECT_URL$|DESIGNER_START_PROMPT|YOUR_DATABASE$|DATABASE_USER_HOST$|DATABASE_DENY_ADDRESSES$|AI_BUILD_API_KEY$)/;
     const fromSchema = Object.keys(envSchema.shape).filter((name) => pattern.test(name)).sort();
     expect([...OPERATOR_DECIDED_ENV].sort()).toEqual(fromSchema);
-    expect(fromSchema.length).toBe(33);
+    // 33, and the build box's five: the operator project, the user's database, its host, the deny list, the build key.
+    expect(fromSchema.length).toBe(38);
   });
 });

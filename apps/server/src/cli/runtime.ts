@@ -25,7 +25,7 @@ import type { AllowedVocabularies } from '@adminium/llm';
 import type { AdminiumServer } from '../app.js';
 import { composeServer } from '../compose.js';
 import { childEnvironment } from '../config/child-env.js';
-import { enforceProfile, envSchema, formatEnvErrorTable, problemIssues, profileIssues, secretFileIssues, type Env } from '../config/env.js';
+import { enforceProfile, envSchema, formatEnvErrorTable, problemIssues, profileIssues, secretFileIssues, testOnlyIssues, type Env } from '../config/env.js';
 import { readSecretFiles, withHeldSecrets } from '../config/operator-secrets.js';
 import { ConnectionManager } from '../connections/manager.js';
 import { dsnCryptoFromSecret } from '../connections/crypto.js';
@@ -123,7 +123,7 @@ export function loadCliEnv(
   }
 
   const result = envSchema.safeParse(merged);
-  const issues = [...secretFileIssues(files.problems, result.success ? [] : result.error.issues), ...problemIssues(profileIssues(merged))];
+  const issues = [...secretFileIssues(files.problems, result.success ? [] : result.error.issues), ...problemIssues(profileIssues(merged)), ...testOnlyIssues(merged)];
   if (result.success && issues.length === 0) return enforceProfile(result.data);
 
   const secretIssue = issues.some((issue) => issue.path[0] === 'ADMINIUM_SECRET');
@@ -244,6 +244,10 @@ export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Prom
     // Trial mode and the hosted profile: no SQLite source, only listed hosts, the operator's one login on its hosts.
     policy: trialPolicy(env),
     operatorSourceUrl: env.ADMINIUM_SOURCE_URL,
+    // The user's own host, only while their database is set: then held to public addresses, never the fleet's.
+    userHost: env.ADMINIUM_YOUR_DATABASE === undefined ? null : (env.ADMINIUM_DATABASE_USER_HOST ?? null),
+    denyAddresses: env.ADMINIUM_DATABASE_DENY_ADDRESSES,
+    operatorProject: env.ADMINIUM_OPERATOR_PROJECT,
   });
 
   // The placement pre-flight, and it has to be HERE — before `start`/`init` call
