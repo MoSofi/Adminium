@@ -76,7 +76,7 @@ import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
 import { holdsNul } from '../security/nul-bytes.js';
-import { PLAIN_TEXT_MAX } from '@adminium/manifest';
+import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
 import { linkFreeText, NAME_RULE, type PlainTextRule } from '../public-api/plain-text.js';
 import { codeLookupsOf, type CodeLookup } from './code-lookup.js';
 import { isNowType, renderNow } from './instants.js';
@@ -1437,6 +1437,8 @@ export function withoutReadOnly(rules: TableRules | null, values: Row, origin?: 
     ...(rules?.readOnly ?? []).filter((column) => column !== imported),
     ...(origin === 'import' ? (rules?.attested ?? []) : [...(rules?.numbered ?? []), ...(rules?.priced ?? [])]),
     ...(pickFlag === undefined || history ? [] : [pickFlag]),
+    // A request's state and count are the leave rules' to say. Only history keeps what it brings, and the leave door's own write.
+    ...(rules?.leave === undefined || history || origin === 'leave' ? [] : LEAVE_DECIDED),
   ];
   if (!dropped.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return values;
   const out = { ...values };

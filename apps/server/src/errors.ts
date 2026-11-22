@@ -10,6 +10,7 @@
 
 /** Canonical error codes relevant to the M2 skeleton. */
 export type ErrorCode =
+  | 'LEAVE_DOOR_ONLY'
   | 'VALIDATION_FAILED'
   | 'UNAUTHENTICATED'
   | 'SESSION_EXPIRED'
@@ -175,7 +176,8 @@ export class ForbiddenError extends AppError {
       | 'SOURCE_READ_REFUSED'
       // Someone whose every role opens only an app's own screens.
       | 'APP_SCREENS_ONLY'
-      | 'PAYMENT_REFUND_NOT_ALLOWED' = 'FORBIDDEN',
+      | 'PAYMENT_REFUND_NOT_ALLOWED'
+      | 'LEAVE_DOOR_ONLY' = 'FORBIDDEN',
     details?: unknown,
   ) {
     super(403, code, message, details);
