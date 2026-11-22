@@ -18,7 +18,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type FormulaExpr } from '@adminium/manifest';
+import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -517,6 +517,18 @@ export interface BookingHoursTable {
 }
 
 /**
+ * `table.leave`: this table holds leave requests. `tables` names the app's
+ * leave tables by what each is for, each by its id in the snapshot; their
+ * columns are fixed by `@adminium/manifest` (`leave-shape.ts`). `sampleAsOf` is
+ * the day a sample person's figures are read as of.
+ */
+export interface TableLeaveRule {
+  version: 1;
+  tables: Record<LeaveTableKey, string>;
+  sampleAsOf?: string;
+}
+
+/**
  * `table.occupies`: a row takes a resource for a time (a room for an hour, a
  * crew for a day). No two counted rows of one resource overlap, unless they
  * `shared` it; with `hours`, the resource has a row for the weekday and a
@@ -773,6 +785,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   booking?: TableBookingRule;
   /** A row takes a resource for a time (`table.occupies`). */
   occupies?: TableOccupiesRule;
+  /** The table of leave requests (`table.leave`). */
+  leave?: TableLeaveRule;
   /**
    * A document's life (`table.states`). Carried in the model the dashboard
    * reads, so a record page draws a locked row's fields read-only: a field is
@@ -1650,6 +1664,10 @@ export function applyOverrides(
       }
       case 'table.occupies': {
         if (table !== undefined) table.occupies = value as unknown as TableOccupiesRule;
+        break;
+      }
+      case 'table.leave': {
+        if (table !== undefined) table.leave = value as unknown as TableLeaveRule;
         break;
       }
       case 'table.states': {

@@ -37,6 +37,7 @@
  */
 import { randomInt } from 'node:crypto';
 
+import { LEAVE_DECIDED } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
@@ -71,7 +72,7 @@ export type DecidedInputs = (into: { addOn: string; ledger: string; action: stri
  * the definition an operator edits.
  */
 export function ruleDecidedColumns(
-  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
+  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; leave?: EffectiveTable['leave']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
   model: Pick<EffectiveModel, 'tables' | 'relations'>,
   decides?: DecidedInputs,
 ): Set<string> {
@@ -80,6 +81,8 @@ export function ruleDecidedColumns(
   for (const column of table.columns ?? []) if (column.customerKey !== undefined) out.add(column.name);
   // Whether "anyone" picked the person: the booking guard's to say.
   if (table.booking?.anyone?.flag !== undefined) out.add(table.booking.anyone.flag);
+  // A leave request's state, count and person: the leave rules'.
+  if (table.leave !== undefined) for (const column of LEAVE_DECIDED) out.add(column);
   // A price rule: every reduction, who gave one by hand, whether the customer was proved, the links a
   // typed code fills, a refund's amount and tax — on the order's table, and on each child table the rule names.
   for (const order of model.tables.some((candidate) => candidate.id === table.id) ? model.tables : [...model.tables, table as EffectiveTable]) {

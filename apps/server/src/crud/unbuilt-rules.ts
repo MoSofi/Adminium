@@ -214,6 +214,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'app.seeds',
   // A row takes a resource for a time: no two overlap, within the resource's hours; held by the lock a booking's write holds.
   'table.occupies',
+  // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
+  'table.leave',
   // A running number a sample's rows may take: only the check of a sample file reads the mark, the write path already numbers them.
   'sequence.sample',
   // The parts of an app: a switch per part, read wherever something of a part is served or run.

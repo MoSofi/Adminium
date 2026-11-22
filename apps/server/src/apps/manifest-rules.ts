@@ -75,8 +75,8 @@ import { isMintedKey } from '../add-ons/install-ddl.js';
 import { installedShapes } from '../documents/app-profiles.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { canonicalJson } from './sample-data.js';
-import { mapTableRefs } from './real-refs.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, occupiesRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { leaveValue, mapTableRefs } from './real-refs.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, leaveRuleIssue, occupiesRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -129,6 +129,7 @@ export type RuleOp =
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
+  | 'table.leave'
   | 'table.states'
   | 'table.postings'
   | 'table.adjust'
@@ -162,6 +163,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.capacity',
   'table.booking',
   'table.occupies',
+  'table.leave',
   'table.states',
   'table.postings',
   'table.adjust',
@@ -367,6 +369,7 @@ export function tableOpsFor(table: {
   capacity?: unknown;
   booking?: unknown;
   occupies?: unknown;
+  leave?: object | undefined;
   states?: unknown;
   postings?: readonly object[] | undefined;
   adjust?: unknown;
@@ -374,12 +377,13 @@ export function tableOpsFor(table: {
   belongs?: readonly object[] | undefined;
   private?: true | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
     ['table.booking', table.booking],
     ['table.occupies', table.occupies],
+    ['table.leave', table.leave],
     ['table.states', table.states],
     // The table's postings are one rule: `{postings}`, each kept as the manifest spells it.
     ['table.postings', table.postings === undefined ? undefined : { postings: table.postings.map((posting) => ({ ...posting })) }],
@@ -429,6 +433,7 @@ export function realRuleRefs(
   appKey?: string,
 ): { value: Record<string, unknown>; missing: string[] } {
   if (NAMING_OPS.has(op)) return { value, missing: [] };
+  if (op === 'table.leave') return leaveValue(value, realId);
   // What a button sets is columns and their values, never a table: it is kept out of the mapping (a column may be called "table").
   const written = op === 'table.states' && Array.isArray(value['actions']) ? (value['actions'] as Record<string, unknown>[]).map((action) => action['set']) : [];
   const bare = written.length === 0 ? value : { ...value, actions: (value['actions'] as Record<string, unknown>[]).map(({ set: _set, ...rest }) => rest) };
@@ -1043,7 +1048,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1051,6 +1056,8 @@ export async function writeManifestRules(input: {
             ? bookingRuleIssue
             : rule.op === 'table.occupies'
               ? occupiesRuleIssue
+            : rule.op === 'table.leave'
+              ? leaveRuleIssue
             : rule.op === 'table.postings'
               ? postingsRuleIssue
               : rule.op === 'table.adjust'
@@ -1065,7 +1072,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,
