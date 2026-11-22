@@ -46,7 +46,7 @@ import { sql, type Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor, type FieldIssues } from '../crud/column-rules.js';
 import type { ResolvedColumn, ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import { UNMASK_PERMISSION, type Row } from '../crud/mask.js';
+import { unmaskAllows, type Row } from '../crud/mask.js';
 import { assertImportReadable, readViewOf } from '../crud/read-view.js';
 import { rowLimitContextForUser, rowLimitContextOf, rowTestOf, venueDayOf } from '../crud/row-limit-context.js';
 import { assertNotPrivate, writerReaches, type RowLimitContext, type RowTest } from '../crud/row-limit.js';
@@ -332,7 +332,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
     // …and an update taken away ends its changing of rows.
     assertUpsertUpdates(permissionSetAllows(permissions, `table:${row.connectionId}:${table.id}:update`), mode, row.connectionId, table.id);
     readView = readViewOf(view, permissions);
-    const canReadPii = permissionSetAllows(permissions, UNMASK_PERMISSION) || permissionSetAllows(permissions, `table:${row.connectionId}:${table.id}:read_pii`);
+    const canReadPii = unmaskAllows(permissions, row.connectionId, table.id);
     assertImportReadable(readView, table.id, row.mapping.columns, matchColumn, updateLimitOf(permissions, row.connectionId, table.id)?.writable ?? null, canReadPii);
     assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table.id, row.mapping.columns);
   } else {

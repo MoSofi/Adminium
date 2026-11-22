@@ -22,7 +22,7 @@
  */
 import type { MetaDb } from '@adminium/meta';
 
-import { UNMASK_PERMISSION } from '../crud/mask.js';
+import { unmaskAllows } from '../crud/mask.js';
 import { readViewOf } from '../crud/read-view.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { peopleTablesOf } from '../people/tables-of.js';
@@ -58,7 +58,7 @@ export async function personSightOf(meta: MetaDb, set: PermissionSet, connection
   const table = readViewOf(whole, set).linkTable(wholeTable.id) ?? wholeTable;
   const email = table.columns.get(declared.email);
   if (email === undefined || email.secret || email.unreadable === true) return NONE;
-  const canReadPii = permissionSetAllows(set, UNMASK_PERMISSION) || permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read_pii`);
+  const canReadPii = unmaskAllows(set, connectionId, wholeTable.id);
   const address = shown(email, canReadPii);
   // The name the log keeps came from the declared name column; with none declared, it goes with the address.
   const name = declared.name === null ? address : shown(table.columns.get(declared.name), canReadPii);

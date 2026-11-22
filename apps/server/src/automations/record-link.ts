@@ -21,7 +21,7 @@ import { pagesRepo, settingsRepo } from '@adminium/meta';
 import { placeLink, recordPlaceForUser } from '../apps/record-address.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { labelColumnFor } from '../crud/labels.js';
-import { UNMASK_PERMISSION, type Row } from '../crud/mask.js';
+import { unmaskAllows, type Row } from '../crud/mask.js';
 import { readTableOf, readViewOf } from '../crud/read-view.js';
 import { pkLabel } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
@@ -110,7 +110,7 @@ export async function tokensAs(ctx: Pick<ActionContext, 'meta' | 'source' | 'now
       recordLabel,
       now: ctx.now,
       hidden,
-      includeMasked: mail ? (table) => allows(UNMASK_PERMISSION) || allows(`table:${source.connectionId}:${table.id}:read_pii`) : false,
+      includeMasked: mail ? (table) => unmaskAllows(reader.set, source.connectionId, table.id) : false,
     }),
     ...steps,
   };
