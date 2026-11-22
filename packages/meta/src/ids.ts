@@ -30,6 +30,7 @@ export const ID_PREFIXES = {
   usr: 'adminium_users',
   sess: 'adminium_sessions',
   rst: 'adminium_password_resets',
+  pln: 'adminium_person_links',
   key: 'adminium_api_keys',
   role: 'adminium_roles',
   perm: 'adminium_role_permissions',
