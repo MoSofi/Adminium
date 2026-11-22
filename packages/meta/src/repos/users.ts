@@ -4,12 +4,12 @@
  * password hashing happens in the server.
  */
 
-import { sql, type Selectable } from 'kysely';
+import { sql, type ExpressionBuilder, type Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { recoveryCodesSchema, userStatusSchema, type UserStatus } from '../schema/json-payloads.js';
-import type { AdminiumUsersTable } from '../schema/tables.js';
+import type { AdminiumUsersTable, MetaDB } from '../schema/tables.js';
 import { MetaValidationError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
 
 export interface User {
@@ -23,6 +23,11 @@ export interface User {
   recoveryCodes: string[] | null;
   avatarFileId: string | null;
   lastLoginAt: number | null;
+  /** The moment access ends by itself; from then on `status` reads `suspended`, whatever the row says. */
+  accessEndsAt: number | null;
+  /** Who last held a working sign-in link for this account, and when. */
+  credentialIssuedBy: string | null;
+  credentialIssuedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -71,18 +76,41 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
+/**
+ * THE ONE END-OF-ACCESS RULE. An active account whose date has passed reads as
+ * suspended, to everything that loads it, from that moment: no job has to run
+ * first. Read through `Date` each time, so a test that walks the clock walks this.
+ */
+function effectiveStatus(row: Selectable<AdminiumUsersTable>): UserStatus {
+  const stored = userStatusSchema.parse(row.status);
+  return stored === 'active' && row.accessEndsAt != null && row.accessEndsAt <= Date.now() ? 'suspended' : stored;
+}
+
+/** The same rule for a query that filters by status, so a list agrees with the row it returns. */
+function statusIn(eb: ExpressionBuilder<MetaDB, 'adminium_users'>, statuses: readonly UserStatus[], at: number) {
+  const active = userStatusSchema.parse('active');
+  const either = statuses.filter((status) => status !== 'active' && status !== 'suspended').map((status) => eb('status', '=', status));
+  if (statuses.includes('active')) either.push(eb.and([eb('status', '=', active), eb.or([eb('accessEndsAt', 'is', null), eb('accessEndsAt', '>', at)])]));
+  if (statuses.includes('suspended')) either.push(eb('status', '=', 'suspended'), eb.and([eb('status', '=', active), eb('accessEndsAt', '<=', at)]));
+  return eb.or(either);
+}
+
 function mapUser(row: Selectable<AdminiumUsersTable>): User {
   return {
     id: row.id,
     email: row.email,
     name: row.name,
     passwordHash: row.passwordHash,
-    status: userStatusSchema.parse(row.status),
+    status: effectiveStatus(row),
     totpSecretEncrypted: row.totpSecretEncrypted,
     totpEnabled: readBool(row.totpEnabled),
     recoveryCodes: readJsonOrNull<string[]>(row.recoveryCodes),
     avatarFileId: row.avatarFileId,
     lastLoginAt: row.lastLoginAt,
+    // `?? null`: a store on an older wave (a migration's own test) has no such columns.
+    accessEndsAt: row.accessEndsAt ?? null,
+    credentialIssuedBy: row.credentialIssuedBy ?? null,
+    credentialIssuedAt: row.credentialIssuedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -141,7 +169,9 @@ export function usersRepo(meta: MetaDb) {
      */
     async named(filter: { statuses: readonly User['status'][]; q?: string | undefined; limit: number }): Promise<User[]> {
       if (filter.statuses.length === 0) return [];
-      let q = db.selectFrom('adminium_users').selectAll().where('status', 'in', filter.statuses.map((status) => userStatusSchema.parse(status)));
+      const statuses = filter.statuses.map((status) => userStatusSchema.parse(status));
+      const at = Date.now();
+      let q = db.selectFrom('adminium_users').selectAll().where((eb) => statusIn(eb, statuses, at));
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) q = q.where((eb) => eb(eb.fn<string>('lower', ['name']), 'like', `%${escapeLike(term.toLowerCase())}%`));
       const rows = await q.orderBy(sql`lower(name)`, 'asc').orderBy('id', 'asc').limit(Math.max(1, Math.min(filter.limit, 500))).execute();
@@ -150,7 +180,9 @@ export function usersRepo(meta: MetaDb) {
     async list(filter: ListUsersFilter = {}): Promise<User[]> {
       let q = db.selectFrom('adminium_users').selectAll();
       if (filter.status !== undefined) {
-        q = q.where('status', '=', userStatusSchema.parse(filter.status));
+        const status = userStatusSchema.parse(filter.status);
+        const at = Date.now();
+        q = q.where((eb) => statusIn(eb, [status], at));
       }
       const roleId = filter.roleId;
       if (roleId !== undefined) {
@@ -226,13 +258,45 @@ export function usersRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows) === 1;
     },
 
+    /**
+     * Setting `active` also empties the end date. On an account the date ended,
+     * the row already says `active`, so without this nothing would change and
+     * the person would stay locked out while the screen said reinstated.
+     */
     async updateStatus(userId: string, status: UserStatus, at: number = Date.now()): Promise<boolean> {
+      const next = userStatusSchema.parse(status);
       const res = await db
         .updateTable('adminium_users')
-        .set({ status: userStatusSchema.parse(status), updatedAt: at })
+        .set({ status: next, updatedAt: at, ...(next === 'active' ? { accessEndsAt: null } : {}) })
         .where('id', '=', userId)
         .executeTakeFirst();
       return Number(res.numUpdatedRows) === 1;
+    },
+
+    /** When this account's access ends by itself; `null` takes the date away. */
+    async setAccessEnd(userId: string, endsAt: number | null, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_users')
+        .set({ accessEndsAt: endsAt, updatedAt: at })
+        .where('id', '=', userId)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
+    /**
+     * Accounts whose date has passed and whose leaving is not finished, in id
+     * order from after `afterId`. The date stays on the row until the leaving
+     * run has done all of it, so a run that failed part way is picked up again.
+     */
+    async endedAccounts(at: number, limit: number, afterId?: string): Promise<User[]> {
+      let q = db
+        .selectFrom('adminium_users')
+        .selectAll()
+        .where('accessEndsAt', '<=', at)
+        .where('status', '!=', userStatusSchema.parse('sample'));
+      if (afterId !== undefined) q = q.where('id', '>', afterId);
+      const rows = await q.orderBy('id', 'asc').limit(Math.max(1, limit)).execute();
+      return rows.map(mapUser);
     },
 
     async setRecoveryCodes(userId: string, codes: string[] | null, at: number = Date.now()): Promise<boolean> {
