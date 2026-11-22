@@ -109,6 +109,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.staff',
   'table.belongs',
   'table.private',
+  'table.access',
+  'table.readLog',
   'belongs.throughPrivate',
   'shape.create',
   'table.appGrants',
@@ -432,6 +434,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.staff': '0.3.28',
   'table.belongs': '0.3.28',
   'table.private': '0.3.28',
+  // A table only a role naming it reaches, and one whose every open is logged first. Plan 81: the release round sets the real floor.
+  'table.access': '0.3.71',
+  'table.readLog': '0.3.71',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
   // A table built on a shape holding its create to a condition on a column the app added.
@@ -963,6 +968,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
+    if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
+    if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
     list(table['belongs']).forEach((way, w) => {
       if (!isDoc(way) || typeof way['column'] !== 'string' || way['person'] === undefined) return;
       const link = list(table['columns']).find((column) => isDoc(column) && column['ref'] === way['column']);

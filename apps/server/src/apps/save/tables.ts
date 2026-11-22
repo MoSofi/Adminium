@@ -824,6 +824,8 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.check', 'check', (value) => value],
   ['table.belongs', 'belongs', (value) => value['ways']],
   ['table.private', 'private', (value) => (value['private'] === true ? true : undefined)],
+  ['table.access', 'access', (value) => (value['access'] === 'named' ? 'named' : undefined)],
+  ['table.readLog', 'readLog', (value) => (typeof value['subject'] === 'string' ? { subject: value['subject'] } : undefined)],
   ['table.removal', 'removal', (value) => value],
 ];
 
