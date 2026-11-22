@@ -286,6 +286,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Rows read by the people they belong to and by nothing else: not in the view a rule, a public door, a kiosk's key or an owner's
   // code reads through, and refused by name as a file out, a file in, a scheduled report and a document.
   'table.private',
+  // What an app keeps and for how long: read by the nightly sweep (retention/record-classes.ts).
+  'app.recordClasses',
   // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
   'table.access',
   'table.readLog',

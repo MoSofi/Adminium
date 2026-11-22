@@ -121,6 +121,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'app.modules',
   'roles.names',
   'app.maps',
+  'app.recordClasses',
   'automations.staffRecipient',
   'automations.perSpell',
   'automations.urgent',
@@ -466,6 +467,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.names': '0.3.28',
   // The app shows maps: its install asks whether they are shown.
   'app.maps': '0.3.28',
+  // What an app keeps and for how long. Plan 81: the release round sets the real floor.
+  'app.recordClasses': '0.3.71',
   // A rule that tells the person a staff column of its record names.
   'automations.staffRecipient': '0.3.28',
   // A row visited once for each spell it matches.
@@ -861,6 +864,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (document['modules'] !== undefined) out.push({ word: 'app.modules', path: 'modules' });
     if (document['maps'] !== undefined) out.push({ word: 'app.maps', path: 'maps' });
+    if (document['recordClasses'] !== undefined) out.push({ word: 'app.recordClasses', path: 'recordClasses' });
     // Starting rows: a release before the floor takes the block and writes none of it.
     if (document['seeds'] !== undefined) out.push({ word: 'app.seeds', path: 'seeds' });
     // A phone side: a server that does not know the side refuses the whole manifest.
