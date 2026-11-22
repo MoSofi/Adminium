@@ -114,6 +114,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.readLog',
   'belongs.throughPrivate',
   'belongs.identity',
+  'table.leave',
   'shape.create',
   'table.appGrants',
   'roles.rows',
@@ -762,6 +763,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
   'belongs.identity': LEAVE_MIN,
+  // A table of leave requests: counted days, dated lots and the kept tables only Adminium writes.
+  'table.leave': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
 };
@@ -997,6 +1000,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
+    if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (table['removal'] !== undefined) out.push({ word: 'table.removal', path: `${at}.removal` });
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });

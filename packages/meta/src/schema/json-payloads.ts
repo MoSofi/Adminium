@@ -1564,6 +1564,20 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       })
       .strict(),
   }),
+  /*
+   * The table of leave requests (`table.leave`): the app's leave tables, each
+   * by its id in the snapshot. Their columns are fixed by the manifest package.
+   */
+  z.object({
+    op: z.literal('table.leave'),
+    value: z
+      .object({
+        version: z.literal(1),
+        tables: z.record(z.string().min(1), z.string().min(1)),
+        sampleAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      })
+      .strict(),
+  }),
   z.object({
     op: z.literal('table.booking'),
     value: z.object({

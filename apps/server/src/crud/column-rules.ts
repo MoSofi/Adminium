@@ -66,6 +66,7 @@ import type {
   StateParent,
   TableStatesRule,
   TableBookingRule,
+  TableLeaveRule,
   TableOccupiesRule,
   TableCapacityRule,
   EffectiveCapacityRule,
@@ -75,7 +76,7 @@ import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
 import { holdsNul } from '../security/nul-bytes.js';
-import { PLAIN_TEXT_MAX } from '@adminium/manifest';
+import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
 import { linkFreeText, NAME_RULE, type PlainTextRule } from '../public-api/plain-text.js';
 import { codeLookupsOf, type CodeLookup } from './code-lookup.js';
 import { isNowType, renderNow } from './instants.js';
@@ -609,6 +610,8 @@ export interface TableRules {
   capacityOwners?: OwnedRule[];
   /** Booking people on this table: no overlap per resource. */
   booking?: TableBookingRule | PlainBooking;
+  /** The table holds leave requests: what a client sends for its decided columns is dropped. */
+  leave?: TableLeaveRule;
   /** Columns whose zone-less wall times are read on the venue's clock. */
   venueLocal?: string[];
   /** The column priced night by night, and where its rate and adjustments are read. */
@@ -1063,6 +1066,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   // One guard a table: the booking of people, or the plain rule (`occupies`), run by the same lock and the same steps.
   const occupies = target.table.table?.occupies;
   const booking: TableBookingRule | PlainBooking | undefined = target.table.table?.booking ?? (occupies === undefined ? undefined : { plain: occupies });
+  const leave = target.table.table?.leave;
   const bands = self === undefined ? [] : bandsOf(self, target.view?.model);
   // A copy through a link another copy fills runs after that copy; one through a band, after what the band reads.
   orderCopies(copies, bands);
@@ -1091,6 +1095,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     capacityRules === undefined &&
     capacityOwners.length === 0 &&
     booking === undefined &&
+    leave === undefined &&
     venueLocal.length === 0 &&
     perNight === undefined &&
     follows.length === 0 &&
@@ -1143,6 +1148,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(capacityRules === undefined ? {} : { capacityRules }),
           ...(capacityOwners.length === 0 ? {} : { capacityOwners }),
           ...(booking === undefined ? {} : { booking }),
+          ...(leave === undefined ? {} : { leave }),
           ...(venueLocal.length === 0 ? {} : { venueLocal }),
           ...(perNight === undefined ? {} : { perNight }),
           ...(follows.length === 0 ? {} : { follows, followReads }),
@@ -1431,6 +1437,8 @@ export function withoutReadOnly(rules: TableRules | null, values: Row, origin?: 
     ...(rules?.readOnly ?? []).filter((column) => column !== imported),
     ...(origin === 'import' ? (rules?.attested ?? []) : [...(rules?.numbered ?? []), ...(rules?.priced ?? [])]),
     ...(pickFlag === undefined || history ? [] : [pickFlag]),
+    // A request's state and count are the leave rules' to say. Only history keeps what it brings, and the leave door's own write.
+    ...(rules?.leave === undefined || history || origin === 'leave' ? [] : LEAVE_DECIDED),
   ];
   if (!dropped.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return values;
   const out = { ...values };
