@@ -200,6 +200,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // both inside that same test, on every door that carries it.
   'rows.several',
   'listing.while',
+  // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
+  'belongs.identity',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).

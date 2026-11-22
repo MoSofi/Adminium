@@ -817,10 +817,11 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  * people against the row (its `link` holds this row's key or its `on`
  * column, between `from` and `to` when it names them, and only while its
  * `while` column holds what it names); or whoever belongs to the row a link
- * points at (`via`). `through.table` is a table's id.
+ * points at (`via`). `through.table` is a table's id. A column marked
+ * `identity` is who the row is about: a hand-over leaves it alone.
  */
 export type BelongsWay =
-  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone' }
+  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
   | { through: { table: string; link: string; on?: string; user: string; person?: string; from?: string; to?: string; while?: ListingWhile } }
   | { via: string };
 

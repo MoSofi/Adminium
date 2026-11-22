@@ -110,6 +110,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.belongs',
   'table.private',
   'belongs.throughPrivate',
+  'belongs.identity',
   'shape.create',
   'table.appGrants',
   'roles.rows',
@@ -750,6 +751,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.consent.no': '0.3.71',
   'payments.refundOnStaff': '0.3.71',
   'table.booking.sync': '0.3.71',
+  // A column that says who a row is about: a hand-over leaves it alone.
+  'belongs.identity': '0.3.71',
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
 };
@@ -961,6 +964,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['belongs'] !== undefined) out.push({ word: 'table.belongs', path: `${at}.belongs` });
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
+      if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
     list(table['belongs']).forEach((way, w) => {
