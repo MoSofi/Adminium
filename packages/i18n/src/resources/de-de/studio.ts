@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "E-Mails laufen vorerst über den Maildienst des Betreibers",
         "operatorUseLine": "{today, number} von {perDay, number} E-Mails heute",
         "operatorOwn": "Passwort-Resets, Einladungen und andere Konto-E-Mails werden nicht mitgezählt. Fügen Sie unten Ihren eigenen Mailserver hinzu, dann laufen alle E-Mails darüber, ohne Tageslimit."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 ändert die Passwort-Anmeldung für E-Mail",
+        "body": "Dieser Server meldet sich zum Senden von E-Mails mit einem Passwort bei Microsoft 365 an. Microsoft plant, dies Ende Dezember 2026 standardmäßig abzuschalten, und hat den genauen Tag noch nicht genannt. Wird es abgeschaltet, sendet Adminium keine E-Mails mehr, auch keine Passwort-Zurücksetzungen und Belege.",
+        "options": "Das können Sie heute tun: Ihr Microsoft-365-Admin kann SMTP AUTH für dieses Postfach vorerst aktiviert lassen, oder Sie wechseln in den Feldern unten zu einem anderen Mail-Relay. Microsoft will in der zweiten Jahreshälfte 2027 einen endgültigen Termin für die Abschaltung bekannt geben.",
+        "guide": "So bereiten Sie sich vor"
       }
     },
     "identity": {

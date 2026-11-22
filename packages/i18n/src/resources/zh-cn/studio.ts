@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "目前邮件通过运营方的邮件服务发送",
         "operatorUseLine": "今日 {today, number} / {perDay, number} 封邮件",
         "operatorOwn": "密码重置、邀请和其他账户邮件不计入。在下方添加你自己的邮件服务器后，所有邮件都将通过它发送，且没有每日上限。"
+      },
+      "microsoft": {
+        "title": "Microsoft 365 正在更改邮件的密码登录方式",
+        "body": "此服务器使用密码登录 Microsoft 365 来发送邮件。Microsoft 计划在 2026 年 12 月底默认关闭这种方式，具体日期尚未公布。关闭后，Adminium 将无法发送邮件，包括密码重置邮件和收据。",
+        "options": "您现在可以这样做：请 Microsoft 365 管理员暂时为此邮箱保持开启 SMTP AUTH，或在下方字段中改用其他邮件中继。Microsoft 表示将在 2027 年下半年公布最终移除日期。",
+        "guide": "如何做好准备"
       }
     },
     "identity": {

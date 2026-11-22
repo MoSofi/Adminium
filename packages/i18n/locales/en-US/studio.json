@@ -2812,6 +2812,12 @@
         "operatorTitle": "Email goes through the operator’s mail service for now",
         "operatorUseLine": "{today, number} of {perDay, number} emails today",
         "operatorOwn": "Password resets, invitations and other account emails are not counted. Add your own mail server below and all email goes through it, with no daily limit."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 is changing password sign-in for mail",
+        "body": "This server signs in to Microsoft 365 with a password to send mail. Microsoft plans to turn this off by default at the end of December 2026, and has not named the exact day. If it goes off, Adminium stops sending mail, including password resets and receipts.",
+        "options": "What you can do today: your Microsoft 365 admin can keep SMTP AUTH on for this mailbox for now, or you can switch to another mail relay in the fields below. Microsoft says it will announce a final removal date in the second half of 2027.",
+        "guide": "How to prepare"
       }
     },
     "identity": {

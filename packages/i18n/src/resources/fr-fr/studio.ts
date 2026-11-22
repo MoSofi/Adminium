@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "Les e-mails passent pour l’instant par le service de messagerie de l’opérateur",
         "operatorUseLine": "{today, number} e-mails sur {perDay, number} aujourd’hui",
         "operatorOwn": "Les réinitialisations de mot de passe, invitations et autres e-mails de compte ne sont pas comptés. Ajoutez votre propre serveur de messagerie ci-dessous et tous les e-mails passeront par lui, sans limite quotidienne."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 modifie la connexion par mot de passe pour l’e-mail",
+        "body": "Ce serveur se connecte à Microsoft 365 avec un mot de passe pour envoyer des e-mails. Microsoft prévoit de désactiver cette méthode par défaut fin décembre 2026 et n’a pas encore précisé le jour exact. Une fois désactivée, Adminium n’enverra plus d’e-mails, y compris les réinitialisations de mot de passe et les reçus.",
+        "options": "Ce que vous pouvez faire dès aujourd’hui : votre administrateur Microsoft 365 peut laisser SMTP AUTH activé pour cette boîte aux lettres pour le moment, ou vous pouvez passer à un autre relais de messagerie dans les champs ci-dessous. Microsoft indique qu’il annoncera une date de retrait définitive au second semestre 2027.",
+        "guide": "Comment s’y préparer"
       }
     },
     "identity": {

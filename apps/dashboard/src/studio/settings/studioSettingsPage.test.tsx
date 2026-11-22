@@ -429,6 +429,50 @@ describe('StudioSettingsPage', () => {
       expect(screen.queryByText(/cannot send password resets/)).toBeNull();
     });
 
+    it('warns a server that signs in to Microsoft 365 with a password, and says what to do', async () => {
+      await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({
+        configured: true,
+        host: 'smtp.office365.com',
+        port: 587,
+        user: 'mail@acme.io',
+        from: 'mail@acme.io',
+        secure: false,
+      }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      expect(screen.getByText('Microsoft 365 is changing password sign-in for mail')).toBeDefined();
+      expect(screen.getByText(/end of December 2026/)).toBeDefined();
+      expect(screen.getByText(/keep SMTP AUTH on for this mailbox for now/)).toBeDefined();
+      expect(screen.getByRole('link', { name: /How to prepare/ }).getAttribute('href')).toContain(
+        'guides/email#sending-through-microsoft-365',
+      );
+    });
+
+    it('does not warn a server on another mail host', async () => {
+      await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({
+        configured: true,
+        host: 'smtp.postmarkapp.com',
+        port: 587,
+        user: 'token',
+        from: 'mail@acme.io',
+        secure: false,
+      }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      expect(screen.queryByText('Microsoft 365 is changing password sign-in for mail')).toBeNull();
+    });
+
+    it('does not warn a Microsoft host that sends without signing in', async () => {
+      await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({
+        configured: true,
+        host: 'smtp.office365.com',
+        port: 25,
+        user: '',
+        from: 'mail@acme.io',
+        secure: false,
+      }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      expect(screen.queryByText('Microsoft 365 is changing password sign-in for mail')).toBeNull();
+    });
+
     it('saves a first configuration through the shared review modal', async () => {
       const user = userEvent.setup();
       const { calls } = await renderPage();

@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "E-mail sendes indtil videre gennem operatørens mailtjeneste",
         "operatorUseLine": "{today, number} af {perDay, number} e-mails i dag",
         "operatorOwn": "Nulstilling af adgangskode, invitationer og andre konto-e-mails tælles ikke med. Tilføj din egen mailserver nedenfor, så går al e-mail gennem den uden en daglig grænse."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 ændrer login med adgangskode til mail",
+        "body": "Denne server logger på Microsoft 365 med en adgangskode for at sende mail. Microsoft planlægger at slå det fra som standard i slutningen af december 2026 og har endnu ikke oplyst den præcise dag. Når det er slået fra, holder Adminium op med at sende mail, også nulstilling af adgangskoder og kvitteringer.",
+        "options": "Det kan du gøre i dag: Din Microsoft 365-administrator kan indtil videre lade SMTP AUTH være slået til for denne postkasse, eller du kan skifte til en anden mailrelay i felterne nedenfor. Microsoft oplyser, at en endelig dato for fjernelsen bliver annonceret i andet halvår af 2027.",
+        "guide": "Sådan forbereder du dig"
       }
     },
     "identity": {

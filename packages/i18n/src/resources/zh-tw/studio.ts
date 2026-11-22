@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "目前郵件透過營運方的郵件服務寄送",
         "operatorUseLine": "今日 {today, number} / {perDay, number} 封郵件",
         "operatorOwn": "密碼重設、邀請和其他帳戶郵件不計入。在下方新增你自己的郵件伺服器後，所有郵件都會透過它寄送，且沒有每日上限。"
+      },
+      "microsoft": {
+        "title": "Microsoft 365 正在變更郵件的密碼登入方式",
+        "body": "此伺服器使用密碼登入 Microsoft 365 來傳送郵件。Microsoft 計劃在 2026 年 12 月底預設關閉這種方式，確切日期尚未公布。關閉後，Adminium 將無法傳送郵件，包括密碼重設郵件和收據。",
+        "options": "您現在可以這麼做：請 Microsoft 365 管理員暫時為此信箱保持開啟 SMTP AUTH，或在下方欄位改用其他郵件轉送服務。Microsoft 表示將在 2027 年下半年公布最終移除日期。",
+        "guide": "如何做好準備"
       }
     },
     "identity": {

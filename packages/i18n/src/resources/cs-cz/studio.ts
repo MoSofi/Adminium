@@ -2822,6 +2822,12 @@ export default {
         "operatorTitle": "E-maily zatím odcházejí přes poštovní službu provozovatele",
         "operatorUseLine": "Dnes {today, number} z {perDay, number} e-mailů",
         "operatorOwn": "Obnovení hesla, pozvánky a další e-maily k účtu se nepočítají. Níže přidejte vlastní poštovní server a všechny e-maily půjdou přes něj, bez denního limitu."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 mění přihlašování heslem pro e-mail",
+        "body": "Tento server se k odesílání e-mailů přihlašuje do Microsoft 365 heslem. Microsoft plánuje tento způsob koncem prosince 2026 ve výchozím nastavení vypnout a přesný den zatím neuvedl. Po vypnutí přestane Adminium odesílat e-maily, včetně obnovení hesla a účtenek.",
+        "options": "Co můžete udělat už dnes: správce Microsoft 365 může SMTP AUTH pro tuto schránku zatím ponechat zapnuté, nebo můžete v polích níže přejít na jiný poštovní relay. Microsoft uvádí, že konečné datum odstranění oznámí ve druhé polovině roku 2027.",
+        "guide": "Jak se připravit"
       }
     },
     "identity": {

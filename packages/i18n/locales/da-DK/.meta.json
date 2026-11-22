@@ -41899,6 +41899,22 @@
     "status": "mt",
     "srcHash": "eb2273522b2a"
   },
+  "studio.settingsHub.email.microsoft.body": {
+    "status": "mt",
+    "srcHash": "289aa13fe743"
+  },
+  "studio.settingsHub.email.microsoft.guide": {
+    "status": "mt",
+    "srcHash": "e388e8a28814"
+  },
+  "studio.settingsHub.email.microsoft.options": {
+    "status": "mt",
+    "srcHash": "e7565879f286"
+  },
+  "studio.settingsHub.email.microsoft.title": {
+    "status": "mt",
+    "srcHash": "031223cb0963"
+  },
   "studio.settingsHub.email.pass.error": {
     "status": "mt",
     "srcHash": "7fa056e148c4"

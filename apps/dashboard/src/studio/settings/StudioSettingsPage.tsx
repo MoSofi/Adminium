@@ -64,6 +64,8 @@ import {
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { MapsSettingsPage } from './MapsSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
+import { MicrosoftSmtpNotice } from './MicrosoftSmtpNotice.js';
+import { signsInToMicrosoft365WithPassword } from './microsoftSmtp.js';
 import { isLocked } from '../../settings/SetByOperator.js';
 import { DoNotEmailPage } from '../marketing/DoNotEmailPage.js';
 import {
@@ -1073,6 +1075,9 @@ function WorkspaceForm({
             <Suspense fallback={null}>
               <TrialEmailPanelLazy relay={relayPanel} />
             </Suspense>
+          ) : null}
+          {trialRelay === null && signsInToMicrosoft365WithPassword(initialEmail.host, initialEmail.user) ? (
+            <MicrosoftSmtpNotice />
           ) : null}
           {trialRelay !== null || operatorRelay !== null || initialEmail.configured ? null : (
             <div className="mb-4 flex items-start gap-2 rounded-md border border-border bg-surface-2 p-3">
