@@ -167,9 +167,12 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       if (row === null) {
         throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
       }
-      // A stop revokes the keys, and a date passing is no stop: until the leaving run has been, the maker's account answers.
-      if (row.createdBy !== null && (await users.findById(row.createdBy))?.status !== 'active') {
-        throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
+      // A stop revokes the keys, and a date passing is no stop: until the leaving run has been, the maker's end date answers.
+      if (row.createdBy !== null) {
+        const maker = await users.findById(row.createdBy);
+        if (maker !== null && maker.status !== 'active' && maker.accessEndsAt !== null) {
+          throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
+        }
       }
       request.apiKeyPrincipal = { kind: 'api-key', id: row.id, label: row.name, roleId: row.roleId, madeBy: row.createdBy };
       if (row.lastUsedAt === null || at - row.lastUsedAt >= API_KEY_TOUCH_INTERVAL_MS) {
