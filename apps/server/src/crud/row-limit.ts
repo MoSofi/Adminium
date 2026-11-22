@@ -70,7 +70,7 @@ export type RowTest = ((db: Db, alias: string, reads?: Set<string>) => Bool) & {
 };
 
 export interface RowLimitContext {
-  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach'>;
+  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach' | 'named'>;
   connectionId: string;
   /** The whole model: every table and column as the database has them, with what each says of its rows. */
   model: Pick<EffectiveModel, 'tables' | 'relations' | 'dialect'>;

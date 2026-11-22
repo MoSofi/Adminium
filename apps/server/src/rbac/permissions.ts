@@ -325,13 +325,33 @@ export function grantMatches(grant: string, required: string): boolean {
 }
 
 /**
- * Deny-by-default union check: exact set hit first, then the wildcard scan.
- * `grants` must contain normalized grant strings (as produced by
- * {@link grantsFromMatrixRows}).
+ * Whether a concrete permission is on a table that only a role naming it
+ * reaches (`access: 'named'`). `named` holds `<connection>:<table>` in both of
+ * a table's spellings, its id and its bare name, since a file may keep either.
  */
-export function isGranted(grants: ReadonlySet<string>, required: string): boolean {
+export function isNamedPermission(named: ReadonlySet<string>, required: string): boolean {
+  const parsed = parsePermission(required);
+  return parsed?.kind === 'table' && named.has(`${parsed.connectionId}:${parsed.table}`);
+}
+
+/**
+ * {@link grantMatches}, for a person whose named tables are known: on a named
+ * table only the very grant applies. Every limit asks this as well as the door,
+ * or a wildcard from a second role would lift the limit of the role that names it.
+ */
+export function grantApplies(grant: string, required: string, named: ReadonlySet<string> | undefined): boolean {
+  return named !== undefined && named.size > 0 && isNamedPermission(named, required) ? grant === required : grantMatches(grant, required);
+}
+
+/**
+ * Deny-by-default union check: exact set hit first, then the wildcard scan,
+ * which a named table is out of reach of. `grants` must contain normalized
+ * grant strings (as produced by {@link grantsFromMatrixRows}).
+ */
+export function isGranted(grants: ReadonlySet<string>, required: string, named?: ReadonlySet<string>): boolean {
   if (parsePermission(required) === null) return false;
   if (grants.has(required)) return true;
+  if (named !== undefined && named.size > 0 && isNamedPermission(named, required)) return false;
   for (const grant of grants) {
     if (grant.includes('*') && grantMatches(grant, required)) return true;
   }
