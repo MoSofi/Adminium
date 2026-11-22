@@ -160,6 +160,7 @@ export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
 export { occupiesSchema, type OccupiesRule } from './occupies.js';
 export * from './leave/index.js';
+export { leaveIssues, leaveSchema, type LeaveContext, type LeaveIssue, type LeaveRule } from './leave-word.js';
 export { REMOVAL_REASON_MAX, auditOnlyColumns, columnHistorySchema, removalIssues, removalSchema, type RemovalRule } from './removal.js';
 export {
   MAIL_CLASSES,
