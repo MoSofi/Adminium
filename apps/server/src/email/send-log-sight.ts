@@ -20,6 +20,7 @@
  * the fields the reader sees on every row of the run, so a masked reader
  * cannot find a person by typing their address.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import type { MetaDb } from '@adminium/meta';
 
 import { unmaskAllows } from '../crud/mask.js';
@@ -52,7 +53,7 @@ export async function personSightOf(meta: MetaDb, set: PermissionSet, connection
   }
   const wholeTable = whole.linkTable(tableId);
   if (wholeTable === null) return NONE;
-  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || wholeTable.table.private === true) return NONE;
+  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || closedToOthers(wholeTable.table)) return NONE;
   const declared = await peopleTablesOf(meta).of(connectionId, whole.model, wholeTable.id);
   if (declared === null || declared.email === null) return NONE;
   const table = readViewOf(whole, set).linkTable(wholeTable.id) ?? wholeTable;

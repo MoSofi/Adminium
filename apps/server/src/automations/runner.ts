@@ -37,6 +37,7 @@
  * of every fork".
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { dryRunDigestAction, runDigestAction } from './digest.js';
 import { assertStepRowsMade, stepTokensOf } from './step-rows.js';
 import { rulePartOff } from '../rbac/app-parts.js';
@@ -552,7 +553,7 @@ async function openSource(
     table = view.table(record.table);
   } catch (error) {
     // Only a private table is passed over; a table that is not there at all fails the run, as it always did.
-    if ((await loadSnapshotView(deps.meta, record.connectionId)).linkTable(record.table)?.table.private === true) return 'gone';
+    if (closedToOthers((await loadSnapshotView(deps.meta, record.connectionId)).linkTable(record.table)?.table)) return 'gone';
     throw error;
   }
   // A `deleted` trigger is about a row that is SUPPOSED to be gone, so the row

@@ -25,6 +25,7 @@
  * the shared resolver. Every refused projection in a preview is audited as
  * `projection.denied`, exactly as a page read is.
  */
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Kysely } from 'kysely';
@@ -164,7 +165,7 @@ export async function registerBuilderRoutes(
         if (modelTable.system || modelTable.excluded === true) continue;
         const table = view.table(modelTable.id);
         // A private table is not exported, so it is not offered.
-        if (modelTable.private === true) continue;
+        if (closedToOthers(modelTable)) continue;
         const canExport = await request.can(`table:${connectionId}:${table.id}:export`);
         let rowCountEstimate = modelTable.rowCountEstimate ?? null;
         // A table this person reads in part: how many rows it holds in all is not theirs to be told; what they would export is counted.

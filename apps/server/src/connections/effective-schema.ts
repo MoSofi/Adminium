@@ -9,6 +9,7 @@
  * reply/derived shape and is never re-parsed by the strict engine schema.
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { SEMANTIC_TAGS } from '@adminium/engine';
 import type {
   ColumnModel,
@@ -1553,7 +1554,7 @@ function settleSecrets(
  * one, whatever it was configured with before the table was marked.
  */
 export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M): M {
-  const held = new Set(model.tables.filter((table) => table.private === true).map((table) => table.id));
+  const held = new Set(model.tables.filter((table) => closedToOthers(table)).map((table) => table.id));
   if (held.size === 0) return model;
   return {
     ...model,

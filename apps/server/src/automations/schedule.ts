@@ -34,6 +34,7 @@
  * of a million-row table every hour is worse than one that fails.
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { rulePartOff } from '../rbac/app-parts.js';
 import type { Kysely } from 'kysely';
 import {
@@ -162,7 +163,7 @@ async function runOneSchedule(input: {
     table = view.table(forEach.table);
   } catch (error) {
     // Only a private table is passed over; a table that is not there at all fails the tick, as it always did.
-    if ((await loadSnapshotView(deps.meta, connectionId)).linkTable(forEach.table)?.table.private === true) return { runsStarted: 0, capped: false };
+    if (closedToOthers((await loadSnapshotView(deps.meta, connectionId)).linkTable(forEach.table)?.table)) return { runsStarted: 0, capped: false };
     throw error;
   }
 

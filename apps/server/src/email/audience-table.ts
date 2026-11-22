@@ -41,6 +41,7 @@
  * name; written in the language the table's declared language column names
  * when the campaign has it, else the install's.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import { FIRST_WORD_OF_NAME } from '@adminium/manifest';
 import {
@@ -247,7 +248,7 @@ export async function openPeopleTable(
   if (user === null || user.status !== 'active') return { refuse: 'cannot-send', label };
   const set = await resolvePermissionSet(deps.meta, { kind: 'user', id: user.id, label: user.name });
   if (!permissionSetAllows(set, PERMISSIONS.settingsManage)) return { refuse: 'cannot-send', label };
-  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || wholeTable.table.private === true) return { refuse: 'cannot-read', label };
+  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || closedToOthers(wholeTable.table)) return { refuse: 'cannot-read', label };
   const view = readViewOf(whole, set);
   const table = view.linkTable(wholeTable.id) ?? wholeTable;
   const email = table.columns.get(declared.email);
