@@ -586,6 +586,8 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const role of after) {
         await roles.assignToUser(user.id, role.id, actingUserId(request), now);
       }
+      // A console role never ends by a date, or the date could lock out whoever runs this server.
+      if (after.some((role) => role.appKey === null)) await users.setAccessEnd(user.id, null, now);
       // An invitation opens the account as it now stands: one given more is invited again.
       if (user.status === 'invited' && after.some((role) => !before.some((held) => held.id === role.id))) {
         await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');
