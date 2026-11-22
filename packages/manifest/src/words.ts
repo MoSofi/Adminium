@@ -13,6 +13,7 @@
  * It reads the plain document, not the typed manifest, so the schema file may
  * import it without the two files importing each other.
  */
+import { LEAVE_MIN } from './leave-shape.js';
 import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -752,7 +753,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'payments.refundOnStaff': '0.3.71',
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
-  'belongs.identity': '0.3.71',
+  'belongs.identity': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
 };
