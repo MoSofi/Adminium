@@ -124,6 +124,22 @@ describe('whose a row is', () => {
 });
 
 describe('belongs', () => {
+  it('marks a column as who the row is about: a word of its own, on a staff column it holds directly', () => {
+    const marked = withTable('deals', (table) => ({ ...table, belongs: [{ column: 'owner_id', identity: true }] }));
+    expect(messages(manifest({ tables: marked, floor: '0.3.71' }))).toEqual([]);
+    expect(installFloorWords(manifest({ tables: marked }))).toContainEqual({ word: 'belongs.identity', path: 'requiredSchema.tables.0.belongs.0.identity' });
+    expect(WORD_FLOORS['belongs.identity']).toBe('0.3.71');
+    expect(messages(manifest({ tables: marked, floor: '0.3.70' })).some((message) => message.includes('0.3.71'))).toBe(true);
+    // Only `true`, never through a link, and never a column a writer picks.
+    expect(messages(manifest({ tables: withTable('deals', (table) => ({ ...table, belongs: [{ column: 'owner_id', identity: false }] })), floor: '0.3.71' }))).not.toEqual([]);
+    expect(messages(manifest({ tables: withTable('tickets', (table) => ({ ...table, belongs: [{ column: 'assignee_id', person: 'user_id', identity: true }] })), floor: '0.3.71' }))).toContain(
+      'requiredSchema.tables.9.belongs.0.identity: an identity column holds the person itself: not a link to a row that names them',
+    );
+    expect(messages(manifest({ tables: withTable('deals', (table) => ({ ...table, belongs: [{ column: 'owner_id', set: 'team', identity: true }] })), floor: '0.3.71' }))).toContain(
+      'requiredSchema.tables.0.belongs.0.identity: an identity column says who the row is about, so no writer picks it: remove "set"',
+    );
+  });
+
   it('reads a person from a staff column, or from the row a link points at', () => {
     expect(messages(manifest({ tables: withTable('deals', (table) => ({ ...table, belongs: [{ column: 'state' }] })) }))).toContain(
       'requiredSchema.tables.0.belongs.0.column: "deals.state" does not hold a staff member: mark it (rules.staff), or say which column of the row it links to does (person)',

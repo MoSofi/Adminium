@@ -1028,7 +1028,7 @@ export type StoredCheck = z.infer<typeof storedCheck>;
  * are found through the link column they name.
  */
 const storedBelongsWay = z.union([
-  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional() }).strict(),
+  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional(), identity: z.literal(true).optional() }).strict(),
   z
     .object({
       through: z
