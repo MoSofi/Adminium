@@ -806,6 +806,10 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   belongs?: BelongsWay[];
   /** Rows read by the people they belong to, and by nobody and nothing else (`table.private`). */
   private?: true;
+  /** Only a role naming this table reaches it: no wildcard grant does (`table.access`). */
+  access?: 'named';
+  /** Every open of a row is logged first; `subject` is the column naming whose record it is (`table.readLog`). */
+  readLog?: { subject: string };
   /** `table.removal`: a removal's reason is asked (or required), and the removed row's history kept (`crud/removals.ts`). */
   removal?: { reason?: true | 'required'; history?: true };
 }
@@ -1751,6 +1755,14 @@ export function applyOverrides(
       }
       case 'table.private': {
         if (table !== undefined) table.private = true;
+        break;
+      }
+      case 'table.access': {
+        if (table !== undefined) table.access = 'named';
+        break;
+      }
+      case 'table.readLog': {
+        if (table !== undefined) table.readLog = { subject: (value as { subject: string }).subject };
         break;
       }
       case 'table.removal': {

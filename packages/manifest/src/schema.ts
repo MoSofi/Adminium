@@ -41,7 +41,7 @@ import { emailTemplateSchema, outboxIssues, outboxProducerSchema, outboxSchema }
 import { CHAT_KEY, FORMS_KEY, chatKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
-import { belongsIssues, belongsSchema, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
+import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
 import { conditionIssues, stateConditionSchema, statesIssues, statesSchema, type States } from './states.js';
 import { embedIssues, frontendEmbedSchema } from './embed.js';
 import { MOMENT_LIMITS, clockTimeSchema, momentIssues, momentSchema, settingRefSchema } from './refs.js';
@@ -71,6 +71,7 @@ import { savedPartsIssues, savedPartsShape } from './saved-parts.js';
 import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues } from './people.js';
+import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
@@ -1330,6 +1331,10 @@ export const requiredTableSchema = z
     belongs: belongsSchema.optional(),
     /** Rows read by the people they belong to and by nobody and nothing else: no rule, public entry, document or export. */
     private: z.literal(true).optional(),
+    /** Read only by a role that names this table: a wildcard grant, of any role, reaches nothing here (see `roles.ts`). */
+    access: z.literal('named').optional(),
+    /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
+    readLog: z.object({ subject: refSchema }).strict().optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
@@ -3341,11 +3346,13 @@ export function appReferenceIssues(
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.private === true).map((table) => table.ref)));
   out.push(...storedTotalIssues(m.requiredSchema.tables as never, (m.roles ?? []) as never));
   out.push(...privateShapeIssues(m.requiredSchema.tables as never));
+  out.push(...namedAccessIssues(m.requiredSchema.tables));
+  out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
   // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
   if (m.kind === 'add-on') {
     m.requiredSchema.tables.forEach((table, t) => {
-      for (const key of ['belongs', 'private'] as const) {
+      for (const key of ['belongs', 'private', 'access', 'readLog'] as const) {
         if (table[key] !== undefined) out.push({ path: ['requiredSchema', 'tables', t, key], message: `"${key}" is not read on an add-on's table yet` });
       }
       table.columns.forEach((column, c) => {
@@ -3950,6 +3957,8 @@ export interface RequiredTableShape {
   review?: z.infer<typeof reviewSchema> | undefined;
   belongs?: z.infer<typeof belongsSchema> | undefined;
   private?: true | undefined;
+  access?: 'named' | undefined;
+  readLog?: { subject: string } | undefined;
   module?: string | undefined;
 }
 
@@ -4076,6 +4085,8 @@ export const appManifestSchema = z
     people: peopleSchema.optional(),
     /** The table of the app's own staff, and which account each row is (see `staff-accounts.ts`). */
     staffAccounts: staffAccountsSchema.optional(),
+    /** What the app keeps, for how long, and what happens then (see `record-classes.ts`). */
+    recordClasses: recordClassesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
     /** A self-made app's icon, a lucide name (see `saved-apps.ts`). */
@@ -4096,6 +4107,7 @@ export const appManifestSchema = z
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of addOnOnlyWordIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

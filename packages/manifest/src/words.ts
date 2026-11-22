@@ -110,6 +110,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.staff',
   'table.belongs',
   'table.private',
+  'table.access',
+  'table.readLog',
   'belongs.throughPrivate',
   'belongs.identity',
   'staffAccounts',
@@ -126,6 +128,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'app.modules',
   'roles.names',
   'app.maps',
+  'app.recordClasses',
   'automations.staffRecipient',
   'automations.perSpell',
   'automations.urgent',
@@ -439,6 +442,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.staff': '0.3.28',
   'table.belongs': '0.3.28',
   'table.private': '0.3.28',
+  // A table only a role naming it reaches, and one whose every open is logged first. Plan 81: the release round sets the real floor.
+  'table.access': '0.3.71',
+  'table.readLog': '0.3.71',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
   // A table built on a shape holding its create to a condition on a column the app added.
@@ -468,6 +474,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.names': '0.3.28',
   // The app shows maps: its install asks whether they are shown.
   'app.maps': '0.3.28',
+  // What an app keeps and for how long. Plan 81: the release round sets the real floor.
+  'app.recordClasses': '0.3.71',
   // A rule that tells the person a staff column of its record names.
   'automations.staffRecipient': '0.3.28',
   // A row visited once for each spell it matches.
@@ -871,6 +879,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (document['modules'] !== undefined) out.push({ word: 'app.modules', path: 'modules' });
     if (document['maps'] !== undefined) out.push({ word: 'app.maps', path: 'maps' });
+    if (document['recordClasses'] !== undefined) out.push({ word: 'app.recordClasses', path: 'recordClasses' });
     // Starting rows: a release before the floor takes the block and writes none of it.
     if (document['seeds'] !== undefined) out.push({ word: 'app.seeds', path: 'seeds' });
     // A phone side: a server that does not know the side refuses the whole manifest.
@@ -980,6 +989,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
+    if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
+    if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
     list(table['belongs']).forEach((way, w) => {
       if (!isDoc(way) || typeof way['column'] !== 'string' || way['person'] === undefined) return;
       const link = list(table['columns']).find((column) => isDoc(column) && column['ref'] === way['column']);
