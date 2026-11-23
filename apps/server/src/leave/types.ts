@@ -13,7 +13,7 @@ import type { ClimbStart } from '../crud/climb.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
-import type { LeaveDoor } from './door.js';
+import type { LeaveDoor } from './door-types.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
 

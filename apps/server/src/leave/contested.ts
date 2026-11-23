@@ -14,35 +14,9 @@ import type { Row } from '../crud/mask.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { NotFoundError, ValidationFailedError } from '../errors.js';
 import { figuresOf, mayOf } from './card.js';
-import { deciderRequestOf, roleOf, type DoorFacts, type DoorRole } from './door-facts.js';
+import { deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
+import type { ContestedPreview, ContestedRow } from './door-types.js';
 import type { LeavePerson, LeaveTypeFacts, LeaveWindow } from './facts.js';
-
-export interface ContestedRow {
-  id: string;
-  as: Exclude<DoorRole, 'person'>;
-  name: string;
-  status: string;
-  step: number | null;
-  first_day: string | null;
-  last_day: string | null;
-  units: number;
-  days: string[];
-  updated_at: string | null;
-  fits: boolean;
-  may: string[];
-  noteNeeded?: true;
-  balanceAfter?: number;
-  hadLastYear?: boolean;
-}
-
-export interface ContestedPreview {
-  limitId: string;
-  days: { day: string; places: number; taken: number; left: number }[];
-  rows: ContestedRow[];
-  /** Requests on these days that are with another manager. */
-  others: number;
-  hrSeesMore?: true;
-}
 
 const inGroup = (limit: LeaveWindow, person: LeavePerson | undefined): boolean => person !== undefined && (limit.departmentId === null || limit.departmentId === person.departmentId);
 const yearBefore = (day: string): string => `${String(Number(day.slice(0, 4)) - 1).padStart(4, '0')}${day.slice(4)}`;

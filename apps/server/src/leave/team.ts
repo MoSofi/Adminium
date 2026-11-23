@@ -11,24 +11,11 @@ import { leaveCore as core } from '@adminium/manifest';
 
 import { NotFoundError, ValidationFailedError } from '../errors.js';
 import type { DoorFacts } from './door-facts.js';
+import type { LeaveTeamDay, LeaveTeamLine } from './door-types.js';
 import type { LeavePerson } from './facts.js';
 
 /** The longest window one call reads. */
 export const TEAM_MAX_SPAN = 92;
-
-export interface LeaveTeamDay {
-  day: string;
-  parts: string[];
-  state?: string;
-  type?: { id: string; code: string };
-  label?: 'Away';
-}
-
-export interface LeaveTeamLine {
-  person: string;
-  name: string;
-  days: LeaveTeamDay[];
-}
 
 /** Whose days this person may read: one they name, or everyone they may. */
 function peopleFor(door: DoorFacts, named: string | undefined): LeavePerson[] {

@@ -10,8 +10,9 @@ import { z } from 'zod';
 import type { Row } from '../crud/mask.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { ValidationFailedError } from '../errors.js';
-import { mayOf, proposalOf, showsType, type LeaveCard } from './card.js';
-import { deciderRequestOf, roleOf, type DoorFacts, type DoorRole } from './door-facts.js';
+import { mayOf, proposalOf, showsType } from './card.js';
+import { deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
+import type { LeaveQueue, LeaveQueueLine } from './door-types.js';
 import type { QueuePlace } from './rows.js';
 
 /** How many rows one call looks at, whoever is asking. */
@@ -19,17 +20,6 @@ export const QUEUE_SCAN = 1000;
 /** The badge stops counting here and reads "99+". */
 export const QUEUE_BADGE_CAP = 100;
 const SCAN_PAGE = 200;
-
-export interface LeaveQueueLine extends Pick<LeaveCard, 'id' | 'status' | 'step' | 'name' | 'first_day' | 'last_day' | 'first_part' | 'last_part' | 'units' | 'updated_at' | 'may' | 'proposal' | 'type' | 'label'> {
-  as: Exclude<DoorRole, 'person'>;
-}
-
-export interface LeaveQueue {
-  data: LeaveQueueLine[];
-  nextCursor: string | null;
-  /** On the first page only. */
-  badge?: string;
-}
 
 const cursorShape = z.object({ at: z.string().max(64).nullable(), id: z.string().min(1).max(64) }).strict();
 

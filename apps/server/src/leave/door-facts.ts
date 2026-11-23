@@ -11,10 +11,8 @@ import type { WriteTarget } from '../crud/write-context.js';
 import type { TableLeaveRule } from '../connections/effective-schema.js';
 import { deciderFacts, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
 import { keptRows, type KeptRows } from './rows.js';
+import type { DoorRole } from './door-types.js';
 import type { LeaveAccounts, LeaveDb, LeaveDeps } from './types.js';
-
-/** How somebody stands to one request. */
-export type DoorRole = 'person' | 'manager' | 'cover' | 'next-up' | 'hr';
 
 /** Everything the door reads once per call. */
 export interface DoorFacts {

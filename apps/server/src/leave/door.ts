@@ -8,57 +8,19 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import { withNamedLocks } from '../crud/capacity/locks.js';
-import type { Row } from '../crud/mask.js';
-import type { WriteTarget } from '../crud/write-context.js';
-import type { TableLeaveRule } from '../connections/effective-schema.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
-import { cardFor, type LeaveCard } from './card.js';
-import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
+import { cardFor } from './card.js';
+import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
+import type { DoorRole, LeaveDoor } from './door-types.js';
 import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
 import { tellPeople } from './notices.js';
-import { contestedPreview, type ContestedPreview } from './contested.js';
-import { queueFor, type LeaveQueue } from './queue.js';
+import { contestedPreview } from './contested.js';
+import { queueFor } from './queue.js';
 import { keptRows } from './rows.js';
-import { teamFor, type LeaveTeamLine } from './team.js';
+import { teamFor } from './team.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
-
-export interface LeaveDoor {
-  /** Who decides this request now, by account. */
-  deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
-  /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
-  mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
-  /** Whoever decides these people's open requests now is told, once each. */
-  retell(target: WriteTarget, rule: TableLeaveRule, employeeIds: readonly string[]): Promise<void>;
-  /** The same for everyone who reports to this account: their cover changed. */
-  retellReports(target: WriteTarget, rule: TableLeaveRule, forUserId: string): Promise<void>;
-  /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
-  card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
-  /** What waits for this person to decide, a page at a time. */
-  queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
-  /** A manager's direct reports, or HR's anyone, day by day. */
-  team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
-  /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
-  away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<Extract<core.AwayAnswer, { from: string }>>;
-  /** The requests competing for a limit's places, as this person may weigh them. */
-  contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
-  /** Name somebody to decide for a person, between two days. */
-  coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
-  /** End a cover. */
-  coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
-}
-
-export interface CoverInput {
-  for_user_id: string;
-  cover_user_id: string;
-  from_day: string;
-  to_day: string;
-}
-
-export interface CoverRow extends CoverInput {
-  id: string;
-}
 
 /** Whose account a user id is, or a refusal naming the field. */
 function personByUser(door: DoorFacts, userId: string, field: string): LeavePerson {

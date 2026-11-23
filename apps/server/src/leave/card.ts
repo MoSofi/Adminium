@@ -10,33 +10,10 @@ import { leaveCore as core } from '@adminium/manifest';
 
 import type { Row } from '../crud/mask.js';
 import { dayOf, instantOf } from '../crud/states.js';
-import { awayFactsFor, deciderRequestOf, roleOf, type DoorFacts, type DoorRole } from './door-facts.js';
+import { awayFactsFor, deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
+import type { DoorRole, LeaveCard } from './door-types.js';
 import { countFactsOf, todayOf, virtualYear, type LeavePerson, type LeaveTypeFacts } from './facts.js';
 import { replayDays, replayLots } from './replay-input.js';
-
-export interface LeaveCard {
-  id: string;
-  as: DoorRole;
-  status: string;
-  step: number | null;
-  name: string;
-  first_day: string | null;
-  last_day: string | null;
-  first_part: string | null;
-  last_part: string | null;
-  units: number;
-  updated_at: string | null;
-  fits: boolean;
-  may: string[];
-  proposal?: { first_day: string; last_day: string; first_part: string; last_part: string };
-  note?: string;
-  noteNeeded?: true;
-  type?: { id: string; code: string };
-  label?: 'Time off';
-  balance?: { year: number; before: number; after: number }[];
-  alsoAway?: { name: string; days: string[] }[];
-  events?: { kind: string; at: string | null; as_role: string | null; from_state: string | null; to_state: string | null; data: Record<string, unknown> | null }[];
-}
 
 const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
