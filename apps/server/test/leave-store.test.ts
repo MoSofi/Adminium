@@ -10,9 +10,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { leaveManifest, refOf, requestTable, leaveTables } from '../../../packages/manifest/test/leave-fixture.js';
 import { leaveValue } from '../src/apps/real-refs.js';
+import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { isKeptLeaveTable } from '../src/leave/rule.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { repairAfterRename } from '../src/schema-ddl/rename-repair.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 describe('a leave word\'s refs', () => {
@@ -46,12 +48,12 @@ for (const [dialect, available] of LEGS) {
     it('follows a kept table that is renamed, so the gate never loses it', async () => {
       const from = s.t(refOf('covers'));
       const to = `${from}_moved`;
-      await repairAfterRename({ meta: s.meta, connectionId: s.connectionId, renames: [{ from, to }] });
+      await repairAfterRename({ meta: s.meta, connectionId: s.connectionId, crypto: dsnCryptoFromSecret(TEST_SECRET), renames: [{ from, to }] });
       const stored = await overridesRepo(s.meta).listForConnection(s.connectionId);
       const word = stored.find((row) => row.op === 'table.leave')?.value as { tables: Record<string, string> };
       expect(word.tables['covers']).toBe(to);
       expect(word.tables['notices']).toBe(s.t(refOf('notices')));
-      await repairAfterRename({ meta: s.meta, connectionId: s.connectionId, renames: [{ from: to, to: from }] });
+      await repairAfterRename({ meta: s.meta, connectionId: s.connectionId, crypto: dsnCryptoFromSecret(TEST_SECRET), renames: [{ from: to, to: from }] });
     });
   });
 }
