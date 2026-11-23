@@ -27,6 +27,7 @@ export * from './storage-destinations.js';
 export * from './exports.js';
 export * from './imports.js';
 export * from './notifications.js';
+export * from './read-log.js';
 export * from './notification-prefs.js';
 export * from './scheduled-reports.js';
 export * from './email-templates.js';

@@ -49,6 +49,21 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** Who opened whose record (0150). Keys only, never a value. */
+export interface AdminiumReadLogTable {
+  id: string;
+  at: number;
+  /** The UTC day for a list, the UTC hour otherwise: a repeat inside one writes nothing. */
+  bucket: number;
+  actorId: string;
+  actorLabel: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+  subjectKey: string | null;
+  door: string;
+}
+
 export interface AdminiumSettingsTable {
   /** PK; namespaced key, e.g. `appearance.accent`. */
   key: string;
@@ -2467,6 +2482,7 @@ export interface MetaDB {
   adminium_jobs: AdminiumJobsTable;
   adminium_audit_log: AdminiumAuditLogTable;
   adminium_notifications: AdminiumNotificationsTable;
+  adminium_read_log: AdminiumReadLogTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -2596,6 +2612,7 @@ export const META_TABLE_NAMES = [
   'adminium_jobs',
   'adminium_audit_log',
   'adminium_notifications',
+  'adminium_read_log',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',
