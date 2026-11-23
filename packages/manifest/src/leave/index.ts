@@ -7,3 +7,4 @@
 export * from '../leave-shape.js';
 export * from './units.js';
 export * from './civil.js';
+export * from './count.js';
