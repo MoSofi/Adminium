@@ -15,3 +15,5 @@ export { unitedStates, US_DEFAULT_DAYS } from './preset-us.js';
 export * from './replay.js';
 export * from './state.js';
 export * from './deciders.js';
+export * from './told.js';
+export * from './away.js';
