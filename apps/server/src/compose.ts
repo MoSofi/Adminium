@@ -74,7 +74,6 @@ import {
   snapshotsRepo,
   assistantSessionsRepo,
   type PayableRef,
-  personLinksRepo,
 } from '@adminium/meta';
 
 import { buildServer, type AdminiumServer, type BuildServerOptions } from './app.js';
@@ -269,6 +268,7 @@ import { enqueueAppCatalogRefresh, registerAppAcquireHandlers } from './jobs/app
 import { importVouchedEventHalves, registerAddOnEventHandlers } from './jobs/add-on-events.js';
 import { registerJobsAndRealtime, type JobsAndRealtime } from './jobs/register.js';
 import { PEOPLE_ACCESS_END_CRON, PEOPLE_ACCESS_END_SCHEDULE, accessEndJob, registerAccessEndJob } from './people-accounts/end-access.js';
+import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
@@ -416,6 +416,7 @@ import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
 import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
+import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
@@ -2268,14 +2269,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     };
   });
+  // Which account is which person's row: settled at each sign-in, ended by the leaving run.
+  const personLinkDeps = { meta, manager, viewFor: (connectionId: string) => factsViewFor(meta, connectionId), writes: recordWrites, log: app.log };
+  app.decorate('settlePersonLinks', (userId: string) => settlePersonLinks(personLinkDeps, userId));
   registerAccessEndJob(jobs.registry, {
     meta,
     closeConnections: (userId) => void (app as unknown as { closeUserConnections?: (id: string) => number }).closeUserConnections?.(userId),
     connectionsLeavingWith: (person) => (app as unknown as { connectionsLeavingWith: (who: { id: string; email: string }) => Promise<() => Promise<void>> }).connectionsLeavingWith(person),
-    endPersonLinks: async (user, at) => {
-      const links = personLinksRepo(meta);
-      for (const link of await links.liveForUser(user.id)) await links.end(link.id, at);
-    },
+    endPersonLinks: (user, at) => endPersonLinks(personLinkDeps, user, at),
     log: app.log,
   });
   jobs.scheduler.registerSchedule(PEOPLE_ACCESS_END_SCHEDULE, PEOPLE_ACCESS_END_CRON, () => jobs.enqueue(accessEndJob()), { jitterMs: 30_000 });
@@ -2533,6 +2534,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(
     async (api) => {
+      await api.register(peopleAccountsRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));

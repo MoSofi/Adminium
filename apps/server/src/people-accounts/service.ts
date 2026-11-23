@@ -1,0 +1,442 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
+ * caller may read it, and says where their account stands.
+ */
+import { appTablesRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
+import type { Dialect } from '@adminium/engine';
+import { sql, type Kysely } from 'kysely';
+
+import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import { fetchByPk } from '../crud/records.js';
+import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
+import { instantOfWall } from '../chat/hours.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
+import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
+import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
+import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
+import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
+
+export interface PeopleDeps {
+  meta: MetaDb;
+  manager: Pick<ConnectionManager, 'data'>;
+  viewFor(connectionId: string): Promise<SnapshotView | null>;
+}
+
+/** The app's table of people, as this database has it. */
+export interface PersonTable {
+  connectionId: string;
+  view: SnapshotView;
+  table: ResolvedTable;
+  db: Kysely<SourceDatabase>;
+  dialect: Dialect;
+}
+
+export async function personTableOf(deps: PeopleDeps, door: PeopleDoor): Promise<PersonTable | null> {
+  const connectionId = door.install.row.connectionId;
+  if (connectionId === null) return null;
+  const view = await deps.viewFor(connectionId);
+  if (view === null) return null;
+  const real = (await appTablesRepo(deps.meta).realNames(connectionId, door.install.row.manifestKey))[door.block.table];
+  if (real === undefined) return null;
+  let table: ResolvedTable;
+  try {
+    table = view.table(real);
+  } catch {
+    return null;
+  }
+  const { db, dialect } = await deps.manager.data(connectionId);
+  return { connectionId, view, table, db, dialect };
+}
+
+/** One person's row, when this caller reads it; a row they do not reach is a row that is not there. */
+export async function readPerson(person: PersonTable, rows: RowLimitContext | null, rowKey: string): Promise<Row | null> {
+  const pk = pkOfRowKey(person.table, rowKey);
+  if (pk === null) return null;
+  const found = rows === null ? await fetchByPk(person.db, person.table, pk) : await fetchVisible(rows, person.db, person.table, pk, 'read');
+  return found ?? null;
+}
+
+export type AccessState = 'none' | 'invited' | 'active' | 'suspended';
+
+export interface PersonAccess {
+  row: string;
+  state: AccessState;
+  /** The name a person with no mailbox signs in with; null for one with an address. */
+  signInName: string | null;
+  /** Whether a link somebody was given still works. */
+  linkLive: boolean;
+  linkExpiresAt: number | null;
+  /** Whether this caller may issue them a sign-in link now. */
+  mayIssue: boolean;
+  why?: string;
+}
+
+const accountOfRow = (door: PeopleDoor, row: Row, link: PersonLink | undefined): string | null => {
+  if (link?.liveUserId != null) return link.liveUserId;
+  const held = row[door.block.identity];
+  return typeof held === 'string' && held !== '' ? held : null;
+};
+
+function stateOf(user: User | null): AccessState {
+  if (user === null || user.status === 'sample') return 'none';
+  return user.status;
+}
+
+/** Where each row's account stands. Rows the caller does not read are left out, so a key they guessed says nothing. */
+export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: PersonTable, rows: RowLimitContext | null, actorId: string, rowKeys: readonly string[], at: number = Date.now()): Promise<PersonAccess[]> {
+  const found: { key: string; row: Row }[] = [];
+  for (const rowKey of new Set(rowKeys)) {
+    const row = await readPerson(person, rows, rowKey);
+    if (row !== null) found.push({ key: rowKeyOf(person.table, row), row });
+  }
+  const links = new Map((await personLinksRepo(deps.meta).listForRows(door.install.row.id, person.table.id, found.map((one) => one.key))).map((link) => [link.rowKey, link]));
+  const accounts = new Map(found.map((one) => [one.key, accountOfRow(door, one.row, links.get(one.key))]));
+  const ids = [...new Set([...accounts.values()].filter((id): id is string => id !== null))];
+  const held = await passwordResetsRepo(deps.meta).heldFor(ids, at);
+  const users = usersRepo(deps.meta);
+  const roles = rolesRepo(deps.meta);
+  const out: PersonAccess[] = [];
+  for (const { key } of found) {
+    const userId = accounts.get(key) ?? null;
+    const user = userId === null ? null : await users.findById(userId);
+    const state = stateOf(user);
+    const live = user === null ? [] : held.filter((one) => one.userId === user.id);
+    const entry: PersonAccess = {
+      row: key,
+      state,
+      signInName: user !== null && isNoMailbox(user.email) ? signInNameOf(user.email) : null,
+      linkLive: live.length > 0,
+      linkExpiresAt: live.length === 0 ? null : Math.max(...live.map((one) => one.expiresAt)),
+      mayIssue: false,
+    };
+    if (user === null || state === 'none') entry.why = 'NO_ACCOUNT';
+    else if (state === 'suspended') entry.why = 'SUSPENDED';
+    else {
+      try {
+        assertDoorTarget(actorId, user, await roles.rolesForUser(user.id), door, 'link');
+        entry.mayIssue = true;
+      } catch (error) {
+        if (!(error instanceof ForbiddenError)) throw error;
+        entry.why = ASK_ROLES_MANAGER;
+      }
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
+// --- when ----------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+const SLIP_MAX_MS = 14 * DAY_MS;
+/** A printed slip works until the end of this many working days after the person starts. */
+const SLIP_WORKING_DAYS = 3;
+
+function usableZone(zone: unknown): string {
+  if (typeof zone !== 'string' || zone === '') return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** `yyyy-mm-dd` in `zone` at an instant. */
+export function dayIn(at: number, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+const shifted = (day: string, by: number): Date => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date + by));
+};
+const textOf = (at: Date): string => at.toISOString().slice(0, 10);
+
+/**
+ * The working day `count` after `day`. Monday to Friday until the leave core
+ * knows a person's own pattern. A slip is free to reprint, so being a day out
+ * for someone on an unusual week costs one reprint.
+ */
+export function workingDayAfter(day: string, count: number): string {
+  let at = day;
+  for (let left = count; left > 0; ) {
+    const next = shifted(at, 1);
+    at = textOf(next);
+    if (next.getUTCDay() !== 0 && next.getUTCDay() !== 6) left -= 1;
+  }
+  return at;
+}
+
+/** The instant a local day ends in `zone`. */
+export function endOfDayIn(day: string, zone: string): number {
+  const next = shifted(day, 1);
+  return instantOfWall({ year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate(), hour: 0, minute: 0 }, zone);
+}
+
+/** How long a slip lives: to the end of the third working day after the start, and never over 14 days. */
+export function slipExpiry(now: number, startDay: string | null, zone: string): number {
+  const today = dayIn(now, zone);
+  const from = startDay !== null && startDay > today ? startDay : today;
+  return Math.min(now + SLIP_MAX_MS, endOfDayIn(workingDayAfter(from, SLIP_WORKING_DAYS), zone));
+}
+
+// --- invite --------------------------------------------------------------------
+
+export interface InviteLine {
+  row: string;
+  signInName?: string | undefined;
+  deliver?: 'mail' | 'slip' | undefined;
+  rehireOf?: string | undefined;
+}
+
+export interface InviteResult {
+  row: string;
+  outcome: 'invited' | 'confirm-sent' | 'refused';
+  reason?: string;
+  suggestion?: string;
+  userId?: string;
+  emailSent?: boolean;
+  slip?: { token: string; short: string | null; expiresAt: number };
+}
+
+export interface InviteContext {
+  door: PeopleDoor;
+  person: PersonTable;
+  rows: RowLimitContext | null;
+  actorId: string;
+  /** Queues the invitation mail; whether it was queued. */
+  mail(user: User, invite: MintedInvite): Promise<boolean>;
+  audit(entry: { category: 'rbac'; action: string; changes: { after: Record<string, unknown> } }): Promise<void>;
+}
+
+/** The person's first day and time zone, read as the system: the server picks the role from them, and neither is shown. */
+async function startAndZone(deps: PeopleDeps, ctx: Pick<InviteContext, 'door' | 'person'>, row: Row): Promise<{ start: string | null; zone: string }> {
+  const { door, person } = ctx;
+  const names = await appTablesRepo(deps.meta).realNames(person.connectionId, door.install.row.manifestKey);
+  const db = person.db;
+  const pkValue = row[person.table.primaryKey[0]!];
+  let start: string | null = null;
+  const startRule = door.block.start;
+  const startTable = startRule === undefined ? undefined : names[startRule.table];
+  if (startRule !== undefined && startTable !== undefined) {
+    const table = person.view.table(startTable);
+    const found = await db.selectFrom(table.id).select(sql.ref(startRule.column).as('day')).where(db.dynamic.ref(startRule.via), '=', pkValue as never).executeTakeFirst();
+    start = calendarDay(found?.['day']);
+  }
+  let zone: unknown = (await connectionTenantConfig(deps.meta, person.connectionId))?.timezone;
+  const zoneRule = door.block.zone;
+  const zoneTable = zoneRule === undefined ? undefined : names[zoneRule.table];
+  const via = zoneRule === undefined ? null : row[zoneRule.via];
+  if (zoneRule !== undefined && zoneTable !== undefined && via !== null && via !== undefined) {
+    const table = person.view.table(zoneTable);
+    const key = table.primaryKey[0];
+    if (key !== undefined) {
+      const found = await db.selectFrom(table.id).select(sql.ref(zoneRule.column).as('zone')).where(db.dynamic.ref(key), '=', via as never).executeTakeFirst();
+      if (typeof found?.['zone'] === 'string' && found['zone'] !== '') zone = found['zone'];
+    }
+  }
+  return { start, zone: usableZone(zone) };
+}
+
+const NAME_COLUMNS = ['full_name', 'display_name', 'name'];
+
+/** What the account is called: the row's own name, else the part of the address before the `@`. */
+function displayNameOf(row: Row, key: string): string {
+  for (const column of NAME_COLUMNS) {
+    const value = row[column];
+    if (typeof value === 'string' && value.trim() !== '') return value.trim().slice(0, 200);
+  }
+  return key.slice(0, key.indexOf('@'));
+}
+
+/** A sign-in name nobody holds, built on the one that was taken. */
+async function freeName(deps: PeopleDeps, taken: string): Promise<string | undefined> {
+  const users = usersRepo(deps.meta);
+  for (let n = 2; n < 50; n += 1) {
+    const candidate = `${taken.slice(0, 60)}${String(n)}`;
+    if ((await users.findByEmail(signInKey(candidate))) === null) return candidate;
+  }
+  return undefined;
+}
+
+/** Which account key this line asks for, or why it cannot have one. */
+function accountKeyOf(ctx: InviteContext, row: Row, line: InviteLine): { key: string; mailbox: boolean } | { refused: string } {
+  if (line.signInName !== undefined) {
+    const name = line.signInName.trim().toLowerCase();
+    if (!isSignInName(name)) return { refused: 'SIGN_IN_NAME_INVALID' };
+    return { key: signInKey(name), mailbox: false };
+  }
+  const column = ctx.door.block.address;
+  const address = column === undefined ? null : row[column];
+  if (typeof address !== 'string' || address.trim() === '') return { refused: 'NO_ADDRESS' };
+  const key = address.trim().toLowerCase();
+  if (!key.includes('@') || key.length > 320 || isNoMailbox(key)) return { refused: 'ADDRESS_NOT_USABLE' };
+  return { key, mailbox: true };
+}
+
+/** The role the server picks: never one the caller named. */
+async function roleForStart(deps: PeopleDeps, door: PeopleDoor, start: string | null, zone: string, at: number): Promise<Role> {
+  const roles = rolesRepo(deps.meta);
+  const before = door.beforeStart !== null && start !== null && start > dayIn(at, zone);
+  const slug = before ? door.beforeStart! : door.fromStart;
+  const role = await roles.findBySlug(slug);
+  if (role === null) throw new ConflictError('This app\'s role is not there.', 'CONFLICT', { reason: ROLE_NOT_INVITABLE, slug });
+  await assertInvitable(deps.meta, role, door);
+  return role;
+}
+
+async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, at: number): Promise<InviteResult> {
+  const { door, person, actorId } = ctx;
+  const { start, zone } = await startAndZone(deps, ctx, row);
+  const role = await roleForStart(deps, door, start, zone, at);
+  const users = usersRepo(deps.meta);
+  let user: User;
+  try {
+    user = await users.create({ email: account.key, name: displayNameOf(row, account.key), passwordHash: null, status: 'invited' }, at);
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+    return { row: rowKey, outcome: 'refused', reason: account.mailbox ? 'ADDRESS_ON_ANOTHER_ACCOUNT' : 'SIGN_IN_NAME_TAKEN' };
+  }
+  const bySlip = line.deliver === 'slip' || !account.mailbox;
+  let invite: MintedInvite;
+  try {
+    // `grantedBy` is the actor, so stopping them retires the links they issued.
+    await rolesRepo(deps.meta).assignToUser(user.id, role.id, actorId, at);
+    invite = await mintInvite(deps.meta, user.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone) } : {});
+    const linked = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: user.id, resetId: invite.resetId, createdBy: actorId }, at);
+    if (!linked.ok) {
+      await deps.meta.db.deleteFrom('adminium_users').where('id', '=', user.id).execute();
+      return { row: rowKey, outcome: 'refused', reason: linked.reason };
+    }
+  } catch (error) {
+    // Nothing is left half made: the account takes its role, token and link with it.
+    await deps.meta.db.deleteFrom('adminium_users').where('id', '=', user.id).execute();
+    throw error;
+  }
+  const emailSent = bySlip ? false : await ctx.mail(user, invite);
+  // HR holds the token only now, and only now does a later "seen" stop proving it was them.
+  const handed = bySlip || !emailSent;
+  if (handed) await users.stampCredentialIssued(user.id, actorId, at);
+  await ctx.audit({ category: 'rbac', action: 'user.invite', changes: { after: { userId: user.id, via: 'people-door', table: person.table.id, row: rowKey, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
+  return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
+}
+
+async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine, at: number): Promise<InviteResult> {
+  const { door, person } = ctx;
+  const row = await readPerson(person, ctx.rows, line.row);
+  if (row === null) return { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' };
+  const rowKey = rowKeyOf(person.table, row);
+  const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey });
+  if (accountOfRow(door, row, link ?? undefined) !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
+  const account = accountKeyOf(ctx, row, line);
+  if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
+  const holder = await usersRepo(deps.meta).findByEmail(account.key);
+  if (holder !== null) {
+    if (account.mailbox) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
+    const suggestion = await freeName(deps, signInNameOf(account.key) ?? '');
+    return { row: rowKey, outcome: 'refused', reason: 'SIGN_IN_NAME_TAKEN', ...(suggestion === undefined ? {} : { suggestion }) };
+  }
+  return inviteFree(deps, ctx, row, rowKey, line, account, at);
+}
+
+/** One outcome per line. A refused line never stops the others. */
+export async function invitePeople(deps: PeopleDeps, ctx: InviteContext, lines: readonly InviteLine[], at: number = Date.now()): Promise<InviteResult[]> {
+  const out: InviteResult[] = [];
+  for (const line of lines) {
+    try {
+      out.push(await inviteLine(deps, ctx, line, at));
+    } catch (error) {
+      const reason = (error as { details?: { reason?: unknown } }).details?.reason;
+      if (error instanceof ConflictError && typeof reason === 'string') out.push({ row: line.row, outcome: 'refused', reason });
+      else throw error;
+    }
+  }
+  return out;
+}
+
+// --- suspend and a new sign-in link --------------------------------------------
+
+export interface DoorActContext {
+  door: PeopleDoor;
+  person: PersonTable;
+  rows: RowLimitContext | null;
+  actorId: string;
+  closeConnections(userId: string): void;
+  /** Asked before anything changes; what comes back ends the calendar connections their rows held. */
+  connectionsLeavingWith?: ((person: { id: string; email: string }) => Promise<() => Promise<void>>) | undefined;
+  audit(entry: StopAuditEntry, on?: MetaDb): Promise<void>;
+}
+
+/** The account on a row the caller reads; a row they do not reach is a 404, before anything is said of whose it is. */
+async function targetOf(deps: PeopleDeps, ctx: Pick<DoorActContext, 'door' | 'person' | 'rows'>, rowKey: string): Promise<{ rowKey: string; user: User; held: Role[]; row: Row }> {
+  const row = await readPerson(ctx.person, ctx.rows, rowKey);
+  if (row === null) throw new NotFoundError('That person is not here.');
+  const key = rowKeyOf(ctx.person.table, row);
+  const link = await personLinksRepo(deps.meta).findForRow({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: key });
+  const userId = accountOfRow(ctx.door, row, link ?? undefined);
+  const user = userId === null ? null : await usersRepo(deps.meta).findById(userId);
+  if (user === null) throw new ConflictError('This person has no account yet.', 'CONFLICT', { reason: 'NO_ACCOUNT' });
+  return { rowKey: key, user, held: await rolesRepo(deps.meta).rolesForUser(user.id), row };
+}
+
+export async function suspendPerson(deps: PeopleDeps, ctx: DoorActContext, rowKey: string, at: number = Date.now()): Promise<{ state: AccessState }> {
+  const target = await targetOf(deps, ctx, rowKey);
+  assertDoorTarget(ctx.actorId, target.user, target.held, ctx.door, 'suspend');
+  if (target.user.status === 'suspended') return { state: 'suspended' };
+  // Asked now: once they are stopped, nothing says which connections were theirs.
+  const endConnections = await ctx.connectionsLeavingWith?.(target.user).catch(() => undefined);
+  await stopAccount({ meta: deps.meta, closeConnections: ctx.closeConnections, audit: (entry, on) => ctx.audit(entry, on) }, target.user, 'suspend', at);
+  await endConnections?.().catch(() => undefined);
+  await ctx.audit({ category: 'rbac', action: 'user.suspend', changes: { before: { userId: target.user.id, status: target.user.status }, after: { status: 'suspended', via: 'people-door', table: ctx.person.table.id, row: target.rowKey } } });
+  return { state: 'suspended' };
+}
+
+export interface IssuedLink {
+  emailSent: boolean;
+  slip?: { token: string; short: string | null; expiresAt: number };
+}
+
+/**
+ * A new way in for somebody who lost theirs. Only for an account whose every
+ * role is one the door gives. For an active person it ends what is open and
+ * says so on the account, because from now on someone else may have held it.
+ */
+export async function issueSignInLink(
+  deps: PeopleDeps,
+  ctx: DoorActContext & { mailInvite(user: User, invite: MintedInvite): Promise<boolean>; mailIssued(user: User, link: MintedInvite): Promise<boolean> },
+  rowKey: string,
+  deliver: 'mail' | 'slip',
+  at: number = Date.now(),
+): Promise<IssuedLink> {
+  const target = await targetOf(deps, ctx, rowKey);
+  const { user } = target;
+  assertDoorTarget(ctx.actorId, user, target.held, ctx.door, 'link');
+  if (user.status !== 'invited' && user.status !== 'active') throw new ConflictError('This account is stopped. Ask whoever manages users.', 'CONFLICT', { reason: 'ACCOUNT_STOPPED' });
+  for (const role of target.held) await assertInvitable(deps.meta, role, ctx.door);
+  const bySlip = deliver === 'slip' || isNoMailbox(user.email);
+  const { start, zone } = await startAndZone(deps, ctx, target.row);
+  const expiresAt = bySlip ? slipExpiry(at, start, zone) : at + INVITE_TOKEN_TTL_MS;
+  const users = usersRepo(deps.meta);
+  let link: MintedInvite;
+  let emailSent = false;
+  if (user.status === 'invited') {
+    link = await mintInvite(deps.meta, user.id, at, { expiresAt });
+    await personLinksRepo(deps.meta).open({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: target.rowKey, userId: user.id, resetId: link.resetId, createdBy: ctx.actorId }, at);
+    if (!bySlip) emailSent = await ctx.mailInvite(user, link);
+    if (bySlip || !emailSent) await users.stampCredentialIssued(user.id, ctx.actorId, at);
+  } else {
+    link = await mintIssued(deps.meta, user.id, at, expiresAt);
+    // Whoever is signed in as them now is signed out: the next person in is whoever holds this link.
+    await sessionsRepo(deps.meta).revokeAllForUser(user.id, at);
+    ctx.closeConnections(user.id);
+    await users.stampCredentialIssued(user.id, ctx.actorId, at);
+    if (!bySlip) emailSent = await ctx.mailIssued(user, link);
+  }
+  const handed = bySlip || !emailSent;
+  await ctx.audit({ category: 'rbac', action: 'user.signin_link.issue', changes: { after: { userId: user.id, via: 'people-door', table: ctx.person.table.id, row: target.rowKey, expiresAt, handed } } });
+  return { emailSent, ...(handed ? { slip: { token: link.token, short: null, expiresAt } } : {}) };
+}

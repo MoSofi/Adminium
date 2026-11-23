@@ -197,6 +197,8 @@ function resolveMapping(header: readonly string[], mapping: DataImport['mapping'
     if (entry.to === null) continue; // "Don't import"
     // A code (a shared link's token) is Adminium's to make, never a file's to bring.
     if (table.table.columns.find((column) => column.name === entry.to)?.code !== undefined) continue;
+    // Which account a row is, too: only that person's own invitation says so, never a file.
+    if ((table.table.belongs ?? []).some((way) => 'column' in way && way.column === entry.to && way.identity === true)) continue;
     const index = byName.get(entry.from.trim());
     if (index === undefined) {
       throw new Error(`mapped source column ${JSON.stringify(entry.from)} is not in the file header`);

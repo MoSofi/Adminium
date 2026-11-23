@@ -283,6 +283,16 @@ export function usersRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows) === 1;
     },
 
+    /** Somebody other than this account's holder was handed a working sign-in link for it. */
+    async stampCredentialIssued(userId: string, by: string, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_users')
+        .set({ credentialIssuedBy: by, credentialIssuedAt: at, updatedAt: at })
+        .where('id', '=', userId)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
     /**
      * Accounts whose date has passed and whose leaving is not finished, in id
      * order from after `afterId`. The date stays on the row until the leaving
