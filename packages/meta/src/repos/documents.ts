@@ -311,6 +311,8 @@ export function documentsRepo(meta: MetaDb) {
         .where('connectionId', '=', connectionId)
         .where('reuseKey', '=', reuseKey)
         .where('status', '=', 'rendered')
+        // A document whose bytes the keeping period took is no render to hand out again.
+        .where((eb) => eb.or([eb('fileId', 'is not', null), eb('htmlFileId', 'is not', null)]))
         .orderBy('createdAt', 'desc')
         .orderBy('id', 'desc')
         .limit(1)
@@ -655,10 +657,18 @@ export function documentsRepo(meta: MetaDb) {
     );
   }
 
-  /** Rows older than `before` whose bytes may be swept (`retention.documentsDays`). */
-  async function listExpiredBefore(before: number, limit = 100): Promise<DocumentRow[]> {
+  /**
+   * The bytes of a document the keeping period has passed are gone: the row
+   * stays, as the register of what was issued and which number it took.
+   */
+  async function clearFiles(id: string): Promise<void> {
+    await db.updateTable('adminium_documents').set({ fileId: null, htmlFileId: null } as never).where('id', '=', id).execute();
+  }
+
+  /** Rows older than `before` that still hold bytes (`retention.documentsDays`), oldest first; `skip` passes those a sweep left. */
+  async function listExpiredBefore(before: number, limit = 100, skip = 0): Promise<DocumentRow[]> {
     const rows = await byIds(
-      await db.selectFrom('adminium_documents').select('id').where('createdAt', '<', before).orderBy('createdAt', 'asc').limit(limit).execute(),
+      await db.selectFrom('adminium_documents').select('id').where('createdAt', '<', before).where((eb) => eb.or([eb('fileId', 'is not', null), eb('htmlFileId', 'is not', null)])).orderBy('createdAt', 'asc').orderBy('id', 'asc').offset(skip).limit(limit).execute(),
     );
     return rows.map((row) => hydrate(row, false));
   }
@@ -670,6 +680,7 @@ export function documentsRepo(meta: MetaDb) {
     listForRows,
     listClaimedIntents,
     listExpiredBefore,
+    clearFiles,
     create,
     findReusable,
     numberFor,

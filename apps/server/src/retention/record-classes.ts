@@ -14,12 +14,13 @@
  */
 import type { RecordClass } from '@adminium/manifest';
 import { appTablesRepo, isRowHeld, manifestsRepo, recordPeriodsRepo, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { NO_SECRETS } from '../privacy/sources.js';
 
 const BATCH = 500;
 
@@ -46,8 +47,22 @@ export function cutoffDay(at: number, n: number, unit: 'days' | 'months' | 'year
   return day.toISOString().slice(0, 10);
 }
 
+/** `day` (`YYYY-MM-DD`) moved on by a period, on the UTC calendar, the last day of a shorter month standing for its 31st. */
+export function addPeriod(day: string, n: number, unit: 'days' | 'months' | 'years'): string {
+  const at = new Date(`${day}T00:00:00.000Z`);
+  if (unit === 'days') at.setUTCDate(at.getUTCDate() + n);
+  else {
+    const date = at.getUTCDate();
+    at.setUTCDate(1);
+    at.setUTCMonth(at.getUTCMonth() + (unit === 'months' ? n : n * 12));
+    at.setUTCDate(Math.min(date, new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate()));
+  }
+  return at.toISOString().slice(0, 10);
+}
+
 type Db = Kysely<SourceDatabase>;
-type Query = ReturnType<Db['selectFrom']>;
+// Built from names read at run time, so nothing about these tables is known to the compiler.
+type Query = SelectQueryBuilder<Record<string, Record<string, unknown>>, string, Record<string, unknown>>;
 
 /** `query` held to rows whose path ends on a date before `cutoff`: a link at a time, each a subquery every engine reads. */
 function whereDue(db: Db, view: SnapshotView, table: ResolvedTable, query: Query, from: readonly string[], cutoff: string): Query | null {
@@ -61,6 +76,76 @@ function whereDue(db: Db, view: SnapshotView, table: ResolvedTable, query: Query
   if (target === undefined) return null;
   const inner = whereDue(db, view, next, db.selectFrom(next.id as never).select(db.dynamic.ref(target) as never) as Query, rest, cutoff);
   return inner === null ? null : (query.where(db.dynamic.ref(step) as never, 'in', inner as never) as Query);
+}
+
+/** A stored date or moment as the day it says. */
+function dayOf(value: unknown): string | null {
+  if (value instanceof Date) {
+    const pad = (part: number): string => String(part).padStart(2, '0');
+    return `${String(value.getFullYear())}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+  }
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
+}
+
+/** The oldest date a table's rows reach along `from`, or null when none holds one. */
+async function oldestDay(db: Db, view: SnapshotView, start: ResolvedTable, from: readonly string[]): Promise<string | null> {
+  let table = start;
+  let keys: { column: string; among: Query } | null = null;
+  for (const step of from.slice(0, -1)) {
+    let linked = db.selectFrom(table.id as never).select(db.dynamic.ref(step) as never) as Query;
+    if (keys !== null) linked = linked.where(db.dynamic.ref(keys.column) as never, 'in', keys.among as never) as Query;
+    const relation = view.model.relations.find((one) => one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === step);
+    const next = relation === undefined ? null : view.linkTable(relation.to.tableId);
+    const column = relation?.to.columns[0];
+    if (next === null || column === undefined) return null;
+    keys = { column, among: linked };
+    table = next;
+  }
+  const date = from[from.length - 1];
+  if (date === undefined) return null;
+  let query = db.selectFrom(table.id as never).select(sql<unknown>`min(${sql.ref(date)})`.as('oldest') as never) as Query;
+  if (keys !== null) query = query.where(db.dynamic.ref(keys.column) as never, 'in', keys.among as never) as Query;
+  const row = (await query.executeTakeFirst()) as { oldest?: unknown } | undefined;
+  return dayOf(row?.oldest);
+}
+
+export interface ClassFigures {
+  /** Each table of the class that is there, with its rows; null where they could not be counted. */
+  tables: { ref: string; label: string; rows: number | null }[];
+  /** The first night anything of this class falls due; null when no row has a date yet. */
+  firstDue: string | null;
+  /** A table of it is read-logged. */
+  logged: boolean;
+}
+
+/** What Record keeping shows of a class. A table that cannot be read says so and takes nothing else with it. */
+export async function classFigures(deps: ClassSweepDeps, connectionId: string, appKey: string, entry: RecordClass, period: { n: number; unit: 'days' | 'months' | 'years' }): Promise<ClassFigures> {
+  const out: ClassFigures = { tables: [], firstDue: null, logged: false };
+  const view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
+  const real = await appTablesRepo(deps.meta).realNames(connectionId, appKey);
+  const { db } = await deps.manager.data(connectionId);
+  const source = db as unknown as Db;
+  const starts = entry.then === 'bundle' ? entry.tables.slice(0, 1) : entry.tables;
+  for (const ref of entry.tables) {
+    const table = real[ref] === undefined ? null : view.linkTable(real[ref]!);
+    if (table === null) continue;
+    if (table.table.readLog !== undefined) out.logged = true;
+    let rows: number | null = null;
+    try {
+      const counted = (await source.selectFrom(table.id as never).select(sql<number>`count(*)`.as('n') as never).executeTakeFirst()) as { n?: unknown } | undefined;
+      rows = Number(counted?.n ?? 0);
+      if (starts.includes(ref)) {
+        const oldest = await oldestDay(source, view, table, entry.keep.from);
+        // A row is due once its date is before the day less the period: the night after the period ends.
+        const due = oldest === null ? null : addPeriod(addPeriod(oldest, period.n, period.unit), 1, 'days');
+        if (due !== null && (out.firstDue === null || due < out.firstDue)) out.firstDue = due;
+      }
+    } catch (error) {
+      deps.log?.warn({ err: error, table: table.id }, 'record keeping: a table could not be counted');
+    }
+    out.tables.push({ ref, label: table.table.label ?? table.name, rows });
+  }
+  return out;
 }
 
 /** One table of a class. Answers how many rows it dealt with. */
@@ -104,7 +189,7 @@ async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entr
 export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held: HeldKeys, only?: ReadonlySet<string>): Promise<SweepClasses> {
   const out: SweepClasses = {};
   const periods = new Map((await recordPeriodsRepo(deps.meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
-  for (const install of await manifestsRepo(deps.meta).list('app')) {
+  for (const install of await manifestsRepo(deps.meta, NO_SECRETS).list('app')) {
     const classes = (install.document as { recordClasses?: readonly RecordClass[] }).recordClasses ?? [];
     const connectionId = install.row.connectionId;
     if (classes.length === 0 || connectionId === null) continue;

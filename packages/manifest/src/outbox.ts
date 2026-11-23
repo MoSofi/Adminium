@@ -352,6 +352,8 @@ export const outboxSchema = z
         /** When `onSent`'s change was made, or why it was refused. */
         effectAt: refSchema.optional(),
         effectError: refSchema.optional(),
+        /** When the mail relay accepted this message: stamped by Adminium, and emptied again if the mail bounces. */
+        relayAcceptedAt: refSchema.optional(),
         /** A text column (at least 43 characters) Adminium fills with the digest of a producer's `repeatBy` value. */
         repeatKey: refSchema.optional(),
         /** A text column (unbounded, or at least 1000 characters) Adminium fills with a producer's `was` columns, as they were. */
@@ -619,6 +621,7 @@ export const OUTBOX_WRITTEN = {
   approvedBy: [...DECIDING_RULES, ...REFUSING_RULES],
   effectAt: [...DECIDING_RULES, ...REFUSING_RULES],
   effectError: [...DECIDING_RULES, ...REFUSING_RULES],
+  relayAcceptedAt: [...DECIDING_RULES, ...REFUSING_RULES],
   repeatKey: [...DECIDING_RULES, ...REFUSING_RULES],
   was: [...DECIDING_RULES, ...REFUSING_RULES],
   // Left empty by a desk that asks Adminium to look the address up, and written when it sends.
@@ -788,6 +791,7 @@ export function outboxIssues(
     if (ref !== undefined) col(box.table, ref, name === 'skipReason' ? ['text', 'enum'] : ['text'], at('columns', name), 'a text column');
   }
   if (box.columns.effectAt !== undefined) col(box.table, box.columns.effectAt, ['timestamptz'], at('columns', 'effectAt'), 'a timestamptz');
+  if (box.columns.relayAcceptedAt !== undefined) col(box.table, box.columns.relayAcceptedAt, ['timestamptz'], at('columns', 'relayAcceptedAt'), 'a timestamptz');
   if (box.columns.repeatKey !== undefined) {
     const found = col(box.table, box.columns.repeatKey, ['text'], at('columns', 'repeatKey'), 'a text column');
     if (found !== undefined && found.maxLength !== undefined && found.maxLength < REPEAT_KEY_LENGTH) {

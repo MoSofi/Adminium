@@ -8,6 +8,7 @@
 import { Link, useMatchRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Archive,
   Bell,
   CalendarClock,
   Download,
@@ -93,7 +94,7 @@ export interface PlatformNavLink {
    * custom role can hold any mix. Implies `adminOnly`'s discovery rule too,
    * since the check is on the grant and not the role.
    */
-  requires?: SystemAction;
+  requires?: SystemAction | readonly SystemAction[];
   /**
    * Also offered to a holder of this `system:` key who is not an admin: the
    * surface's writes ride it (Email templates: `settings.manage`, which a
@@ -187,6 +188,13 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
         fallback: 'Audit log',
         icon: ScrollText,
         requires: 'audit.read',
+      },
+      {
+        to: '/studio/privacy/records',
+        labelKey: 'nav.recordKeeping',
+        fallback: 'Record keeping',
+        icon: Archive,
+        requires: ['privacy.records', 'privacy.manage'],
       },
     ],
   },
@@ -573,7 +581,7 @@ export function useRailRows(bootstrap: BootstrapData) {
   const platformLinksFor = (group: NavGroupKey): readonly PlatformNavLink[] =>
     (PLATFORM_NAV.find((entry) => entry.group === group)?.links ?? []).filter((link) =>
       link.requires !== undefined
-        ? holdsSystemAction(bootstrap, link.requires)
+        ? (typeof link.requires === 'string' ? [link.requires] : link.requires).some((key) => holdsSystemAction(bootstrap, key))
         : (admin || link.adminOnly !== true || (link.alsoFor !== undefined && holdsSystemAction(bootstrap, link.alsoFor))) && !(link.imports && bootstrap.canImport === false) && !(link.exports && bootstrap.canExport === false),
     );
   /*

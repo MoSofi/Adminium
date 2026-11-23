@@ -112,7 +112,7 @@ for (const [dialect, reachable] of LEGS) {
 
     it('shows this server, then the app, with its period', async () => {
       const data = dataOf<{ server: { key: string; days: number; floorDays: number | null }[]; apps: { app: string; classes: { key: string; then: string; keep: { n: number }; declared: { n: number } }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes'));
-      expect(data.server.map((one) => one.key)).toEqual(['activity-log', 'read-log', 'sign-in-events', 'notifications']);
+      expect(data.server.map((one) => one.key)).toEqual(['read-log', 'sign-in-events', 'activity-log']);
       expect(data.server.find((one) => one.key === 'activity-log')?.floorDays).toBe(365);
       expect(data.server.find((one) => one.key === 'sign-in-events')?.days).toBe(30);
       expect(data.apps[0]?.classes[0]).toMatchObject({ key: 'letters', then: 'delete', keep: { n: 2 }, declared: { n: 2 } });
@@ -130,6 +130,28 @@ for (const [dialect, reachable] of LEGS) {
       expect(said(await s.send('owner', 'PUT', '/api/v1/privacy/records/classes/staffapp/nope', { keep: null, reason: 'x' }))).toBe('404 NOT_FOUND');
     });
 
+    it('says how many rows a class holds, when it first falls due, and when the sweep runs next', async () => {
+      const data = dataOf<{ nextSweepAt: number | null; apps: { classes: { counts: { ref: string; rows: number | null }[]; firstDue: string | null; logged: boolean }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes'));
+      expect(data.nextSweepAt).toBeGreaterThan(Date.now());
+      expect(new Date(data.nextSweepAt!).getHours()).toBe(3);
+      const entry = data.apps[0]!.classes[0]!;
+      expect(entry.counts).toEqual([expect.objectContaining({ ref: 'letters', rows: 1 })]);
+      // Dated 1 January 2026, kept two years: the first night after.
+      expect(entry.firstDue).toBe('2028-01-02');
+      expect(entry.logged).toBe(true);
+    });
+
+    it('changes the server\'s logs only within their floors, and never the sign-in period', async () => {
+      const url = (key: string) => `/api/v1/privacy/records/server/${key}`;
+      expect(said(await s.send('kim', 'PUT', url('activity-log'), { days: 400, reason: 'Adviser' }))).toBe('403 FORBIDDEN');
+      expect(said(await s.send('owner', 'PUT', url('activity-log'), { days: 100, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('read-log'), { days: 100, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('sign-in-events'), { days: 90, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('activity-log'), { days: 400, reason: 'Adviser' }))).toBe('ok');
+      const server = dataOf<{ server: { key: string; days: number }[] }>(await s.get('kim', '/api/v1/privacy/records/classes')).server;
+      expect(server.find((one) => one.key === 'activity-log')?.days).toBe(400);
+    });
+
     it('places one hold per person and lifts it', async () => {
       const body = { person: { connectionId: s.connectionId, table: s.t('people'), key: person }, reason: 'A claim' };
       const placed = await s.send('kim', 'POST', '/api/v1/privacy/records/holds', body);
@@ -141,6 +163,36 @@ for (const [dialect, reachable] of LEGS) {
       expect(dataOf<{ id: string; active: boolean }[]>(await s.get('kim', '/api/v1/privacy/records/holds')).find((one) => one.id === holdId)?.active).toBe(true);
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('ok');
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('409 CONFLICT');
+    });
+
+    it('finds a person by name, says who is on hold, and gives no names from a logged table', async () => {
+      const found = dataOf<{ key: string; name: string; onHold: boolean; table: string }[]>(await s.get('kim', '/api/v1/privacy/records/people?q=NO'));
+      expect(found.map((one) => one.name)).toEqual(['Noa']);
+      expect(found[0]!.table).toBe(s.t('people'));
+      expect(dataOf<unknown[]>(await s.get('kim', '/api/v1/privacy/records/people?q=%25'))).toEqual([]);
+      expect(said(await s.get('olga', '/api/v1/privacy/records/people?q=No'))).toBe('403 FORBIDDEN');
+      const placed = await s.send('kim', 'POST', '/api/v1/privacy/records/holds', { person: { connectionId: s.connectionId, table: s.t('people'), key: person }, reason: 'A claim' });
+      expect(dataOf<{ personName: string; placedByName: string }>(placed)).toMatchObject({ personName: 'Noa', placedByName: expect.any(String) });
+      expect(dataOf<{ onHold: boolean }[]>(await s.get('kim', '/api/v1/privacy/records/people?q=No'))[0]?.onHold).toBe(true);
+      await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${dataOf<{ id: string }>(placed).id}/lift`);
+    });
+
+    it('names whose record it was, the app and the top administrator, with totals and filter options', async () => {
+      await s.get('rita', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${letter}`);
+      await s.get('owner', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${letter}`);
+      const reply = (await s.get('kim', '/api/v1/privacy/records/log?kind=record')).json() as {
+        data: { actorId: string; whose: string | null; app: string | null; top: boolean }[];
+        total: number;
+        all: number;
+        options: { who: { id: string }[]; whose: { key: string; label: string }[] };
+      };
+      expect(reply.total).toBe(2);
+      expect(reply.all).toBeGreaterThanOrEqual(3);
+      expect(reply.data.every((row) => row.whose === 'Noa' && row.app === 'Staff')).toBe(true);
+      expect(reply.data.find((row) => row.actorId === s.ids['rita'])?.top).toBe(false);
+      expect(reply.data.some((row) => row.top)).toBe(true);
+      expect(reply.options.whose).toEqual([{ key: person, label: 'Noa' }]);
+      expect(reply.options.who.map((one) => one.id)).toContain(s.ids['rita']);
     });
 
     it('shows a title only to the table\'s very reader, and logs one row for the page', async () => {

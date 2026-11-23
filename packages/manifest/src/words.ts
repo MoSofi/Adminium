@@ -98,6 +98,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'email.onlyWith',
   'email.onlyWithout',
   'outbox.pages.app',
+  'outbox.relayAcceptedAt',
   'rows.pair',
   'unlockBy.self',
   'availability.words',
@@ -516,6 +517,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'automations.settingValue': '0.3.28',
   'automations.daysAfter': '0.3.28',
   'automations.settingElse': '0.3.29',
+  // When the relay accepted a message, the proof a mail left. Plan 81: the release round sets the real floor.
+  'outbox.relayAcceptedAt': '0.3.71',
   'outbox.replyTo': '0.3.28',
   'outbox.onDelete': '0.3.28',
   // A text column in which people are mentioned.
@@ -1212,6 +1215,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   });
   // An email block sent only with, or without, a variable; an add-on's links into its app; rows found by a table-and-row pair.
   const outbox = isDoc(document['outbox']) ? document['outbox'] : {};
+  if (isDoc(outbox['columns']) && outbox['columns']['relayAcceptedAt'] !== undefined) out.push({ word: 'outbox.relayAcceptedAt', path: 'outbox.columns.relayAcceptedAt' });
   if (isDoc(outbox['pages']) && outbox['pages']['app'] !== undefined) out.push({ word: 'outbox.pages.app', path: 'outbox.pages.app' });
   if (outbox['classes'] !== undefined) out.push({ word: 'outbox.classes', path: 'outbox.classes' });
   if (outbox['purposes'] !== undefined) out.push({ word: 'outbox.purposes', path: 'outbox.purposes' });

@@ -30,46 +30,59 @@ import {
   readLogRepo,
   realTableOf,
   recordPeriodsRepo,
+  rolesRepo,
   settingsRepo,
   sweepRunsRepo,
+  usersRepo,
   type Hold,
   type MetaDb,
   type ReadLogEntry,
   type SweepClasses,
 } from '@adminium/meta';
+import { Cron } from 'croner';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
+import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { unmaskAllows } from '../../crud/mask.js';
-import { logOpens } from '../../crud/read-log-door.js';
+import { PRIVACY_EXPORT_REF, logOpens } from '../../crud/read-log-door.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { NO_SECRETS } from '../../privacy/sources.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
-import { effectiveDays, LOG_FLOOR_DAYS } from '../../retention/floors.js';
+import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
+import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
-import { sweepRecordClasses } from '../../retention/record-classes.js';
+import { classFigures, sweepRecordClasses } from '../../retention/record-classes.js';
 
 export interface RecordKeepingDeps {
   meta: MetaDb;
   manager: Pick<ConnectionManager, 'data'>;
+  /** When the nightly sweep runs, as its schedule says. */
+  sweepCron: string;
 }
 
 const CONFIDENTIAL = 'A confidential document';
 const SHORT_KEEP_DAYS = 30;
 const LOG_PAGE_MAX = 200;
 const LOG_FILE_MAX = 10_000;
+const PEOPLE_MAX = 30;
+/** How far back the log's two filters look for names to offer. */
+const OPTIONS_FROM = 500;
 
 const periodSchema = z.object({ n: z.number().int().min(1).max(1200), unit: z.enum(['days', 'months', 'years']) }).strict();
 const classBody = z.object({ keep: periodSchema.nullable(), reason: z.string().trim().min(1).max(500) }).strict();
 const classParams = z.object({ app: z.string().min(1).max(80), key: z.string().min(1).max(60) });
+const serverParams = z.object({ key: z.enum(['activity-log', 'read-log']) });
+const serverBody = z.object({ days: z.number().int().min(1).max(3650), reason: z.string().trim().min(1).max(500) }).strict();
+const serverReply = z.object({ data: z.object({ days: z.number() }) });
 const classQuery = z.object({ connectionId: z.string().min(1).max(64).optional() });
 const holdBody = z.object({ person: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict(), reason: z.string().trim().min(1).max(2000) }).strict();
 const holdParams = z.object({ id: z.string().min(1).max(64) });
@@ -88,7 +101,9 @@ const logFileBody = logQuery.pick({ who: true, whose: true, kind: true, from: tr
 const labelsReply = z.record(z.string(), z.string());
 const classesReply = z.object({
   data: z.object({
-    server: z.array(z.object({ key: z.string(), days: z.number(), floorDays: z.number().nullable(), changeable: z.boolean() })),
+    /** The next nightly sweep. */
+    nextSweepAt: z.number().nullable(),
+    server: z.array(z.object({ key: z.string(), days: z.number(), setting: z.number(), floorDays: z.number().nullable(), changeable: z.boolean() })),
     apps: z.array(
       z.object({
         app: z.string(),
@@ -105,6 +120,9 @@ const classesReply = z.object({
             declared: periodSchema,
             keep: periodSchema,
             changed: z.object({ by: z.string(), at: z.number(), reason: z.string() }).nullable(),
+            counts: z.array(z.object({ ref: z.string(), label: z.string(), rows: z.number().nullable() })),
+            firstDue: z.string().nullable(),
+            logged: z.boolean(),
           }),
         ),
       }),
@@ -125,6 +143,10 @@ const holdReplyRow = z.object({
   liftedBy: z.string().nullable(),
   liftedAt: z.number().nullable(),
   active: z.boolean(),
+  /** The person, by the name their row gives; null when it can no longer be read. */
+  personName: z.string().nullable(),
+  placedByName: z.string().nullable(),
+  appName: z.string().nullable(),
 });
 const holdsReply = z.object({ data: z.array(holdReplyRow) });
 const holdReply = z.object({ data: holdReplyRow });
@@ -141,9 +163,26 @@ const logReply = z.object({
       subject: z.string().nullable(),
       door: z.string(),
       title: z.string().nullable(),
+      /** Whose record, by name, when it can be said. */
+      whose: z.string().nullable(),
+      app: z.string().nullable(),
+      /** The opener is the top administrator. */
+      top: z.boolean(),
     }),
   ),
   next: z.object({ beforeAt: z.number(), beforeId: z.string() }).nullable(),
+  /** What this filter finds, and the whole log. */
+  total: z.number(),
+  all: z.number(),
+  /** Who has opened something, and whose records were opened: what the two filters offer. */
+  options: z.object({
+    who: z.array(z.object({ id: z.string(), label: z.string() })),
+    whose: z.array(z.object({ key: z.string(), label: z.string() })),
+  }),
+});
+const peopleQuery = z.object({ q: z.string().trim().max(80).default('') });
+const peopleReply = z.object({
+  data: z.array(z.object({ connectionId: z.string(), app: z.string(), appName: z.string(), table: z.string(), key: z.string(), name: z.string(), onHold: z.boolean() })),
 });
 const sweepState = z.enum(['ran', 'did-not-run', 'partial', 'never-ran']);
 const sweepReply = z.object({
@@ -156,6 +195,9 @@ const sweepReply = z.object({
 });
 const retryReply = z.object({ data: z.object({ retried: z.number(), state: sweepState }) });
 
+/** A table's name without its schema: a record keeps `people`, the log `public.people`. */
+const bareName = (table: string): string => table.slice(table.lastIndexOf('.') + 1);
+
 /** The signed-in person asking: never an API key. */
 function personOf(request: FastifyRequest): string {
   if (request.apiKeyPrincipal != null) throw new ForbiddenError('Record keeping is used by a signed-in person, not an API key.', 'FORBIDDEN');
@@ -164,7 +206,7 @@ function personOf(request: FastifyRequest): string {
   return id;
 }
 
-const holdView = (hold: Hold) => ({
+const holdRow = (hold: Hold) => ({
   id: hold.id,
   connectionId: hold.connectionId,
   app: hold.appKey,
@@ -191,7 +233,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
 
     /** The installed apps that declare record classes, on their databases. */
     async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[] }[]> {
-      const installed = await manifestsRepo(meta).list('app');
+      const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
       return installed.flatMap((entry) => {
         const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown };
         return entry.row.connectionId === null || document.recordClasses === undefined
@@ -201,40 +243,68 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     }
 
     // ── what we keep ─────────────────────────────────────────────────────
-    app.get('/privacy/records/classes', { preHandler: eitherKey, config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async () => {
+    app.get('/privacy/records/classes', { preHandler: eitherKey, config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async (request) => {
       const at = app.rbac.now();
       const days = await effectiveDays(meta, at);
+      const settings = settingsRepo(meta);
       const periods = new Map((await recordPeriodsRepo(meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
+      const apps = [];
+      for (const one of await classApps()) {
+        const classes = [];
+        for (const entry of one.classes) {
+          const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
+          const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
+          // A database that cannot be read leaves its figures out, and the periods still show.
+          const figures = await classFigures({ meta, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
+          classes.push({
+            key: entry.key,
+            label: entry.label,
+            what: entry.what ?? null,
+            tables: entry.tables,
+            then: entry.then,
+            law: entry.law ?? null,
+            declared: { n: entry.keep.n, unit: entry.keep.unit },
+            keep,
+            changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
+            counts: figures.tables,
+            firstDue: figures.firstDue,
+            logged: figures.logged,
+          });
+        }
+        apps.push({ app: one.app, name: one.name, connectionId: one.connectionId, classes });
+      }
       return {
         data: {
+          nextSweepAt: new Cron(deps.sweepCron, { paused: true }).nextRun()?.getTime() ?? null,
           server: [
-            { key: 'activity-log', days: days.auditLogDays, floorDays: days.floor ? LOG_FLOOR_DAYS : null, changeable: true },
-            { key: 'read-log', days: days.readLogDays, floorDays: LOG_FLOOR_DAYS, changeable: true },
-            { key: 'sign-in-events', days: SHORT_KEEP_DAYS, floorDays: null, changeable: false },
-            { key: 'notifications', days: await settingsRepo(meta).get('retention.notificationsDays'), floorDays: null, changeable: true },
+            { key: 'read-log', days: days.readLogDays, setting: await settings.get('retention.readLogDays'), floorDays: LOG_FLOOR_DAYS, changeable: true },
+            { key: 'sign-in-events', days: SHORT_KEEP_DAYS, setting: SHORT_KEEP_DAYS, floorDays: null, changeable: false },
+            { key: 'activity-log', days: days.auditLogDays, setting: await settings.get('retention.auditLogDays'), floorDays: days.floor ? LOG_FLOOR_DAYS : null, changeable: true },
           ],
-          apps: (await classApps()).map((one) => ({
-            app: one.app,
-            name: one.name,
-            connectionId: one.connectionId,
-            classes: one.classes.map((entry) => {
-              const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
-              return {
-                key: entry.key,
-                label: entry.label,
-                what: entry.what ?? null,
-                tables: entry.tables,
-                then: entry.then,
-                law: entry.law ?? null,
-                declared: { n: entry.keep.n, unit: entry.keep.unit },
-                keep: changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit },
-                changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
-              };
-            }),
-          })),
+          apps,
         },
       };
     });
+
+    // The server's own two logs: a period in days, never under the floor the sweep would hold it to anyway.
+    app.put(
+      '/privacy/records/server/:key',
+      { preHandler: manage, config: { audit: audited('rbac') }, schema: { params: serverParams, body: serverBody, response: { 200: serverReply } } },
+      async (request) => {
+        personOf(request);
+        const { key } = request.params;
+        const { days, reason } = request.body;
+        const at = app.rbac.now();
+        const floor = key === 'read-log' || (await logFloorApplies(meta, at)) ? LOG_FLOOR_DAYS : 30;
+        if (days < floor || days > 3650) throw new ValidationFailedError(`Keep this between ${String(floor)} and 3650 days.`, { days: 'out-of-range', floor });
+        const setting = key === 'read-log' ? 'retention.readLogDays' : 'retention.auditLogDays';
+        const settings = settingsRepo(meta);
+        const before = await settings.get(setting);
+        await settings.set(setting, days, { updatedBy: personOf(request), at });
+        await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.server-period', changes: { before: { key, days: before }, after: { key, days, reason } } });
+        return { data: { days } };
+      },
+    );
 
     app.put(
       '/privacy/records/classes/:app/:key',
@@ -263,9 +333,108 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       },
     );
 
+    // ── names ────────────────────────────────────────────────────────────
+    const viewOf = (connectionId: string, kept: Map<string, Promise<SnapshotView | null>>): Promise<SnapshotView | null> => {
+      let view = kept.get(connectionId);
+      if (view === undefined) kept.set(connectionId, (view = loadSnapshotView(meta, connectionId, { forPrivacy: true }).catch(() => null)));
+      return view;
+    };
+
+    /** The name a row goes by, or null. Never a personal or secret column for somebody who may not read it. */
+    async function nameOfRow(view: SnapshotView, connectionId: string, table: ResolvedTable, key: string, set: PermissionSet): Promise<string | null> {
+      const named = table.table.keyField ?? labelColumnFor(view, table);
+      const column = named === null || named === undefined ? undefined : table.columns.get(named);
+      if (column === undefined || column.secret) return null;
+      if (table.table.readLog !== undefined && !set.superAdmin && !set.grants.has(`table:${connectionId}:${table.id}:read`)) return null;
+      try {
+        const { db } = await manager.data(connectionId);
+        const row = await fetchByPk(db as unknown as Kysely<SourceDatabase>, table, parseRecordId(table, key));
+        const value = row?.[column.name];
+        return typeof value === 'string' && value.length > 0 ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** The app a table belongs to, by its name. */
+    async function appNames(connectionId: string): Promise<Map<string, { key: string; name: string }>> {
+      const names = new Map((await classApps()).filter((one) => one.connectionId === connectionId).map((one) => [one.app, typeof one.name === 'string' ? one.name : one.app]));
+      const out = new Map<string, { key: string; name: string }>();
+      for (const record of await appTablesRepo(meta).forConnection(connectionId)) {
+        const app = { key: record.appKey, name: names.get(record.appKey) ?? record.appKey };
+        out.set(bareName(realTableOf(record)), app);
+      }
+      return out;
+    }
+
+    /** Holds as the page shows them: who, who placed it, and which app. */
+    async function holdsShown(holds: readonly Hold[], set: PermissionSet) {
+      const views = new Map<string, Promise<SnapshotView | null>>();
+      const apps = new Map<string, Map<string, { key: string; name: string }>>();
+      const out = [];
+      for (const hold of holds) {
+        const view = await viewOf(hold.connectionId, views);
+        const table = view?.linkTable(hold.personTable) ?? null;
+        if (!apps.has(hold.connectionId)) apps.set(hold.connectionId, await appNames(hold.connectionId));
+        const placer = await usersRepo(meta).findById(hold.placedBy).catch(() => null);
+        out.push({
+          ...holdRow(hold),
+          personName: view === null || table === null ? null : await nameOfRow(view, hold.connectionId, table, hold.personKey, set),
+          placedByName: placer?.name ?? null,
+          appName: apps.get(hold.connectionId)?.get(bareName(hold.personTable))?.name ?? hold.appKey,
+        });
+      }
+      return out;
+    }
+
+    // People to place a hold on: the tables an app's record classes say a row's person lives in.
+    app.get(
+      '/privacy/records/people',
+      { preHandler: records, config: { audit: auditExempt('finding a name to place a hold on changes nothing') }, schema: { querystring: peopleQuery, response: { 200: peopleReply } } },
+      async (request) => {
+        // `!` escapes the wildcards: a backslash reads differently on MySQL.
+        const needle = request.query.q.toLowerCase().replace(/[!%_]/g, (one) => `!${one}`);
+        const held = new Set((await holdsRepo(meta).active()).map((hold) => `${hold.connectionId}\u0000${hold.personTable}\u0000${hold.personKey}`));
+        const out: z.infer<typeof peopleReply>['data'] = [];
+        for (const install of await classApps()) {
+          const view = await loadSnapshotView(meta, install.connectionId, { forPrivacy: true }).catch(() => null);
+          if (view === null) continue;
+          const real = await appTablesRepo(meta).realNames(install.connectionId, install.app);
+          const tables = new Map<string, ResolvedTable>();
+          for (const entry of install.classes) {
+            for (const ref of entry.tables) {
+              const own = real[ref] === undefined ? null : view.linkTable(real[ref]!);
+              const column = entry.person[ref];
+              if (own === null || column === undefined) continue;
+              const relation = view.model.relations.find((one) => one.from.tableId === own.id && one.from.columns.length === 1 && one.from.columns[0] === column);
+              const target = relation === undefined ? (own.primaryKey.length === 1 && own.primaryKey[0] === column ? own : null) : view.linkTable(relation.to.tableId);
+              // A read-logged table gives no names here: this list is no door of its log.
+              if (target !== null && target.table.readLog === undefined) tables.set(target.id, target);
+            }
+          }
+          const { db } = await manager.data(install.connectionId);
+          const source = db as unknown as Kysely<SourceDatabase>;
+          for (const table of tables.values()) {
+            const label = table.table.keyField ?? labelColumnFor(view, table);
+            const pk = table.primaryKey[0];
+            if (label === null || label === undefined || pk === undefined || table.primaryKey.length !== 1) continue;
+            let query = source.selectFrom(table.id as never).select([sql.ref(pk).as('person_key'), sql.ref(label).as('person_name')] as never);
+            if (needle !== '') query = query.where(sql<boolean>`lower(${sql.ref(label)}) like ${`%${needle}%`} escape '!'` as never);
+            const rows = (await query.orderBy(sql.ref(label) as never).limit(PEOPLE_MAX).execute()) as { person_key: unknown; person_name: unknown }[];
+            for (const row of rows) {
+              if (typeof row.person_name !== 'string') continue;
+              const key = String(row.person_key);
+              out.push({ connectionId: install.connectionId, app: install.app, appName: typeof install.name === 'string' ? install.name : install.app, table: table.id, key, name: row.person_name, onHold: held.has(`${install.connectionId}\u0000${table.id}\u0000${key}`) });
+            }
+          }
+        }
+        return { data: out.slice(0, PEOPLE_MAX) };
+      },
+    );
+
     // ── holds ────────────────────────────────────────────────────────────
-    app.get('/privacy/records/holds', { preHandler: records, config: { audit: auditExempt('reading the holds changes nothing') }, schema: { response: { 200: holdsReply } } }, async () => ({
-      data: (await holdsRepo(meta).list()).map(holdView),
+    app.get('/privacy/records/holds', { preHandler: records, config: { audit: auditExempt('reading the holds changes nothing') }, schema: { response: { 200: holdsReply } } }, async (request) => ({
+      data: await holdsShown(await holdsRepo(meta).list({ active: true }), await app.rbac.resolve(request)),
     }));
 
     app.post(
@@ -305,7 +474,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
           throw error;
         }
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.hold', connectionId: person.connectionId, changes: { after: { holdId: hold.id, table: table.id, person: person.key } } });
-        return reply.status(201).send({ data: holdView(hold) });
+        return reply.status(201).send({ data: (await holdsShown([hold], await app.rbac.resolve(request)))[0]! });
       },
     );
 
@@ -318,7 +487,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         if (hold === null) throw new NotFoundError('No such hold.', { id: request.params.id });
         if (!(await holdsRepo(meta).lift(hold.id, by, app.rbac.now()))) throw new ConflictError('This hold has already been lifted.', 'CONFLICT', { reason: 'HOLD_LIFTED' });
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.lift', connectionId: hold.connectionId, changes: { after: { holdId: hold.id } } });
-        return { data: holdView((await holdsRepo(meta).findById(hold.id))!) };
+        return { data: (await holdsShown([(await holdsRepo(meta).findById(hold.id))!], await app.rbac.resolve(request)))[0]! };
       },
     );
 
@@ -353,6 +522,40 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       return titles;
     }
 
+    const whoseKey = (row: ReadLogEntry): string => `${row.connectionId}\u0000${row.tableRef}\u0000${row.subjectKey ?? ''}`;
+
+    /** Whose each entry is by name, which app it is of, and which openers are the top administrator: each asked once. */
+    async function whoseNames(set: PermissionSet, rows: readonly ReadLogEntry[]) {
+      const views = new Map<string, Promise<SnapshotView | null>>();
+      const apps = new Map<string, string>();
+      const whose = new Map<string, string>();
+      const top = new Set<string>();
+      const appsOf = new Map<string, Map<string, { key: string; name: string }>>();
+      const actors = new Set<string>();
+      for (const row of rows) {
+        actors.add(row.actorId);
+        if (row.tableRef === '*' || row.tableRef === 'read-log' || row.tableRef === PRIVACY_EXPORT_REF) continue;
+        if (!appsOf.has(row.connectionId)) appsOf.set(row.connectionId, await appNames(row.connectionId));
+        const owner = appsOf.get(row.connectionId)?.get(bareName(row.tableRef));
+        if (owner !== undefined) apps.set(`${row.connectionId}\u0000${row.tableRef}`, owner.name);
+        const key = whoseKey(row);
+        if (row.subjectKey === null || whose.has(key)) continue;
+        const view = await viewOf(row.connectionId, views);
+        const table = view?.linkTable(row.tableRef) ?? null;
+        const subject = table?.table.readLog?.subject;
+        if (view === null || table === null || subject === undefined) continue;
+        const relation = view.model.relations.find((one) => one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === subject);
+        const target = relation === undefined ? table : view.linkTable(relation.to.tableId);
+        const name = target === null ? null : await nameOfRow(view, row.connectionId, target, row.subjectKey, set);
+        if (name !== null) whose.set(key, name);
+      }
+      for (const actor of actors) {
+        const held = await rolesRepo(meta).rolesForUser(actor).catch(() => []);
+        if (held.some((role) => role.slug === SUPER_ADMIN_SLUG)) top.add(actor);
+      }
+      return { whose, apps, top };
+    }
+
     const filterOf = (query: z.infer<typeof logFileBody>) => ({
       ...(query.who === undefined ? {} : { actorId: query.who }),
       ...(query.whose === undefined ? {} : { subjectKey: query.whose }),
@@ -381,10 +584,25 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         });
         const page = rows.slice(0, size);
         await logTheLog(request, page, 'page');
-        const titles = await titled(await app.rbac.resolve(request), page);
+        const set = await app.rbac.resolve(request);
+        const titles = await titled(set, page);
         const last = page[page.length - 1];
+        const log = readLogRepo(meta);
+        const recent = await log.list({ limit: OPTIONS_FROM });
+        const named = await whoseNames(set, [...page, ...recent]);
+        const whose = new Map<string, string>();
+        for (const row of recent) if (row.subjectKey !== null) whose.set(row.subjectKey, named.whose.get(whoseKey(row)) ?? row.subjectKey);
         return {
+          total: await log.count(filterOf(filters)),
+          all: await log.count(),
+          options: {
+            who: [...new Map(recent.map((row) => [row.actorId, row.actorLabel])).entries()].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)),
+            whose: [...whose.entries()].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)),
+          },
           data: page.map((row) => ({
+            whose: named.whose.get(whoseKey(row)) ?? null,
+            app: named.apps.get(`${row.connectionId}\u0000${row.tableRef}`) ?? null,
+            top: named.top.has(row.actorId),
             id: row.id,
             at: row.at,
             actorId: row.actorId,
