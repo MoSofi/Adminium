@@ -34,6 +34,8 @@ export interface VerbCall {
   /** The person acting, as a row of the company; null for somebody who is nobody in it. */
   byId: string | null;
   byHr: boolean;
+  /** The save's judgement of some dates for this person: a change is judged as if its own days were gone. */
+  judge: (values: Row, opts: { replaces?: string; asStatus?: core.LeaveState }) => Promise<{ refusal: AppError } | { count: core.DayCount }>;
 }
 
 export interface VerbDone {
@@ -81,6 +83,21 @@ export async function daysOfRequest(call: VerbCall): Promise<DayRow[]> {
 /** Rows that stop holding their slot and charging: the slot goes first, in its own statement, for Postgres's per-statement key. */
 export async function releaseDays(call: VerbCall, rows: readonly DayRow[], state: string): Promise<void> {
   for (const row of rows) await call.kept.update('leaveDays', row.id, { live: null, state });
+}
+
+/** The columns of a change waiting to be decided, empty. */
+export const NO_PROPOSAL = { proposal_first_day: null, proposal_last_day: null, proposal_first_part: null, proposal_last_part: null } as const;
+
+/** A row per half day of what was counted, holding its slot. Answers their ids. */
+export async function writeDays(call: VerbCall, count: core.DayCount, state: string, typeId: string = call.type.id): Promise<Set<string>> {
+  const fresh = new Set<string>();
+  for (const one of count.days) {
+    for (const part of one.parts) {
+      const made = await call.kept.insert('leaveDays', { request_id: String(call.row['id']), employee_id: call.person.id, person_user_id: call.person.userId, leave_type_id: typeId, day: one.day, part: part.part, units: part.units, live: liveValue(call), state, returned_at: null, kind: 'leave' });
+      fresh.add(String(made['id']));
+    }
+  }
+  return fresh;
 }
 
 /** The value that says a row holds its slot, as the app declared the column. */

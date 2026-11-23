@@ -7,6 +7,7 @@
  *   GET  /leave/:connectionId/:table/state        my figures, from the one read
  *   POST /leave/:connectionId/:table/:id/cancel   take back my request, before approval
  *   POST /leave/:connectionId/:table/:id/withdraw take back approved leave, with a reason
+ *   POST /leave/:connectionId/:table/:id/change/ask   ask to move approved leave; holds no days
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -71,6 +72,9 @@ const rowParams = leaveParams.extend({ id: z.string().min(1).max(64) });
 
 /** What the person saw the row as: a move from anything else is refused. */
 const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.string().max(64).nullable().optional() }).strict();
+
+const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const partChoice = z.enum(['full', 'am', 'pm']);
 
 /** The one shape a move answers, whoever asks. It holds no type. */
 const cardReply = z.object({
@@ -189,6 +193,19 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: { params: rowParams, body: z.object({ reason: z.string().min(1).max(500), seen: seenBody }).strict(), response: { 200: cardReply } },
       },
       (request) => move(request, request.params, { verb: 'withdraw', to: 'withdrawn', seen: request.body.seen, note: request.body.reason }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/change/ask',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => {
+        const { first_day, last_day, first_part, last_part, seen } = request.body;
+        return move(request, request.params, { verb: 'change/ask', seen, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
+      },
     );
 
     app.get(

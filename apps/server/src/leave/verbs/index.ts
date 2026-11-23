@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Every move of a leave request, by the verb the door names it with. */
 import { cancel } from './cancel.js';
+import { changeAsk } from './change.js';
 import type { VerbHandler } from './shared.js';
 import { withdraw } from './withdraw.js';
 
 export { sampleRefusal, type VerbCall } from './shared.js';
 
-export const LEAVE_VERBS: Readonly<Record<string, VerbHandler>> = { cancel, withdraw };
+export const LEAVE_VERBS: Readonly<Record<string, VerbHandler>> = { cancel, withdraw, 'change/ask': changeAsk };

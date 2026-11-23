@@ -71,7 +71,7 @@ export async function deciderFactsFor(kept: KeptRows, setup: LeaveSetup, target:
   return { facts: deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), waitDays), accounts };
 }
 
-export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, quote = false): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState } = {}): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
   const { target, context, rule, values } = step;
   /** What is known by the time of a refusal: a quote still shows the days it counted. */
   let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
@@ -99,7 +99,9 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   const kept = keptRows(db, target.view, rule, target.dialect);
   const stored = await kept.days(person.id);
   const asked = count.days.flatMap((one) => one.parts.map((part) => ({ day: one.day, part: part.part, units: part.units })));
-  const clash = asked.find((one) => stored.some((row) => row.live && row.day === one.day && row.part === one.part));
+  // A change of dates judges the new days as if this request's own were already gone.
+  const others = opts.replaces === undefined ? stored : stored.filter((row) => row.requestId !== opts.replaces);
+  const clash = asked.find((one) => others.some((row) => row.live && row.day === one.day && row.part === one.part));
   if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
 
   const days = count.days.map((one) => one.day);
@@ -118,7 +120,7 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
     const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type), alsoYears: [...new Set(days.map((one) => core.yearOf(one)))] };
     before = core.leaveState(input);
     seen = { count, before };
-    state = core.leaveState({ ...input, draft: { days: asked } });
+    state = core.leaveState({ ...input, draft: { days: asked, replaces: stored.filter((row) => row.requestId === opts.replaces).map((row) => row.id) } });
     if (!state.fits) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
   }
 
@@ -126,12 +128,12 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
   const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
   const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
-  const status: core.LeaveState = type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
+  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
 
   // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
   if (type.limited) {
     // Named from a look before the lock: a group the days fall in that is not held starts the write over. A quote holds none.
-    if (!quote) assertLimitsHeld(db, target.connectionId, windowsTouching(setup.limits, person.departmentId, days).map((one) => one.id));
+    if (opts.quote !== true) assertLimitsHeld(db, target.connectionId, windowsTouching(setup.limits, person.departmentId, days).map((one) => one.id));
     for (const limit of windowsTouching(setup.limits, person.departmentId, days)) {
       if (status === 'pending' && (limit.closesOn === null || limit.closesOn === undefined || today <= limit.closesOn)) continue;
       const taken = await kept.liveBetween(limit.first, limit.last);
@@ -164,7 +166,7 @@ export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<Le
   const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], refusal: null };
   let answer: Awaited<ReturnType<typeof judgeRequest>>;
   try {
-    answer = await judgeRequest(step.target.db, step, deps, true);
+    answer = await judgeRequest(step.target.db, step, deps, { quote: true });
   } catch (error) {
     // A form half filled in is told what is missing, as any other refusal.
     if (error instanceof ValidationFailedError) return { ...blank, refusal: { code: error.code, message: error.message, details: error.details as Record<string, unknown> | undefined } };
@@ -248,7 +250,10 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const apply: ApplyContext = { target: { ...step.target, db }, rule: step.rule, kept, setup, personId: person.id, userId: person.userId, type, policy, today, at, settle };
     const { facts, accounts } = await deciderFactsFor(kept, setup, step.target, deps, today, policy?.waitDays);
     const by = act.by === null ? undefined : [...setup.people.values()].find((one) => one.userId === act.by);
-    const call: VerbCall = { db, step, row, before, act, setup, kept, person, type, policy, today, at, apply, facts, byId: by?.id ?? null, byHr: act.by !== null && accounts.hr.has(act.by) };
+    const call: VerbCall = { db, step, row, before, act, setup, kept, person, type, policy, today, at, apply, facts, byId: by?.id ?? null, byHr: act.by !== null && accounts.hr.has(act.by), judge: async (values, opts) => {
+      const answer = await judgeRequest(db, { ...step, action: 'create', values }, deps, opts);
+      return 'refusal' in answer ? { refusal: refusalError(answer.refusal) } : { count: answer.judged.count };
+    } };
     const done = await handler(call);
     const requestId = String(row['id']);
     await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: row['status'] ?? null, data: done.data ?? null, at });
@@ -270,10 +275,10 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const setup = await readSetup(step.target.db, step.rule, deps.now?.() ?? Date.now());
       const person = setup.people.get(text(merged['employee_id']) ?? '');
       const type = setup.types.get(text(merged['leave_type_id']) ?? '');
-      const [from, to] = [dayOf(merged['first_day']), dayOf(merged['last_day'])];
-      if (person !== undefined && type?.limited === true && from !== null && to !== null && from <= to) {
-        const days = core.daysFrom(from, to);
-        for (const limit of windowsTouching(setup.limits, person.departmentId, days)) out.push(limitLock(connectionId, limit.id));
+      // The days it holds now, and the days a change of dates would move it to.
+      for (const [from, to] of [[dayOf(merged['first_day']), dayOf(merged['last_day'])], [dayOf(merged['proposal_first_day']), dayOf(merged['proposal_last_day'])]] as const) {
+        if (person === undefined || type?.limited !== true || from === null || to === null || from > to) continue;
+        for (const limit of windowsTouching(setup.limits, person.departmentId, core.daysFrom(from, to))) out.push(limitLock(connectionId, limit.id));
       }
       return out;
     },
