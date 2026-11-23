@@ -79,6 +79,7 @@ export interface KeptRows {
   update(key: LeaveKeptKey, id: string, values: Row): Promise<void>;
   remove(key: LeaveKeptKey, ids: readonly string[]): Promise<void>;
   byPostKey(key: LeaveKeptKey, postKey: string): Promise<Row | null>;
+  byId(key: LeaveKeptKey, id: string): Promise<Row | null>;
   days(employeeId: string): Promise<DayRow[]>;
   liveBetween(from: string, to: string): Promise<{ employeeId: string; typeId: string; day: string; part: string; state: string; requestId: string | null }[]>;
   lots(employeeId: string, typeId: string): Promise<LotRow[]>;
@@ -86,6 +87,12 @@ export interface KeptRows {
   charges(dayIds: readonly string[]): Promise<ChargeRow[]>;
   balance(employeeId: string, typeId: string, year: number): Promise<Row | null>;
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
+  /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
+  updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
+  /** The request a retry key already made, if any. */
+  requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
+  /** The states of some requests, by id. */
+  requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
 }
 
 export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, dialect: Dialect): KeptRows {
@@ -144,6 +151,14 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       const found = await eq(db.selectFrom(table(key).id as never).selectAll(), 'post_key', postKey).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
     },
+    async byId(key, id) {
+      const of = table(key);
+      const column = of.columns.get('id');
+      // A key that is no number names no row of a whole-number table: Postgres would refuse the comparison.
+      if (column !== undefined && ['integer', 'bigint'].includes(column.logicalType) && !/^\d{1,18}$/.test(id)) return null;
+      const found = await eq(db.selectFrom(of.id as never).selectAll(), 'id', id).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
+    },
     async days(employeeId) {
       return ((await eq(db.selectFrom(table('leaveDays').id as never).selectAll(), 'employee_id', employeeId).execute()) as Row[]).map(dayRow);
     },
@@ -192,6 +207,21 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     async balance(employeeId, typeId, year) {
       const found = await eq(eq(eq(db.selectFrom(table('balances').id as never).selectAll(), 'employee_id', employeeId), 'leave_type_id', typeId), 'year', year).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
+    },
+    async updateRequest(of, id, values) {
+      await eq(db.updateTable(of.id as never).set(bound(of, values) as never), 'id', id).execute();
+    },
+    async requestByKey(of, key) {
+      const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
+    },
+    async requestStates(of, ids) {
+      const out = new Map<string, string>();
+      for (let at = 0; at < ids.length; at += BATCH) {
+        const rows = (await db.selectFrom(of.id as never).select(['id', 'status'] as never).where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute()) as Row[];
+        for (const row of rows) out.set(String(row['id']), String(row['status']));
+      }
+      return out;
     },
     async covers(on) {
       const of = table('covers');

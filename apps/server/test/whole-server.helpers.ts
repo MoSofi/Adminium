@@ -162,12 +162,14 @@ export async function wholeServer(
     files?: Record<string, string>;
     /** Test seams handed to the server as it is composed (marketing mail's DNS and postal address, say; a logger whose lines a test reads). */
     compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock'>;
+    /** A meta store of the caller's, already migrated (`meta-dialects.ts`): the caller drops it. Absent, an in-memory SQLite one. */
+    meta?: MetaDb;
   } = {},
 ): Promise<WholeServer> {
   const key = String(manifest['key']);
   const dataDir = await mkdtemp(join(tmpdir(), 'whole-server-'));
-  const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
-  await firstRun(meta);
+  const meta = opts.meta ?? createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+  if (opts.meta === undefined) await firstRun(meta);
   const hash = await adminPasswordHash();
   await createFirstSuperAdmin(meta, { email: `owner@${key}.test`, name: 'Owner', passwordHash: hash });
   if (opts.smtp === true) {
@@ -186,7 +188,7 @@ export async function wholeServer(
   const runService = createRunService({ meta });
   const composed = await composeServer({
     env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir }),
-    metaStore: { meta, url: 'sqlite::memory:', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
+    metaStore: { meta, url: opts.meta === undefined ? 'sqlite::memory:' : `${meta.dialect}://test`, engine: meta.dialect, source: opts.meta === undefined ? 'embedded' : 'env', close: async () => Promise.resolve() },
     manager,
     runService,
     applyService: createApplyService({ meta, runService }),
@@ -299,7 +301,7 @@ export async function wholeServer(
       await app.close();
       await manager.disposeAll().catch(() => undefined);
       await source.drop();
-      await meta.db.destroy();
+      if (opts.meta === undefined) await meta.db.destroy();
       await rm(dataDir, { recursive: true, force: true });
     },
   };
