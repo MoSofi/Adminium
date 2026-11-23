@@ -269,7 +269,10 @@ export async function resolveRow(
     }
     if (copy.mode === 'default' && has(current, copy.column)) continue;
     const link = current[copy.via];
-    if ((link === null || link === undefined) && cleared.has(copy.via)) {
+    // `clearsWithLink`, and only with it: an update that empties the link empties the copy. Left, a copy that names a person
+    // would go on naming whoever that row named (a report's old manager, who would keep reaching them).
+    const emptiedWithLink = action === 'update' && copy.clearsWithLink === true;
+    if ((link === null || link === undefined) && (cleared.has(copy.via) || emptiedWithLink)) {
       out ??= { ...looked };
       out[copy.column] = null;
       continue;

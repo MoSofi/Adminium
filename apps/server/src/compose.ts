@@ -274,7 +274,9 @@ import { enqueueAppCatalogRefresh, registerAppAcquireHandlers } from './jobs/app
 import { importVouchedEventHalves, registerAddOnEventHandlers } from './jobs/add-on-events.js';
 import { registerJobsAndRealtime, type JobsAndRealtime } from './jobs/register.js';
 import { PEOPLE_ACCESS_END_CRON, PEOPLE_ACCESS_END_SCHEDULE, accessEndJob, registerAccessEndJob } from './people-accounts/end-access.js';
+import { relinkPersonRows } from './leave/rows.js';
 import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
+import { createAccountRoleWatch } from './people-accounts/reconcile.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
@@ -1473,6 +1475,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   installCustomerKey(env.ADMINIUM_SECRET);
   // Consent on the write side, made once the consent log is (below); a write before then tells nothing.
   let peopleConsent: PeopleConsent | null = null;
+  // Roles that follow the app's data: brought in line whenever a table naming them is written.
+  const accountRoles = createAccountRoleWatch({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), log: app.log });
   // The leave rules: their mail goes through the outbox made below, so it is reached when a save runs.
   const leaveRuntime = createLeaveRuntime({
     meta,
@@ -1503,11 +1507,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).
-    people: { ...writeStores(meta).people!, written: (write) => (peopleConsent === null ? Promise.resolve() : peopleConsent.written(write)) },
+    // …and a change to who a role follows, told after the consent log: it never fails the save.
+    people: {
+      ...writeStores(meta).people!,
+      written: async (write) => {
+        if (peopleConsent !== null) await peopleConsent.written(write);
+        await accountRoles.written(write);
+      },
+    },
     // An update of a table an app's email watches for a change reads the row first.
     // …and so does one of a table a rule watches for one column's change ("status became paid").
     watched: async (connectionId, tableId) =>
-      (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true,
+      (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true || (await accountRoles.watches(connectionId, tableId)),
     // What the connection's role may write, whichever door the write came through.
     rights: async (connectionId, tableId) => privilegesOf(await manager.tablePrivilegesById(connectionId), tableId),
     // A message never stops the row it is about from being removed, where the app writes to people about removals.
@@ -2306,7 +2317,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     };
   });
   // Which account is which person's row: settled at each sign-in, ended by the leaving run.
-  const personLinkDeps = { meta, manager, viewFor: (connectionId: string) => factsViewFor(meta, connectionId), writes: recordWrites, log: app.log };
+  const personLinkDeps = {
+    meta,
+    manager,
+    viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
+    writes: recordWrites,
+    log: app.log,
+    // The leave rows kept for this person before they had an account. Takes a named lock: settling holds no transaction.
+    relinkPersonRows: async (connectionId: string, employeeId: unknown, userId: string, peopleTable: string) => {
+      const view = await factsViewFor(meta, connectionId);
+      if (view?.model.tables.some((table) => table.leave?.tables.people === peopleTable) !== true) return;
+      await relinkPersonRows({ data: (id) => manager.data(id), viewFor: (id) => factsViewFor(meta, id) }, connectionId, String(employeeId), userId);
+    },
+  };
   app.decorate('settlePersonLinks', (userId: string) => settlePersonLinks(personLinkDeps, userId));
   registerAccessEndJob(jobs.registry, {
     meta,

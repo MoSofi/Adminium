@@ -26,9 +26,10 @@ export interface LinkDeps extends PeopleDeps {
   /**
    * S15h: rows the app keeps for this person that were written before they had
    * an account. The leave core owns those tables and this call (`leave/rows.ts`).
-   * Absent until it lands. A throw leaves the link open, so the next sign-in repeats it.
+   * It takes a named lock, so it is never called inside a transaction. A throw
+   * leaves the link open, so the next sign-in repeats it.
    */
-  relinkPersonRows?: ((connectionId: string, employeeId: unknown, userId: string) => Promise<void>) | undefined;
+  relinkPersonRows?: ((connectionId: string, employeeId: unknown, userId: string, peopleTable: string) => Promise<void>) | undefined;
 }
 
 const SYSTEM = { kind: 'system' as const, id: null, label: 'Adminium' };
@@ -68,7 +69,7 @@ async function settleOne(deps: LinkDeps, link: PersonLink, userId: string, at: n
     return false;
   }
   if (String(held ?? '') !== userId) await writeIdentity(deps, place, userId);
-  await deps.relinkPersonRows?.(place.person.connectionId, place.pk[place.person.table.primaryKey[0]!], userId);
+  await deps.relinkPersonRows?.(place.person.connectionId, place.pk[place.person.table.primaryKey[0]!], userId, place.person.table.id);
   const marked = await personLinksRepo(deps.meta).markLinked(link.id, at);
   if (marked) {
     await auditRepo(deps.meta).append(

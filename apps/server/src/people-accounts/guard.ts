@@ -16,8 +16,8 @@
  * role at all is refused too: it is a console account nobody has placed yet,
  * and a link to it would be waiting when somebody does.
  */
-import { permissionsRepo, type InstalledManifest, type MetaDb, type Role, type User } from '@adminium/meta';
-import type { InvitedByApp, StaffAccounts } from '@adminium/manifest';
+import { manifestsRepo, permissionsRepo, type InstalledManifest, type MetaDb, type Role, type User } from '@adminium/meta';
+import type { FollowsFrom, InvitedByApp, StaffAccounts } from '@adminium/manifest';
 
 import { ConflictError, ForbiddenError } from '../errors.js';
 import { grantKeyOf, installRoleSlug } from '../installs/resolve.js';
@@ -36,11 +36,13 @@ export interface PeopleDoor {
   fromStart: string;
   /** Slugs of the roles that follow the data. */
   follows: ReadonlySet<string>;
+  /** Those roles, with the column each follows. */
+  followRules: readonly { slug: string; rule: FollowsFrom }[];
 }
 
 interface DoorDocument {
   staffAccounts?: StaffAccounts;
-  roles?: readonly { key: string; invitedByApp?: InvitedByApp; followsFrom?: unknown }[];
+  roles?: readonly { key: string; invitedByApp?: InvitedByApp; followsFrom?: FollowsFrom }[];
 }
 
 /** The door of this install, or null when the app declares no staff accounts. */
@@ -56,13 +58,15 @@ export function peopleDoorOf(install: InstalledManifest): PeopleDoor | null {
   };
   const fromStart = given('from-start');
   if (fromStart === null) return null;
+  const followRules = roles.flatMap((role) => (role.followsFrom === undefined ? [] : [{ slug: slug(role.key), rule: role.followsFrom }]));
   return {
     install,
     grantKey: grantKeyOf(install.row),
     block,
     beforeStart: given('before-start'),
     fromStart,
-    follows: new Set(roles.filter((role) => role.followsFrom !== undefined).map((role) => slug(role.key))),
+    follows: new Set(followRules.map((one) => one.slug)),
+    followRules,
   };
 }
 
@@ -99,5 +103,20 @@ export async function assertInvitable(meta: MetaDb, role: Role, door: PeopleDoor
     if (row.resourceKind === 'table' || row.resourceKind === 'page') continue;
     if (row.resourceKind === 'app' && row.resourceRef === door.grantKey) continue;
     throw notInvitable();
+  }
+}
+
+/**
+ * A role that follows the data is never moved by hand: whoever a column names
+ * holds it, and nobody else. Refused for a giving and for a taking away alike.
+ */
+export async function assertNotFollowing(meta: MetaDb, moved: readonly Role[]): Promise<void> {
+  const manifests = manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value });
+  for (const role of moved) {
+    if (role.manifestId === null) continue;
+    const install = await manifests.findById(role.manifestId);
+    if (install === null) continue;
+    const key = (install.document as DoorDocument | null)?.roles?.find((one) => one.followsFrom !== undefined && installRoleSlug(install.row.manifestKey, one.key, install.row.instanceSlug) === role.slug);
+    if (key !== undefined) throw new ConflictError('This role follows the app\'s data, so it is not given or taken away by hand.', 'CONFLICT', { reason: 'ROLE_FOLLOWS_DATA', roleId: role.id });
   }
 }
