@@ -63,6 +63,10 @@ export const SENSITIVE_QUERY_PARAMS: readonly string[] = [
   // with a 400, but the request is logged before the refusal. It travels in
   // the `x-adminium-code` header, which `REDACT_PATHS` covers.
   'code',
+  // An OAuth sign-in coming back (`routes/connect-door`): the state opens the
+  // flow for whoever also holds the browser's cookie, and is no one's to read in a log.
+  'state',
+  'session_state',
 ];
 
 const SENSITIVE_LOWER = new Set(SENSITIVE_QUERY_PARAMS.map((name) => name.toLowerCase()));
@@ -119,13 +123,18 @@ const NOTICE_PATH = ['', 'api', 'v1', 'email', 'notices'] as const;
 /** An absolute-form request target (`POST http://host/path`), which `req.url` carries as sent. */
 const ABSOLUTE_TARGET = /^[a-z][a-z0-9+.-]*:\/\/[^/]*/i;
 
-/** One path segment as the router reads it, in lower case; as sent when it does not decode. */
+/**
+ * One path segment as the router reads it, in lower case; as sent when it does
+ * not decode. Without any `;…`, which a proxy in front may strip before routing.
+ */
 function segmentName(raw: string): string {
+  let name = raw;
   try {
-    return decodeURIComponent(raw).toLowerCase();
+    name = decodeURIComponent(raw);
   } catch {
-    return raw.toLowerCase();
+    // Compared as sent.
   }
+  return (name.split(';', 1)[0] ?? '').toLowerCase();
 }
 
 /**
@@ -137,6 +146,28 @@ function scrubMailPath(segments: readonly string[]): string | null {
   if (segmentName(segments[1] ?? '') !== 'm' || !MAIL_DOORS.has(segmentName(segments[2] ?? ''))) return null;
   if (segments.slice(3).join('/') === '') return null;
   return `${segments.slice(0, 3).join('/')}/${REDACTED}`;
+}
+
+/**
+ * A person's private calendar feed (`/x/cal/<token>.ics`) with its token
+ * replaced, or null when the path is not one. A calendar service fetches it for
+ * as long as it lives, and the token is all that opens it.
+ */
+function scrubCalendarFeedPath(segments: readonly string[]): string | null {
+  if (segmentName(segments[1] ?? '') !== 'x' || segmentName(segments[2] ?? '') !== 'cal') return null;
+  if (segments.slice(3).join('/') === '') return null;
+  return `${segments.slice(0, 3).join('/')}/${REDACTED}`;
+}
+
+/**
+ * A password or invitation link (`/reset/<token>`) with its token replaced, or
+ * null when the path is not one. Until it is used, that token sets the
+ * account's password for whoever reads it in a log.
+ */
+function scrubResetPath(segments: readonly string[]): string | null {
+  if (segmentName(segments[1] ?? '') !== 'reset') return null;
+  if (segments.slice(2).join('/') === '') return null;
+  return `${segments.slice(0, 2).join('/')}/${REDACTED}`;
 }
 
 /**
@@ -187,6 +218,8 @@ const SESSION_CODE_PATHS: readonly (readonly string[])[] = [
   ['', 'api', 'v1', 'documents', 'print-once'],
   ['', 'api', 'v1', 'data', 'undo'],
   ['', 'api', 'v1', 'llm', 'runs', '*', 'undo'],
+  // The link that confirms a new sign-in address, a page the dashboard serves.
+  ['', 'account', 'confirm-email'],
 ];
 
 /** A signed-in door's path with its code, and whatever follows it, replaced; null when the path is not one. */
@@ -202,18 +235,44 @@ function scrubSessionCodePath(segments: readonly string[]): string | null {
 
 /**
  * The path with a door's token replaced by {@link REDACTED}: a mail link's, a
- * pay link's (or a way back's nonce), a notice address's, or a signed-in door's
- * one-use code.
+ * calendar feed's, a password or invitation link's, a pay link's (or a way
+ * back's nonce), a notice address's, or a signed-in door's one-use code.
  *
  * Compared segment by segment, decoded, because the router also accepts
  * `/p%61y/…` and `/m/%6F/…`. What is kept is kept as it was sent.
  */
 export function scrubPathForLog(path: string): string {
-  const origin = ABSOLUTE_TARGET.exec(path)?.[0] ?? '';
-  const segments = path.slice(origin.length).split('/');
-  if (segments[0] !== '') return path;
-  const scrubbed = scrubMailPath(segments) ?? scrubPayPath(segments) ?? scrubNoticePath(segments) ?? scrubSessionCodePath(segments);
-  return scrubbed === null ? path : `${origin}${scrubbed}`;
+  const { origin, extra, rest } = targetParts(path);
+  if (!rest.startsWith('/')) return path;
+  const segments = rest.split('/');
+  const scrubbed =
+    scrubMailPath(segments) ??
+    scrubCalendarFeedPath(segments) ??
+    scrubResetPath(segments) ??
+    scrubPayPath(segments) ??
+    scrubNoticePath(segments) ??
+    scrubSessionCodePath(segments);
+  return scrubbed === null ? path : `${origin}${extra}${scrubbed}`;
+}
+
+/** A target's origin, any extra leading slashes (a proxy may fold them), and the path from its last leading slash. */
+function targetParts(target: string): { origin: string; extra: string; rest: string } {
+  const origin = ABSOLUTE_TARGET.exec(target)?.[0] ?? '';
+  const after = target.slice(origin.length);
+  const slashes = /^\/+/.exec(after)?.[0].length ?? 0;
+  const extra = after.slice(0, Math.max(0, slashes - 1));
+  return { origin, extra, rest: after.slice(extra.length) };
+}
+
+/** A way back (`returnTo`) that carries a door's token, once decoded. */
+function wayBackHoldsToken(value: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return false;
+  }
+  return scrubUrlForLog(decoded) !== decoded;
 }
 
 export function scrubUrlForLog(url: string): string {
@@ -222,7 +281,7 @@ export function scrubUrlForLog(url: string): string {
 
   const path = scrubPathForLog(url.slice(0, mark));
   const query = url.slice(mark + 1);
-  const stranger = url.startsWith('/x/');
+  const stranger = segmentName(targetParts(url).rest.split('/')[1] ?? '') === 'x';
   let touched = false;
 
   const scrubbed = query
@@ -234,7 +293,8 @@ export function scrubUrlForLog(url: string): string {
       if (eq === -1) return pair;
       const rawName = pair.slice(0, eq);
       const name = decodeParamName(rawName).toLowerCase();
-      if (!SENSITIVE_LOWER.has(name) && !(stranger && STRANGER_QUERY_PARAMS.has(name))) return pair;
+      const carried = name === 'returnto' && wayBackHoldsToken(pair.slice(eq + 1));
+      if (!carried && !SENSITIVE_LOWER.has(name) && !(stranger && STRANGER_QUERY_PARAMS.has(name))) return pair;
       touched = true;
       return `${rawName}=${REDACTED}`;
     })
