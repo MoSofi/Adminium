@@ -23,6 +23,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ConflictError } from '../errors.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { personHashes } from '../privacy/export.js';
+import { NO_SECRETS } from '../privacy/sources.js';
 import { parseRecordId, fetchByPk } from '../crud/records.js';
 
 export interface HoldDeps {
@@ -67,7 +68,7 @@ export async function heldExportHashes(deps: HoldDeps & { secret: string }): Pro
 
 /** The record classes an installed app declares on a connection; none when it is gone. */
 export async function recordClassesOf(meta: MetaDb, connectionId: string, appKey: string): Promise<readonly RecordClass[]> {
-  const installed = await manifestsRepo(meta).list('app');
+  const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
   const entry = installed.find((one) => one.row.connectionId === connectionId && one.row.manifestKey === appKey);
   return (entry?.document as { recordClasses?: readonly RecordClass[] } | undefined)?.recordClasses ?? [];
 }

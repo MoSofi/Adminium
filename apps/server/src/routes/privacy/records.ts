@@ -37,6 +37,7 @@ import {
   type ReadLogEntry,
   type SweepClasses,
 } from '@adminium/meta';
+import { Cron } from 'croner';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Kysely } from 'kysely';
@@ -51,15 +52,18 @@ import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { NO_SECRETS } from '../../privacy/sources.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
-import { effectiveDays, LOG_FLOOR_DAYS } from '../../retention/floors.js';
+import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
-import { sweepRecordClasses } from '../../retention/record-classes.js';
+import { classFigures, sweepRecordClasses } from '../../retention/record-classes.js';
 
 export interface RecordKeepingDeps {
   meta: MetaDb;
   manager: Pick<ConnectionManager, 'data'>;
+  /** When the nightly sweep runs, as its schedule says. */
+  sweepCron: string;
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -70,6 +74,9 @@ const LOG_FILE_MAX = 10_000;
 const periodSchema = z.object({ n: z.number().int().min(1).max(1200), unit: z.enum(['days', 'months', 'years']) }).strict();
 const classBody = z.object({ keep: periodSchema.nullable(), reason: z.string().trim().min(1).max(500) }).strict();
 const classParams = z.object({ app: z.string().min(1).max(80), key: z.string().min(1).max(60) });
+const serverParams = z.object({ key: z.enum(['activity-log', 'read-log']) });
+const serverBody = z.object({ days: z.number().int().min(1).max(3650), reason: z.string().trim().min(1).max(500) }).strict();
+const serverReply = z.object({ data: z.object({ days: z.number() }) });
 const classQuery = z.object({ connectionId: z.string().min(1).max(64).optional() });
 const holdBody = z.object({ person: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict(), reason: z.string().trim().min(1).max(2000) }).strict();
 const holdParams = z.object({ id: z.string().min(1).max(64) });
@@ -88,7 +95,9 @@ const logFileBody = logQuery.pick({ who: true, whose: true, kind: true, from: tr
 const labelsReply = z.record(z.string(), z.string());
 const classesReply = z.object({
   data: z.object({
-    server: z.array(z.object({ key: z.string(), days: z.number(), floorDays: z.number().nullable(), changeable: z.boolean() })),
+    /** The next nightly sweep. */
+    nextSweepAt: z.number().nullable(),
+    server: z.array(z.object({ key: z.string(), days: z.number(), setting: z.number(), floorDays: z.number().nullable(), changeable: z.boolean() })),
     apps: z.array(
       z.object({
         app: z.string(),
@@ -105,6 +114,9 @@ const classesReply = z.object({
             declared: periodSchema,
             keep: periodSchema,
             changed: z.object({ by: z.string(), at: z.number(), reason: z.string() }).nullable(),
+            counts: z.array(z.object({ ref: z.string(), label: z.string(), rows: z.number().nullable() })),
+            firstDue: z.string().nullable(),
+            logged: z.boolean(),
           }),
         ),
       }),
@@ -191,7 +203,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
 
     /** The installed apps that declare record classes, on their databases. */
     async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[] }[]> {
-      const installed = await manifestsRepo(meta).list('app');
+      const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
       return installed.flatMap((entry) => {
         const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown };
         return entry.row.connectionId === null || document.recordClasses === undefined
@@ -201,40 +213,68 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     }
 
     // ── what we keep ─────────────────────────────────────────────────────
-    app.get('/privacy/records/classes', { preHandler: eitherKey, config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async () => {
+    app.get('/privacy/records/classes', { preHandler: eitherKey, config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async (request) => {
       const at = app.rbac.now();
       const days = await effectiveDays(meta, at);
+      const settings = settingsRepo(meta);
       const periods = new Map((await recordPeriodsRepo(meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
+      const apps = [];
+      for (const one of await classApps()) {
+        const classes = [];
+        for (const entry of one.classes) {
+          const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
+          const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
+          // A database that cannot be read leaves its figures out, and the periods still show.
+          const figures = await classFigures({ meta, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
+          classes.push({
+            key: entry.key,
+            label: entry.label,
+            what: entry.what ?? null,
+            tables: entry.tables,
+            then: entry.then,
+            law: entry.law ?? null,
+            declared: { n: entry.keep.n, unit: entry.keep.unit },
+            keep,
+            changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
+            counts: figures.tables,
+            firstDue: figures.firstDue,
+            logged: figures.logged,
+          });
+        }
+        apps.push({ app: one.app, name: one.name, connectionId: one.connectionId, classes });
+      }
       return {
         data: {
+          nextSweepAt: new Cron(deps.sweepCron, { paused: true }).nextRun()?.getTime() ?? null,
           server: [
-            { key: 'activity-log', days: days.auditLogDays, floorDays: days.floor ? LOG_FLOOR_DAYS : null, changeable: true },
-            { key: 'read-log', days: days.readLogDays, floorDays: LOG_FLOOR_DAYS, changeable: true },
-            { key: 'sign-in-events', days: SHORT_KEEP_DAYS, floorDays: null, changeable: false },
-            { key: 'notifications', days: await settingsRepo(meta).get('retention.notificationsDays'), floorDays: null, changeable: true },
+            { key: 'read-log', days: days.readLogDays, setting: await settings.get('retention.readLogDays'), floorDays: LOG_FLOOR_DAYS, changeable: true },
+            { key: 'sign-in-events', days: SHORT_KEEP_DAYS, setting: SHORT_KEEP_DAYS, floorDays: null, changeable: false },
+            { key: 'activity-log', days: days.auditLogDays, setting: await settings.get('retention.auditLogDays'), floorDays: days.floor ? LOG_FLOOR_DAYS : null, changeable: true },
           ],
-          apps: (await classApps()).map((one) => ({
-            app: one.app,
-            name: one.name,
-            connectionId: one.connectionId,
-            classes: one.classes.map((entry) => {
-              const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
-              return {
-                key: entry.key,
-                label: entry.label,
-                what: entry.what ?? null,
-                tables: entry.tables,
-                then: entry.then,
-                law: entry.law ?? null,
-                declared: { n: entry.keep.n, unit: entry.keep.unit },
-                keep: changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit },
-                changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
-              };
-            }),
-          })),
+          apps,
         },
       };
     });
+
+    // The server's own two logs: a period in days, never under the floor the sweep would hold it to anyway.
+    app.put(
+      '/privacy/records/server/:key',
+      { preHandler: manage, config: { audit: audited('rbac') }, schema: { params: serverParams, body: serverBody, response: { 200: serverReply } } },
+      async (request) => {
+        personOf(request);
+        const { key } = request.params;
+        const { days, reason } = request.body;
+        const at = app.rbac.now();
+        const floor = key === 'read-log' || (await logFloorApplies(meta, at)) ? LOG_FLOOR_DAYS : 30;
+        if (days < floor || days > 3650) throw new ValidationFailedError(`Keep this between ${String(floor)} and 3650 days.`, { days: 'out-of-range', floor });
+        const setting = key === 'read-log' ? 'retention.readLogDays' : 'retention.auditLogDays';
+        const settings = settingsRepo(meta);
+        const before = await settings.get(setting);
+        await settings.set(setting, days, { updatedBy: personOf(request), at });
+        await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.server-period', changes: { before: { key, days: before }, after: { key, days, reason } } });
+        return { data: { days } };
+      },
+    );
 
     app.put(
       '/privacy/records/classes/:app/:key',

@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * `/studio/privacy/records` — Record keeping (comp `Record Keeping.dc.html`):
+ * what is kept and for how long, who is on hold, and who opened what. Each tab
+ * has its own address (`?tab=keep|holds|log`).
+ *
+ * It opens to `privacy.records` or `privacy.manage`. Changing a period and
+ * retrying the sweep take `privacy.manage`: someone without it sees those
+ * controls explained, not hidden (P6-F1).
+ */
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Info, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@adminium/ui';
+
+import { bootstrapQuery, holdsSystemAction } from '../../../app/bootstrap.js';
+import { t } from '../../../i18n/t.js';
+import { PageActions } from '../../../shell/PageActionsProvider.js';
+import { PageSurface } from '../../../shell/PageSurface.js';
+import { KeepTab } from './KeepTab.js';
+
+const TABS = ['keep'] as const;
+type RecordsTab = (typeof TABS)[number];
+
+const tabOf = (value: unknown): RecordsTab => (TABS.includes(value as RecordsTab) ? (value as RecordsTab) : 'keep');
+
+/** The comp's tab: 13/700, 10×14, accent when on; 44 high on a phone. */
+const TAB = 'whitespace-nowrap px-3.5 pb-2.5 pt-2.5 font-bold data-[state=active]:text-accent max-sm:min-h-11 max-sm:px-3';
+
+export function RecordKeepingPage(): ReactNode {
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { tab?: unknown };
+  const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
+  const tab = tabOf(search.tab);
+  const manages = holdsSystemAction(bootstrap, 'privacy.manage');
+  const erases = manages || holdsSystemAction(bootstrap, 'privacy.people');
+  const title = t('studio:privacy.records.title', 'Record keeping');
+
+  return (
+    <>
+      <PageActions title={title} subtitle={t('studio:privacy.records.subtitle', 'What’s kept, for how long, and who opened what')} backTo={manages ? '/studio/privacy' : '/'}>
+        {erases ? (
+          <Button asChild variant="secondary" size="sm" className="max-sm:min-h-11">
+            <Link to="/studio/privacy" search={{ tab: 'person' } as never}>
+              <Trash2 aria-hidden />
+              {t('studio:privacy.records.erasePerson', 'Erase a person…')}
+            </Link>
+          </Button>
+        ) : null}
+      </PageActions>
+      <PageSurface width="full" className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 leading-[normal]" testId="record-keeping-page">
+        <div role="note" className="flex items-start gap-2.5 rounded-[12px] bg-info-soft px-3.5 py-[11px] text-fg">
+          <Info aria-hidden className="mt-px size-[17px] shrink-0 text-info" />
+          <p className="text-[13px] font-semibold leading-normal [text-wrap:pretty]">{t('studio:privacy.records.banner', 'These periods are starting points, not legal advice. Check them with your adviser.')}</p>
+        </div>
+        <Tabs value={tab} onValueChange={(next) => void navigate({ to: '/studio/privacy/records', search: { tab: next } as never, replace: true })}>
+          <TabsList aria-label={title} className="gap-1 overflow-x-auto overflow-y-hidden">
+            <TabsTrigger value="keep" className={TAB}>
+              {t('studio:privacy.records.tabKeep', 'What we keep')}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="keep" className="flex flex-col gap-4 pt-4">
+            <KeepTab manages={manages} />
+          </TabsContent>
+        </Tabs>
+      </PageSurface>
+    </>
+  );
+}

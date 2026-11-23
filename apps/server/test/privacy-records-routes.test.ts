@@ -112,7 +112,7 @@ for (const [dialect, reachable] of LEGS) {
 
     it('shows this server, then the app, with its period', async () => {
       const data = dataOf<{ server: { key: string; days: number; floorDays: number | null }[]; apps: { app: string; classes: { key: string; then: string; keep: { n: number }; declared: { n: number } }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes'));
-      expect(data.server.map((one) => one.key)).toEqual(['activity-log', 'read-log', 'sign-in-events', 'notifications']);
+      expect(data.server.map((one) => one.key)).toEqual(['read-log', 'sign-in-events', 'activity-log']);
       expect(data.server.find((one) => one.key === 'activity-log')?.floorDays).toBe(365);
       expect(data.server.find((one) => one.key === 'sign-in-events')?.days).toBe(30);
       expect(data.apps[0]?.classes[0]).toMatchObject({ key: 'letters', then: 'delete', keep: { n: 2 }, declared: { n: 2 } });
@@ -128,6 +128,28 @@ for (const [dialect, reachable] of LEGS) {
       expect(said(await s.send('owner', 'PUT', url, { keep: null, reason: 'Back' }))).toBe('ok');
       expect(await read()).toMatchObject({ keep: { n: 2 }, changed: null });
       expect(said(await s.send('owner', 'PUT', '/api/v1/privacy/records/classes/staffapp/nope', { keep: null, reason: 'x' }))).toBe('404 NOT_FOUND');
+    });
+
+    it('says how many rows a class holds, when it first falls due, and when the sweep runs next', async () => {
+      const data = dataOf<{ nextSweepAt: number | null; apps: { classes: { counts: { ref: string; rows: number | null }[]; firstDue: string | null; logged: boolean }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes'));
+      expect(data.nextSweepAt).toBeGreaterThan(Date.now());
+      expect(new Date(data.nextSweepAt!).getHours()).toBe(3);
+      const entry = data.apps[0]!.classes[0]!;
+      expect(entry.counts).toEqual([expect.objectContaining({ ref: 'letters', rows: 1 })]);
+      // Dated 1 January 2026, kept two years: the first night after.
+      expect(entry.firstDue).toBe('2028-01-02');
+      expect(entry.logged).toBe(true);
+    });
+
+    it('changes the server\'s logs only within their floors, and never the sign-in period', async () => {
+      const url = (key: string) => `/api/v1/privacy/records/server/${key}`;
+      expect(said(await s.send('kim', 'PUT', url('activity-log'), { days: 400, reason: 'Adviser' }))).toBe('403 FORBIDDEN');
+      expect(said(await s.send('owner', 'PUT', url('activity-log'), { days: 100, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('read-log'), { days: 100, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('sign-in-events'), { days: 90, reason: 'Adviser' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await s.send('owner', 'PUT', url('activity-log'), { days: 400, reason: 'Adviser' }))).toBe('ok');
+      const server = dataOf<{ server: { key: string; days: number }[] }>(await s.get('kim', '/api/v1/privacy/records/classes')).server;
+      expect(server.find((one) => one.key === 'activity-log')?.days).toBe(400);
     });
 
     it('places one hold per person and lifts it', async () => {

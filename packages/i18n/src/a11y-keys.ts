@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 3864 entries. */
+/** `namespace:key` — 3880 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -566,6 +566,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:nav.imports',
   'common:nav.notificationSettings',
   'common:nav.primary',
+  'common:nav.recordKeeping',
   'common:nav.reportBuilder',
   'common:nav.roles',
   'common:nav.scheduledReports',
@@ -2813,6 +2814,21 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.person.kind.reviews',
   'studio:privacy.person.kind.stopList',
   'studio:privacy.person.openLabel',
+  'studio:privacy.records.changeAria',
+  'studio:privacy.records.close',
+  'studio:privacy.records.drawerTitle',
+  'studio:privacy.records.keepLoadFailed',
+  'studio:privacy.records.nothingChanged',
+  'studio:privacy.records.reasonPlaceholder',
+  'studio:privacy.records.retried',
+  'studio:privacy.records.retryError',
+  'studio:privacy.records.retryNeeds',
+  'studio:privacy.records.retryStillFailed',
+  'studio:privacy.records.saved',
+  'studio:privacy.records.subtitle',
+  'studio:privacy.records.sweepList',
+  'studio:privacy.records.title',
+  'studio:privacy.records.unit',
   'studio:privacy.sources.visits',
   'studio:privacy.title',
   'studio:privacy.websites.addFailed',

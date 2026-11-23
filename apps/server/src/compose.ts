@@ -2983,7 +2983,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
-      await api.register(recordKeepingRoutes({ meta, manager }));
+      await api.register(recordKeepingRoutes({ meta, manager, sweepCron: RETENTION_GC_CRON }));
       await api.register(
         privacyRoutes({
           meta,

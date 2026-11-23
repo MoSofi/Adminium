@@ -27,6 +27,7 @@ import {
   Banknote,
   Blocks,
   Building2,
+  Archive,
   Download,
   FileText,
   Files,
@@ -1687,6 +1688,8 @@ export interface StudioSettingsPageProps {
   onOpenExport?: (() => void) | undefined;
   /** `/studio/privacy`: the privacy notice, a person's data, how long things are kept (`privacy.manage`). */
   onOpenPrivacy?: (() => void) | undefined;
+  /** `/studio/privacy/records`: what is kept, holds, who opened what (`privacy.records` or `privacy.manage`). */
+  onOpenRecords?: (() => void) | undefined;
   /** Never set on the hub: see {@link StudioSettingsOrMapsProps}. */
   maps?: undefined;
   doNotEmail?: undefined;
@@ -1742,6 +1745,7 @@ function StudioSettingsHub({
   onOpenProject,
   onOpenExport,
   onOpenPrivacy,
+  onOpenRecords,
 }: StudioSettingsPageProps): ReactNode {
   const navigate = useNavigate();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
@@ -1948,6 +1952,15 @@ function StudioSettingsHub({
             body={t('studio:privacy.hub.body', 'Your privacy notice, one person’s data, and how long things are kept.')}
             cta={t('studio:privacy.hub.cta', 'Open privacy')}
             onOpen={onOpenPrivacy}
+          />
+        ) : null}
+        {(holds('privacy.records') || holds('privacy.manage')) && onOpenRecords !== undefined ? (
+          <LinkRow
+            icon={<Archive />}
+            heading={t('studio:privacy.records.title', 'Record keeping')}
+            body={t('studio:privacy.records.subtitle', 'What’s kept, for how long, and who opened what')}
+            cta={t('studio:privacy.records.hubCta', 'Open record keeping')}
+            onOpen={onOpenRecords}
           />
         ) : null}
 
