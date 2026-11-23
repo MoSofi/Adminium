@@ -93,6 +93,28 @@ export function partsFor(day: CivilDay, from: CivilDay, to: CivilDay, first: Par
   return parts;
 }
 
+/**
+ * The public holidays that come out of a person's allowance in a year, per
+ * half day: on a day they work, under a term whose rule says so, and not after
+ * they leave. A company day is nobody's leave. Null: the year is not confirmed,
+ * so nothing is known about it and nothing should change.
+ */
+export function holidaysWithin(facts: CountFacts, year: number, within: (term: WorkTerm) => boolean, lastDay: CivilDay | null = null): { day: CivilDay; part: DayPart; units: number }[] | null {
+  if (!facts.confirmedYears.has(year)) return null;
+  const basis = facts.basis ?? 'days';
+  const out: { day: CivilDay; part: DayPart; units: number }[] = [];
+  for (const day of Object.keys(facts.holidays).sort()) {
+    if (yearOf(day) !== year || facts.holidays[day]?.kind !== 'holiday' || (lastDay !== null && day > lastDay)) continue;
+    const term = termOn(facts.terms, day);
+    const pattern = term === undefined ? undefined : facts.patterns[term.pattern];
+    const minutes = pattern === undefined ? 0 : patternMinutes(pattern, day);
+    if (term === undefined || minutes <= 0 || !within(term)) continue;
+    const split = halves(basis === 'minutes' ? minutes : UNITS_PER_DAY);
+    out.push({ day, part: 'am', units: split.am }, { day, part: 'pm', units: split.pm });
+  }
+  return out;
+}
+
 /** The days a request takes, and why each other day of it is not one. */
 export function countDays(facts: CountFacts, from: CivilDay, to: CivilDay, first: PartChoice = 'full', last: PartChoice = 'full'): DayCount {
   const out: DayCount = { units: 0, days: [], skipped: [] };

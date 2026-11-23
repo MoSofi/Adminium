@@ -8,7 +8,14 @@ import type { MetaDb } from '@adminium/meta';
 
 import type { TableLeaveRule } from '../src/connections/effective-schema.js';
 import type { WriteTarget } from '../src/crud/write-context.js';
+import { withNamedLocks } from '../src/crud/capacity/locks.js';
+import { NO_CURRENCY, settleChain } from '../src/crud/write-service.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import type { ApplyContext } from '../src/leave/apply.js';
+import { policyOn, readSetup, todayOf } from '../src/leave/facts.js';
+import { personLock } from '../src/leave/locks.js';
+import { keptRows } from '../src/leave/rows.js';
+import type { LeaveDb } from '../src/leave/types.js';
 
 import { leaveManifest, leaveTables, refOf, type Doc } from '../../../packages/manifest/test/leave-fixture.js';
 import type { Dialect, WholeServer } from './whole-server.helpers.js';
@@ -145,6 +152,17 @@ export async function leaveTarget(w: LeaveWorld, dialect: Dialect): Promise<{ ta
   const table = view.table(w.t('leave_requests'));
   const { db } = await w.manager.data(w.connectionId);
   return { target: { connectionId: w.connectionId, view, table, db, dialect } as unknown as WriteTarget, rule: table.table!.leave! };
+}
+
+/** One person's write context, on a transaction a test holds, with the service's own settle. */
+export async function inPersonTransaction<T>(w: LeaveWorld, dialect: Dialect, personId: number, run: (ctx: ApplyContext) => Promise<T>, typeId: number = TYPE.annual): Promise<T> {
+  const { target, rule } = await leaveTarget(w, dialect);
+  return withNamedLocks(target, [personLock(w.connectionId, String(personId))], async (db) => {
+    const setup = await readSetup(db as LeaveDb, rule, LEAVE_NOW);
+    const id = String(personId);
+    const today = todayOf(setup, id);
+    return run({ target: { ...target, db: db as LeaveDb }, rule, kept: keptRows(db as LeaveDb, target.view, rule, dialect), setup, personId: id, userId: setup.people.get(id)!.userId, type: setup.types.get(String(typeId))!, policy: policyOn(setup, id, today), today, at: new Date(LEAVE_NOW).toISOString(), settle: (starts) => settleChain(db as LeaveDb, dialect, starts, NO_CURRENCY, { cap: 'strict' }) });
+  });
 }
 
 /** Every request and what it wrote, gone: the people and the setup stay. */
