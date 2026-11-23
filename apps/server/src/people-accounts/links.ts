@@ -9,18 +9,26 @@
  * A write that failed leaves it empty, and the person's next sign-in tries
  * again. Nothing here ever fails a sign-in.
  */
-import { auditRepo, manifestsRepo, personLinksRepo, usersRepo, type PersonLink, type User } from '@adminium/meta';
+import { auditRepo, manifestsRepo, personLinksRepo, rolesRepo, usersRepo, type PersonLink, type User } from '@adminium/meta';
 
 import type { Row } from '../crud/mask.js';
+import { hashToken } from '../auth/sessions.js';
 import { fetchByPk } from '../crud/records.js';
 import type { createWriteService } from '../crud/write-service.js';
+import { AppError } from '../errors.js';
 import { pkOfRowKey } from '../payments/payables.js';
 import { peopleDoorOf, type PeopleDoor } from './guard.js';
-import { personTableOf, type PeopleDeps, type PersonTable } from './service.js';
+import { personTableOf, roleForRow, type PeopleDeps, type PersonTable } from './service.js';
 
 export interface LinkDeps extends PeopleDeps {
   writes: Pick<ReturnType<typeof createWriteService>, 'update'>;
   log: { warn(fields: object, message: string): void };
+  /**
+   * S15h: rows the app keeps for this person that were written before they had
+   * an account. The leave core owns those tables and this call (`leave/rows.ts`).
+   * Absent until it lands. A throw leaves the link open, so the next sign-in repeats it.
+   */
+  relinkPersonRows?: ((connectionId: string, employeeId: unknown, userId: string) => Promise<void>) | undefined;
 }
 
 const SYSTEM = { kind: 'system' as const, id: null, label: 'Adminium' };
@@ -60,6 +68,7 @@ async function settleOne(deps: LinkDeps, link: PersonLink, userId: string, at: n
     return false;
   }
   if (String(held ?? '') !== userId) await writeIdentity(deps, place, userId);
+  await deps.relinkPersonRows?.(place.person.connectionId, place.pk[place.person.table.primaryKey[0]!], userId);
   const marked = await personLinksRepo(deps.meta).markLinked(link.id, at);
   if (marked) {
     await auditRepo(deps.meta).append(
@@ -89,6 +98,31 @@ export async function settlePersonLinks(deps: LinkDeps, userId: string, at: numb
     deps.log.warn({ err: error, userId }, 'person links could not be read at sign-in');
   }
   return settled;
+}
+
+/**
+ * The signed-in holder says this row is theirs. Another account's token answers
+ * exactly as a dead one does and is not spent. The role is given here, because
+ * nothing was given when they were only asked.
+ */
+export async function confirmPersonLink(deps: LinkDeps, user: User, token: string, at: number = Date.now()): Promise<{ row: string }> {
+  const dead = () => new AppError(410, 'CONFLICT', 'This link is no longer valid.');
+  const tokenHash = hashToken(token);
+  const links = personLinksRepo(deps.meta);
+  const link = await links.findByConfirmHash(tokenHash, at);
+  if (link === null || link.userId !== user.id) throw dead();
+  const place = await placeOf(deps, link);
+  if (place === null) throw dead();
+  const row = await fetchByPk(place.person.db, place.person.table, place.pk);
+  if (row === undefined) throw dead();
+  const held = row[place.door.block.identity];
+  if (held !== null && held !== undefined && held !== '' && String(held) !== user.id) throw dead();
+  const role = await roleForRow(deps, place.door, place.person, row, at);
+  if (!(await links.spendConfirm(link.id, tokenHash))) throw dead();
+  const roles = rolesRepo(deps.meta);
+  if (!(await roles.rolesForUser(user.id)).some((one) => one.id === role.id)) await roles.assignToUser(user.id, role.id, link.createdBy, at);
+  await settlePersonLinks(deps, user.id, at);
+  return { row: link.rowKey };
 }
 
 /** The leaving run's step: the row no longer names them, and the link is over. Throws so the next run tries again. */

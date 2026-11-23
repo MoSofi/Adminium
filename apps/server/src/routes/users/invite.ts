@@ -18,7 +18,7 @@ import { passwordResetsRepo, settingsRepo, usersRepo, type MetaDb, type User } f
 import type { FastifyRequest } from 'fastify';
 
 import { RESET_TOKEN_PREFIX, hashToken, mintToken } from '../../auth/sessions.js';
-import { PASSWORD_RESET_TEMPLATE_KEY, USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
+import { PASSWORD_RESET_TEMPLATE_KEY, PERSON_LINK_CONFIRM_TEMPLATE_KEY, USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { recipientLocale, translatorFor } from '../../i18n/server-i18n.js';
 import { linkOrigin } from '../../security/public-origin.js';
 
@@ -155,6 +155,33 @@ export async function queueIssuedMail(deps: { meta: MetaDb; secret?: string }, r
     return queued !== null;
   } catch (error) {
     request.log.warn({ err: error, userId: user.id }, 'could not queue the sign-in link email');
+    return false;
+  }
+}
+
+/** "Is this you?", to an account that already exists. Never throws, as above. */
+export async function queuePersonLinkMail(deps: { meta: MetaDb; secret?: string }, request: FastifyRequest, user: User, token: string, expiresAt: number): Promise<boolean> {
+  const { meta } = deps;
+  try {
+    const queued = await enqueueEmail(
+      { meta, ...(deps.secret === undefined ? {} : { secret: deps.secret }), logger: request.log },
+      {
+        to: user.email,
+        templateKey: PERSON_LINK_CONFIRM_TEMPLATE_KEY,
+        account: true,
+        locale: await recipientLocale(meta, user.id),
+        vars: {
+          appName: await settingsRepo(meta).get('branding.appName'),
+          name: user.name,
+          email: user.email,
+          confirmUrl: `${await linkOrigin(meta, request)}/account/confirm-person/${token}`,
+        },
+        counts: { expiresInDays: Math.max(1, Math.round((expiresAt - Date.now()) / 86_400_000)) },
+      },
+    );
+    return queued !== null;
+  } catch (error) {
+    request.log.warn({ err: error, userId: user.id }, 'could not queue the person-link email');
     return false;
   }
 }

@@ -220,6 +220,8 @@ const SESSION_CODE_PATHS: readonly (readonly string[])[] = [
   ['', 'api', 'v1', 'llm', 'runs', '*', 'undo'],
   // The link that confirms a new sign-in address, a page the dashboard serves.
   ['', 'account', 'confirm-email'],
+  // The link that asks an existing account whether a staff record is theirs.
+  ['', 'account', 'confirm-person'],
 ];
 
 /** A signed-in door's path with its code, and whatever follows it, replaced; null when the path is not one. */

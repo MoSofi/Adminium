@@ -1055,5 +1055,13 @@ export default {
     "name": "Confirm a new sign-in address",
     "notice": "Open this link while signed in to that account. It works only once and expires in {expiresInHours} hours. If you don’t know this account, ignore this email: nothing changes.",
     "subject": "Confirm your new {appName} sign-in address"
+  },
+  "personLinkConfirm": {
+    "action": "Yes, this is me",
+    "heading": "Is this you?",
+    "intro": "Hi {name}, {appName} has a staff record for you and wants to link it to the account you sign in with as {email}.",
+    "name": "Confirm a staff record is yours",
+    "notice": "Open this link while signed in to that account. It works only once and expires in {expiresInDays} days. If this isn’t you, ignore this email: nothing changes.",
+    "subject": "Confirm your staff record on {appName}"
   }
 } as const;

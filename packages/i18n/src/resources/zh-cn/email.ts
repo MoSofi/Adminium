@@ -1055,5 +1055,13 @@ export default {
     "name": "确认新的登录地址",
     "notice": "请在登录该账户的状态下打开此链接。链接只能使用一次，将在 {expiresInHours} 小时后失效。如果你不认识此账户，请忽略这封邮件，一切都不会改变。",
     "subject": "确认你的 {appName} 新登录地址"
+  },
+  "personLinkConfirm": {
+    "action": "是的，这是我",
+    "heading": "这是您吗？",
+    "intro": "{name}，您好。{appName} 中有一条您的员工记录，希望将其关联到您以 {email} 登录的账户。",
+    "name": "确认员工记录属于您",
+    "notice": "请在登录该账户时打开此链接。链接仅可使用一次，将在 {expiresInDays} 天后失效。如果这不是您，请忽略此邮件，不会有任何更改。",
+    "subject": "确认您在 {appName} 的员工记录"
   }
 } as const;

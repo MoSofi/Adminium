@@ -271,6 +271,8 @@ describe('scrubUrlForLog', () => {
 describe('a token in a spelling the router or a proxy may pass', () => {
   it.each([
     [`/account/confirm-email/${TOKEN}`, `/account/confirm-email/${REDACTED}`],
+    [`/account/confirm-person/${TOKEN}`, `/account/confirm-person/${REDACTED}`],
+    [`/%61ccount/CONFIRM-person/${TOKEN}`, `/%61ccount/CONFIRM-person/${REDACTED}`],
     [`/%61ccount/CONFIRM-email/${TOKEN}`, `/%61ccount/CONFIRM-email/${REDACTED}`],
     [`//reset/${TOKEN}`, `//reset/${REDACTED}`],
     [`//x/cal/${TOKEN}.ics`, `//x/cal/${REDACTED}`],
@@ -293,6 +295,7 @@ describe('a token in a spelling the router or a proxy may pass', () => {
   it.each([
     [`/login?returnTo=%2Faccount%2Fconfirm-email%2F${TOKEN}`, `/login?returnTo=${REDACTED}`],
     [`/login?returnTo=/reset/${TOKEN}`, `/login?returnTo=${REDACTED}`],
+    [`/login?returnTo=%2Faccount%2Fconfirm-person%2F${TOKEN}`, `/login?returnTo=${REDACTED}`],
     [`/login?RETURNTO=%2Fx%2Fcal%2F${TOKEN}.ics&a=1`, `/login?RETURNTO=${REDACTED}&a=1`],
   ])('hides a token carried in a way back: %s', (url, expected) => {
     expect(scrubUrlForLog(url)).toBe(expected);

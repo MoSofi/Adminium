@@ -264,7 +264,8 @@ import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
-import { createSampleDataService, findSampleApp, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
   registerAddOnAcquireHandlers,
@@ -292,7 +293,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, r
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { emitRecordEvent, publishChildWrite } from './crud/after-record-write.js';
+import { emitRecordEvent, invalidateWidgetData, publishChildWrite } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
@@ -421,6 +422,7 @@ import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
 import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
+import { leaveRoutes } from './routes/leave/index.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
@@ -748,6 +750,8 @@ export interface ComposeServerOptions {
    * customers" switch, given in place of the real ones (`email/marketing.ts`). There is no setting for this.
    */
   marketingSeams?: MarketingSeams | undefined;
+  /** The clock the leave rules read today from: a test's fixed day. */
+  leaveClock?: (() => number) | undefined;
   /** The public API's limiter; a fresh one otherwise. Tests pass one to watch what it holds. */
   publicLimiter?: PublicRateLimiter | undefined;
   /**
@@ -1468,8 +1472,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   installCustomerKey(env.ADMINIUM_SECRET);
   // Consent on the write side, made once the consent log is (below); a write before then tells nothing.
   let peopleConsent: PeopleConsent | null = null;
+  // The leave rules: their mail goes through the outbox made below, so it is reached when a save runs.
+  const leaveRuntime = createLeaveRuntime({
+    meta,
+    isSamplePerson: async (db, connectionId, people, employeeId) => {
+      const key = people.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(people.columns.get(key)?.logicalType ?? '');
+      return (await ledgersListing(meta, db, connectionId, people, { [key]: whole ? Number(employeeId) : employeeId })).length > 0;
+    },
+    invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
+    // A notice's mail, in the save's own transaction.
+    queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
+    ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
+  });
   const recordWrites = createWriteService({
     ledgers,
+    leave: () => leaveRuntime,
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
     hooks: () =>
@@ -2551,8 +2569,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(
     async (api) => {
-      await api.register(peopleAccountsRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

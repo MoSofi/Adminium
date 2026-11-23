@@ -39,6 +39,8 @@ const ALLOWED: Record<string, string> = {
     "a renamed table's stored name, rewritten in the columns that keep one (a receipt's source and line): Adminium's own mend of its own text, on rows no rule of the table may refuse or decide",
   'crud/booking-busy.ts':
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
+  'leave/rows.ts':
+    "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
   'crud/rows-naming.ts':
     "a leaver's rows handed to somebody else, as the person is suspended or removed: only the columns that decide whose a row is, a database's rows in one transaction, with one audit entry a table and the count (`rbac/hand-over.ts`) — no hook, rule or live frame a row, for a person who is no longer here",
   'outbox/release.ts':
@@ -61,6 +63,8 @@ const ALLOWED: Record<string, string> = {
     "a forms add-on's answer row, which Adminium alone writes (no role, grant or step of the add-on does): a sign-up confirmed by its mail's link turns `confirmed` only from `pending`, in one guarded statement so two presses confirm once, and the sweep lets a sign-up still waiting after its link's days go (`expired`); no rule or hook watches a table nobody else writes, and the consent log is the record",
   'outbox/survey-link.ts':
     "a named survey's invitation keeps the hash of the token its mail carries and when it stops, written as the system once the message is claimed and only while the invitation is unanswered: Adminium's own record of a link it made, never a person's save",
+  'retention/record-classes.ts':
+    "the nightly sweep carries out a record class the app declares and the owner can change: a row past its period is deleted or its named columns emptied, by key, as the system, one row at a time and never a held row; no person's save is involved, so there is no write to judge",
   'privacy/form-answers.ts':
     "the survey invitations sent to an erased person lose the address and the name, by key, as the system, under the privacy action, for the reasons the erasure of their own rows gives (privacy/erase-rows.ts)",
   'privacy/held-values.ts':
