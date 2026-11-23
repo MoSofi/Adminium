@@ -3,7 +3,7 @@
  * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
  * caller may read it, and says where their account stands.
  */
-import { appTablesRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
+import { appTablesRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
 
@@ -13,9 +13,10 @@ import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
 import { instantOfWall } from '../chat/hours.js';
-import { ConflictError, ForbiddenError } from '../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
-import { mintInvite, type MintedInvite } from '../routes/users/invite.js';
+import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
+import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
 import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
@@ -213,7 +214,7 @@ export interface InviteContext {
 }
 
 /** The person's first day and time zone, read as the system: the server picks the role from them, and neither is shown. */
-async function startAndZone(deps: PeopleDeps, ctx: InviteContext, row: Row): Promise<{ start: string | null; zone: string }> {
+async function startAndZone(deps: PeopleDeps, ctx: Pick<InviteContext, 'door' | 'person'>, row: Row): Promise<{ start: string | null; zone: string }> {
   const { door, person } = ctx;
   const names = await appTablesRepo(deps.meta).realNames(person.connectionId, door.install.row.manifestKey);
   const db = person.db;
@@ -355,4 +356,87 @@ export async function invitePeople(deps: PeopleDeps, ctx: InviteContext, lines: 
     }
   }
   return out;
+}
+
+// --- suspend and a new sign-in link --------------------------------------------
+
+export interface DoorActContext {
+  door: PeopleDoor;
+  person: PersonTable;
+  rows: RowLimitContext | null;
+  actorId: string;
+  closeConnections(userId: string): void;
+  /** Asked before anything changes; what comes back ends the calendar connections their rows held. */
+  connectionsLeavingWith?: ((person: { id: string; email: string }) => Promise<() => Promise<void>>) | undefined;
+  audit(entry: StopAuditEntry, on?: MetaDb): Promise<void>;
+}
+
+/** The account on a row the caller reads; a row they do not reach is a 404, before anything is said of whose it is. */
+async function targetOf(deps: PeopleDeps, ctx: Pick<DoorActContext, 'door' | 'person' | 'rows'>, rowKey: string): Promise<{ rowKey: string; user: User; held: Role[]; row: Row }> {
+  const row = await readPerson(ctx.person, ctx.rows, rowKey);
+  if (row === null) throw new NotFoundError('That person is not here.');
+  const key = rowKeyOf(ctx.person.table, row);
+  const link = await personLinksRepo(deps.meta).findForRow({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: key });
+  const userId = accountOfRow(ctx.door, row, link ?? undefined);
+  const user = userId === null ? null : await usersRepo(deps.meta).findById(userId);
+  if (user === null) throw new ConflictError('This person has no account yet.', 'CONFLICT', { reason: 'NO_ACCOUNT' });
+  return { rowKey: key, user, held: await rolesRepo(deps.meta).rolesForUser(user.id), row };
+}
+
+export async function suspendPerson(deps: PeopleDeps, ctx: DoorActContext, rowKey: string, at: number = Date.now()): Promise<{ state: AccessState }> {
+  const target = await targetOf(deps, ctx, rowKey);
+  assertDoorTarget(ctx.actorId, target.user, target.held, ctx.door, 'suspend');
+  if (target.user.status === 'suspended') return { state: 'suspended' };
+  // Asked now: once they are stopped, nothing says which connections were theirs.
+  const endConnections = await ctx.connectionsLeavingWith?.(target.user).catch(() => undefined);
+  await stopAccount({ meta: deps.meta, closeConnections: ctx.closeConnections, audit: (entry, on) => ctx.audit(entry, on) }, target.user, 'suspend', at);
+  await endConnections?.().catch(() => undefined);
+  await ctx.audit({ category: 'rbac', action: 'user.suspend', changes: { before: { userId: target.user.id, status: target.user.status }, after: { status: 'suspended', via: 'people-door', table: ctx.person.table.id, row: target.rowKey } } });
+  return { state: 'suspended' };
+}
+
+export interface IssuedLink {
+  emailSent: boolean;
+  slip?: { token: string; short: string | null; expiresAt: number };
+}
+
+/**
+ * A new way in for somebody who lost theirs. Only for an account whose every
+ * role is one the door gives. For an active person it ends what is open and
+ * says so on the account, because from now on someone else may have held it.
+ */
+export async function issueSignInLink(
+  deps: PeopleDeps,
+  ctx: DoorActContext & { mailInvite(user: User, invite: MintedInvite): Promise<boolean>; mailIssued(user: User, link: MintedInvite): Promise<boolean> },
+  rowKey: string,
+  deliver: 'mail' | 'slip',
+  at: number = Date.now(),
+): Promise<IssuedLink> {
+  const target = await targetOf(deps, ctx, rowKey);
+  const { user } = target;
+  assertDoorTarget(ctx.actorId, user, target.held, ctx.door, 'link');
+  if (user.status !== 'invited' && user.status !== 'active') throw new ConflictError('This account is stopped. Ask whoever manages users.', 'CONFLICT', { reason: 'ACCOUNT_STOPPED' });
+  for (const role of target.held) await assertInvitable(deps.meta, role, ctx.door);
+  const bySlip = deliver === 'slip' || isNoMailbox(user.email);
+  const { start, zone } = await startAndZone(deps, ctx, target.row);
+  const expiresAt = bySlip ? slipExpiry(at, start, zone) : at + INVITE_TOKEN_TTL_MS;
+  const users = usersRepo(deps.meta);
+  let link: MintedInvite;
+  let emailSent = false;
+  if (user.status === 'invited') {
+    link = await mintInvite(deps.meta, user.id, at, { expiresAt });
+    await personLinksRepo(deps.meta).open({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: target.rowKey, userId: user.id, resetId: link.resetId, createdBy: ctx.actorId }, at);
+    if (!bySlip) emailSent = await ctx.mailInvite(user, link);
+    if (bySlip || !emailSent) await users.stampCredentialIssued(user.id, ctx.actorId, at);
+  } else {
+    link = await mintIssued(deps.meta, user.id, at, expiresAt);
+    // Whoever is signed in as them now is signed out: the next person in is whoever holds this link.
+    await sessionsRepo(deps.meta).revokeAllForUser(user.id, at);
+    ctx.closeConnections(user.id);
+    await users.stampCredentialIssued(user.id, ctx.actorId, at);
+    if (!bySlip) emailSent = await ctx.mailIssued(user, link);
+  }
+  const handed = bySlip || !emailSent;
+  await ctx.audit({ category: 'rbac', action: 'user.signin_link.issue', changes: { after: { userId: user.id, via: 'people-door', table: ctx.person.table.id, row: target.rowKey, expiresAt, handed } } });
+  return { emailSent, ...(handed ? { slip: { token: link.token, short: null, expiresAt } } : {}) };
 }

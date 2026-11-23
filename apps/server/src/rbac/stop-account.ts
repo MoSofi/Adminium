@@ -45,6 +45,9 @@ export async function stopAccount(deps: StopAccountDeps, user: User, how: 'suspe
       .where('person.status', '=', 'invited')
       .execute();
     await resets.retireFor([...new Set(invited.map((person) => person.id))], at, 'invite');
+    // …and the sign-in links they were handed for people already active: those people's accounts are not theirs to keep a way into.
+    const handed = await trx.selectFrom('adminium_users').select('id').where('credentialIssuedBy', '=', user.id).execute();
+    await resets.retireFor(handed.map((person) => person.id), at, 'issued');
     const links = await trx.selectFrom('adminium_connect_links').select('id').where('createdBy', '=', user.id).execute();
     if (links.length > 0) {
       const ids = links.map((link) => link.id);

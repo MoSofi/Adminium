@@ -8,7 +8,7 @@
  * holding one install's grant opens no other. Somebody without it learns
  * nothing of the app. A person's row is read through the caller's own row limits.
  */
-import { manifestsRepo, type InstalledManifest } from '@adminium/meta';
+import { manifestsRepo, type InstalledManifest, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -18,9 +18,10 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
 import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
-import { accessStates, invitePeople, personTableOf, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
+import { accessStates, invitePeople, issueSignInLink, personTableOf, suspendPerson, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
+import type { StopAuditEntry } from '../../rbac/stop-account.js';
 import { appPeoplePermission } from '../../rbac/permissions.js';
-import { queueInviteMail } from '../users/invite.js';
+import { queueInviteMail, queueIssuedMail } from '../users/invite.js';
 
 /** An app's key, with a later install's slug: `hr~kiln`. */
 const doorKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}(~[a-z0-9][a-z0-9-]{0,39})?$/, 'an app key');
@@ -61,6 +62,13 @@ const inviteBody = z
       .max(MAX_ROWS),
   })
   .strict();
+const rowParams = z.object({ key: doorKey, row: z.string().min(1).max(200) });
+const suspendReply = z.object({ state: z.enum(['none', 'invited', 'active', 'suspended']) });
+const linkBody = z.object({ deliver: z.enum(['mail', 'slip']) }).strict();
+const linkReply = z.object({
+  emailSent: z.boolean(),
+  slip: z.object({ token: z.string(), short: z.string().nullable(), expiresAt: z.number() }).optional(),
+});
 const inviteReply = z.object({
   results: z.array(
     z.object({
@@ -139,6 +147,56 @@ export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
         // A reply may carry a working sign-in link.
         void reply.header('cache-control', 'no-store');
         return { results };
+      },
+    );
+
+    /** What suspending and issuing a link share: who, on what, and how what is open closes. */
+    async function actContext(request: FastifyRequest, key: string) {
+      const { door, person } = await doorFor(request, key);
+      const rows = await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), person.connectionId, person.view.model);
+      const decorated = app as unknown as {
+        closeUserConnections?: (id: string) => number;
+        connectionsLeavingWith?: (who: { id: string; email: string }) => Promise<() => Promise<void>>;
+      };
+      return {
+        door,
+        person,
+        rows,
+        actorId: actorOf(request),
+        closeConnections: (userId: string) => void decorated.closeUserConnections?.(userId),
+        connectionsLeavingWith: decorated.connectionsLeavingWith === undefined ? undefined : (who: { id: string; email: string }) => decorated.connectionsLeavingWith!(who),
+        audit: (entry: StopAuditEntry, on?: MetaDb) => app.rbac.audit(request, entry, on),
+      };
+    }
+
+    app.post(
+      '/apps/:key/people/:row/suspend',
+      {
+        onRequest: app.requireAuth,
+        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { params: rowParams, response: { 200: suspendReply } },
+      },
+      async (request) => suspendPerson(deps, await actContext(request, request.params.key), request.params.row, app.rbac.now()),
+    );
+
+    app.post(
+      '/apps/:key/people/:row/sign-in-link',
+      {
+        onRequest: app.requireAuth,
+        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { params: rowParams, body: linkBody, response: { 200: linkReply } },
+      },
+      async (request, reply) => {
+        const ctx = await actContext(request, request.params.key);
+        const secret = app.authContext?.env.ADMINIUM_SECRET;
+        const mailDeps = { meta: deps.meta, ...(secret === undefined ? {} : { secret }) };
+        const out = await issueSignInLink(deps, {
+          ...ctx,
+          mailInvite: (user, invite) => queueInviteMail(mailDeps, request, user, invite, ctx.actorId),
+          mailIssued: (user, link) => queueIssuedMail(mailDeps, request, user, link),
+        }, request.params.row, request.body.deliver, app.rbac.now());
+        void reply.header('cache-control', 'no-store');
+        return out;
       },
     );
   };

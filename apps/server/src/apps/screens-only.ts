@@ -165,6 +165,8 @@ const PAYMENT_ROUTES: ReadonlySet<string> = new Set([
 const PEOPLE_DOOR_ROUTES: ReadonlySet<string> = new Set([
   'GET /apps/:key/people/access',
   'POST /apps/:key/people/invite',
+  'POST /apps/:key/people/:row/suspend',
+  'POST /apps/:key/people/:row/sign-in-link',
 ]);
 
 const ACCOUNT_ROUTES: ReadonlySet<string> = new Set([

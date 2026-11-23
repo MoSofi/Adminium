@@ -18,7 +18,7 @@ import { passwordResetsRepo, settingsRepo, usersRepo, type MetaDb, type User } f
 import type { FastifyRequest } from 'fastify';
 
 import { RESET_TOKEN_PREFIX, hashToken, mintToken } from '../../auth/sessions.js';
-import { USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
+import { PASSWORD_RESET_TEMPLATE_KEY, USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { recipientLocale, translatorFor } from '../../i18n/server-i18n.js';
 import { linkOrigin } from '../../security/public-origin.js';
 
@@ -53,6 +53,17 @@ export async function mintInvite(
     { userId, kind: 'invite', tokenHash: hashToken(token), expiresAt },
     at,
   );
+  return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id };
+}
+
+/**
+ * Mint a new sign-in link for an ACTIVE account, made by somebody at the
+ * business. A kind of its own: the forgot form, open to anyone who knows an
+ * address, retires earlier resets and must not be a way to kill a printed slip.
+ */
+export async function mintIssued(meta: MetaDb, userId: string, at: number, expiresAt: number): Promise<MintedInvite> {
+  const token = mintToken(RESET_TOKEN_PREFIX);
+  const stored = await passwordResetsRepo(meta).create({ userId, kind: 'issued', tokenHash: hashToken(token), expiresAt }, at);
   return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id };
 }
 
@@ -117,6 +128,33 @@ export async function queueInviteMail(
     return queued !== null;
   } catch (error) {
     request.log.warn({ err: error, userId: user.id }, 'could not queue the invitation email');
+    return false;
+  }
+}
+
+/** A new sign-in link for an active account, in the mail a password reset comes in. Never throws, as above. */
+export async function queueIssuedMail(deps: { meta: MetaDb; secret?: string }, request: FastifyRequest, user: User, link: MintedInvite): Promise<boolean> {
+  const { meta } = deps;
+  try {
+    const queued = await enqueueEmail(
+      { meta, ...(deps.secret === undefined ? {} : { secret: deps.secret }), logger: request.log },
+      {
+        to: user.email,
+        templateKey: PASSWORD_RESET_TEMPLATE_KEY,
+        account: true,
+        locale: await recipientLocale(meta, user.id),
+        vars: {
+          appName: await settingsRepo(meta).get('branding.appName'),
+          name: user.name,
+          email: user.email,
+          resetUrl: `${await linkOrigin(meta, request)}${link.activationPath}`,
+        },
+        counts: { expiresInMinutes: Math.max(1, Math.round((link.expiresAt - Date.now()) / 60_000)) },
+      },
+    );
+    return queued !== null;
+  } catch (error) {
+    request.log.warn({ err: error, userId: user.id }, 'could not queue the sign-in link email');
     return false;
   }
 }

@@ -524,9 +524,10 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       // A console role never ends by a date, or the date could lock out whoever runs this server.
       if (after.some((role) => role.appKey === null)) await users.setAccessEnd(user.id, null, now);
       // An invitation opens the account as it now stands: one given more is invited again.
-      if (user.status === 'invited' && after.some((role) => !before.some((held) => held.id === role.id))) {
-        await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');
-      }
+      const given = after.some((role) => !before.some((held) => held.id === role.id));
+      if (user.status === 'invited' && given) await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');
+      // A link HR holds for an active account opens it as it stood when issued: whatever the status, given more, it is gone.
+      if (given) await passwordResetsRepo(meta).retireFor([user.id], now, 'issued');
 
       await app.rbac.audit(request, {
         category: 'rbac',

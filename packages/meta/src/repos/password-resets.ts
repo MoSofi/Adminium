@@ -12,7 +12,8 @@ import { newId } from '../ids.js';
 import type { AdminiumPasswordResetsTable } from '../schema/tables.js';
 import { DAY_MS } from './util.js';
 
-export const resetKindSchema = z.enum(['reset', 'invite']);
+/** `issued`: a new sign-in link somebody at the business made for an active account. Forgot-password never retires it. */
+export const resetKindSchema = z.enum(['reset', 'invite', 'issued']);
 export type ResetKind = z.infer<typeof resetKindSchema>;
 
 export type PasswordReset = Selectable<AdminiumPasswordResetsTable>;
