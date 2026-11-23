@@ -101,6 +101,7 @@ export interface JobsAndRealtimeOptions {
         storage?: EmailSendHandlerDeps['storage'];
         /** A message sent for a row failed for good: tell the row. */
         onGiveUp?: EmailSendHandlerDeps['onGiveUp'];
+        onAccepted?: EmailSendHandlerDeps['onAccepted'];
         /**
          * More per-row and per-batch checks of the campaign batches
          * (`email-campaign-run.ts`), run after the marketing checks
@@ -225,6 +226,7 @@ export async function registerJobsAndRealtime(
       ...(opts.email.storage === undefined ? {} : { storage: opts.email.storage }),
       // A campaign message's give-up finds its ledger row; every other one goes where it went before.
       onGiveUp: withCampaignGiveUp(meta, opts.email.onGiveUp),
+      ...(opts.email.onAccepted === undefined ? {} : { onAccepted: opts.email.onAccepted }),
     });
   }
 

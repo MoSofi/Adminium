@@ -1872,6 +1872,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       secret: env.ADMINIUM_SECRET,
       storage,
       onGiveUp: (report, error) => outboxSender.markUndelivered(report, error),
+      onAccepted: (report, at) => outboxSender.markRelayAccepted(report, at),
       marketing: marketingMail,
       campaignSeams: tableAudienceSeams({ meta, manager, consent: marketingMail.consent }),
       // A campaign skips a found person who has not been told yet.
