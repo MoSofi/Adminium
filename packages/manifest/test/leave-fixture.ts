@@ -39,6 +39,11 @@ function kept(key: LeaveKeptKey): Doc {
   const columns = Object.entries(LEAVE_COLUMNS[key]).map(([ref, kind]) => {
     const made = column(ref, kind as LeaveColumnKind);
     if (ref === 'post_key') return { ...made, unique: true };
+    if ((key === 'charges' || key === 'entries') && ref === 'lot_id') return { ref, type: 'fk', references: refOf('lots'), nullable: false };
+    if (key === 'lots' && ref === 'amount') return { ref, type: 'int', default: 0 };
+    if (key === 'lots' && ref === 'left') return { ref, type: 'int', default: 0 };
+    if (key === 'lots' && ref === 'used') return { ref, type: 'int', default: 0, rules: { rollup: { from: refOf('charges'), via: 'lot_id', sum: 'units', balance: { column: 'left', of: 'amount', minus: ['moved'] }, cap: true } } };
+    if (key === 'lots' && ref === 'moved') return { ref, type: 'int', default: 0, rules: { rollup: { from: refOf('entries'), via: 'lot_id', sum: 'out_units' } } };
     if (key === 'covers' && (ref === 'from_day' || ref === 'to_day')) return { ...made, nullable: false };
     return made;
   });

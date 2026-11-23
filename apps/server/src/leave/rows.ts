@@ -93,7 +93,8 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       const column = of.columns.get(name);
       if (column === undefined) continue;
       let next: unknown = value === undefined ? null : value;
-      if (next !== null && column.logicalType === 'json' && typeof next !== 'string') next = JSON.stringify(next);
+      // SQLite keeps JSON in a TEXT column, so an object is written as its text whatever the column reads as.
+      if (next !== null && typeof next === 'object' && !(next instanceof Date)) next = JSON.stringify(next);
       else if (typeof next === 'boolean' && dialect === 'sqlite') next = next ? 1 : 0;
       else if (next !== null) next = bindWriteValue(column, next, dialect);
       out[name] = next;

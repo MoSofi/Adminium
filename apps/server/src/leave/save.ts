@@ -10,11 +10,12 @@ import { AppError, ForbiddenError, ValidationFailedError } from '../errors.js';
 import type { NamedLock } from '../crud/capacity/locks.js';
 import { dayOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
+import { applyReplay, openYears, type ApplyContext } from './apply.js';
 import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import type { LeaveDb, LeaveDeps, LeaveRuntime, LeaveStep } from './types.js';
+import type { LeaveDb, LeaveDeps, LeaveRuntime, LeaveSettle, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
 export interface LeaveRefusal {
@@ -136,6 +137,40 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
 
 /** The leave save: what the write service calls, inside its own steps. */
 export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
+  /** What `decide` found, for the `write` of the same step. */
+  const judgedFor = new WeakMap<LeaveStep, LeaveJudged>();
+
+  /** After the INSERT: the year opened if it has to be, a row per half day, what they charge, and the event. */
+  const writeCreated = async (db: LeaveDb, step: LeaveStep, row: Record<string, unknown>, settle: LeaveSettle): Promise<() => void> => {
+    let judged = judgedFor.get(step);
+    if (judged === undefined) {
+      const answer = await judgeRequest(db, step, deps);
+      if ('refusal' in answer) throw refusalError(answer.refusal);
+      judged = answer.judged;
+    }
+    const { kept, setup, person, type, policy, today, count, status } = judged;
+    const at = new Date(setup.now).toISOString();
+    const ctx: ApplyContext = { target: { ...step.target, db }, rule: step.rule, kept, setup, personId: person.id, userId: person.userId, type, policy, today, at, settle };
+    await openYears(ctx, [...new Set(count.days.map((one) => core.yearOf(one.day)))].sort((a, b) => a - b));
+
+    const requestId = String(row['id']);
+    const live = kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1;
+    const dayState = status === 'pending' ? 'pending' : status === 'reported' ? 'reported' : 'approved';
+    const fresh = new Set<string>();
+    for (const one of count.days) {
+      for (const part of one.parts) {
+        const made = await kept.insert('leaveDays', { request_id: requestId, employee_id: person.id, person_user_id: person.userId, leave_type_id: type.id, day: one.day, part: part.part, units: part.units, live, state: dayState, returned_at: null, kind: 'leave' });
+        fresh.add(String(made['id']));
+      }
+    }
+    if (type.isBalance) await applyReplay(ctx, { mode: 'judge', fresh });
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: 'asked', by_user_id: step.context.actor?.id ?? null, as_role: 'person', from_state: null, to_state: status, data: { units: count.units }, at });
+    const connectionId = step.target.connectionId;
+    return () => {
+      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
+    };
+  };
+
   return {
     async names(step, stored) {
       const merged = { ...(stored ?? {}), ...step.values };
@@ -155,10 +190,11 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const answer = await judgeRequest(db, step, deps);
       if ('refusal' in answer) throw refusalError(answer.refusal);
       const { judged } = answer;
+      judgedFor.set(step, judged);
       return { status: judged.status, step: judged.step, units: judged.count.units, units_frozen: judged.status === 'pending' ? null : judged.count.units, asked_at: bindWriteValue(step.target.table.columns.get('asked_at')!, new Date(judged.setup.now).toISOString(), step.target.dialect) };
     },
-    write() {
-      return Promise.resolve(() => undefined);
+    write(db, step, row, _before, settle) {
+      return writeCreated(db, step, row, settle);
     },
   };
 }

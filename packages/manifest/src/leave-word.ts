@@ -148,6 +148,23 @@ export function leaveIssues(table: TableLike, rule: LeaveRule, context: LeaveCon
       out.push({ path: here('tables', key), message: `"${of.ref}.post_key" is what posts a row once: make it unique` });
     }
   }
+  // What a lot has left is added up by the engine, from what days charge and what moved out of it.
+  const lots = byRef.get(refOf('lots'));
+  if (lots !== undefined) {
+    const rollupOf = (name: string): Readonly<Record<string, unknown>> | undefined => {
+      const rollup = lots.columns.find((column) => column.ref === name)?.rules?.['rollup'];
+      return isDoc(rollup) ? rollup : undefined;
+    };
+    const used = rollupOf('used');
+    const balance = isDoc(used?.['balance']) ? used['balance'] : undefined;
+    if (used?.['from'] !== refOf('charges') || used['via'] !== 'lot_id' || used['sum'] !== 'units' || balance?.['column'] !== 'left' || balance['of'] !== 'amount' || !Array.isArray(balance['minus']) || balance['minus'].join() !== 'moved' || used['cap'] !== true) {
+      out.push({ path: here('tables', 'lots'), message: `"${lots.ref}.used" adds up what days charge: { "rollup": { "from": "${refOf('charges')}", "via": "lot_id", "sum": "units", "balance": { "column": "left", "of": "amount", "minus": ["moved"] }, "cap": true } }` });
+    }
+    const moved = rollupOf('moved');
+    if (moved?.['from'] !== refOf('entries') || moved['via'] !== 'lot_id' || moved['sum'] !== 'out_units') {
+      out.push({ path: here('tables', 'lots'), message: `"${lots.ref}.moved" adds up what left the lot: { "rollup": { "from": "${refOf('entries')}", "via": "lot_id", "sum": "out_units" } }` });
+    }
+  }
   // A notice is read by whoever is told, so it never says what kind of leave it is about.
   const notices = byRef.get(refOf('notices'));
   if (notices?.columns.some((column) => column.ref === 'leave_type_id') === true) out.push({ path: here('tables', 'notices'), message: `"${notices.ref}" holds no leave type: whoever is told must not learn it` });
