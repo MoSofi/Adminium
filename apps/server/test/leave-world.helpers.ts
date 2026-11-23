@@ -86,8 +86,8 @@ export function leaveMailManifest(): Doc {
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
-export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest()): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW } });
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";
