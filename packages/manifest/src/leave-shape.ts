@@ -118,7 +118,7 @@ export const LEAVE_COLUMNS = {
  * these it must have, under these names. A key is whatever the app's key is.
  */
 export const LEAVE_SETUP_COLUMNS = {
-  people: { id: 'key', user_id: 'staff', manager_id: 'key', position_id: 'key', location_id: 'key', listed: 'flag' },
+  people: { id: 'key', name: 'text', preferred_name: 'text', user_id: 'staff', manager_id: 'key', manager_since: 'day', position_id: 'key', location_id: 'key', listed: 'flag' },
   employment: { employee_id: 'key', start_date: 'day', status: 'word' },
   terms: { employee_id: 'key', valid_from: 'day', valid_to: 'day', pattern_id: 'key', share: 'int' },
   patterns: { id: 'key', weeks: 'int' },
@@ -137,7 +137,7 @@ export const LEAVE_SETUP_COLUMNS = {
   limits: { id: 'key', department_id: 'key', first_day: 'day', last_day: 'day', places: 'int', requests_close_on: 'day' },
   /** HR's alone: a certificate, a follow-up and any note about a sickness are kept here and nowhere else. */
   sick: { id: 'key', request_id: 'key', employee_id: 'key', certificate_on: 'day', follow_up_on: 'day', note: 'text' },
-  notes: { id: 'key', request_id: 'key' },
+  notes: { id: 'key', request_id: 'key', body: 'text' },
 } as const satisfies Readonly<Record<LeaveSetupKey, Readonly<Record<string, LeaveColumnKind>>>>;
 
 /** The sets of columns a kept table holds unique, beside the single `post_key` columns below. */

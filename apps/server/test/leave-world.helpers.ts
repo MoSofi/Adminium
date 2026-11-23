@@ -103,9 +103,9 @@ export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManif
   await insert(refOf('days'), 'id, location_id, day, name, kind', ["(1, '1', '2026-12-25', 'Christmas Day', 'holiday')"]);
   await insert(refOf('patterns'), 'id, weeks', ['(1, 1)']);
   await insert(refOf('patternDays'), 'id, pattern_id, week, weekday, hours', ['mon', 'tue', 'wed', 'thu', 'fri'].map((day, i) => `(${String(i + 1)}, 1, 1, '${day}', 8)`));
-  const person = (id: number, who: string, manager: number | null, position: number) => `(${String(id)}, '${s.ids[who]!}', ${manager === null ? 'NULL' : String(manager)}, ${String(position)}, 1, ${yes})`;
-  await insert('employees', 'id, user_id, manager_id, position_id, location_id, listed', [person(1, 'max', null, 1)]);
-  await insert('employees', 'id, user_id, manager_id, position_id, location_id, listed', [person(2, 'ann', 1, 1), person(3, 'bob', 1, 1), person(4, 'hana', null, 2)]);
+  const person = (id: number, who: string, manager: number | null, position: number) => `(${String(id)}, '${who[0]!.toUpperCase()}${who.slice(1)}', '${s.ids[who]!}', ${manager === null ? 'NULL' : String(manager)}, '2020-01-01', ${String(position)}, 1, ${yes})`;
+  await insert('employees', 'id, name, user_id, manager_id, manager_since, position_id, location_id, listed', [person(1, 'max', null, 1)]);
+  await insert('employees', 'id, name, user_id, manager_id, manager_since, position_id, location_id, listed', [person(2, 'ann', 1, 1), person(3, 'bob', 1, 1), person(4, 'hana', null, 2)]);
   for (const id of Object.values(PERSON)) {
     await insert(refOf('employment'), 'id, employee_id, start_date, status', [`(${String(id)}, ${String(id)}, '2020-01-01', 'active')`]);
     await insert(refOf('terms'), 'id, employee_id, valid_from, pattern_id, share', [`(${String(id)}, ${String(id)}, '2020-01-01', 1, 1000)`]);

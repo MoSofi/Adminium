@@ -87,11 +87,15 @@ export interface KeptRows {
   charges(dayIds: readonly string[]): Promise<ChargeRow[]>;
   balance(employeeId: string, typeId: string, year: number): Promise<Row | null>;
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
+  /** Every cover that runs on any day of a window. */
+  coversBetween(from: string, to: string): Promise<{ id: string; forUserId: string; coverUserId: string; from: string; to: string }[]>;
   /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
   updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
   /** A sickness's own record (`sick_records`, HR's alone): made once per request, and what it is given is added to it. */
   saveSickRecord(requestId: string, employeeId: string, values: { certificate_on?: string; follow_up_on?: string; note?: string }): Promise<Row>;
   sickRecord(requestId: string): Promise<Row | null>;
+  /** Who signed a first step, by request: the newest signature of each. */
+  firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The states of some requests, by id. */
@@ -236,6 +240,20 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       if (Object.keys(next).length > 0) await eq(db.updateTable(of.id as never).set(bound(of, next) as never), 'id', held['id']).execute();
       return { ...held, ...next };
     },
+    async firstSigners(requestIds) {
+      const out = new Map<string, string>();
+      for (let at = 0; at < requestIds.length; at += BATCH) {
+        const rows = (await db
+          .selectFrom(table('events').id as never)
+          .select(['id', 'request_id', 'by_user_id'] as never)
+          .where(db.dynamic.ref('kind'), '=', 'step-approved' as never)
+          .where(db.dynamic.ref('request_id'), 'in', requestIds.slice(at, at + BATCH) as never)
+          .orderBy('id' as never)
+          .execute()) as Row[];
+        for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
+      }
+      return out;
+    },
     async requestByKey(of, key) {
       const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
@@ -247,6 +265,11 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
         for (const row of rows) out.set(String(row['id']), String(row['status']));
       }
       return out;
+    },
+    async coversBetween(from, to) {
+      const of = table('covers');
+      const rows = (await db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('from_day'), '<=', bindWriteValue(of.columns.get('from_day')!, to, dialect) as never).where(db.dynamic.ref('to_day'), '>=', bindWriteValue(of.columns.get('to_day')!, from, dialect) as never).execute()) as Row[];
+      return rows.map((row) => ({ id: String(row['id']), forUserId: String(row['for_user_id']), coverUserId: String(row['cover_user_id']), from: dayOf(row['from_day']) ?? '', to: dayOf(row['to_day']) ?? '' }));
     },
     async covers(on) {
       const of = table('covers');
