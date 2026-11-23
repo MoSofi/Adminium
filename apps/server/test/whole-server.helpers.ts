@@ -90,6 +90,8 @@ async function sourceDatabase(dialect: Dialect, dataDir: string): Promise<{ dsn:
   };
 }
 
+type ComposedHub = Awaited<ReturnType<typeof composeServer>>['jobs']['hub'];
+
 export type Reply = Awaited<ReturnType<AdminiumServer['inject']>>;
 
 /** A queued email as it would be sent, and when it may go. */
@@ -103,6 +105,8 @@ export interface QueuedEmail {
 }
 
 export interface WholeServer {
+  /** What sockets hear: publish here to reach whoever is subscribed. */
+  hub: ComposedHub;
   dialect: Dialect;
   app: AdminiumServer;
   meta: MetaDb;
@@ -243,6 +247,7 @@ export async function wholeServer(
   const send: WholeServer['send'] = (who, method, url, payload) => app.inject({ method, url, headers: { cookie: cookie[who]! }, ...(payload === undefined ? {} : { payload: payload as never }) });
   return {
     scheduler: composed.jobs.scheduler,
+    hub: composed.jobs.hub,
     dialect,
     app,
     meta,
