@@ -147,6 +147,19 @@ for (const [dialect, available] of LEGS) {
         expect(said(reply), reply.body).toBe('ok');
       });
 
+      it('goes when the leave is withdrawn, so it waits in nobody\'s queue', async () => {
+        const { id, seen } = await asked('bob', ['2027-02-15', '2027-02-15'], ['2027-02-16', '2027-02-16']);
+        expect(said(await verb('max', id, 'withdraw', { reason: 'Approved by mistake', seen }))).toBe('ok');
+        const [row] = await w.rows(`SELECT status, proposal_first_day, proposal_last_day FROM ${w.real('leave_requests')} WHERE id = ${id}`);
+        expect(row).toEqual({ status: 'withdrawn', proposal_first_day: null, proposal_last_day: null });
+      });
+
+      it('refuses a day the calendar does not have', async () => {
+        const { id, seen } = await approved('bob', '2027-02-22', '2027-02-22');
+        const reply = await verb('bob', id, 'change/ask', { first_day: '2027-02-30', last_day: '2027-02-31', seen });
+        expect(reply.statusCode, reply.body).toBe(422);
+      });
+
       it('needs a change to decide', async () => {
         const { id, seen } = await approved('bob', '2027-02-08', '2027-02-08');
         expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_MOVED');

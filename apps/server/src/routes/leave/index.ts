@@ -20,6 +20,7 @@
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
+import { leaveCore } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -87,7 +88,7 @@ const rowParams = leaveParams.extend({ id: z.string().min(1).max(64) });
 /** What the person saw the row as: a move from anything else is refused. */
 const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.string().max(64).nullable().optional() }).strict();
 
-const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dayText = z.string().refine(leaveCore.isCivilDay, 'a day, written YYYY-MM-DD');
 const partChoice = z.enum(['full', 'am', 'pm']);
 
 /** The one shape a move answers, whoever asks. It holds no type. */

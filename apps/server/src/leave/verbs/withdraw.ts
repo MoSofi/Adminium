@@ -4,7 +4,7 @@
  * by HR, and never by the person themselves. A sick report withdrawn gives its
  * slots back to the leave it displaced.
  */
-import { assertSeen, daysOfRequest, decidersNow, notAllowed, releaseDays, replayTypes, required, restoreDisplaced, type VerbHandler } from './shared.js';
+import { assertSeen, daysOfRequest, decidersNow, NO_PROPOSAL, notAllowed, releaseDays, replayTypes, required, restoreDisplaced, type VerbHandler } from './shared.js';
 
 export const withdraw: VerbHandler = async (call) => {
   assertSeen(call);
@@ -14,6 +14,8 @@ export const withdraw: VerbHandler = async (call) => {
   const reason = required(call.act.note, 'reason');
   const days = await daysOfRequest(call);
   await releaseDays(call, days, 'withdrawn');
+  // A change still waiting goes with it: a withdrawn request is in nobody's queue.
+  await call.kept.updateRequest(call.step.target.table, String(call.row['id']), NO_PROPOSAL);
   const moved = await restoreDisplaced(call, days);
   await replayTypes(call, [call.type.id, ...moved]);
   return { event: 'withdrawn', asRole: asDecider ? 'decider' : 'hr', data: { reason }, tell: 'withdrawn' };
