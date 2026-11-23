@@ -36,6 +36,11 @@ export const authLoginBody = z.object({
    * challenge carries it through to /auth/2fa/verify, so it is sent once.
    */
   remember: z.boolean().optional(),
+  /**
+   * A device several people use (a staff room's tablet): the session dies with
+   * the browser and after two minutes untouched, whatever `remember` says.
+   */
+  sharedDevice: z.boolean().optional(),
 });
 export type AuthLoginBody = z.infer<typeof authLoginBody>;
 

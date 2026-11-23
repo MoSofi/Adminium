@@ -30,6 +30,7 @@ import {
   hashToken,
   readSessionCookie,
   resolveSessionByToken,
+  sessionTouchInterval,
 } from '../auth/sessions.js';
 import { totpEncryptionKey } from '../auth/totp.js';
 import { API_KEY_PREFIX } from '../rbac/api-keys.js';
@@ -178,8 +179,8 @@ export const authPlugin = fp<AuthPluginOptions>(
 
       request.user = user;
       request.session = resolution.session;
-      // Sliding idle window: throttled to one write per minute by the repo.
-      await sessionsRepo(context.meta).touch(resolution.session.id, now);
+      // Sliding idle window: throttled by the repo, to a minute or less where the session's own limit is short.
+      await sessionsRepo(context.meta).touch(resolution.session.id, now, sessionTouchInterval(resolution.session));
     });
   },
   { name: 'adminium-auth', fastify: '5.x', dependencies: ['adminium-core'] },

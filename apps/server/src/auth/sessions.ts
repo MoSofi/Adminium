@@ -20,7 +20,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
+import { SESSION_TOUCH_INTERVAL_MS, readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
 
 export const SESSION_COOKIE = 'adminium_session';
 
@@ -64,6 +64,24 @@ export interface MintOptions {
    * the desktop shell).
    */
   persistent?: boolean | undefined;
+  /** This session's own idle limit; absent, the server's. A shared device's is short. */
+  idleMs?: number | null | undefined;
+}
+
+/** How long a session on a shared device lasts untouched: the next person must not find it open. */
+export const SHARED_DEVICE_IDLE_MS = 120_000;
+
+/** How long this session may sit untouched. */
+export function sessionIdleMs(session: Pick<Session, 'idleMs'>): number {
+  return session.idleMs ?? SESSION_IDLE_TTL_MS;
+}
+
+/**
+ * How often its last-seen time is written. The usual minute would eat half of a
+ * two-minute limit: somebody working steadily could still be timed out.
+ */
+export function sessionTouchInterval(session: Pick<Session, 'idleMs'>): number {
+  return session.idleMs == null ? SESSION_TOUCH_INTERVAL_MS : Math.min(SESSION_TOUCH_INTERVAL_MS, Math.floor(session.idleMs / 4));
 }
 
 const HOUR_MS = 3_600_000;
@@ -104,6 +122,7 @@ export async function createSession(
       ip: reqMeta.ip ?? null,
       userAgent: reqMeta.userAgent ?? null,
       persistent: options.persistent ?? true,
+      idleMs: options.idleMs ?? null,
     },
     at,
   );
@@ -133,7 +152,7 @@ export async function resolveSessionByToken(
     .where('tokenHash', '=', hashToken(token))
     .executeTakeFirst();
   if (session === undefined || session.revokedAt !== null) return { state: 'none' };
-  if (at >= session.expiresAt || at >= session.lastSeenAt + SESSION_IDLE_TTL_MS) {
+  if (at >= session.expiresAt || at >= session.lastSeenAt + sessionIdleMs(session)) {
     return { state: 'expired', session };
   }
   return { state: 'active', session };
@@ -161,6 +180,7 @@ export async function rotateSession(
   return createSession(meta, session.userId, reqMeta, at, {
     absoluteDeadline: session.expiresAt,
     persistent: isPersistentSession(session),
+    idleMs: session.idleMs,
   });
 }
 
@@ -184,6 +204,7 @@ export async function createChallenge(
       ip: reqMeta.ip ?? null,
       userAgent: reqMeta.userAgent ?? null,
       persistent: options.persistent ?? true,
+      idleMs: options.idleMs ?? null,
     },
     at,
   );

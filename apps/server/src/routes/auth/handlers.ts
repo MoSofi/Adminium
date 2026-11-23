@@ -42,10 +42,11 @@ import { hashPassword, needsRehash, verifyPassword } from '../../auth/passwords.
 import {
   RESET_TOKEN_PREFIX,
   RESET_TOKEN_TTL_MS,
-  SESSION_IDLE_TTL_MS,
   clearSessionCookie,
   consumeChallenge,
   createChallenge,
+  SHARED_DEVICE_IDLE_MS,
+  sessionIdleMs,
   createSession,
   hashToken,
   isChallengeSession,
@@ -235,10 +236,11 @@ export async function loginHandler(
     await users.updatePassword(activeUser.id, await hashPassword(body.password), now);
   }
 
+  // A shared device: gone with the browser, and after two minutes untouched, whatever the box said.
+  const lifetime = body.sharedDevice === true ? { persistent: false, idleMs: SHARED_DEVICE_IDLE_MS } : { persistent: body.remember };
+
   if (activeUser.totpEnabled) {
-    const challenge = await createChallenge(ctx.meta, activeUser.id, requestMeta(request), now, {
-      persistent: body.remember,
-    });
+    const challenge = await createChallenge(ctx.meta, activeUser.id, requestMeta(request), now, lifetime);
     await auditAuth(ctx.meta, request, {
       action: '2fa_challenge',
       actorId: activeUser.id,
@@ -248,9 +250,7 @@ export async function loginHandler(
     return { data: { twoFactorRequired: true, challengeToken: challenge.token } };
   }
 
-  const minted = await createSession(ctx.meta, activeUser.id, requestMeta(request), now, {
-    persistent: body.remember,
-  });
+  const minted = await createSession(ctx.meta, activeUser.id, requestMeta(request), now, lifetime);
   await users.recordLogin(activeUser.id, now);
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, {
@@ -313,6 +313,7 @@ export async function verify2faHandler(
   // answered at /auth/login; the challenge row kept it.
   const minted = await createSession(ctx.meta, user.id, requestMeta(request), now, {
     persistent: isPersistentSession(challenge),
+    idleMs: challenge.idleMs,
   });
   await users.recordLogin(user.id, now);
   setSessionCookie(reply, minted, request);
@@ -478,7 +479,7 @@ export async function listSessionsHandler(
   return {
     data: {
       sessions: rows
-        .filter((row) => !isChallengeSession(row) && now < row.lastSeenAt + SESSION_IDLE_TTL_MS)
+        .filter((row) => !isChallengeSession(row) && now < row.lastSeenAt + sessionIdleMs(row))
         .map((row) => ({
           id: row.id,
           ip: row.ip,
@@ -557,6 +558,7 @@ export async function changePasswordHandler(
   // shared computer into a 30-day one.
   const minted = await createSession(ctx.meta, user.id, requestMeta(request), now, {
     persistent: isPersistentSession(session),
+    idleMs: session.idleMs,
   });
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, {
