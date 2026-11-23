@@ -152,5 +152,53 @@ for (const [dialect, available] of LEGS) {
         expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_MOVED');
       });
     });
+
+    describe('back early', () => {
+      /** Leave running today (Tue 17 Nov), to Fri 20 Nov. */
+      const running = async (who: 'ann' | 'bob' = 'ann') => approved(who, '2026-11-16', '2026-11-20');
+      const clear = async (id: string) => {
+        await w.rows(`UPDATE ${w.real('leave_days')} SET live = NULL, state = 'cancelled' WHERE request_id = '${id}'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'cancelled' WHERE id = ${id}`);
+      };
+
+      it('moves nothing when asked, and hands the remaining days back when confirmed', async () => {
+        const { id, seen } = await running();
+        const before = await used(PERSON.ann);
+        const asked = await verb('ann', id, 'back-early/ask', { last_day: '2026-11-17', seen });
+        expect(said(asked), asked.body).toBe('ok');
+        expect(card(asked)).toMatchObject({ last_day: '2026-11-20', proposal_last_day: '2026-11-17' });
+        expect(await used(PERSON.ann)).toBe(before);
+        const done = await verb('max', id, 'back-early/confirm', { last_day: '2026-11-17', seen: { status: 'approved', updated_at: card(asked).updated_at } });
+        expect(said(done), done.body).toBe('ok');
+        expect(card(done)).toMatchObject({ last_day: '2026-11-17', units: 2000, proposal_last_day: null });
+        expect(await used(PERSON.ann)).toBe(before - 3000);
+        expect(await liveDays(id)).toBe(4);
+        const told = await w.rows(`SELECT person_user_id FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'returned'`);
+        expect(told).toEqual([{ person_user_id: w.ids['ann'] }]);
+        await clear(id);
+      });
+
+      it('holds the day inside the leave, and leave that has started', async () => {
+        const { id, seen } = await running();
+        for (const last_day of ['2026-11-13', '2026-11-20', '2026-11-23']) expect(said(await verb('ann', id, 'back-early/ask', { last_day, seen })), last_day).toBe('422 VALIDATION_FAILED');
+        await clear(id);
+        const later = await approved('ann', '2026-11-23', '2026-11-24');
+        expect(said(await verb('ann', later.id, 'back-early/ask', { last_day: '2026-11-23', seen: later.seen }))).toBe('422 VALIDATION_FAILED');
+        await clear(later.id);
+      });
+
+      it('is asked by the person, and confirmed by whoever decides', async () => {
+        const { id, seen } = await running();
+        expect(said(await verb('max', id, 'back-early/ask', { last_day: '2026-11-18', seen }))).toBe('403 LEAVE_NOT_DECIDER');
+        const asked = await verb('ann', id, 'back-early/ask', { last_day: '2026-11-18', seen });
+        const now = { status: 'approved', updated_at: card(asked).updated_at };
+        expect(said(await verb('ann', id, 'back-early/confirm', { last_day: '2026-11-18', seen: now }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('bob', id, 'back-early/confirm', { last_day: '2026-11-18', seen: now }))).toBe('404 NOT_FOUND');
+        expect(said(await verb('hana', id, 'back-early/confirm', { last_day: '2026-11-18', seen: now }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await verb('max', id, 'back-early/confirm', { last_day: '2026-11-19', seen: now }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('hana', id, 'back-early/confirm', { last_day: '2026-11-18', note: 'Max is away', seen: now }))).toBe('ok');
+        await clear(id);
+      });
+    });
   });
 }

@@ -9,6 +9,7 @@
  *   POST /leave/:connectionId/:table/:id/withdraw take back approved leave, with a reason
  *   POST /leave/:connectionId/:table/:id/change/ask   ask to move approved leave; holds no days
  *   POST /leave/:connectionId/:table/:id/change/decide   approve or decline it
+ *   POST /leave/:connectionId/:table/:id/back-early/ask, /confirm   the remaining days return
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -217,6 +218,26 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
       },
       (request) => move(request, request.params, { verb: 'change/decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/back-early/ask',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ last_day: dayText, seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'back-early/ask', seen: request.body.seen, data: { last_day: request.body.last_day } }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/back-early/confirm',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ last_day: dayText, note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'back-early/confirm', seen: request.body.seen, note: request.body.note, data: { last_day: request.body.last_day } }),
     );
 
     app.get(
