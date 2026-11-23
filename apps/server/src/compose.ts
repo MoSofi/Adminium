@@ -425,6 +425,7 @@ import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
+import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
@@ -2716,6 +2717,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // via the poll schedule below.
       const enqueueDataIo = (input: EnqueueJobInput) => jobs.enqueue(input);
       await api.register(exportsRoutes({ meta, manager, storage, enqueue: enqueueDataIo }));
+      await api.register(leaveReportRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), storage, viewFor: (connectionId) => factsViewFor(meta, connectionId), enqueue: enqueueDataIo }));
       await api.register(importsRoutes({ meta, manager, storage, enqueue: enqueueDataIo, writes: recordWrites }));
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));

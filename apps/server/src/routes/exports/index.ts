@@ -128,6 +128,8 @@ export function exportsRoutes(deps: ExportsRoutesDeps): FastifyPluginAsyncZod {
 
   /** Owner sees their own; anyone else needs the manage grant, and to read the file's table whole. */
   async function assertVisible(request: FastifyRequest, row: DataExport, userId: string): Promise<void> {
+    // The accountant's report opens at its own door, which logs each download: not here, for anybody.
+    if (row.source.kind === 'leave-report') throw new NotFoundError(`Export ${row.id} not found.`);
     if (row.requestedBy === userId) return;
     if (await mayOpenAnothers(request, row)) return;
     throw new NotFoundError(`Export ${row.id} not found.`);
@@ -257,6 +259,7 @@ export function exportsRoutes(deps: ExportsRoutesDeps): FastifyPluginAsyncZod {
         });
         const views: ExportView[] = [];
         for (const row of rows) {
+          if (row.source.kind === 'leave-report') continue;
           // Somebody else's file of a table this person reads in part is not listed for them either.
           if (row.requestedBy !== userId && !(await mayOpenAnothers(request, row))) continue;
           views.push(toView(row, await fileFor(row)));

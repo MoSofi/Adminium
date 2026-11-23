@@ -45,6 +45,7 @@ import {
 import type { RenderDeps } from '../documents/render.js';
 import { DOCUMENT_RENDER_KIND, registerDocumentRenderHandler } from './document-render.js';
 import { EXPORT_RUN_KIND, registerExportRunHandler } from './export-run.js';
+import { LEAVE_REPORT_RUN_KIND, registerLeaveReportHandler } from './leave-report-run.js';
 import { FILES_MIGRATE_KIND, registerFilesMigrateHandler } from './files-migrate.js';
 import type { RecordWriteService } from '../crud/write-service.js';
 import { IMPORT_RUN_KIND, registerImportRunHandler } from './import-run.js';
@@ -262,6 +263,10 @@ export async function registerJobsAndRealtime(
     const { manager, storage } = opts.dataIo;
     if (!registry.has(EXPORT_RUN_KIND)) {
       registerExportRunHandler(registry, { meta, manager, storage });
+    }
+    if (!registry.has(LEAVE_REPORT_RUN_KIND)) {
+      const { writes } = opts.dataIo;
+      registerLeaveReportHandler(registry, { meta, manager, storage, writes: () => writes });
     }
     if (!registry.has(IMPORT_RUN_KIND)) {
       registerImportRunHandler(registry, {

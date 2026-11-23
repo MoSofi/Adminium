@@ -8,9 +8,12 @@ import { workspaceIdQuery } from '../../workspaces/list-filter.js';
 import { z } from 'zod';
 import { exportFormatSchema, exportSourceSchema, exportStatusSchema } from '@adminium/meta';
 
+/** What a person may ask the generic export routes for: never the accountant's report, which has its own door. */
+const requestableSource = exportSourceSchema.extend({ kind: z.enum(['table', 'view', 'page']) });
+
 export const exportsCreateBody = z.object({
   connectionId: z.string().min(1),
-  source: exportSourceSchema,
+  source: requestableSource,
   format: exportFormatSchema,
 });
 export type ExportsCreateBody = z.infer<typeof exportsCreateBody>;
@@ -105,7 +108,7 @@ export const exportsViewsReply = z.object({ data: z.object({ views: z.array(expo
 
 export const exportsPreviewBody = z.object({
   connectionId: z.string().min(1),
-  source: exportSourceSchema,
+  source: requestableSource,
   format: exportFormatSchema,
   sampleRows: z.number().int().min(1).max(50).default(20),
 });

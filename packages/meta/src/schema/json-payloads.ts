@@ -2860,7 +2860,8 @@ export const exportOptionsSchema = z.object({
 });
 
 export const exportSourceSchema = z.object({
-  kind: z.enum(['table', 'view', 'page']),
+  /** `leave-report` is the accountant's file: written and opened only by its own door (`routes/leave/report.ts`). */
+  kind: z.enum(['table', 'view', 'page', 'leave-report']),
   table: z.string().nullish(),
   viewId: z.string().nullish(),
   filters: z.array(z.unknown()).optional(),
