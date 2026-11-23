@@ -196,7 +196,10 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
  * The leave door, from the app's own screens. Each route answers only for the
  * person asking, or for the people `decidersOf` names them for (`routes/leave`).
  */
-const LEAVE_ROUTES: ReadonlySet<string> = new Set(['GET /leave/:connectionId/:table/state']);
+const LEAVE_ROUTES: ReadonlySet<string> = new Set([
+  'GET /leave/:connectionId/:table/state',
+  'POST /leave/:connectionId/:table/:id/cancel',
+]);
 
 /**
  * Whether a screens-only person may make this API call, judged by the ROUTE

@@ -4,25 +4,35 @@
  * leave from the app's screens, and, as the verbs land, every move of a
  * request. Signed-in people only: a key is nobody's own leave.
  *
- *   GET /leave/:connectionId/:table/state   my figures, from the one read
+ *   GET  /leave/:connectionId/:table/state        my figures, from the one read
+ *   POST /leave/:connectionId/:table/:id/cancel   take back my request, before approval
+ *
+ * A move answers the row's fixed card: never a type, a balance or an event.
  */
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { auditExempt } from '../../audit/coverage.js';
+import { auditExempt, audited } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
+import { afterRecordWrite } from '../../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import type { WriteTarget } from '../../crud/write-context.js';
-import type { RecordWriteService } from '../../crud/write-service.js';
-import { ForbiddenError, NotFoundError } from '../../errors.js';
+import type { Row } from '../../crud/mask.js';
+import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
+import { withSeenState } from '../../crud/seen-state.js';
+import { dayOf, instantOf } from '../../crud/states.js';
+import type { LeaveAct, WriteContext, WriteTarget } from '../../crud/write-context.js';
+import { requestWriteContext, type RecordWriteService } from '../../crud/write-service.js';
+import { bindWriteValue } from '../../crud/write-values.js';
+import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
+import { mapDbError } from '../data/index.js';
 
 export interface LeaveRouteDeps {
   meta: MetaDb;
   manager: ConnectionManager;
-  writes: Pick<RecordWriteService, 'leave'>;
+  writes: Pick<RecordWriteService, 'leave' | 'update'>;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
 }
 
@@ -56,6 +66,50 @@ const standingReply = z.object({
   }),
 });
 
+const rowParams = leaveParams.extend({ id: z.string().min(1).max(64) });
+
+/** What the person saw the row as: a move from anything else is refused. */
+const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.string().max(64).nullable().optional() }).strict();
+
+/** The one shape a move answers, whoever asks. It holds no type. */
+const cardReply = z.object({
+  data: z.object({
+    id: z.string(),
+    status: z.string(),
+    step: z.number().nullable(),
+    first_day: z.string().nullable(),
+    last_day: z.string().nullable(),
+    first_part: z.string().nullable(),
+    last_part: z.string().nullable(),
+    units: z.number(),
+    proposal_first_day: z.string().nullable(),
+    proposal_last_day: z.string().nullable(),
+    updated_at: z.string().nullable(),
+  }),
+});
+
+const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+
+function cardOf(row: Row): z.infer<typeof cardReply> {
+  const at = instantOf(row['updated_at']);
+  return {
+    data: {
+      id: String(row['id']),
+      status: String(row['status']),
+      step: whole(row['step']),
+      first_day: dayOf(row['first_day']),
+      last_day: dayOf(row['last_day']),
+      first_part: word(row['first_part']),
+      last_part: word(row['last_part']),
+      units: whole(row['units']) ?? 0,
+      proposal_first_day: dayOf(row['proposal_first_day']),
+      proposal_last_day: dayOf(row['proposal_last_day']),
+      updated_at: at === null ? null : new Date(at).toISOString(),
+    },
+  };
+}
+
 export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
   return async (app) => {
     /** The leave table a route names, for somebody signed in who may read it. Anything else is a table that is not there. */
@@ -80,6 +134,51 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       const target = { connectionId: params.connectionId, view, table, db: handle.db, dialect: handle.dialect } as unknown as WriteTarget;
       return { rule, runtime, target, userId: principal.id };
     }
+
+    /**
+     * One move of one request, through the write service: under the person's
+     * lock, held to the state seen, with the verb's work in the same
+     * transaction. A sample person's row is refused before anything else.
+     */
+    async function move(request: FastifyRequest, params: z.infer<typeof rowParams>, input: { verb: string; to?: string; seen: z.infer<typeof seenBody>; values?: Row; note?: string | undefined; data?: Record<string, unknown> | undefined }) {
+      const { rule, runtime, target, userId } = await leaveTable(request, params);
+      const { table } = target;
+      let pk: Row;
+      try {
+        pk = parseRecordId(table, params.id);
+      } catch {
+        throw new NotFoundError('Record not found.');
+      }
+      const stored = await fetchByPk(target.db, table, pk);
+      if (stored === undefined) throw new NotFoundError('Record not found.');
+      if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+      const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: input.seen.status, ...(input.seen.updated_at === undefined || input.seen.updated_at === null ? {} : { updated_at: input.seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
+      const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: input.seen.status, to: input.to } }), leave };
+      const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);
+      const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : input.seen.status);
+      const outcome = await deps.writes.update({
+        target,
+        pk,
+        values,
+        context,
+        mapError: (error) => mapDbError(error, table),
+        announce: async (done) => {
+          await afterRecordWrite(app, { request, connectionId: target.connectionId, table, action: 'update', entity: { connectionId: target.connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: done.before ?? stored, after: done.after, origin: 'action' });
+        },
+      });
+      if (outcome.after === null) throw new NotFoundError('Record not found.');
+      return cardOf(outcome.after);
+    }
+
+    app.post(
+      '/leave/:connectionId/:table/:id/cancel',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'cancel', to: 'cancelled', seen: request.body.seen }),
+    );
 
     app.get(
       '/leave/:connectionId/:table/state',

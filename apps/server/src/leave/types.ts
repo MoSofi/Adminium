@@ -72,6 +72,10 @@ export interface LeaveRuntime {
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
   /** The save's answer with nothing written and no lock taken. */
   quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  /** The moment a write is stamped with: a test's fixed day. */
+  clock(): number;
+  /** Whether this person's row came from the app's sample data. */
+  isSample(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<boolean>;
   /** A person's own figures, from the one read. Null when they are nobody in this app. */
   standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }

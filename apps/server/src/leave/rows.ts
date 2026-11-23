@@ -86,6 +86,10 @@ export interface KeptRows {
   charges(dayIds: readonly string[]): Promise<ChargeRow[]>;
   balance(employeeId: string, typeId: string, year: number): Promise<Row | null>;
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
+  /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
+  updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
+  /** The states of some requests, by id. */
+  requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
 }
 
 export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, dialect: Dialect): KeptRows {
@@ -192,6 +196,17 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     async balance(employeeId, typeId, year) {
       const found = await eq(eq(eq(db.selectFrom(table('balances').id as never).selectAll(), 'employee_id', employeeId), 'leave_type_id', typeId), 'year', year).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
+    },
+    async updateRequest(of, id, values) {
+      await eq(db.updateTable(of.id as never).set(bound(of, values) as never), 'id', id).execute();
+    },
+    async requestStates(of, ids) {
+      const out = new Map<string, string>();
+      for (let at = 0; at < ids.length; at += BATCH) {
+        const rows = (await db.selectFrom(of.id as never).select(['id', 'status'] as never).where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute()) as Row[];
+        for (const row of rows) out.set(String(row['id']), String(row['status']));
+      }
+      return out;
     },
     async covers(on) {
       const of = table('covers');
