@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The card's fixed shapes, field by field, as each role, on SQLite, Postgres
+ * and MySQL. A field somebody may not have is absent, and a cover or the next
+ * person up never gets a type, a balance or an event.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { LEGS } from './whole-server.helpers.js';
+import { asking, awayToday, clearLeave, leaveDoorWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+
+const ALWAYS = ['as', 'first_day', 'first_part', 'fits', 'id', 'last_day', 'last_part', 'may', 'name', 'status', 'step', 'units', 'updated_at'];
+const keysOf = (...more: string[]) => [...ALWAYS, ...more].sort();
+const NAMES_A_TYPE = /annual|sick|parental|unpaid|toil|leave_type|balance|lot|event/i;
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`the card [${dialect}]`, () => {
+    let w: LeaveWorld;
+    const make = async (over: Record<string, unknown> = {}, who = 'ann') => {
+      const reply = await w.ask(who, asking(over));
+      expect(reply.statusCode, reply.body).toBe(201);
+      return String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
+    };
+    const read = (who: string, id: string) => w.get(who, `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/card`);
+    const card = async (who: string, id: string) => {
+      const reply = await read(who, id);
+      expect(reply.statusCode, `${who}: ${reply.body}`).toBe(200);
+      return { raw: reply.body, data: (JSON.parse(reply.body) as { data: Record<string, unknown> }).data };
+    };
+    const coverFor = (forWho: string, cover: string) => w.send('hana', 'POST', `/api/v1/leave/${w.connectionId}/covers`, { for_user_id: w.ids[forWho], cover_user_id: w.ids[cover], from_day: '2026-11-16', to_day: '2026-11-20' });
+
+    beforeAll(async () => {
+      w = await leaveDoorWorld(dialect);
+    }, 120_000);
+    afterAll(async () => {
+      await w?.close();
+    });
+    beforeEach(async () => {
+      await clearLeave(w);
+    });
+
+    it('gives the person their type, balance and events, and no colleagues', async () => {
+      const id = await make();
+      const { data } = await card('ann', id);
+      expect(Object.keys(data).sort()).toEqual(keysOf('balance', 'events', 'type'));
+      expect(data).toMatchObject({ as: 'person', name: 'Ann', status: 'pending', first_day: '2026-12-07', last_day: '2026-12-09', units: 3000, fits: true, may: ['cancel'], type: { code: 'annual' } });
+      expect(data['balance']).toEqual([{ year: 2026, before: expect.any(Number) as number, after: expect.any(Number) as number }]);
+      const [line] = data['balance'] as { before: number; after: number }[];
+      expect(line!.before - line!.after).toBe(3000);
+    });
+
+    it('gives the manager the type and balance, who else is away, and no events', async () => {
+      const id = await make();
+      const { data } = await card('max', id);
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'balance', 'type'));
+      expect(data).toMatchObject({ as: 'manager', may: ['approve', 'decline'], type: { code: 'annual' } });
+    });
+
+    it('gives HR everything, and a step-in needs a reason', async () => {
+      const id = await make();
+      const { data } = await card('hana', id);
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'balance', 'events', 'noteNeeded', 'type'));
+      expect(data).toMatchObject({ as: 'hr', may: ['approve', 'decline'], noteNeeded: true });
+    });
+
+    it('gives a cover the days and fits: no type, balance or event', async () => {
+      const id = await make();
+      expect((await coverFor('max', 'nia')).statusCode).toBe(201);
+      await awayToday(w, PERSON.max, 'max');
+      const { data, raw } = await card('nia', id);
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
+      expect(data).toMatchObject({ as: 'cover', label: 'Time off', fits: true, may: ['approve', 'decline'], units: 3000 });
+      expect(raw).not.toMatch(NAMES_A_TYPE);
+    });
+
+    it('gives the next person up the same as a cover', async () => {
+      const id = await make();
+      await awayToday(w, PERSON.max, 'max');
+      const { data, raw } = await card('cora', id);
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
+      expect(data).toMatchObject({ as: 'next-up', label: 'Time off', fits: true, may: ['approve', 'decline'] });
+      expect(raw).not.toMatch(NAMES_A_TYPE);
+    });
+
+    it('says the same shape to a cover whatever the type, and false when it does not fit', async () => {
+      const annual = await make();
+      const unpaid = await make({ leave_type_id: TYPE.unpaid, first_day: '2026-12-14', last_day: '2026-12-15' });
+      expect((await coverFor('max', 'nia')).statusCode).toBe(201);
+      await awayToday(w, PERSON.max, 'max');
+      const [one, two] = [(await card('nia', annual)).data, (await card('nia', unpaid)).data];
+      expect(Object.keys(one).sort()).toEqual(Object.keys(two).sort());
+      expect(two['fits']).toBe(true);
+      // A correction takes what the annual request was counted against.
+      await w.rows(`UPDATE ${w.real('leave_lots')} SET amount = 1000`);
+      expect((await card('nia', annual)).data['fits']).toBe(false);
+    });
+
+    it('is not there for a colleague, nor for a cover whose dates ended', async () => {
+      const id = await make();
+      expect((await read('bob', id)).statusCode).toBe(404);
+      expect((await read('ned', id)).statusCode).toBe(404);
+      await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['nia']!}', '2026-11-01', '2026-11-16')`);
+      await awayToday(w, PERSON.max, 'max');
+      expect((await read('nia', id)).statusCode).toBe(404);
+    });
+
+    it('shows a discreet type to a manager only for days since they became the manager', async () => {
+      const id = await make({ leave_type_id: TYPE.parental });
+      expect((await card('max', id)).data).toMatchObject({ type: { code: 'parental' } });
+      await w.rows(`UPDATE ${w.real('employees')} SET manager_since = '2026-12-08' WHERE id = ${String(PERSON.ann)}`);
+      try {
+        const { data, raw } = await card('max', id);
+        expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
+        expect(raw).not.toMatch(NAMES_A_TYPE);
+      } finally {
+        await w.rows(`UPDATE ${w.real('employees')} SET manager_since = '2020-01-01' WHERE id = ${String(PERSON.ann)}`);
+      }
+    });
+
+    it('never sends a discreet request to a cover or the next person up', async () => {
+      const id = await make({ leave_type_id: TYPE.parental });
+      expect((await coverFor('max', 'nia')).statusCode).toBe(201);
+      await awayToday(w, PERSON.max, 'max');
+      expect((await read('nia', id)).statusCode).toBe(404);
+      expect((await read('cora', id)).statusCode).toBe(404);
+    });
+
+    it('carries the note to everyone who holds the card', async () => {
+      const id = await make();
+      await w.rows(`INSERT INTO ${w.real('request_notes')} (request_id, body) VALUES ('${id}', 'Back for the 10th')`);
+      await awayToday(w, PERSON.max, 'max');
+      for (const who of ['ann', 'hana', 'cora']) expect((await card(who, id)).data['note']).toBe('Back for the 10th');
+    });
+  });
+}

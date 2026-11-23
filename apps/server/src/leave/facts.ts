@@ -273,3 +273,7 @@ export function deciderFacts(setup: LeaveSetup, accounts: LeaveAccounts, covers:
   );
   return { people, covers, isAway, isWorking: (id, day) => isWorking(setup, id, day), todayOf: (id) => todayOf(setup, id), waitDays };
 }
+
+/** The lots a year nobody has opened would start with, never saved. */
+export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
+  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));

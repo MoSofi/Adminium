@@ -17,6 +17,7 @@
  *   POST /leave/:connectionId/notices/:id/read    my notice, read
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
+ *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
@@ -106,6 +107,36 @@ const cardReply = z.object({
     proposal_first_day: z.string().nullable(),
     proposal_last_day: z.string().nullable(),
     updated_at: z.string().nullable(),
+  }),
+});
+
+/**
+ * The door's card. Which fields are here depends on who asks, and anything
+ * else a handler returned is dropped by this schema on the way out.
+ */
+const doorCardReply = z.object({
+  data: z.object({
+    id: z.string(),
+    as: z.enum(['person', 'manager', 'cover', 'next-up', 'hr']),
+    status: z.string(),
+    step: z.number().nullable(),
+    name: z.string(),
+    first_day: z.string().nullable(),
+    last_day: z.string().nullable(),
+    first_part: z.string().nullable(),
+    last_part: z.string().nullable(),
+    units: z.number(),
+    updated_at: z.string().nullable(),
+    fits: z.boolean(),
+    may: z.array(z.string()),
+    proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+    note: z.string().optional(),
+    noteNeeded: z.literal(true).optional(),
+    type: z.object({ id: z.string(), code: z.string() }).optional(),
+    label: z.literal('Time off').optional(),
+    balance: z.array(z.object({ year: z.number(), before: z.number(), after: z.number() })).optional(),
+    alsoAway: z.array(z.object({ name: z.string(), days: z.array(z.string()) })).optional(),
+    events: z.array(z.object({ kind: z.string(), at: z.string().nullable(), as_role: z.string().nullable(), from_state: z.string().nullable(), to_state: z.string().nullable(), data: z.record(z.string(), z.unknown()).nullable() })).optional(),
   }),
 });
 
@@ -409,6 +440,35 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySeen(target, rule, request.params.id, userId));
         // What proves a lapse lawful: on the record, with who and when.
         await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
+        return { data };
+      },
+    );
+
+    /** One stored request of a leave table, or "not there". */
+    async function storedRow(table: ResolvedTable, db: WriteTarget['db'], id: string): Promise<Row> {
+      let pk: Row;
+      try {
+        pk = parseRecordId(table, id);
+      } catch {
+        throw new NotFoundError('Record not found.');
+      }
+      const stored = await fetchByPk(db, table, pk);
+      if (stored === undefined) throw new NotFoundError('Record not found.');
+      return stored;
+    }
+
+    app.get(
+      '/leave/:connectionId/:table/:id/card',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading one fixed card: nothing changes') },
+        schema: { params: rowParams, response: { 200: doorCardReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('Record not found.');
+        const data = await runtime.door.card(target, rule, userId, await storedRow(target.table, target.db, request.params.id));
+        if (data === null) throw new NotFoundError('Record not found.');
         return { data };
       },
     );

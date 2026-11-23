@@ -85,11 +85,19 @@ export function leaveMailManifest(): Doc {
   return manifest;
 }
 
+/** Somebody beyond the four, after their manager in the list. */
+export interface ExtraPerson {
+  id: number;
+  who: string;
+  manager: number | null;
+  position?: number;
+}
+
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
-export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, ['staff']])) }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";
@@ -106,7 +114,8 @@ export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManif
   const person = (id: number, who: string, manager: number | null, position: number) => `(${String(id)}, '${who[0]!.toUpperCase()}${who.slice(1)}', '${s.ids[who]!}', ${manager === null ? 'NULL' : String(manager)}, '2020-01-01', ${String(position)}, 1, ${yes})`;
   await insert('employees', 'id, name, user_id, manager_id, manager_since, position_id, location_id, listed', [person(1, 'max', null, 1)]);
   await insert('employees', 'id, name, user_id, manager_id, manager_since, position_id, location_id, listed', [person(2, 'ann', 1, 1), person(3, 'bob', 1, 1), person(4, 'hana', null, 2)]);
-  for (const id of Object.values(PERSON)) {
+  for (const one of extra) await insert('employees', 'id, name, user_id, manager_id, manager_since, position_id, location_id, listed', [person(one.id, one.who, one.manager, one.position ?? 2)]);
+  for (const id of [...Object.values(PERSON), ...extra.map((one) => one.id)]) {
     await insert(refOf('employment'), 'id, employee_id, start_date, status', [`(${String(id)}, ${String(id)}, '2020-01-01', 'active')`]);
     await insert(refOf('terms'), 'id, employee_id, valid_from, pattern_id, share', [`(${String(id)}, ${String(id)}, '2020-01-01', 1, 1000)`]);
   }
@@ -115,3 +124,21 @@ export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManif
 
 /** A week's annual leave of Ann's, or whatever a test changes. */
 export const asking = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ employee_id: PERSON.ann, leave_type_id: TYPE.annual, first_day: '2026-12-07', last_day: '2026-12-09', ...over });
+
+/** The company with who a door has to tell apart: Cora is Max's manager, Nia manages Ned and can cover for Max. */
+export const DOOR_PEOPLE: readonly ExtraPerson[] = [{ id: 5, who: 'cora', manager: null }, { id: 6, who: 'nia', manager: null }, { id: 7, who: 'ned', manager: 6 }];
+
+export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppManifest()): Promise<LeaveWorld> {
+  const w = await leaveWorld(dialect, manifest, undefined, undefined, DOOR_PEOPLE);
+  await w.rows(`UPDATE ${w.real('employees')} SET manager_id = 5 WHERE id = 1`);
+  return w;
+}
+
+/** Every request and what it wrote, gone: the people and the setup stay. */
+export async function clearLeave(w: LeaveWorld): Promise<void> {
+  for (const ref of ['request_notes', 'sick_records', 'leave_day_lots', 'leave_entries', 'request_events', 'notices', 'leave_days', 'leave_balances', 'leave_lots', 'leave_requests', 'covers']) await w.rows(`DELETE FROM ${w.real(ref)}`);
+}
+
+/** Puts somebody away today, on approved leave with no request of its own to count against. */
+export const awayToday = (w: LeaveWorld, person: number, who: string): Promise<unknown> =>
+  w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(person)}', '${w.ids[who]!}', '${String(TYPE.annual)}', '2026-11-17', 'am', 500, 1, 'approved', 'leave')`);

@@ -12,7 +12,7 @@ import { withNamedLocks, type NamedLock } from '../crud/capacity/locks.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { applyReplay, openYears, type ApplyContext } from './apply.js';
-import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
+import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts, virtualYear } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
@@ -52,10 +52,6 @@ export interface LeaveJudged {
 
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
-
-/** The lots a year nobody has opened would start with, never saved. */
-export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
-  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
 
 /** Everything a request is judged by, or the reason it cannot be. Reads only. */
 /** Who would decide, on what is true now: the people, today's covers and who is away. */

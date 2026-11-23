@@ -98,6 +98,10 @@ export interface KeptRows {
   firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
+  /** What the person wrote on a request, first written first. */
+  noteOf(requestId: string): Promise<string | null>;
+  /** A request's events, oldest first. */
+  eventsOf(requestId: string): Promise<Row[]>;
   /** The states of some requests, by id. */
   requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
 }
@@ -253,6 +257,13 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
         for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
       }
       return out;
+    },
+    async noteOf(requestId) {
+      const found = (await eq(db.selectFrom(rule.tables.notes as never).select(['body'] as never), 'request_id', requestId).orderBy('id' as never).limit(1).executeTakeFirst()) as Row | undefined;
+      return typeof found?.['body'] === 'string' && found['body'] !== '' ? found['body'] : null;
+    },
+    async eventsOf(requestId) {
+      return (await eq(db.selectFrom(table('events').id as never).selectAll(), 'request_id', requestId).orderBy('id' as never).execute()) as Row[];
     },
     async requestByKey(of, key) {
       const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();
