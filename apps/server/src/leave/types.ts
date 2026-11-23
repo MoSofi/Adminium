@@ -41,6 +41,17 @@ export interface LeaveQuote {
   refusal: { code: string; message: string; details?: Record<string, unknown> | undefined } | null;
 }
 
+/** What a person's Home and "Why is my balance this?" read. */
+export interface LeaveStandingReply {
+  asOf: string;
+  types: {
+    typeId: string;
+    code: string;
+    years: { year: number; opened: boolean; granted: number; carried: number; restored: number; taken: number; booked: number; pending: number; lapsed: number; overdraft: number; left: number }[];
+    lots: { tier: string | null; from: string; until: string | null; state: string; amount: number; used: number; left: number; virtual: boolean }[];
+  }[];
+}
+
 export interface LeaveRuntime {
   /** The locks a write takes, named before they are held. */
   names(step: LeaveStep, stored: Row | null): Promise<NamedLock[]>;
@@ -50,6 +61,8 @@ export interface LeaveRuntime {
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
   /** The save's answer with nothing written and no lock taken. */
   quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  /** A person's own figures, from the one read. Null when they are nobody in this app. */
+  standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }
 
 /** Who can sign in now, and who holds the app's HR role. */

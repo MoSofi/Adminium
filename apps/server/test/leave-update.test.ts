@@ -36,6 +36,7 @@ for (const [dialect, available] of LEGS) {
       decide: () => Promise.resolve({}),
       write,
       quote: () => Promise.reject(new Error('not asked')),
+      standing: () => Promise.reject(new Error('not asked')),
     });
 
     beforeAll(async () => {

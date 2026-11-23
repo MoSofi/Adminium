@@ -55,6 +55,7 @@ for (const [dialect, available] of LEGS) {
         decide: () => Promise.resolve({ status: 'pending', step: 1, units: 1000 }),
         write: () => Promise.reject(new AppError(409, 'LEAVE_MOVED', 'Refused after the row went in.')),
         quote: () => Promise.reject(new Error('not asked')),
+        standing: () => Promise.reject(new Error('not asked')),
       };
       const writes = createWriteService({ leave: () => refusing });
       const context: WriteContext = { origin: 'dashboard', hops: 0, actor: { kind: 'user', id: w.ids['ann']!, label: 'Ann' }, request: null };

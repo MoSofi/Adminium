@@ -415,6 +415,7 @@ import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
 import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
+import { leaveRoutes } from './routes/leave/index.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
@@ -2538,6 +2539,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   await app.register(
     async (api) => {
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

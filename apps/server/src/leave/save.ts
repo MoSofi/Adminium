@@ -16,7 +16,7 @@ import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import type { LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStep } from './types.js';
+import type { LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStandingReply, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
 export interface LeaveRefusal {
@@ -268,6 +268,31 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     },
     quote(target, context, rule, values) {
       return quoteRequest(deps, { target, context, action: 'create', values, rule });
+    },
+    async standing(target, rule, userId) {
+      const db = target.db;
+      const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
+      const person = [...setup.people.values()].find((one) => one.userId === userId);
+      if (person === undefined) return null;
+      // A sample person's figures are as the sample was written, for ever.
+      const sampleAsOf = rule.sampleAsOf !== undefined && (await deps.isSamplePerson(db, target.connectionId, target.view.table(rule.tables.people), person.id)) ? rule.sampleAsOf : null;
+      const today = todayOf(setup, person.id);
+      const kept = keptRows(db, target.view, rule, target.dialect);
+      const stored = await kept.days(person.id);
+      const types: LeaveStandingReply['types'] = [];
+      for (const type of setup.types.values()) {
+        if (!type.isBalance) continue;
+        const lots = await kept.lots(person.id, type.id);
+        const entries = await kept.entries(lots.map((lot) => lot.id));
+        const state = core.leaveState({ lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, sampleAsOf, openYear: virtualYear(setup, person.id, type) });
+        types.push({
+          typeId: type.id,
+          code: type.code,
+          years: state.years,
+          lots: state.lots.map((lot) => ({ tier: lot.tier ?? null, from: lot.from, until: lot.date, state: lot.state, amount: lot.amount, used: lot.used, left: lot.left, virtual: lot.virtual === true })),
+        });
+      }
+      return { asOf: sampleAsOf ?? today, types };
     },
   };
 }

@@ -184,6 +184,12 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The leave door, from the app's own screens. Each route answers only for the
+ * person asking, or for the people `decidersOf` names them for (`routes/leave`).
+ */
+const LEAVE_ROUTES: ReadonlySet<string> = new Set(['GET /leave/:connectionId/:table/state']);
+
+/**
  * Whether a screens-only person may make this API call, judged by the ROUTE
  * it matched (`/api/v1/connections/:id/schema`) and its decoded parameters —
  * never by the request line, which can spell the same route another way
@@ -246,6 +252,7 @@ export function allowedForScreensOnly(
   if (PAYMENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
+  if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.
   if (rest.startsWith('/public/')) return true;
   if (rest === '/me' || rest.startsWith('/me/')) return true;
