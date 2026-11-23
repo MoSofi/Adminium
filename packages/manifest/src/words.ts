@@ -120,6 +120,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.invitedByApp',
   'roles.followsFrom',
   'roles.peopleManage',
+  'roles.leaveReport',
   'changes.notLoop',
   'copy.clearsWithLink',
   'shape.create',
@@ -779,6 +780,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.invitedByApp': LEAVE_MIN,
   'roles.followsFrom': LEAVE_MIN,
   'roles.peopleManage': LEAVE_MIN,
+  'roles.leaveReport': LEAVE_MIN,
   'changes.notLoop': LEAVE_MIN,
   // A copy that names a person, emptied when its link is, so it never goes on naming them.
   'copy.clearsWithLink': LEAVE_MIN,
@@ -912,6 +914,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'payments:@:refund') out.push({ word: 'roles.paymentsRefund', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && grant.startsWith('accounts:@:')) out.push({ word: 'roles.accounts', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'leave:@:report') out.push({ word: 'roles.leaveReport', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
     });
     // What only a file made on an Adminium carries.
