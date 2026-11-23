@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE LEAVE DOOR ON EVERY META STORE. Leave's own rows are the app's, in the
+ * source database; what the door writes to the meta store is its audit trail,
+ * and what it reads there is who holds an account and the HR role. This runs
+ * each kind of door on real SQLite, Postgres and MySQL meta stores.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { asking, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+import { said } from './whole-server.helpers.js';
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`the leave door, meta on ${engine.name}`, () => {
+    let handle: MetaHandle;
+    let w: LeaveWorld;
+    const door = (rest: string) => `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}${rest}`;
+    const kept = (rest: string) => `/api/v1/leave/${w.connectionId}${rest}`;
+    const audited = async (action: string): Promise<number> => (await handle.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', action).execute()).length;
+    const made = (reply: { body: string }) => (JSON.parse(reply.body) as { data: { id: unknown; updated_at: unknown } }).data;
+
+    beforeAll(async () => {
+      handle = await engine.make();
+      w = await leaveWorld('sqlite', leaveMailManifest(), undefined, handle.meta);
+      for (const [id, who] of [[PERSON.max, 'max'], [PERSON.ann, 'ann'], [PERSON.hana, 'hana']] as const) await w.rows(`UPDATE ${w.real('employees')} SET work_email = '${who}@foundry.test' WHERE id = ${String(id)}`);
+    }, 120_000);
+    afterAll(async () => {
+      await w?.close();
+      await handle?.destroy();
+    });
+
+    it('audits a move, and reads who decides from the store', async () => {
+      const asked = await w.ask('ann', asking());
+      expect(asked.statusCode, asked.body).toBe(201);
+      const row = made(asked);
+      const before = await audited('record.update');
+      // Hana holds HR by the store's roles, so she is told she does not decide this one by a 403, not a 404.
+      expect(said(await w.send('hana', 'POST', door(`/${String(row.id)}/cancel`), { seen: { status: 'pending' } }))).toBe('403 LEAVE_NOT_DECIDER');
+      const reply = await w.send('ann', 'POST', door(`/${String(row.id)}/cancel`), { seen: { status: 'pending', updated_at: String(row.updated_at) } });
+      expect(said(reply), reply.body).toBe('ok');
+      expect(await audited('record.update')).toBe(before + 1);
+    });
+
+    it('audits a report and a recorded absence', async () => {
+      const before = await audited('record.create');
+      const sick = await w.send('ann', 'POST', door('/sick'), { first_day: '2026-11-17', client_key: 'leave-meta-engine-key-0001' });
+      expect(sick.statusCode, sick.body).toBe(201);
+      const past = await w.send('hana', 'POST', door('/record-past'), { employee_id: PERSON.bob, type: TYPE.annual, first_day: '2026-11-02', last_day: '2026-11-02', reason: 'Forgot to book it' });
+      expect(past.statusCode, past.body).toBe(201);
+      expect(await audited('record.create')).toBe(before + 2);
+    });
+
+    it('audits a notice read, and an expiry notice sent and seen', async () => {
+      const [notice] = await w.rows(`SELECT id FROM ${w.real('notices')} WHERE person_user_id = '${w.ids['max']!}' ORDER BY id`);
+      expect(said(await w.send('max', 'POST', kept(`/notices/${String(notice!['id'])}/read`)))).toBe('ok');
+      expect(await audited('leave.notice.read')).toBe(1);
+      await w.rows(`INSERT INTO ${w.real('expiry_notices')} (employee_id, person_user_id, leave_type_id, source_year, kind, generation, at_risk, text, post_key) VALUES ('${String(PERSON.ann)}', '${w.ids['ann']!}', '${String(TYPE.annual)}', 2026, 'yearly', 1, 3000, 'You have 3 days left.', 'meta-engine-expiry')`);
+      const [expiry] = await w.rows(`SELECT id FROM ${w.real('expiry_notices')}`);
+      const sent = await w.send('hana', 'POST', kept(`/expiry/${String(expiry!['id'])}/send`));
+      expect(said(sent), sent.body).toBe('ok');
+      expect(await audited('leave.expiry.send')).toBe(1);
+      const seen = await w.send('ann', 'POST', kept(`/expiry/${String(expiry!['id'])}/seen`));
+      expect(said(seen), seen.body).toBe('ok');
+      expect(await audited('leave.expiry.seen')).toBe(1);
+    });
+
+    it('audits nothing for a refusal', async () => {
+      const before = await audited('leave.notice.read');
+      expect(said(await w.send('ann', 'POST', kept('/notices/999999/read')))).toBe('404 NOT_FOUND');
+      expect(await audited('leave.notice.read')).toBe(before);
+    });
+  });
+}
