@@ -4866,6 +4866,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const rootBooking = rulesOf(rootRow.target)?.booking;
       const rootPlaced = input.placeRoot === 'with-rows' || (input.placeRoot === true && !dry && everyRow.length === 1);
       if (rootBooking !== undefined && !rootPlaced) await at(rootRow.node, () => Promise.reject(new GuardedBatchError(rootRow.target.table.name)));
+      // A leave request is saved alone, under its person's lock: no quote through here (the dry-run has its own answer), and no rows below it.
+      const rootLeave = rulesOf(rootRow.target)?.leave;
+      const leaveRoot: LeaveStep | null = rootLeave === undefined || context.origin === 'import' ? null : { target: rootRow.target, context, action: 'create', values: {}, rule: rootLeave };
+      if (leaveRoot !== null && leave === undefined) await at(rootRow.node, () => Promise.reject(new RuleNotBuiltError(rootRow.target.table.id, 'leave')));
+      if (leaveRoot !== null && (dry || everyRow.length > 1)) await at(rootRow.node, () => Promise.reject(new GuardedBatchError(rootRow.target.table.name)));
+      let leaveAfter: (() => void) | null = null;
 
       /*
        * A retry of a create already made answers the rows it stored, with
@@ -4995,6 +5001,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           ...[...placedDays.entries()].flatMap(([row, day]) => (day === null ? [] : [{ name: bookingLockName(row.target, day), busy: 'BOOKING_BUSY' as const }])),
           ...series,
           ...(input.locks ?? []),
+          ...(leaveRoot === null ? [] : await at(rootRow.node, () => leave!.names({ ...leaveRoot, values: root.checked as Row }, null))),
           ...(treePosting === null
             ? []
             : await ledgerWriter.audited(async () => {
@@ -5008,6 +5015,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const run = async (trx: Db): Promise<TreeOutcome> => {
         // The instant every rule of this write judges by: now, under the locks.
         clock.locked(trx);
+        leaveAfter = null;
         // 5. The retry key again, under the locks: a twin that waited on them finds the rows the first one made.
         const again = await replayed(trx);
         if (again !== null) throw new TreeSignal('replayed', again);
@@ -5052,10 +5060,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (day === null) throw bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking));
             if (day !== placedDays.get(row)) throw new GuardedBatchError(row.target.table.name);
           }
+          const leaveHere: LeaveStep | null = row === rootRow && leaveRoot !== null ? { ...leaveRoot, target: within, values: prepared.checked as Row } : null;
           const placed =
             booking !== undefined && need !== null
               ? brand({ ...prepared.checked, ...(await checkBooking(booking, { ...within, origin: context.origin }, { row: prepared.checked, before: null, need, now: new Date() })) })
-              : prepared.checked;
+              : leaveHere !== null
+                ? brand({ ...prepared.checked, ...(await leave!.decide(trx, leaveHere)) })
+                : prepared.checked;
           // The root was prepared before the write began: a copy that follows its parent is read again from the parent, held.
           const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency })) : placed;
           const counted = dry ? current : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
@@ -5070,6 +5081,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           written.set(row, out.row);
           const key = keyOf(row.target.table, out.row);
           if (key !== null) inTree.add(`${row.target.table.id}\u0000${key}`);
+          // Its days, what they charge and who is told, in this transaction.
+          if (leaveHere !== null) leaveAfter = await leave!.write(trx, leaveHere, out.row, null, (starts) => settleChain(trx, within.dialect, starts, NO_CURRENCY, { cap: 'strict' }));
           return out.row;
         };
         await at(rootRow.node, async () => {
@@ -5280,6 +5293,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         return input.mapError(error.original, rootRow.node.at);
       }
 
+      // (A replay returned above: the first save told everybody.)
+      (leaveAfter as (() => void) | null)?.();
       // After the commit, root first, then each level in request order: announced, then the after hooks.
       for (const row of outcome.rows) {
         await input.announce(row);

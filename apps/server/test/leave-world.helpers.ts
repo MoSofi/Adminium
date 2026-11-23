@@ -29,6 +29,8 @@ function tables(): Doc[] {
         return swap(table, fk('employee_id', 'employees', false), fk('pattern_id', refOf('patterns'), false));
       case refOf('patternDays'):
         return swap(table, fk('pattern_id', refOf('patterns'), false));
+      case refOf('notes'):
+        return swap(table, fk('request_id', 'leave_requests'));
       default:
         return table;
     }
@@ -38,11 +40,11 @@ function tables(): Doc[] {
 const grants = (...refs: string[]) => refs.map((ref) => `table:@${ref}:read`);
 
 export function leaveAppManifest(): Doc {
-  const readable = ['employees', 'leave_requests', 'leave_days', 'leave_lots', 'leave_balances', 'leave_types'];
+  const readable = ['employees', 'leave_requests', 'leave_days', 'leave_lots', 'leave_balances', 'leave_types', 'request_notes'];
   return leaveManifest({
     tables: tables(),
     roles: [
-      { key: 'staff', name: 'Staff', permissions: [...grants(...readable), 'table:@leave_requests:create', 'page:@people-leave:view'] },
+      { key: 'staff', name: 'Staff', permissions: [...grants(...readable), 'table:@leave_requests:create', 'table:@request_notes:create', 'page:@people-leave:view'] },
       { key: 'hr', name: 'HR', permissions: [...grants(...readable), 'table:@leave_requests:create', 'page:@people-leave:view'] },
     ],
   });

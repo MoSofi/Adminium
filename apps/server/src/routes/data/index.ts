@@ -1480,6 +1480,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         root,
         context,
         mode,
+        ...(mode === 'save' ? { leaveDoor: true as const } : {}),
         // A row that takes a resource for a time, sent alone with a retry key: placed under its lock, as a create with no key is.
         placeRoot: guards.retry !== undefined,
         checks: rules.checks,
