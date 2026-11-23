@@ -11,7 +11,7 @@
  * both flags accounts that have no TOTP and refuses to let one turn TOTP off.
  * (`auth.sessionTtlHours` is applied by createSession.)
  */
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -24,6 +24,9 @@ import {
   type MetaDb,
   type Session,
   type User,
+  isNoMailbox,
+  signInKey,
+  signInNameOf,
 } from '@adminium/meta';
 
 import {
@@ -136,6 +139,7 @@ export function toUserView(user: User): AuthUserView {
   return {
     id: user.id,
     email: user.email,
+    signInName: signInNameOf(user.email),
     name: user.name,
     status: user.status,
     totpEnabled: user.totpEnabled,
@@ -188,6 +192,16 @@ async function settleLinks(request: FastifyRequest, userId: string): Promise<voi
   }
 }
 
+/**
+ * What the log says of a failed sign-in for nobody it knows. Never what was
+ * typed: on a form that takes a bare name, a password typed into the wrong box
+ * would land there in clear. The keyed digest still tells repeats apart.
+ */
+function unknownIdentifier(ctx: AuthContext, typed: string): string {
+  const digest = createHmac('sha256', ctx.env.ADMINIUM_SECRET).update(`sign-in-identifier:${signInKey(typed)}`).digest('hex').slice(0, 16);
+  return `unknown:${digest}`;
+}
+
 export async function loginHandler(
   ctx: AuthContext,
   request: FastifyRequest,
@@ -196,7 +210,7 @@ export async function loginHandler(
 ): Promise<AuthLoginReply | AuthLoginChallengeReply> {
   const now = Date.now();
   const users = usersRepo(ctx.meta);
-  const user = await users.findByEmail(body.email);
+  const user = await users.findByEmail(signInKey(body.email));
   // Spend the argon2 cost on EVERY path (real hash for an active user, a decoy
   // otherwise) so login latency cannot enumerate accounts. The `&&` chain still
   // decides the outcome; only the timing is equalized.
@@ -209,7 +223,7 @@ export async function loginHandler(
     await auditAuth(ctx.meta, request, {
       action: 'login_failed',
       actorId: user?.id ?? null,
-      actorLabel: user?.name ?? body.email.trim().toLowerCase(),
+      actorLabel: user?.name ?? unknownIdentifier(ctx, body.email),
     });
     throw invalidCredentials();
   }
@@ -342,10 +356,10 @@ export async function forgotPasswordHandler(
   body: AuthForgotBody,
 ): Promise<OkReply> {
   const now = Date.now();
-  const user = await usersRepo(ctx.meta).findByEmail(body.email);
+  const user = await usersRepo(ctx.meta).findByEmail(signInKey(body.email));
   // Always 200 — the response never reveals whether the account exists.
-  // A sample person never signs in: no link is minted for one.
-  if (user === null || user.status === 'suspended' || user.status === 'sample') return OK;
+  // A sample person never signs in: no link is minted for one. Nor for somebody with no mailbox: nothing could reach them.
+  if (user === null || user.status === 'suspended' || user.status === 'sample' || isNoMailbox(user.email)) return OK;
 
   const token = mintToken(RESET_TOKEN_PREFIX);
   const expiresAt = now + RESET_TOKEN_TTL_MS;
@@ -563,7 +577,7 @@ export async function enroll2faHandler(
     throw new ConflictError('Two-factor authentication is already enabled.');
   }
 
-  const enrollment = generateTotpEnrollment(user.email);
+  const enrollment = generateTotpEnrollment(signInNameOf(user.email) ?? user.email);
   // Secret encrypted at rest; not yet active until /auth/2fa/activate.
   await ctx.meta.db
     .updateTable('adminium_users')

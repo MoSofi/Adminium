@@ -184,6 +184,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/auth/password/forgot': noRows('Sign-in, sessions and passwords.'),
   'POST /api/v1/auth/password/reset': noRows('Sign-in, sessions and passwords.'),
   'GET /api/v1/auth/session': noRows('Sign-in, sessions and passwords.'),
+  'GET /api/v1/auth/sign-in-options': noRows('Whether the sign-in form takes a name; says nothing of anybody.'),
   'GET /api/v1/auth/sessions': noRows('Sign-in, sessions and passwords.'),
   'DELETE /api/v1/auth/sessions/:id': noRows('Sign-in, sessions and passwords.'),
   // --- /automation-runs
