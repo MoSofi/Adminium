@@ -425,6 +425,7 @@ import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
 import { effectiveDays } from './retention/floors.js';
 import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
+import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -5069,7 +5070,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: read log purge failed');
     }
-    await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: 'ran' });
+    // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
+    const classes = await sweepRecordClasses({ meta, manager, log: app.log }, at, held);
+    const failedClass = Object.values(classes).some((one) => one.failed);
+    await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 
     app.log.info(
       {

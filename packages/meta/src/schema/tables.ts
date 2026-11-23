@@ -49,6 +49,19 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** A record class's period as the owner set it (0153). */
+export interface AdminiumRecordPeriodsTable {
+  connectionId: string;
+  appKey: string;
+  classKey: string;
+  n: number;
+  /** days | months | years */
+  unit: 'days' | 'months' | 'years';
+  reason: string;
+  changedBy: string;
+  changedAt: number;
+}
+
 /** One nightly retention sweep (0152). */
 export interface AdminiumSweepRunsTable {
   id: string;
@@ -2523,6 +2536,7 @@ export interface MetaDB {
   adminium_holds: AdminiumHoldsTable;
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
+  adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -2656,6 +2670,7 @@ export const META_TABLE_NAMES = [
   'adminium_holds',
   'adminium_hold_keys',
   'adminium_sweep_runs',
+  'adminium_record_periods',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',
