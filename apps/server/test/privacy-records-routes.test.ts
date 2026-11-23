@@ -11,6 +11,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { roleIssues } from '../src/apps/manifest-roles.js';
+import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -98,7 +100,7 @@ for (const [dialect, reachable] of LEGS) {
       const res = await s.send('owner', 'PUT', `/api/v1/roles/${screens.id}/permissions`, { grants: ['system:privacy:records'] });
       expect(res.statusCode, res.body).toBe(422);
       expect(res.body).toContain('Record keeper');
-      const installed = await manifestsRepo(s.meta).list('app');
+      const installed = await manifestsRepo(s.meta, addOnCredentialCryptoFromSecret(TEST_SECRET)).list('app');
       expect(installed.length).toBeGreaterThan(0);
     });
 
