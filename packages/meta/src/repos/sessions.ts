@@ -25,6 +25,8 @@ export interface CreateSessionInput {
   userAgent?: string | null;
   /** "Keep me signed in" — decides the cookie's `Max-Age`. Default true. */
   persistent?: boolean;
+  /** This session's own idle limit in ms; absent, the server's. */
+  idleMs?: number | null;
 }
 
 export function sessionsRepo(meta: MetaDb) {
@@ -42,8 +44,11 @@ export function sessionsRepo(meta: MetaDb) {
         userAgent: input.userAgent ?? null,
         revokedAt: null,
         persistent: writeBool(meta, input.persistent ?? true),
+        idleMs: input.idleMs ?? null,
       };
-      await db.insertInto('adminium_sessions').values(row).execute();
+      // Left out when empty: a store on an older wave (a migration's own test) has no such column.
+      const { idleMs, ...always } = row;
+      await db.insertInto('adminium_sessions').values(idleMs === null ? always : row).execute();
       return row;
     },
 

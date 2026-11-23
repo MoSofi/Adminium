@@ -216,6 +216,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give(`accounts:@:${accounts[1]!}`);
         continue;
       }
+      // And who may invite and stop the app's staff.
+      if (row.resourceRef.startsWith('people-manage/')) {
+        give('people:@:manage');
+        continue;
+      }
       if (row.resourceRef.startsWith(ADD_ON_SETTINGS_REF)) {
         const addOn = row.resourceRef.slice(ADD_ON_SETTINGS_REF.length);
         if (addOns.has(addOn)) give(`addOn:${addOn}:settings`);

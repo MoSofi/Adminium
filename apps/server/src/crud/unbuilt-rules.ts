@@ -202,6 +202,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'listing.while',
   // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
   'belongs.identity',
+  // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
+  'roles.peopleManage',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).
@@ -540,7 +542,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * a dry plan), and its install, update or apply is refused before anything is
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
-export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {};
+export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
+  staffAccounts: 'the app\'s staff accounts',
+  'roles.invitedByApp': 'a role the people door gives',
+  'roles.followsFrom': 'a role that follows the data',
+  'changes.notLoop': 'a link that may not loop',
+};
 
 /** Refuses to install a manifest that uses a word only planned so far: 422, naming each with its place. */
 export function refusePlannedOnly(document: unknown, subject: string, words: Readonly<Record<string, string>> = MANIFEST_WORDS_PLANNED): void {

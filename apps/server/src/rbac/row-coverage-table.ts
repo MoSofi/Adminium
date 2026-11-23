@@ -753,6 +753,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'import-run': rows(['sub', 'link'], 'Matches and changes only rows its requester reaches; each row\'s links and people are judged as a write.'),
   'report-run': rows(['list', 'own'], 'Runs as its creator and is delivered to the creator alone where the creator is limited on the table.'),
   'files.migrate': noRows('Moves stored bytes between destinations.'),
+  'people.access-end': rows('system', 'Ends the access of accounts whose date has passed, as the system: it empties the identity column of that person\'s own row.'),
   'introspect': noRows('Reads a database\'s schema, never its rows.'),
   'digest.send': rows(['list', 'own'], 'One person\'s summary, read as that person when it is sent: their rows (a team section: also those of the people they lead then), among those they reach, with the columns their roles show; every sum, line and target through the same test.'),
   'automation.run': rows('system', 'A rule runs as the system: its author decided who is told what; a private table is no rule\'s to read.'),
