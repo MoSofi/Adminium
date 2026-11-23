@@ -92,7 +92,8 @@ export default {
     "paymentsRefund": "Vracet peníze",
     "paymentsView": "Zobrazit aktivitu plateb a exportovat ji",
     "privacyManage": "Najít, stáhnout a spravovat údaje osoby",
-    "privacyPeople": "Najít, stáhnout a vymazat údaje osoby"
+    "privacyPeople": "Najít, stáhnout a vymazat údaje osoby",
+    "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání"
   },
   "rename": {
     "failed": "Roli se nepodařilo přejmenovat",

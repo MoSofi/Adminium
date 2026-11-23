@@ -116,6 +116,8 @@ export const PERMISSIONS = {
   // websites. What an app's role may carry (`privacy:@:people`), as an owner
   // answers a customer; `privacy.manage` holds it too.
   privacyPeople: 'system:privacy:people',
+  // Record keeping: what is kept, who opened what, and holds. Never from an app's manifest.
+  privacyRecords: 'system:privacy:records',
 } as const;
 
 /**

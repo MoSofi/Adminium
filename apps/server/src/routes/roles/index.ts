@@ -329,6 +329,9 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
         if (declared === null) throw new ValidationFailedError('This limit cannot be taken off now: the limit its app declares cannot be read until the database schema has been read.', { fields: { rows: { code: 'app-limit-unread', table: ref, action } } });
         return declared.get(ref)?.[action];
       };
+      if (role.screensOnly && request.body.grants.includes(PERMISSIONS.privacyRecords)) {
+        throw new ValidationFailedError('Record keeping opens in the console, which a screens-only role never reaches. Give the built-in Record keeper role beside this one.', { reason: 'RECORDS_NEEDS_CONSOLE' });
+      }
       const { rows, invalid } = matrixRowsFromGrants(request.body.grants);
       if (invalid.length > 0) {
         throw new ValidationFailedError('One or more grants are outside the permission grammar.', {
