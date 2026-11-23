@@ -5055,6 +5055,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: notification purge failed');
     }
+    // Sign-in events of people who only use an app's screens: 30 days, reading no setting (Q17).
+    let shortKept: number | null = null;
+    try {
+      shortKept = await auditRepo(meta).gcShortKeep(at, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: short-keep sign-in purge failed');
+    }
     // Who opened what: its own period, never under a year, and not under `retention.auditArchive`.
     let readLogRows: number | null = null;
     try {
@@ -5080,6 +5087,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         paymentEvents,
         notifications,
         readLogRows,
+        shortKept,
         jobsDays,
         auditLogDays,
         automationRunsDays,

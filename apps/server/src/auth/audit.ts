@@ -5,7 +5,9 @@
  * agent, and request id, never any secret material.
  */
 import type { FastifyRequest } from 'fastify';
-import { auditRepo, type AuditEntry, type MetaDb } from '@adminium/meta';
+import { auditRepo, rolesRepo, type AuditEntry, type MetaDb } from '@adminium/meta';
+
+import { screensOnlyApps } from '../rbac/resolver.js';
 
 export interface AuthAuditInput {
   /** Dotted verb, e.g. `login`, `login_failed`, `2fa_enrolled`. */
@@ -24,7 +26,12 @@ export async function auditAuth(
   input: AuthAuditInput,
 ): Promise<AuditEntry> {
   const userAgent = request.headers['user-agent'];
+  // Marked as it is written: today's roles say nothing of who this person was then.
+  const shortKeep = input.actorId === null || input.actorId === undefined
+    ? input.action === 'login_failed'
+    : screensOnlyApps(await rolesRepo(meta).rolesForUser(input.actorId)) !== null;
   const entry = await auditRepo(meta).append({
+    shortKeep,
     actorKind: 'user',
     actorId: input.actorId ?? null,
     actorLabel: input.actorLabel,

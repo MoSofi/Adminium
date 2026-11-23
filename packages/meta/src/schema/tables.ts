@@ -568,6 +568,8 @@ export interface AdminiumAuditLogTable {
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
+  /** A screens-only person's sign-in event: kept 30 days, whatever the setting says (0154). */
+  shortKeep?: BoolColumn;
 }
 
 /** One in-app notification, per user. */

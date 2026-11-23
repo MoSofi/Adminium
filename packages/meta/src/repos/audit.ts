@@ -22,7 +22,10 @@ import {
 import type { AdminiumAuditLogTable } from '../schema/tables.js';
 import { holdsNothing, sweepKeeping } from './held-sweep.js';
 import { isRowHeld, type HeldKeys } from './holds.js';
-import { packJson, readJsonOrNull } from './util.js';
+import { packJson, readJsonOrNull, writeBool } from './util.js';
+
+/** How long a screens-only person's sign-in event is kept. */
+export const SHORT_KEEP_DAYS = 30;
 
 export interface AuditEntryInput {
   actorKind: ActorKind;
@@ -31,6 +34,8 @@ export interface AuditEntryInput {
   category: AuditCategory;
   /** Dotted verb, e.g. `record.update`, `session.create`. */
   action: string;
+  /** A screens-only person's sign-in event, kept 30 days (`gcShortKeep`). */
+  shortKeep?: boolean | undefined;
   connectionId?: string | null;
   entity?: RecordRef | null;
   changes?: {
@@ -111,6 +116,7 @@ export function auditRepo(meta: MetaDb) {
         ip: input.ip ?? null,
         userAgent: input.userAgent ?? null,
         requestId: input.requestId ?? null,
+        ...(input.shortKeep === true ? { shortKeep: writeBool(meta, true) } : {}),
       };
       await db.insertInto('adminium_audit_log').values(row).execute();
       return mapEntry(row as Selectable<AdminiumAuditLogTable>);
@@ -132,6 +138,27 @@ export function auditRepo(meta: MetaDb) {
 
     /** Retention `audit-log` policy (archive handling lives in the server GC
      * job). */
+    /**
+     * Q17: sign-in events of screens-only people, past 30 days. It reads no
+     * setting, so nothing lengthens or shortens it, and a hold still keeps them.
+     */
+    async gcShortKeep(at: number, held?: HeldKeys): Promise<number> {
+      const cutoff = at - SHORT_KEEP_DAYS * 86_400_000;
+      const marked = writeBool(meta, true);
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db.deleteFrom('adminium_audit_log').where('category', '=', 'auth').where('shortKeep', '=', marked).where('createdAt', '<', cutoff).executeTakeFirst();
+        return Number(res.numDeletedRows);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db.selectFrom('adminium_audit_log').select(['id', 'actorId', 'connectionId', 'entityTable', 'entityId']).where('category', '=', 'auth').where('shortKeep', '=', marked).where('createdAt', '<', cutoff);
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) => (row.actorId !== null && held.users.has(row.actorId)) || isRowHeld(held, row.connectionId, row.entityTable, row.entityId),
+        remove: async (ids) => Number((await db.deleteFrom('adminium_audit_log').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows),
+      });
+    },
+
     async gc(at: number, retentionDays: number, held?: HeldKeys): Promise<number> {
       const cutoff = at - retentionDays * 86_400_000;
       if (held === undefined || holdsNothing(held)) {
