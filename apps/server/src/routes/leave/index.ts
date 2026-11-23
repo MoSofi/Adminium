@@ -11,6 +11,7 @@
  *   POST /leave/:connectionId/:table/:id/change/decide   approve or decline it
  *   POST /leave/:connectionId/:table/:id/back-early/ask, /confirm   the remaining days return
  *   POST /leave/:connectionId/:table/sick         report sick: always goes in, and displaces leave
+ *   POST /leave/:connectionId/:table/:id/sick/extend, /end   a day at a time
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -245,6 +246,18 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       },
       (request) => move(request, request.params, { verb: 'back-early/confirm', seen: request.body.seen, note: request.body.note, data: { last_day: request.body.last_day } }),
     );
+
+    for (const [name, to] of [['extend', undefined], ['end', 'closed']] as const) {
+      app.post(
+        `/leave/:connectionId/:table/:id/sick/${name}`,
+        {
+          preHandler: app.requireAuth,
+          config: { audit: audited('rbac') },
+          schema: { params: rowParams, body: z.object({ day: dayText, seen: seenBody }).strict(), response: { 200: cardReply } },
+        },
+        (request) => move(request, request.params, { verb: `sick/${name}`, ...(to === undefined ? {} : { to }), seen: request.body.seen, data: { day: request.body.day } }),
+      );
+    }
 
     const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
 

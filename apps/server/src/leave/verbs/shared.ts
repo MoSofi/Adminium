@@ -132,6 +132,26 @@ export async function restoreDisplaced(call: VerbCall, gone: readonly Pick<DayRo
   return types;
 }
 
+/**
+ * A sick day takes its slot from whatever holds it: that row keeps charging
+ * until HR hands it back. Runs before the sick rows are written. Answers the
+ * types whose figures this moved.
+ */
+export async function takeSlots(call: VerbCall, count: core.DayCount): Promise<Set<string>> {
+  const stored = await call.kept.days(call.person.id);
+  const types = new Set<string>();
+  for (const one of count.days) {
+    for (const part of one.parts) {
+      for (const held of stored.filter((row) => row.live && row.day === one.day && row.part === part.part)) {
+        if (held.typeId === call.type.id) throw new AppError(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: one.day, part: part.part });
+        await call.kept.update('leaveDays', held.id, { live: null, state: 'displaced' });
+        types.add(held.typeId);
+      }
+    }
+  }
+  return types;
+}
+
 /** Who could decide this request now, were it waiting. */
 export const decidersNow = (call: VerbCall, hasProposal = false): readonly string[] =>
   core.decidersOf({ personId: call.person.id, status: hasProposal ? 'approved' : 'pending', step: 1, discreet: call.type.discreet, waitFrom: call.today, hasProposal }, call.facts).who;

@@ -40,6 +40,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/:table/:id/back-early/ask': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/:id/back-early/confirm': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/sick': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/sick/extend': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/sick/end': rows('safe', LEAVE_VERB),
   'GET /api/v1/leave/:connectionId/:table/state': rows('safe', 'A person\'s own figures, found by their signed-in id and worked out by the one leave read: nobody else\'s row is reachable.'),
   'GET /api/v1/apps/:key/people/access': rows('visible', 'Each person is answered only after a read of their row through the reader\'s row limits.'),
   'POST /api/v1/apps/:key/people/invite': rows('visible', 'Each person is invited only after a read of their row through the inviter\'s row limits.'),

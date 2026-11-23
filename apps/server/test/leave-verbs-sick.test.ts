@@ -135,5 +135,72 @@ for (const [dialect, available] of LEGS) {
         expect((await rows(`request_id = '${made.id}'`)).every((row) => row['live'] === null)).toBe(true);
       });
     });
+
+    describe('a day at a time', () => {
+      /** A report that began on Monday and so far runs to Monday. */
+      const open = async () => {
+        const made = card(await report('ann', { first_day: '2026-11-16' }));
+        await w.rows(`DELETE FROM ${w.real('leave_days')} WHERE request_id = '${made.id}' AND day = '2026-11-17'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET last_day = '2026-11-16', units = 1000 WHERE id = ${made.id}`);
+        return { ...made, last_day: '2026-11-16', units: 1000 };
+      };
+
+      it('extends to the next day, and takes that day\'s slot', async () => {
+        const leave = await approved('ann', '2026-11-17', '2026-11-17');
+        const made = await open();
+        const reply = await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: seenOf(made) });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply)).toMatchObject({ status: 'reported', last_day: '2026-11-17', units: 2000 });
+        expect((await rows(`request_id = '${leave}'`)).every((row) => row['state'] === 'displaced' && row['live'] === null)).toBe(true);
+        expect(await rows(`request_id = '${made.id}'`)).toHaveLength(4);
+      });
+
+      it('refuses a day already covered, one ahead of today, or a working day skipped', async () => {
+        const made = await open();
+        const seen = seenOf(made);
+        for (const day of ['2026-11-16', '2026-11-18']) expect(said(await verb('ann', made.id, 'sick/extend', { day, seen })), day).toBe('422 VALIDATION_FAILED');
+        const earlier = card(await report('bob', { first_day: '2026-11-12' }));
+        await w.rows(`DELETE FROM ${w.real('leave_days')} WHERE request_id = '${earlier.id}' AND day > '2026-11-12'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET last_day = '2026-11-12', units = 1000 WHERE id = ${earlier.id}`);
+        expect(said(await verb('bob', earlier.id, 'sick/extend', { day: '2026-11-16', seen: seenOf(earlier) }))).toBe('422 VALIDATION_FAILED');
+      });
+
+      it('steps over days not worked', async () => {
+        const friday = card(await report('bob', { first_day: '2026-11-13' }));
+        await w.rows(`DELETE FROM ${w.real('leave_days')} WHERE request_id = '${friday.id}' AND day > '2026-11-13'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET last_day = '2026-11-13', units = 1000 WHERE id = ${friday.id}`);
+        const reply = await verb('bob', friday.id, 'sick/extend', { day: '2026-11-16', seen: seenOf(friday) });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply)).toMatchObject({ last_day: '2026-11-16', units: 2000 });
+      });
+
+      it('ends on a day, gives the later slots back, and keeps what was displaced before it', async () => {
+        const leave = await approved('ann', '2026-11-16', '2026-11-17');
+        const made = card(await report('ann', { first_day: '2026-11-16' }));
+        const reply = await verb('max', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply)).toMatchObject({ status: 'closed', last_day: '2026-11-16', units: 1000 });
+        expect((await rows(`request_id = '${leave}' AND day = '2026-11-17'`)).map((row) => [row['state'], Number(row['live'])])).toEqual([['approved', 1], ['approved', 1]]);
+        expect((await rows(`request_id = '${leave}' AND day = '2026-11-16'`)).every((row) => row['state'] === 'displaced')).toBe(true);
+        expect(await used(PERSON.ann)).toBe(2000);
+      });
+
+      it('holds who may, the day, and what was seen', async () => {
+        const made = await open();
+        const seen = seenOf(made);
+        expect(said(await verb('bob', made.id, 'sick/extend', { day: '2026-11-17', seen }))).toBe('404 NOT_FOUND');
+        expect(said(await verb('bob', made.id, 'sick/end', { day: '2026-11-16', seen }))).toBe('404 NOT_FOUND');
+        expect(said(await verb('ann', made.id, 'sick/end', { day: '2026-11-15', seen }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await verb('ann', made.id, 'sick/end', { day: '2026-11-17', seen }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: { ...seen, updated_at: '2020-01-01T00:00:00.000Z' } }))).toBe('409 LEAVE_MOVED');
+      });
+
+      it('does not extend a report that has ended', async () => {
+        const made = await open();
+        const ended = await verb('ann', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) });
+        expect(said(ended), ended.body).toBe('ok');
+        expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: seenOf(card(ended)) }))).toBe('409 LEAVE_MOVED');
+      });
+    });
   });
 }
