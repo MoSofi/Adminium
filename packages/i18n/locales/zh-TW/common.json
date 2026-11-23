@@ -98,33 +98,33 @@
       "openingApp": "正在開啟應用程式…",
       "signedInAs": "已登入為 {name}",
       "codeInvalid": "此驗證碼無效。請試試應用程式中最新的驗證碼。"
-    },
-    "confirmPerson": {
-      "title": "這是您的員工資料嗎？",
-      "checking": "正在確認登入身分…",
-      "signedOutBody": "請使用您自己的帳戶登入後回答。在此之前不會有任何變更。",
-      "signIn": "登入",
-      "signedInBody": "您目前以 {name} 的身分登入。選擇「是」後，您工作單位的一筆員工資料將連結到此帳戶。請僅在工作單位要求時這樣做。",
-      "confirm": "是的，這是我",
-      "otherAccount": "使用其他帳戶",
-      "doneTitle": "已完成連結",
-      "doneBody": "您的員工資料現已歸屬此帳戶。",
-      "deadTitle": "此連結無效",
-      "deadBody": "連結可能已過期、已被使用、已被新連結取代，或屬於其他帳戶。請向工作單位索取新連結，或使用其他帳戶登入。",
-      "failed": "操作未成功，請重試。",
-      "retry": "重試",
-      "continue": "繼續"
-    },
-    "code": {
-      "title": "輸入您的代碼",
-      "subtitle": "代碼在工作單位給您的紙條上。",
-      "label": "代碼",
-      "invalid": "請輸入紙條上的代碼。",
-      "submit": "繼續",
-      "back": "返回登入",
-      "failedTitle": "此代碼無效",
-      "failedBody": "請與紙條核對。如果仍然無效，請向工作單位索取新的代碼。"
     }
+  },
+  "slipCode": {
+    "title": "輸入您的代碼",
+    "subtitle": "代碼在工作單位給您的紙條上。",
+    "label": "代碼",
+    "invalid": "請輸入紙條上的代碼。",
+    "submit": "繼續",
+    "back": "返回登入",
+    "failedTitle": "此代碼無效",
+    "failedBody": "請與紙條核對。如果仍然無效，請向工作單位索取新的代碼。"
+  },
+  "confirmPerson": {
+    "title": "這是您的員工資料嗎？",
+    "checking": "正在確認登入身分…",
+    "signedOutBody": "請使用您自己的帳戶登入後回答。在此之前不會有任何變更。",
+    "signIn": "登入",
+    "signedInBody": "您目前以 {name} 的身分登入。選擇「是」後，您工作單位的一筆員工資料將連結到此帳戶。請僅在工作單位要求時這樣做。",
+    "confirm": "是的，這是我",
+    "otherAccount": "使用其他帳戶",
+    "doneTitle": "已完成連結",
+    "doneBody": "您的員工資料現已歸屬此帳戶。",
+    "deadTitle": "此連結無效",
+    "deadBody": "連結可能已過期、已被使用、已被新連結取代，或屬於其他帳戶。請向工作單位索取新連結，或使用其他帳戶登入。",
+    "failed": "操作未成功，請重試。",
+    "retry": "重試",
+    "continue": "繼續"
   },
   "nav": {
     "home": "首頁",

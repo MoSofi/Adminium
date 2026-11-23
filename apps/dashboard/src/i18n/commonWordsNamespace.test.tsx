@@ -109,6 +109,15 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'apps/RetiredAddress.tsx': [],
   'studio/apps/InstalledAppsCard.tsx': [],
   'designer/home/YourApps.tsx': [],
+  // The desktop app's words (`desktop`): its settings page, its chip and its banner, none of them drawn in a browser.
+  'desktop/DesktopSettingsPage.tsx': ['desktop/LanShareCard.tsx'],
+  'desktop/ShareBanner.tsx': [],
+  'shell/RuntimeChipHost.tsx': [],
+  // The preference controls (`prefs`), each waiting for itself wherever one of three screens draws it.
+  'account/prefControls.tsx': [],
+  // Two sign-in screens (`slipCode`, `confirmPerson`), each a lazy route of its own.
+  'auth/SlipCodePage.tsx': [],
+  'auth/ConfirmPersonPage.tsx': [],
   'pages/dashboard-builder/DashboardBuilder.tsx': [
     'pages/dashboard-builder/BuilderGrid.tsx',
     'pages/dashboard-builder/ConfigInspector.tsx',
@@ -147,6 +156,9 @@ function catalogued(key: string): unknown {
  */
 const KIT = 'kit-host/';
 
+/** A reader that draws nothing, so it cannot suspend: it waits with `commonWordsReady()` before it reads. */
+const WAITS_WITHOUT_DRAWING = ['desktop/menuLabels.ts'] as const;
+
 describe('the modules that read a deferred group of common', () => {
   const readers = sourceFiles(SRC)
     .filter((file) => !relative(SRC, file).split('\\').join('/').startsWith(KIT))
@@ -156,7 +168,8 @@ describe('the modules that read a deferred group of common', () => {
     .sort();
 
   it('each belong to a screen that waits for the words', () => {
-    const covered = Object.entries(SCREENS).flatMap(([root, parts]) => [root, ...parts]);
+    const covered = [...Object.entries(SCREENS).flatMap(([root, parts]) => [root, ...parts]), ...WAITS_WITHOUT_DRAWING];
+    for (const file of WAITS_WITHOUT_DRAWING) expect(readFileSync(join(SRC, file), 'utf8'), file).toContain('commonWordsReady()');
     expect(readers.filter((file) => !covered.includes(file))).toEqual([]);
     // A screen dropped from the list above would otherwise pass unseen.
     expect(readers.length).toBeGreaterThanOrEqual(12);
@@ -197,8 +210,8 @@ describe('the modules that read a deferred group of common', () => {
 
   it('name only keys the catalogue has', () => {
     // `audit.read` is spelled like a key of the `audit` group and is a permission's name (the router, the sidebar);
-    // `chat.budget`, `chat.waiting` and `chat.paused` are notification kinds (the notification settings' labels).
-    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused']);
+    // `chat.budget`, `chat.waiting`, `chat.paused` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
+    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed']);
     const missing = sourceFiles(SRC).flatMap((file) => keysIn(file).filter((key) => !notWords.has(key) && catalogued(key) === undefined).map((key) => `${relative(SRC, file)}: ${key}`));
     expect(missing).toEqual([]);
   });

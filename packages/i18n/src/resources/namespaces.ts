@@ -288,9 +288,12 @@ export const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'] as const;
  * `scheduler`, `chat`, `planning`), each read by one binding the page fetches
  * with its template and by nothing else. And `trial`: the trial's strips, its
  * Upgrade and its read-only state, drawn by a chunk the shell asks for only on
- * a trial.
+ * a trial. And `desktop`: the desktop app's settings, chip, banner and quit
+ * questions, which a browser never draws. `prefs`: the theme, density, accent
+ * and language controls of three lazy screens. `slipCode` and `confirmPerson`:
+ * the two sign-in screens a person reaches from a printed slip or a mailed link.
  */
-export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial'] as const;
+export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'desktop', 'prefs', 'slipCode', 'confirmPerson'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
 export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS } as const;

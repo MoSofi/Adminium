@@ -108,33 +108,33 @@ export default {
       "openingApp": "Die App wird geöffnet…",
       "signedInAs": "Angemeldet als {name}",
       "codeInvalid": "Dieser Code hat nicht funktioniert. Versuchen Sie den neuesten aus Ihrer App."
-    },
-    "confirmPerson": {
-      "title": "Ist das Ihr Mitarbeiterdatensatz?",
-      "checking": "Es wird geprüft, wer angemeldet ist…",
-      "signedOutBody": "Melden Sie sich mit Ihrem eigenen Konto an, um zu antworten. Bis dahin ändert sich nichts.",
-      "signIn": "Anmelden",
-      "signedInBody": "Sie sind als {name} angemeldet. Mit „Ja“ verknüpfen Sie einen Mitarbeiterdatensatz Ihres Arbeitgebers mit diesem Konto. Tun Sie das nur, wenn Ihr Arbeitgeber Sie darum gebeten hat.",
-      "confirm": "Ja, das bin ich",
-      "otherAccount": "Anderes Konto verwenden",
-      "doneTitle": "Sie sind verknüpft",
-      "doneBody": "Ihr Mitarbeiterdatensatz gehört jetzt zu diesem Konto.",
-      "deadTitle": "Dieser Link funktioniert nicht",
-      "deadBody": "Er ist möglicherweise abgelaufen, wurde bereits verwendet, durch einen neueren ersetzt oder ist für ein anderes Konto bestimmt. Bitten Sie Ihren Arbeitgeber um einen neuen Link oder melden Sie sich mit einem anderen Konto an.",
-      "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
-      "retry": "Erneut versuchen",
-      "continue": "Weiter"
-    },
-    "code": {
-      "title": "Code eingeben",
-      "subtitle": "Er steht auf dem Zettel, den Ihr Arbeitgeber Ihnen gegeben hat.",
-      "label": "Code",
-      "invalid": "Geben Sie den Code von Ihrem Zettel ein.",
-      "submit": "Weiter",
-      "back": "Zurück zur Anmeldung",
-      "failedTitle": "Dieser Code funktioniert nicht",
-      "failedBody": "Vergleichen Sie ihn mit Ihrem Zettel. Wenn er weiterhin nicht funktioniert, bitten Sie Ihren Arbeitgeber um einen neuen."
     }
+  },
+  "slipCode": {
+    "title": "Code eingeben",
+    "subtitle": "Er steht auf dem Zettel, den Ihr Arbeitgeber Ihnen gegeben hat.",
+    "label": "Code",
+    "invalid": "Geben Sie den Code von Ihrem Zettel ein.",
+    "submit": "Weiter",
+    "back": "Zurück zur Anmeldung",
+    "failedTitle": "Dieser Code funktioniert nicht",
+    "failedBody": "Vergleichen Sie ihn mit Ihrem Zettel. Wenn er weiterhin nicht funktioniert, bitten Sie Ihren Arbeitgeber um einen neuen."
+  },
+  "confirmPerson": {
+    "title": "Ist das Ihr Mitarbeiterdatensatz?",
+    "checking": "Es wird geprüft, wer angemeldet ist…",
+    "signedOutBody": "Melden Sie sich mit Ihrem eigenen Konto an, um zu antworten. Bis dahin ändert sich nichts.",
+    "signIn": "Anmelden",
+    "signedInBody": "Sie sind als {name} angemeldet. Mit „Ja“ verknüpfen Sie einen Mitarbeiterdatensatz Ihres Arbeitgebers mit diesem Konto. Tun Sie das nur, wenn Ihr Arbeitgeber Sie darum gebeten hat.",
+    "confirm": "Ja, das bin ich",
+    "otherAccount": "Anderes Konto verwenden",
+    "doneTitle": "Sie sind verknüpft",
+    "doneBody": "Ihr Mitarbeiterdatensatz gehört jetzt zu diesem Konto.",
+    "deadTitle": "Dieser Link funktioniert nicht",
+    "deadBody": "Er ist möglicherweise abgelaufen, wurde bereits verwendet, durch einen neueren ersetzt oder ist für ein anderes Konto bestimmt. Bitten Sie Ihren Arbeitgeber um einen neuen Link oder melden Sie sich mit einem anderen Konto an.",
+    "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+    "retry": "Erneut versuchen",
+    "continue": "Weiter"
   },
   "nav": {
     "home": "Start",

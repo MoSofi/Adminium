@@ -108,33 +108,33 @@ export default {
       "openingApp": "Ouverture de l’app…",
       "signedInAs": "Connecté en tant que {name}",
       "codeInvalid": "Ce code n’a pas fonctionné. Essayez le plus récent de votre app."
-    },
-    "confirmPerson": {
-      "title": "Cette fiche du personnel est-elle la vôtre ?",
-      "checking": "Vérification de la personne connectée…",
-      "signedOutBody": "Connectez-vous avec votre propre compte pour répondre. Rien ne change tant que vous ne l’avez pas fait.",
-      "signIn": "Se connecter",
-      "signedInBody": "Vous êtes connecté en tant que {name}. En répondant oui, vous reliez une fiche du personnel de votre employeur à ce compte. Ne le faites que si votre employeur vous l’a demandé.",
-      "confirm": "Oui, c’est moi",
-      "otherAccount": "Utiliser un autre compte",
-      "doneTitle": "Vous êtes relié",
-      "doneBody": "Votre fiche du personnel appartient désormais à ce compte.",
-      "deadTitle": "Ce lien ne fonctionne pas",
-      "deadBody": "Il a peut-être expiré, déjà été utilisé, été remplacé par un plus récent, ou il est destiné à un autre compte. Demandez-en un nouveau à votre employeur, ou connectez-vous avec un autre compte.",
-      "failed": "Cela n’a pas fonctionné. Réessayez.",
-      "retry": "Réessayer",
-      "continue": "Continuer"
-    },
-    "code": {
-      "title": "Saisissez votre code",
-      "subtitle": "Il figure sur le billet remis par votre employeur.",
-      "label": "Code",
-      "invalid": "Saisissez le code inscrit sur votre billet.",
-      "submit": "Continuer",
-      "back": "Retour à la connexion",
-      "failedTitle": "Ce code ne fonctionne pas",
-      "failedBody": "Vérifiez-le sur votre billet. S’il ne fonctionne toujours pas, demandez-en un nouveau à votre employeur."
     }
+  },
+  "slipCode": {
+    "title": "Saisissez votre code",
+    "subtitle": "Il figure sur le billet remis par votre employeur.",
+    "label": "Code",
+    "invalid": "Saisissez le code inscrit sur votre billet.",
+    "submit": "Continuer",
+    "back": "Retour à la connexion",
+    "failedTitle": "Ce code ne fonctionne pas",
+    "failedBody": "Vérifiez-le sur votre billet. S’il ne fonctionne toujours pas, demandez-en un nouveau à votre employeur."
+  },
+  "confirmPerson": {
+    "title": "Cette fiche du personnel est-elle la vôtre ?",
+    "checking": "Vérification de la personne connectée…",
+    "signedOutBody": "Connectez-vous avec votre propre compte pour répondre. Rien ne change tant que vous ne l’avez pas fait.",
+    "signIn": "Se connecter",
+    "signedInBody": "Vous êtes connecté en tant que {name}. En répondant oui, vous reliez une fiche du personnel de votre employeur à ce compte. Ne le faites que si votre employeur vous l’a demandé.",
+    "confirm": "Oui, c’est moi",
+    "otherAccount": "Utiliser un autre compte",
+    "doneTitle": "Vous êtes relié",
+    "doneBody": "Votre fiche du personnel appartient désormais à ce compte.",
+    "deadTitle": "Ce lien ne fonctionne pas",
+    "deadBody": "Il a peut-être expiré, déjà été utilisé, été remplacé par un plus récent, ou il est destiné à un autre compte. Demandez-en un nouveau à votre employeur, ou connectez-vous avec un autre compte.",
+    "failed": "Cela n’a pas fonctionné. Réessayez.",
+    "retry": "Réessayer",
+    "continue": "Continuer"
   },
   "nav": {
     "home": "Accueil",

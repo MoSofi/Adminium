@@ -108,32 +108,6 @@ export default {
       "openingApp": "Opening the app…",
       "signedInAs": "Signed in as {name}",
       "codeInvalid": "That code didn’t work. Try the newest one in your app."
-    },
-    "confirmPerson": {
-      "title": "Is this your staff record?",
-      "checking": "Checking who is signed in…",
-      "signedOutBody": "Sign in with your own account to answer. Nothing changes until you do.",
-      "signIn": "Sign in",
-      "signedInBody": "You are signed in as {name}. Saying yes links a staff record at your workplace to this account. Only do it if your workplace asked you to.",
-      "confirm": "Yes, this is me",
-      "otherAccount": "Use a different account",
-      "doneTitle": "You are linked",
-      "doneBody": "Your staff record now belongs to this account.",
-      "deadTitle": "This link doesn’t work",
-      "deadBody": "It may have expired, already been used, been replaced by a newer one, or be meant for a different account. Ask your workplace for a new one, or sign in with a different account.",
-      "failed": "That did not work. Try again.",
-      "retry": "Try again",
-      "continue": "Continue"
-    },
-    "code": {
-      "title": "Enter your code",
-      "subtitle": "It’s on the slip your workplace gave you.",
-      "label": "Code",
-      "invalid": "Enter the code from your slip.",
-      "submit": "Continue",
-      "back": "Back to sign in",
-      "failedTitle": "That code doesn’t work",
-      "failedBody": "Check it against your slip. If it still doesn’t work, ask your workplace for a new one."
     }
   },
   "nav": {
@@ -400,35 +374,6 @@ export default {
     "run": "Run",
     "selected": "{count, plural, one {# record} other {# records}}"
   },
-  "prefs": {
-    "theme": {
-      "label": "Theme",
-      "light": "Light",
-      "dark": "Dark",
-      "system": "System"
-    },
-    "accent": {
-      "label": "Accent color",
-      "indigo": "Indigo",
-      "blue": "Blue",
-      "teal": "Teal",
-      "violet": "Violet",
-      "rose": "Rose",
-      "red": "Red",
-      "orange": "Orange",
-      "black": "Black"
-    },
-    "density": {
-      "label": "Density",
-      "comfortable": "Comfortable",
-      "compact": "Compact"
-    },
-    "locale": {
-      "label": "Language",
-      "directionNote": "Text direction: right to left (set automatically by the language)",
-      "communityDraft": "This translation is a community draft — it has not been reviewed by a native speaker yet."
-    }
-  },
   "settings": {
     "defaults": {
       "title": "Global defaults",
@@ -606,79 +551,6 @@ export default {
       "alreadyCompleted": "This instance has already been set up. Sign in with the existing admin account.",
       "rejected": "The server rejected those details. Check the email and password and try again.",
       "failed": "Setup failed. Check your connection and try again."
-    }
-  },
-  "desktop": {
-    "settings": {
-      "explainer": "These settings apply to the Adminium app on this computer only. They are stored on this machine, not in the server’s settings.",
-      "title": "Desktop settings"
-    },
-    "security": {
-      "heading": "Sign-in"
-    },
-    "requireLogin": {
-      "label": "Require login on this device",
-      "description": "Adminium normally signs you in automatically on this computer. Turn this on to ask for your password at every launch — worth it if other people can use this machine. It takes effect the next time you open Adminium.",
-      "savedOn": "Login required on the next launch",
-      "savedOff": "Adminium will skip the login on this computer",
-      "saveFailed": "Could not save that setting. Try again."
-    },
-    "chip": {
-      "local": "Local",
-      "lanShare": "Local · Sharing on LAN",
-      "remoteDb": "Local + remote DB",
-      "remoteDbOffline": "Remote DB offline",
-      "remoteDbOfflineDetail": "Can't reach {names}. Pages for those connections show a reconnect state."
-    },
-    "lan": {
-      "heading": "Share on local network",
-      "label": "Let other devices on this network use Adminium",
-      "description": "Other computers, tablets and phones on the same network can open Adminium in a browser and sign in with their own account. Adminium has to stay open on this computer for them to reach it.",
-      "savedOn": "Sharing on your local network",
-      "savedOff": "Sharing stopped — Adminium is back to this computer only",
-      "saveFailed": "Could not change network sharing",
-      "noUsers": "You're the only person with an account, so nobody else can sign in yet. Sharing still works — you'll just need to invite people before they can use it.",
-      "usersUnknown": "Adminium couldn't check who else has an account on this computer. Sharing still works, and anyone with an account can sign in — this check is the only thing that failed.",
-      "acknowledge": "I understand — I'll invite people next",
-      "port": "Port",
-      "portHelper": "Default {port}",
-      "portInvalid": "Use a number between 1024 and 65535.",
-      "applyPort": "Change port",
-      "portInUse": "Port {port} is already in use by another program.",
-      "portInUseHint": "Nothing was changed — sharing is still off.",
-      "portInUseNoSuggestion": "Nothing was changed. Try a different port.",
-      "tryPort": "Try {port}",
-      "urlsHeading": "Open this on another device",
-      "noUrls": "This computer isn't connected to a network right now, so there's no address to share. Connect to Wi-Fi or plug in a cable and this list will fill in.",
-      "copyUrl": "Copy",
-      "sessions": "{count, plural, =0 {No devices signed in from this network} one {# device signed in from this network} other {# devices signed in from this network}}",
-      "sessionsUnknown": "Checking who is connected…",
-      "pending": "Starting to share…",
-      "mismatch": "Adminium is still reachable on this network",
-      "mismatchBody": "Sharing is switched off, but the server has not released the network yet. Restart Adminium to close it.",
-      "transportTitle": "Traffic on your local network is not encrypted.",
-      "transportBody": "Share only on networks you trust. For remote access, use Adminium self-host behind HTTPS.",
-      "firewall": "The first time you share, your operating system will ask whether to allow incoming connections — choose Allow, or other devices will not be able to reach Adminium.",
-      "manageTeam": "Manage users & roles"
-    },
-    "stop": {
-      "turn": "The Designer is in the middle of a turn.",
-      "start": "An app is being added to this project.",
-      "save": "Your changes are being saved.",
-      "restore": "An earlier version is being put back.",
-      "style": "The style is being changed.",
-      "other": "This project is being changed.",
-      "quitDetail": "If you quit now it is stopped where it is. What was already written stays.",
-      "closeDetail": "If you close the project now it is stopped where it is. What was already written stays.",
-      "quitAnyway": "Quit anyway",
-      "closeAnyway": "Close anyway",
-      "keepWorking": "Keep working",
-      "shareDetail": "If you share now it is stopped where it is. What was already written stays.",
-      "shareAnyway": "Stop and share"
-    },
-    "shared": {
-      "banner": "This project is shared on your network. The Designer is off while it is.",
-      "details": "Sharing details"
     }
   },
   "notifications": {

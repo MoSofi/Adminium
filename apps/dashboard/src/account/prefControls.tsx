@@ -12,6 +12,7 @@ import { isReviewed } from '@adminium/i18n';
 import { ACCENTS, type Accent, type Density, type ThemePref } from '@adminium/tokens';
 import { SegmentedControl, Select, cn } from '@adminium/ui';
 
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 
 export const THEME_VALUES: readonly ThemePref[] = ['light', 'dark', 'system'];
@@ -76,6 +77,7 @@ export function ThemeControl(props: {
   onChange: (value: ThemePref) => void;
   label: string;
 }): ReactNode {
+  useCommonWords();
   return (
     <SegmentedControl
       aria-label={props.label}
@@ -91,6 +93,7 @@ export function DensityControl(props: {
   onChange: (value: Density) => void;
   label: string;
 }): ReactNode {
+  useCommonWords();
   return (
     <SegmentedControl
       aria-label={props.label}
@@ -117,6 +120,7 @@ export function AccentControl(props: {
   onChange: (value: Accent) => void;
   label: string;
 }): ReactNode {
+  useCommonWords();
   return (
     <div role="radiogroup" aria-label={props.label} className="flex items-center gap-2">
       {ACCENT_VALUES.map((accent) => {
@@ -153,6 +157,7 @@ export function LocaleControl(props: {
    */
   inherit?: { label: string; selected: boolean; onSelect: () => void } | undefined;
 }): ReactNode {
+  useCommonWords();
   const { inherit } = props;
   return (
     <div className="max-w-64">
