@@ -8,3 +8,7 @@ export * from '../leave-shape.js';
 export * from './units.js';
 export * from './civil.js';
 export * from './count.js';
+export * from './entitlement.js';
+export { englandWales } from './preset-england-wales.js';
+export { germany, germanEntitlement, holdLimitDay } from './preset-germany.js';
+export { unitedStates, US_DEFAULT_DAYS } from './preset-us.js';
