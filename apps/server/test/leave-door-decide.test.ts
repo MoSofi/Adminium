@@ -31,7 +31,7 @@ for (const [dialect, available] of LEGS) {
     const charged = async () => Number((await w.rows(`SELECT COALESCE(SUM(units), 0) AS n FROM ${w.real('leave_day_lots')}`))[0]!['n']);
 
     beforeAll(async () => {
-      w = await leaveDoorWorld(dialect);
+      w = await leaveDoorWorld(dialect, undefined, [{ id: 8, who: 'hal', manager: null, roles: ['staff', 'hr'] }]);
     }, 120_000);
     afterAll(async () => {
       await w?.close();
@@ -132,6 +132,122 @@ for (const [dialect, available] of LEGS) {
       expect(states.filter((one) => one === 'displaced:dead')).toHaveLength(2);
       expect(states.filter((one) => one === 'approved:live')).toHaveLength(4);
       expect(await charged()).toBe(3000);
+    });
+
+    describe('two steps', () => {
+      /** Six working days: over the policy's five. */
+      const long = { first_day: '2026-12-07', last_day: '2026-12-14' };
+      const suspended = async (people: string[], body: () => Promise<void>) => {
+        const set = (status: string) => w.meta.db.updateTable('adminium_users').set({ status } as never).where('id', 'in', people.map((one) => w.ids[one]!)).execute();
+        await set('suspended');
+        try {
+          await body();
+        } finally {
+          await set('active');
+        }
+      };
+
+      it('waits for HR after the manager, holding its days, and only then is approved', async () => {
+        const row = await make(long);
+        const first = await decide('max', row, 'approved');
+        expect(said(first), first.body).toBe('ok');
+        expect(dataOf(first)).toMatchObject({ status: 'pending', step: 2 });
+        expect(await stored(row.id)).toMatchObject({ status: 'pending', step: 2, units_frozen: null });
+        expect(new Set(await days(row.id))).toEqual(new Set(['pending:live']));
+        expect((await notices(row.id, 'step')).sort()).toEqual([4, 8]);
+        expect(await notices(row.id, 'decided')).toEqual([]);
+        const second = await decide('hana', dataOf(first), 'approved');
+        expect(said(second), second.body).toBe('ok');
+        expect(await stored(row.id)).toMatchObject({ status: 'approved', step: null, units: 6000, units_frozen: 6000 });
+        expect(await events(row.id)).toEqual(['asked/person/pending', 'step-approved/manager/pending', 'approved/hr/approved']);
+        expect(await notices(row.id, 'decided')).toEqual([PERSON.ann]);
+      });
+
+      it('holds whoever read the first step to it, even in the same second', async () => {
+        const row = await make(long);
+        expect(said(await decide('max', row, 'approved'))).toBe('ok');
+        expect(said(await decide('hana', row, 'approved'))).toBe('409 LEAVE_MOVED');
+        expect(await stored(row.id)).toMatchObject({ status: 'pending', step: 2 });
+      });
+
+      it('never lets the first signer sign the second step, even as HR', async () => {
+        const row = await make(long);
+        const first = dataOf(await decide('hana', row, 'approved', 'Max is out'));
+        expect(first).toMatchObject({ status: 'pending', step: 2 });
+        expect(said(await decide('hana', first, 'approved', 'Again'))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await decide('max', first, 'approved'))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await decide('hal', first, 'approved'))).toBe('ok');
+      });
+
+      it('a sole HR who signs first does not strand it: one step, as both', async () => {
+        await suspended(['hal'], async () => {
+          const row = await make(long);
+          expect(said(await decide('hana', row, 'approved', 'Max is out'))).toBe('ok');
+          expect(await stored(row.id)).toMatchObject({ status: 'approved', step: null });
+          const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${row.id}' AND kind = 'approved'`);
+          expect(JSON.stringify(event!['data'])).toContain('as-both');
+        });
+      });
+
+      it('a manager who is also HR signs once, as both', async () => {
+        await w.rows(`UPDATE ${w.real('employees')} SET manager_id = 4 WHERE id = 2`);
+        try {
+          const row = await make(long);
+          expect(said(await decide('hana', row, 'approved'))).toBe('ok');
+          expect(await stored(row.id)).toMatchObject({ status: 'approved' });
+          expect(await events(row.id)).toEqual(['asked/person/pending', 'approved/manager/approved']);
+        } finally {
+          await w.rows(`UPDATE ${w.real('employees')} SET manager_id = 1 WHERE id = 2`);
+        }
+      });
+
+      it('with no HR at all goes to the next person up', async () => {
+        await suspended(['hana', 'hal'], async () => {
+          const row = await make(long);
+          const first = dataOf(await decide('max', row, 'approved'));
+          expect(first).toMatchObject({ status: 'pending', step: 2 });
+          expect(await notices(row.id, 'step')).toEqual([5]);
+          expect(said(await decide('cora', first, 'approved'))).toBe('ok');
+          expect(await events(row.id)).toEqual(['asked/person/pending', 'step-approved/manager/pending', 'approved/next-up/approved']);
+        });
+      });
+
+      it('with nobody left to sign is one step, and says so', async () => {
+        await suspended(['hana', 'hal', 'cora', 'nia'], async () => {
+          const row = await make(long);
+          expect(said(await decide('max', row, 'approved'))).toBe('ok');
+          expect(await stored(row.id)).toMatchObject({ status: 'approved' });
+          const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${row.id}' AND kind = 'approved'`);
+          expect(JSON.stringify(event!['data'])).toContain('no-second-signer');
+        });
+      });
+
+      it('takes one step when a new holiday brings it under the line', async () => {
+        const row = await make(long);
+        await w.rows(`INSERT INTO ${w.real('days')} (id, location_id, day, name, kind) VALUES (901, '1', '2026-12-08', 'A new holiday', 'holiday')`);
+        try {
+          expect(said(await decide('max', row, 'approved'))).toBe('ok');
+          expect(await stored(row.id)).toMatchObject({ status: 'approved', units: 5000 });
+        } finally {
+          await w.rows(`DELETE FROM ${w.real('days')} WHERE id = 901`);
+        }
+      });
+
+      it('declined at the second step gives everything back', async () => {
+        const row = await make(long);
+        const first = dataOf(await decide('max', row, 'approved'));
+        expect(said(await decide('hana', first, 'declined'))).toBe('ok');
+        expect(await stored(row.id)).toMatchObject({ status: 'declined', step: null });
+        expect(await charged()).toBe(0);
+      });
+    });
+
+    it('lets HR step in only with a reason', async () => {
+      const row = await make();
+      expect(said(await decide('hana', row, 'approved'))).toBe('422 VALIDATION_FAILED');
+      expect(await stored(row.id)).toMatchObject({ status: 'pending' });
+      expect(said(await decide('hana', row, 'approved', 'Max is unreachable'))).toBe('ok');
+      expect(await events(row.id)).toEqual(['asked/person/pending', 'approved/hr/approved']);
     });
 
     it('never tells the cover a type', async () => {

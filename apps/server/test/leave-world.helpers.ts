@@ -91,13 +91,14 @@ export interface ExtraPerson {
   who: string;
   manager: number | null;
   position?: number;
+  roles?: readonly string[];
 }
 
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
 export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, ['staff']])) }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";
@@ -128,8 +129,8 @@ export const asking = (over: Record<string, unknown> = {}): Record<string, unkno
 /** The company with who a door has to tell apart: Cora is Max's manager, Nia manages Ned and can cover for Max. */
 export const DOOR_PEOPLE: readonly ExtraPerson[] = [{ id: 5, who: 'cora', manager: null }, { id: 6, who: 'nia', manager: null }, { id: 7, who: 'ned', manager: 6 }];
 
-export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppManifest()): Promise<LeaveWorld> {
-  const w = await leaveWorld(dialect, manifest, undefined, undefined, DOOR_PEOPLE);
+export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), more: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
+  const w = await leaveWorld(dialect, manifest, undefined, undefined, [...DOOR_PEOPLE, ...more]);
   await w.rows(`UPDATE ${w.real('employees')} SET manager_id = 5 WHERE id = 1`);
   return w;
 }
