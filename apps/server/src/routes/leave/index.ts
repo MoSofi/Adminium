@@ -4,25 +4,52 @@
  * leave from the app's screens, and, as the verbs land, every move of a
  * request. Signed-in people only: a key is nobody's own leave.
  *
- *   GET /leave/:connectionId/:table/state   my figures, from the one read
+ *   GET  /leave/:connectionId/:table/state        my figures, from the one read
+ *   POST /leave/:connectionId/:table/:id/cancel   take back my request, before approval
+ *   POST /leave/:connectionId/:table/:id/withdraw take back approved leave, with a reason
+ *   POST /leave/:connectionId/:table/:id/change/ask   ask to move approved leave; holds no days
+ *   POST /leave/:connectionId/:table/:id/change/decide   approve or decline it
+ *   POST /leave/:connectionId/:table/:id/back-early/ask, /confirm   the remaining days return
+ *   POST /leave/:connectionId/:table/sick         report sick: always goes in, and displaces leave
+ *   POST /leave/:connectionId/:table/:id/sick/extend, /end   a day at a time
+ *   POST /leave/:connectionId/:table/:id/sick/confirm-return   HR hands displaced days back
+ *   POST /leave/:connectionId/:table/record-past   a manager or HR records a past absence
+ *   POST /leave/:connectionId/notices/:id/read    my notice, read
+ *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
+ *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
+ *
+ * A move answers the row's fixed card: never a type, a balance or an event.
  */
+import { leaveCore } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { auditExempt } from '../../audit/coverage.js';
+import { auditExempt, audited } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
+import { afterRecordWrite } from '../../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import type { WriteTarget } from '../../crud/write-context.js';
-import type { RecordWriteService } from '../../crud/write-service.js';
-import { ForbiddenError, NotFoundError } from '../../errors.js';
+import type { Row } from '../../crud/mask.js';
+import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
+import { withSeenState } from '../../crud/seen-state.js';
+import { dayOf, instantOf } from '../../crud/states.js';
+import type { LeaveAct, WriteContext, WriteTarget } from '../../crud/write-context.js';
+import { requestWriteContext, type RecordWriteService } from '../../crud/write-service.js';
+import { bindWriteValue } from '../../crud/write-values.js';
+import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
+import { LeaveRetried } from '../../leave/verbs/index.js';
+import { mapDbError } from '../data/index.js';
+import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
+import { clientKeySecret } from '../public/tree.js';
 
 export interface LeaveRouteDeps {
   meta: MetaDb;
   manager: ConnectionManager;
-  writes: Pick<RecordWriteService, 'leave'>;
+  writes: Pick<RecordWriteService, 'leave' | 'update' | 'create'>;
+  /** What a retry key is kept as is keyed by this server's secret. */
+  secret?: string | undefined;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
 }
 
@@ -56,6 +83,53 @@ const standingReply = z.object({
   }),
 });
 
+const rowParams = leaveParams.extend({ id: z.string().min(1).max(64) });
+
+/** What the person saw the row as: a move from anything else is refused. */
+const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.string().max(64).nullable().optional() }).strict();
+
+const dayText = z.string().refine(leaveCore.isCivilDay, 'a day, written YYYY-MM-DD');
+const partChoice = z.enum(['full', 'am', 'pm']);
+
+/** The one shape a move answers, whoever asks. It holds no type. */
+const cardReply = z.object({
+  data: z.object({
+    id: z.string(),
+    status: z.string(),
+    step: z.number().nullable(),
+    first_day: z.string().nullable(),
+    last_day: z.string().nullable(),
+    first_part: z.string().nullable(),
+    last_part: z.string().nullable(),
+    units: z.number(),
+    proposal_first_day: z.string().nullable(),
+    proposal_last_day: z.string().nullable(),
+    updated_at: z.string().nullable(),
+  }),
+});
+
+const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+
+function cardOf(row: Row): z.infer<typeof cardReply> {
+  const at = instantOf(row['updated_at']);
+  return {
+    data: {
+      id: String(row['id']),
+      status: String(row['status']),
+      step: whole(row['step']),
+      first_day: dayOf(row['first_day']),
+      last_day: dayOf(row['last_day']),
+      first_part: word(row['first_part']),
+      last_part: word(row['last_part']),
+      units: whole(row['units']) ?? 0,
+      proposal_first_day: dayOf(row['proposal_first_day']),
+      proposal_last_day: dayOf(row['proposal_last_day']),
+      updated_at: at === null ? null : new Date(at).toISOString(),
+    },
+  };
+}
+
 export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
   return async (app) => {
     /** The leave table a route names, for somebody signed in who may read it. Anything else is a table that is not there. */
@@ -80,6 +154,277 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       const target = { connectionId: params.connectionId, view, table, db: handle.db, dialect: handle.dialect } as unknown as WriteTarget;
       return { rule, runtime, target, userId: principal.id };
     }
+
+    /**
+     * One move of one request, through the write service: under the person's
+     * lock, held to the state seen, with the verb's work in the same
+     * transaction. A sample person's row is refused before anything else.
+     */
+    async function move(request: FastifyRequest, params: z.infer<typeof rowParams>, input: { verb: string; to?: string; seen?: z.infer<typeof seenBody>; values?: Row; note?: string | undefined; data?: Record<string, unknown> | undefined }) {
+      const { rule, runtime, target, userId } = await leaveTable(request, params);
+      const { table } = target;
+      let pk: Row;
+      try {
+        pk = parseRecordId(table, params.id);
+      } catch {
+        throw new NotFoundError('Record not found.');
+      }
+      const stored = await fetchByPk(target.db, table, pk);
+      if (stored === undefined) throw new NotFoundError('Record not found.');
+      if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+      // A verb with no `seen` is held to the state it read just now.
+      const seen = input.seen ?? { status: String(stored['status']) };
+      const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
+      const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: seen.status, to: input.to } }), leave };
+      const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);
+      const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : seen.status);
+      const outcome = await deps.writes.update({
+        target,
+        pk,
+        values,
+        context,
+        mapError: (error) => mapDbError(error, table),
+        announce: async (done) => {
+          await afterRecordWrite(app, { request, connectionId: target.connectionId, table, action: 'update', entity: { connectionId: target.connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: done.before ?? stored, after: done.after, origin: 'action' });
+        },
+      });
+      if (outcome.after === null) throw new NotFoundError('Record not found.');
+      return cardOf(outcome.after);
+    }
+
+    app.post(
+      '/leave/:connectionId/:table/:id/cancel',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'cancel', to: 'cancelled', seen: request.body.seen }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/withdraw',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ reason: z.string().min(1).max(500), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'withdraw', to: 'withdrawn', seen: request.body.seen, note: request.body.reason }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/change/ask',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => {
+        const { first_day, last_day, first_part, last_part, seen } = request.body;
+        return move(request, request.params, { verb: 'change/ask', seen, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/change/decide',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'change/decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/back-early/ask',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ last_day: dayText, seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'back-early/ask', seen: request.body.seen, data: { last_day: request.body.last_day } }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/back-early/confirm',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ last_day: dayText, note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'back-early/confirm', seen: request.body.seen, note: request.body.note, data: { last_day: request.body.last_day } }),
+    );
+
+    for (const [name, to] of [['extend', undefined], ['end', 'closed']] as const) {
+      app.post(
+        `/leave/:connectionId/:table/:id/sick/${name}`,
+        {
+          preHandler: app.requireAuth,
+          config: { audit: audited('rbac') },
+          schema: { params: rowParams, body: z.object({ day: dayText, seen: seenBody }).strict(), response: { 200: cardReply } },
+        },
+        (request) => move(request, request.params, { verb: `sick/${name}`, ...(to === undefined ? {} : { to }), seen: request.body.seen, data: { day: request.body.day } }),
+      );
+    }
+
+    app.post(
+      '/leave/:connectionId/:table/:id/sick/confirm-return',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional() }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true } }),
+    );
+
+    const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
+
+    app.post(
+      '/leave/:connectionId/:table/sick',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: leaveParams, body: z.object({ employee_id: z.union([z.string().min(1).max(64), z.number().int()]).optional(), first_day: dayText, first_part: partChoice.optional(), client_key: z.string().min(1).max(64) }).strict(), response: { 200: cardReply, 201: cardReply } },
+      },
+      async (request, reply) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        const { table, connectionId, view } = target;
+        const named = request.body.employee_id === undefined ? undefined : String(request.body.employee_id);
+        const whose = await runtime.sickFor(target, rule, userId, named);
+        if (await runtime.isSample(target, rule, whose.employeeId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+        const retry = staffRetryKey(retrySecret, await declaredColumns(deps.meta, connectionId, view, table), connectionId, table, userId, request.body.client_key);
+        const sent = (await target.db.selectFrom(table.id as never).selectAll().where(target.db.dynamic.ref(retry.column), '=', retry.hash as never).limit(1).executeTakeFirst()) as Row | undefined;
+        if (sent !== undefined) return reply.status(200).send(cardOf(sent));
+        // An open report runs to today, and is extended a day at a time.
+        const lastDay = request.body.first_day > whose.today ? request.body.first_day : whose.today;
+        const context: WriteContext = { ...requestWriteContext(request, 'leave'), leave: { verb: 'sick', by: userId } };
+        try {
+          const row = await deps.writes.create({
+            target,
+            values: { employee_id: whose.employeeId, leave_type_id: whose.typeId, first_day: request.body.first_day, last_day: lastDay, first_part: request.body.first_part ?? 'full', last_part: 'full', [retry.column]: retry.hash },
+            context,
+            mapError: (error) => {
+              if (error instanceof LeaveRetried) throw error;
+              return mapDbError(error, table);
+            },
+            announce: async (made) => {
+              const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
+              await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+            },
+          });
+          return await reply.status(201).send(cardOf(row));
+        } catch (error) {
+          if (error instanceof LeaveRetried) return reply.status(200).send(cardOf(error.row));
+          throw error;
+        }
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/record-past',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: leaveParams,
+          body: z.object({ employee_id: z.union([z.string().min(1).max(64), z.number().int()]), type: z.union([z.string().min(1).max(64), z.number().int()]), first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), reason: z.string().min(1).max(500) }).strict(),
+          response: { 201: cardReply },
+        },
+      },
+      async (request, reply) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        const { table, connectionId } = target;
+        const { employee_id, type, first_day, last_day, first_part, last_part, reason } = request.body;
+        if (await runtime.isSample(target, rule, String(employee_id))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+        const context: WriteContext = { ...requestWriteContext(request, 'leave'), leave: { verb: 'record-past', by: userId, note: reason } };
+        const row = await deps.writes.create({
+          target,
+          values: { employee_id, leave_type_id: type, first_day, last_day, first_part: first_part ?? 'full', last_part: last_part ?? 'full' },
+          context,
+          mapError: (error) => mapDbError(error, table),
+          announce: async (made) => {
+            const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
+            await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+          },
+        });
+        return reply.status(201).send(cardOf(row));
+      },
+    );
+
+    /** The leave tables of a connection this person may read: where a notice of theirs can be. */
+    async function leaveTablesOf(request: FastifyRequest, connectionId: string) {
+      const view = await deps.viewFor(connectionId);
+      if (view === null) throw new NotFoundError('Record not found.');
+      const out: Awaited<ReturnType<typeof leaveTable>>[] = [];
+      for (const table of view.model.tables.filter((one) => one.leave !== undefined)) {
+        try {
+          out.push(await leaveTable(request, { connectionId, table: table.id }));
+        } catch (error) {
+          if (!(error instanceof NotFoundError)) throw error;
+        }
+      }
+      if (out.length === 0) throw new NotFoundError('Record not found.');
+      return out;
+    }
+
+    /** The first leave table whose kept rows answer for this id: an app's rows are never another's. */
+    async function onKeptRow<T>(request: FastifyRequest, connectionId: string, run: (one: Awaited<ReturnType<typeof leaveTable>>) => Promise<T>): Promise<T> {
+      let missing: unknown = new NotFoundError('Record not found.');
+      for (const one of await leaveTablesOf(request, connectionId)) {
+        try {
+          return await run(one);
+        } catch (error) {
+          if (!(error instanceof NotFoundError)) throw error;
+          missing = error;
+        }
+      }
+      throw missing;
+    }
+
+    const keptParams = z.object({ connectionId: z.string().min(1).max(64), id: z.string().min(1).max(64) });
+
+    app.post(
+      '/leave/:connectionId/notices/:id/read',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), read_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.noticeRead(target, rule, request.params.id, userId));
+        await app.rbac.audit(request, { category: 'data', action: 'leave.notice.read', changes: { after: { id: data.id, read_at: data.read_at } } });
+        return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/expiry/:id/seen',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), seen_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySeen(target, rule, request.params.id, userId));
+        // What proves a lapse lawful: on the record, with who and when.
+        await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
+        return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/expiry/:id/send',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), sent_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySend(target, rule, request.params.id, userId));
+        await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.send', changes: { after: { id: data.id, sent_at: data.sent_at } } });
+        return { data };
+      },
+    );
 
     app.get(
       '/leave/:connectionId/:table/state',

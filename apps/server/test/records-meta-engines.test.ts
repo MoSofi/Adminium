@@ -14,7 +14,7 @@ import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { EmailSendReport } from '../src/email/send.js';
-import { META_ENGINES } from './meta-dialects.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -75,6 +75,7 @@ const dataOf = <T>(res: Reply): T => (res.json() as { data: T }).data;
 
 for (const engine of META_ENGINES) {
   describe.skipIf(!engine.available)(`Record keeping, meta store on ${engine.name}`, () => {
+    let handle: MetaHandle;
     let s: WholeServer;
     let heldPerson: string;
     let heldLetter: number;
@@ -89,7 +90,8 @@ for (const engine of META_ENGINES) {
     const sweepName = (): string => `${s.connectionId}/staffapp/letters`;
 
     beforeAll(async () => {
-      s = await wholeServer('sqlite', manifest(), { metaEngine: engine, people: { kim: [], rita: ['clerk'] } });
+      handle = await engine.make();
+      s = await wholeServer('sqlite', manifest(), { meta: handle.meta, people: { kim: [], rita: ['clerk'] } });
       const keeper = await rolesRepo(s.meta).findBySlug('record-keeper');
       await rolesRepo(s.meta).assignToUser(s.ids['kim']!, keeper!.id);
       heldPerson = String(await made('owner', 'people', { name: 'Noa' }));
@@ -99,6 +101,7 @@ for (const engine of META_ENGINES) {
     }, 180_000);
     afterAll(async () => {
       await s?.close();
+      await handle?.destroy();
     });
 
     it('writes the read log first, and sends no row when it cannot', async () => {

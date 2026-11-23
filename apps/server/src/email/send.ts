@@ -52,6 +52,7 @@ import {
   type EnqueueJobInput,
   type Job,
   type MetaDb,
+  NO_MAILBOX_DOMAIN,
 } from '@adminium/meta';
 import { dirForLocale, isLocaleId } from '@adminium/i18n';
 import { createServerI18n } from '@adminium/i18n/server';
@@ -718,6 +719,11 @@ async function queueRendered(deps: EnqueueEmailDeps, input: EnqueueRenderedEmail
   }
   const to = input.to.trim();
   if (to.length === 0) return null;
+  // The one check: every mail is queued here, and that domain can never be delivered to.
+  if (to.toLowerCase().includes(`@${NO_MAILBOX_DOMAIN}`)) {
+    deps.logger?.info({ templateKey: input.templateKey }, 'an email was not queued: its recipient signs in with a name and has no mailbox');
+    return null;
+  }
   // Past a trial's end date only the account flows' mail goes out: every other kind stops here, where all mail is queued.
   if (!account && !userMailOpen()) {
     deps.logger?.info({ templateKey: input.templateKey }, 'an email was not queued: this trial has ended, so only sign-in and account mail goes out');

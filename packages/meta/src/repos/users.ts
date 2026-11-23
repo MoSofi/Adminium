@@ -8,6 +8,7 @@ import { sql, type ExpressionBuilder, type Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import { NO_MAILBOX_DOMAIN } from '../sign-in-key.js';
 import { recoveryCodesSchema, userStatusSchema, type UserStatus } from '../schema/json-payloads.js';
 import type { AdminiumUsersTable, MetaDB } from '../schema/tables.js';
 import { MetaValidationError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
@@ -351,6 +352,12 @@ export function usersRepo(meta: MetaDb) {
         .set({ lastLoginAt: at, updatedAt: at })
         .where('id', '=', userId)
         .execute();
+    },
+
+    /** Whether anybody here signs in with a name: the sign-in form then takes one. */
+    async hasSignInNames(): Promise<boolean> {
+      const row = await db.selectFrom('adminium_users').select('id').where('email', 'like', `%@${NO_MAILBOX_DOMAIN}`).limit(1).executeTakeFirst();
+      return row !== undefined;
     },
 
     async count(): Promise<number> {

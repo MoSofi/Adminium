@@ -4,6 +4,8 @@
  * Max manages Ann and Bob; Hana is HR; Sheffield's calendar is confirmed for
  * 2026 and 2027; the clock is pinned to Tuesday 17 November 2026.
  */
+import type { MetaDb } from '@adminium/meta';
+
 import { leaveManifest, leaveTables, refOf, type Doc } from '../../../packages/manifest/test/leave-fixture.js';
 import type { Dialect, WholeServer } from './whole-server.helpers.js';
 import { wholeServer } from './whole-server.helpers.js';
@@ -54,7 +56,7 @@ export function leaveAppManifest(): Doc {
 export function leaveMailManifest(): Doc {
   const manifest = leaveAppManifest();
   const required = manifest['requiredSchema'] as { tables: Doc[] };
-  const kinds = ['leave-asked', 'leave-sick-reported'];
+  const kinds = ['leave-asked', 'leave-sick-reported', 'leave-expiry'];
   required.tables = required.tables.map((table) => (table['ref'] === 'employees' ? { ...table, columns: [...columnsOf(table), { ref: 'work_email', type: 'text', maxLength: 254, nullable: true }] } : table));
   required.tables.push({
     ref: 'outbox_messages',
@@ -64,6 +66,8 @@ export function leaveMailManifest(): Doc {
       { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
       { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
       fk('notice_id', 'notices'),
+      fk('expiry_id', 'expiry_notices'),
+      { ref: 'body_override', type: 'text', maxLength: 1000, nullable: true },
       fk('employee_id', 'employees'),
       { ref: 'error', type: 'text', maxLength: 200, nullable: true },
       { ref: 'sent_at', type: 'timestamptz', nullable: true },
@@ -71,8 +75,8 @@ export function leaveMailManifest(): Doc {
   });
   manifest['outbox'] = {
     table: 'outbox_messages',
-    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at' },
-    links: { notice: 'notice_id', person: 'employee_id' },
+    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at', bodyOverride: 'body_override' },
+    links: { notice: 'notice_id', expiry: 'expiry_id', person: 'employee_id' },
     recipient: { via: 'employee_id', table: 'employees', email: 'work_email', name: 'work_email' },
     kinds: Object.fromEntries(kinds.map((kind) => [kind, `people-${kind}`])),
     classes: Object.fromEntries(kinds.map((kind) => [kind, 'service'])),
@@ -84,8 +88,8 @@ export function leaveMailManifest(): Doc {
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
-export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest()): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW } });
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";

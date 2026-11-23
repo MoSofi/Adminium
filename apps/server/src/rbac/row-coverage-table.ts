@@ -11,6 +11,8 @@
  */
 import { noRows, rows, type RowMark } from './row-coverage.js';
 
+const LEAVE_VERB = 'A leave move, judged under the person\'s lock against who the row belongs to and who decides it: a row the caller has no part in answers as not there, and the reply is the fixed card.';
+
 export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   // --- /about
   'GET /api/v1/about': noRows('The product\'s own version and update check.'),
@@ -31,6 +33,20 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/add-ons/:key/connect/accounts/:id/disconnect': noRows('An install-level account: tied to the add-on, no source row.'),
   'GET /api/v1/add-ons/:key/oauth/callback': noRows('Changes nothing and reads no row: hands a provider\'s answer to the door page.'),
   'POST /api/v1/calendars/hook/:provider/:channel': noRows('A calendar service calling back: finds a channel by its id and asks for a read. No source row.'),
+  'POST /api/v1/leave/:connectionId/:table/:id/cancel': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/withdraw': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/change/ask': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/change/decide': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/back-early/ask': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/back-early/confirm': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/sick': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/sick/extend': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/sick/end': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/sick/confirm-return': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/record-past': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/notices/:id/read': rows('safe', 'Marks one notice read, only for the person it was written to; anyone else is told it is not there.'),
+  'POST /api/v1/leave/:connectionId/expiry/:id/send': rows('safe', 'Queues one expiry notice\'s stored words again, for the app\'s HR alone; anyone else is told it is not there.'),
+  'POST /api/v1/leave/:connectionId/expiry/:id/seen': rows('safe', 'Marks one expiry notice seen, only for the person it is about; anyone else is told it is not there.'),
   'GET /api/v1/leave/:connectionId/:table/state': rows('safe', 'A person\'s own figures, found by their signed-in id and worked out by the one leave read: nobody else\'s row is reachable.'),
   'GET /api/v1/apps/:key/people/access': rows('visible', 'Each person is answered only after a read of their row through the reader\'s row limits.'),
   'POST /api/v1/apps/:key/people/invite': rows('visible', 'Each person is invited only after a read of their row through the inviter\'s row limits.'),
@@ -184,6 +200,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/auth/password/forgot': noRows('Sign-in, sessions and passwords.'),
   'POST /api/v1/auth/password/reset': noRows('Sign-in, sessions and passwords.'),
   'GET /api/v1/auth/session': noRows('Sign-in, sessions and passwords.'),
+  'GET /api/v1/auth/sign-in-options': noRows('Whether the sign-in form takes a name; says nothing of anybody.'),
   'GET /api/v1/auth/sessions': noRows('Sign-in, sessions and passwords.'),
   'DELETE /api/v1/auth/sessions/:id': noRows('Sign-in, sessions and passwords.'),
   // --- /automation-runs

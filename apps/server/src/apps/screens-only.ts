@@ -196,7 +196,23 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
  * The leave door, from the app's own screens. Each route answers only for the
  * person asking, or for the people `decidersOf` names them for (`routes/leave`).
  */
-const LEAVE_ROUTES: ReadonlySet<string> = new Set(['GET /leave/:connectionId/:table/state']);
+const LEAVE_ROUTES: ReadonlySet<string> = new Set([
+  'GET /leave/:connectionId/:table/state',
+  'POST /leave/:connectionId/:table/:id/cancel',
+  'POST /leave/:connectionId/:table/:id/withdraw',
+  'POST /leave/:connectionId/:table/:id/change/ask',
+  'POST /leave/:connectionId/:table/:id/change/decide',
+  'POST /leave/:connectionId/:table/:id/back-early/ask',
+  'POST /leave/:connectionId/:table/:id/back-early/confirm',
+  'POST /leave/:connectionId/:table/sick',
+  'POST /leave/:connectionId/:table/:id/sick/extend',
+  'POST /leave/:connectionId/:table/:id/sick/end',
+  'POST /leave/:connectionId/:table/:id/sick/confirm-return',
+  'POST /leave/:connectionId/:table/record-past',
+  'POST /leave/:connectionId/notices/:id/read',
+  'POST /leave/:connectionId/expiry/:id/seen',
+  'POST /leave/:connectionId/expiry/:id/send',
+]);
 
 /**
  * Whether a screens-only person may make this API call, judged by the ROUTE

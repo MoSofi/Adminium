@@ -18,7 +18,7 @@ import { refuseLeaveWrite, type LeaveGateTarget } from '../src/leave/gate.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const KEPT_ID = 'main.kept';
-const model = { tables: [{ id: 'main.requests', leave: { version: 1, tables: { leaveDays: KEPT_ID } } }] } as unknown as NonNullable<LeaveGateTarget['view']>['model'];
+const model = { tables: [{ id: 'main.requests', leave: { version: 1, tables: { leaveDays: KEPT_ID } } }] } as unknown as NonNullable<NonNullable<LeaveGateTarget['view']>['model']>;
 const request: LeaveGateTarget = { table: { id: 'main.requests', table: { leave: { version: 1, tables: { leaveDays: KEPT_ID } } as never } }, view: { model } };
 const kept: LeaveGateTarget = { table: { id: KEPT_ID, table: {} }, view: { model } };
 const plain: LeaveGateTarget = { table: { id: 'main.other', table: {} }, view: { model } };

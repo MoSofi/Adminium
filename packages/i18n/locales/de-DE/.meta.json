@@ -4395,6 +4395,62 @@
     "status": "mt",
     "srcHash": "744cf406f310"
   },
+  "common.auth.confirmPerson.checking": {
+    "status": "mt",
+    "srcHash": "bb5c34785dc0"
+  },
+  "common.auth.confirmPerson.confirm": {
+    "status": "mt",
+    "srcHash": "1094e5b37221"
+  },
+  "common.auth.confirmPerson.continue": {
+    "status": "mt",
+    "srcHash": "2e02623966f9"
+  },
+  "common.auth.confirmPerson.deadBody": {
+    "status": "mt",
+    "srcHash": "9d9a1e411ac3"
+  },
+  "common.auth.confirmPerson.deadTitle": {
+    "status": "mt",
+    "srcHash": "642f49c6028c"
+  },
+  "common.auth.confirmPerson.doneBody": {
+    "status": "mt",
+    "srcHash": "91f4e4d042f6"
+  },
+  "common.auth.confirmPerson.doneTitle": {
+    "status": "mt",
+    "srcHash": "1bc991ac8616"
+  },
+  "common.auth.confirmPerson.failed": {
+    "status": "mt",
+    "srcHash": "fa9c0cf87f18"
+  },
+  "common.auth.confirmPerson.otherAccount": {
+    "status": "mt",
+    "srcHash": "9bdf700bec34"
+  },
+  "common.auth.confirmPerson.retry": {
+    "status": "mt",
+    "srcHash": "042c862e4467"
+  },
+  "common.auth.confirmPerson.signIn": {
+    "status": "mt",
+    "srcHash": "ada2e9e96fa9"
+  },
+  "common.auth.confirmPerson.signedInBody": {
+    "status": "mt",
+    "srcHash": "fc97afacd620"
+  },
+  "common.auth.confirmPerson.signedOutBody": {
+    "status": "mt",
+    "srcHash": "0ab143e6a5da"
+  },
+  "common.auth.confirmPerson.title": {
+    "status": "mt",
+    "srcHash": "9555bce5e8c0"
+  },
   "common.auth.description": {
     "status": "mt",
     "srcHash": "e666ee2347ba"

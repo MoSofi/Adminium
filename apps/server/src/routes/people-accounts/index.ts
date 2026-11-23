@@ -116,7 +116,7 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
       '/apps/:key/people/access',
       {
         onRequest: app.requireAuth,
-        config: { rateLimitBucket: 'people-door' },
+        config: { audience: 'staff', rateLimitBucket: 'people-door' },
         schema: { params: doorParams, querystring: accessQuery, response: { 200: accessReply } },
       },
       async (request) => {
@@ -131,7 +131,7 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
       '/apps/:key/people/invite',
       {
         onRequest: app.requireAuth,
-        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
         schema: { params: doorParams, body: inviteBody, response: { 200: inviteReply } },
       },
       async (request, reply) => {
@@ -158,7 +158,7 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
       '/me/person-link/confirm',
       {
         onRequest: app.requireAuth,
-        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
         schema: { body: confirmBody, response: { 200: confirmReply } },
       },
       async (request) => {
@@ -193,7 +193,7 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
       '/apps/:key/people/:row/suspend',
       {
         onRequest: app.requireAuth,
-        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
         schema: { params: rowParams, response: { 200: suspendReply } },
       },
       async (request) => suspendPerson(deps, await actContext(request, request.params.key), request.params.row, app.rbac.now()),
@@ -203,7 +203,7 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
       '/apps/:key/people/:row/sign-in-link',
       {
         onRequest: app.requireAuth,
-        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
         schema: { params: rowParams, body: linkBody, response: { 200: linkReply } },
       },
       async (request, reply) => {

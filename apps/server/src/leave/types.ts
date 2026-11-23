@@ -25,6 +25,7 @@ export interface LeaveMail {
   row: Row;
   repeatBy: string;
   person?: unknown;
+  again?: true | undefined;
   override?: { subject?: string | undefined; body?: string | undefined } | undefined;
 }
 
@@ -72,6 +73,18 @@ export interface LeaveRuntime {
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
   /** The save's answer with nothing written and no lock taken. */
   quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  /** Whose sick report this is (the asker's own when none is named), its type, and that person's today. */
+  sickFor(target: WriteTarget, rule: TableLeaveRule, userId: string, employeeId: string | undefined): Promise<{ employeeId: string; typeId: string; today: string }>;
+  /** A person marks their own notice read. Answers when. */
+  noticeRead(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; read_at: string }>;
+  /** A person says they saw their own expiry notice, once it has been sent. */
+  expirySeen(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; seen_at: string }>;
+  /** HR sends an expiry notice's stored words again. */
+  expirySend(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; sent_at: string }>;
+  /** The moment a write is stamped with: a test's fixed day. */
+  clock(): number;
+  /** Whether this person's row came from the app's sample data. */
+  isSample(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<boolean>;
   /** A person's own figures, from the one read. Null when they are nobody in this app. */
   standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }
