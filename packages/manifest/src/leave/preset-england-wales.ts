@@ -32,6 +32,7 @@ function lotsFor(person: EntitlementPerson, year: number): LotPlan[] {
 
 export const englandWales: LeavePreset = {
   key: 'england-wales',
+  defaults: [],
   minNoticeDays: 90,
   graceDays: 14,
   carry: { units: 5000, until: '03-31' },

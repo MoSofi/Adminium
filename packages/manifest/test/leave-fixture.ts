@@ -3,7 +3,7 @@
  * The smallest app with a valid `leave` word, built from the fixed shape so it
  * can never drift from it: each test breaks one thing.
  */
-import { LEAVE_COLUMNS, LEAVE_INITIAL, LEAVE_KEPT_KEYS, LEAVE_MOVES, LEAVE_NO_PERSON, LEAVE_POST_KEYED, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_KEYS, LEAVE_STARTS, LEAVE_STATES, LEAVE_UNIQUE_SETS, type LeaveColumnKind, type LeaveKeptKey, type LeaveTableKey } from '../src/leave-shape.js';
+import { LEAVE_COLUMNS, LEAVE_INITIAL, LEAVE_KEPT_KEYS, LEAVE_MOVES, LEAVE_NO_PERSON, LEAVE_POST_KEYED, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_SETUP_KEYS, LEAVE_STARTS, LEAVE_STATES, LEAVE_UNIQUE_SETS, type LeaveColumnKind, type LeaveKeptKey, type LeaveSetupKey, type LeaveTableKey } from '../src/leave-shape.js';
 
 export type Doc = Record<string, unknown>;
 
@@ -46,6 +46,11 @@ function kept(key: LeaveKeptKey): Doc {
   return { ref: refOf(key), columns, ...(unique === undefined ? {} : { unique }), ...(key === 'covers' || LEAVE_NO_PERSON.includes(key) ? {} : { belongs: MINE }) };
 }
 
+function setup(key: LeaveSetupKey): Doc {
+  const wanted: Record<string, LeaveColumnKind> = { id: 'key', ...LEAVE_SETUP_COLUMNS[key] };
+  return { ref: refOf(key), columns: Object.entries(wanted).map(([ref, kind]) => column(ref, kind)) };
+}
+
 export const requestTable = (): Doc => ({
   ref: 'leave_requests',
   belongs: MINE,
@@ -58,7 +63,7 @@ export const requestTable = (): Doc => ({
   leave: { version: 1, tables: Object.fromEntries([...LEAVE_SETUP_KEYS, ...LEAVE_KEPT_KEYS].map((key) => [key, refOf(key)])) },
 });
 
-export const leaveTables = (): Doc[] => [requestTable(), ...LEAVE_SETUP_KEYS.map((key) => ({ ref: refOf(key), columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] })), ...LEAVE_KEPT_KEYS.map(kept)];
+export const leaveTables = (): Doc[] => [requestTable(), ...LEAVE_SETUP_KEYS.map(setup), ...LEAVE_KEPT_KEYS.map(kept)];
 
 export function leaveManifest(over: { tables?: Doc[]; roles?: unknown[]; extra?: Doc; floor?: string } = {}): Doc {
   return {

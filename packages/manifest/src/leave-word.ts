@@ -22,12 +22,14 @@ import {
   LEAVE_NO_PERSON,
   LEAVE_POST_KEYED,
   LEAVE_REQUEST_COLUMNS,
+  LEAVE_SETUP_COLUMNS,
   LEAVE_STARTS,
   LEAVE_STATES,
   LEAVE_TABLE_KEYS,
   LEAVE_UNIQUE_SETS,
   type LeaveColumnKind,
   type LeaveKeptKey,
+  type LeaveSetupKey,
   type LeaveTableKey,
 } from './leave-shape.js';
 
@@ -123,7 +125,7 @@ export function leaveIssues(table: TableLike, rule: LeaveRule, context: LeaveCon
       continue;
     }
     if (of.ref === table.ref) out.push({ path: here('tables', key), message: 'the request table is not one of the tables it names' });
-    if (key in LEAVE_COLUMNS) columnsHold(of, LEAVE_COLUMNS[key as LeaveKeptKey], here('tables', key));
+    columnsHold(of, key in LEAVE_COLUMNS ? LEAVE_COLUMNS[key as LeaveKeptKey] : LEAVE_SETUP_COLUMNS[key as LeaveSetupKey], here('tables', key));
   }
   const named = LEAVE_TABLE_KEYS.map(refOf);
   named.forEach((ref, i) => {
