@@ -12,6 +12,7 @@
  *   POST /leave/:connectionId/:table/:id/back-early/ask, /confirm   the remaining days return
  *   POST /leave/:connectionId/:table/sick         report sick: always goes in, and displaces leave
  *   POST /leave/:connectionId/:table/:id/sick/extend, /end   a day at a time
+ *   POST /leave/:connectionId/:table/:id/sick/confirm-return   HR hands displaced days back
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -154,7 +155,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
      * lock, held to the state seen, with the verb's work in the same
      * transaction. A sample person's row is refused before anything else.
      */
-    async function move(request: FastifyRequest, params: z.infer<typeof rowParams>, input: { verb: string; to?: string; seen: z.infer<typeof seenBody>; values?: Row; note?: string | undefined; data?: Record<string, unknown> | undefined }) {
+    async function move(request: FastifyRequest, params: z.infer<typeof rowParams>, input: { verb: string; to?: string; seen?: z.infer<typeof seenBody>; values?: Row; note?: string | undefined; data?: Record<string, unknown> | undefined }) {
       const { rule, runtime, target, userId } = await leaveTable(request, params);
       const { table } = target;
       let pk: Row;
@@ -166,10 +167,12 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       const stored = await fetchByPk(target.db, table, pk);
       if (stored === undefined) throw new NotFoundError('Record not found.');
       if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
-      const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: input.seen.status, ...(input.seen.updated_at === undefined || input.seen.updated_at === null ? {} : { updated_at: input.seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
-      const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: input.seen.status, to: input.to } }), leave };
+      // A verb with no `seen` is held to the state it read just now.
+      const seen = input.seen ?? { status: String(stored['status']) };
+      const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
+      const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: seen.status, to: input.to } }), leave };
       const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);
-      const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : input.seen.status);
+      const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : seen.status);
       const outcome = await deps.writes.update({
         target,
         pk,
@@ -258,6 +261,16 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         (request) => move(request, request.params, { verb: `sick/${name}`, ...(to === undefined ? {} : { to }), seen: request.body.seen, data: { day: request.body.day } }),
       );
     }
+
+    app.post(
+      '/leave/:connectionId/:table/:id/sick/confirm-return',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional() }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true } }),
+    );
 
     const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
 

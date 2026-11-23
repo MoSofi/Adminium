@@ -4,9 +4,9 @@ import { backEarlyAsk, backEarlyConfirm } from './back-early.js';
 import { cancel } from './cancel.js';
 import { changeAsk, changeDecide } from './change.js';
 import type { VerbHandler } from './shared.js';
-import { sickEnd, sickExtend } from './sick.js';
+import { sickConfirmReturn, sickEnd, sickExtend } from './sick.js';
 import { withdraw } from './withdraw.js';
 
 export { LeaveRetried, sampleRefusal, type VerbCall } from './shared.js';
 
-export const LEAVE_VERBS: Readonly<Record<string, VerbHandler>> = { cancel, withdraw, 'change/ask': changeAsk, 'change/decide': changeDecide, 'back-early/ask': backEarlyAsk, 'back-early/confirm': backEarlyConfirm, 'sick/extend': sickExtend, 'sick/end': sickEnd };
+export const LEAVE_VERBS: Readonly<Record<string, VerbHandler>> = { cancel, withdraw, 'change/ask': changeAsk, 'change/decide': changeDecide, 'back-early/ask': backEarlyAsk, 'back-early/confirm': backEarlyConfirm, 'sick/extend': sickExtend, 'sick/end': sickEnd, 'sick/confirm-return': sickConfirmReturn };

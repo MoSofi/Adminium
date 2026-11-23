@@ -202,5 +202,62 @@ for (const [dialect, available] of LEGS) {
         expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: seenOf(card(ended)) }))).toBe('409 LEAVE_MOVED');
       });
     });
+
+    describe('HR hands the days back', () => {
+      const displaced = async () => {
+        const leave = await approved('ann', '2026-11-17', '2026-11-17');
+        const made = card(await report('ann'));
+        const ids = (await rows(`request_id = '${leave}'`)).map((row) => String(row['id']));
+        return { leave, made, ids };
+      };
+
+      it('returns the days, and tells the person', async () => {
+        const { made, ids } = await displaced();
+        expect(await used(PERSON.ann)).toBe(1000);
+        const reply = await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(await used(PERSON.ann)).toBe(0);
+        const told = await w.rows(`SELECT person_user_id FROM ${w.real('notices')} WHERE kind = 'returned'`);
+        expect(told).toEqual([{ person_user_id: w.ids['ann'] }]);
+      });
+
+      it('moves nothing until then, and charges stay', async () => {
+        await displaced();
+        expect(await used(PERSON.ann)).toBe(1000);
+      });
+
+      it('is HR\'s alone, and never their own', async () => {
+        const { made, ids } = await displaced();
+        expect(said(await verb('ann', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('max', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('bob', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('404 NOT_FOUND');
+        expect(await used(PERSON.ann)).toBe(1000);
+        const own = card(await report('hana'));
+        const row = (await rows(`request_id = '${own.id}'`))[0]!;
+        expect(said(await verb('hana', own.id, 'sick/confirm-return', { day_ids: [String(row['id'])] }))).toBe('403 LEAVE_NOT_DECIDER');
+      });
+
+      it('takes only days this report displaced, once', async () => {
+        const { made, ids } = await displaced();
+        const own = (await rows(`request_id = '${made.id}'`)).map((row) => String(row['id']));
+        expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: own }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ['999999'] }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('ok');
+        expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('422 VALIDATION_FAILED');
+      });
+
+      it('needs a certificate on a German policy', async () => {
+        await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'germany'`);
+        try {
+          const { made, ids } = await displaced();
+          expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids }))).toBe('422 LEAVE_CERTIFICATE');
+          expect(await used(PERSON.ann)).toBe(1000);
+          expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids, certificate: true }))).toBe('ok');
+          expect(await used(PERSON.ann)).toBe(0);
+        } finally {
+          await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'england-wales'`);
+        }
+      });
+    });
   });
 }
