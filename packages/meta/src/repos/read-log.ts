@@ -12,6 +12,8 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { READ_LOG_DOOR_WIDTH, READ_LOG_LABEL_WIDTH } from '../migrations/0150_read_log.js';
 import { auditEntityKeyPart } from '../schema/json-payloads.js';
+import { holdsNothing, sweepKeeping } from './held-sweep.js';
+import { heldSubjectKey, isRowHeld, type HeldKeys } from './holds.js';
 import { affected } from './util.js';
 
 export const READ_LOG_DOORS = ['list', 'record', 'file', 'export', 'privacy', 'zip', 'read-log'] as const;
@@ -110,10 +112,24 @@ export function readLogRepo(meta: MetaDb) {
       return row?.at === null || row?.at === undefined ? null : Number(row.at);
     },
 
-    /** Retention: rows older than `days`. Holds are applied by the sweep's held variant. */
-    async gc(at: number, days: number): Promise<number> {
-      const res = await db.deleteFrom('adminium_read_log').where('at', '<', at - days * DAY_MS).executeTakeFirst();
-      return affected(res.numDeletedRows);
+    /** Retention: rows older than `days`, but those by, or about, somebody on hold. */
+    async gc(at: number, days: number, held?: HeldKeys): Promise<number> {
+      const cutoff = at - days * DAY_MS;
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db.deleteFrom('adminium_read_log').where('at', '<', cutoff).executeTakeFirst();
+        return affected(res.numDeletedRows);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db.selectFrom('adminium_read_log').select(['id', 'actorId', 'connectionId', 'tableRef', 'rowKey', 'subjectKey']).where('at', '<', cutoff);
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) =>
+          held.users.has(row.actorId) ||
+          isRowHeld(held, row.connectionId, row.tableRef, row.rowKey) ||
+          (row.subjectKey !== null && held.subjects.has(heldSubjectKey(row.connectionId, row.subjectKey))),
+        remove: async (ids) => affected((await db.deleteFrom('adminium_read_log').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows),
+      });
     },
 
     /** An erased person's name, on every row they wrote. */

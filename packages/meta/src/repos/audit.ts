@@ -20,6 +20,8 @@ import {
   type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumAuditLogTable } from '../schema/tables.js';
+import { holdsNothing, sweepKeeping } from './held-sweep.js';
+import { isRowHeld, type HeldKeys } from './holds.js';
 import { packJson, readJsonOrNull } from './util.js';
 
 export interface AuditEntryInput {
@@ -130,10 +132,20 @@ export function auditRepo(meta: MetaDb) {
 
     /** Retention `audit-log` policy (archive handling lives in the server GC
      * job). */
-    async gc(at: number, retentionDays: number): Promise<number> {
+    async gc(at: number, retentionDays: number, held?: HeldKeys): Promise<number> {
       const cutoff = at - retentionDays * 86_400_000;
-      const res = await db.deleteFrom('adminium_audit_log').where('createdAt', '<', cutoff).executeTakeFirst();
-      return Number(res.numDeletedRows);
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db.deleteFrom('adminium_audit_log').where('createdAt', '<', cutoff).executeTakeFirst();
+        return Number(res.numDeletedRows);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db.selectFrom('adminium_audit_log').select(['id', 'actorId', 'connectionId', 'entityTable', 'entityId']).where('createdAt', '<', cutoff);
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) => (row.actorId !== null && held.users.has(row.actorId)) || isRowHeld(held, row.connectionId, row.entityTable, row.entityId),
+        remove: async (ids) => Number((await db.deleteFrom('adminium_audit_log').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows),
+      });
     },
   };
 }
