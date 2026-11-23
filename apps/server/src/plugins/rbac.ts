@@ -23,6 +23,7 @@ import fp from 'fastify-plugin';
 import {
   apiKeysRepo,
   auditRepo,
+  usersRepo,
   type AuditEntryInput,
   type MetaDb,
 } from '@adminium/meta';
@@ -88,6 +89,7 @@ export const rbacPlugin = fp<RbacPluginOptions>(
     const now = opts.now ?? ((): number => Date.now());
     const audit = auditRepo(meta);
     const apiKeys = apiKeysRepo(meta);
+    const users = usersRepo(meta);
 
     app.decorateRequest('apiKeyPrincipal', null);
     app.decorateRequest('rbacResolution', null);
@@ -164,6 +166,13 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       const row = await apiKeys.findValidByTokenHash(hashApiKey(key), at);
       if (row === null) {
         throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
+      }
+      // A stop revokes the keys, and a date passing is no stop: until the leaving run has been, the maker's end date answers.
+      if (row.createdBy !== null) {
+        const maker = await users.findById(row.createdBy);
+        if (maker !== null && maker.status !== 'active' && maker.accessEndsAt !== null) {
+          throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
+        }
       }
       request.apiKeyPrincipal = { kind: 'api-key', id: row.id, label: row.name, roleId: row.roleId, madeBy: row.createdBy };
       if (row.lastUsedAt === null || at - row.lastUsedAt >= API_KEY_TOUCH_INTERVAL_MS) {

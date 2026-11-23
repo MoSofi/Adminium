@@ -1878,6 +1878,10 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('table.belongs'), value: z.object({ ways: z.array(storedBelongsWay).min(1).max(6) }).strict() }),
   /* Rows read by the people they belong to, and by nobody and nothing else. */
   z.object({ op: z.literal('table.private'), value: z.object({ private: z.literal(true) }).strict() }),
+  /* Only a role that names the table reaches it: no wildcard grant does. */
+  z.object({ op: z.literal('table.access'), value: z.object({ access: z.literal('named') }).strict() }),
+  /* Every open of a row is logged first; `subject` is the column naming whose record it is. */
+  z.object({ op: z.literal('table.readLog'), value: z.object({ subject: z.string().min(1).max(128) }).strict() }),
   /* What a removal of a row takes (a reason, asked or required) and keeps (the removed row's history, read through a row it linked to). */
   z.object({
     op: z.literal('table.removal'),

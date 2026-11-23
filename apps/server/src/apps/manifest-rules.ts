@@ -126,6 +126,8 @@ export type RuleOp =
   | 'column.history'
   | 'table.belongs'
   | 'table.private'
+  | 'table.access'
+  | 'table.readLog'
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
@@ -170,6 +172,8 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.check',
   'table.belongs',
   'table.private',
+  'table.access',
+  'table.readLog',
   'table.label',
   'table.keyField',
   'table.removal',
@@ -376,8 +380,10 @@ export function tableOpsFor(table: {
   check?: unknown;
   belongs?: readonly object[] | undefined;
   private?: true | undefined;
+  access?: 'named' | undefined;
+  readLog?: { subject: string } | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
@@ -393,6 +399,8 @@ export function tableOpsFor(table: {
     // Whose a row is: the ways are one rule, `{ways}`; a listing's table is named by its short ref and made real with the rest.
     ['table.belongs', table.belongs === undefined ? undefined : { ways: table.belongs.map((way) => structuredClone(way)) }],
     ['table.private', table.private === true ? { private: true } : undefined],
+    ['table.access', table.access === 'named' ? { access: 'named' } : undefined],
+    ['table.readLog', table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
     // What a removal takes and keeps: names no table, so nothing to make real.
     ['table.removal', table.removal],
   ] as const) {
@@ -1039,7 +1047,11 @@ export async function writeManifestRules(input: {
       judged(`"${table.name}" has no column "${String(rule.value['column'])}".`);
       return;
     }
-    if (rule.op === 'table.private' || rule.op === 'table.removal') {
+    if (rule.op === 'table.readLog' && !table.columns.some((c) => c.name === rule.value['subject'])) {
+      judged(`"${table.name}" has no column "${String(rule.value['subject'])}".`);
+      return;
+    }
+    if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.readLog' || rule.op === 'table.removal') {
       // Says nothing a table could contradict: whose its rows are is `table.belongs`, written beside it.
       // A removal's rule reads the table's links when a row goes; the manifest's check has judged it.
     } else if (rule.op === 'table.belongs') {
@@ -1072,7 +1084,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,
@@ -1263,6 +1275,8 @@ export async function ownRules(meta: MetaDb, records: readonly AppTableRecord[],
  */
 /** The rules that say whose a table's rows are: kept on a private table that outlives its app. */
 const WHOSE_ROWS_OPS: ReadonlySet<string> = new Set(['table.private', 'table.belongs', 'column.staff']);
+/** Kept on every table that outlives its app: taking them off would open it to every wildcard role, and end its log. */
+const STAYS_NAMED_OPS: ReadonlySet<string> = new Set(['table.access', 'table.readLog']);
 
 export async function removeManifestRules(meta: MetaDb, records: readonly AppTableRecord[], connectionId: string): Promise<number> {
   const all = await overridesRepo(meta).listForConnection(connectionId);
@@ -1299,7 +1313,10 @@ export async function removeManifestRules(meta: MetaDb, records: readonly AppTab
       const id = model === null ? null : tableIdOrNull(model, realTableOf(record));
       if (id !== null) ids.add(id);
       const keepsPrivate = active.some((o) => o.op === 'table.private' && ids.has(o.tableName));
-      const gone = ours.filter((rule) => !(keepsPrivate && WHOSE_ROWS_OPS.has(byId.get(rule.overrideId)?.op ?? '')));
+      const gone = ours.filter((rule) => {
+        const op = byId.get(rule.overrideId)?.op ?? '';
+        return !STAYS_NAMED_OPS.has(op) && !(keepsPrivate && WHOSE_ROWS_OPS.has(op));
+      });
       for (const rule of gone) await overrides.delete(rule.overrideId);
       removed += gone.length;
     }

@@ -22,6 +22,7 @@ import type { FastifyRequest } from 'fastify';
 import type { MetaDb } from '@adminium/meta';
 
 import { ForbiddenError } from '../errors.js';
+import { splitInstallKey } from '../installs/resolve.js';
 import { connectionForMount, type SurfaceSettings } from '../surfaces/settings.js';
 
 const API = '/api/v1';
@@ -160,6 +161,14 @@ const PAYMENT_ROUTES: ReadonlySet<string> = new Set([
  * connecting their calendar, a front desk sending a link. Each route asks the
  * person's rights on that row and the app's named action.
  */
+/** An app's people door, by exact method and route. A later install's key carries its slug (`hr~kiln`). */
+const PEOPLE_DOOR_ROUTES: ReadonlySet<string> = new Set([
+  'GET /apps/:key/people/access',
+  'POST /apps/:key/people/invite',
+  'POST /apps/:key/people/:row/suspend',
+  'POST /apps/:key/people/:row/sign-in-link',
+]);
+
 const ACCOUNT_ROUTES: ReadonlySet<string> = new Set([
   'GET /connected-accounts',
   'POST /connected-accounts/connect',
@@ -221,6 +230,8 @@ export function allowedForScreensOnly(
   // Which of their app's own rules are switched on, for a screen that depends on one. The route asks the app's own staff grant, and says a
   // rule's key, name and switch: nothing of what it does.
   if (method === 'GET' && rest === '/apps/:key/rules' && typeof key === 'string' && appKeys.includes(key)) return true;
+  // Their app's people door: HR's invite, suspend and link. Each route asks `people:<key>:manage` of the install it resolves.
+  if (PEOPLE_DOOR_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // What an add-on of their app says of the rows their screen shows. The route still asks that they read the table asked about.
   const addOn = (params as { addOn?: unknown } | null)?.addOn;
   if (method === 'GET' && route === STAFF_WORDS_ROUTE && typeof addOn === 'string' && addOns.has(addOn)) return true;

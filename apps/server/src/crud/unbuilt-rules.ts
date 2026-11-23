@@ -202,6 +202,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'listing.while',
   // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
   'belongs.identity',
+  // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
+  'roles.peopleManage',
+  // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
+  'staffAccounts',
+  'roles.invitedByApp',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).
@@ -290,6 +295,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Rows read by the people they belong to and by nothing else: not in the view a rule, a public door, a kiosk's key or an owner's
   // code reads through, and refused by name as a file out, a file in, a scheduled report and a document.
   'table.private',
+  // What an app keeps and for how long: read by the nightly sweep (retention/record-classes.ts).
+  'app.recordClasses',
+  // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
+  'table.access',
+  'table.readLog',
   // A row hung on a private row, read and written by the people that private row names (crud/row-limit.ts someone()).
   'belongs.throughPrivate',
   // A shape-built table's create held to a condition on a column the app added (shapes.ts createDifferences).
@@ -535,7 +545,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * a dry plan), and its install, update or apply is refused before anything is
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
-export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {};
+export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
+  'roles.followsFrom': 'a role that follows the data',
+  'changes.notLoop': 'a link that may not loop',
+};
 
 /** Refuses to install a manifest that uses a word only planned so far: 422, naming each with its place. */
 export function refusePlannedOnly(document: unknown, subject: string, words: Readonly<Record<string, string>> = MANIFEST_WORDS_PLANNED): void {

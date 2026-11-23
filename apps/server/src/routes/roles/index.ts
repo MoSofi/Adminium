@@ -264,9 +264,13 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
           .execute();
         for (const member of members) {
           await roles.assignToUser(member.userId, target.id, null, app.rbac.now());
+          // A console role never ends by a date, or the date could lock out whoever runs this server.
+          if (target.appKey === null) await users.setAccessEnd(member.userId, null, app.rbac.now());
         }
         const invited = await meta.db.selectFrom('adminium_users').select('id').where('id', 'in', members.map((member) => member.userId)).where('status', '=', 'invited').execute();
         await passwordResetsRepo(meta).retireFor(invited.map((one) => one.id), app.rbac.now(), 'invite');
+        // A link HR holds for an active account opens it as it stood when issued.
+        await passwordResetsRepo(meta).retireFor(members.map((member) => member.userId), app.rbac.now(), 'issued');
         await meta.db.deleteFrom('adminium_user_roles').where('roleId', '=', role.id).execute();
       }
       // FK CASCADE removes the role's adminium_role_permissions rows.
@@ -504,8 +508,10 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       await giving.assertMayHandle(request, role);
       const heldAlready = (await roles.rolesForUser(user.id)).some((r) => r.id === role.id);
       await roles.assignToUser(user.id, role.id, actingUserId, app.rbac.now());
+      if (role.appKey === null) await users.setAccessEnd(user.id, null, app.rbac.now());
       // An invitation opens the account as it now stands: one given more is invited again.
       if (user.status === 'invited' && !heldAlready) await passwordResetsRepo(meta).retireFor([user.id], app.rbac.now(), 'invite');
+      if (!heldAlready) await passwordResetsRepo(meta).retireFor([user.id], app.rbac.now(), 'issued');
       const roleIds = (await roles.rolesForUser(user.id)).map((r) => r.id);
       await app.rbac.audit(request, {
         category: 'rbac',

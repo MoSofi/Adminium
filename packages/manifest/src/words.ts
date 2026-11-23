@@ -110,9 +110,16 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.staff',
   'table.belongs',
   'table.private',
+  'table.access',
+  'table.readLog',
   'belongs.throughPrivate',
   'belongs.identity',
   'table.leave',
+  'staffAccounts',
+  'roles.invitedByApp',
+  'roles.followsFrom',
+  'roles.peopleManage',
+  'changes.notLoop',
   'shape.create',
   'table.appGrants',
   'roles.rows',
@@ -122,6 +129,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'app.modules',
   'roles.names',
   'app.maps',
+  'app.recordClasses',
   'automations.staffRecipient',
   'automations.perSpell',
   'automations.urgent',
@@ -435,6 +443,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.staff': '0.3.28',
   'table.belongs': '0.3.28',
   'table.private': '0.3.28',
+  // A table only a role naming it reaches, and one whose every open is logged first. Plan 81: the release round sets the real floor.
+  'table.access': '0.3.71',
+  'table.readLog': '0.3.71',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
   // A table built on a shape holding its create to a condition on a column the app added.
@@ -464,6 +475,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.names': '0.3.28',
   // The app shows maps: its install asks whether they are shown.
   'app.maps': '0.3.28',
+  // What an app keeps and for how long. Plan 81: the release round sets the real floor.
+  'app.recordClasses': '0.3.71',
   // A rule that tells the person a staff column of its record names.
   'automations.staffRecipient': '0.3.28',
   // A row visited once for each spell it matches.
@@ -757,6 +770,12 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'belongs.identity': LEAVE_MIN,
   // A table of leave requests: counted days, dated lots and the kept tables only Adminium writes.
   'table.leave': LEAVE_MIN,
+  // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
+  staffAccounts: LEAVE_MIN,
+  'roles.invitedByApp': LEAVE_MIN,
+  'roles.followsFrom': LEAVE_MIN,
+  'roles.peopleManage': LEAVE_MIN,
+  'changes.notLoop': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
 };
@@ -863,6 +882,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (document['modules'] !== undefined) out.push({ word: 'app.modules', path: 'modules' });
     if (document['maps'] !== undefined) out.push({ word: 'app.maps', path: 'maps' });
+    if (document['recordClasses'] !== undefined) out.push({ word: 'app.recordClasses', path: 'recordClasses' });
     // Starting rows: a release before the floor takes the block and writes none of it.
     if (document['seeds'] !== undefined) out.push({ word: 'app.seeds', path: 'seeds' });
     // A phone side: a server that does not know the side refuses the whole manifest.
@@ -885,6 +905,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'privacy:@:people') out.push({ word: 'roles.privacyPeople', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'payments:@:refund') out.push({ word: 'roles.paymentsRefund', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && grant.startsWith('accounts:@:')) out.push({ word: 'roles.accounts', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
     });
     // What only a file made on an Adminium carries.
@@ -971,6 +992,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
+    if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
+    if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
     list(table['belongs']).forEach((way, w) => {
       if (!isDoc(way) || typeof way['column'] !== 'string' || way['person'] === undefined) return;
       const link = list(table['columns']).find((column) => isDoc(column) && column['ref'] === way['column']);
@@ -1057,6 +1080,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(rules['stamp']) && rules['stamp']['strict'] !== undefined) out.push({ word: 'stamp.strict', path: `${here}.stamp.strict` });
       if (isDoc(rules['stamp']) && rules['stamp']['notEarlier'] !== undefined) out.push({ word: 'stamp.notEarlier', path: `${here}.stamp.notEarlier` });
       if (rules['band'] !== undefined) out.push({ word: 'column.band', path: `${here}.band` });
+      if (list(rules['changes']).some((guard) => isDoc(guard) && guard['notLoop'] !== undefined)) out.push({ word: 'changes.notLoop', path: `${here}.changes` });
       if (isDoc(rules['stamp']) && isDoc(rules['stamp']['set']) && rules['stamp']['set']['addWorkingDays'] !== undefined) {
         out.push({ word: 'stamp.addWorkingDays', path: `${here}.stamp.set.addWorkingDays` });
       }
@@ -1065,8 +1089,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
   });
 
+  if (document['staffAccounts'] !== undefined) out.push({ word: 'staffAccounts', path: 'staffAccounts' });
   list(document['roles']).forEach((role, r) => {
     if (!isDoc(role)) return;
+    if (role['invitedByApp'] !== undefined) out.push({ word: 'roles.invitedByApp', path: `roles.${String(r)}.invitedByApp` });
+    if (role['followsFrom'] !== undefined) out.push({ word: 'roles.followsFrom', path: `roles.${String(r)}.followsFrom` });
     if (role['tables'] !== undefined) out.push({ word: 'roles.tables', path: `roles.${String(r)}.tables` });
     if (role['names'] !== undefined) out.push({ word: 'roles.names', path: `roles.${String(r)}.names` });
     // An update that reaches a row only while one of its columns holds some value.
