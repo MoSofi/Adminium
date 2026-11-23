@@ -22,11 +22,12 @@
  *     `retention.exportsDays` is over, when it is deleted (`sweepPrivacyExports`);
  *   - the audit log is told the counts and the keyed hash, never the address.
  */
-import { DAY_MS, auditRepo, filesRepo, newId, privacyExportsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
 
 import { addressKeyRing, openAddress } from '../consent/keys.js';
+import { PRIVACY_EXPORT_REF } from '../crud/read-log-door.js';
 import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
@@ -104,6 +105,15 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     if (!(await refuseStaffAddress(meta, scope, address).then(() => true, () => false))) return await refuse();
     const found = await findPerson(deps, address, scope.apps);
     const at = now();
+    // Logged before the file exists: a log that cannot be written fails the job, and there is no file.
+    if (found.loggedRows.length > 0) {
+      const label = (await usersRepo(meta).findById(payload.userId))?.name ?? payload.userId;
+      const opens: ReadLogOpen[] = [
+        ...found.loggedRows.map((one) => ({ ...one, actorId: payload.userId, actorLabel: label, door: 'privacy' as const })),
+        { connectionId: found.loggedRows[0]!.connectionId, tableRef: PRIVACY_EXPORT_REF, rowKey: row.id, subjectKey: null, actorId: payload.userId, actorLabel: label, door: 'privacy' },
+      ];
+      for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), at);
+    }
     const bytes = Buffer.from(personZip(found, at));
     const fileId = newId('file');
     const filename = `person-data-${new Date(at).toISOString().slice(0, 10)}.zip`;
@@ -144,14 +154,20 @@ export async function personHashes(meta: MetaDb, secret: string, address: string
 }
 
 /** Deletes the files of downloads whose time is up, and marks them expired. */
-export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now()): Promise<number> {
+export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now(), keep?: (row: PrivacyExport) => boolean): Promise<number> {
   const repo = privacyExportsRepo(meta);
   const files = filesRepo(meta);
   let swept = 0;
+  // What is kept stays first in the order, so the next page starts past it.
+  let kept = 0;
   for (;;) {
-    const due = await repo.expiredBefore(at, 100);
+    const due = await repo.expiredBefore(at, 100, kept);
     if (due.length === 0) break;
     for (const one of due) {
+      if (keep?.(one) === true) {
+        kept += 1;
+        continue;
+      }
       if (one.fileId !== null) {
         const file = await files.findById(one.fileId);
         if (file !== null) {

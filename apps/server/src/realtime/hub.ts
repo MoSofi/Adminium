@@ -42,6 +42,8 @@ export type RealtimeSink = (event: RealtimeEvent) => void;
 export interface FrameReach {
   /** The table is private: everybody is held to their own rows there. */
   private: boolean;
+  /** The table is read-logged: a frame says only that something changed, to everybody, the Super Admin included. */
+  readLog?: boolean;
   /**
    * The staff columns people belong to a row by, when every way the table
    * declares is such a column; null when a way goes through a person's row,

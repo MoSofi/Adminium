@@ -26,7 +26,7 @@
  */
 import { rowReachList, type RolePermission, type RowReach, type TableActions } from '@adminium/meta';
 
-import { grantMatches, isGranted } from './permissions.js';
+import { grantApplies, isGranted } from './permissions.js';
 
 export type { RowReach };
 
@@ -94,7 +94,7 @@ export function rowReachOfRow(row: RolePermission, action: RowAction): readonly 
  * nothing to reach.
  */
 export function rowReachesOf(
-  set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined },
+  set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableId: string,
   action: RowAction,
@@ -104,10 +104,10 @@ export function rowReachesOf(
   const permission = `table:${connectionId}:${tableId}:${action}`;
   const reaches: RowReach[] = [];
   for (const role of roles) {
-    const matching = role.limited.filter((entry) => grantMatches(entry.grant, permission));
+    const matching = role.limited.filter((entry) => grantApplies(entry.grant, permission, set.named));
     if (matching.length > 0) reaches.push(...matching.map((entry) => entry.reach));
     // A role with no limit on this table that grants the action: every row, and nothing more to ask.
-    else if (isGranted(role.unlimited, permission)) return null;
+    else if (isGranted(role.unlimited, permission, set.named)) return null;
   }
   return reaches.length === 0 ? null : reaches;
 }

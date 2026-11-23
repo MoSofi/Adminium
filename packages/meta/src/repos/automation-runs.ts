@@ -48,6 +48,8 @@ import {
   type AutomationTriggerEvent,
 } from '../schema/json-payloads.js';
 import type { AdminiumAutomationRunsTable } from '../schema/tables.js';
+import { holdsNothing, refIsHeld, sweepKeeping } from './held-sweep.js';
+import type { HeldKeys } from './holds.js';
 import { affected, inIdOrder, isDuplicateKeyError, packJson, readJson, readJsonOrNull } from './util.js';
 
 export interface AutomationRun {
@@ -498,21 +500,49 @@ export function automationRunsRepo(meta: MetaDb) {
      * wrong, and it is the one nobody looks at until later. `pending` and
      * `waiting` are never swept: they are future work.
      */
-    async gc(at: number, days: number): Promise<number> {
+    async gc(at: number, days: number, held?: HeldKeys): Promise<number> {
       const dayMs = 86_400_000;
       const cutoff = at - days * dayMs;
       const failedCutoff = at - days * 2 * dayMs;
-      const res = await db
-        .deleteFrom('adminium_automation_runs')
-        .where('status', 'in', ['succeeded', 'failed', 'skipped', 'cancelled'])
-        .where((eb) =>
-          eb.or([
-            eb.and([eb('status', '!=', 'failed'), eb('startedAt', '<', cutoff)]),
-            eb.and([eb('status', '=', 'failed'), eb('startedAt', '<', failedCutoff)]),
-          ]),
-        )
-        .executeTakeFirst();
-      return affected(res.numDeletedRows as bigint | undefined);
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db
+          .deleteFrom('adminium_automation_runs')
+          .where('status', 'in', ['succeeded', 'failed', 'skipped', 'cancelled'])
+          .where((eb) =>
+            eb.or([
+              eb.and([eb('status', '!=', 'failed'), eb('startedAt', '<', cutoff)]),
+              eb.and([eb('status', '=', 'failed'), eb('startedAt', '<', failedCutoff)]),
+            ]),
+          )
+          .executeTakeFirst();
+        return affected(res.numDeletedRows as bigint | undefined);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db
+            .selectFrom('adminium_automation_runs')
+            .select(['id', 'triggerEvent'])
+            .where('status', 'in', ['succeeded', 'failed', 'skipped', 'cancelled'])
+            .where((eb) =>
+              eb.or([
+                eb.and([eb('status', '!=', 'failed'), eb('startedAt', '<', cutoff)]),
+                eb.and([eb('status', '=', 'failed'), eb('startedAt', '<', failedCutoff)]),
+              ]),
+            );
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) => {
+          // Read here and never in SQL: a run that cannot be read is kept.
+          try {
+            const event = readJson(row.triggerEvent);
+            if (typeof event !== 'object' || event === null) return true;
+            return refIsHeld(held, (event as { record?: unknown }).record);
+          } catch {
+            return true;
+          }
+        },
+        remove: async (ids) => affected((await db.deleteFrom('adminium_automation_runs').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows as bigint | undefined),
+      });
     },
   };
 }

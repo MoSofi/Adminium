@@ -123,6 +123,8 @@ const bare = (event: RealtimeEvent): RealtimeEvent => ({ ...event, data: { type:
  */
 function forRowsReached(event: RealtimeEvent, permissions: PermissionSet, user: RealtimeUser, connectionId: string, table: string): RealtimeEvent | null {
   const reach = frameReachOf(event);
+  // Read-logged: a frame opens no door, so nobody is told a row of it.
+  if (reach?.readLog === true) return bare(event);
   const data = event.data as { pk?: unknown; row?: unknown } | null;
   const named = data !== null && typeof data === 'object' && ((data.pk !== null && data.pk !== undefined) || (data.row !== null && data.row !== undefined));
   // A frame that names a row and came with nothing said of whose it is: no publisher sends one, and one that did is told to nobody as a row.

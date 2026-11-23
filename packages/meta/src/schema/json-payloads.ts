@@ -321,6 +321,8 @@ export const SYSTEM_ACTION_KEYS = [
   // websites. What a shop's owner needs to answer a customer's request, and
   // the one privacy right an app's role may carry (`privacy:@:people`).
   'privacy.people',
+  // Record keeping: open the page, read who opened what, place and lift holds (R8).
+  'privacy.records',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);

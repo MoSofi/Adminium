@@ -16,12 +16,13 @@
  * dashboard's record page; on the operator's mapped host or the server's
  * public address. Somebody who cannot open the record gets no address at all.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { pagesRepo, settingsRepo } from '@adminium/meta';
 
 import { placeLink, recordPlaceForUser } from '../apps/record-address.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { labelColumnFor } from '../crud/labels.js';
-import { UNMASK_PERMISSION, type Row } from '../crud/mask.js';
+import { unmaskAllows, type Row } from '../crud/mask.js';
 import { readTableOf, readViewOf } from '../crud/read-view.js';
 import { pkLabel } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
@@ -49,7 +50,7 @@ export async function readerOfRecord(ctx: Pick<ActionContext, 'meta' | 'source' 
   const source = ctx.source;
   if (source === null) return null;
   // A private table's rows are read by their own people on the screen, and no rule tells anybody of one (its rules start nothing).
-  if (source.table.table.private === true) return null;
+  if (closedToOthers(source.table.table)) return null;
   const set = await resolvePermissionSet(ctx.meta, { kind: 'user', id: userId, label: userId });
   if (!permissionSetAllows(set, `table:${source.connectionId}:${source.table.id}:read`)) return null;
   const reach = await rowLimitContextOf(ctx.meta, set, source.connectionId, source.view.model, new Date(ctx.now));
@@ -88,7 +89,7 @@ export async function tokensAs(ctx: Pick<ActionContext, 'meta' | 'source' | 'now
   const related = new Map<string, { table: ResolvedTable; row: Row | null }>();
   for (const [link, far] of source.related ?? []) {
     let row = far.row;
-    if (row !== null && (hidden(source.table, link) || !allows(`table:${source.connectionId}:${far.table.id}:read`) || far.table.table.private === true)) row = null;
+    if (row !== null && (hidden(source.table, link) || !allows(`table:${source.connectionId}:${far.table.id}:read`) || closedToOthers(far.table.table))) row = null;
     if (row !== null && reader.reach !== null) {
       const pk = Object.fromEntries(far.table.primaryKey.map((key) => [key, row![key]]));
       if ((await fetchVisible(reader.reach, source.db, far.table, pk, 'read')) === undefined) row = null;
@@ -110,7 +111,7 @@ export async function tokensAs(ctx: Pick<ActionContext, 'meta' | 'source' | 'now
       recordLabel,
       now: ctx.now,
       hidden,
-      includeMasked: mail ? (table) => allows(UNMASK_PERMISSION) || allows(`table:${source.connectionId}:${table.id}:read_pii`) : false,
+      includeMasked: mail ? (table) => unmaskAllows(reader.set, source.connectionId, table.id) : false,
     }),
     ...steps,
   };
@@ -131,7 +132,7 @@ async function madeRowsAs(ctx: Pick<ActionContext, 'source' | 'tokens' | 'made'>
   for (const made of ctx.made ?? []) {
     const table = source.view.linkTable(made.table) ?? null;
     const theirs = reader.view.linkTable(made.table) ?? null;
-    let open = table !== null && theirs !== null && table.table.private !== true && permissionSetAllows(reader.set, `table:${source.connectionId}:${made.table}:read`);
+    let open = table !== null && theirs !== null && !closedToOthers(table.table) && permissionSetAllows(reader.set, `table:${source.connectionId}:${made.table}:read`);
     if (open && reader.reach !== null) {
       open =
         made.standIn === true

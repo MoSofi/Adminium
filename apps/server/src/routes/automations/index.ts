@@ -27,6 +27,7 @@
  * toast are built on.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { narrowToWorkspace } from '../../workspaces/list-filter.js';
 import { shownInFilter, shownInOf, shownInSeenOnly } from '../../workspaces/shown-in.js';
 import { assertNotPrivate } from '../../crud/row-limit.js';
@@ -283,7 +284,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     for (const way of table.belongs ?? []) {
       if (!('through' in way) || out.some((one) => one.table === way.through.table)) continue;
       const list = model.tables.find((candidate) => candidate.id === way.through.table);
-      if (list === undefined || list.private === true || !(await request.can(`table:${connectionId}:${list.id}:read`))) continue;
+      if (list === undefined || closedToOthers(list) || !(await request.can(`table:${connectionId}:${list.id}:read`))) continue;
       out.push({ table: list.id, label: list.label ?? list.name });
     }
     return out;
@@ -429,7 +430,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
             // resolving it answered this whole request with a 422.
             if (table.system || table.excluded === true) continue;
             // …nor a private one: no rule reads it, so none is offered it.
-            if (table.private === true) continue;
+            if (closedToOthers(table)) continue;
             const resolved = view.table(`${table.schema}.${table.name}`);
             const permission = (action: string): string =>
               `table:${connection.id}:${resolved.id}:${action}`;

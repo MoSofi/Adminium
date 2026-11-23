@@ -29,7 +29,9 @@ import {
   usersRepo,
   type Role,
   type User,
+  holdsRepo,
 } from '@adminium/meta';
+import { recordKept } from '../../retention/holds.js';
 
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
@@ -436,6 +438,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       assertNotSample(user);
       assertNotSelf(request, user, permanent ? 'delete' : 'suspend');
       await assertNotLastSuperAdmin(user);
+      if (permanent && (await holdsRepo(meta).active()).some((hold) => hold.userId === user.id)) throw recordKept();
       // Their rows go to whoever the caller names, now that every guard on the account has passed and before it changes:
       // a hand-over the server then refused the removal for would be rows moved for nothing, and it cannot be undone.
       const decorated = app as unknown as {

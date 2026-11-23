@@ -41,6 +41,7 @@
  * name; written in the language the table's declared language column names
  * when the campaign has it, else the install's.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import { FIRST_WORD_OF_NAME } from '@adminium/manifest';
 import {
@@ -62,7 +63,7 @@ import { looksLikeAddress, type ConsentService, type StaffMember } from '../cons
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { LIST_LIMIT_MAX, runList } from '../crud/list.js';
-import { maskRow, UNMASK_PERMISSION, type Row } from '../crud/mask.js';
+import { maskRow, unmaskAllows, type Row } from '../crud/mask.js';
 import { readViewOf } from '../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../crud/row-limit-context.js';
 import { fetchVisible, type RowLimitContext, type RowTest } from '../crud/row-limit.js';
@@ -210,7 +211,7 @@ type Opened<T> = { ok: T } | { refuse: AudienceRefusal; label: string };
 
 /** Whether a user may read one table's personal columns in clear (`crud/mask.ts`, without a request). */
 function piiAllowedFor(set: PermissionSet, connectionId: string, tableId: string): boolean {
-  return permissionSetAllows(set, UNMASK_PERMISSION) || permissionSetAllows(set, `table:${connectionId}:${tableId}:read_pii`);
+  return unmaskAllows(set, connectionId, tableId);
 }
 
 /**
@@ -247,7 +248,7 @@ export async function openPeopleTable(
   if (user === null || user.status !== 'active') return { refuse: 'cannot-send', label };
   const set = await resolvePermissionSet(deps.meta, { kind: 'user', id: user.id, label: user.name });
   if (!permissionSetAllows(set, PERMISSIONS.settingsManage)) return { refuse: 'cannot-send', label };
-  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || wholeTable.table.private === true) return { refuse: 'cannot-read', label };
+  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || closedToOthers(wholeTable.table)) return { refuse: 'cannot-read', label };
   const view = readViewOf(whole, set);
   const table = view.linkTable(wholeTable.id) ?? wholeTable;
   const email = table.columns.get(declared.email);

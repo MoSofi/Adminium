@@ -70,7 +70,7 @@ export type RowTest = ((db: Db, alias: string, reads?: Set<string>) => Bool) & {
 };
 
 export interface RowLimitContext {
-  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach'>;
+  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach' | 'named'>;
   connectionId: string;
   /** The whole model: every table and column as the database has them, with what each says of its rows. */
   model: Pick<EffectiveModel, 'tables' | 'relations' | 'dialect'>;
@@ -84,6 +84,8 @@ export interface RowLimitContext {
    * rows is read as it always was.
    */
   nobody?: true | undefined;
+  /** Set only by `throughLoggedDoor`: the one read-logged table this read may open, its log written first. */
+  loggedTable?: string | undefined;
 }
 
 /**
@@ -443,7 +445,7 @@ class Build {
  */
 export function mayBeRowLimited(set: Pick<PermissionSet, 'rowLimits'>, model: Pick<EffectiveModel, 'tables'>): boolean {
   // A caller that has no model in hand (a bare harness) has no table that could say anything of its rows.
-  return set.rowLimits !== undefined || (model?.tables ?? []).some((table) => table.private === true);
+  return set.rowLimits !== undefined || (model?.tables ?? []).some((table) => table.private === true || table.readLog !== undefined);
 }
 
 /** The reaches a person's `action` on a table is held to, one list per test that must pass; empty when nothing holds them. */
@@ -479,6 +481,8 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   // A table the model has not is no table to read: asked about by mistake, it reaches nothing rather than everything.
   if (table === undefined) return () => never();
+  // THE WALL. A read-logged table reads as empty, for everybody and everything, but through a door that logs first.
+  if (table.readLog !== undefined && action === 'read' && ctx.loggedTable !== table.id) return () => never();
   if (ctx.nobody === true) return table.belongs !== undefined || table.private === true ? () => never() : null;
   const held = heldTo(ctx, table, action);
   if (held.length === 0) return null;
@@ -583,8 +587,15 @@ export function rowRefinement(ctx: RowLimitContext | null, db: Db, table: Resolv
  * — that the table is private is no secret, it is how the app is written —
  * and for everybody, its own people and the Super Admin included.
  */
-export function assertNotPrivate(table: { id: string; name?: string | undefined; table?: { private?: true | undefined } | undefined; private?: true | undefined } | null | undefined, what: string): void {
+export function assertNotPrivate(
+  table: { id: string; name?: string | undefined; table?: { private?: true | undefined; readLog?: unknown } | undefined; private?: true | undefined; readLog?: unknown } | null | undefined,
+  what: string,
+): void {
   if (table === null || table === undefined) return;
+  // A read-logged table likewise: none of these can write the log for what they hand on.
+  if (table.readLog !== undefined || table.table?.readLog !== undefined) {
+    throw new ForbiddenError(`${table.name ?? table.id} is read-logged: every open of it is logged, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'read-logged' });
+  }
   if (table.private !== true && table.table?.private !== true) return;
   throw new ForbiddenError(`${table.name ?? table.id} is private: only the people its rows belong to read it, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'private' });
 }

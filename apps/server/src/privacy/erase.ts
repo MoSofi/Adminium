@@ -56,7 +56,8 @@
  * of a table the law keeps (an invoice), the documents and payments Adminium
  * keeps, the stores kept for a set time, and the do-not-email entry.
  */
-import { privacyExportsRepo, filesRepo, type MetaDb } from '@adminium/meta';
+import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, type MetaDb } from '@adminium/meta';
+import { recordKept } from '../retention/holds.js';
 
 import type { ConsentService } from '../consent/index.js';
 import type { ConnectionManager } from '../connections/manager.js';
@@ -144,7 +145,7 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
     if (one.companies.length === 0) continue;
     let database = out.databases.find((held) => held.connectionId === one.connectionId);
     if (database === undefined) {
-      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forOthers: true }), sources: [] };
+      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forPrivacy: true }), sources: [] };
       out.databases.push(database);
     } else {
       database = { ...database, sources: [...database.sources] };
@@ -332,6 +333,9 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   const erasedName = await erasedNameOf(meta);
   const all = await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps);
   const narrowed = only === undefined ? all : onlyTheseRows(all, only.rows);
+  // Before anything is touched: a person on hold is not erased.
+  const held = await holdsRepo(meta).heldKeys();
+  if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = whole ? await findChatRows(deps, address, theirRows(narrowed)) : [];

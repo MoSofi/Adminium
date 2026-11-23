@@ -45,7 +45,9 @@ import {
   type ProjectAppRemovalChange,
   type ProjectAppRemovals,
   realTableOf,
+  holdsRepo,
 } from '@adminium/meta';
+import { recordKept } from '../retention/holds.js';
 
 import { uninstallAppDocuments } from '../documents/app-documents.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
@@ -387,6 +389,8 @@ export function createRemovals(deps: RemovalDeps) {
   async function checkDrop(list: UninstallList, opts: DropOptions): Promise<void> {
     // An app another app on this database requires is not uninstalled from under it, dropping tables or not.
     if (list.requiredBy.length > 0) throw requiredByError(list.key, list.requiredBy);
+    // Somebody on hold has records in this app: its classes say which, so it stays until the hold is lifted.
+    if ((await holdsRepo(deps.meta).active()).some((hold) => hold.appKey === list.key && hold.connectionId === list.connectionId)) throw recordKept();
     /*
      * What its deployment-wide part wrote over the server is put back by the
      * uninstall, as one step with the rest: someone who may not change the

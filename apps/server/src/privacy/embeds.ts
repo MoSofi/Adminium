@@ -13,7 +13,9 @@ import { embedOfDocument, type EmbedMode, type EmbedScreen } from '@adminium/man
 import { appTablesRepo, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import type { ConnectionManager } from '../connections/manager.js';
+import { loadSnapshotView } from '../data-io/snapshot-view.js';
 
 export const CHOICES_MAX = 200;
 
@@ -49,6 +51,8 @@ async function valuesOf(deps: EmbedsDeps, connectionId: string, appKey: string, 
   try {
     const table = (await appTablesRepo(deps.meta).realNames(connectionId, appKey))[choose.table];
     if (table === undefined) return null;
+    // A private or read-logged table gives a public snippet nothing to choose from.
+    if (closedToOthers((await loadSnapshotView(deps.meta, connectionId)).linkTable(table)?.table)) return null;
     const { db } = await deps.manager.data(connectionId);
     const rows = (await db
       .selectFrom(table as never)

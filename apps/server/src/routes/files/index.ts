@@ -53,6 +53,7 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFaile
 import { LOCAL_DESTINATION_ID } from '../../files/destinations.js';
 import { widgetDataChannel } from '../../realtime/hub.js';
 import { linkOrigin } from '../../security/public-origin.js';
+import { logOpens, type LoggedOpen } from '../../crud/read-log-door.js';
 import { FileNotFoundError } from '../../files/drivers/driver.js';
 import { FILES_MANAGE_PERMISSION, fileReadRule } from '../../files/read-rule.js';
 import { DEFAULT_REF_SHAPE, formatRef, parseRef, type RefShape } from '../../files/refs.js';
@@ -129,7 +130,9 @@ export interface FilesRoutesDeps {
    * limited.ts`), for somebody a role holds to some rows of its table.
    * Absent: nobody here is held to rows (a harness with no source database).
    */
-  reachesRecord?: ((request: FastifyRequest, record: FileRecord, action: 'read' | 'update') => Promise<boolean>) | undefined;
+  reachesRecord?: ((request: FastifyRequest, record: FileRecord, action: 'read' | 'update', opts?: { logged?: boolean }) => Promise<boolean>) | undefined;
+  /** The open a file's content would be, when its record's table is read-logged. Absent: such a file meets the wall. */
+  loggedFile?: ((file: StoredFile) => Promise<Omit<LoggedOpen, 'door'> | null>) | undefined;
   storage: FileStore;
   /** Storage-credential closures, for the destination names on `GET /files/usage`. */
   storageCrypto: DsnCrypto;
@@ -980,12 +983,15 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       // Trashed bytes 404: the row is still addressable so it can be
       // restored, but its content is gone as far as every reader is concerned.
       if (file.deletedAt !== null) throw new NotFoundError(`File ${request.params.id} not found.`);
-      if (!(await canRead(request, file))) throw new NotFoundError(`File ${request.params.id} not found.`);
+      const logged = (await deps.loggedFile?.(file)) ?? null;
+      if (!(await canRead(request, file, { logged: logged !== null }))) throw new NotFoundError(`File ${request.params.id} not found.`);
+      // Logged before anything of it is sent, and never answered from the browser's copy: a 304 would be an unlogged open.
+      if (logged !== null) await logOpens(deps.meta, request, [{ ...logged, door: 'file' }]);
 
       // sha256 is the content's identity — a free, exact ETag, the same
       // reasoning `GET /branding/logo` already uses.
       const etag = `"${file.sha256}"`;
-      if (request.headers['if-none-match'] === etag) return reply.status(304).send();
+      if (logged === null && request.headers['if-none-match'] === etag) return reply.status(304).send();
 
       // SVG is NEVER inline, whatever is asked: it is a document that can
       // carry script, and same-origin inline SVG is a stored-XSS primitive.
@@ -1008,12 +1014,12 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
         .header('content-length', String(opened.sizeBytes))
         .header('content-disposition', contentDisposition(inline ? 'inline' : 'attachment', file.filename))
         .header('x-content-type-options', 'nosniff')
-        .header('etag', etag)
         .header('accept-ranges', 'bytes')
         // Private and revalidated: a file's bytes never change under its id, but
         // a grant can be revoked, and a shared cache must not hold somebody
-        // else's invoice.
-        .header('cache-control', 'private, max-age=0, must-revalidate');
+        // else's invoice. A logged file is not kept at all, so each open reaches the log.
+        .header('cache-control', logged === null ? 'private, max-age=0, must-revalidate' : 'no-store');
+      if (logged === null) reply.header('etag', etag);
 
       // An inline response renders in the user's origin, so it is sandboxed
       // even though the allowlist already excludes SVG and HTML — defence in

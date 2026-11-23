@@ -44,7 +44,8 @@ export type AssistantPlaceGuard =
   | 'studio|settings.manage'
   // Any of the keys, as `StudioGuard requires={[…]}` reads it.
   | 'payments.manage|payments.view'
-  | 'privacy.manage|privacy.people';
+  | 'privacy.manage|privacy.people'
+  | 'privacy.records|privacy.manage';
 
 export interface AssistantPlace {
   /** The route's path, exactly as the dashboard's router spells it. */
