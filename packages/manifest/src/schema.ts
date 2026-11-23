@@ -4919,6 +4919,7 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
     if (role.invitedByApp !== undefined) out.push({ path: ['roles', r, 'invitedByApp'], message: 'who gets an account is said by an app\'s roles, never an add-on\'s' });
     if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
     if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
+    if ((role.permissions ?? []).includes('leave:@:report')) out.push({ path: ['roles', r, 'permissions'], message: '"leave:@:report" is given by an app\'s role, never an add-on\'s' });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];
       const [resource, ref, action] = grant.split(':');

@@ -206,6 +206,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'belongs.identity',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
+  'roles.leaveReport',
   // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
   'changes.notLoop',
   // A copy emptied when its link is (`crud/decided-columns.ts`).

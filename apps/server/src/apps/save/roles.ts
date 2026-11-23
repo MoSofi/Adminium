@@ -221,6 +221,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give('people:@:manage');
         continue;
       }
+      // And who may make the accountant's leave report.
+      if (row.resourceRef.startsWith('leave-report/')) {
+        give('leave:@:report');
+        continue;
+      }
       if (row.resourceRef.startsWith(ADD_ON_SETTINGS_REF)) {
         const addOn = row.resourceRef.slice(ADD_ON_SETTINGS_REF.length);
         if (addOns.has(addOn)) give(`addOn:${addOn}:settings`);
