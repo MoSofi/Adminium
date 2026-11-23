@@ -16,6 +16,7 @@ import { cardFor, type LeaveCard } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
 import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
+import { contestedPreview, type ContestedPreview } from './contested.js';
 import { queueFor, type LeaveQueue } from './queue.js';
 import { keptRows } from './rows.js';
 import { teamFor, type LeaveTeamLine } from './team.js';
@@ -33,6 +34,8 @@ export interface LeaveDoor {
   team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
   /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
   away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<Extract<core.AwayAnswer, { from: string }>>;
+  /** The requests competing for a limit's places, as this person may weigh them. */
+  contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
   /** End a cover. */
@@ -122,6 +125,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
       const answer = core.awayFor(door.me.id, from, to, await awayFactsFor(door, from, to));
       if (answer.refused === true) throw new ValidationFailedError('That window is further out or longer than this shows.', { fields: { to: { code: 'window' } } });
       return answer;
+    },
+    async contested(target, rule, userId, query) {
+      return contestedPreview(await loadDoor(target.db, target, rule, userId, deps), query);
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);

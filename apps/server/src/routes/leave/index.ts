@@ -21,6 +21,7 @@
  *   GET  /leave/:connectionId/:table/queue        what waits for me, a page at a time
  *   GET  /leave/:connectionId/:table/team         a manager's direct reports, HR's anyone
  *   GET  /leave/:connectionId/:table/away         who is away: a name and the days, nothing else
+ *   POST /leave/:connectionId/:table/contested/preview   who competes for a limit's places
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
@@ -183,6 +184,34 @@ const awayReply = z.object({
     from: z.string(),
     to: z.string(),
     rows: z.array(z.object({ person: z.string(), name: z.string(), label: z.literal('Away'), days: z.array(z.object({ day: z.string(), parts: z.array(z.string()) })) })),
+  }),
+});
+
+const contestedReply = z.object({
+  data: z.object({
+    limitId: z.string(),
+    days: z.array(z.object({ day: z.string(), places: z.number(), taken: z.number(), left: z.number() })),
+    rows: z.array(
+      z.object({
+        id: z.string(),
+        as: z.enum(['manager', 'cover', 'next-up', 'hr']),
+        name: z.string(),
+        status: z.string(),
+        step: z.number().nullable(),
+        first_day: z.string().nullable(),
+        last_day: z.string().nullable(),
+        units: z.number(),
+        days: z.array(z.string()),
+        updated_at: z.string().nullable(),
+        fits: z.boolean(),
+        may: z.array(z.string()),
+        noteNeeded: z.literal(true).optional(),
+        balanceAfter: z.number().optional(),
+        hadLastYear: z.boolean().optional(),
+      }),
+    ),
+    others: z.number(),
+    hrSeesMore: z.literal(true).optional(),
   }),
 });
 
@@ -552,6 +581,20 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { rule, runtime, target, userId } = await leaveTable(request, request.params);
         if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
         return { data: await runtime.door.away(target, rule, userId, request.query) };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/contested/preview',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('working out who competes for a limit: nothing changes') },
+        schema: { params: leaveParams, body: z.object({ limitId: z.string().min(1).max(64), days: z.array(dayText).min(1).max(62) }).strict(), response: { 200: contestedReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return { data: await runtime.door.contested(target, rule, userId, request.body) };
       },
     );
 

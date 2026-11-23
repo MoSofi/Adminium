@@ -101,6 +101,8 @@ export interface KeptRows {
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
   openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
+  /** Some requests, whole, by id. */
+  requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
   noteOf(requestId: string): Promise<string | null>;
   /** A request's events, oldest first. */
@@ -284,6 +286,11 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
         dated = dated.where(sql<boolean>`(${atRef} > ${at} OR (${atRef} = ${at} AND ${idRef} > ${idValue(after.id ?? '0')}))` as never);
       }
       out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
+      return out;
+    },
+    async requestRows(of, ids) {
+      const out: Row[] = [];
+      for (let at = 0; at < ids.length; at += BATCH) out.push(...((await db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute()) as Row[]));
       return out;
     },
     async noteOf(requestId) {

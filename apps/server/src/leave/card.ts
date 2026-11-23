@@ -57,7 +57,7 @@ export function proposalOf(row: Row): LeaveCard['proposal'] | undefined {
 }
 
 /** Whether what it asks for fits, and the balance either side of it. A type with no balance always fits. */
-async function figuresOf(door: DoorFacts, row: Row, person: LeavePerson, type: LeaveTypeFacts): Promise<Pick<LeaveCard, 'fits' | 'balance'>> {
+export async function figuresOf(door: DoorFacts, row: Row, person: LeavePerson, type: LeaveTypeFacts): Promise<Pick<LeaveCard, 'fits' | 'balance'>> {
   if (!type.isBalance) return { fits: true };
   const id = String(row['id']);
   const stored = (await door.kept.days(person.id)).filter((one) => one.typeId === type.id);
