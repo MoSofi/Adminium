@@ -229,6 +229,9 @@ export function createNoticeEndpoints(deps: NoticeEndpointsDeps) {
       };
     },
 
+    /** Whether any mail service's notices are really arriving (`endpointIsLive`). */
+    anyLive: async (): Promise<boolean> => (await repo.list()).some(endpointIsLive),
+
     /** A genuine notice arrived. */
     noticed: (id: string) => repo.noticed(id, now()),
     /** Amazon SNS's handshake was answered. */
@@ -242,3 +245,17 @@ export function createNoticeEndpoints(deps: NoticeEndpointsDeps) {
 }
 
 export type NoticeEndpoints = ReturnType<typeof createNoticeEndpoints>;
+
+/** Rows stamped before the SNS handshake stopped counting as a notice read their notice at the handshake: this long after it is a real one. */
+const SES_HANDSHAKE_MS = 60_000;
+
+/**
+ * The channel that would tell of a bounce is really working: a genuine notice
+ * has come in. On SES, one after the subscription was confirmed, because the
+ * handshake itself is no notice.
+ */
+export function endpointIsLive(row: Pick<NoticeEndpointRow, 'service' | 'confirmedAt' | 'lastNoticeAt'>): boolean {
+  if (row.lastNoticeAt === null) return false;
+  if (row.service !== 'ses') return true;
+  return row.confirmedAt !== null && row.lastNoticeAt > row.confirmedAt + SES_HANDSHAKE_MS;
+}

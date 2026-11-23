@@ -212,7 +212,7 @@ export async function judgeMove(box: LiveOutbox, event: BeforeWriteEvent, deps: 
   const cols = box.definition.columns;
   const definition = box.definition;
   // What only Adminium writes: when it sent, who approved, why it skipped or failed, what the effect did.
-  const adminiums = [cols.sentAt, cols.approvedBy, cols.effectAt, cols.effectError, cols.skipReason, cols.error].filter((column): column is string => column !== undefined);
+  const adminiums = [cols.sentAt, cols.relayAcceptedAt, cols.approvedBy, cols.effectAt, cols.effectError, cols.skipReason, cols.error].filter((column): column is string => column !== undefined);
   const overrides = [cols.subjectOverride, cols.bodyOverride].filter((column): column is string => column !== undefined);
   // What a message is, and what it is about.
   const identity = [
@@ -232,6 +232,8 @@ export async function judgeMove(box: LiveOutbox, event: BeforeWriteEvent, deps: 
     await refuseUnreadableLinks(box, event, deps.meta, values);
     // History — an import, a deleted row put back by its undo — comes back as it was, but never goes by itself.
     if (context.origin === 'import' || context.origin === 'undo') {
+      // A file is no proof a relay took a mail. An undo puts back what the row held.
+      if (context.origin === 'import' && cols.relayAcceptedAt !== undefined) delete values[cols.relayAcceptedAt];
       historyWaits(box, target, values);
       return;
     }

@@ -3,12 +3,15 @@
  * The relay-accepted stamp, on the row a message was sent for, on every
  * engine: only that message, once, and taken back by a bounce.
  */
+import { appOutboxesRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bindWriteValue } from '../src/crud/write-values.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { EmailSendReport } from '../src/email/send.js';
+import { judgeMove } from '../src/outbox/moves.js';
+import type { LiveOutbox } from '../src/outbox/producers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -112,6 +115,35 @@ for (const [dialect, reachable] of LEGS) {
       const key = await message();
       await s.app.outboxSender.markRelayAccepted(report(key, null), SENT);
       expect((await row(key))['accepted_at']).toBeNull();
+    });
+
+    it('cannot be written by hand, even by the Super Admin', async () => {
+      const stamp = new Date(SENT).toISOString();
+      const made = await s.make('owner', 'messages', { kind: 'notice', to_address: 'ava@hill.dev', accepted_at: stamp });
+      expect(said(made), made.body).toBe('409 STATE_MOVE_REFUSED');
+      expect(made.body).toContain('accepted_at');
+      const queued = await s.make('owner', 'messages', { kind: 'notice', to_address: 'ava@hill.dev' });
+      expect(said(queued), queued.body).toBe('ok');
+      const key = Number((queued.json() as { data: { id: unknown } }).data.id);
+      const changed = await s.change('owner', 'messages', key, { accepted_at: stamp });
+      expect(said(changed), changed.body).toBe('409 STATE_MOVE_REFUSED');
+      expect(changed.body).toContain('accepted_at');
+      expect((await row(key))['accepted_at']).toBeNull();
+    });
+
+    it('takes no stamp from an imported file, and an undo puts back what the row held', async () => {
+      const stored = (await appOutboxesRepo(s.meta).findOnConnection('staffapp', s.connectionId))!;
+      const box = { appKey: 'staffapp', connectionId: s.connectionId, definition: JSON.parse(stored.definition), row: stored } as LiveOutbox;
+      const view = await loadSnapshotView(s.meta, s.connectionId);
+      const handle = await s.manager.data(s.connectionId);
+      const target = { connectionId: s.connectionId, view, table: view.table(s.t('messages')), db: handle.db, dialect: handle.dialect };
+      const judged = async (origin: 'import' | 'undo'): Promise<Record<string, unknown>> => {
+        const values: Record<string, unknown> = { kind: 'notice', status: 'sent', to_address: 'ava@hill.dev', sent_at: new Date(SENT).toISOString(), accepted_at: new Date(SENT).toISOString() };
+        await judgeMove(box, { action: 'create', values, record: null, context: { origin }, target } as never, { meta: s.meta, now: () => SENT });
+        return values;
+      };
+      expect(await judged('import')).not.toHaveProperty('accepted_at');
+      expect(await judged('undo')).toHaveProperty('accepted_at');
     });
 
     it('loses the stamp to a bounce', async () => {

@@ -20,22 +20,26 @@
  *      unsubscribe `relay-unsubscribe`. A soft bounce writes nothing;
  *   4. an event that names a campaign mail's `Message-ID` marks that mail's
  *      row of the send log (`markSendLog`);
- *   5. the endpoint counts the notice (`noticed`), and Amazon SNS's answered
- *      handshake marks it confirmed (`confirmed`).
+ *   5. a hard bounce that names an outbox mail's `Message-ID` takes back that
+ *      row's proof that it left (`markOutboxBounces`);
+ *   6. the endpoint counts the notice (`noticed`); Amazon SNS's answered
+ *      handshake marks it confirmed (`confirmed`) and counts as no notice.
  * A write that fails answers 503 and forgets the call in the replay guard,
  * so the service's retry is taken rather than refused as a replay.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { emailSendsRepo, type MetaDb } from '@adminium/meta';
+import { emailSendsRepo, jobsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import { looksLikeAddress, type ConsentService, type StopReason } from '../../consent/index.js';
-import { sendIdOfMessageId } from '../../email/message-id.js';
+import { outboxJobOfMessageId, sendIdOfMessageId } from '../../email/message-id.js';
 import { createNoticeEndpoints } from '../../email/notices/endpoints.js';
 import { createNoticeReader, createReplayGuard, noticeAnswer, type NoticeEvent, type NoticeService, type ReplayGuard, type SnsFetch } from '../../email/notices/index.js';
+import { EMAIL_SEND_JOB_KIND, type EmailSendReport } from '../../email/send.js';
+import { emailSendPayloadSchema } from '../../jobs/email-send.js';
 import { createMailDoor, type MailDoorDeps } from './door.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -58,6 +62,8 @@ export interface MailNoticeDeps extends MailDoorDeps {
   consent: ConsentService;
   /** Test seam: the GET to Amazon SNS (its certificate, its handshake). */
   snsFetch?: SnsFetch | undefined;
+  /** A hard bounce of a message an app's outbox sent: that row was not delivered after all. */
+  onOutboxBounce?: ((report: EmailSendReport) => Promise<void>) | undefined;
 }
 
 /** The stop-list reason for an event the service says is for good. */
@@ -114,6 +120,28 @@ export async function markSendLog(meta: MetaDb, service: NoticeService, events: 
   return marked;
 }
 
+/**
+ * Each hard bounce naming an outbox mail's `Message-ID` tells the row the job
+ * was for. Only a bounce: a complaint or an unsubscribe proves the mail arrived.
+ * A job since cleared away names no row, and the address is on the stop list anyway.
+ */
+export async function markOutboxBounces(meta: MetaDb, events: readonly NoticeEvent[], onBounce: (report: EmailSendReport) => Promise<void>): Promise<number> {
+  const jobs = jobsRepo(meta);
+  let told = 0;
+  for (const event of events) {
+    if (!event.permanent || event.kind !== 'bounce') continue;
+    const jobId = outboxJobOfMessageId(event.messageId);
+    if (jobId === null) continue;
+    const job = await jobs.findById(jobId);
+    if (job?.kind !== EMAIL_SEND_JOB_KIND) continue;
+    const payload = emailSendPayloadSchema.safeParse(job.payload);
+    if (!payload.success || payload.data.report === undefined) continue;
+    await onBounce(payload.data.report);
+    told += 1;
+  }
+  return told;
+}
+
 export async function writeNoticeEvents(consent: ConsentService, service: NoticeService, events: readonly NoticeEvent[], now: number): Promise<number> {
   let written = 0;
   for (const event of events) {
@@ -167,8 +195,10 @@ export function mailNoticeRoutes(deps: MailNoticeDeps): FastifyPluginAsyncZod {
         try {
           await writeNoticeEvents(deps.consent, endpoint.service, verdict.events, now());
           await markSendLog(meta, endpoint.service, verdict.events, now());
+          if (deps.onOutboxBounce !== undefined) await markOutboxBounces(meta, verdict.events, deps.onOutboxBounce);
+          // SNS's handshakes say the channel was set up or stopped; only a real notice shows it is working.
           if (verdict.reply?.kind === 'subscription-confirmed') await endpoints.confirmed(endpoint.id);
-          await endpoints.noticed(endpoint.id);
+          else if (verdict.reply === undefined) await endpoints.noticed(endpoint.id);
         } catch (error) {
           // Not taken after all: the service's retry must not be refused as a replay.
           for (const key of claimed) replays.guard.release(key);
