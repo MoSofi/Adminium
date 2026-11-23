@@ -79,6 +79,7 @@ export interface KeptRows {
   update(key: LeaveKeptKey, id: string, values: Row): Promise<void>;
   remove(key: LeaveKeptKey, ids: readonly string[]): Promise<void>;
   byPostKey(key: LeaveKeptKey, postKey: string): Promise<Row | null>;
+  byId(key: LeaveKeptKey, id: string): Promise<Row | null>;
   days(employeeId: string): Promise<DayRow[]>;
   liveBetween(from: string, to: string): Promise<{ employeeId: string; typeId: string; day: string; part: string; state: string; requestId: string | null }[]>;
   lots(employeeId: string, typeId: string): Promise<LotRow[]>;
@@ -148,6 +149,14 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async byPostKey(key, postKey) {
       const found = await eq(db.selectFrom(table(key).id as never).selectAll(), 'post_key', postKey).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
+    },
+    async byId(key, id) {
+      const of = table(key);
+      const column = of.columns.get('id');
+      // A key that is no number names no row of a whole-number table: Postgres would refuse the comparison.
+      if (column !== undefined && ['integer', 'bigint'].includes(column.logicalType) && !/^\d{1,18}$/.test(id)) return null;
+      const found = await eq(db.selectFrom(of.id as never).selectAll(), 'id', id).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
     },
     async days(employeeId) {

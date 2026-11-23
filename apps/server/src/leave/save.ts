@@ -9,7 +9,7 @@ import { leaveCore as core } from '@adminium/manifest';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { RuleNotBuiltError } from '../crud/unbuilt-rules.js';
 import type { NamedLock } from '../crud/capacity/locks.js';
-import { dayOf } from '../crud/states.js';
+import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { applyReplay, openYears, type ApplyContext } from './apply.js';
 import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
@@ -320,6 +320,12 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     };
   };
 
+  /** A kept row of a sample person changes for nobody. */
+  const refuseSampleRow = async (target: LeaveStep['target'], rule: LeaveStep['rule'], row: Record<string, unknown>): Promise<void> => {
+    const employee = text(row['employee_id']);
+    if (employee !== null && (await deps.isSamplePerson(target.db, target.connectionId, target.view.table(rule.tables.people), employee))) throw sampleRefusal();
+  };
+
   return {
     async names(step, stored) {
       const merged = { ...(stored ?? {}), ...step.values };
@@ -352,6 +358,34 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const type = [...setup.types.values()].find((one) => one.code === 'sick');
       if (type === undefined) throw new ValidationFailedError('This app has no sick leave type.', { fields: { leave_type_id: { code: 'unknown' } } });
       return { employeeId: person.id, typeId: type.id, today: todayOf(setup, person.id) };
+    },
+    async noticeRead(target, rule, id, userId) {
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const row = await kept.byId('notices', id);
+      if (row === null) throw new NotFoundError('Record not found.');
+      await refuseSampleRow(target, rule, row);
+      if (String(row['person_user_id']) !== userId) throw new NotFoundError('Record not found.');
+      const was = instantOf(row['read_at']);
+      if (was !== null) return { id, read_at: new Date(was).toISOString() };
+      const at = new Date(deps.now?.() ?? Date.now()).toISOString();
+      await kept.update('notices', id, { read_at: at });
+      deps.invalidate?.(target.connectionId, rule.tables.notices);
+      return { id, read_at: at };
+    },
+    async expirySeen(target, rule, id, userId) {
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const row = await kept.byId('expiry', id);
+      if (row === null) throw new NotFoundError('Record not found.');
+      await refuseSampleRow(target, rule, row);
+      if (String(row['person_user_id']) !== userId) throw new NotFoundError('Record not found.');
+      // A notice nobody sent proves nothing, whoever says they saw it.
+      if (instantOf(row['sent_at']) === null) throw new AppError(409, 'LEAVE_NOT_SENT', 'This notice has not been sent yet.');
+      const was = instantOf(row['seen_at']);
+      if (was !== null) return { id, seen_at: new Date(was).toISOString() };
+      const at = new Date(deps.now?.() ?? Date.now()).toISOString();
+      await kept.update('expiry', id, { seen_at: at });
+      deps.invalidate?.(target.connectionId, rule.tables.expiry);
+      return { id, seen_at: at };
     },
     clock: () => deps.now?.() ?? Date.now(),
     async isSample(target, rule, employeeId) {

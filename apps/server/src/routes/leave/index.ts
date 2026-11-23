@@ -14,6 +14,8 @@
  *   POST /leave/:connectionId/:table/:id/sick/extend, /end   a day at a time
  *   POST /leave/:connectionId/:table/:id/sick/confirm-return   HR hands displaced days back
  *   POST /leave/:connectionId/:table/record-past   a manager or HR records a past absence
+ *   POST /leave/:connectionId/notices/:id/read    my notice, read
+ *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -344,6 +346,67 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
           },
         });
         return reply.status(201).send(cardOf(row));
+      },
+    );
+
+    /** The leave tables of a connection this person may read: where a notice of theirs can be. */
+    async function leaveTablesOf(request: FastifyRequest, connectionId: string) {
+      const view = await deps.viewFor(connectionId);
+      if (view === null) throw new NotFoundError('Record not found.');
+      const out: Awaited<ReturnType<typeof leaveTable>>[] = [];
+      for (const table of view.model.tables.filter((one) => one.leave !== undefined)) {
+        try {
+          out.push(await leaveTable(request, { connectionId, table: table.id }));
+        } catch (error) {
+          if (!(error instanceof NotFoundError)) throw error;
+        }
+      }
+      if (out.length === 0) throw new NotFoundError('Record not found.');
+      return out;
+    }
+
+    /** The first leave table whose kept rows answer for this id: an app's rows are never another's. */
+    async function onKeptRow<T>(request: FastifyRequest, connectionId: string, run: (one: Awaited<ReturnType<typeof leaveTable>>) => Promise<T>): Promise<T> {
+      let missing: unknown = new NotFoundError('Record not found.');
+      for (const one of await leaveTablesOf(request, connectionId)) {
+        try {
+          return await run(one);
+        } catch (error) {
+          if (!(error instanceof NotFoundError)) throw error;
+          missing = error;
+        }
+      }
+      throw missing;
+    }
+
+    const keptParams = z.object({ connectionId: z.string().min(1).max(64), id: z.string().min(1).max(64) });
+
+    app.post(
+      '/leave/:connectionId/notices/:id/read',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), read_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.noticeRead(target, rule, request.params.id, userId));
+        await app.rbac.audit(request, { category: 'data', action: 'leave.notice.read', changes: { after: { id: data.id, read_at: data.read_at } } });
+        return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/expiry/:id/seen',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), seen_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySeen(target, rule, request.params.id, userId));
+        // What proves a lapse lawful: on the record, with who and when.
+        await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
+        return { data };
       },
     );
 

@@ -74,6 +74,10 @@ export interface LeaveRuntime {
   quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
   /** Whose sick report this is (the asker's own when none is named), its type, and that person's today. */
   sickFor(target: WriteTarget, rule: TableLeaveRule, userId: string, employeeId: string | undefined): Promise<{ employeeId: string; typeId: string; today: string }>;
+  /** A person marks their own notice read. Answers when. */
+  noticeRead(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; read_at: string }>;
+  /** A person says they saw their own expiry notice, once it has been sent. */
+  expirySeen(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; seen_at: string }>;
   /** The moment a write is stamped with: a test's fixed day. */
   clock(): number;
   /** Whether this person's row came from the app's sample data. */
