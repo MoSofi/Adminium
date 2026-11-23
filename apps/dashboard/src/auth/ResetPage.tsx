@@ -58,8 +58,11 @@ export function ResetPage() {
             .catch((cause: unknown) => {
               setLoading(false);
               if (cause instanceof ApiError && (cause.status === 400 || cause.status === 401 || cause.status === 404)) {
+                // A printed code goes back to where it can be typed again, with one answer for wrong, used and expired:
+                // that page offers a new mailed link, which is no use to somebody with no mailbox.
+                if (!token.startsWith('admr_')) void router.navigate({ to: '/login/code', search: { failed: '1' } });
                 // Consumed/expired token → the dedicated system state.
-                void router.navigate({ to: '/state/$stateId', params: { stateId: 'expired-link' } });
+                else void router.navigate({ to: '/state/$stateId', params: { stateId: 'expired-link' } });
               } else {
                 setError(t('auth.reset.failed', 'That did not save. Try again.'));
               }

@@ -53,6 +53,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/apps/:key/people/:row/suspend': rows('visible', 'Stops the account on a row only after a read of that row through the caller\'s row limits.'),
   'POST /api/v1/apps/:key/people/:row/sign-in-link': rows('visible', 'Issues a link for the account on a row only after a read of that row through the caller\'s row limits.'),
   'POST /api/v1/me/person-link/confirm': rows('system', 'The signed-in holder of a link says a row is theirs; the row is read and written as the system, for that account alone.'),
+  'POST /api/v1/apps/:key/people/claim-me': rows('system', 'A Super Admin\'s own row: made, or the one holding their own address, as the system. It never takes a row key.'),
   'GET /api/v1/calendar-feed': rows('visible', 'A person\'s feed link, on a row the reader may update through its row limits.'),
   'POST /api/v1/calendar-feed/renew': rows('visible', 'Renews a person\'s feed link, on a row the reader may update through its row limits.'),
   'GET /api/v1/calendar-sync/row': rows('visible', 'A person\'s calendar state, on a row the reader reaches through its row limits.'),

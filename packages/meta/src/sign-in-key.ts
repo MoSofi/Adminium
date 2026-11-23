@@ -9,8 +9,8 @@
 export const NO_MAILBOX_DOMAIN = 'no-mailbox.invalid';
 const SUFFIX = `@${NO_MAILBOX_DOMAIN}`;
 
-/** What a sign-in name may be: short, and nothing a person could mistake for an address. */
-const SIGN_IN_NAME = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+/** What a sign-in name may be: three characters at least (what the sign-in body takes), and nothing a person could mistake for an address. */
+const SIGN_IN_NAME = /^[a-z0-9][a-z0-9._-]{2,63}$/;
 
 /** What was typed in the sign-in box, as the address column holds it. */
 export function signInKey(input: string): string {

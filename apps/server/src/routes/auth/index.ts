@@ -10,7 +10,7 @@
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
-import { AppError } from '../../errors.js';
+import { AppError, RateLimitedError } from '../../errors.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import type { RateLimitBucket } from '../../plugins/core.js';
 import {
@@ -45,7 +45,14 @@ import {
   authSignInOptionsReply,
   okReply,
 } from './schema.js';
-import { usersRepo } from '@adminium/meta';
+import { createHash } from 'node:crypto';
+
+import { manifestsRepo, passwordResetsRepo, signInKey, usersRepo } from '@adminium/meta';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+import { canonicalResetToken, hashToken } from '../../auth/sessions.js';
+import { RATE_BUCKETS } from '../../plugins/core.js';
+import { rateLimitScale } from '../../config/rate-limit-scale.js';
 
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -55,6 +62,7 @@ import { tagRoutes } from '../../security/route-audience.js';
  */
 export const RATE_LIMIT_BUCKETS = {
   login: 'auth-login',
+  loginIp: 'auth-login-ip',
   forgot: 'auth-password-forgot',
   reset: 'auth-password-reset',
 } as const;
@@ -92,12 +100,49 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.authContext;
   };
 
+  /*
+   * THE SECOND COUNTER ON A SIGN-IN: five tries for one name from one address.
+   * The route's own bucket is the ceiling for the address, so a room of people
+   * on one network all get in, and neither alone lets passwords be guessed.
+   */
+  const countName =
+    typeof app.createRateLimit === 'function'
+      ? app.createRateLimit({
+          max: () => RATE_BUCKETS['auth-login'].max * rateLimitScale(ctx().env).scale,
+          timeWindow: RATE_BUCKETS['auth-login'].timeWindowMs,
+          keyGenerator: (request) => {
+            const typed = (request.body as { email?: unknown } | undefined)?.email;
+            return `auth-login-name:${request.ip}:${createHash('sha256').update(signInKey(typeof typed === 'string' ? typed : '')).digest('base64url')}`;
+          },
+        })
+      : null;
+  // Asked by hand: the plugin runs only one of its own handlers per request, and the route's bucket is that one.
+  const perNameOnAddress = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    if (countName === null) return;
+    const count = await countName(request);
+    if (count.isAllowed || !count.isExceeded) return;
+    void reply.header('x-ratelimit-limit', count.max).header('x-ratelimit-remaining', 0).header('x-ratelimit-reset', count.ttlInSeconds).header('retry-after', count.ttlInSeconds);
+    throw new RateLimitedError(`Too many requests. Try again in ${String(count.ttlInSeconds)} seconds.`, {
+      bucket: RATE_LIMIT_BUCKETS.loginIp,
+      limit: count.max,
+      resetAt: new Date(Date.now() + count.ttl).toISOString(),
+    });
+  };
+
+  /** A link that is genuine and unused is counted by itself; anything else, however it is spelt, by its address. */
+  const genuineLink = async (request: FastifyRequest): Promise<string | null> => {
+    const token = (request.body as { token?: unknown } | undefined)?.token;
+    if (typeof token !== 'string') return null;
+    const hash = hashToken(canonicalResetToken(token));
+    return (await passwordResetsRepo(ctx().meta).findValidByTokenHash(hash)) === null ? null : hash;
+  };
+
   app.post(
     '/auth/login',
     {
-      preHandler: [app.requireMeta],
+      preHandler: [app.requireMeta, perNameOnAddress],
       // Its authority is the password in the body, never a session already in the browser.
-      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.login, csrf: 'origin' },
+      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.loginIp, csrf: 'origin' },
       schema: {
         body: authLoginBody,
         response: { 200: authLoginReply, 202: authLoginChallengeReply },
@@ -114,7 +159,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { rateLimitBucket: 'api' },
       schema: { response: { 200: authSignInOptionsReply } },
     },
-    async () => ({ names: await usersRepo(ctx().meta).hasSignInNames() }),
+    async () => {
+      const { meta } = ctx();
+      // A code is offered where an app can print a slip: one with staff accounts of its own.
+      const apps = await manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+      return { names: await usersRepo(meta).hasSignInNames(), codes: apps.some((one) => (one.document as { staffAccounts?: unknown } | null)?.staffAccounts !== undefined) };
+    },
   );
 
   app.post(
@@ -200,7 +250,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       // token's lifetime, this bounds how fast one can be guessed within it.
       // The token is the authority: an invitation opened where somebody else
       // is signed in sets the invitee's password, and asks that session nothing.
-      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.reset, csrf: 'origin' },
+      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.reset, rateLimitHook: 'preHandler', rateLimitSubject: genuineLink, csrf: 'origin' },
       schema: { body: authResetBody, response: { 200: okReply } },
     },
     async (request) => resetPasswordHandler(ctx(), request, request.body),

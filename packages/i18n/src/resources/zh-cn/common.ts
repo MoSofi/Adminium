@@ -43,7 +43,12 @@ export default {
       "submit": "登录",
       "invalid": "邮箱或密码不正确。",
       "rateLimited": "尝试次数过多——请一分钟后再试。",
-      "failed": "登录失败。请检查网络连接后重试。"
+      "failed": "登录失败。请检查网络连接后重试。",
+      "identifier": "邮箱或登录名",
+      "identifierInvalid": "请输入您的邮箱或登录名。",
+      "invalidIdentifier": "登录名或邮箱与密码不匹配。",
+      "passwordSetSubtitleName": "请使用您的邮箱或登录名以及刚设置的密码登录。",
+      "haveCode": "有代码？"
     },
     "forgot": {
       "title": "重置密码",
@@ -59,7 +64,10 @@ export default {
       "smtpUnconfigured": "此 Adminium 未配置邮件服务器，无法发送重置链接。请让管理员为你重置密码。",
       "subtitle": "输入你的邮箱地址，我们会给你发送重置链接。",
       "sentBody": "我们已将重置链接发送至 {email}，链接将在 15 分钟后失效。",
-      "resendHint": "没有收到？"
+      "resendHint": "没有收到？",
+      "subtitleName": "请输入您的邮箱或登录名。",
+      "nameSentTitle": "接下来",
+      "nameSentBody": "如果该账户有邮箱地址，重置链接正在发送。如果您使用登录名且没有邮箱，请向工作单位索取新的登录链接。"
     },
     "reset": {
       "title": "设置密码",
@@ -116,6 +124,16 @@ export default {
       "failed": "操作未成功，请重试。",
       "retry": "重试",
       "continue": "继续"
+    },
+    "code": {
+      "title": "输入您的代码",
+      "subtitle": "代码在工作单位给您的纸条上。",
+      "label": "代码",
+      "invalid": "请输入纸条上的代码。",
+      "submit": "继续",
+      "back": "返回登录",
+      "failedTitle": "此代码无效",
+      "failedBody": "请与纸条核对。如果仍然无效，请向工作单位索取新的代码。"
     }
   },
   "nav": {

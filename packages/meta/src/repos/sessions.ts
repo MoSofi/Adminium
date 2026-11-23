@@ -93,14 +93,15 @@ export function sessionsRepo(meta: MetaDb) {
 
     /**
      * Throttled `last_seen_at` bump: writes only when the previous value is at
-     * least {@link SESSION_TOUCH_INTERVAL_MS} old. Returns true when written.
+     * least `interval` old ({@link SESSION_TOUCH_INTERVAL_MS} unless a session
+     * with a short idle limit needs it sooner). Returns true when written.
      */
-    async touch(sessionId: string, at: number = Date.now()): Promise<boolean> {
+    async touch(sessionId: string, at: number = Date.now(), interval: number = SESSION_TOUCH_INTERVAL_MS): Promise<boolean> {
       const res = await db
         .updateTable('adminium_sessions')
         .set({ lastSeenAt: at })
         .where('id', '=', sessionId)
-        .where('lastSeenAt', '<=', at - SESSION_TOUCH_INTERVAL_MS)
+        .where('lastSeenAt', '<=', at - interval)
         .executeTakeFirst();
       return Number(res.numUpdatedRows) === 1;
     },

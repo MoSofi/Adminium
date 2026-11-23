@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 3902 entries. */
+/** `namespace:key` — 3907 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -374,19 +374,24 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:audit.listFailed.title',
   'common:audit.subtitle',
   'common:audit.title',
+  'common:auth.code.failedTitle',
+  'common:auth.code.label',
   'common:auth.confirmPerson.deadTitle',
   'common:auth.confirmPerson.doneBody',
   'common:auth.confirmPerson.failed',
   'common:auth.forgot.done',
+  'common:auth.forgot.nameSentTitle',
   'common:auth.forgot.resend',
   'common:auth.forgot.sentTitle',
   'common:auth.forgot.subtitle',
+  'common:auth.forgot.subtitleName',
   'common:auth.forgot.title',
   'common:auth.otp.subtitle',
   'common:auth.otp.title',
   'common:auth.reset.subtitle',
   'common:auth.reset.title',
   'common:auth.signIn.passwordSetSubtitle',
+  'common:auth.signIn.passwordSetSubtitleName',
   'common:auth.signIn.passwordSetTitle',
   'common:auth.signIn.submit',
   'common:auth.signIn.subtitle',

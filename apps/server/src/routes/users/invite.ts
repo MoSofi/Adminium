@@ -17,7 +17,7 @@
 import { passwordResetsRepo, settingsRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 
-import { RESET_TOKEN_PREFIX, hashToken, mintToken } from '../../auth/sessions.js';
+import { RESET_TOKEN_PREFIX, hashToken, mintSlipCode, mintToken, slipCodeText } from '../../auth/sessions.js';
 import { PASSWORD_RESET_TEMPLATE_KEY, PERSON_LINK_CONFIRM_TEMPLATE_KEY, USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { recipientLocale, translatorFor } from '../../i18n/server-i18n.js';
 import { linkOrigin } from '../../security/public-origin.js';
@@ -38,6 +38,8 @@ export interface MintedInvite {
   activationPath: string;
   /** The stored link's own id, for what is tied to it. Never the token. */
   resetId: string;
+  /** For a printed slip: the token as a person types it. Null for a link that is only ever followed. */
+  short: string | null;
 }
 
 /** Mint a single-use activation token for an `invited` user. */
@@ -45,15 +47,15 @@ export async function mintInvite(
   meta: MetaDb,
   userId: string,
   at: number = Date.now(),
-  opts: { expiresAt?: number } = {},
+  opts: { expiresAt?: number; short?: boolean } = {},
 ): Promise<MintedInvite> {
-  const token = mintToken(RESET_TOKEN_PREFIX);
+  const token = opts.short === true ? mintSlipCode() : mintToken(RESET_TOKEN_PREFIX);
   const expiresAt = opts.expiresAt ?? at + INVITE_TOKEN_TTL_MS;
   const stored = await passwordResetsRepo(meta).create(
     { userId, kind: 'invite', tokenHash: hashToken(token), expiresAt },
     at,
   );
-  return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id };
+  return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id, short: opts.short === true ? slipCodeText(token) : null };
 }
 
 /**
@@ -61,10 +63,10 @@ export async function mintInvite(
  * business. A kind of its own: the forgot form, open to anyone who knows an
  * address, retires earlier resets and must not be a way to kill a printed slip.
  */
-export async function mintIssued(meta: MetaDb, userId: string, at: number, expiresAt: number): Promise<MintedInvite> {
-  const token = mintToken(RESET_TOKEN_PREFIX);
+export async function mintIssued(meta: MetaDb, userId: string, at: number, expiresAt: number, opts: { short?: boolean } = {}): Promise<MintedInvite> {
+  const token = opts.short === true ? mintSlipCode() : mintToken(RESET_TOKEN_PREFIX);
   const stored = await passwordResetsRepo(meta).create({ userId, kind: 'issued', tokenHash: hashToken(token), expiresAt }, at);
-  return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id };
+  return { token, expiresAt, activationPath: `/reset/${token}`, resetId: stored.id, short: opts.short === true ? slipCodeText(token) : null };
 }
 
 /**

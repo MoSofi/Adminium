@@ -43,7 +43,12 @@ export default {
       "submit": "Sign in",
       "invalid": "Invalid email or password.",
       "rateLimited": "Too many attempts — try again in a minute.",
-      "failed": "Sign-in failed. Check your connection and try again."
+      "failed": "Sign-in failed. Check your connection and try again.",
+      "identifier": "Email or sign-in name",
+      "identifierInvalid": "Enter your email or sign-in name.",
+      "invalidIdentifier": "That sign-in name or email and password don’t match.",
+      "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
+      "haveCode": "Have a code?"
     },
     "forgot": {
       "title": "Reset your password",
@@ -59,7 +64,10 @@ export default {
       "smtpUnconfigured": "This Adminium has no email server configured, so it cannot send a reset link. Ask an administrator to reset your password for you.",
       "subtitle": "Enter your email and we'll send you a reset link.",
       "sentBody": "We sent a reset link to {email}. It expires in 15 minutes.",
-      "resendHint": "Didn't get it?"
+      "resendHint": "Didn't get it?",
+      "subtitleName": "Enter your email or sign-in name.",
+      "nameSentTitle": "What happens next",
+      "nameSentBody": "If that account has an email address, a reset link is on its way. If you sign in with a name and have no email, ask your workplace for a new sign-in link."
     },
     "reset": {
       "title": "Choose a password",
@@ -116,6 +124,16 @@ export default {
       "failed": "That did not work. Try again.",
       "retry": "Try again",
       "continue": "Continue"
+    },
+    "code": {
+      "title": "Enter your code",
+      "subtitle": "It’s on the slip your workplace gave you.",
+      "label": "Code",
+      "invalid": "Enter the code from your slip.",
+      "submit": "Continue",
+      "back": "Back to sign in",
+      "failedTitle": "That code doesn’t work",
+      "failedBody": "Check it against your slip. If it still doesn’t work, ask your workplace for a new one."
     }
   },
   "nav": {

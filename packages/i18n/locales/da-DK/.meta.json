@@ -4395,6 +4395,38 @@
     "status": "mt",
     "srcHash": "744cf406f310"
   },
+  "common.auth.code.back": {
+    "status": "mt",
+    "srcHash": "4da821676b2f"
+  },
+  "common.auth.code.failedBody": {
+    "status": "mt",
+    "srcHash": "359f1cfb286c"
+  },
+  "common.auth.code.failedTitle": {
+    "status": "mt",
+    "srcHash": "505d7216383e"
+  },
+  "common.auth.code.invalid": {
+    "status": "mt",
+    "srcHash": "35d21a167674"
+  },
+  "common.auth.code.label": {
+    "status": "mt",
+    "srcHash": "adac69379a62"
+  },
+  "common.auth.code.submit": {
+    "status": "mt",
+    "srcHash": "2e02623966f9"
+  },
+  "common.auth.code.subtitle": {
+    "status": "mt",
+    "srcHash": "77cebfbdd8b4"
+  },
+  "common.auth.code.title": {
+    "status": "mt",
+    "srcHash": "96733a59c63e"
+  },
   "common.auth.confirmPerson.checking": {
     "status": "mt",
     "srcHash": "bb5c34785dc0"
@@ -4475,6 +4507,14 @@
     "srcHash": "4244e822a06c",
     "status": "mt"
   },
+  "common.auth.forgot.nameSentBody": {
+    "status": "mt",
+    "srcHash": "39f967668c37"
+  },
+  "common.auth.forgot.nameSentTitle": {
+    "status": "mt",
+    "srcHash": "51ecc5b21fd4"
+  },
   "common.auth.forgot.rateLimited": {
     "srcHash": "a8c26ad99ec2",
     "status": "mt"
@@ -4506,6 +4546,10 @@
   "common.auth.forgot.subtitle": {
     "srcHash": "85d18d77e322",
     "status": "mt"
+  },
+  "common.auth.forgot.subtitleName": {
+    "status": "mt",
+    "srcHash": "d52205412307"
   },
   "common.auth.forgot.title": {
     "srcHash": "bf8804f07772",
@@ -4627,13 +4671,29 @@
     "srcHash": "f99af9a216d4",
     "status": "mt"
   },
+  "common.auth.signIn.haveCode": {
+    "status": "mt",
+    "srcHash": "740c0cbac1a3"
+  },
   "common.auth.signIn.hidePassword": {
     "srcHash": "e40123b4e787",
     "status": "mt"
   },
+  "common.auth.signIn.identifier": {
+    "status": "mt",
+    "srcHash": "1d98b7e9b877"
+  },
+  "common.auth.signIn.identifierInvalid": {
+    "status": "mt",
+    "srcHash": "d52205412307"
+  },
   "common.auth.signIn.invalid": {
     "srcHash": "01126f54afac",
     "status": "mt"
+  },
+  "common.auth.signIn.invalidIdentifier": {
+    "status": "mt",
+    "srcHash": "062d7faf9434"
   },
   "common.auth.signIn.password": {
     "srcHash": "8be3c943b160",
@@ -4646,6 +4706,10 @@
   "common.auth.signIn.passwordSetSubtitle": {
     "status": "mt",
     "srcHash": "f2f7877a56ba"
+  },
+  "common.auth.signIn.passwordSetSubtitleName": {
+    "status": "mt",
+    "srcHash": "3da3a1ca6dc0"
   },
   "common.auth.signIn.passwordSetTitle": {
     "status": "mt",

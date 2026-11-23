@@ -28,7 +28,7 @@ describe.skipIf(!available)(`signing in with a name [${dialect}]`, () => {
 
   beforeAll(async () => {
     s = await wholeServer(dialect, peopleApp(), { smtp: true, people: { eve: ['employee'] } });
-    expect(await options()).toEqual({ names: false });
+    expect(await options()).toEqual({ names: false, codes: true });
     noa = await usersRepo(s.meta).create({ email: 'noa.hughes@no-mailbox.invalid', name: 'Noa Hughes', passwordHash: await adminPasswordHash() });
   }, 180_000);
   afterAll(async () => {
@@ -36,7 +36,7 @@ describe.skipIf(!available)(`signing in with a name [${dialect}]`, () => {
   });
 
   it('the form is told once anybody here signs in with a name, with nobody signed in', async () => {
-    expect(await options()).toEqual({ names: true });
+    expect(await options()).toEqual({ names: true, codes: true });
   });
 
   it.each(['noa.hughes', 'Noa.Hughes', '  noa.hughes '])('signs in as %j', async (typed) => {

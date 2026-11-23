@@ -43,7 +43,12 @@ export default {
       "submit": "Anmelden",
       "invalid": "E-Mail oder Passwort ist ungültig.",
       "rateLimited": "Zu viele Versuche — versuchen Sie es in einer Minute erneut.",
-      "failed": "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+      "failed": "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "identifier": "E-Mail oder Anmeldename",
+      "identifierInvalid": "Geben Sie Ihre E-Mail-Adresse oder Ihren Anmeldenamen ein.",
+      "invalidIdentifier": "Anmeldename oder E-Mail und Passwort passen nicht zusammen.",
+      "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an.",
+      "haveCode": "Haben Sie einen Code?"
     },
     "forgot": {
       "title": "Passwort zurücksetzen",
@@ -59,7 +64,10 @@ export default {
       "smtpUnconfigured": "Für dieses Adminium ist kein E-Mail-Server konfiguriert, daher kann kein Link zum Zurücksetzen gesendet werden. Bitten Sie eine Administratorin oder einen Administrator, Ihr Passwort zurückzusetzen.",
       "subtitle": "Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen Link zum Zurücksetzen.",
       "sentBody": "Wir haben einen Link zum Zurücksetzen an {email} gesendet. Er ist 15 Minuten lang gültig.",
-      "resendHint": "Nicht erhalten?"
+      "resendHint": "Nicht erhalten?",
+      "subtitleName": "Geben Sie Ihre E-Mail-Adresse oder Ihren Anmeldenamen ein.",
+      "nameSentTitle": "So geht es weiter",
+      "nameSentBody": "Wenn dieses Konto eine E-Mail-Adresse hat, ist ein Link zum Zurücksetzen unterwegs. Wenn Sie sich mit einem Namen anmelden und keine E-Mail-Adresse haben, bitten Sie Ihren Arbeitgeber um einen neuen Anmeldelink."
     },
     "reset": {
       "title": "Passwort wählen",
@@ -116,6 +124,16 @@ export default {
       "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
       "retry": "Erneut versuchen",
       "continue": "Weiter"
+    },
+    "code": {
+      "title": "Code eingeben",
+      "subtitle": "Er steht auf dem Zettel, den Ihr Arbeitgeber Ihnen gegeben hat.",
+      "label": "Code",
+      "invalid": "Geben Sie den Code von Ihrem Zettel ein.",
+      "submit": "Weiter",
+      "back": "Zurück zur Anmeldung",
+      "failedTitle": "Dieser Code funktioniert nicht",
+      "failedBody": "Vergleichen Sie ihn mit Ihrem Zettel. Wenn er weiterhin nicht funktioniert, bitten Sie Ihren Arbeitgeber um einen neuen."
     }
   },
   "nav": {

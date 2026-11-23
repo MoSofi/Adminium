@@ -17,10 +17,10 @@
  * expires on the same schedule either way. A challenge carries the flag to
  * the session it becomes, and a re-minted session inherits it.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
+import { SESSION_TOUCH_INTERVAL_MS, readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
 
 export const SESSION_COOKIE = 'adminium_session';
 
@@ -40,6 +40,32 @@ export const RESET_TOKEN_TTL_MS = 30 * 60_000;
 /** `<prefix>` + 32 random bytes base64url (43 chars of payload). */
 export function mintToken(prefix: string): string {
   return `${prefix}${randomBytes(32).toString('base64url')}`;
+}
+
+/** Crockford's base 32: no I, L, O or U to misread off a printed slip. */
+const SLIP_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const SLIP_LENGTH = 10;
+
+/** A code short enough to type off a printed slip: 50 bits, only as good as the limit on guessing it. */
+export function mintSlipCode(): string {
+  let code = '';
+  for (let at = 0; at < SLIP_LENGTH; at += 1) code += SLIP_ALPHABET[randomInt(SLIP_ALPHABET.length)];
+  return code;
+}
+
+/** As a person reads it off the paper: `ABCDE-FGHJK`. */
+export const slipCodeText = (code: string): string => `${code.slice(0, 5)}-${code.slice(5)}`;
+
+/**
+ * A sign-in link's token as it was stored. A printed code may come back in
+ * lower case, with spaces or a hyphen, and with I, L and O for 1 and 0.
+ * Anything else is left exactly as it came.
+ */
+export function canonicalResetToken(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed.startsWith(RESET_TOKEN_PREFIX)) return trimmed;
+  const code = trimmed.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  return code.length === SLIP_LENGTH && [...code].every((char) => SLIP_ALPHABET.includes(char)) ? code : trimmed;
 }
 
 /** SHA-256 hex of the full token string — the only form stored at rest. */
@@ -64,6 +90,24 @@ export interface MintOptions {
    * the desktop shell).
    */
   persistent?: boolean | undefined;
+  /** This session's own idle limit; absent, the server's. A shared device's is short. */
+  idleMs?: number | null | undefined;
+}
+
+/** How long a session on a shared device lasts untouched: the next person must not find it open. */
+export const SHARED_DEVICE_IDLE_MS = 120_000;
+
+/** How long this session may sit untouched. */
+export function sessionIdleMs(session: Pick<Session, 'idleMs'>): number {
+  return session.idleMs ?? SESSION_IDLE_TTL_MS;
+}
+
+/**
+ * How often its last-seen time is written. The usual minute would eat half of a
+ * two-minute limit: somebody working steadily could still be timed out.
+ */
+export function sessionTouchInterval(session: Pick<Session, 'idleMs'>): number {
+  return session.idleMs == null ? SESSION_TOUCH_INTERVAL_MS : Math.min(SESSION_TOUCH_INTERVAL_MS, Math.floor(session.idleMs / 4));
 }
 
 const HOUR_MS = 3_600_000;
@@ -104,6 +148,7 @@ export async function createSession(
       ip: reqMeta.ip ?? null,
       userAgent: reqMeta.userAgent ?? null,
       persistent: options.persistent ?? true,
+      idleMs: options.idleMs ?? null,
     },
     at,
   );
@@ -133,7 +178,7 @@ export async function resolveSessionByToken(
     .where('tokenHash', '=', hashToken(token))
     .executeTakeFirst();
   if (session === undefined || session.revokedAt !== null) return { state: 'none' };
-  if (at >= session.expiresAt || at >= session.lastSeenAt + SESSION_IDLE_TTL_MS) {
+  if (at >= session.expiresAt || at >= session.lastSeenAt + sessionIdleMs(session)) {
     return { state: 'expired', session };
   }
   return { state: 'active', session };
@@ -161,6 +206,7 @@ export async function rotateSession(
   return createSession(meta, session.userId, reqMeta, at, {
     absoluteDeadline: session.expiresAt,
     persistent: isPersistentSession(session),
+    idleMs: session.idleMs,
   });
 }
 
@@ -184,6 +230,7 @@ export async function createChallenge(
       ip: reqMeta.ip ?? null,
       userAgent: reqMeta.userAgent ?? null,
       persistent: options.persistent ?? true,
+      idleMs: options.idleMs ?? null,
     },
     at,
   );

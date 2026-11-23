@@ -43,7 +43,12 @@ export default {
       "submit": "Přihlásit se",
       "invalid": "Neplatný e-mail nebo heslo.",
       "rateLimited": "Příliš mnoho pokusů — zkuste to znovu za minutu.",
-      "failed": "Přihlášení se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
+      "failed": "Přihlášení se nezdařilo. Zkontrolujte připojení a zkuste to znovu.",
+      "identifier": "E-mail nebo přihlašovací jméno",
+      "identifierInvalid": "Zadejte svůj e-mail nebo přihlašovací jméno.",
+      "invalidIdentifier": "Přihlašovací jméno nebo e-mail a heslo si neodpovídají.",
+      "passwordSetSubtitleName": "Přihlaste se e-mailem nebo přihlašovacím jménem a heslem, které jste si právě zvolili.",
+      "haveCode": "Máte kód?"
     },
     "forgot": {
       "title": "Obnovení hesla",
@@ -59,7 +64,10 @@ export default {
       "done": "Zpět na přihlášení",
       "rateLimited": "Příliš mnoho požadavků — zkuste to později.",
       "failed": "Něco se pokazilo. Zkuste to znovu.",
-      "smtpUnconfigured": "Toto Adminium nemá nastavený e-mailový server, takže nemůže odeslat odkaz pro obnovení hesla. Požádejte správce, aby vám heslo obnovil."
+      "smtpUnconfigured": "Toto Adminium nemá nastavený e-mailový server, takže nemůže odeslat odkaz pro obnovení hesla. Požádejte správce, aby vám heslo obnovil.",
+      "subtitleName": "Zadejte svůj e-mail nebo přihlašovací jméno.",
+      "nameSentTitle": "Co bude dál",
+      "nameSentBody": "Pokud má tento účet e-mailovou adresu, odkaz pro obnovení je na cestě. Pokud se přihlašujete jménem a e-mail nemáte, požádejte zaměstnavatele o nový přihlašovací odkaz."
     },
     "reset": {
       "title": "Zvolte si heslo",
@@ -116,6 +124,16 @@ export default {
       "failed": "To se nepovedlo. Zkuste to znovu.",
       "retry": "Zkusit znovu",
       "continue": "Pokračovat"
+    },
+    "code": {
+      "title": "Zadejte svůj kód",
+      "subtitle": "Najdete ho na lístku od svého zaměstnavatele.",
+      "label": "Kód",
+      "invalid": "Zadejte kód ze svého lístku.",
+      "submit": "Pokračovat",
+      "back": "Zpět na přihlášení",
+      "failedTitle": "Tento kód nefunguje",
+      "failedBody": "Porovnejte ho s lístkem. Pokud stále nefunguje, požádejte zaměstnavatele o nový."
     }
   },
   "nav": {

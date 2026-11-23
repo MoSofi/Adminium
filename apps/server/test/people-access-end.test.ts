@@ -5,11 +5,14 @@
  * run then takes what reading cannot, picks up where a failed run stopped, and
  * never locks out a console account.
  */
-import { apiKeysRepo, jobsRepo, personLinksRepo, rolesRepo, sessionsRepo, usersRepo, type User } from '@adminium/meta';
+import { apiKeysRepo, jobsRepo, manifestsRepo, personLinksRepo, rolesRepo, sessionsRepo, usersRepo, type User } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { PEOPLE_ACCESS_END_JOB, runAccessEnd, type EndAccessDeps } from '../src/people-accounts/end-access.js';
+import { peopleDoorOf } from '../src/people-accounts/guard.js';
+import { personTableOf, setAccessEnd } from '../src/people-accounts/service.js';
 import { generateApiKey } from '../src/rbac/api-keys.js';
+import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { peopleApp } from './people-door.fixture.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -153,6 +156,60 @@ for (const [dialect, available] of LEGS) {
       const res = await s.send('owner', 'POST', `/api/v1/users/${user.id}/roles`, { roleId: (await rolesRepo(s.meta).findBySlug('hr-confidential'))!.id });
       expect(res.statusCode, res.body).toBe(200);
       expect((await usersRepo(s.meta).findById(user.id))!.accessEndsAt).toBe(at);
+    });
+
+    describe('setting it from a person\'s row', () => {
+      const place = async () => {
+        const install = (await manifestsRepo(s.meta, { encrypt: (v) => v, decrypt: (v) => v }).list('app')).find((one) => one.row.manifestKey === 'hr')!;
+        const door = peopleDoorOf(install)!;
+        const peopleDeps = { meta: s.meta, manager: s.manager, viewFor: (id: string) => factsViewFor(s.meta, id) };
+        return { peopleDeps, door, person: (await personTableOf(peopleDeps, door))! };
+      };
+      const rowFor = async (userId: string | null, zone?: string): Promise<string> => {
+        made += 1;
+        const key = String(5000 + made);
+        let location = 'NULL';
+        if (zone !== undefined) {
+          location = key;
+          await s.rows(`INSERT INTO ${s.t('locations').slice(s.t('locations').lastIndexOf('.') + 1)} (id, time_zone) VALUES (${key}, '${zone}')`);
+        }
+        await s.rows(`INSERT INTO ${s.t('employees').slice(s.t('employees').lastIndexOf('.') + 1)} (id, user_id, location_id) VALUES (${key}, ${userId === null ? 'NULL' : `'${userId}'`}, ${location})`);
+        return key;
+      };
+
+      it('ends at the end of their last day where they are', async () => {
+        const { user } = await employee();
+        const rowKey = await rowFor(user.id, 'America/New_York');
+        const { peopleDeps, door, person } = await place();
+        const set = await setAccessEnd(peopleDeps, { door, person, actorId: s.ids['hana']!, rowKey, lastDay: '2031-07-01' });
+        expect(set).toEqual({ userId: user.id, accessEndsAt: Date.UTC(2031, 6, 2, 4) });
+        expect((await usersRepo(s.meta).findById(user.id))!.accessEndsAt).toBe(Date.UTC(2031, 6, 2, 4));
+        await setAccessEnd(peopleDeps, { door, person, actorId: s.ids['hana']!, rowKey, lastDay: null });
+        expect((await usersRepo(s.meta).findById(user.id))!.accessEndsAt).toBeNull();
+      });
+
+      it.each(['super-admin', 'viewer'])('refuses an account holding %s, so a date never locks out the owner', async (slug) => {
+        const { user } = await employee();
+        await rolesRepo(s.meta).assignToUser(user.id, (await rolesRepo(s.meta).findBySlug(slug))!.id);
+        const rowKey = await rowFor(user.id);
+        const { peopleDeps, door, person } = await place();
+        await expect(setAccessEnd(peopleDeps, { door, person, actorId: s.ids['hana']!, rowKey, lastDay: '2031-07-01' })).rejects.toMatchObject({ details: { reason: 'NOT_THIS_APPS_ACCOUNT' } });
+        expect((await usersRepo(s.meta).findById(user.id))!.accessEndsAt).toBeNull();
+      });
+
+      it('refuses the person setting it on themselves', async () => {
+        const { user } = await employee();
+        const rowKey = await rowFor(user.id);
+        const { peopleDeps, door, person } = await place();
+        await expect(setAccessEnd(peopleDeps, { door, person, actorId: user.id, rowKey, lastDay: '2031-07-01' })).rejects.toMatchObject({ details: { reason: 'OWN_ACCOUNT' } });
+      });
+
+      it('a row with no account has nothing to end, and a date that is none is refused', async () => {
+        const { peopleDeps, door, person } = await place();
+        expect(await setAccessEnd(peopleDeps, { door, person, actorId: null, rowKey: await rowFor(null), lastDay: '2031-07-01' })).toEqual({ userId: null, accessEndsAt: null });
+        const { user } = await employee();
+        await expect(setAccessEnd(peopleDeps, { door, person, actorId: null, rowKey: await rowFor(user.id), lastDay: 'soon' })).rejects.toMatchObject({ details: { reason: 'NOT_A_DAY' } });
+      });
     });
 
     it('a date found on a console account is emptied, and nothing of theirs is stopped', async () => {

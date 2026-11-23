@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ComponentPropsWithRef, FormEvent, ReactNode } from 'react';
 
@@ -67,6 +67,11 @@ export interface SignInFormProps
   /** Slot under the submit button ("New to Adminium? Create an account"). */
   footer?: ReactNode;
   defaultEmail?: string | undefined;
+  /**
+   * The first field takes a sign-in name as well as an address: plain text,
+   * with no address check. The host words it through `labels`.
+   */
+  identifier?: boolean | undefined;
   /** Initial "Keep me signed in" state. Default false (unchecked). */
   defaultRemember?: boolean | undefined;
 }
@@ -93,6 +98,7 @@ export function SignInForm({
   sso,
   footer,
   defaultEmail,
+  identifier = false,
   defaultRemember = false,
   className,
   ...props
@@ -107,7 +113,7 @@ export function SignInForm({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors: { email?: string; password?: string } = {};
-    if (!looksLikeEmail(email.trim())) nextErrors.email = labels.emailInvalid;
+    if (identifier ? email.trim().length === 0 : !looksLikeEmail(email.trim())) nextErrors.email = labels.emailInvalid;
     if (password.length === 0) nextErrors.password = labels.passwordRequired;
     setFieldErrors(nextErrors);
     if (nextErrors.email !== undefined || nextErrors.password !== undefined) return;
@@ -141,10 +147,11 @@ export function SignInForm({
       <div className={cn('flex flex-col gap-4', sso === undefined && (error === undefined || error === null) ? 'mt-6' : 'mt-4')}>
         <FormField label={labels.email} error={fieldErrors.email}>
           <InputGroup
-            type="email"
+            type={identifier ? 'text' : 'email'}
             name="email"
-            autoComplete="email"
-            iconLeading={<Mail />}
+            autoComplete={identifier ? 'username' : 'email'}
+            {...(identifier ? { autoCapitalize: 'none', spellCheck: false } : {})}
+            iconLeading={identifier ? <User /> : <Mail />}
             value={email}
             disabled={loading}
             onChange={(event) => setEmail(event.target.value)}

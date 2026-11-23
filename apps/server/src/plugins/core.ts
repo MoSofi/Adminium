@@ -139,6 +139,11 @@ declare module 'fastify' {
      * so the store stays bounded: never a value a caller can make up at will.
      */
     rateLimitSubject?: ((request: FastifyRequest) => Promise<string | null>) | undefined;
+    /**
+     * When the route's counter runs. By default on arrival, before the body is
+     * read; a `rateLimitSubject` that reads the body asks for `preHandler`.
+     */
+    rateLimitHook?: 'preHandler' | undefined;
   }
 }
 
@@ -240,6 +245,9 @@ export interface RateBucket {
  */
 export const RATE_BUCKETS = {
   'auth-login': { max: 5, timeWindowMs: 60_000, keyBy: 'ip' },
+  // `/auth/login` alone: a ceiling per address, so a room of 48 can sign in on one network. Each name on that
+  // address has five tries of its own (`routes/auth/index.ts`), so spraying passwords across names stays bounded here.
+  'auth-login-ip': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
   'auth-password-forgot': { max: 3, timeWindowMs: 3_600_000, keyBy: 'ip' },
   'auth-password-reset': { max: 5, timeWindowMs: 60_000, keyBy: 'ip' },
   search: { max: 60, timeWindowMs: 60_000, keyBy: 'principal' },
@@ -800,6 +808,7 @@ export const corePlugin = fp<CorePluginOptions>(
         rateLimit: {
           max: spec.max * scale,
           timeWindow: spec.timeWindowMs,
+          ...(route.config?.rateLimitHook === undefined ? {} : { hook: route.config.rateLimitHook }),
           keyGenerator:
             subjectOf === undefined
               ? (request: FastifyRequest) => `${bucket}:${byRule(request)}`
