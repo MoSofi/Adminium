@@ -25,7 +25,7 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('counts the days and starts it waiting, whatever the client sent', async () => {
-      const reply = await w.ask('ann', asking({ status: 'approved', step: 2, units: 1, units_frozen: 1, person_user_id: w.ids['bob'], asked_at: '2020-01-01T00:00:00Z', proposal_first_day: '2026-01-01' }));
+      const reply = await w.ask('ann', asking({ status: 'approved', step: 2, units: 1, units_frozen: 1, asked_at: '2020-01-01T00:00:00Z', proposal_first_day: '2026-01-01' }));
       expect(said(reply), reply.body).toBe('ok');
       const row = data(reply);
       expect(row).toMatchObject({ status: 'pending', units: 3000, person_user_id: w.ids['ann'] });
@@ -33,6 +33,13 @@ for (const [dialect, available] of LEGS) {
       expect(row['units_frozen'] ?? null).toBeNull();
       expect(row['proposal_first_day'] ?? null).toBeNull();
       expect(String(row['asked_at'])).toMatch(/^2026-11-17/);
+    });
+
+    it('refuses a client naming whose request it is', async () => {
+      const before = await requests();
+      const reply = await w.ask('ann', asking({ first_day: '2026-12-21', last_day: '2026-12-21', person_user_id: w.ids['bob'] }));
+      expect(said(reply), reply.body).toBe('403 COLUMN_FORBIDDEN');
+      expect(await requests()).toBe(before);
     });
 
     it('opens the year, writes a row per half day, charges them and records the event', async () => {
