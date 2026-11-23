@@ -68,7 +68,7 @@ function reachOf(mutation: WidgetStreamMutation): FrameReach {
     columns === null || row === null || row === undefined || columns.some((column) => !(column in row)) ? null : Object.fromEntries(columns.map((column) => [column, row[column]]));
   const row = image(mutation.row);
   // A deleted row's frame carries the row as it was: that is both of its images.
-  return { private: table?.private === true, readLog: table?.readLog !== undefined, columns, before: mutation.before === undefined ? (mutation.type === 'record.delete' ? row : null) : image(mutation.before), after: row };
+  return { private: table?.private === true, readLog: (table as { readLog?: unknown } | undefined)?.readLog !== undefined, columns, before: mutation.before === undefined ? (mutation.type === 'record.delete' ? row : null) : image(mutation.before), after: row };
 }
 
 /** What a frame that names no row says of its table, for a publisher with nothing but the table in hand (a file brought in). */
