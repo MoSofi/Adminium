@@ -106,6 +106,17 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
       if (twin !== null) throw new LeaveRetried(twin);
     }
   }
+  // A past absence recorded by the person's manager or HR: never refused for being short, and it needs a reason.
+  const recording = context.origin === 'leave' && context.leave?.verb === 'record-past';
+  if (recording) {
+    const by = context.leave?.by ?? null;
+    const accounts = await deps.accounts(target.connectionId, target.table.id);
+    const managerUser = person.managerId === null ? null : (setup.people.get(person.managerId)?.userId ?? null);
+    if (by !== null && by === person.userId) throw new AppError(403, 'LEAVE_NOT_DECIDER', 'Somebody else records your absence.');
+    if (by === null || !(by === managerUser || accounts.hr.has(by))) throw new NotFoundError('Record not found.');
+    if ((context.leave?.note?.trim() ?? '') === '') throw new ValidationFailedError('Say why.', { fields: { reason: { code: 'required' } } });
+    if (to > todayOf(setup, person.id)) throw new ValidationFailedError('Only a day that has passed can be recorded.', { fields: { last_day: { code: 'ahead' } } });
+  }
   const counting = countFactsOf(setup, person.id);
   // A report never waits for a calendar somebody has yet to confirm.
   const countFacts = reporting ? { ...counting, confirmedYears: new Set([...counting.confirmedYears, core.yearOf(from), core.yearOf(to)]) } : counting;
@@ -124,7 +135,7 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
 
   const days = count.days.map((one) => one.day);
-  if (type.limited) {
+  if (type.limited && !recording) {
     const blocked = windowsTouching(setup.blocked, person.departmentId, days)[0];
     if (blocked !== undefined) return refuse(422, 'LEAVE_BLOCKED', blocked.reason ?? 'Those days are blocked.', { first: blocked.first, last: blocked.last, ...(blocked.reason === null || blocked.reason === undefined ? {} : { reason: blocked.reason }) });
   }
@@ -140,17 +151,17 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
     before = core.leaveState(input);
     seen = { count, before };
     state = core.leaveState({ ...input, draft: { days: asked, replaces: stored.filter((row) => row.requestId === opts.replaces).map((row) => row.id) } });
-    if (!state.fits) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
+    if (!state.fits && !recording) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
   }
 
   // Who would decide it, on what is true now.
   const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
   const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
   const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
-  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
+  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : recording ? 'recorded' : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
 
   // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
-  if (type.limited) {
+  if (type.limited && !recording) {
     // Named from a look before the lock: a group the days fall in that is not held starts the write over. A quote holds none.
     if (opts.quote !== true) assertLimitsHeld(db, target.connectionId, windowsTouching(setup.limits, person.departmentId, days).map((one) => one.id));
     for (const limit of windowsTouching(setup.limits, person.departmentId, days)) {
@@ -245,17 +256,20 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
         fresh.add(String(made['id']));
       }
     }
-    if (type.isBalance) await applyReplay(ctx, { mode: 'judge', fresh });
+    const recording = step.context.origin === 'leave' && step.context.leave?.verb === 'record-past';
+    // What nobody may refuse goes on an overdraft lot, for HR to see.
+    if (type.isBalance) await applyReplay(ctx, recording ? { mode: 'absorb' } : { mode: 'judge', fresh });
     // The displaced days still charge, and no longer wait: the figures say so.
     for (const typeId of displaced) {
       const held = setup.types.get(typeId);
       if (held?.isBalance === true) await applyReplay({ ...ctx, type: held }, { mode: 'absorb' });
     }
     const reporter = step.context.leave?.by ?? null;
-    const asRole = !reporting || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : 'asked', by_user_id: reporting ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units }, at });
+    const byDoor = reporting || recording;
+    const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording ? { reason: step.context.leave?.note ?? null } : {}) }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
-    const noticeKind: core.LeaveNoticeKind | null = status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
+    const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
     const settled = noticeKind === null ? [] : await tellPeople(db, ctx, deps, { kind: noticeKind, requestId, step: judged.step }, told);
     const connectionId = step.target.connectionId;

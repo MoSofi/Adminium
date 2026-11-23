@@ -13,6 +13,7 @@
  *   POST /leave/:connectionId/:table/sick         report sick: always goes in, and displaces leave
  *   POST /leave/:connectionId/:table/:id/sick/extend, /end   a day at a time
  *   POST /leave/:connectionId/:table/:id/sick/confirm-return   HR hands displaced days back
+ *   POST /leave/:connectionId/:table/record-past   a manager or HR records a past absence
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -312,6 +313,37 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
           if (error instanceof LeaveRetried) return reply.status(200).send(cardOf(error.row));
           throw error;
         }
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/record-past',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: leaveParams,
+          body: z.object({ employee_id: z.union([z.string().min(1).max(64), z.number().int()]), type: z.union([z.string().min(1).max(64), z.number().int()]), first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), reason: z.string().min(1).max(500) }).strict(),
+          response: { 201: cardReply },
+        },
+      },
+      async (request, reply) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        const { table, connectionId } = target;
+        const { employee_id, type, first_day, last_day, first_part, last_part, reason } = request.body;
+        if (await runtime.isSample(target, rule, String(employee_id))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+        const context: WriteContext = { ...requestWriteContext(request, 'leave'), leave: { verb: 'record-past', by: userId, note: reason } };
+        const row = await deps.writes.create({
+          target,
+          values: { employee_id, leave_type_id: type, first_day, last_day, first_part: first_part ?? 'full', last_part: last_part ?? 'full' },
+          context,
+          mapError: (error) => mapDbError(error, table),
+          announce: async (made) => {
+            const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
+            await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+          },
+        });
+        return reply.status(201).send(cardOf(row));
       },
     );
 
