@@ -67,7 +67,7 @@ export function personLinksRepo(meta: MetaDb) {
 
     /** The links standing for this account, across every app. */
     async liveForUser(userId: string): Promise<PersonLink[]> {
-      return db.selectFrom('adminium_person_links').selectAll().where('liveUserId', '=', userId).execute();
+      return db.selectFrom('adminium_person_links').selectAll().where('userId', '=', userId).where('liveUserId', '=', userId).execute();
     },
 
     /** The links of this account whose row does not hold it yet. One waiting for its holder to confirm is not among them. */
@@ -75,6 +75,7 @@ export function personLinksRepo(meta: MetaDb) {
       return db
         .selectFrom('adminium_person_links')
         .selectAll()
+        .where('userId', '=', userId)
         .where('liveUserId', '=', userId)
         .where('linkedAt', 'is', null)
         .where('confirmHash', 'is', null)

@@ -32,6 +32,8 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
             { ref: 'full_name', type: 'text', maxLength: 80, nullable: true },
             { ref: 'work_email', type: 'text', maxLength: 320, nullable: true },
             { ref: 'location_id', type: 'fk', references: 'locations', nullable: true },
+            { ref: 'manager_id', type: 'fk', references: 'employees', nullable: true },
+            staff('manager_user_id', { rules: { staff: true, copy: { via: 'manager_id', from: 'user_id', mode: 'always', follow: true } } }),
           ],
         },
         { ref: 'employment', columns: [id, { ref: 'employee_id', type: 'fk', references: 'employees' }, { ref: 'start_date', type: 'date' }] },

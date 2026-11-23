@@ -175,6 +175,19 @@ function principal(request: FastifyRequest): { user: User; session: Session; ses
   return { user: request.user, session: request.session, sessionId: request.session.id };
 }
 
+/**
+ * Puts the person's account on their row, if an earlier try did not get there.
+ * Reached through a decoration, as `closeUserConnections` is. Never fails a sign-in.
+ */
+async function settleLinks(request: FastifyRequest, userId: string): Promise<void> {
+  const settle = (request.server as unknown as { settlePersonLinks?: (id: string) => Promise<unknown> }).settlePersonLinks;
+  try {
+    await settle?.(userId);
+  } catch (error) {
+    request.log.warn({ err: error, userId }, 'could not settle a person link at sign-in');
+  }
+}
+
 export async function loginHandler(
   ctx: AuthContext,
   request: FastifyRequest,
@@ -231,6 +244,7 @@ export async function loginHandler(
     actorId: activeUser.id,
     actorLabel: activeUser.name,
   });
+  await settleLinks(request, activeUser.id);
   await learnPublicOrigin(request, ctx, activeUser);
   const fresh = (await users.findById(activeUser.id)) ?? activeUser;
   const setupRequired = await needsTwoFactorSetup(ctx.meta, fresh);
@@ -289,6 +303,7 @@ export async function verify2faHandler(
   await users.recordLogin(user.id, now);
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, { action: 'login', actorId: user.id, actorLabel: user.name });
+  await settleLinks(request, user.id);
   await learnPublicOrigin(request, ctx, user);
   const fresh = (await users.findById(user.id)) ?? user;
   return { data: { user: toUserView(fresh) } };
@@ -427,6 +442,7 @@ export async function resetPasswordHandler(
     actorId: user.id,
     actorLabel: user.name,
   });
+  await settleLinks(request, user.id);
   return OK;
 }
 
