@@ -25,6 +25,7 @@ export interface LeaveMail {
   row: Row;
   repeatBy: string;
   person?: unknown;
+  again?: true | undefined;
   override?: { subject?: string | undefined; body?: string | undefined } | undefined;
 }
 
@@ -78,6 +79,8 @@ export interface LeaveRuntime {
   noticeRead(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; read_at: string }>;
   /** A person says they saw their own expiry notice, once it has been sent. */
   expirySeen(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; seen_at: string }>;
+  /** HR sends an expiry notice's stored words again. */
+  expirySend(target: WriteTarget, rule: TableLeaveRule, id: string, userId: string): Promise<{ id: string; sent_at: string }>;
   /** The moment a write is stamped with: a test's fixed day. */
   clock(): number;
   /** Whether this person's row came from the app's sample data. */

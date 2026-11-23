@@ -59,6 +59,7 @@ for (const [dialect, available] of LEGS) {
         sickFor: () => Promise.reject(new Error('not asked')),
         noticeRead: () => Promise.reject(new Error('not asked')),
         expirySeen: () => Promise.reject(new Error('not asked')),
+        expirySend: () => Promise.reject(new Error('not asked')),
         clock: () => Date.now(),
         isSample: () => Promise.resolve(false),
       };

@@ -16,6 +16,7 @@
  *   POST /leave/:connectionId/:table/record-past   a manager or HR records a past absence
  *   POST /leave/:connectionId/notices/:id/read    my notice, read
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
+ *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -406,6 +407,20 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySeen(target, rule, request.params.id, userId));
         // What proves a lapse lawful: on the record, with who and when.
         await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
+        return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/expiry/:id/send',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string(), sent_at: z.string() }) }) } },
+      },
+      async (request) => {
+        const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySend(target, rule, request.params.id, userId));
+        await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.send', changes: { after: { id: data.id, sent_at: data.sent_at } } });
         return { data };
       },
     );

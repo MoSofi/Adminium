@@ -8,7 +8,7 @@ import { leaveCore as core } from '@adminium/manifest';
 
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { RuleNotBuiltError } from '../crud/unbuilt-rules.js';
-import type { NamedLock } from '../crud/capacity/locks.js';
+import { withNamedLocks, type NamedLock } from '../crud/capacity/locks.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { applyReplay, openYears, type ApplyContext } from './apply.js';
@@ -386,6 +386,38 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       await kept.update('expiry', id, { seen_at: at });
       deps.invalidate?.(target.connectionId, rule.tables.expiry);
       return { id, seen_at: at };
+    },
+    async expirySend(target, rule, id, userId) {
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const found = await kept.byId('expiry', id);
+      if (found === null) throw new NotFoundError('Record not found.');
+      await refuseSampleRow(target, rule, found);
+      const accounts = await deps.accounts(target.connectionId, target.table.id);
+      if (!accounts.hr.has(userId)) {
+        if (String(found['person_user_id']) === userId) throw new AppError(403, 'LEAVE_NOT_DECIDER', 'HR sends these notices.');
+        throw new NotFoundError('Record not found.');
+      }
+      const words = text(found['text']);
+      const appKey = (await deps.appKeyOf?.(target.connectionId, target.table.id)) ?? null;
+      const unsent = () => new AppError(409, 'LEAVE_NOT_QUEUED', 'This notice could not be queued. Check the mail settings and that the person has an address.');
+      if (words === null || appKey === null || deps.queueIn === undefined) throw unsent();
+      const queueIn = deps.queueIn;
+      const employee = String(found['employee_id']);
+      const at = new Date(deps.now?.() ?? Date.now()).toISOString();
+      const { settle, sentAt } = await withNamedLocks(target, [personLock(target.connectionId, employee)], async (db: LeaveDb) => {
+        const held = keptRows(db, target.view, rule, target.dialect);
+        const row = await held.byId('expiry', id);
+        if (row === null) throw new NotFoundError('Record not found.');
+        const queued = await queueIn(db, { connectionId: target.connectionId, appKey, kind: 'leave-expiry', table: held.table('expiry'), row, repeatBy: 'id', again: true, person: /^\d+$/.test(employee) ? Number(employee) : employee, override: { body: words } });
+        if (queued === null) throw unsent();
+        // The first send stays the date on record: sending again never makes a notice look later than it was.
+        const first = instantOf(row['sent_at']);
+        await held.update('expiry', id, { outbox_id: queued.id, ...(first === null ? { sent_at: at } : {}) });
+        return { settle: queued.settle, sentAt: first === null ? at : new Date(first).toISOString() };
+      });
+      settle();
+      deps.invalidate?.(target.connectionId, rule.tables.expiry);
+      return { id, sent_at: sentAt };
     },
     clock: () => deps.now?.() ?? Date.now(),
     async isSample(target, rule, employeeId) {
