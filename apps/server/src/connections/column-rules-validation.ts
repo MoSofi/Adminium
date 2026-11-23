@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1452,6 +1452,28 @@ function oneCapacityRuleIssue(value: Value, table: TableModel, model: DatabaseMo
  * short name, or none) is caught here, before the guard would query a table
  * that is not there on every booking.
  */
+/**
+ * A leave word against the model as it stands: every table it names is there,
+ * with the fixed columns the engine reads and writes.
+ */
+export function leaveRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
+  const tables = ((raw ?? {}) as Value)['tables'] as Record<string, unknown> | undefined;
+  if (tables === undefined || typeof tables !== 'object') return `The leave rule of ${table.name} names no tables.`;
+  const has = (of: TableModel, columns: readonly string[]): string | null => {
+    const gone = columns.find((name) => !of.columns.some((column) => column.name === name));
+    return gone === undefined ? null : `${of.name} has no column ${JSON.stringify(gone)}, which the leave rules read.`;
+  };
+  const own = has(table, Object.keys(LEAVE_REQUEST_COLUMNS));
+  if (own !== null) return own;
+  for (const key of LEAVE_TABLE_KEYS) {
+    const named = model.tables.find((candidate) => candidate.id === tables[key]);
+    if (named === undefined) return `The leave rule of ${table.name} names no table for ${key}.`;
+    const issue = has(named, Object.keys(key in LEAVE_COLUMNS ? LEAVE_COLUMNS[key as LeaveKeptKey] : LEAVE_SETUP_COLUMNS[key as LeaveSetupKey]));
+    if (issue !== null) return issue;
+  }
+  return null;
+}
+
 /**
  * A plain guard (`table.occupies`) against the model as it stands: its own
  * columns are there and of the kind each is read as, and the hours table has

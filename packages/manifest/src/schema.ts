@@ -28,6 +28,8 @@ import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAd
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
 import { bookingIssues, bookingSchema } from './booking.js';
 import { connectedAccountsIssues, connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
+import { LEAVE_DECIDED } from './leave-shape.js';
+import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
@@ -40,6 +42,7 @@ import { pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, chatKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
+import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
 import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
 import { conditionIssues, stateConditionSchema, statesIssues, statesSchema, type States } from './states.js';
 import { embedIssues, frontendEmbedSchema } from './embed.js';
@@ -1278,6 +1281,8 @@ export const requiredTableSchema = z
     booking: bookingSchema.optional(),
     /** A row takes a resource for a time: no two overlap, and it lies within the resource's hours (see `occupies.ts`). */
     occupies: occupiesSchema.optional(),
+    /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
+    leave: leaveSchema.optional(),
     /** Each row may connect its own outside account through the named add-ons (see `connected-accounts.ts`). */
     connectedAccounts: connectedAccountsSchema.optional(),
     /** States, the moves between them, locks and no-delete (see `states.ts`). */
@@ -1375,6 +1380,10 @@ export const requiredTableSchema = z
   .refine((t) => t.capacity === undefined || t.booking === undefined, {
     message: 'a table has a capacity or a booking rule, not both',
     path: ['booking'],
+  })
+  .refine((t) => t.leave === undefined || (t.capacity === undefined && t.booking === undefined && t.occupies === undefined), {
+    message: 'a leave table places its own rows: it has no capacity, booking or occupies rule',
+    path: ['leave'],
   })
   .refine((t) => (t.builtOn === undefined) === (t.part === undefined), {
     message: 'a table built on a shape names the part it is, and only such a table does',
@@ -1674,6 +1683,10 @@ export const roleSchema = z
     permissions: z.array(z.string().min(1)).optional(),
     /** Opens the app's own screens and never the dashboard (a till cashier). */
     screensOnly: z.boolean().optional(),
+    /** The role the app's people door gives, before a person's first day or from it (`staff-accounts.ts`). */
+    invitedByApp: invitedByAppSchema.optional(),
+    /** Held by whoever a staff column of a table names, and by nobody else (`staff-accounts.ts`). */
+    followsFrom: followsFromSchema.optional(),
     /** Per table, what the role's update there may write (roles.ts). */
     limits: roleLimitsSchema.optional(),
     /** Grants on tables of add-ons the app names (roles.ts): live while that add-on is connected to the app. */
@@ -3263,6 +3276,12 @@ export function appReferenceIssues(
       // So is whether it picked the person.
       if (table.booking.anyone?.flag !== undefined) decide(table.ref, table.booking.anyone.flag);
     }
+    if (table.leave !== undefined) {
+      const leaveContext = { tables: m.requiredSchema.tables, roles: m.roles ?? [], publicAccess: m.publicAccess ?? [], automations: m.automations ?? [], formulaColumns } as unknown as LeaveContext;
+      out.push(...leaveIssues(table as unknown as Parameters<typeof leaveIssues>[0], table.leave, leaveContext, at));
+      // What a request's state and count are is the engine's to say.
+      for (const column of LEAVE_DECIDED) decide(table.ref, column);
+    }
     if (table.connectedAccounts !== undefined) {
       out.push(...connectedAccountsIssues(table, table.connectedAccounts, index, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), at));
     }
@@ -3488,7 +3507,7 @@ function settingTableIssues(m: {
     if (ref === settingsTable || ref === m.addOn?.settingsTable) return true;
     const table = tables.find((t) => t.ref === ref);
     if (table === undefined) return true; // a table the manifest lacks is refused where the rule is checked
-    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined) return false;
+    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined) return false;
     if (table.columns.some((column) => column.type === 'fk')) return false;
     return !tables.some((other) => other.columns.some((column) => column.type === 'fk' && column.references === ref));
   };
@@ -3943,6 +3962,7 @@ export interface RequiredTableShape {
   capacity?: Capacity | undefined;
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
+  leave?: z.infer<typeof leaveSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;
   states?: States | undefined;
   builtOn?: string | undefined;
@@ -4078,6 +4098,8 @@ export const appManifestSchema = z
     maps: z.literal(true).optional(),
     /** The tables that hold the app's people and companies, and where else a person is copied (see `people.ts`). */
     people: peopleSchema.optional(),
+    /** The table of the app's own staff, and which account each row is (see `staff-accounts.ts`). */
+    staffAccounts: staffAccountsSchema.optional(),
     /** What the app keeps, for how long, and what happens then (see `record-classes.ts`). */
     recordClasses: recordClassesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
@@ -4094,6 +4116,7 @@ export const appManifestSchema = z
   .refine(compatibilityWindowOrdered, { ...WINDOW_MESSAGE, path: [...WINDOW_MESSAGE.path] })
   .refine(sidesAreDistinct, { ...SIDES_MESSAGE, path: [...SIDES_MESSAGE.path] })
   .superRefine((m, ctx) => {
+    for (const issue of staffAccountsIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of phoneSideIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of embedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4296,6 +4319,7 @@ export function installsLikeAnApp(m: Manifest): boolean {
       table.capacity !== undefined ||
       table.booking !== undefined ||
       table.occupies !== undefined ||
+      table.leave !== undefined ||
       table.unique !== undefined ||
       table.indexes !== undefined ||
       table.postings !== undefined ||
@@ -4888,6 +4912,9 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
   const settingsOf = new Set([m.key, ...(m.addOns?.suggests ?? []).map((need) => need.key)]);
   (m.roles ?? []).forEach((role, r) => {
     if (role.screensOnly !== undefined) out.push({ path: ['roles', r, 'screensOnly'], message: 'an add-on has no screens outside the dashboard, so its roles are never screensOnly' });
+    if (role.invitedByApp !== undefined) out.push({ path: ['roles', r, 'invitedByApp'], message: 'who gets an account is said by an app\'s roles, never an add-on\'s' });
+    if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
+    if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];
       const [resource, ref, action] = grant.split(':');

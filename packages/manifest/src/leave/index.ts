@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The pure leave core: no zod, no I/O, and no import but its own files and
+ * `../leave-shape.js`, so an app can vendor it and its demo can never disagree
+ * with the engine. Flat on purpose: the app's sync copies `leave/*.ts`.
+ */
+export * from '../leave-shape.js';
+export * from './units.js';
+export * from './civil.js';
+export * from './count.js';
+export * from './entitlement.js';
+export { englandWales } from './preset-england-wales.js';
+export { germany, germanEntitlement, holdLimitDay } from './preset-germany.js';
+export { unitedStates, US_DEFAULT_DAYS } from './preset-us.js';
+export * from './replay.js';
+export * from './state.js';
+export * from './deciders.js';
+export * from './told.js';
+export * from './away.js';

@@ -229,9 +229,13 @@ export type ListingWhile = z.infer<typeof listingWhileSchema>;
  *    some values, or while it is empty or not (`isNull`): a member row whose
  *    `ended_at` is set lists nobody;
  *  - `via`: whoever belongs to the row this link points at (a quote's deal).
+ *
+ * A `column` way marked `identity` says the column is WHO THE ROW IS ABOUT, not
+ * who looks after it: a leaver's leave days stay theirs, so a hand-over neither
+ * counts nor moves it. It holds the person directly and is never set by a writer.
  */
 export const belongsWaySchema = z.union([
-  z.object({ column: refSchema, person: refSchema.optional(), set: z.enum(STAFF_SET_RULES).optional() }).strict(),
+  z.object({ column: refSchema, person: refSchema.optional(), set: z.enum(STAFF_SET_RULES).optional(), identity: z.literal(true).optional() }).strict(),
   z
     .object({
       through: z
@@ -537,6 +541,8 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
       if ('column' in way) {
         person(table.ref, way.column, way.person, at, 'column');
         if (table.private === true && way.person !== undefined) out.push({ path: [...at, 'person'], message: 'a private table is reached by its own staff columns only' });
+        if (way.identity === true && way.person !== undefined) out.push({ path: [...at, 'identity'], message: 'an identity column holds the person itself: not a link to a row that names them' });
+        if (way.identity === true && way.set !== undefined) out.push({ path: [...at, 'identity'], message: 'an identity column says who the row is about, so no writer picks it: remove "set"' });
         return;
       }
       if (table.private === true) {

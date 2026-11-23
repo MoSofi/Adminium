@@ -45,7 +45,9 @@ export type WriteOrigin =
   /** A row an add-on's plan asked for, written by Adminium inside the save that posted it. */
   | 'ledger'
   /** A payment a customer made online, recorded by Adminium once the provider confirmed it. */
-  | 'payment';
+  | 'payment'
+  /** The leave door and its daily jobs: the only writers of a leave table's decided columns and kept rows. */
+  | 'leave';
 
 /** Who a write is attributed to. */
 export interface WriteActor {

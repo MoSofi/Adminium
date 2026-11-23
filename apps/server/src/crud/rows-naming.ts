@@ -11,6 +11,8 @@
  * ONLY THE COLUMNS THAT DECIDE WHOSE A ROW IS. A staff column that records
  * something else (who approved, who made the row) is history: it is neither
  * counted nor moved, and a table that declares no way has no row of anybody's.
+ * Nor is a column marked `identity`: it says who the row is ABOUT (a leaver's
+ * own leave days), which no hand-over can change.
  *
  * A PRIVATE table's rows are never handed over: a one-to-one is read by its
  * two people and by nobody else. They stay as they are, named for somebody
@@ -26,6 +28,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { isKeptLeaveTable } from '../leave/rule.js';
 
 export interface NamedRows {
   connectionId: string;
@@ -63,9 +66,11 @@ interface Found {
 /** The staff columns a table's rows are somebody's by: its plain column ways, and nothing a way reads through another row. */
 function ownerColumns(table: { belongs?: readonly unknown[]; columns: readonly { name: string; staff?: boolean }[] }): string[] {
   const out: string[] = [];
+  // Any way that marks a column keeps it, whatever another way of the same column says.
+  const identity = new Set((table.belongs ?? []).flatMap((way) => ((way as { identity?: unknown }).identity === true ? [(way as { column: string }).column] : [])));
   for (const way of table.belongs ?? []) {
     const one = way as { column?: string; person?: string };
-    if (typeof one.column !== 'string' || one.person !== undefined) continue;
+    if (typeof one.column !== 'string' || one.person !== undefined || identity.has(one.column)) continue;
     if (table.columns.some((column) => column.name === one.column && column.staff === true) && !out.includes(one.column)) out.push(one.column);
   }
   return out;
@@ -78,7 +83,8 @@ async function count(meta: MetaDb, manager: ConnectionManager, userId: string): 
   for (const connection of await meta.db.selectFrom('adminium_connections').select(['id', 'name']).orderBy('createdAt', 'asc').execute()) {
     try {
       const view = await loadSnapshotView(meta, connection.id);
-      const owned = view.model.tables.flatMap((table) => ownerColumns(table).map((column) => ({ table, column })));
+      // A kept leave table is the leave rules' alone: a leaver's cover is closed by the leaving run, never given to somebody.
+      const owned = view.model.tables.filter((table) => !isKeptLeaveTable(view, table.id)).flatMap((table) => ownerColumns(table).map((column) => ({ table, column })));
       if (owned.length === 0) continue;
       const db = (await manager.data(connection.id)).db as unknown as Kysely<SourceDatabase>;
       const columns: Found['columns'] = [];

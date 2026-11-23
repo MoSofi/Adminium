@@ -319,6 +319,19 @@ export function sanitizeDump(tables: Map<string, MetaTableDump>, opts: SanitizeO
     commitRows(manifests, rows);
   }
 
+  // Who is whose row travels. A link still waiting for its holder does not: a restored one would reopen what somebody let lapse.
+  const personLinks = tables.get('adminium_person_links');
+  if (personLinks !== undefined) {
+    const rows = rowsOf(personLinks);
+    for (const row of rows) {
+      if (row.confirmHash !== null || row.resetId !== null) bump(report.clearedColumns, 'adminium_person_links.confirmHash');
+      row.confirmHash = null;
+      row.confirmExpiresAt = null;
+      row.resetId = null;
+    }
+    commitRows(personLinks, rows);
+  }
+
   const installs = tables.get('adminium_workspace_installs');
   if (installs !== undefined) {
     const rows = rowsOf(installs);

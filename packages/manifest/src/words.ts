@@ -13,6 +13,7 @@
  * It reads the plain document, not the typed manifest, so the schema file may
  * import it without the two files importing each other.
  */
+import { LEAVE_MIN } from './leave-shape.js';
 import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -112,6 +113,13 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.access',
   'table.readLog',
   'belongs.throughPrivate',
+  'belongs.identity',
+  'table.leave',
+  'staffAccounts',
+  'roles.invitedByApp',
+  'roles.followsFrom',
+  'roles.peopleManage',
+  'changes.notLoop',
   'shape.create',
   'table.appGrants',
   'roles.rows',
@@ -758,6 +766,16 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.consent.no': '0.3.71',
   'payments.refundOnStaff': '0.3.71',
   'table.booking.sync': '0.3.71',
+  // A column that says who a row is about: a hand-over leaves it alone.
+  'belongs.identity': LEAVE_MIN,
+  // A table of leave requests: counted days, dated lots and the kept tables only Adminium writes.
+  'table.leave': LEAVE_MIN,
+  // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
+  staffAccounts: LEAVE_MIN,
+  'roles.invitedByApp': LEAVE_MIN,
+  'roles.followsFrom': LEAVE_MIN,
+  'roles.peopleManage': LEAVE_MIN,
+  'changes.notLoop': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
 };
@@ -887,6 +905,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'privacy:@:people') out.push({ word: 'roles.privacyPeople', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'payments:@:refund') out.push({ word: 'roles.paymentsRefund', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && grant.startsWith('accounts:@:')) out.push({ word: 'roles.accounts', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
     });
     // What only a file made on an Adminium carries.
@@ -970,6 +989,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['belongs'] !== undefined) out.push({ word: 'table.belongs', path: `${at}.belongs` });
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
+      if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
     if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
@@ -992,6 +1012,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
+    if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (table['removal'] !== undefined) out.push({ word: 'table.removal', path: `${at}.removal` });
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });
@@ -1059,6 +1080,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(rules['stamp']) && rules['stamp']['strict'] !== undefined) out.push({ word: 'stamp.strict', path: `${here}.stamp.strict` });
       if (isDoc(rules['stamp']) && rules['stamp']['notEarlier'] !== undefined) out.push({ word: 'stamp.notEarlier', path: `${here}.stamp.notEarlier` });
       if (rules['band'] !== undefined) out.push({ word: 'column.band', path: `${here}.band` });
+      if (list(rules['changes']).some((guard) => isDoc(guard) && guard['notLoop'] !== undefined)) out.push({ word: 'changes.notLoop', path: `${here}.changes` });
       if (isDoc(rules['stamp']) && isDoc(rules['stamp']['set']) && rules['stamp']['set']['addWorkingDays'] !== undefined) {
         out.push({ word: 'stamp.addWorkingDays', path: `${here}.stamp.set.addWorkingDays` });
       }
@@ -1067,8 +1089,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
   });
 
+  if (document['staffAccounts'] !== undefined) out.push({ word: 'staffAccounts', path: 'staffAccounts' });
   list(document['roles']).forEach((role, r) => {
     if (!isDoc(role)) return;
+    if (role['invitedByApp'] !== undefined) out.push({ word: 'roles.invitedByApp', path: `roles.${String(r)}.invitedByApp` });
+    if (role['followsFrom'] !== undefined) out.push({ word: 'roles.followsFrom', path: `roles.${String(r)}.followsFrom` });
     if (role['tables'] !== undefined) out.push({ word: 'roles.tables', path: `roles.${String(r)}.tables` });
     if (role['names'] !== undefined) out.push({ word: 'roles.names', path: `roles.${String(r)}.names` });
     // An update that reaches a row only while one of its columns holds some value.

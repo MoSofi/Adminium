@@ -42,10 +42,10 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 import { getPrincipal, type RbacPrincipal } from '../../rbac/principal.js';
 import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
+import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { linkOrigin } from '../../security/public-origin.js';
 import { toUserView } from '../auth/handlers.js';
 import { roleGiving } from '../roles/role-giving.js';
-import { accountKeyAuditEntries, revokeAccountKeys } from './account-keys.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
 import {
@@ -109,45 +109,9 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
    */
   const emailSecret = app.authContext?.env.ADMINIUM_SECRET;
 
-  /**
-   * Stops an account in one transaction with its API keys (`account-keys.ts`):
-   * no moment where the person is stopped and a key of theirs still works, and
-   * no key revoked for a stop that did not happen. Then what is open closes.
-   */
-  async function stopAccount(request: FastifyRequest, user: User, how: 'suspend' | 'delete', at: number): Promise<void> {
-    await meta.db.transaction().execute(async (trx) => {
-      const inTransaction = { ...meta, db: trx };
-      // First: a key being made for this person waits for the stop, and then sees it (`POST /api-keys`). SQLite has one writer.
-      const held = trx.selectFrom('adminium_users').select('id').where('id', '=', user.id);
-      await (meta.dialect === 'sqlite' ? held : held.forUpdate()).execute();
-      const keys = await revokeAccountKeys(inTransaction, user.id, at);
-      // What they could still use or hand on: their own reset links, invitations they issued, and connect links they made.
-      const resets = passwordResetsRepo(inTransaction);
-      await resets.retireFor([user.id], at);
-      const invited = await trx
-        .selectFrom('adminium_user_roles as granted')
-        .innerJoin('adminium_users as person', 'person.id', 'granted.userId')
-        .select('person.id')
-        .where('granted.grantedBy', '=', user.id)
-        .where('person.status', '=', 'invited')
-        .execute();
-      await resets.retireFor([...new Set(invited.map((person) => person.id))], at, 'invite');
-      const links = await trx.selectFrom('adminium_connect_links').select('id').where('createdBy', '=', user.id).execute();
-      if (links.length > 0) {
-        const ids = links.map((link) => link.id);
-        await trx.deleteFrom('adminium_oauth_flows').where('linkId', 'in', ids).execute();
-        await trx.deleteFrom('adminium_connect_links').where('id', 'in', ids).execute();
-      }
-      if (how === 'delete') await trx.deleteFrom('adminium_users').where('id', '=', user.id).execute();
-      else {
-        await usersRepo(inTransaction).updateStatus(user.id, 'suspended', at);
-        await sessionsRepo(inTransaction).revokeAllForUser(user.id, at);
-      }
-      // In the transaction: after a removal for good, this is all that says whose a key was.
-      for (const entry of accountKeyAuditEntries(user, keys)) await app.rbac.audit(request, entry, inTransaction);
-    });
-    closeConnections(user.id);
-  }
+  /** Stopped as this request: its audit entries name the caller. */
+  const stopAccount = (request: FastifyRequest, user: User, how: 'suspend' | 'delete', at: number): Promise<void> =>
+    stopAccountAs({ meta, closeConnections, audit: (entry, on) => app.rbac.audit(request, entry, on) }, user, how, at);
 
   /** Ends a person's open sockets and streams (`jobs/register.ts`); a server with no realtime has none. */
   const closeConnections = (userId: string): void => {
@@ -625,6 +589,8 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const role of after) {
         await roles.assignToUser(user.id, role.id, actingUserId(request), now);
       }
+      // A console role never ends by a date, or the date could lock out whoever runs this server.
+      if (after.some((role) => role.appKey === null)) await users.setAccessEnd(user.id, null, now);
       // An invitation opens the account as it now stands: one given more is invited again.
       if (user.status === 'invited' && after.some((role) => !before.some((held) => held.id === role.id))) {
         await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');

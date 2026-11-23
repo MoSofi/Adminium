@@ -1028,7 +1028,7 @@ export type StoredCheck = z.infer<typeof storedCheck>;
  * are found through the link column they name.
  */
 const storedBelongsWay = z.union([
-  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional() }).strict(),
+  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional(), identity: z.literal(true).optional() }).strict(),
   z
     .object({
       through: z
@@ -1561,6 +1561,20 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         countWhere: z.object({ column: bookingName, values: z.array(z.string().min(1)).min(1) }).strict().optional(),
         shared: z.literal(true).optional(),
         hours: z.object({ table: bookingTable, resource: bookingName, weekday: bookingName, opens: bookingName.optional(), closes: bookingName.optional() }).strict().optional(),
+      })
+      .strict(),
+  }),
+  /*
+   * The table of leave requests (`table.leave`): the app's leave tables, each
+   * by its id in the snapshot. Their columns are fixed by the manifest package.
+   */
+  z.object({
+    op: z.literal('table.leave'),
+    value: z
+      .object({
+        version: z.literal(1),
+        tables: z.record(z.string().min(1), z.string().min(1)),
+        sampleAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       })
       .strict(),
   }),

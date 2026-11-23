@@ -38,7 +38,7 @@ import {
 } from '@adminium/manifest';
 import { optionListsRepo, overridesRepo, rolesRepo, type SchemaOverride } from '@adminium/meta';
 
-import { mapTableRefs } from '../real-refs.js';
+import { leaveValue, mapTableRefs } from '../real-refs.js';
 import type { SavedTable } from './refs.js';
 import type { ConvertContext, ConvertPart, ManifestPart } from './types.js';
 
@@ -818,6 +818,7 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.capacity', 'capacity', (value) => (Array.isArray(value['rules']) ? value['rules'] : value)],
   ['table.booking', 'booking', (value) => value],
   ['table.occupies', 'occupies', (value) => value],
+  ['table.leave', 'leave', (value) => value],
   ['table.states', 'states', (value) => value],
   ['table.postings', 'postings', (value) => value['postings']],
   ['table.adjust', 'adjust', (value) => value],
@@ -845,7 +846,7 @@ function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>,
       }
       raw = states;
     }
-    const mapped = refsBack(c, raw);
+    const mapped = op === 'table.leave' ? leaveValue(raw as Row, (id) => c.ctx.refs.table(id) ?? undefined) : refsBack(c, raw);
     if (mapped.missing.length > 0) {
       drop('it names a table that is not in the app');
       continue;

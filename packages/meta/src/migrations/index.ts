@@ -123,6 +123,10 @@ import { up as up0103 } from './0103_email_changes.js';
 import { up as up0104 } from './0104_connect_link_address.js';
 import { up as up0105 } from './0105_revoke_stopped_keys.js';
 import { up as up0106 } from './0106_owner_row_limits_pending.js';
+import { up as up0140 } from './0140_person_links.js';
+import { up as up0141 } from './0141_user_access_end.js';
+import { up as up0142 } from './0142_user_credential.js';
+import { up as up0143 } from './0143_session_idle.js';
 import { up as up0150 } from './0150_read_log.js';
 import { up as up0151 } from './0151_holds.js';
 import { up as up0152 } from './0152_sweep_runs.js';
@@ -238,6 +242,10 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0104_connect_link_address', up: up0104 },
   { name: '0105_revoke_stopped_keys', up: up0105 },
   { name: '0106_owner_row_limits_pending', up: up0106 },
+  { name: '0140_person_links', up: up0140 },
+  { name: '0141_user_access_end', up: up0141 },
+  { name: '0142_user_credential', up: up0142 },
+  { name: '0143_session_idle', up: up0143 },
   { name: '0150_read_log', up: up0150 },
   { name: '0151_holds', up: up0151 },
   { name: '0152_sweep_runs', up: up0152 },

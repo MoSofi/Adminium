@@ -609,6 +609,17 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The roles that would invite and suspend the app's staff (`people:@:manage`). Absent when none. */
+  peopleGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /**
    * What each role of the app would hold of the tables of the add-ons it
    * names (`roles[].tables`), for the check step to show: written when that
