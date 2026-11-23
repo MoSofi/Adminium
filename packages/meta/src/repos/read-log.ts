@@ -50,6 +50,7 @@ export interface ReadLogFilter {
   connectionId?: string | undefined;
   subjectKey?: string | undefined;
   tableRef?: string | undefined;
+  rowKey?: string | undefined;
   door?: ReadLogDoor | undefined;
   from?: number | undefined;
   to?: number | undefined;
@@ -93,6 +94,7 @@ export function readLogRepo(meta: MetaDb) {
       if (filter.connectionId !== undefined) query = query.where('connectionId', '=', filter.connectionId);
       if (filter.subjectKey !== undefined) query = query.where('subjectKey', '=', auditEntityKeyPart(filter.subjectKey));
       if (filter.tableRef !== undefined) query = query.where('tableRef', '=', auditEntityKeyPart(filter.tableRef));
+      if (filter.rowKey !== undefined) query = query.where('rowKey', '=', auditEntityKeyPart(filter.rowKey));
       if (filter.door !== undefined) query = query.where('door', '=', filter.door);
       if (filter.from !== undefined) query = query.where('at', '>=', filter.from);
       if (filter.to !== undefined) query = query.where('at', '<=', filter.to);

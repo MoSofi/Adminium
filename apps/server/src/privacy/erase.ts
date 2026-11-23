@@ -144,7 +144,7 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
     if (one.companies.length === 0) continue;
     let database = out.databases.find((held) => held.connectionId === one.connectionId);
     if (database === undefined) {
-      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forOthers: true }), sources: [] };
+      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forPrivacy: true }), sources: [] };
       out.databases.push(database);
     } else {
       database = { ...database, sources: [...database.sources] };

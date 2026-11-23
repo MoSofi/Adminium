@@ -82,6 +82,25 @@ export async function opensOfPage(db: Kysely<SourceDatabase>, connectionId: stri
   });
 }
 
+/** Where a person's data download is marked in the log: one row per file, so each download of it is logged. */
+export const PRIVACY_EXPORT_REF = 'privacy-export';
+
+/** Where a made download's mark says its rows were logged, or null. A log that cannot be read stops the download. */
+export async function privacyExportMark(meta: MetaDb, exportId: string): Promise<{ connectionId: string } | null> {
+  try {
+    const [marked] = await readLogRepo(meta).list({ tableRef: PRIVACY_EXPORT_REF, rowKey: exportId, door: 'privacy', limit: 1 });
+    return marked === undefined ? null : { connectionId: marked.connectionId };
+  } catch {
+    throw readLogUnavailable();
+  }
+}
+
+/** The connections with a read-logged table: what a file of the whole database, or a person's download, is logged against. */
+export async function loggedConnections(meta: MetaDb): Promise<string[]> {
+  const rows = await meta.db.selectFrom('adminium_schema_overrides').select('connectionId').where('op', '=', 'table.readLog' as never).where('status', '=', 'active').execute();
+  return [...new Set(rows.map((row) => row.connectionId))].sort();
+}
+
 /** Write these opens as the request's caller, and await it. On any failure: 503, and the caller sends nothing. */
 export async function logOpens(meta: MetaDb, request: FastifyRequest, opens: readonly LoggedOpen[]): Promise<void> {
   if (opens.length === 0) return;

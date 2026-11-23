@@ -1551,10 +1551,12 @@ function settleSecrets(
  * without the private tables, and without the links that touch one. A
  * private table's rows are read by the people they belong to and by nothing
  * that acts for anyone else; taken out here, no door of that kind can name
- * one, whatever it was configured with before the table was marked.
+ * one, whatever it was configured with before the table was marked. A
+ * read-logged table goes too, but for the privacy action (`keepLogged`), which
+ * must find a person's records and writes the log for what it hands over.
  */
-export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M): M {
-  const held = new Set(model.tables.filter((table) => closedToOthers(table)).map((table) => table.id));
+export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M, opts: { keepLogged?: boolean } = {}): M {
+  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true : closedToOthers(table))).map((table) => table.id));
   if (held.size === 0) return model;
   return {
     ...model,
