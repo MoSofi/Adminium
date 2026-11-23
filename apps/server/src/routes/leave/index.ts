@@ -6,6 +6,7 @@
  *
  *   GET  /leave/:connectionId/:table/state        my figures, from the one read
  *   POST /leave/:connectionId/:table/:id/cancel   take back my request, before approval
+ *   POST /leave/:connectionId/:table/:id/withdraw take back approved leave, with a reason
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -178,6 +179,16 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: { params: rowParams, body: z.object({ seen: seenBody }).strict(), response: { 200: cardReply } },
       },
       (request) => move(request, request.params, { verb: 'cancel', to: 'cancelled', seen: request.body.seen }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/withdraw',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ reason: z.string().min(1).max(500), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'withdraw', to: 'withdrawn', seen: request.body.seen, note: request.body.reason }),
     );
 
     app.get(

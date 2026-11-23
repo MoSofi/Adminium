@@ -199,6 +199,7 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
 const LEAVE_ROUTES: ReadonlySet<string> = new Set([
   'GET /leave/:connectionId/:table/state',
   'POST /leave/:connectionId/:table/:id/cancel',
+  'POST /leave/:connectionId/:table/:id/withdraw',
 ]);
 
 /**

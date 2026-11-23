@@ -98,5 +98,66 @@ for (const [dialect, available] of LEGS) {
         expect(Object.keys(card(reply))).not.toContain('leave_type_id');
       });
     });
+
+    describe('withdraw', () => {
+      const approved = async (who: 'ann' | 'bob' = 'ann') => {
+        const made = await ask(who);
+        await approve(made.id);
+        return { id: made.id, seen: { ...made.seen, status: 'approved' } };
+      };
+
+      it('lets the person who decides take approval back, with a reason, and the days return', async () => {
+        const before = await lot(PERSON.bob).catch(() => 0);
+        const { id, seen } = await approved('bob');
+        const reply = await verb('max', id, 'withdraw', { reason: 'Approved by mistake', seen });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply).status).toBe('withdrawn');
+        expect(await lot(PERSON.bob)).toBe(before);
+        expect((await rowsOf(id)).every((row) => row['state'] === 'withdrawn' && row['live'] === null)).toBe(true);
+        const [event] = await w.rows(`SELECT kind, as_role, data FROM ${w.real('request_events')} WHERE request_id = '${id}' AND kind = 'withdrawn'`);
+        expect(event).toMatchObject({ kind: 'withdrawn', as_role: 'decider' });
+        expect(JSON.stringify(event!['data'])).toContain('Approved by mistake');
+      });
+
+      it('lets HR do it too', async () => {
+        const { id, seen } = await approved();
+        const reply = await verb('hana', id, 'withdraw', { reason: 'Payroll error', seen });
+        expect(said(reply), reply.body).toBe('ok');
+        const [event] = await w.rows(`SELECT as_role FROM ${w.real('request_events')} WHERE request_id = '${id}' AND kind = 'withdrawn'`);
+        expect(event!['as_role']).toBe('hr');
+      });
+
+      it('tells the person, and nobody else', async () => {
+        const { id, seen } = await approved();
+        expect(said(await verb('max', id, 'withdraw', { reason: 'Changed plans', seen }))).toBe('ok');
+        const told = await w.rows(`SELECT person_user_id, reason FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'withdrawn'`);
+        expect(told).toEqual([{ person_user_id: w.ids['ann'], reason: 'yours' }]);
+      });
+
+      it('is not the person\'s own, nor a colleague\'s', async () => {
+        const { id, seen } = await approved();
+        expect(said(await verb('ann', id, 'withdraw', { reason: 'Mine', seen }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('bob', id, 'withdraw', { reason: 'Not mine', seen }))).toBe('404 NOT_FOUND');
+      });
+
+      it('is not HR\'s own either', async () => {
+        const reply = await w.ask('hana', asking({ employee_id: PERSON.hana, first_day: '2027-03-01', last_day: '2027-03-01' }));
+        expect(reply.statusCode, reply.body).toBe(201);
+        const row = (JSON.parse(reply.body) as { data: { id: unknown; updated_at: unknown } }).data;
+        await approve(String(row.id));
+        expect(said(await verb('hana', String(row.id), 'withdraw', { reason: 'Mine', seen: { status: 'approved', updated_at: String(row.updated_at) } }))).toBe('403 LEAVE_NOT_DECIDER');
+      });
+
+      it('needs a reason', async () => {
+        const { id, seen } = await approved();
+        expect((await verb('max', id, 'withdraw', { reason: '', seen })).statusCode).toBe(422);
+        expect(said(await verb('max', id, 'withdraw', { reason: '   ', seen }))).toBe('422 VALIDATION_FAILED');
+      });
+
+      it('does not apply to a request still waiting', async () => {
+        const { id, seen } = await ask();
+        expect(said(await verb('max', id, 'withdraw', { reason: 'Too early', seen }))).toBe('409 STATE_MOVE_REFUSED');
+      });
+    });
   });
 }

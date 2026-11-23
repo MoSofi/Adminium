@@ -83,6 +83,33 @@ export async function releaseDays(call: VerbCall, rows: readonly DayRow[], state
   for (const row of rows) await call.kept.update('leaveDays', row.id, { live: null, state });
 }
 
+/** The value that says a row holds its slot, as the app declared the column. */
+export const liveValue = (call: VerbCall): true | 1 => (call.kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1);
+
+/**
+ * A sick day gone: the leave it displaced holds its slot again, unless HR has
+ * already handed that day back. Runs after the sick rows are dead, because the
+ * key allows one live row a slot and Postgres checks it per statement. Answers
+ * the types whose figures this moved.
+ */
+export async function restoreDisplaced(call: VerbCall, gone: readonly Pick<DayRow, 'day' | 'part'>[]): Promise<Set<string>> {
+  const slots = new Set(gone.map((row) => `${row.day}\u0000${row.part}`));
+  const displaced = (await call.kept.days(call.person.id)).filter((row) => row.state === 'displaced' && row.returnedAt === null && slots.has(`${row.day}\u0000${row.part}`));
+  const states = await call.kept.requestStates(call.step.target.table, [...new Set(displaced.flatMap((row) => (row.requestId === null ? [] : [row.requestId])))]);
+  const types = new Set<string>();
+  for (const row of displaced) {
+    const status = row.requestId === null ? 'approved' : states.get(row.requestId);
+    if (status !== 'pending' && status !== 'approved' && status !== 'recorded') continue;
+    await call.kept.update('leaveDays', row.id, { live: liveValue(call), state: status === 'pending' ? 'pending' : 'approved' });
+    types.add(row.typeId);
+  }
+  return types;
+}
+
+/** Who could decide this request now, were it waiting. */
+export const decidersNow = (call: VerbCall, hasProposal = false): readonly string[] =>
+  core.decidersOf({ personId: call.person.id, status: hasProposal ? 'approved' : 'pending', step: 1, discreet: call.type.discreet, waitFrom: call.today, hasProposal }, call.facts).who;
+
 /** Replay each of these types' lots against the person's days. */
 export async function replayTypes(call: VerbCall, typeIds: Iterable<string>, mode: core.ReplayMode = 'absorb', fresh?: ReadonlySet<string>): Promise<void> {
   for (const id of new Set(typeIds)) {
