@@ -14,3 +14,4 @@ export { germany, germanEntitlement, holdLimitDay } from './preset-germany.js';
 export { unitedStates, US_DEFAULT_DAYS } from './preset-us.js';
 export * from './replay.js';
 export * from './state.js';
+export * from './deciders.js';
