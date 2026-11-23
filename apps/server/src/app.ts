@@ -32,7 +32,7 @@ import { ROW_COVERAGE } from './rbac/row-coverage-table.js';
 import type { InstalledApps } from './apps/installed.js';
 import type { HostedSurface } from './cli/surfaces-root.js';
 import { hashPassword } from './auth/passwords.js';
-import { SESSION_COOKIE } from './auth/sessions.js';
+import { SESSION_COOKIE, sessionCookieNameOf } from './auth/sessions.js';
 import { loadEnv, type Env } from './config/env.js';
 import { holdOperatorSecrets } from './config/operator-secrets.js';
 import { AppError, errorEnvelope } from './errors.js';
@@ -124,14 +124,21 @@ export interface BuildLoggerOptions {
  * contract, and `REDACT_PATHS` covers the header paths for anyone who logs `req`
  * by hand.
  */
-function serializeRequest(request: FastifyRequest): Record<string, unknown> {
+function carriesCredential(request: FastifyRequest): boolean {
+  const cookie = request.headers.cookie;
+  if (typeof request.headers.authorization === 'string' && /^bearer\s/i.test(request.headers.authorization)) return true;
+  const name = `${sessionCookieNameOf(request)}=`;
+  return typeof cookie === 'string' && cookie.split(';').some((part) => part.trim().startsWith(name));
+}
+
+export function serializeRequest(request: FastifyRequest): Record<string, unknown> {
   return {
     method: request.method,
     url: scrubUrlForLog(request.url),
     version: request.headers['accept-version'],
     host: request.host,
-    remoteAddress: request.ip,
-    remotePort: request.socket.remotePort,
+    // Not for a signed-in caller (Q17): the log would keep where each person works from. A sign-in and an anonymous request keep it.
+    ...(carriesCredential(request) ? {} : { remoteAddress: request.ip, remotePort: request.socket.remotePort }),
   };
 }
 

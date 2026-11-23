@@ -3,10 +3,9 @@
  * A LEAVE TABLE HAS ONE DOOR, on SQLite, Postgres and MySQL.
  *
  * The app's sample loads and comes out again. A signed-in person's single
- * create of a request reaches the leave save, which is not built yet, so it
- * answers 501 and writes nothing. Every other way of writing a request or a
- * kept row is refused by name, whoever asks, the Super Admin included. And a
- * hand-over moves none of them.
+ * create of a request reaches the leave save. Every other way of writing a
+ * request or a kept row is refused by name, whoever asks, the Super Admin
+ * included. And a hand-over moves none of them.
  */
 import { LEAVE_DECIDED } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -130,18 +129,15 @@ for (const [dialect, available] of LEGS) {
       expect((await s.rows(`SELECT status FROM ${real('leave_requests')} ORDER BY id`)).map((row) => row['status'])).toEqual(['approved', 'declined', 'closed']);
     });
 
-    it('answers a person\'s single create with 501, and writes nothing', async () => {
-      for (const who of ['ana', 'owner']) {
-        const reply = await s.make(who, 'leave_requests', { employee_id: '1', leave_type_id: '1', first_day: '2026-12-01', last_day: '2026-12-01', status: 'approved', units: 1 });
-        expect(reply.statusCode, reply.body).toBe(501);
-        expect(code(reply)).toBe('RULE_NOT_BUILT');
-      }
-      // A quote of one, and a row at a time, come to the same save.
+    it('takes a person\'s single create to the leave save, and closes every other way in', async () => {
       const values = { employee_id: '1', leave_type_id: '1', first_day: '2026-12-01', last_day: '2026-12-01' };
-      const quote = await s.send('ana', 'POST', url('leave_requests', '/dry-run'), { values });
-      expect(quote.statusCode, quote.body).toBe(501);
+      // This app has no such person: the save says so, and writes nothing.
+      for (const who of ['ana', 'owner']) {
+        const reply = await s.make(who, 'leave_requests', { ...values, status: 'approved', units: 1 });
+        expect(said(reply), reply.body).toBe('422 VALIDATION_FAILED');
+      }
       const oneByOne = await s.send('ana', 'POST', url('leave_requests', '/one-by-one'), { creates: [values] });
-      expect(JSON.stringify(oneByOne.json()), oneByOne.body).toContain('RULE_NOT_BUILT');
+      expect(JSON.stringify(oneByOne.json()), oneByOne.body).toContain('LEAVE_DOOR_ONLY');
       expect(await count('leave_requests')).toBe(3);
     });
 

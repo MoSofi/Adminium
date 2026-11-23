@@ -16,6 +16,7 @@
  * reader's locale.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { createHash } from 'node:crypto';
 
 import type { FastifyRequest } from 'fastify';
@@ -209,7 +210,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
                   // Each role's limits, and the plain grants beside them: one taken away lifts nothing any more.
                   ROW_ACTIONS.map((action) => (resolution.rowLimits?.[action] ?? []).map((role) => [role.limited.map((entry) => [entry.grant, entry.reach]), [...role.unlimited].sort()])),
                   // What each table says of its rows: a table made private, or ways changed, is a new answer.
-                  view.model.tables.filter((one) => one.belongs !== undefined || one.private === true).map((one) => [one.id, one.belongs ?? null, one.private ?? false]),
+                  view.model.tables.filter((one) => one.belongs !== undefined || closedToOthers(one)).map((one) => [one.id, one.belongs ?? null, one.private ?? false, one.readLog ?? null]),
                   rowsCtx.today,
                 ]),
               )

@@ -181,5 +181,8 @@ export const LEAVE_MOVES: Readonly<Record<LeaveState, readonly LeaveState[]>> = 
   closed: [],
 };
 
+/** The kinds of leave blocked days and limits apply to. Never parental leave or sickness. */
+export const LEAVE_LIMITED_CODES: readonly string[] = ['annual', 'toil', 'unpaid'];
+
 /** The columns of a request only the engine decides: anything a client sends for them is dropped. */
 export const LEAVE_DECIDED = ['status', 'step', 'units', 'units_frozen', 'person_user_id', 'proposal_first_day', 'proposal_last_day', 'proposal_first_part', 'proposal_last_part', 'asked_at'] as const;

@@ -92,7 +92,8 @@ export default {
     "paymentsRefund": "办理退款",
     "paymentsView": "查看付款活动并导出",
     "privacyManage": "查找、下载和管理某人的数据",
-    "privacyPeople": "查找、下载并删除某人的数据"
+    "privacyPeople": "查找、下载并删除某人的数据",
+    "privacyRecords": "查看保留内容和打开记录,并设置删除保留"
   },
   "rename": {
     "failed": "无法重命名该角色",

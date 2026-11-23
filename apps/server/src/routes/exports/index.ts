@@ -222,7 +222,8 @@ export function exportsRoutes(deps: ExportsRoutesDeps): FastifyPluginAsyncZod {
             // The other tables a lookup or a measure may reach, for someone
             // who sees only some tables' personal columns. An admin sees
             // every table's, which `unmasked` alone already says.
-            ...(await request.can(UNMASK_PERMISSION)
+            // …but not a named table's, which only its own grant shows: then each table is listed.
+            ...((await request.can(UNMASK_PERMISSION)) && !view.model.tables.some((t) => t.access === 'named')
               ? {}
               : { piiTables: await piiTablesOf(request, connectionId, view.model.tables.map((t) => t.id)) }),
             // A definition carries its own derived block; threading the page's

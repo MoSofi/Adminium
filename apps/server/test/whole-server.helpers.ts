@@ -25,7 +25,7 @@ import { createFirstSuperAdmin, createSqliteMetaDb, firstRun, rolesRepo, setting
 import { sha512Integrity } from '../src/add-ons/store.js';
 import type { AdminiumServer } from '../src/app.js';
 import { scanDueSchedules } from '../src/automations/schedule.js';
-import { composeServer, type ComposeServerOptions } from '../src/compose.js';
+import { composeServer, type ComposedServer, type ComposeServerOptions } from '../src/compose.js';
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { runIntrospection } from '../src/connections/introspect.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
@@ -121,6 +121,8 @@ export interface WholeServer {
   change: (who: string, ref: string, key: unknown, values: Record<string, unknown>) => Promise<Reply>;
   /** Run every job that is waiting, as the worker would, each made due first. Jobs of `except` kinds are left where they are. */
   jobs: (opts?: { except?: readonly string[]; all?: boolean }) => Promise<void>;
+  /** The server's schedules, stopped: a test fires one itself. */
+  scheduler: ComposedServer['jobs']['scheduler'];
   /** One pass of the clock over the rules that run by it, each made due first. Answers the runs started. */
   tick: () => Promise<number>;
   /** Every email queued and not yet looked at by this call, oldest first. */
@@ -159,7 +161,7 @@ export async function wholeServer(
     /** More files of the app's package, by path: its sample data, say. */
     files?: Record<string, string>;
     /** Test seams handed to the server as it is composed (marketing mail's DNS and postal address, say; a logger whose lines a test reads). */
-    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger'>;
+    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock'>;
   } = {},
 ): Promise<WholeServer> {
   const key = String(manifest['key']);
@@ -238,6 +240,7 @@ export async function wholeServer(
   const get: WholeServer['get'] = (who, url) => app.inject({ method: 'GET', url, headers: { cookie: cookie[who]! } });
   const send: WholeServer['send'] = (who, method, url, payload) => app.inject({ method, url, headers: { cookie: cookie[who]! }, ...(payload === undefined ? {} : { payload: payload as never }) });
   return {
+    scheduler: composed.jobs.scheduler,
     dialect,
     app,
     meta,

@@ -27,14 +27,14 @@ for (const dialect of TEST_DIALECTS) {
       await t.destroy();
     });
 
-    it('firstRun migrates, seeds exactly the four built-in roles, and seeds system settings', async () => {
+    it('firstRun migrates, seeds exactly the five built-in roles, and seeds system settings', async () => {
       const result = await firstRun(t.meta);
       expect(result.appliedMigrations.length).toBeGreaterThan(0);
-      expect(result.createdRoles).toEqual(['super-admin', 'admin', 'editor', 'viewer']);
+      expect(result.createdRoles).toEqual(['super-admin', 'admin', 'editor', 'viewer', 'record-keeper']);
 
       const roles = rolesRepo(t.meta);
       const all = await roles.list();
-      expect(all.map((r) => r.slug).sort()).toEqual(['admin', 'editor', 'super-admin', 'viewer']);
+      expect(all.map((r) => r.slug).sort()).toEqual(['admin', 'editor', 'record-keeper', 'super-admin', 'viewer']);
       expect(all.every((r) => r.isBuiltin)).toBe(true);
 
       const settings = settingsRepo(t.meta);
@@ -144,13 +144,13 @@ for (const dialect of TEST_DIALECTS) {
       const again = await firstRun(t.meta);
       expect(again.appliedMigrations).toEqual([]);
       expect(again.createdRoles).toEqual([]);
-      expect((await roles.list()).map((r) => r.slug).sort()).toEqual(['admin', 'editor', 'super-admin', 'viewer']);
+      expect((await roles.list()).map((r) => r.slug).sort()).toEqual(['admin', 'editor', 'record-keeper', 'super-admin', 'viewer']);
       expect((await roles.findBySlug('admin'))?.name).toBe('Renamed Admin');
       expect(await settings.get('system.instanceId')).toBe(instanceId); // stable identity
     });
 
     it('seed definitions match the frozen built-in set', () => {
-      expect(BUILTIN_ROLES.map((r) => r.slug)).toEqual(['super-admin', 'admin', 'editor', 'viewer']);
+      expect(BUILTIN_ROLES.map((r) => r.slug)).toEqual(['super-admin', 'admin', 'editor', 'viewer', 'record-keeper']);
       // Reserved (unenforced) keys may seed onto super-admin only; on any
       // other role they would surface on read-only grant displays as scope
       // chips for features that do not exist.

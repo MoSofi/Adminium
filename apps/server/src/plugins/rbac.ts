@@ -120,6 +120,8 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       // A write confirmed in a conversation with the assistant says so: the request came through
       // the assistant's door, which set this only after its ticket was found and matched.
       const via = request.assistantVia;
+      // Somebody who only uses an app's screens: the entry says what they did, not from where (Q17).
+      const screensOnly = principal !== null && principal.kind === 'user' && (await resolve(request).then((set) => set.screensOnly !== null, () => false));
       await (on === undefined ? audit : auditRepo(on)).append(
         {
           ...entry,
@@ -127,8 +129,8 @@ export const rbacPlugin = fp<RbacPluginOptions>(
           actorKind: principal?.kind ?? 'system',
           actorId: principal?.id ?? null,
           actorLabel: principal?.label ?? 'Adminium',
-          ip: request.ip ?? null,
-          userAgent: typeof request.headers['user-agent'] === 'string' ? request.headers['user-agent'] : null,
+          ip: screensOnly ? null : (request.ip ?? null),
+          userAgent: screensOnly ? null : typeof request.headers['user-agent'] === 'string' ? request.headers['user-agent'] : null,
           requestId: request.id,
         },
         now(),

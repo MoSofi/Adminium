@@ -24599,6 +24599,10 @@
     "status": "mt",
     "srcHash": "35035ad38368"
   },
+  "roles.permission.privacyRecords": {
+    "status": "mt",
+    "srcHash": "bacb0d3e7f79"
+  },
   "roles.permission.projectRead": {
     "status": "mt",
     "srcHash": "bb0cbe226b62"

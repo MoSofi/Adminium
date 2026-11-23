@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE SAVE OF A LEAVE REQUEST. `decide` runs under the person's lock before the
+ * row is written: it counts the days, refuses what cannot be, and says which
+ * state the request starts in. Nothing a client sent for those reaches the row.
+ */
+import { leaveCore as core } from '@adminium/manifest';
+
+import { AppError, ForbiddenError, ValidationFailedError } from '../errors.js';
+import type { NamedLock } from '../crud/capacity/locks.js';
+import { dayOf } from '../crud/states.js';
+import { bindWriteValue } from '../crud/write-values.js';
+import { applyReplay, openYears, type ApplyContext } from './apply.js';
+import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
+import { assertLimitsHeld, limitLock, personLock } from './locks.js';
+import { replayDays, replayLots } from './replay-input.js';
+import { tellPeople } from './notices.js';
+import { keptRows, type DayRow, type KeptRows } from './rows.js';
+import type { LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStandingReply, LeaveStep } from './types.js';
+
+/** A request that cannot be: answered as an error by a save, and as data by a quote. */
+export interface LeaveRefusal {
+  status: number;
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+export const refusalError = (refusal: LeaveRefusal): AppError => new AppError(refusal.status, refusal.code, refusal.message, refusal.details);
+
+export interface LeaveJudged {
+  setup: LeaveSetup;
+  kept: KeptRows;
+  person: LeavePerson;
+  type: LeaveTypeFacts;
+  policy: LeavePolicy | null;
+  today: string;
+  count: core.DayCount;
+  stored: DayRow[];
+  /** The figures with these days asked for: only a type with a balance. */
+  state: core.LeaveStanding | null;
+  /** The figures as they stand. */
+  before: core.LeaveStanding | null;
+  deciders: core.Deciders;
+  facts: core.DeciderFacts;
+  twoSteps: boolean;
+  status: core.LeaveState;
+  step: number | null;
+}
+
+const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
+const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
+
+/** The lots a year nobody has opened would start with, never saved. */
+export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
+  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
+
+/** Everything a request is judged by, or the reason it cannot be. Reads only. */
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, quote = false): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
+  const { target, context, rule, values } = step;
+  /** What is known by the time of a refusal: a quote still shows the days it counted. */
+  let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
+  const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) }, ...seen });
+  const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
+  const employeeId = text(values['employee_id']);
+  const person = employeeId === null ? undefined : setup.people.get(employeeId);
+  if (person === undefined) throw new ValidationFailedError('Say whose leave this is.', { fields: { employee_id: { code: 'unknown' } } });
+  const type = setup.types.get(text(values['leave_type_id']) ?? '');
+  if (type === undefined) throw new ValidationFailedError('Choose a kind of leave.', { fields: { leave_type_id: { code: 'unknown' } } });
+  const [from, to] = [dayOf(values['first_day']), dayOf(values['last_day'])];
+  if (from === null || !core.isCivilDay(from)) throw new ValidationFailedError('Choose the first day.', { fields: { first_day: { code: 'required' } } });
+  if (to === null || !core.isCivilDay(to)) throw new ValidationFailedError('Choose the last day.', { fields: { last_day: { code: 'required' } } });
+  if (to < from) throw new ValidationFailedError('The last day is before the first.', { fields: { last_day: { code: 'before-first' } } });
+
+  // A sample person is read-only to everybody, and a person asks for their own leave alone.
+  if (await deps.isSamplePerson(db, target.connectionId, target.view.table(rule.tables.people), person.id)) return refuse(409, 'LEAVE_SAMPLE_PERSON', 'This person is part of the sample data, so their leave cannot change.');
+  if (context.origin !== 'leave' && (context.actor?.id === null || context.actor?.id === undefined || context.actor.id !== person.userId)) throw new ForbiddenError('You can ask for your own leave only.', 'FORBIDDEN', { reason: 'not-your-own' });
+
+  const count = core.countDays(countFactsOf(setup, person.id), from, to, partOf(values['first_part']), partOf(values['last_part']));
+  seen = { count };
+  if (count.unconfirmed !== undefined) return refuse(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(count.unconfirmed)} calendar for this location has not been confirmed yet.`, { year: count.unconfirmed });
+  if (count.days.length === 0) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
+
+  const kept = keptRows(db, target.view, rule, target.dialect);
+  const stored = await kept.days(person.id);
+  const asked = count.days.flatMap((one) => one.parts.map((part) => ({ day: one.day, part: part.part, units: part.units })));
+  const clash = asked.find((one) => stored.some((row) => row.live && row.day === one.day && row.part === one.part));
+  if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
+
+  const days = count.days.map((one) => one.day);
+  if (type.limited) {
+    const blocked = windowsTouching(setup.blocked, person.departmentId, days)[0];
+    if (blocked !== undefined) return refuse(422, 'LEAVE_BLOCKED', blocked.reason ?? 'Those days are blocked.', { first: blocked.first, last: blocked.last, ...(blocked.reason === null || blocked.reason === undefined ? {} : { reason: blocked.reason }) });
+  }
+
+  const today = todayOf(setup, person.id);
+  const policy = policyOn(setup, person.id, from);
+  let state: core.LeaveStanding | null = null;
+  let before: core.LeaveStanding | null = null;
+  if (type.isBalance) {
+    const lots = await kept.lots(person.id, type.id);
+    const entries = await kept.entries(lots.map((lot) => lot.id));
+    const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type), alsoYears: [...new Set(days.map((one) => core.yearOf(one)))] };
+    before = core.leaveState(input);
+    seen = { count, before };
+    state = core.leaveState({ ...input, draft: { days: asked } });
+    if (!state.fits) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
+  }
+
+  // Who would decide it, on what is true now.
+  const live = await kept.liveBetween(core.addDays(today, -1), core.addDays(today, 1));
+  const away = new Set(live.filter((row) => row.state !== 'pending').map((row) => `${row.employeeId}\u0000${row.day}`));
+  const byUser = new Map([...setup.people.values()].flatMap((one) => (one.userId === null ? [] : [[one.userId, one.id] as const])));
+  const covers = (await kept.covers(today)).flatMap((row) => {
+    const [forId, coverId] = [byUser.get(row.forUserId), byUser.get(row.coverUserId)];
+    return forId === undefined || coverId === undefined ? [] : [{ forId, coverId, from: row.from, to: row.to }];
+  });
+  const accounts = await deps.accounts(target.connectionId, target.table.id);
+  const facts = deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), policy?.waitDays);
+  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
+  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
+  const status: core.LeaveState = type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
+
+  // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
+  if (type.limited) {
+    // Named from a look before the lock: a group the days fall in that is not held starts the write over. A quote holds none.
+    if (!quote) assertLimitsHeld(db, target.connectionId, windowsTouching(setup.limits, person.departmentId, days).map((one) => one.id));
+    for (const limit of windowsTouching(setup.limits, person.departmentId, days)) {
+      if (status === 'pending' && (limit.closesOn === null || limit.closesOn === undefined || today <= limit.closesOn)) continue;
+      const taken = await kept.liveBetween(limit.first, limit.last);
+      for (const day of days.filter((one) => limit.first <= one && one <= limit.last)) {
+        const others = new Set(
+          taken
+            .filter((row) => row.day === day && row.state !== 'pending' && row.employeeId !== person.id && setup.types.get(row.typeId)?.limited === true && (limit.departmentId === null || setup.people.get(row.employeeId)?.departmentId === limit.departmentId))
+            .map((row) => row.employeeId),
+        );
+        if (others.size >= (limit.places ?? 0)) return refuse(409, 'LEAVE_LIMIT', 'There are no places left on one of those days.', { day });
+      }
+    }
+  }
+  return { judged: { setup, kept, person, type, policy, today, count, stored, state, before, deciders, facts, twoSteps, status, step: status === 'pending' ? 1 : null } };
+}
+
+/** Units as a form shows them: 4500 is "4.5". */
+const inDays = (units: number): string => String(units / core.UNITS_PER_DAY);
+
+/** A year's balance in a read, or null where the type keeps none. */
+const leftIn = (state: core.LeaveStanding | null | undefined, year: number): string | null => {
+  const found = state?.years.find((one) => one.year === year);
+  return found === undefined ? null : inDays(found.left);
+};
+
+/** The save's answer as data: it opens no transaction, takes no lock and writes nothing. */
+export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<LeaveQuote> {
+  const firstDay = dayOf(step.values['first_day']);
+  const year = firstDay === null ? null : core.yearOf(firstDay);
+  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], refusal: null };
+  let answer: Awaited<ReturnType<typeof judgeRequest>>;
+  try {
+    answer = await judgeRequest(step.target.db, step, deps, true);
+  } catch (error) {
+    // A form half filled in is told what is missing, as any other refusal.
+    if (error instanceof ValidationFailedError) return { ...blank, refusal: { code: error.code, message: error.message, details: error.details as Record<string, unknown> | undefined } };
+    throw error;
+  }
+  const shown = (count: core.DayCount | undefined) => ({ days: inDays(count?.units ?? 0), skipped: (count?.skipped ?? []).map((one) => ({ day: one.day, why: one.why, ...(one.name === undefined ? {} : { name: one.name }) })) });
+  if ('refusal' in answer) {
+    const { refusal } = answer;
+    const short = refusal.code === 'LEAVE_SHORT' ? Number(refusal.details?.['shortBy'] ?? 0) : null;
+    return { ...blank, ...shown(answer.count), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
+  }
+  const { judged } = answer;
+  const userOf = (id: string): string | null => judged.setup.people.get(id)?.userId ?? null;
+  const first = judged.status === 'pending' ? judged.deciders.who.flatMap((id) => { const userId = userOf(id); return userId === null ? [] : [{ step: 1, userId }]; }) : [];
+  const second = judged.status === 'pending' && judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
+  return { ...blank, ...shown(judged.count), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders: [...first, ...second] };
+}
+
+/** The leave save: what the write service calls, inside its own steps. */
+export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
+  /** What `decide` found, for the `write` of the same step. */
+  const judgedFor = new WeakMap<LeaveStep, LeaveJudged>();
+
+  /** After the INSERT: the year opened if it has to be, a row per half day, what they charge, and the event. */
+  const writeCreated = async (db: LeaveDb, step: LeaveStep, row: Record<string, unknown>, settle: LeaveSettle): Promise<() => void> => {
+    let judged = judgedFor.get(step);
+    if (judged === undefined) {
+      const answer = await judgeRequest(db, step, deps);
+      if ('refusal' in answer) throw refusalError(answer.refusal);
+      judged = answer.judged;
+    }
+    const { kept, setup, person, type, policy, today, count, status } = judged;
+    const at = new Date(setup.now).toISOString();
+    const ctx: ApplyContext = { target: { ...step.target, db }, rule: step.rule, kept, setup, personId: person.id, userId: person.userId, type, policy, today, at, settle };
+    await openYears(ctx, [...new Set(count.days.map((one) => core.yearOf(one.day)))].sort((a, b) => a - b));
+
+    const requestId = String(row['id']);
+    const live = kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1;
+    const dayState = status === 'pending' ? 'pending' : status === 'reported' ? 'reported' : 'approved';
+    const fresh = new Set<string>();
+    for (const one of count.days) {
+      for (const part of one.parts) {
+        const made = await kept.insert('leaveDays', { request_id: requestId, employee_id: person.id, person_user_id: person.userId, leave_type_id: type.id, day: one.day, part: part.part, units: part.units, live, state: dayState, returned_at: null, kind: 'leave' });
+        fresh.add(String(made['id']));
+      }
+    }
+    if (type.isBalance) await applyReplay(ctx, { mode: 'judge', fresh });
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: 'asked', by_user_id: step.context.actor?.id ?? null, as_role: 'person', from_state: null, to_state: status, data: { units: count.units }, at });
+    // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
+    const noticeKind: core.LeaveNoticeKind | null = status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
+    const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
+    const settled = noticeKind === null ? [] : await tellPeople(db, ctx, deps, { kind: noticeKind, requestId, step: judged.step }, told);
+    const connectionId = step.target.connectionId;
+    return () => {
+      for (const one of settled) one();
+      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events', 'notices'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
+    };
+  };
+
+  /**
+   * After a move's UPDATE, whose state guard that statement judged: the replay
+   * and the event, in the same transaction, so a refusal takes the move back.
+   * Each verb's own work on the day rows comes before this.
+   */
+  const writeMoved = async (db: LeaveDb, step: LeaveStep, row: Record<string, unknown>, before: Record<string, unknown> | null, settle: LeaveSettle): Promise<() => void> => {
+    const act = step.context.leave;
+    if (act === undefined) throw new ForbiddenError('Leave is changed through its own actions.', 'LEAVE_DOOR_ONLY', { table: step.target.table.id });
+    const setup = await readSetup(db, step.rule, deps.now?.() ?? Date.now());
+    const person = setup.people.get(text(row['employee_id']) ?? '');
+    const type = setup.types.get(text(row['leave_type_id']) ?? '');
+    if (person === undefined || type === undefined) throw new ValidationFailedError('This request names nobody the company knows.', { fields: { employee_id: { code: 'unknown' } } });
+    const kept = keptRows(db, step.target.view, step.rule, step.target.dialect);
+    const first = dayOf(row['first_day']);
+    const at = new Date(setup.now).toISOString();
+    const ctx: ApplyContext = { target: { ...step.target, db }, rule: step.rule, kept, setup, personId: person.id, userId: person.userId, type, policy: first === null ? null : policyOn(setup, person.id, first), today: todayOf(setup, person.id), at, settle };
+    if (type.isBalance) await applyReplay(ctx, { mode: 'absorb' });
+    await kept.insert('events', { request_id: String(row['id']), person_user_id: person.userId, kind: act.verb, by_user_id: act.by, as_role: null, from_state: before?.['status'] ?? null, to_state: row['status'] ?? null, data: act.data ?? null, at });
+    const connectionId = step.target.connectionId;
+    return () => {
+      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
+    };
+  };
+
+  return {
+    async names(step, stored) {
+      const merged = { ...(stored ?? {}), ...step.values };
+      const connectionId = step.target.connectionId;
+      const out: NamedLock[] = [personLock(connectionId, merged['employee_id'])];
+      const setup = await readSetup(step.target.db, step.rule, deps.now?.() ?? Date.now());
+      const person = setup.people.get(text(merged['employee_id']) ?? '');
+      const type = setup.types.get(text(merged['leave_type_id']) ?? '');
+      const [from, to] = [dayOf(merged['first_day']), dayOf(merged['last_day'])];
+      if (person !== undefined && type?.limited === true && from !== null && to !== null && from <= to) {
+        const days = core.daysFrom(from, to);
+        for (const limit of windowsTouching(setup.limits, person.departmentId, days)) out.push(limitLock(connectionId, limit.id));
+      }
+      return out;
+    },
+    async decide(db, step) {
+      const answer = await judgeRequest(db, step, deps);
+      if ('refusal' in answer) throw refusalError(answer.refusal);
+      const { judged } = answer;
+      judgedFor.set(step, judged);
+      return { status: judged.status, step: judged.step, units: judged.count.units, units_frozen: judged.status === 'pending' ? null : judged.count.units, asked_at: bindWriteValue(step.target.table.columns.get('asked_at')!, new Date(judged.setup.now).toISOString(), step.target.dialect) };
+    },
+    write(db, step, row, before, settle) {
+      return step.action === 'create' ? writeCreated(db, step, row, settle) : writeMoved(db, step, row, before, settle);
+    },
+    quote(target, context, rule, values) {
+      return quoteRequest(deps, { target, context, action: 'create', values, rule });
+    },
+    async standing(target, rule, userId) {
+      const db = target.db;
+      const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
+      const person = [...setup.people.values()].find((one) => one.userId === userId);
+      if (person === undefined) return null;
+      // A sample person's figures are as the sample was written, for ever.
+      const sampleAsOf = rule.sampleAsOf !== undefined && (await deps.isSamplePerson(db, target.connectionId, target.view.table(rule.tables.people), person.id)) ? rule.sampleAsOf : null;
+      const today = todayOf(setup, person.id);
+      const kept = keptRows(db, target.view, rule, target.dialect);
+      const stored = await kept.days(person.id);
+      const types: LeaveStandingReply['types'] = [];
+      for (const type of setup.types.values()) {
+        if (!type.isBalance) continue;
+        const lots = await kept.lots(person.id, type.id);
+        const entries = await kept.entries(lots.map((lot) => lot.id));
+        const state = core.leaveState({ lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, sampleAsOf, openYear: virtualYear(setup, person.id, type) });
+        types.push({
+          typeId: type.id,
+          code: type.code,
+          years: state.years,
+          lots: state.lots.map((lot) => ({ tier: lot.tier ?? null, from: lot.from, until: lot.date, state: lot.state, amount: lot.amount, used: lot.used, left: lot.left, virtual: lot.virtual === true })),
+        });
+      }
+      return { asOf: sampleAsOf ?? today, types };
+    },
+  };
+}
+

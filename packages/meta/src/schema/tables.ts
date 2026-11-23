@@ -49,6 +49,69 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** A record class's period as the owner set it (0153). */
+export interface AdminiumRecordPeriodsTable {
+  connectionId: string;
+  appKey: string;
+  classKey: string;
+  n: number;
+  /** days | months | years */
+  unit: 'days' | 'months' | 'years';
+  reason: string;
+  changedBy: string;
+  changedAt: number;
+}
+
+/** One nightly retention sweep (0152). */
+export interface AdminiumSweepRunsTable {
+  id: string;
+  startedAt: number;
+  finishedAt: number | null;
+  /** ran | did-not-run | partial */
+  state: string;
+  reason: string | null;
+  /** Per class: action, count, failed. */
+  classes: JsonColumn;
+}
+
+/** A person whose records the sweep must leave alone (0151). */
+export interface AdminiumHoldsTable {
+  id: string;
+  connectionId: string;
+  appKey: string;
+  personTable: string;
+  personKey: string;
+  userId: string | null;
+  reason: string;
+  placedBy: string;
+  placedAt: number;
+  liftedBy: string | null;
+  liftedAt: number | null;
+}
+
+/** The held person's row keys, as last read from the source database (0151). */
+export interface AdminiumHoldKeysTable {
+  holdId: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+}
+
+/** Who opened whose record (0150). Keys only, never a value. */
+export interface AdminiumReadLogTable {
+  id: string;
+  at: number;
+  /** The UTC day for a list, the UTC hour otherwise: a repeat inside one writes nothing. */
+  bucket: number;
+  actorId: string;
+  actorLabel: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+  subjectKey: string | null;
+  door: string;
+}
+
 export interface AdminiumSettingsTable {
   /** PK; namespaced key, e.g. `appearance.accent`. */
   key: string;
@@ -546,6 +609,8 @@ export interface AdminiumAuditLogTable {
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
+  /** A screens-only person's sign-in event: kept 30 days, whatever the setting says (0154). */
+  shortKeep?: BoolColumn;
 }
 
 /** One in-app notification, per user. */
@@ -2496,6 +2561,11 @@ export interface MetaDB {
   adminium_jobs: AdminiumJobsTable;
   adminium_audit_log: AdminiumAuditLogTable;
   adminium_notifications: AdminiumNotificationsTable;
+  adminium_read_log: AdminiumReadLogTable;
+  adminium_holds: AdminiumHoldsTable;
+  adminium_hold_keys: AdminiumHoldKeysTable;
+  adminium_sweep_runs: AdminiumSweepRunsTable;
+  adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -2626,6 +2696,11 @@ export const META_TABLE_NAMES = [
   'adminium_jobs',
   'adminium_audit_log',
   'adminium_notifications',
+  'adminium_read_log',
+  'adminium_holds',
+  'adminium_hold_keys',
+  'adminium_sweep_runs',
+  'adminium_record_periods',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',

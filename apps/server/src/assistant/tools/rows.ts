@@ -239,7 +239,7 @@ export const readRowsTool: AssistantTool = {
       const scopeAs =
         scope === null || scope === undefined
           ? null
-          : { canReadPii: (await deps.can(UNMASK_PERMISSION)) || (await deps.can(`table:${connectionId}:${tableId}:read_pii`)), search: scope.q };
+          : { canReadPii: (await deps.can(`table:${connectionId}:${tableId}:read_pii`)) || (table.table.access !== 'named' && (await deps.can(UNMASK_PERMISSION))), search: scope.q };
       const read = (order: string | undefined) => runList({
         db,
         view,

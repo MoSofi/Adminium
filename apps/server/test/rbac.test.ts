@@ -116,7 +116,7 @@ describe('roles routes', () => {
     });
     expect(res.statusCode).toBe(200);
     const { roles } = res.json() as { roles: { slug: string; memberCount: number; isBuiltin: boolean }[] };
-    expect(roles.map((role) => role.slug).sort()).toEqual(['admin', 'editor', 'super-admin', 'viewer']);
+    expect(roles.map((role) => role.slug).sort()).toEqual(['admin', 'editor', 'record-keeper', 'super-admin', 'viewer']);
     expect(roles.find((role) => role.slug === 'viewer')?.memberCount).toBe(1);
     expect(roles.every((role) => role.isBuiltin)).toBe(true);
   });
