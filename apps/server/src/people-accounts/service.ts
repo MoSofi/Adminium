@@ -3,7 +3,7 @@
  * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
  * caller may read it, and says where their account stands.
  */
-import { appTablesRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
+import { appTablesRepo, auditRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
 
@@ -523,4 +523,51 @@ export async function issueSignInLink(
   const handed = bySlip || !emailSent;
   await ctx.audit({ category: 'rbac', action: 'user.signin_link.issue', changes: { after: { userId: user.id, via: 'people-door', table: ctx.person.table.id, row: target.rowKey, expiresAt, handed } } });
   return { emailSent, ...(handed ? { slip: { token: link.token, short: link.short, expiresAt } } : {}) };
+}
+
+// --- when access ends ----------------------------------------------------------
+
+export interface AccessEndInput {
+  door: PeopleDoor;
+  person: PersonTable;
+  /** Who is setting it; their own account is never theirs to end. Null for a run of the app's own. */
+  actorId: string | null;
+  rowKey: string;
+  /** The person's last day, `yyyy-mm-dd`, where they are. Null takes the date away. */
+  lastDay: string | null;
+}
+
+/**
+ * The moment this person's access ends: the end of their last day in their own
+ * time zone, a UTC instant. Asked again when the day or their location changes.
+ *
+ * Never for an account holding a console role or another install's role: a
+ * date must not be a way for an app to lock out whoever runs the server. Those
+ * stay with `users.manage`.
+ */
+export async function setAccessEnd(deps: PeopleDeps, input: AccessEndInput, at: number = Date.now()): Promise<{ userId: string | null; accessEndsAt: number | null }> {
+  const { door, person, actorId, rowKey, lastDay } = input;
+  const row = await readPerson(person, null, rowKey);
+  if (row === null) throw new NotFoundError('That person is not here.');
+  const key = rowKeyOf(person.table, row);
+  const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey: key });
+  const userId = accountOfRow(door, row, link ?? undefined);
+  if (userId === null) return { userId: null, accessEndsAt: null };
+  const refuse = (reason: string): ConflictError => new ConflictError('Ask whoever manages users to end this account.', 'CONFLICT', { reason });
+  if (userId === actorId) throw refuse('OWN_ACCOUNT');
+  const held = await rolesRepo(deps.meta).rolesForUser(userId);
+  if (held.some((role) => role.manifestId !== door.install.row.id)) throw refuse('NOT_THIS_APPS_ACCOUNT');
+  let accessEndsAt: number | null = null;
+  if (lastDay !== null) {
+    const day = calendarDay(lastDay);
+    if (day === null) throw new ConflictError('That is not a date.', 'CONFLICT', { reason: 'NOT_A_DAY' });
+    const { zone } = await startAndZone(deps, { door, person }, row);
+    accessEndsAt = endOfDayIn(day, zone);
+  }
+  await usersRepo(deps.meta).setAccessEnd(userId, accessEndsAt, at);
+  await auditRepo(deps.meta).append(
+    { category: 'rbac', action: 'user.access_end.set', changes: { after: { userId, accessEndsAt, by: actorId, table: person.table.id, row: key } }, actorKind: 'system', actorId: null, actorLabel: 'Adminium', ip: null, userAgent: null, requestId: null },
+    at,
+  );
+  return { userId, accessEndsAt };
 }
