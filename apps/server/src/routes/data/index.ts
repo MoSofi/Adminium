@@ -51,7 +51,7 @@ import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
-import { fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
+import { assertNotPrivate, fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
 import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
 import { assertLinksReached, assertLinksToUnreadTables, assertListedCanOpen, assertNoUnreachedChildren, assertStaffColumns, linkRefused, reachedKeys, type LinkWriter, type StaffWriteOptions } from '../../crud/row-writes.js';
@@ -3298,6 +3298,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
+        // Answered over every row where a rule takes the times, so it would read past the log.
+        if (ctx.table.table.readLog !== undefined) assertNotPrivate(ctx.table, 'no calendar reads its times');
         const query = request.query;
         const { exclude: excludeId, ...rest } = query;
         const columns = availabilityColumns(ctx.view, ctx.table, rest, ctx.unmasked);
