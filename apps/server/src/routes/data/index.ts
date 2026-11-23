@@ -53,6 +53,7 @@ import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
 import { fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
+import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
 import { assertLinksReached, assertLinksToUnreadTables, assertListedCanOpen, assertNoUnreachedChildren, assertStaffColumns, linkRefused, reachedKeys, type LinkWriter, type StaffWriteOptions } from '../../crud/row-writes.js';
 import { applyLookupMask, fetchLookupValues } from '../../crud/lookups.js';
 import { presentOnly } from '../../crud/present-only.js';
@@ -1980,6 +1981,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ctx,
           request.query,
         );
+        // A read-logged table opens here, for this table alone: its lookups and figures stay behind the wall.
+        const logged = ctx.table.table.readLog !== undefined;
         const listed = await runList({
           db: ctx.db,
           view: ctx.view,
@@ -1987,12 +1990,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           params: request.query,
           canReadPii: ctx.unmasked,
           dialect: ctx.dialect,
-          rowTest: rowTestOf(ctx.rows, ctx.table.id, 'read') ?? undefined,
+          rowTest: rowTestOf(logged ? throughLoggedDoor(ctx.rows, ctx.table.id) : ctx.rows, ctx.table.id, 'read') ?? undefined,
           lookups,
           measures,
           requiredColumns,
           derivedFields: fields,
         });
+        // Before the reply: a log that cannot be written answers 503, and the page is not sent.
+        if (logged) await logOpens(meta, request, await opensOfPage(ctx.db, ctx.connectionId, ctx.table, listed.data, 'list'));
         // A SQLite source's times as instants, as every reader elsewhere gets them.
         const read = ctx.dialect === 'sqlite' ? listed.data.map((row) => staffInstants(row, ctx.readTable, ctx.dialect)) : listed.data;
         return { ...listed, data: presentOnly(read, request.query.presentOnly) };
@@ -3239,8 +3244,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
         const pk = parseRecordId(ctx.table, request.params.recordId);
-        const row = await startRow(ctx, pk, 'read');
+        const logged = ctx.table.table.readLog !== undefined;
+        const row = await startRow(logged ? { ...ctx, rows: throughLoggedDoor(ctx.rows, ctx.table.id) } : ctx, pk, 'read');
         if (row === undefined) throw new NotFoundError('Record not found.', { pk });
+        if (logged) await logOpens(meta, request, [openOfStoredRow(ctx.connectionId, ctx.table, row, 'record')]);
         let data = staffRow(ctx.dialect, row, ctx.readTable, ctx.unmasked);
         const { lookups, measures, fields } = await projectionsFor(request, ctx, request.query);
         if (lookups.length > 0) {

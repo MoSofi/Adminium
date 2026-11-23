@@ -381,7 +381,7 @@ import { assistEndedReporter, createYoursAssist, hasOperatorBuildKey, YOURS_KEY 
 import { createPromptService } from './llm/prompt-service.js';
 import { YOUR_DATABASE_STATUS } from './project/your-database-state.js';
 import { meViewsRoutes } from './routes/me-views/index.js';
-import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
+import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, loggedFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
 import { notificationsRoutes } from './routes/notifications/index.js';
 import { summariesRoutes } from './routes/summaries/index.js';
 import { onboardingRoutes } from './routes/onboarding/index.js';
@@ -2757,6 +2757,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           hiddenFile: hiddenFileCheck(meta, manager),
           // …and a file of a record its reader's role does not reach is not theirs either.
           reachesRecord: fileRecordCheck(meta, manager),
+          // A read-logged table's file: its content is logged first.
+          loggedFile: loggedFileCheck(meta, manager),
           // An app's own file column first (its rule, read fresh), then a page's block.
           columnFileBlock: async (input) => (await ruledFileColumn(meta, input)) ?? columnBlocks.forColumn(input),
           tableIdOf: (connectionId, table) => tableIdOf(meta, connectionId, table),
