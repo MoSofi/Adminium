@@ -144,7 +144,6 @@ describe('the quit and close questions’ words', () => {
     const setStopWords = vi.fn(() => Promise.reject(new Error('closed')));
     Object.defineProperty(window, 'adminiumDesktop', { value: { project: { setStopWords } } as unknown as AdminiumDesktopApi, configurable: true });
     pushDesktopStopWords();
-    expect(setStopWords).toHaveBeenCalledWith(expect.objectContaining({ quitAnyway: 'Quit anyway' }));
-    await Promise.resolve();
+    await vi.waitFor(() => expect(setStopWords).toHaveBeenCalledWith(expect.objectContaining({ quitAnyway: 'Quit anyway' })));
   });
 });

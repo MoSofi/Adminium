@@ -18,6 +18,7 @@ import { Alert, Button } from '@adminium/ui';
 
 import { ApiError, api } from '../app/api.js';
 import type { SessionUser } from '../app/bootstrap.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
 import { logout } from './authApi.js';
@@ -33,6 +34,8 @@ async function signedIn(): Promise<SessionUser | null> {
 }
 
 export function ConfirmPersonPage() {
+  // These words load with the screen, not with the first paint (the `confirmPerson` group of `common`).
+  useCommonWords();
   const router = useRouter();
   const { token } = useParams({ from: '/account/confirm-person/$token' });
   const session = useQuery({ queryKey: ['auth', 'session', 'confirm-person'], queryFn: signedIn, retry: false, staleTime: 0 });
@@ -59,50 +62,50 @@ export function ConfirmPersonPage() {
   const user = session.data ?? null;
 
   return (
-    <AuthScreenLayout documentTitle={t('auth.confirmPerson.title', 'Is this your staff record?')}>
+    <AuthScreenLayout documentTitle={t('confirmPerson.title', 'Is this your staff record?')}>
       <div data-testid="confirm-person">
         <h1 className="text-[23px] font-extrabold tracking-[-0.02em] text-fg">
-          {confirm.isSuccess ? t('auth.confirmPerson.doneTitle', 'You are linked') : t('auth.confirmPerson.title', 'Is this your staff record?')}
+          {confirm.isSuccess ? t('confirmPerson.doneTitle', 'You are linked') : t('confirmPerson.title', 'Is this your staff record?')}
         </h1>
         {confirm.isSuccess ? (
           <>
-            <Alert role="status" tone="pos" className="mt-4" title={t('auth.confirmPerson.doneBody', 'Your staff record now belongs to this account.')} />
+            <Alert role="status" tone="pos" className="mt-4" title={t('confirmPerson.doneBody', 'Your staff record now belongs to this account.')} />
             <Button type="button" className="mt-5 w-full" onClick={() => void router.navigate({ to: '/' })} data-testid="confirm-person-continue">
-              {t('auth.confirmPerson.continue', 'Continue')}
+              {t('confirmPerson.continue', 'Continue')}
             </Button>
           </>
         ) : dead ? (
           <>
-            <Alert role="alert" tone="danger" className="mt-4" title={t('auth.confirmPerson.deadTitle', 'This link doesn’t work')} body={t('auth.confirmPerson.deadBody', 'It may have expired, already been used, been replaced by a newer one, or be meant for a different account. Ask your workplace for a new one, or sign in with a different account.')} data-testid="confirm-person-dead" />
+            <Alert role="alert" tone="danger" className="mt-4" title={t('confirmPerson.deadTitle', 'This link doesn’t work')} body={t('confirmPerson.deadBody', 'It may have expired, already been used, been replaced by a newer one, or be meant for a different account. Ask your workplace for a new one, or sign in with a different account.')} data-testid="confirm-person-dead" />
             <Button type="button" variant="secondary" className="mt-5 w-full" loading={useAnother.isPending} onClick={() => useAnother.mutate()} data-testid="confirm-person-other">
-              {t('auth.confirmPerson.otherAccount', 'Use a different account')}
+              {t('confirmPerson.otherAccount', 'Use a different account')}
             </Button>
           </>
         ) : session.isPending ? (
-          <p role="status" className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('auth.confirmPerson.checking', 'Checking who is signed in…')}</p>
+          <p role="status" className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('confirmPerson.checking', 'Checking who is signed in…')}</p>
         ) : session.isError ? (
           <>
-            <Alert role="alert" tone="danger" className="mt-4" title={t('auth.confirmPerson.failed', 'That did not work. Try again.')} />
+            <Alert role="alert" tone="danger" className="mt-4" title={t('confirmPerson.failed', 'That did not work. Try again.')} />
             <Button type="button" variant="secondary" className="mt-5 w-full" onClick={() => void session.refetch()}>
-              {t('auth.confirmPerson.retry', 'Try again')}
+              {t('confirmPerson.retry', 'Try again')}
             </Button>
           </>
         ) : user === null ? (
           <>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('auth.confirmPerson.signedOutBody', 'Sign in with your own account to answer. Nothing changes until you do.')}</p>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('confirmPerson.signedOutBody', 'Sign in with your own account to answer. Nothing changes until you do.')}</p>
             <Button type="button" className="mt-5 w-full" onClick={toSignIn} data-testid="confirm-person-sign-in">
-              {t('auth.confirmPerson.signIn', 'Sign in')}
+              {t('confirmPerson.signIn', 'Sign in')}
             </Button>
           </>
         ) : (
           <>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('auth.confirmPerson.signedInBody', 'You are signed in as {name}. Saying yes links a staff record at your workplace to this account. Only do it if your workplace asked you to.', { name: user.name })}</p>
-            {confirm.isError && !dead && status !== 401 ? <Alert role="alert" tone="danger" className="mt-4" title={t('auth.confirmPerson.failed', 'That did not work. Try again.')} /> : null}
+            <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{t('confirmPerson.signedInBody', 'You are signed in as {name}. Saying yes links a staff record at your workplace to this account. Only do it if your workplace asked you to.', { name: user.name })}</p>
+            {confirm.isError && !dead && status !== 401 ? <Alert role="alert" tone="danger" className="mt-4" title={t('confirmPerson.failed', 'That did not work. Try again.')} /> : null}
             <Button type="button" className="mt-5 w-full" loading={confirm.isPending} disabled={confirm.isPending} onClick={() => confirm.mutate()} data-testid="confirm-person-yes">
-              {t('auth.confirmPerson.confirm', 'Yes, this is me')}
+              {t('confirmPerson.confirm', 'Yes, this is me')}
             </Button>
             <Button type="button" variant="ghost" className="mt-2 w-full" loading={useAnother.isPending} onClick={() => useAnother.mutate()} data-testid="confirm-person-other">
-              {t('auth.confirmPerson.otherAccount', 'Use a different account')}
+              {t('confirmPerson.otherAccount', 'Use a different account')}
             </Button>
           </>
         )}

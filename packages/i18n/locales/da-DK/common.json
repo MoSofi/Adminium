@@ -98,33 +98,33 @@
       "openingApp": "Åbner appen…",
       "signedInAs": "Logget ind som {name}",
       "codeInvalid": "Koden virkede ikke. Prøv den nyeste fra din app."
-    },
-    "confirmPerson": {
-      "title": "Er dette din medarbejderpost?",
-      "checking": "Tjekker, hvem der er logget ind…",
-      "signedOutBody": "Log ind med din egen konto for at svare. Intet ændres, før du gør det.",
-      "signIn": "Log ind",
-      "signedInBody": "Du er logget ind som {name}. Hvis du svarer ja, knyttes en medarbejderpost hos din arbejdsplads til denne konto. Gør det kun, hvis din arbejdsplads har bedt dig om det.",
-      "confirm": "Ja, det er mig",
-      "otherAccount": "Brug en anden konto",
-      "doneTitle": "Du er knyttet til posten",
-      "doneBody": "Din medarbejderpost hører nu til denne konto.",
-      "deadTitle": "Dette link virker ikke",
-      "deadBody": "Det er måske udløbet, allerede brugt, erstattet af et nyere eller beregnet til en anden konto. Bed din arbejdsplads om et nyt, eller log ind med en anden konto.",
-      "failed": "Det lykkedes ikke. Prøv igen.",
-      "retry": "Prøv igen",
-      "continue": "Fortsæt"
-    },
-    "code": {
-      "title": "Indtast din kode",
-      "subtitle": "Den står på den seddel, du har fået af din arbejdsplads.",
-      "label": "Kode",
-      "invalid": "Indtast koden fra din seddel.",
-      "submit": "Fortsæt",
-      "back": "Tilbage til login",
-      "failedTitle": "Den kode virker ikke",
-      "failedBody": "Tjek den mod din seddel. Hvis den stadig ikke virker, så bed din arbejdsplads om en ny."
     }
+  },
+  "slipCode": {
+    "title": "Indtast din kode",
+    "subtitle": "Den står på den seddel, du har fået af din arbejdsplads.",
+    "label": "Kode",
+    "invalid": "Indtast koden fra din seddel.",
+    "submit": "Fortsæt",
+    "back": "Tilbage til login",
+    "failedTitle": "Den kode virker ikke",
+    "failedBody": "Tjek den mod din seddel. Hvis den stadig ikke virker, så bed din arbejdsplads om en ny."
+  },
+  "confirmPerson": {
+    "title": "Er dette din medarbejderpost?",
+    "checking": "Tjekker, hvem der er logget ind…",
+    "signedOutBody": "Log ind med din egen konto for at svare. Intet ændres, før du gør det.",
+    "signIn": "Log ind",
+    "signedInBody": "Du er logget ind som {name}. Hvis du svarer ja, knyttes en medarbejderpost hos din arbejdsplads til denne konto. Gør det kun, hvis din arbejdsplads har bedt dig om det.",
+    "confirm": "Ja, det er mig",
+    "otherAccount": "Brug en anden konto",
+    "doneTitle": "Du er knyttet til posten",
+    "doneBody": "Din medarbejderpost hører nu til denne konto.",
+    "deadTitle": "Dette link virker ikke",
+    "deadBody": "Det er måske udløbet, allerede brugt, erstattet af et nyere eller beregnet til en anden konto. Bed din arbejdsplads om et nyt, eller log ind med en anden konto.",
+    "failed": "Det lykkedes ikke. Prøv igen.",
+    "retry": "Prøv igen",
+    "continue": "Fortsæt"
   },
   "nav": {
     "home": "Hjem",
