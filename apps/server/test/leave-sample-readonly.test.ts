@@ -65,6 +65,7 @@ for (const [dialect, available] of LEGS) {
       ['cancel', 'hana', () => post('hana', door('/501/cancel'), { seen: { status: 'pending' } })],
       ['withdraw', 'hana', () => post('hana', door('/502/withdraw'), { reason: 'Trying it', seen: { status: 'approved' } })],
       ['change/ask', 'hana', () => post('hana', door('/502/change/ask'), { first_day: '2026-11-23', last_day: '2026-11-24', seen: { status: 'approved' } })],
+      ['decide', 'hana', () => post('hana', door('/501/decide'), { to: 'approved', note: 'Trying it', seen: { status: 'pending', updated_at: new Date(LEAVE_NOW).toISOString() } })],
       ['change/decide', 'hana', () => post('hana', door('/503/change/decide'), { to: 'approved', note: 'Trying it', seen: { status: 'approved' } })],
       ['back-early/ask', 'hana', () => post('hana', door('/502/back-early/ask'), { last_day: '2026-11-17', seen: { status: 'approved' } })],
       ['back-early/confirm', 'hana', () => post('hana', door('/503/back-early/confirm'), { last_day: '2026-12-03', note: 'Trying it', seen: { status: 'approved' } })],

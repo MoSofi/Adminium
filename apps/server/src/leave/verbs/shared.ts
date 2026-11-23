@@ -35,7 +35,7 @@ export interface VerbCall {
   byId: string | null;
   byHr: boolean;
   /** The save's judgement of some dates for this person: a change is judged as if its own days were gone. */
-  judge: (values: Row, opts: { replaces?: string; asStatus?: core.LeaveState }) => Promise<{ refusal: AppError } | { count: core.DayCount }>;
+  judge: (values: Row, opts: { replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean }) => Promise<{ refusal: AppError } | { count: core.DayCount }>;
 }
 
 export interface VerbDone {
@@ -44,6 +44,8 @@ export interface VerbDone {
   data?: Readonly<Record<string, unknown>> | undefined;
   /** Who hears of it, by the kind of notice. */
   tell?: core.LeaveNoticeKind | undefined;
+  /** Where the verb moved the row itself, when the route could not know: a first step of two stays waiting. */
+  moved?: { status: string; step: number | null; firstSignerId?: string | null } | undefined;
 }
 
 export type VerbHandler = (call: VerbCall) => Promise<VerbDone>;

@@ -18,6 +18,7 @@
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
  *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
+ *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
@@ -265,6 +266,16 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
       },
       (request) => move(request, request.params, { verb: 'change/decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/decide',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: z.object({ status: z.string().min(1).max(64), updated_at: z.string().min(1).max(64) }).strict() }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
     );
 
     app.post(

@@ -39,6 +39,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/:table/:id/withdraw': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/:id/change/ask': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/:id/change/decide': rows('safe', LEAVE_VERB),
+  'POST /api/v1/leave/:connectionId/:table/:id/decide': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/:id/back-early/ask': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/:id/back-early/confirm': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/sick': rows('safe', LEAVE_VERB),
