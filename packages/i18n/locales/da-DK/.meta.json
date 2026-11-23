@@ -38331,6 +38331,10 @@
     "status": "mt",
     "srcHash": "3122d3aa8d57"
   },
+  "studio.privacy.records.activeHolds": {
+    "status": "mt",
+    "srcHash": "2e5799ee525a"
+  },
   "studio.privacy.records.activity": {
     "status": "mt",
     "srcHash": "171a42022248"
@@ -38342,6 +38346,14 @@
   "studio.privacy.records.allApps": {
     "status": "mt",
     "srcHash": "2fd77ec2725c"
+  },
+  "studio.privacy.records.anyKind": {
+    "status": "mt",
+    "srcHash": "8cb2cddf35a7"
+  },
+  "studio.privacy.records.anyone": {
+    "status": "mt",
+    "srcHash": "9b5641a96c41"
   },
   "studio.privacy.records.appDefault": {
     "status": "mt",
@@ -38383,9 +38395,17 @@
     "status": "mt",
     "srcHash": "49a11f6abf8e"
   },
+  "studio.privacy.records.clearFilters": {
+    "status": "mt",
+    "srcHash": "412226715c56"
+  },
   "studio.privacy.records.close": {
     "status": "mt",
     "srcHash": "bbfa773e5a63"
+  },
+  "studio.privacy.records.colApp": {
+    "status": "src",
+    "srcHash": "fc4a695f02a8"
   },
   "studio.privacy.records.colClass": {
     "status": "mt",
@@ -38406,6 +38426,26 @@
   "studio.privacy.records.colThen": {
     "status": "mt",
     "srcHash": "b7d93209feaa"
+  },
+  "studio.privacy.records.colWhat": {
+    "status": "mt",
+    "srcHash": "497600e8f0d2"
+  },
+  "studio.privacy.records.colWhen": {
+    "status": "mt",
+    "srcHash": "769bb19e615b"
+  },
+  "studio.privacy.records.colWho": {
+    "status": "mt",
+    "srcHash": "7d531617dd39"
+  },
+  "studio.privacy.records.colWhose": {
+    "status": "mt",
+    "srcHash": "9342fd96a8aa"
+  },
+  "studio.privacy.records.confidential": {
+    "status": "mt",
+    "srcHash": "441d7f77d783"
   },
   "studio.privacy.records.days": {
     "status": "mt",
@@ -38431,6 +38471,34 @@
     "status": "mt",
     "srcHash": "3a92c9604cc9"
   },
+  "studio.privacy.records.everyone": {
+    "status": "mt",
+    "srcHash": "5ffd3d0de3dd"
+  },
+  "studio.privacy.records.export": {
+    "status": "mt",
+    "srcHash": "f3e4fadb9e37"
+  },
+  "studio.privacy.records.exportBody": {
+    "status": "mt",
+    "srcHash": "2c5eca8b1754"
+  },
+  "studio.privacy.records.exportFailed": {
+    "status": "mt",
+    "srcHash": "cbb4c234219c"
+  },
+  "studio.privacy.records.exportLog": {
+    "status": "mt",
+    "srcHash": "78389095fb89"
+  },
+  "studio.privacy.records.exportTitle": {
+    "status": "mt",
+    "srcHash": "f62f8be9cf42"
+  },
+  "studio.privacy.records.exported": {
+    "status": "mt",
+    "srcHash": "cf7a392f71bd"
+  },
   "studio.privacy.records.failWhy": {
     "status": "mt",
     "srcHash": "2d293c9bdcf8"
@@ -38438,6 +38506,18 @@
   "studio.privacy.records.failedLine": {
     "status": "mt",
     "srcHash": "56fc4001b64d"
+  },
+  "studio.privacy.records.filterLog": {
+    "status": "mt",
+    "srcHash": "42eb17a826d7"
+  },
+  "studio.privacy.records.findFailed": {
+    "status": "mt",
+    "srcHash": "39aca53f7d91"
+  },
+  "studio.privacy.records.findPerson": {
+    "status": "mt",
+    "srcHash": "5aabfd45ebc0"
   },
   "studio.privacy.records.firstDue": {
     "status": "mt",
@@ -38447,9 +38527,37 @@
     "status": "mt",
     "srcHash": "5f0ba25920f5"
   },
+  "studio.privacy.records.from": {
+    "status": "mt",
+    "srcHash": "3f66052a107e"
+  },
   "studio.privacy.records.hide": {
     "status": "mt",
     "srcHash": "34d8b60fe253"
+  },
+  "studio.privacy.records.holdIntro": {
+    "status": "mt",
+    "srcHash": "ca98a66fdc95"
+  },
+  "studio.privacy.records.holdLifted": {
+    "status": "mt",
+    "srcHash": "9d6e3a14ef79"
+  },
+  "studio.privacy.records.holdPlaced": {
+    "status": "mt",
+    "srcHash": "7e8eac2e3319"
+  },
+  "studio.privacy.records.holdReasonHelp": {
+    "status": "mt",
+    "srcHash": "e83c6dfb13c5"
+  },
+  "studio.privacy.records.holdReasonPlaceholder": {
+    "status": "mt",
+    "srcHash": "9821e5f99b2f"
+  },
+  "studio.privacy.records.holdsLoadFailed": {
+    "status": "mt",
+    "srcHash": "88d3edb31b7d"
   },
   "studio.privacy.records.hubCta": {
     "status": "mt",
@@ -38475,9 +38583,89 @@
     "status": "mt",
     "srcHash": "6ffc1f67b28d"
   },
+  "studio.privacy.records.kind": {
+    "status": "mt",
+    "srcHash": "e00ac23f2ac2"
+  },
+  "studio.privacy.records.kindExport": {
+    "status": "mt",
+    "srcHash": "f3e4fadb9e37"
+  },
+  "studio.privacy.records.kindFile": {
+    "status": "mt",
+    "srcHash": "2c3cafa4db3f"
+  },
+  "studio.privacy.records.kindList": {
+    "status": "mt",
+    "srcHash": "a1fffaaafb7c"
+  },
+  "studio.privacy.records.kindLog": {
+    "status": "mt",
+    "srcHash": "02aa9c49f99b"
+  },
+  "studio.privacy.records.kindPrivacy": {
+    "status": "mt",
+    "srcHash": "da133919fb07"
+  },
+  "studio.privacy.records.kindRecord": {
+    "status": "mt",
+    "srcHash": "1c54132b8e5a"
+  },
+  "studio.privacy.records.liftAria": {
+    "status": "mt",
+    "srcHash": "e3f8f806cd6f"
+  },
+  "studio.privacy.records.liftBody": {
+    "status": "mt",
+    "srcHash": "a583146f8a9c"
+  },
+  "studio.privacy.records.liftBodySoon": {
+    "status": "mt",
+    "srcHash": "1d39fb97f286"
+  },
+  "studio.privacy.records.liftFailed": {
+    "status": "mt",
+    "srcHash": "4153dcaf2cad"
+  },
+  "studio.privacy.records.liftHold": {
+    "status": "mt",
+    "srcHash": "f03994ceba3e"
+  },
+  "studio.privacy.records.liftTitle": {
+    "status": "mt",
+    "srcHash": "9170e07fd649"
+  },
   "studio.privacy.records.loadWhy": {
     "status": "mt",
     "srcHash": "3d87f329d661"
+  },
+  "studio.privacy.records.logEmpty": {
+    "status": "mt",
+    "srcHash": "c998c2ff9936"
+  },
+  "studio.privacy.records.logEmptyBody": {
+    "status": "mt",
+    "srcHash": "6704ba9ef354"
+  },
+  "studio.privacy.records.logFoot": {
+    "status": "mt",
+    "srcHash": "c49812c36727"
+  },
+  "studio.privacy.records.logIntro": {
+    "status": "mt",
+    "srcHash": "6fb4da462d26"
+  },
+  "studio.privacy.records.logLoadFailed": {
+    "status": "mt",
+    "srcHash": "563e091fa818"
+  },
+  "studio.privacy.records.logUnavailable": {
+    "status": "mt",
+    "srcHash": "fe40c0ed9238"
+  },
+  "studio.privacy.records.logUnavailableRead": {
+    "status": "mt",
+    "srcHash": "2ef2470b4519"
   },
   "studio.privacy.records.months": {
     "status": "mt",
@@ -38490,6 +38678,26 @@
   "studio.privacy.records.noClassesBody": {
     "status": "mt",
     "srcHash": "17c9d1967b04"
+  },
+  "studio.privacy.records.noEntries": {
+    "status": "mt",
+    "srcHash": "9c333cd79c83"
+  },
+  "studio.privacy.records.noEntriesBody": {
+    "status": "mt",
+    "srcHash": "e92d756721d9"
+  },
+  "studio.privacy.records.noHolds": {
+    "status": "mt",
+    "srcHash": "6870544aeccf"
+  },
+  "studio.privacy.records.noHoldsBody": {
+    "status": "mt",
+    "srcHash": "fbbba3813f04"
+  },
+  "studio.privacy.records.noMatch": {
+    "status": "mt",
+    "srcHash": "81af5a337e33"
   },
   "studio.privacy.records.notDeleted": {
     "status": "mt",
@@ -38507,6 +38715,42 @@
     "status": "mt",
     "srcHash": "28a37bc31bce"
   },
+  "studio.privacy.records.ofEntries": {
+    "status": "mt",
+    "srcHash": "86802a2b1cb0"
+  },
+  "studio.privacy.records.onHold": {
+    "status": "mt",
+    "srcHash": "7725fc0eb4b4"
+  },
+  "studio.privacy.records.person": {
+    "status": "src",
+    "srcHash": "8c41ae88467f"
+  },
+  "studio.privacy.records.personUnnamed": {
+    "status": "src",
+    "srcHash": "e31e0440066e"
+  },
+  "studio.privacy.records.pickPerson": {
+    "status": "mt",
+    "srcHash": "8d8172acefa9"
+  },
+  "studio.privacy.records.placeFailed": {
+    "status": "mt",
+    "srcHash": "eaa4b55ed6f1"
+  },
+  "studio.privacy.records.placeHold": {
+    "status": "mt",
+    "srcHash": "12eca4d5a095"
+  },
+  "studio.privacy.records.placedBy": {
+    "status": "mt",
+    "srcHash": "68ebe2cead10"
+  },
+  "studio.privacy.records.placedOn": {
+    "status": "mt",
+    "srcHash": "0eee11a91c24"
+  },
   "studio.privacy.records.private": {
     "status": "mt",
     "srcHash": "237dfa0a21c8"
@@ -38522,6 +38766,10 @@
   "studio.privacy.records.reason": {
     "status": "mt",
     "srcHash": "f219cc0614ae"
+  },
+  "studio.privacy.records.reasonGive": {
+    "status": "mt",
+    "srcHash": "7cb5a236438e"
   },
   "studio.privacy.records.reasonHelp": {
     "status": "mt",
@@ -38599,6 +38847,10 @@
     "status": "mt",
     "srcHash": "ee1d45fe8b45"
   },
+  "studio.privacy.records.showMore": {
+    "status": "mt",
+    "srcHash": "25911d48e023"
+  },
   "studio.privacy.records.signIns": {
     "status": "mt",
     "srcHash": "9952fc05c89b"
@@ -38643,9 +38895,17 @@
     "status": "mt",
     "srcHash": "2526a2a90851"
   },
+  "studio.privacy.records.tabHolds": {
+    "status": "mt",
+    "srcHash": "b1c8168d6aa8"
+  },
   "studio.privacy.records.tabKeep": {
     "status": "mt",
     "srcHash": "f9bded834332"
+  },
+  "studio.privacy.records.tabLog": {
+    "status": "mt",
+    "srcHash": "23a5c2437857"
   },
   "studio.privacy.records.thenDelete": {
     "status": "mt",
@@ -38662,6 +38922,14 @@
   "studio.privacy.records.title": {
     "status": "mt",
     "srcHash": "65d43ccc1c2c"
+  },
+  "studio.privacy.records.to": {
+    "status": "mt",
+    "srcHash": "ae79ea1e9c63"
+  },
+  "studio.privacy.records.topAdmin": {
+    "status": "mt",
+    "srcHash": "49f00c396873"
   },
   "studio.privacy.records.tryAgain": {
     "status": "mt",
@@ -38686,6 +38954,22 @@
   "studio.privacy.records.useDefault": {
     "status": "mt",
     "srcHash": "bd8b05c3fac2"
+  },
+  "studio.privacy.records.whatLogExport": {
+    "status": "mt",
+    "srcHash": "c745b5e4cd24"
+  },
+  "studio.privacy.records.whatLogPage": {
+    "status": "mt",
+    "srcHash": "29f9036b6cab"
+  },
+  "studio.privacy.records.whatZip": {
+    "status": "mt",
+    "srcHash": "85c9ad70edb4"
+  },
+  "studio.privacy.records.whoOpened": {
+    "status": "mt",
+    "srcHash": "633943f945dd"
   },
   "studio.privacy.records.years": {
     "status": "mt",

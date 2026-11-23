@@ -8,7 +8,7 @@
  * retrying the sweep take `privacy.manage`: someone without it sees those
  * controls explained, not hidden (P6-F1).
  */
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Info, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -18,9 +18,12 @@ import { bootstrapQuery, holdsSystemAction } from '../../../app/bootstrap.js';
 import { t } from '../../../i18n/t.js';
 import { PageActions } from '../../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../../shell/PageSurface.js';
+import { HoldsTab } from './HoldsTab.js';
 import { KeepTab } from './KeepTab.js';
+import { LogTab } from './LogTab.js';
+import { recordHoldsQuery } from './recordsApi.js';
 
-const TABS = ['keep'] as const;
+const TABS = ['keep', 'holds', 'log'] as const;
 type RecordsTab = (typeof TABS)[number];
 
 const tabOf = (value: unknown): RecordsTab => (TABS.includes(value as RecordsTab) ? (value as RecordsTab) : 'keep');
@@ -36,6 +39,8 @@ export function RecordKeepingPage(): ReactNode {
   const manages = holdsSystemAction(bootstrap, 'privacy.manage');
   const erases = manages || holdsSystemAction(bootstrap, 'privacy.people');
   const title = t('studio:privacy.records.title', 'Record keeping');
+  const holds = useQuery(recordHoldsQuery());
+  const holdCount = holds.data?.length ?? 0;
 
   return (
     <>
@@ -59,9 +64,22 @@ export function RecordKeepingPage(): ReactNode {
             <TabsTrigger value="keep" className={TAB}>
               {t('studio:privacy.records.tabKeep', 'What we keep')}
             </TabsTrigger>
+            <TabsTrigger value="holds" className={TAB}>
+              {t('studio:privacy.records.tabHolds', 'Holds')}
+              {holdCount > 0 ? <span className="ms-1.5 rounded-[20px] bg-surface-3 px-1.5 py-px font-mono text-[11px] font-semibold text-fg-muted">{holdCount}</span> : null}
+            </TabsTrigger>
+            <TabsTrigger value="log" className={TAB}>
+              {t('studio:privacy.records.tabLog', 'Who opened what')}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="keep" className="flex flex-col gap-4 pt-4">
             <KeepTab manages={manages} />
+          </TabsContent>
+          <TabsContent value="holds" className="flex flex-col gap-4 pt-4">
+            <HoldsTab />
+          </TabsContent>
+          <TabsContent value="log" className="flex flex-col gap-4 pt-4">
+            <LogTab />
           </TabsContent>
         </Tabs>
       </PageSurface>

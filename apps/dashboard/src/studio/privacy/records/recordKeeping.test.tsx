@@ -53,6 +53,10 @@ const base = (): RecordClasses => ({
 let classes = base();
 let sweep: SweepReport = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
 let actions: string[] = [];
+let holds: Record<string, unknown>[] = [];
+let log: { data: Record<string, unknown>[]; next: null; total: number; all: number; options: { who: { id: string; label: string }[]; whose: { key: string; label: string }[] } } = { data: [], next: null, total: 0, all: 0, options: { who: [], whose: [] } };
+const holdRow = { id: 'hold_1', connectionId: 'conn_1', app: 'people', table: 'public.hr_employees', person: '7', userId: null, reason: 'Waiting for advice', placedBy: 'usr_1', placedAt: new Date('2026-11-17T10:00:00').getTime(), liftedBy: null, liftedAt: null, active: true, personName: 'Callum Priestley', placedByName: 'Priya Nair', appName: 'People Ops' };
+const logRow = (over: Record<string, unknown> = {}) => ({ id: 'rlog_1', at: new Date('2026-11-16T14:05:00').getTime(), actorId: 'usr_1', actorLabel: 'Priya Nair', connectionId: 'conn_1', table: 'public.hr_documents', row: '59', subject: '12', door: 'record', title: 'Right-to-work check', whose: 'Hamid Sadeghi', app: 'People Ops', top: false, ...over });
 interface Call {
   method: string;
   url: string;
@@ -71,6 +75,20 @@ function stub(): Call[] {
       if (url.startsWith('/api/v1/bootstrap')) return ok({ data: makeBootstrap({ roles: ['record-keeper'], nav: { groups: [] }, systemActions: actions as never }) });
       if (url === '/api/v1/privacy/records/classes') return ok({ data: classes });
       if (url === '/api/v1/privacy/records/sweep') return ok({ data: sweep });
+      if (url === '/api/v1/privacy/records/holds' && method === 'GET') return ok({ data: holds });
+      if (url === '/api/v1/privacy/records/holds' && method === 'POST') {
+        holds = [{ ...holdRow, id: 'hold_2', personName: 'Noa Lindqvist', person: '9', reason: 'A claim' }];
+        return ok({ data: holds[0] });
+      }
+      if (url.endsWith('/lift')) {
+        holds = [];
+        return ok({ data: holdRow });
+      }
+      if (url.startsWith('/api/v1/privacy/records/people')) {
+        return ok({ data: [{ connectionId: 'conn_1', app: 'people', appName: 'People Ops', table: 'public.hr_employees', key: '7', name: 'Callum Priestley', onHold: true }, { connectionId: 'conn_1', app: 'people', appName: 'People Ops', table: 'public.hr_employees', key: '9', name: 'Noa Lindqvist', onHold: false }] });
+      }
+      if (url === '/api/v1/privacy/records/log/export') return Promise.resolve(new Response('at,who\n', { status: 200, headers: { 'content-type': 'text/csv' } }));
+      if (url.startsWith('/api/v1/privacy/records/log')) return ok(log);
       if (url === '/api/v1/privacy/records/sweep/retry') {
         sweep = { ...sweep, state: 'ran', classes: {} };
         return ok({ data: { retried: 1, state: 'ran' } });
@@ -82,11 +100,11 @@ function stub(): Call[] {
   return calls;
 }
 
-async function renderPage(): Promise<Call[]> {
+async function renderPage(path = '/studio/privacy/records'): Promise<Call[]> {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   const calls = stub();
   const queryClient = createQueryClient();
-  const router = createAppRouter(queryClient, { history: createMemoryHistory({ initialEntries: ['/studio/privacy/records'] }) });
+  const router = createAppRouter(queryClient, { history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -108,6 +126,8 @@ afterEach(() => {
   classes = base();
   sweep = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
   actions = [];
+  holds = [];
+  log = { data: [], next: null, total: 0, all: 0, options: { who: [], whose: [] } };
 });
 
 describe('who gets in', () => {
@@ -239,5 +259,96 @@ describe('the change drawer', () => {
     expect(screen.getByRole('alert').textContent).toContain('can’t be kept for less than 365 days');
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+  });
+});
+
+describe('holds', () => {
+  it('lists who is on hold, with who placed it and why', async () => {
+    actions = ['privacy.records'];
+    holds = [holdRow];
+    await renderPage('/studio/privacy/records?tab=holds');
+    const table = await screen.findByRole('table', { name: 'Active holds' });
+    expect(within(table).getByText('Callum Priestley')).toBeTruthy();
+    expect(within(table).getByText('Priya Nair')).toBeTruthy();
+    expect(within(table).getByText('“Waiting for advice”')).toBeTruthy();
+  });
+
+  it('says when nobody is on hold', async () => {
+    actions = ['privacy.records'];
+    await renderPage('/studio/privacy/records?tab=holds');
+    expect(await screen.findByText('No holds')).toBeTruthy();
+  });
+
+  it('places a hold: needs a person and a reason, and someone on hold cannot be picked', async () => {
+    actions = ['privacy.records'];
+    const calls = await renderPage('/studio/privacy/records?tab=holds');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Place a hold' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Place a hold' }));
+    expect(await within(dialog).findByText('Choose a person.')).toBeTruthy();
+    expect(within(dialog).getByText('Give a reason.')).toBeTruthy();
+    expect((await within(dialog).findByRole('button', { name: /Callum Priestley/ }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: /Noa Lindqvist/ }));
+    await user.type(within(dialog).getByLabelText(/^Reason/), 'A claim');
+    expect(within(dialog).getByText('Shown to people who can open Record keeping.')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Place a hold' }));
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST' && call.url.endsWith('/holds'))?.body).toEqual({ person: { connectionId: 'conn_1', table: 'public.hr_employees', key: '9' }, reason: 'A claim' }));
+    expect(await screen.findByText('“A claim”')).toBeTruthy();
+  });
+
+  it('asks before lifting a hold', async () => {
+    actions = ['privacy.records'];
+    holds = [holdRow];
+    const calls = await renderPage('/studio/privacy/records?tab=holds');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Lift the hold on Callum Priestley' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Lift the hold on Callum Priestley?')).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith('/lift'))).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Lift hold' }));
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/privacy/records/holds/hold_1/lift')).toBe(true));
+    expect(await screen.findByText('No holds')).toBeTruthy();
+  });
+});
+
+describe('who opened what', () => {
+  it('shows who, whose and what, with a confidential title as the server words it', async () => {
+    actions = ['privacy.records'];
+    log = { data: [logRow(), logRow({ id: 'rlog_2', title: null, whose: 'Rosa Delgado', actorLabel: 'Arthur Boone', top: true, door: 'file' })], next: null, total: 2, all: 2, options: { who: [{ id: 'usr_1', label: 'Priya Nair' }], whose: [{ key: '12', label: 'Hamid Sadeghi' }] } };
+    await renderPage('/studio/privacy/records?tab=log');
+    const table = await screen.findByRole('table', { name: 'Who opened what' });
+    expect(within(table).getByText('Right-to-work check')).toBeTruthy();
+    expect(within(table).getByText('A confidential document')).toBeTruthy();
+    expect(within(table).getByText('Top administrator')).toBeTruthy();
+    expect(within(table).getByText('Rosa Delgado')).toBeTruthy();
+    expect(screen.getByText(/never the value/)).toBeTruthy();
+  });
+
+  it('filters on the server, and clears', async () => {
+    actions = ['privacy.records'];
+    log = { data: [logRow()], next: null, total: 1, all: 1, options: { who: [{ id: 'usr_1', label: 'Priya Nair' }], whose: [{ key: '12', label: 'Hamid Sadeghi' }] } };
+    const calls = await renderPage('/studio/privacy/records?tab=log');
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('Whose record'), '12');
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/privacy/records/log?whose=12')).toBe(true));
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect(((await screen.findByLabelText('Whose record')) as HTMLSelectElement).value).toBe('');
+  });
+
+  it('asks before exporting, and sends the filters', async () => {
+    actions = ['privacy.records'];
+    log = { data: [logRow()], next: null, total: 1, all: 1, options: { who: [{ id: 'usr_1', label: 'Priya Nair' }], whose: [{ key: '12', label: 'Hamid Sadeghi' }] } };
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const calls = await renderPage('/studio/privacy/records?tab=log');
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('Who opened'), 'usr_1');
+    await user.click(await screen.findByRole('button', { name: 'Export the log' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('The export is itself logged');
+    await user.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/records/log/export')?.body).toEqual({ who: 'usr_1' }));
+    vi.restoreAllMocks();
   });
 });

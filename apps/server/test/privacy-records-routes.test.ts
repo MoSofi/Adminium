@@ -165,6 +165,36 @@ for (const [dialect, reachable] of LEGS) {
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('409 CONFLICT');
     });
 
+    it('finds a person by name, says who is on hold, and gives no names from a logged table', async () => {
+      const found = dataOf<{ key: string; name: string; onHold: boolean; table: string }[]>(await s.get('kim', '/api/v1/privacy/records/people?q=NO'));
+      expect(found.map((one) => one.name)).toEqual(['Noa']);
+      expect(found[0]!.table).toBe(s.t('people'));
+      expect(dataOf<unknown[]>(await s.get('kim', '/api/v1/privacy/records/people?q=%25'))).toEqual([]);
+      expect(said(await s.get('olga', '/api/v1/privacy/records/people?q=No'))).toBe('403 FORBIDDEN');
+      const placed = await s.send('kim', 'POST', '/api/v1/privacy/records/holds', { person: { connectionId: s.connectionId, table: s.t('people'), key: person }, reason: 'A claim' });
+      expect(dataOf<{ personName: string; placedByName: string }>(placed)).toMatchObject({ personName: 'Noa', placedByName: expect.any(String) });
+      expect(dataOf<{ onHold: boolean }[]>(await s.get('kim', '/api/v1/privacy/records/people?q=No'))[0]?.onHold).toBe(true);
+      await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${dataOf<{ id: string }>(placed).id}/lift`);
+    });
+
+    it('names whose record it was, the app and the top administrator, with totals and filter options', async () => {
+      await s.get('rita', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${letter}`);
+      await s.get('owner', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${letter}`);
+      const reply = (await s.get('kim', '/api/v1/privacy/records/log?kind=record')).json() as {
+        data: { actorId: string; whose: string | null; app: string | null; top: boolean }[];
+        total: number;
+        all: number;
+        options: { who: { id: string }[]; whose: { key: string; label: string }[] };
+      };
+      expect(reply.total).toBe(2);
+      expect(reply.all).toBeGreaterThanOrEqual(3);
+      expect(reply.data.every((row) => row.whose === 'Noa' && row.app === 'Staff')).toBe(true);
+      expect(reply.data.find((row) => row.actorId === s.ids['rita'])?.top).toBe(false);
+      expect(reply.data.some((row) => row.top)).toBe(true);
+      expect(reply.options.whose).toEqual([{ key: person, label: 'Noa' }]);
+      expect(reply.options.who.map((one) => one.id)).toContain(s.ids['rita']);
+    });
+
     it('shows a title only to the table\'s very reader, and logs one row for the page', async () => {
       expect(said(await s.get('rita', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${letter}`))).toBe('ok');
       const titleFor = async (who: string) => dataOf<{ door: string; row: string; title: string | null }[]>(await s.get(who, '/api/v1/privacy/records/log')).find((row) => row.door === 'record' && row.row === letter)?.title;
