@@ -49,6 +49,121 @@ for (const [dialect, available] of LEGS) {
       await clearLeave(w);
     });
 
+    describe('applying', () => {
+      const apply = async (id: string, body: Record<string, unknown> = {}) => {
+        now = JAN;
+        const reply = await w.send('hana', 'POST', runs(`/${id}/apply`), body);
+        expect(reply.statusCode, reply.body).toBe(200);
+        return (JSON.parse(reply.body) as { data: { run: { state: string }; applied: string[]; changed: string[]; failed: { id: string; code: string; message: string }[]; skipped: string[] } }).data;
+      };
+      const lotsOf = async (person: number) => (await w.rows(`SELECT id, state, amount, used, moved, ${dialect === 'mysql' ? '`left`' : '"left"'} AS remaining, source_year, usable_from, expires_on, post_key FROM ${w.real('leave_lots')} WHERE employee_id = '${String(person)}' ORDER BY id`)).map((row) => ({ state: String(row['state']), amount: Number(row['amount']), used: Number(row['used']), moved: Number(row['moved']), left: Number(row['remaining']), year: Number(row['source_year']), from: String(row['usable_from']), until: String(row['expires_on']), key: String(row['post_key']).split(':')[0] }));
+      const entries = async (person: number) => (await w.rows(`SELECT kind, in_units, out_units FROM ${w.real('leave_entries')} WHERE employee_id = '${String(person)}' ORDER BY id`)).map((row) => `${String(row['kind'])}:${String(row['in_units'])}:${String(row['out_units'])}`);
+      const standing = async (who: string) => (JSON.parse((await w.get(who, `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/state`)).body) as { data: { types: { code: string; years: { year: number; granted: number; carried: number; lapsed: number; left: number }[] }[] } }).data.types.find((one) => one.code === 'annual')!.years;
+
+      it('carries, seals, and shows the days in the new year', async () => {
+        await open(PERSON.ann, 3000);
+        const { run } = linesOf(await preview());
+        const out = await apply(run.id);
+        expect(out.failed).toEqual([]);
+        expect(out.applied).toHaveLength(1);
+        const lots = await lotsOf(PERSON.ann);
+        expect(lots[0]).toMatchObject({ state: 'sealed', amount: 3000, moved: 3000, left: 0, used: 0 });
+        expect(lots[1]).toMatchObject({ key: 'carry', state: 'open', amount: 3000, left: 3000, year: 2026 });
+        expect(lots[1]!.from).toContain('2026-01-01');
+        expect(lots[1]!.until).toContain('2027-03-31');
+        expect(await entries(PERSON.ann)).toEqual(['grant:25000:0', 'carry-out:0:3000', 'carry:3000:0']);
+        const years = await standing('ann');
+        expect(years.find((one) => one.year === 2026)).toMatchObject({ left: 0 });
+        expect(years.find((one) => one.year === 2027)).toMatchObject({ carried: 3000, granted: 25_000, left: 28_000 });
+      });
+
+      it('lapses what the gate lets through, and no more', async () => {
+        await open(PERSON.bob, 7000);
+        await notice(PERSON.bob);
+        const { run } = linesOf(await preview());
+        expect((await apply(run.id)).applied).toHaveLength(1);
+        expect((await lotsOf(PERSON.bob))[0]).toMatchObject({ state: 'sealed', amount: 7000, moved: 7000, left: 0 });
+        expect(await entries(PERSON.bob)).toEqual(['grant:25000:0', 'carry-out:0:5000', 'carry:5000:0', 'lapse:0:2000']);
+        expect((await standing('bob')).find((one) => one.year === 2026)).toMatchObject({ lapsed: 2000, left: 0 });
+      });
+
+      it('spends the carried days first next year', async () => {
+        await open(PERSON.ann, 3000);
+        const { run } = linesOf(await preview());
+        await apply(run.id);
+        const asked = await w.ask('ann', asking({ first_day: '2027-02-08', last_day: '2027-02-09' }));
+        expect(asked.statusCode, asked.body).toBe(201);
+        const lots = await lotsOf(PERSON.ann);
+        expect(lots.find((lot) => lot.key === 'carry')).toMatchObject({ used: 2000, left: 1000 });
+        expect(lots.find((lot) => lot.key === 'grant' && lot.year === 2027)).toMatchObject({ used: 0 });
+      });
+
+      it('lets a day of the old year recorded late take the carried days', async () => {
+        await open(PERSON.ann, 3000);
+        const { run } = linesOf(await preview());
+        await apply(run.id);
+        const past = await w.send('hana', 'POST', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/record-past`, { employee_id: PERSON.ann, type: TYPE.annual, first_day: '2026-12-21', last_day: '2026-12-21', reason: 'Forgot to book it' });
+        expect(past.statusCode, past.body).toBe(201);
+        expect((await lotsOf(PERSON.ann)).find((lot) => lot.key === 'carry')).toMatchObject({ used: 1000, left: 2000 });
+      });
+
+      it('changes nothing the second time', async () => {
+        await open(PERSON.bob, 7000);
+        await notice(PERSON.bob);
+        const { run } = linesOf(await preview());
+        await apply(run.id);
+        const before = [await lotsOf(PERSON.bob), await entries(PERSON.bob)];
+        const again = await apply(run.id);
+        expect(again.applied).toEqual([]);
+        expect(again.skipped).toHaveLength(1);
+        expect([await lotsOf(PERSON.bob), await entries(PERSON.bob)]).toEqual(before);
+      });
+
+      it('applies a line whose person booked next March since the preview', async () => {
+        await open(PERSON.ann, 7000);
+        await notice(PERSON.ann);
+        const { run } = linesOf(await preview());
+        const asked = await w.ask('ann', asking({ first_day: '2027-03-08', last_day: '2027-03-09' }));
+        expect(asked.statusCode, asked.body).toBe(201);
+        const out = await apply(run.id);
+        expect(out.changed).toEqual([]);
+        expect(out.applied).toHaveLength(1);
+      });
+
+      it('marks a line whose days moved, and goes on with the others', async () => {
+        await open(PERSON.ann, 7000);
+        await open(PERSON.bob, 3000);
+        const { run, lines } = linesOf(await preview());
+        const asked = await w.ask('ann', asking({ first_day: '2026-12-07', last_day: '2026-12-07' }));
+        expect(asked.statusCode, asked.body).toBe(201);
+        const out = await apply(run.id);
+        expect(out.changed).toEqual([byName(lines)['Ann']!.id]);
+        expect(out.applied).toEqual([byName(lines)['Bob']!.id]);
+        expect(out.run.state).toBe('partial');
+        expect((await lotsOf(PERSON.ann))[0]).toMatchObject({ state: 'open' });
+      });
+
+      it('does not close the same days twice from a second run', async () => {
+        await open(PERSON.ann, 3000);
+        const [first, second] = [linesOf(await preview()), linesOf(await preview())];
+        expect((await apply(first.run.id)).applied).toHaveLength(1);
+        expect((await apply(second.run.id)).changed).toHaveLength(1);
+        expect((await lotsOf(PERSON.ann)).filter((lot) => lot.key === 'carry')).toHaveLength(1);
+      });
+
+      it('lapses a carried lot once its date has passed, on the same notice', async () => {
+        await open(PERSON.bob, 5000);
+        await notice(PERSON.bob);
+        await apply(linesOf(await preview()).run.id);
+        now = Date.UTC(2027, 3, 2, 9, 0);
+        const second = linesOf(await preview());
+        expect(byName(second.lines)['Bob']!.figures).toMatchObject({ stage: 'carry', lapse: 5000, held: 0 });
+        const reply = await w.send('hana', 'POST', runs(`/${second.run.id}/apply`), {});
+        expect((JSON.parse(reply.body) as { data: { applied: string[] } }).data.applied).toHaveLength(1);
+        expect((await lotsOf(PERSON.bob)).find((lot) => lot.key === 'carry')).toMatchObject({ state: 'sealed', moved: 5000, left: 0 });
+      });
+    });
+
     describe('the preview', () => {
       it('sorts people into the four groups, with totals on each line', async () => {
         await open(PERSON.ann, 3000);

@@ -7,8 +7,10 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import { AppError, ValidationFailedError } from '../../errors.js';
+import { applyReplay, postEntry, postLot } from '../apply.js';
 import { policyOn, presetFor, todayOf, type LeaveSetup } from '../facts.js';
 import { replayDays, replayLots } from '../replay-input.js';
+import { applyContextOf } from './context.js';
 import { noticesFor } from './notice-facts.js';
 import type { PlannedLine, RunKind, RunPerson, RunRequest } from './types.js';
 
@@ -88,8 +90,25 @@ export const closeRun: RunKind = {
       figures: { ...line },
     }));
   },
-  post() {
-    throw new AppError(501, 'LEAVE_RUN_NOT_BUILT', 'Closing a year is not built yet.');
+  async post(ctx, planned, lineId) {
+    const line = planned.figures as unknown as core.CloseLine;
+    const apply = applyContextOf(ctx, planned.typeId!);
+    const year = yearOf(ctx.request);
+    const lots = new Map((await ctx.kept.lots(ctx.person.id, planned.typeId!)).map((lot) => [lot.id, lot]));
+    for (const source of line.sources) {
+      const lot = lots.get(source.id);
+      if (lot === undefined) throw new Error('A lot of this line has gone.');
+      if (source.carry > 0) {
+        await postEntry(apply, { lotId: source.id, kind: 'carry-out', inUnits: 0, outUnits: source.carry, reason: `Carried over to ${String(line.until)}`, postKey: `carry-out:${lineId}:${source.id}`, runLineId: lineId });
+        // It inherits where its source could be spent from, so a day of the old year recorded late can still take it.
+        await postLot(apply, { postKey: `carry:${lineId}:${source.id}`, tier: lot.tier, year, balanceYear: year + 1, from: lot.from, date: line.until, amount: source.carry, reason: `Carried over from ${String(year)}`, runLineId: lineId });
+      }
+      if (source.lapse > 0) await postEntry(apply, { lotId: source.id, kind: 'lapse', inUnits: 0, outUnits: source.lapse, reason: 'Lapsed, after a notice', postKey: `lapse:${lineId}:${source.id}`, runLineId: lineId });
+      await ctx.kept.update('lots', source.id, { state: source.held > 0 ? 'held' : 'sealed' });
+    }
+    const carried = (await ctx.kept.lots(ctx.person.id, planned.typeId!)).filter((lot) => lot.postKey.startsWith(`carry:${lineId}:`)).map((lot) => lot.id);
+    await applyReplay(apply, { mode: 'absorb', touched: [...line.sources.map((one) => one.id), ...carried] });
+    return [];
   },
   undo() {
     throw new AppError(501, 'LEAVE_RUN_NOT_BUILT', 'Undoing a close is not built yet.');

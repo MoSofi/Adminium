@@ -41,10 +41,10 @@ async function balanceOf(ctx: ApplyContext, year: number): Promise<string> {
   return String(made['id']);
 }
 
-export async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string }): Promise<string> {
+export async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string; balanceYear?: number | undefined; runLineId?: string | undefined }): Promise<string> {
   const held = await ctx.kept.byPostKey('lots', lot.postKey);
   if (held !== null) return String(held['id']);
-  const balanceId = await balanceOf(ctx, lot.year);
+  const balanceId = await balanceOf(ctx, lot.balanceYear ?? lot.year);
   const made = await ctx.kept.insert('lots', {
     employee_id: ctx.personId,
     person_user_id: ctx.userId,
@@ -63,7 +63,7 @@ export async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: s
     post_key: lot.postKey,
   });
   const id = String(made['id']);
-  await postEntry(ctx, { lotId: id, kind: lot.postKey.split(':')[0] ?? 'grant', inUnits: lot.amount, outUnits: 0, reason: lot.reason, postKey: `in:${lot.postKey}` });
+  await postEntry(ctx, { lotId: id, kind: lot.postKey.split(':')[0] ?? 'grant', inUnits: lot.amount, outUnits: 0, reason: lot.reason, postKey: `in:${lot.postKey}`, runLineId: lot.runLineId });
   return id;
 }
 
@@ -144,7 +144,7 @@ function restoredUntil(ctx: ApplyContext): string {
 }
 
 /** Replay the person's days against their lots, and write what differs. */
-export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMode; fresh?: ReadonlySet<string> | undefined }): Promise<core.ReplayResult> {
+export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMode; fresh?: ReadonlySet<string> | undefined; touched?: Iterable<string> | undefined }): Promise<core.ReplayResult> {
   const { kept } = ctx;
   const lotRows = await kept.lots(ctx.personId, ctx.type.id);
   const entries = await kept.entries(lotRows.map((lot) => lot.id));
@@ -175,7 +175,8 @@ export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMo
   for (const add of diff.add) await kept.insert('charges', { day_id: add.dayId, lot_id: add.lotId, person_user_id: ctx.userId, units: add.units });
 
   // What a sealed lot gives back or takes back, once each.
-  const touched = new Set([...stored.map((one) => one.lotId), ...next.map((one) => one.lotId)]);
+  // Lots a run posted to before this replay have totals to add up too.
+  const touched = new Set([...stored.map((one) => one.lotId), ...next.map((one) => one.lotId), ...(opts.touched ?? [])]);
   for (const post of result.corrections) {
     await postEntry(ctx, { lotId: post.lotId, kind: 'lapse-fix', inUnits: 0, outUnits: -post.units, reason: 'A day recorded late took back what had lapsed', postKey: post.postKey });
     touched.add(post.lotId);
