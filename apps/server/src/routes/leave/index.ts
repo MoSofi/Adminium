@@ -22,6 +22,7 @@
  *   GET  /leave/:connectionId/:table/team         a manager's direct reports, HR's anyone
  *   GET  /leave/:connectionId/:table/away         who is away: a name and the days, nothing else
  *   POST /leave/:connectionId/:table/contested/preview   who competes for a limit's places
+ *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
@@ -44,7 +45,7 @@ import { dayOf, instantOf } from '../../crud/states.js';
 import type { LeaveAct, WriteContext, WriteTarget } from '../../crud/write-context.js';
 import { requestWriteContext, type RecordWriteService } from '../../crud/write-service.js';
 import { bindWriteValue } from '../../crud/write-values.js';
-import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { LeaveRetried } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
@@ -215,6 +216,18 @@ const contestedReply = z.object({
   }),
 });
 
+const contestedApplied = z.object({
+  data: z.object({
+    approved: z.array(z.string()),
+    /** Signed at the first of two steps: it holds no place yet. */
+    advanced: z.array(z.string()),
+    declined: z.array(z.string()),
+    skipped: z.array(z.string()),
+    notDone: z.array(z.string()),
+    stopped: z.object({ id: z.string(), code: z.string(), message: z.string() }).optional(),
+  }),
+});
+
 const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
 const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 
@@ -279,6 +292,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       const stored = await fetchByPk(target.db, table, pk);
       if (stored === undefined) throw new NotFoundError('Record not found.');
       if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+      // Before the state guard answers: a refused move would say the row is there, and what state it is in.
+      if (runtime.door !== undefined && !(await runtime.door.mayKnow(target, rule, userId, stored))) throw new NotFoundError('Record not found.');
       // A verb with no `seen` is held to the state it read just now.
       const seen = input.seen ?? { status: String(stored['status']) };
       const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
@@ -595,6 +610,61 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { rule, runtime, target, userId } = await leaveTable(request, request.params);
         if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
         return { data: await runtime.door.contested(target, rule, userId, request.body) };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/contested/apply',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: leaveParams,
+          body: z.object({ approve: z.array(z.string().min(1).max(64)).max(200), decline: z.array(z.string().min(1).max(64)).max(200), note: z.string().max(500).optional(), seen: z.record(z.string(), z.object({ status: z.string().min(1).max(64), updated_at: z.string().min(1).max(64) }).strict()) }).strict(),
+          response: { 200: contestedApplied },
+        },
+      },
+      async (request) => {
+        const { approve, decline, note, seen } = request.body;
+        const ids = [...approve, ...decline];
+        if (ids.length === 0) throw new ValidationFailedError('Choose at least one request.', { fields: { approve: { code: 'required' } } });
+        if (new Set(ids).size !== ids.length) throw new ValidationFailedError('A request can be decided once.', { fields: { approve: { code: 'duplicate' } } });
+        if (ids.some((id) => seen[id] === undefined)) throw new ValidationFailedError('Say what you saw of each request.', { fields: { seen: { code: 'required' } } });
+        const { target } = await leaveTable(request, request.params);
+        const out: z.infer<typeof contestedApplied>['data'] = { approved: [], advanced: [], declined: [], skipped: [], notDone: [] };
+        /** One decision in its own transaction. True to go on. A row somebody already decided is skipped, so a repeat is safe. */
+        const one = async (id: string, to: 'approved' | 'declined'): Promise<boolean> => {
+          try {
+            const { data } = await move(request, { ...request.params, id }, { verb: 'decide', seen: seen[id]!, note, data: { to } });
+            (to === 'declined' ? out.declined : data.status === 'approved' ? out.approved : out.advanced).push(id);
+            return true;
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            if (error.code === 'LEAVE_MOVED' && String((await storedRow(target.table, target.db, id))['status']) !== 'pending') {
+              out.skipped.push(id);
+              return true;
+            }
+            out.stopped = { id, code: error.code, message: error.message };
+            return false;
+          }
+        };
+        const left = (from: readonly string[], at: number) => from.slice(at + 1);
+        for (const [at, id] of approve.entries()) {
+          if (await one(id, 'approved')) continue;
+          out.notDone = [...left(approve, at), ...decline];
+          return { data: out };
+        }
+        // Nobody is refused for a place until every approval has taken theirs. One still waiting on its second step has not.
+        if (out.advanced.length > 0) {
+          out.notDone = [...decline];
+          return { data: out };
+        }
+        for (const [at, id] of decline.entries()) {
+          if (await one(id, 'declined')) continue;
+          out.notDone = left(decline, at);
+          break;
+        }
+        return { data: out };
       },
     );
 

@@ -15,7 +15,7 @@ import { NotFoundError } from '../../errors.js';
 import { openYears } from '../apply.js';
 import { deciderRequestOf } from '../door-facts.js';
 import { countFactsOf } from '../facts.js';
-import { assertSeen, daysOfRequest, movedRefusal, notAllowed, releaseDays, replayTypes, required, writeDays, type VerbCall, type VerbHandler } from './shared.js';
+import { assertSeen, canSee, decidersNow, daysOfRequest, movedRefusal, notAllowed, releaseDays, replayTypes, required, writeDays, type VerbCall, type VerbHandler } from './shared.js';
 
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
 
@@ -66,7 +66,7 @@ function stepsAfter(call: VerbCall, request: core.DeciderRequest, facts: core.De
 
 export const decide: VerbHandler = async (call) => {
   assertSeen(call);
-  if (call.before['status'] !== 'pending') throw movedRefusal();
+  if (call.before['status'] !== 'pending') throw canSee(call, decidersNow(call)) ? movedRefusal() : new NotFoundError('Record not found.');
   const id = String(call.row['id']);
   const table = call.step.target.table;
   const signers = await call.kept.firstSigners([id]);

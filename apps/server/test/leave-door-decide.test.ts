@@ -74,6 +74,14 @@ for (const [dialect, available] of LEGS) {
       expect(await events(row.id)).toEqual(['asked/person/pending']);
     });
 
+    it('does not tell somebody with no part in it that the row moved', async () => {
+      const row = await make();
+      expect(said(await decide('max', row, 'approved'))).toBe('ok');
+      expect(said(await decide('bob', row, 'declined'))).toBe('404 NOT_FOUND');
+      expect(said(await w.send('bob', 'POST', door(`/${row.id}/cancel`), { seen: { status: 'pending', updated_at: row.updated_at } }))).toBe('404 NOT_FOUND');
+      expect(said(await decide('max', row, 'declined'))).toBe('409 LEAVE_MOVED');
+    });
+
     it('goes to a cover while the manager is away, and to nobody once the cover ends', async () => {
       const row = await make();
       await awayToday(w, PERSON.max, 'max');

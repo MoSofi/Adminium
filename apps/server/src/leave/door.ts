@@ -26,6 +26,8 @@ import type { LeaveDb, LeaveDeps } from './types.js';
 export interface LeaveDoor {
   /** Who decides this request now, by account. */
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
+  /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
+  mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
   /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
   /** What waits for this person to decide, a page at a time. */
@@ -128,6 +130,16 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     async contested(target, rule, userId, query) {
       return contestedPreview(await loadDoor(target.db, target, rule, userId, deps), query);
+    },
+    async mayKnow(target, rule, userId, row) {
+      const door = await loadDoor(target.db, target, rule, userId, deps);
+      const held = deciderRequestOf(door, row, await door.kept.firstSigners([String(row['id'])]));
+      if (held === null) return false;
+      if (door.isHr) return true;
+      if (door.me === null) return false;
+      if (door.me.id === held.person.id || door.me.id === held.person.managerId) return true;
+      // Whoever would decide it had it still been waiting: the second of two deciders hears that it moved.
+      return core.decidersOf({ ...held.request, status: 'pending', step: held.request.step ?? 1 }, held.facts).who.includes(door.me.id);
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);
