@@ -618,6 +618,8 @@ for (const engine of META_ENGINES) {
         expect(snsCalls.filter((url) => url.includes('Action=ConfirmSubscription'))).toHaveLength(1);
         expect(snsCalls.every((url) => url.startsWith('https://sns.us-west-2.amazonaws.com/'))).toBe(true);
         expect((await endpoints.status('ses'))?.confirmedAt).not.toBeNull();
+        // The handshake is not a notice: it says nothing of whether bounces reach us.
+        expect(await endpoints.status('ses')).toMatchObject({ lastNoticeAt: null, noticeCount: 0 });
 
         const bounce = signedSns({ ...fixture('sns-notification.json'), Message: JSON.stringify(fixture('ses-bounce.json')), Timestamp: now });
         expect((await sesPost(bounce)).statusCode).toBe(200);

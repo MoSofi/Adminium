@@ -22,8 +22,8 @@
  *      row of the send log (`markSendLog`);
  *   5. a hard bounce that names an outbox mail's `Message-ID` takes back that
  *      row's proof that it left (`markOutboxBounces`);
- *   6. the endpoint counts the notice (`noticed`), and Amazon SNS's answered
- *      handshake marks it confirmed (`confirmed`).
+ *   6. the endpoint counts the notice (`noticed`); Amazon SNS's answered
+ *      handshake marks it confirmed (`confirmed`) and counts as no notice.
  * A write that fails answers 503 and forgets the call in the replay guard,
  * so the service's retry is taken rather than refused as a replay.
  */
@@ -196,8 +196,9 @@ export function mailNoticeRoutes(deps: MailNoticeDeps): FastifyPluginAsyncZod {
           await writeNoticeEvents(deps.consent, endpoint.service, verdict.events, now());
           await markSendLog(meta, endpoint.service, verdict.events, now());
           if (deps.onOutboxBounce !== undefined) await markOutboxBounces(meta, verdict.events, deps.onOutboxBounce);
+          // SNS's handshakes say the channel was set up or stopped; only a real notice shows it is working.
           if (verdict.reply?.kind === 'subscription-confirmed') await endpoints.confirmed(endpoint.id);
-          await endpoints.noticed(endpoint.id);
+          else if (verdict.reply === undefined) await endpoints.noticed(endpoint.id);
         } catch (error) {
           // Not taken after all: the service's retry must not be refused as a replay.
           for (const key of claimed) replays.guard.release(key);
