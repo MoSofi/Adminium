@@ -22,7 +22,7 @@
  *     `retention.exportsDays` is over, when it is deleted (`sweepPrivacyExports`);
  *   - the audit log is told the counts and the keyed hash, never the address.
  */
-import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type ReadLogOpen } from '@adminium/meta';
+import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
 
@@ -154,14 +154,20 @@ export async function personHashes(meta: MetaDb, secret: string, address: string
 }
 
 /** Deletes the files of downloads whose time is up, and marks them expired. */
-export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now()): Promise<number> {
+export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now(), keep?: (row: PrivacyExport) => boolean): Promise<number> {
   const repo = privacyExportsRepo(meta);
   const files = filesRepo(meta);
   let swept = 0;
+  // What is kept stays first in the order, so the next page starts past it.
+  let kept = 0;
   for (;;) {
-    const due = await repo.expiredBefore(at, 100);
+    const due = await repo.expiredBefore(at, 100, kept);
     if (due.length === 0) break;
     for (const one of due) {
+      if (keep?.(one) === true) {
+        kept += 1;
+        continue;
+      }
       if (one.fileId !== null) {
         const file = await files.findById(one.fileId);
         if (file !== null) {

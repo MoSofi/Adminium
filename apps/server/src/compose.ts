@@ -74,6 +74,9 @@ import {
   snapshotsRepo,
   assistantSessionsRepo,
   type PayableRef,
+  holdsRepo,
+  isRowHeld,
+  type HeldKeys,
 } from '@adminium/meta';
 
 import { buildServer, type AdminiumServer, type BuildServerOptions } from './app.js';
@@ -418,6 +421,7 @@ import { privacyRoutes } from './routes/privacy/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
+import { heldExportHashes } from './retention/holds.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -1992,7 +1996,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (swept > 0 || dropped > 0 || adopted > 0 || released > 0) app.log.info({ swept, dropped, adopted, released }, 'public uploads sweep');
   });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
-    const swept = await sweepPrivacyExports(meta, storage);
+    // A download of somebody on hold stays. If who that is cannot be read, none goes this run.
+    let held: ReadonlySet<string>;
+    try {
+      held = await heldExportHashes({ meta, manager, secret: env.ADMINIUM_SECRET });
+    } catch (error) {
+      app.log.warn({ err: error }, 'privacy downloads sweep: held people could not be read, nothing deleted');
+      return;
+    }
+    const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
@@ -4864,13 +4876,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let purged = 0;
     let failed = 0;
     let lastDue: string | undefined;
-    for (;;) {
+    // A held person's files stay in the bin. If the holds cannot be read, none is purged this run.
+    let heldFiles: HeldKeys | null = null;
+    try {
+      heldFiles = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.warn({ err: error }, 'files retention sweep: holds could not be read, nothing purged');
+    }
+    for (; heldFiles !== null; ) {
       // `upload` only, asked in the query: an export's bytes are the exports
       // sweep's business and its retention is a different setting.
       const due = await repo.listTrashedUploadsBefore(at - trashDays * DAY_MS, { afterId: lastDue, limit: 100 });
       if (due.length === 0) break;
       lastDue = due[due.length - 1]!.id;
       for (const file of due) {
+        if (isRowHeld(heldFiles, file.entityConnectionId, file.entityTable, file.entityId)) continue;
         try {
           // BYTES FIRST, then the row: a row that survives a failed byte
           // deletion is retried on the next tick, where a byte deletion with no

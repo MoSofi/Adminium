@@ -124,14 +124,16 @@ export function privacyExportsRepo(meta: MetaDb) {
     },
 
     /** Ready downloads whose time is up, for the sweep (`limit` at a time). */
-    async expiredBefore(at: number, limit = 100): Promise<PrivacyExport[]> {
+    async expiredBefore(at: number, limit = 100, skip = 0): Promise<PrivacyExport[]> {
       const rows = await db
         .selectFrom('adminium_privacy_exports')
         .selectAll()
         .where('status', '=', 'ready')
         .where('expiresAt', '<', at)
         .orderBy('expiresAt', 'asc')
+        .orderBy('id', 'asc')
         .limit(limit)
+        .offset(skip)
         .execute();
       return rows.map(decode);
     },
