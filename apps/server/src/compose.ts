@@ -429,6 +429,7 @@ import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
+import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
 import { effectiveDays } from './retention/floors.js';
 import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
 import { sweepRecordClasses } from './retention/record-classes.js';
@@ -5106,6 +5107,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: read log purge failed');
     }
+    // An issued document's bytes, once `retention.documentsDays` is set and passed. The row stays.
+    let documentBytes: DocumentsSwept | null = null;
+    try {
+      documentBytes = await sweepDocuments({ meta, storage, log: app.log }, at, await settings.get('retention.documentsDays'), held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: document purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
     const classes = await sweepRecordClasses({ meta, manager, log: app.log }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
@@ -5128,6 +5136,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         notifications,
         readLogRows,
         shortKept,
+        documentBytes,
         jobsDays,
         auditLogDays,
         automationRunsDays,
