@@ -164,6 +164,7 @@ const PAYMENT_ROUTES: ReadonlySet<string> = new Set([
 /** An app's people door, by exact method and route. A later install's key carries its slug (`hr~kiln`). */
 const PEOPLE_DOOR_ROUTES: ReadonlySet<string> = new Set([
   'GET /apps/:key/people/access',
+  'POST /apps/:key/people/invite',
 ]);
 
 const ACCOUNT_ROUTES: ReadonlySet<string> = new Set([

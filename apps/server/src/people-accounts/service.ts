@@ -3,17 +3,20 @@
  * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
  * caller may read it, and says where their account stands.
  */
-import { appTablesRepo, isNoMailbox, passwordResetsRepo, personLinksRepo, rolesRepo, signInNameOf, usersRepo, type MetaDb, type PersonLink, type User } from '@adminium/meta';
-import type { Kysely } from 'kysely';
+import { appTablesRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
+import type { Dialect } from '@adminium/engine';
+import { sql, type Kysely } from 'kysely';
 
-import type { ConnectionManager } from '../connections/manager.js';
+import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
-import { ForbiddenError } from '../errors.js';
-import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
-import { ASK_ROLES_MANAGER, assertDoorTarget, type PeopleDoor } from './guard.js';
+import { instantOfWall } from '../chat/hours.js';
+import { ConflictError, ForbiddenError } from '../errors.js';
+import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
+import { mintInvite, type MintedInvite } from '../routes/users/invite.js';
+import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
   meta: MetaDb;
@@ -26,7 +29,8 @@ export interface PersonTable {
   connectionId: string;
   view: SnapshotView;
   table: ResolvedTable;
-  db: Kysely<never>;
+  db: Kysely<SourceDatabase>;
+  dialect: Dialect;
 }
 
 export async function personTableOf(deps: PeopleDeps, door: PeopleDoor): Promise<PersonTable | null> {
@@ -42,16 +46,15 @@ export async function personTableOf(deps: PeopleDeps, door: PeopleDoor): Promise
   } catch {
     return null;
   }
-  const { db } = await deps.manager.data(connectionId);
-  return { connectionId, view, table, db: db as never };
+  const { db, dialect } = await deps.manager.data(connectionId);
+  return { connectionId, view, table, db, dialect };
 }
 
 /** One person's row, when this caller reads it; a row they do not reach is a row that is not there. */
 export async function readPerson(person: PersonTable, rows: RowLimitContext | null, rowKey: string): Promise<Row | null> {
   const pk = pkOfRowKey(person.table, rowKey);
   if (pk === null) return null;
-  const db = person.db as never;
-  const found = rows === null ? await fetchByPk(db, person.table, pk) : await fetchVisible(rows, db, person.table, pk, 'read');
+  const found = rows === null ? await fetchByPk(person.db, person.table, pk) : await fetchVisible(rows, person.db, person.table, pk, 'read');
   return found ?? null;
 }
 
@@ -120,6 +123,236 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
       }
     }
     out.push(entry);
+  }
+  return out;
+}
+
+// --- when ----------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+const SLIP_MAX_MS = 14 * DAY_MS;
+/** A printed slip works until the end of this many working days after the person starts. */
+const SLIP_WORKING_DAYS = 3;
+
+function usableZone(zone: unknown): string {
+  if (typeof zone !== 'string' || zone === '') return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** `yyyy-mm-dd` in `zone` at an instant. */
+export function dayIn(at: number, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+const shifted = (day: string, by: number): Date => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date + by));
+};
+const textOf = (at: Date): string => at.toISOString().slice(0, 10);
+
+/**
+ * The working day `count` after `day`. Monday to Friday until the leave core
+ * knows a person's own pattern. A slip is free to reprint, so being a day out
+ * for someone on an unusual week costs one reprint.
+ */
+export function workingDayAfter(day: string, count: number): string {
+  let at = day;
+  for (let left = count; left > 0; ) {
+    const next = shifted(at, 1);
+    at = textOf(next);
+    if (next.getUTCDay() !== 0 && next.getUTCDay() !== 6) left -= 1;
+  }
+  return at;
+}
+
+/** The instant a local day ends in `zone`. */
+export function endOfDayIn(day: string, zone: string): number {
+  const next = shifted(day, 1);
+  return instantOfWall({ year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate(), hour: 0, minute: 0 }, zone);
+}
+
+/** How long a slip lives: to the end of the third working day after the start, and never over 14 days. */
+export function slipExpiry(now: number, startDay: string | null, zone: string): number {
+  const today = dayIn(now, zone);
+  const from = startDay !== null && startDay > today ? startDay : today;
+  return Math.min(now + SLIP_MAX_MS, endOfDayIn(workingDayAfter(from, SLIP_WORKING_DAYS), zone));
+}
+
+// --- invite --------------------------------------------------------------------
+
+export interface InviteLine {
+  row: string;
+  signInName?: string | undefined;
+  deliver?: 'mail' | 'slip' | undefined;
+  rehireOf?: string | undefined;
+}
+
+export interface InviteResult {
+  row: string;
+  outcome: 'invited' | 'confirm-sent' | 'refused';
+  reason?: string;
+  suggestion?: string;
+  userId?: string;
+  emailSent?: boolean;
+  slip?: { token: string; short: string | null; expiresAt: number };
+}
+
+export interface InviteContext {
+  door: PeopleDoor;
+  person: PersonTable;
+  rows: RowLimitContext | null;
+  actorId: string;
+  /** Queues the invitation mail; whether it was queued. */
+  mail(user: User, invite: MintedInvite): Promise<boolean>;
+  audit(entry: { category: 'rbac'; action: string; changes: { after: Record<string, unknown> } }): Promise<void>;
+}
+
+/** The person's first day and time zone, read as the system: the server picks the role from them, and neither is shown. */
+async function startAndZone(deps: PeopleDeps, ctx: InviteContext, row: Row): Promise<{ start: string | null; zone: string }> {
+  const { door, person } = ctx;
+  const names = await appTablesRepo(deps.meta).realNames(person.connectionId, door.install.row.manifestKey);
+  const db = person.db;
+  const pkValue = row[person.table.primaryKey[0]!];
+  let start: string | null = null;
+  const startRule = door.block.start;
+  const startTable = startRule === undefined ? undefined : names[startRule.table];
+  if (startRule !== undefined && startTable !== undefined) {
+    const table = person.view.table(startTable);
+    const found = await db.selectFrom(table.id).select(sql.ref(startRule.column).as('day')).where(db.dynamic.ref(startRule.via), '=', pkValue as never).executeTakeFirst();
+    start = calendarDay(found?.['day']);
+  }
+  let zone: unknown = (await connectionTenantConfig(deps.meta, person.connectionId))?.timezone;
+  const zoneRule = door.block.zone;
+  const zoneTable = zoneRule === undefined ? undefined : names[zoneRule.table];
+  const via = zoneRule === undefined ? null : row[zoneRule.via];
+  if (zoneRule !== undefined && zoneTable !== undefined && via !== null && via !== undefined) {
+    const table = person.view.table(zoneTable);
+    const key = table.primaryKey[0];
+    if (key !== undefined) {
+      const found = await db.selectFrom(table.id).select(sql.ref(zoneRule.column).as('zone')).where(db.dynamic.ref(key), '=', via as never).executeTakeFirst();
+      if (typeof found?.['zone'] === 'string' && found['zone'] !== '') zone = found['zone'];
+    }
+  }
+  return { start, zone: usableZone(zone) };
+}
+
+const NAME_COLUMNS = ['full_name', 'display_name', 'name'];
+
+/** What the account is called: the row's own name, else the part of the address before the `@`. */
+function displayNameOf(row: Row, key: string): string {
+  for (const column of NAME_COLUMNS) {
+    const value = row[column];
+    if (typeof value === 'string' && value.trim() !== '') return value.trim().slice(0, 200);
+  }
+  return key.slice(0, key.indexOf('@'));
+}
+
+/** A sign-in name nobody holds, built on the one that was taken. */
+async function freeName(deps: PeopleDeps, taken: string): Promise<string | undefined> {
+  const users = usersRepo(deps.meta);
+  for (let n = 2; n < 50; n += 1) {
+    const candidate = `${taken.slice(0, 60)}${String(n)}`;
+    if ((await users.findByEmail(signInKey(candidate))) === null) return candidate;
+  }
+  return undefined;
+}
+
+/** Which account key this line asks for, or why it cannot have one. */
+function accountKeyOf(ctx: InviteContext, row: Row, line: InviteLine): { key: string; mailbox: boolean } | { refused: string } {
+  if (line.signInName !== undefined) {
+    const name = line.signInName.trim().toLowerCase();
+    if (!isSignInName(name)) return { refused: 'SIGN_IN_NAME_INVALID' };
+    return { key: signInKey(name), mailbox: false };
+  }
+  const column = ctx.door.block.address;
+  const address = column === undefined ? null : row[column];
+  if (typeof address !== 'string' || address.trim() === '') return { refused: 'NO_ADDRESS' };
+  const key = address.trim().toLowerCase();
+  if (!key.includes('@') || key.length > 320 || isNoMailbox(key)) return { refused: 'ADDRESS_NOT_USABLE' };
+  return { key, mailbox: true };
+}
+
+/** The role the server picks: never one the caller named. */
+async function roleForStart(deps: PeopleDeps, door: PeopleDoor, start: string | null, zone: string, at: number): Promise<Role> {
+  const roles = rolesRepo(deps.meta);
+  const before = door.beforeStart !== null && start !== null && start > dayIn(at, zone);
+  const slug = before ? door.beforeStart! : door.fromStart;
+  const role = await roles.findBySlug(slug);
+  if (role === null) throw new ConflictError('This app\'s role is not there.', 'CONFLICT', { reason: ROLE_NOT_INVITABLE, slug });
+  await assertInvitable(deps.meta, role, door);
+  return role;
+}
+
+async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, at: number): Promise<InviteResult> {
+  const { door, person, actorId } = ctx;
+  const { start, zone } = await startAndZone(deps, ctx, row);
+  const role = await roleForStart(deps, door, start, zone, at);
+  const users = usersRepo(deps.meta);
+  let user: User;
+  try {
+    user = await users.create({ email: account.key, name: displayNameOf(row, account.key), passwordHash: null, status: 'invited' }, at);
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+    return { row: rowKey, outcome: 'refused', reason: account.mailbox ? 'ADDRESS_ON_ANOTHER_ACCOUNT' : 'SIGN_IN_NAME_TAKEN' };
+  }
+  const bySlip = line.deliver === 'slip' || !account.mailbox;
+  let invite: MintedInvite;
+  try {
+    // `grantedBy` is the actor, so stopping them retires the links they issued.
+    await rolesRepo(deps.meta).assignToUser(user.id, role.id, actorId, at);
+    invite = await mintInvite(deps.meta, user.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone) } : {});
+    const linked = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: user.id, resetId: invite.resetId, createdBy: actorId }, at);
+    if (!linked.ok) {
+      await deps.meta.db.deleteFrom('adminium_users').where('id', '=', user.id).execute();
+      return { row: rowKey, outcome: 'refused', reason: linked.reason };
+    }
+  } catch (error) {
+    // Nothing is left half made: the account takes its role, token and link with it.
+    await deps.meta.db.deleteFrom('adminium_users').where('id', '=', user.id).execute();
+    throw error;
+  }
+  const emailSent = bySlip ? false : await ctx.mail(user, invite);
+  // HR holds the token only now, and only now does a later "seen" stop proving it was them.
+  const handed = bySlip || !emailSent;
+  if (handed) await users.stampCredentialIssued(user.id, actorId, at);
+  await ctx.audit({ category: 'rbac', action: 'user.invite', changes: { after: { userId: user.id, via: 'people-door', table: person.table.id, row: rowKey, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
+  return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
+}
+
+async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine, at: number): Promise<InviteResult> {
+  const { door, person } = ctx;
+  const row = await readPerson(person, ctx.rows, line.row);
+  if (row === null) return { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' };
+  const rowKey = rowKeyOf(person.table, row);
+  const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey });
+  if (accountOfRow(door, row, link ?? undefined) !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
+  const account = accountKeyOf(ctx, row, line);
+  if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
+  const holder = await usersRepo(deps.meta).findByEmail(account.key);
+  if (holder !== null) {
+    if (account.mailbox) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
+    const suggestion = await freeName(deps, signInNameOf(account.key) ?? '');
+    return { row: rowKey, outcome: 'refused', reason: 'SIGN_IN_NAME_TAKEN', ...(suggestion === undefined ? {} : { suggestion }) };
+  }
+  return inviteFree(deps, ctx, row, rowKey, line, account, at);
+}
+
+/** One outcome per line. A refused line never stops the others. */
+export async function invitePeople(deps: PeopleDeps, ctx: InviteContext, lines: readonly InviteLine[], at: number = Date.now()): Promise<InviteResult[]> {
+  const out: InviteResult[] = [];
+  for (const line of lines) {
+    try {
+      out.push(await inviteLine(deps, ctx, line, at));
+    } catch (error) {
+      const reason = (error as { details?: { reason?: unknown } }).details?.reason;
+      if (error instanceof ConflictError && typeof reason === 'string') out.push({ row: line.row, outcome: 'refused', reason });
+      else throw error;
+    }
   }
   return out;
 }

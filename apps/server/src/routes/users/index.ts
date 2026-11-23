@@ -26,25 +26,21 @@ import {
   passwordResetsRepo,
   rolesRepo,
   sessionsRepo,
-  settingsRepo,
   usersRepo,
   type Role,
   type User,
 } from '@adminium/meta';
 
-import { USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
-import { recipientLocale, translatorFor } from '../../i18n/server-i18n.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { getPrincipal, type RbacPrincipal } from '../../rbac/principal.js';
 import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
-import { linkOrigin } from '../../security/public-origin.js';
 import { toUserView } from '../auth/handlers.js';
 import { roleGiving } from '../roles/role-giving.js';
-import { INVITE_TOKEN_TTL_MS, mintInvite, type MintedInvite } from './invite.js';
+import { mintInvite, queueInviteMail, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
 import {
   userDeleteQuery,
@@ -116,70 +112,9 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
     (app as unknown as { closeUserConnections?: (id: string) => number }).closeUserConnections?.(userId);
   };
 
-  /**
-   * Queue the invitation mail. Returns whether it was QUEUED — not whether it
-   * arrived; the relay owns that, and the job's retry/dead-letter state is
-   * where an operator watches it. Never throws: the activation link in the
-   * reply is the fallback, so a broken mail path must not fail the invite that
-   * already created the user row.
-   */
-  /**
-   * Who the invitation says it is from. An API-key principal is nobody's
-   * session user (`actingUserId` returns null there), and a suspended or
-   * deleted actor can vanish between the invite and the send — so this always
-   * resolves to a printable noun rather than risking the empty string, which
-   * would ship "  invited you to join Acme" to a stranger. The fallback is
-   * translated into the RECIPIENT's locale, not the actor's.
-   */
-  async function inviterNameFor(request: FastifyRequest, recipientId: string): Promise<string> {
-    const actorId = actingUserId(request);
-    if (actorId !== null) {
-      const actor = await users.findById(actorId);
-      const name = actor?.name.trim() ?? '';
-      if (name !== '') return name;
-    }
-    // i18next binds `t` during init, so destructuring it is safe (same note as
-    // `email/builtins.ts`).
-    const { t } = await translatorFor(meta, recipientId);
-    return t('email:userInvite.inviterFallback', { defaultValue: 'An administrator' });
-  }
-
-  async function deliverInvite(
-    request: FastifyRequest,
-    user: User,
-    invite: MintedInvite,
-  ): Promise<boolean> {
-    try {
-      const queued = await enqueueEmail(
-        {
-          meta,
-          ...(emailSecret === undefined ? {} : { secret: emailSecret }),
-          logger: request.log,
-        },
-        {
-          to: user.email,
-          templateKey: USER_INVITE_TEMPLATE_KEY,
-          account: true,
-          locale: await recipientLocale(meta, user.id),
-          // Names come from BUILTIN_EMAIL_TEMPLATE_VARS['user-invite'].
-          vars: {
-            appName: await settingsRepo(meta).get('branding.appName'),
-            name: user.name,
-            email: user.email,
-            inviterName: await inviterNameFor(request, user.id),
-            // Not the caller's `Origin`: an API key can send any it likes, and
-            // the activation token would go to that host (security/public-origin.ts).
-            activationUrl: `${await linkOrigin(meta, request)}${invite.activationPath}`,
-          },
-          counts: { expiresInDays: Math.round(INVITE_TOKEN_TTL_MS / 86_400_000) },
-        },
-      );
-      return queued !== null;
-    } catch (error) {
-      request.log.warn({ err: error, userId: user.id }, 'could not queue the invitation email');
-      return false;
-    }
-  }
+  /** Queued as this request's actor; whether it was QUEUED, never whether it arrived (`invite.ts`). */
+  const deliverInvite = (request: FastifyRequest, user: User, invite: MintedInvite): Promise<boolean> =>
+    queueInviteMail({ meta, ...(emailSecret === undefined ? {} : { secret: emailSecret }) }, request, user, invite, actingUserId(request));
 
   const giving = roleGiving(app);
   const guarded = { preHandler: app.rbac.require(PERMISSIONS.usersManage) };

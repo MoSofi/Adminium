@@ -13,12 +13,14 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import { audited } from '../../audit/coverage.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
 import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
-import { accessStates, personTableOf, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
+import { accessStates, invitePeople, personTableOf, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
 import { appPeoplePermission } from '../../rbac/permissions.js';
+import { queueInviteMail } from '../users/invite.js';
 
 /** An app's key, with a later install's slug: `hr~kiln`. */
 const doorKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}(~[a-z0-9][a-z0-9-]{0,39})?$/, 'an app key');
@@ -40,6 +42,38 @@ const accessReply = z.object({
 });
 
 const MAX_ROWS = 100;
+
+/** Deliberately no role: the server picks it from the person's start date. */
+const inviteBody = z
+  .object({
+    rows: z
+      .array(
+        z
+          .object({
+            row: z.string().min(1).max(200),
+            signInName: z.string().min(1).max(64).optional(),
+            deliver: z.enum(['mail', 'slip']).optional(),
+            rehireOf: z.string().min(1).max(200).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_ROWS),
+  })
+  .strict();
+const inviteReply = z.object({
+  results: z.array(
+    z.object({
+      row: z.string(),
+      outcome: z.enum(['invited', 'confirm-sent', 'refused']),
+      reason: z.string().optional(),
+      suggestion: z.string().optional(),
+      userId: z.string().optional(),
+      emailSent: z.boolean().optional(),
+      slip: z.object({ token: z.string(), short: z.string().nullable(), expiresAt: z.number() }).optional(),
+    }),
+  ),
+});
 
 export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
   return async (app) => {
@@ -79,6 +113,32 @@ export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
         const keys = request.query.rows.split(',').map((one) => one.trim()).filter((one) => one !== '').slice(0, MAX_ROWS);
         const rows = await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), person.connectionId, person.view.model);
         return { people: await accessStates(deps, door, person, rows, actorOf(request), keys) };
+      },
+    );
+
+    app.post(
+      '/apps/:key/people/invite',
+      {
+        onRequest: app.requireAuth,
+        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { params: doorParams, body: inviteBody, response: { 200: inviteReply } },
+      },
+      async (request, reply) => {
+        const { door, person } = await doorFor(request, request.params.key);
+        const rows = await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), person.connectionId, person.view.model);
+        const actorId = actorOf(request);
+        const secret = app.authContext?.env.ADMINIUM_SECRET;
+        const results = await invitePeople(deps, {
+          door,
+          person,
+          rows,
+          actorId,
+          mail: (user, invite) => queueInviteMail({ meta: deps.meta, ...(secret === undefined ? {} : { secret }) }, request, user, invite, actorId),
+          audit: (entry) => app.rbac.audit(request, entry),
+        }, request.body.rows, app.rbac.now());
+        // A reply may carry a working sign-in link.
+        void reply.header('cache-control', 'no-store');
+        return { results };
       },
     );
   };

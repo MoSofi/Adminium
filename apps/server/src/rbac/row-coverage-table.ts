@@ -32,6 +32,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/add-ons/:key/oauth/callback': noRows('Changes nothing and reads no row: hands a provider\'s answer to the door page.'),
   'POST /api/v1/calendars/hook/:provider/:channel': noRows('A calendar service calling back: finds a channel by its id and asks for a read. No source row.'),
   'GET /api/v1/apps/:key/people/access': rows('visible', 'Each person is answered only after a read of their row through the reader\'s row limits.'),
+  'POST /api/v1/apps/:key/people/invite': rows('visible', 'Each person is invited only after a read of their row through the inviter\'s row limits.'),
   'GET /api/v1/calendar-feed': rows('visible', 'A person\'s feed link, on a row the reader may update through its row limits.'),
   'POST /api/v1/calendar-feed/renew': rows('visible', 'Renews a person\'s feed link, on a row the reader may update through its row limits.'),
   'GET /api/v1/calendar-sync/row': rows('visible', 'A person\'s calendar state, on a row the reader reaches through its row limits.'),
