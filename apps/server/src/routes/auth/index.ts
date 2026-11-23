@@ -47,7 +47,7 @@ import {
 } from './schema.js';
 import { createHash } from 'node:crypto';
 
-import { passwordResetsRepo, signInKey, usersRepo } from '@adminium/meta';
+import { manifestsRepo, passwordResetsRepo, signInKey, usersRepo } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { canonicalResetToken, hashToken } from '../../auth/sessions.js';
@@ -159,7 +159,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { rateLimitBucket: 'api' },
       schema: { response: { 200: authSignInOptionsReply } },
     },
-    async () => ({ names: await usersRepo(ctx().meta).hasSignInNames() }),
+    async () => {
+      const { meta } = ctx();
+      // A code is offered where an app can print a slip: one with staff accounts of its own.
+      const apps = await manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+      return { names: await usersRepo(meta).hasSignInNames(), codes: apps.some((one) => (one.document as { staffAccounts?: unknown } | null)?.staffAccounts !== undefined) };
+    },
   );
 
   app.post(

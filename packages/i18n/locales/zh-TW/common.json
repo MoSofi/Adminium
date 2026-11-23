@@ -37,7 +37,8 @@
       "identifier": "電子郵件或登入名稱",
       "identifierInvalid": "請輸入您的電子郵件或登入名稱。",
       "invalidIdentifier": "登入名稱或電子郵件與密碼不相符。",
-      "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。"
+      "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。",
+      "haveCode": "有代碼嗎？"
     },
     "forgot": {
       "title": "重設密碼",
@@ -113,6 +114,16 @@
       "failed": "操作未成功，請重試。",
       "retry": "重試",
       "continue": "繼續"
+    },
+    "code": {
+      "title": "輸入您的代碼",
+      "subtitle": "代碼在工作單位給您的紙條上。",
+      "label": "代碼",
+      "invalid": "請輸入紙條上的代碼。",
+      "submit": "繼續",
+      "back": "返回登入",
+      "failedTitle": "此代碼無效",
+      "failedBody": "請與紙條核對。如果仍然無效，請向工作單位索取新的代碼。"
     }
   },
   "nav": {

@@ -37,7 +37,8 @@
       "identifier": "E-Mail oder Anmeldename",
       "identifierInvalid": "Geben Sie Ihre E-Mail-Adresse oder Ihren Anmeldenamen ein.",
       "invalidIdentifier": "Anmeldename oder E-Mail und Passwort passen nicht zusammen.",
-      "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an."
+      "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an.",
+      "haveCode": "Haben Sie einen Code?"
     },
     "forgot": {
       "title": "Passwort zurücksetzen",
@@ -113,6 +114,16 @@
       "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
       "retry": "Erneut versuchen",
       "continue": "Weiter"
+    },
+    "code": {
+      "title": "Code eingeben",
+      "subtitle": "Er steht auf dem Zettel, den Ihr Arbeitgeber Ihnen gegeben hat.",
+      "label": "Code",
+      "invalid": "Geben Sie den Code von Ihrem Zettel ein.",
+      "submit": "Weiter",
+      "back": "Zurück zur Anmeldung",
+      "failedTitle": "Dieser Code funktioniert nicht",
+      "failedBody": "Vergleichen Sie ihn mit Ihrem Zettel. Wenn er weiterhin nicht funktioniert, bitten Sie Ihren Arbeitgeber um einen neuen."
     }
   },
   "nav": {

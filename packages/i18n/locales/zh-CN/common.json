@@ -37,7 +37,8 @@
       "identifier": "邮箱或登录名",
       "identifierInvalid": "请输入您的邮箱或登录名。",
       "invalidIdentifier": "登录名或邮箱与密码不匹配。",
-      "passwordSetSubtitleName": "请使用您的邮箱或登录名以及刚设置的密码登录。"
+      "passwordSetSubtitleName": "请使用您的邮箱或登录名以及刚设置的密码登录。",
+      "haveCode": "有代码？"
     },
     "forgot": {
       "title": "重置密码",
@@ -113,6 +114,16 @@
       "failed": "操作未成功，请重试。",
       "retry": "重试",
       "continue": "继续"
+    },
+    "code": {
+      "title": "输入您的代码",
+      "subtitle": "代码在工作单位给您的纸条上。",
+      "label": "代码",
+      "invalid": "请输入纸条上的代码。",
+      "submit": "继续",
+      "back": "返回登录",
+      "failedTitle": "此代码无效",
+      "failedBody": "请与纸条核对。如果仍然无效，请向工作单位索取新的代码。"
     }
   },
   "nav": {

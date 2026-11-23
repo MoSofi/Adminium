@@ -47,7 +47,8 @@ export default {
       "identifier": "Email or sign-in name",
       "identifierInvalid": "Enter your email or sign-in name.",
       "invalidIdentifier": "That sign-in name or email and password don’t match.",
-      "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose."
+      "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
+      "haveCode": "Have a code?"
     },
     "forgot": {
       "title": "Reset your password",
@@ -123,6 +124,16 @@ export default {
       "failed": "That did not work. Try again.",
       "retry": "Try again",
       "continue": "Continue"
+    },
+    "code": {
+      "title": "Enter your code",
+      "subtitle": "It’s on the slip your workplace gave you.",
+      "label": "Code",
+      "invalid": "Enter the code from your slip.",
+      "submit": "Continue",
+      "back": "Back to sign in",
+      "failedTitle": "That code doesn’t work",
+      "failedBody": "Check it against your slip. If it still doesn’t work, ask your workplace for a new one."
     }
   },
   "nav": {

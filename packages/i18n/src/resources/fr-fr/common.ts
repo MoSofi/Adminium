@@ -47,7 +47,8 @@ export default {
       "identifier": "E-mail ou nom de connexion",
       "identifierInvalid": "Saisissez votre e-mail ou votre nom de connexion.",
       "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
-      "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir."
+      "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir.",
+      "haveCode": "Vous avez un code ?"
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -123,6 +124,16 @@ export default {
       "failed": "Cela n’a pas fonctionné. Réessayez.",
       "retry": "Réessayer",
       "continue": "Continuer"
+    },
+    "code": {
+      "title": "Saisissez votre code",
+      "subtitle": "Il figure sur le billet remis par votre employeur.",
+      "label": "Code",
+      "invalid": "Saisissez le code inscrit sur votre billet.",
+      "submit": "Continuer",
+      "back": "Retour à la connexion",
+      "failedTitle": "Ce code ne fonctionne pas",
+      "failedBody": "Vérifiez-le sur votre billet. S’il ne fonctionne toujours pas, demandez-en un nouveau à votre employeur."
     }
   },
   "nav": {

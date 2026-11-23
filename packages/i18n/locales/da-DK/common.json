@@ -37,7 +37,8 @@
       "identifier": "E-mail eller loginnavn",
       "identifierInvalid": "Indtast din e-mail eller dit loginnavn.",
       "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
-      "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt."
+      "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt.",
+      "haveCode": "Har du en kode?"
     },
     "forgot": {
       "title": "Nulstil din adgangskode",
@@ -113,6 +114,16 @@
       "failed": "Det lykkedes ikke. Prøv igen.",
       "retry": "Prøv igen",
       "continue": "Fortsæt"
+    },
+    "code": {
+      "title": "Indtast din kode",
+      "subtitle": "Den står på den seddel, du har fået af din arbejdsplads.",
+      "label": "Kode",
+      "invalid": "Indtast koden fra din seddel.",
+      "submit": "Fortsæt",
+      "back": "Tilbage til login",
+      "failedTitle": "Den kode virker ikke",
+      "failedBody": "Tjek den mod din seddel. Hvis den stadig ikke virker, så bed din arbejdsplads om en ny."
     }
   },
   "nav": {

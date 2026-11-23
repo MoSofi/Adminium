@@ -7,14 +7,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { SignInForm } from '@adminium/ui';
+import { Button, SignInForm } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 import { useBranding } from '../shell/BrandMark.js';
 import { addressSurface } from './addressSurface.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
-import { useSignInNames } from './signInOptions.js';
+import { useSignInOptions } from './signInOptions.js';
 import { login, storeChallenge } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
 import { StaffHandover } from './StaffHandover.js';
@@ -29,7 +29,7 @@ export function LoginPage() {
   const [opening, setOpening] = useState<{ userName: string; appName: string | null } | null>(null);
   const queries = useQueryClient();
   // Anybody here who signs in with a name: the first field takes one.
-  const names = useSignInNames();
+  const { names, codes } = useSignInOptions();
 
   const finish = async (to: string | undefined, userName: string) => {
     // Whether this is an app's staff address, as its branding says: waited for, when the sign-in beat it here.
@@ -106,6 +106,15 @@ export function LoginPage() {
         // got before the box did anything.
         defaultRemember
         identifier={names}
+        {...(codes
+          ? {
+              footer: (
+                <Button variant="link" className="text-body-sm font-bold" onClick={() => void router.navigate({ to: '/login/code' })}>
+                  {t('auth.signIn.haveCode', 'Have a code?')}
+                </Button>
+              ),
+            }
+          : {})}
         loading={loading}
         error={error}
         onForgotPassword={() => void router.navigate({ to: '/forgot' })}
