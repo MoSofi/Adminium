@@ -86,5 +86,71 @@ for (const [dialect, available] of LEGS) {
         expect(row!['proposal_first_day']).toBeNull();
       });
     });
+
+    describe('deciding', () => {
+      const asked = async (who: 'ann' | 'bob', from: [string, string], to: [string, string]) => {
+        const made = await approved(who, from[0], from[1]);
+        const reply = await verb(who, made.id, 'change/ask', { first_day: to[0], last_day: to[1], seen: made.seen });
+        expect(said(reply), reply.body).toBe('ok');
+        return { id: made.id, seen: { status: 'approved', updated_at: card(reply).updated_at } };
+      };
+
+      it('moves the days in one go, and tells the person', async () => {
+        const { id, seen } = await asked('bob', ['2027-01-04', '2027-01-05'], ['2027-01-06', '2027-01-08']);
+        const before = await used(PERSON.bob);
+        const reply = await verb('max', id, 'change/decide', { to: 'approved', seen });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply)).toMatchObject({ status: 'approved', first_day: '2027-01-06', last_day: '2027-01-08', units: 3000, proposal_first_day: null, proposal_last_day: null });
+        expect(await used(PERSON.bob)).toBe(before + 1000);
+        expect(await liveDays(id)).toBe(6);
+        const [row] = await w.rows(`SELECT units_frozen FROM ${w.real('leave_requests')} WHERE id = ${id}`);
+        expect(Number(row!['units_frozen'])).toBe(3000);
+        const told = await w.rows(`SELECT person_user_id, reason FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'decided'`);
+        expect(told).toEqual([{ person_user_id: w.ids['bob'], reason: 'yours' }]);
+      });
+
+      it('may overlap its own old days', async () => {
+        const { id, seen } = await asked('bob', ['2027-01-11', '2027-01-12'], ['2027-01-12', '2027-01-13']);
+        const reply = await verb('max', id, 'change/decide', { to: 'approved', seen });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(await liveDays(id)).toBe(4);
+      });
+
+      it('declined, the original stands', async () => {
+        const { id, seen } = await asked('bob', ['2027-01-18', '2027-01-19'], ['2027-01-20', '2027-01-20']);
+        const before = await used(PERSON.bob);
+        const reply = await verb('max', id, 'change/decide', { to: 'declined', seen });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(card(reply)).toMatchObject({ first_day: '2027-01-18', last_day: '2027-01-19', proposal_first_day: null });
+        expect(await used(PERSON.bob)).toBe(before);
+        expect(await liveDays(id)).toBe(4);
+      });
+
+      it('leaves the original standing when the new days are no longer free', async () => {
+        const { id, seen } = await asked('bob', ['2027-01-25', '2027-01-25'], ['2027-01-26', '2027-01-26']);
+        const other = await w.ask('bob', asking({ employee_id: PERSON.bob, first_day: '2027-01-26', last_day: '2027-01-26' }));
+        expect(other.statusCode, other.body).toBe(201);
+        const before = await used(PERSON.bob);
+        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_OVERLAP');
+        expect(await liveDays(id)).toBe(2);
+        expect(await used(PERSON.bob)).toBe(before);
+        const [row] = await w.rows(`SELECT proposal_first_day FROM ${w.real('leave_requests')} WHERE id = ${id}`);
+        expect(row!['proposal_first_day']).not.toBeNull();
+      });
+
+      it('is for whoever decides; HR steps in with a note; never the person', async () => {
+        const { id, seen } = await asked('bob', ['2027-02-01', '2027-02-01'], ['2027-02-02', '2027-02-02']);
+        expect(said(await verb('bob', id, 'change/decide', { to: 'approved', seen }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('ann', id, 'change/decide', { to: 'approved', seen }))).toBe('404 NOT_FOUND');
+        expect(said(await verb('hana', id, 'change/decide', { to: 'approved', seen }))).toBe('422 VALIDATION_FAILED');
+        const reply = await verb('hana', id, 'change/decide', { to: 'approved', note: 'Max is off sick', seen });
+        expect(said(reply), reply.body).toBe('ok');
+      });
+
+      it('needs a change to decide', async () => {
+        const { id, seen } = await approved('bob', '2027-02-08', '2027-02-08');
+        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_MOVED');
+      });
+    });
   });
 }

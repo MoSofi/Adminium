@@ -8,6 +8,7 @@
  *   POST /leave/:connectionId/:table/:id/cancel   take back my request, before approval
  *   POST /leave/:connectionId/:table/:id/withdraw take back approved leave, with a reason
  *   POST /leave/:connectionId/:table/:id/change/ask   ask to move approved leave; holds no days
+ *   POST /leave/:connectionId/:table/:id/change/decide   approve or decline it
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -206,6 +207,16 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { first_day, last_day, first_part, last_part, seen } = request.body;
         return move(request, request.params, { verb: 'change/ask', seen, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
       },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/:id/change/decide',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'change/decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
     );
 
     app.get(
