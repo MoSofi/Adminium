@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The seam between the write service and the leave rules. Types only: nothing
+ * under `leave/` imports the write service as a value, so the service hands
+ * `settle` to the step as a function.
+ */
+import type { Kysely } from 'kysely';
+
+import type { TableLeaveRule } from '../connections/effective-schema.js';
+import type { SourceDatabase } from '../connections/manager.js';
+import type { NamedLock } from '../crud/capacity/locks.js';
+import type { ClimbStart } from '../crud/climb.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import type { WriteContext, WriteTarget } from '../crud/write-context.js';
+
+export type LeaveDb = Kysely<SourceDatabase>;
+
+/** One message of the app's outbox about a kept row. Spelled here so the seam the write service imports reaches no outbox module. */
+export interface LeaveMail {
+  connectionId: string;
+  appKey: string;
+  kind: string;
+  table: ResolvedTable;
+  row: Row;
+  repeatBy: string;
+  person?: unknown;
+  override?: { subject?: string | undefined; body?: string | undefined } | undefined;
+}
+
+export interface LeaveStep {
+  target: WriteTarget;
+  context: WriteContext;
+  action: 'create' | 'update';
+  values: Row;
+  rule: TableLeaveRule;
+}
+
+/** Add the totals up again from these rows, capped: the service's own settle, on this transaction. */
+export type LeaveSettle = (starts: readonly ClimbStart[]) => Promise<void>;
+
+/** What a form shows while a person picks days. A refusal is data, with its reason. */
+export interface LeaveQuote {
+  days: string;
+  skipped: { day: string; why: string; name?: string | undefined }[];
+  balanceBefore: string | null;
+  balanceAfter: string | null;
+  shortBy: string | null;
+  year: number | null;
+  /** Who would decide, by name alone: never why it is them. */
+  deciders: ({ step: number; userId: string } | { step: number; role: 'hr' })[];
+  refusal: { code: string; message: string; details?: Record<string, unknown> | undefined } | null;
+}
+
+/** What a person's Home and "Why is my balance this?" read. */
+export interface LeaveStandingReply {
+  asOf: string;
+  types: {
+    typeId: string;
+    code: string;
+    years: { year: number; opened: boolean; granted: number; carried: number; restored: number; taken: number; booked: number; pending: number; lapsed: number; overdraft: number; left: number }[];
+    lots: { tier: string | null; from: string; until: string | null; state: string; amount: number; used: number; left: number; virtual: boolean }[];
+  }[];
+}
+
+export interface LeaveRuntime {
+  /** The locks a write takes, named before they are held. */
+  names(step: LeaveStep, stored: Row | null): Promise<NamedLock[]>;
+  /** Under the locks, before the INSERT: the count, the start state, or a refusal. */
+  decide(db: LeaveDb, step: LeaveStep): Promise<Row>;
+  /** Under the locks, after the INSERT or UPDATE: days, charges, entries, events, notices, replay, settle. Answers what to run after commit. */
+  write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
+  /** The save's answer with nothing written and no lock taken. */
+  quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  /** A person's own figures, from the one read. Null when they are nobody in this app. */
+  standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
+}
+
+/** Who can sign in now, and who holds the app's HR role. */
+export interface LeaveAccounts {
+  active: ReadonlySet<string>;
+  hr: ReadonlySet<string>;
+}
+
+export interface LeaveDeps {
+  accounts: (connectionId: string, tableId: string) => Promise<LeaveAccounts>;
+  /** Whether this person's row came from the app's sample data. */
+  isSamplePerson: (db: LeaveDb, connectionId: string, people: ResolvedTable, employeeId: string) => Promise<boolean>;
+  /** A notice's mail, queued inside the caller's transaction. */
+  queueIn?: ((db: LeaveDb, input: LeaveMail) => Promise<{ id: unknown; settle: () => void } | null>) | undefined;
+  /** The app that holds a table, for its outbox. */
+  appKeyOf?: ((connectionId: string, tableId: string) => Promise<string | null>) | undefined;
+  now?: (() => number) | undefined;
+  /** Kept rows announce nothing, so what is cached of a table they changed is dropped after the commit. */
+  invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
+}

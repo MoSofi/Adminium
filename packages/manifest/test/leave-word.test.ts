@@ -63,6 +63,11 @@ describe('the leave word', () => {
     said(leaveManifest({ tables: withTable('notices', (table) => changed(table, 'post_key', ({ unique: _unique, ...column }) => column)) }), '"notices.post_key" is what posts a row once');
   });
 
+  it('has a lot add up what it has left, from what days charge and what moved out', () => {
+    said(leaveManifest({ tables: withTable('leave_lots', (table) => changed(table, 'used', ({ rules: _rules, ...column }) => column)) }), '"leave_lots.used" adds up what days charge');
+    said(leaveManifest({ tables: withTable('leave_lots', (table) => changed(table, 'moved', ({ rules: _rules, ...column }) => column)) }), '"leave_lots.moved" adds up what left the lot');
+  });
+
   it('keeps a type off a notice, and an empty end off a cover', () => {
     said(leaveManifest({ tables: withTable('notices', (table) => ({ ...table, columns: [...columnsOf(table), { ref: 'leave_type_id', type: 'text', maxLength: 36, nullable: true }] })) }), '"notices" holds no leave type');
     said(leaveManifest({ tables: withTable('covers', (table) => changed(table, 'to_day', (column) => ({ ...column, nullable: true }))) }), '"covers.to_day" is never empty');

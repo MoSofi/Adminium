@@ -39,6 +39,12 @@ describe('leaveState', () => {
     expect(year(state, 2026).opened).toBe(true);
   });
 
+  it('answers for a year no day falls in yet, when asked', () => {
+    const openYear = (which: number) => [lot(`virtual:${String(which)}`, which, 28000)];
+    const state = core.leaveState({ today: '2026-11-17', lots: [lot('a', 2026, 1000)], days: [], openYear, alsoYears: [2027] });
+    expect(year(state, 2027)).toMatchObject({ opened: false, granted: 28000, left: 28000 });
+  });
+
   it('does not open a year that already has lots', () => {
     let asked = 0;
     core.leaveState({ today: '2026-11-17', lots: [lot('a', 2026, 1000)], days: [row('1', '2026-11-18')], openYear: () => ((asked += 1), []) });

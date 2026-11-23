@@ -358,7 +358,7 @@ export interface OutboxProducers {
    * is kept or rolled back with the caller's write: what to call once that
    * commits (the screens told, the sender woken), or null when nothing was queued.
    */
-  queueKindIn?(db: Kysely<SourceDatabase>, input: KindInput): Promise<(() => void) | null>;
+  queueKindIn?(db: Kysely<SourceDatabase>, input: KindInput): Promise<{ id: unknown; settle: () => void } | null>;
 }
 
 /** A message of one kind about one row, asked for by a caller rather than heard from a write. */
@@ -371,6 +371,8 @@ export interface KindInput {
   repeatBy: string;
   person?: unknown;
   resend?: boolean | undefined;
+  /** The message's own words, stored on it and sent in place of its template's. */
+  override?: { subject?: string | undefined; body?: string | undefined } | undefined;
 }
 
 /**
@@ -481,6 +483,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       onAddress?: ((address: string | null) => void) | undefined;
       /** The row written inside the caller's transaction. */
       written?: ((row: Row) => void) | undefined;
+      /** Words of the caller's own, for this one message. */
+      override?: KindInput['override'];
       /** The row was removed: the message names no row, and is one of its own for each removal. */
       removed?: boolean | undefined;
     },
@@ -611,6 +615,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         } else values[cols.was] = kept;
       }
 
+      if (opts.override?.subject !== undefined && cols.subjectOverride !== undefined) values[cols.subjectOverride] = opts.override.subject;
+      if (opts.override?.body !== undefined && cols.bodyOverride !== undefined) values[cols.bodyOverride] = opts.override.body;
       return await deps.writes.create({
         target: { connectionId: box.connectionId, view, table: outbox, db, dialect: handle.dialect },
         values,
@@ -1002,7 +1008,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     return would ? address : null;
   }
 
-  async function queueKindIn(db: Kysely<SourceDatabase>, input: KindInput): Promise<(() => void) | null> {
+  async function queueKindIn(db: Kysely<SourceDatabase>, input: KindInput): Promise<{ id: unknown; settle: () => void } | null> {
     const found = await kindProducer(input);
     if (found === null) return null;
     let row: Row | null = null;
@@ -1010,18 +1016,24 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       now: Date.now(),
       db,
       ...(input.person === undefined ? {} : { person: input.person }),
+      ...(input.override === undefined ? {} : { override: input.override }),
       written: (value) => {
         row = value;
       },
     });
     if (!queued || row === null) return null;
-    const made = row;
-    return () => {
-      void (async () => {
-        const view = await deps.viewFor(found.box.connectionId);
-        if (view !== null) deps.announce?.(found.box.connectionId, view.table(found.box.definition.table), made, 'create');
-        deps.onQueued?.(found.box.appKey);
-      })().catch(() => {});
+    const made: Row = row;
+    const held = await deps.viewFor(found.box.connectionId);
+    const key = held?.table(found.box.definition.table).primaryKey[0];
+    return {
+      id: key === undefined ? null : (made[key] ?? null),
+      settle: () => {
+        void (async () => {
+          const view = await deps.viewFor(found.box.connectionId);
+          if (view !== null) deps.announce?.(found.box.connectionId, view.table(found.box.definition.table), made, 'create');
+          deps.onQueued?.(found.box.appKey);
+        })().catch(() => {});
+      },
     };
   }
 

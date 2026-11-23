@@ -6344,7 +6344,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               {
                 // The email is queued in the renewal's own transaction: the new code and its email are kept together, or neither is.
                 inside: async (db, after) => {
-                  settle = await producers!.queueKindIn!(db, { ...mail, row: after });
+                  settle = (await producers!.queueKindIn!(db, { ...mail, row: after }))?.settle ?? null;
                   if (settle === null) throw new NewLinkUnsent();
                 },
                 // Past this point the new code and its email are kept: what follows is told, never undone.
