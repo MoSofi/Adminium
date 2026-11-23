@@ -92,7 +92,8 @@ export default {
     "paymentsRefund": "Effectuer des remboursements",
     "paymentsView": "Voir l’activité des paiements et l’exporter",
     "privacyManage": "Trouver, télécharger et gérer les données d’une personne",
-    "privacyPeople": "Trouver, télécharger et effacer les données d’une personne"
+    "privacyPeople": "Trouver, télécharger et effacer les données d’une personne",
+    "privacyRecords": "Voir ce qui est conservé et qui a ouvert quoi, et placer des gels de suppression"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",

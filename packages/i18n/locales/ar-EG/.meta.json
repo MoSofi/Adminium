@@ -19411,6 +19411,30 @@
     "status": "mt",
     "srcHash": "96d5ac034e77"
   },
+  "email.personLinkConfirm.action": {
+    "status": "mt",
+    "srcHash": "1094e5b37221"
+  },
+  "email.personLinkConfirm.heading": {
+    "status": "mt",
+    "srcHash": "019ee7030018"
+  },
+  "email.personLinkConfirm.intro": {
+    "status": "mt",
+    "srcHash": "137806a8320c"
+  },
+  "email.personLinkConfirm.name": {
+    "status": "mt",
+    "srcHash": "decea2a8ddb6"
+  },
+  "email.personLinkConfirm.notice": {
+    "status": "mt",
+    "srcHash": "bf3eb955ffc7"
+  },
+  "email.personLinkConfirm.subject": {
+    "status": "mt",
+    "srcHash": "6621f70bf525"
+  },
   "email.picker.above": {
     "status": "mt",
     "srcHash": "c80af8a5fa04"
@@ -24574,6 +24598,10 @@
   "roles.permission.privacyPeople": {
     "status": "mt",
     "srcHash": "35035ad38368"
+  },
+  "roles.permission.privacyRecords": {
+    "status": "mt",
+    "srcHash": "bacb0d3e7f79"
   },
   "roles.permission.projectRead": {
     "status": "mt",

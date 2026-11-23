@@ -92,7 +92,8 @@ export default {
     "paymentsRefund": "Give refunds",
     "paymentsView": "See payment activity and export it",
     "privacyManage": "Find, download and manage a person’s data",
-    "privacyPeople": "Find, download and erase a person’s data"
+    "privacyPeople": "Find, download and erase a person’s data",
+    "privacyRecords": "See what is kept and who opened what, and place holds"
   },
   "rename": {
     "failed": "Could not rename the role",

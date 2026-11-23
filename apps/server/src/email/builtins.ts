@@ -128,6 +128,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'sign-in-code',
   'email-changed',
   'email-change-confirm',
+  // An account that already exists, asked whether a staff record of an app is theirs.
+  'person-link-confirm',
   /*
    * A client signing in by address alone: a one-use link to the app's own
    * guest side, and the same sign-in as a code for another device.
@@ -205,6 +207,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
    */
   'email-changed': ['appName', 'name', 'newEmail', 'phoneLine', 'contactLine'],
   'email-change-confirm': ['appName', 'name', 'email', 'currentEmail', 'confirmUrl', 'expiresInHours'],
+  'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
@@ -402,6 +405,39 @@ function emailChangeConfirmTemplate(t: Translate): BuiltinEmailTemplate {
           defaultValue:
             'Open this link while signed in to that account. It works only once and expires in {expiresInHours} hours. ' +
             'If you don’t know this account, ignore this email: nothing changes.',
+        }),
+      ),
+    ],
+    footer: linkFallback(t, VAR.confirmUrl),
+  };
+}
+
+function personLinkConfirmTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'person-link-confirm',
+    name: t('email:personLinkConfirm.name', { defaultValue: 'Confirm a staff record is yours' }),
+    subject: t('email:personLinkConfirm.subject', {
+      appName: VAR.appName,
+      defaultValue: 'Confirm your staff record on {appName}',
+    }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:personLinkConfirm.heading', { defaultValue: 'Is this you?' })),
+      paragraph(
+        'intro',
+        t('email:personLinkConfirm.intro', {
+          name: VAR.name,
+          appName: VAR.appName,
+          email: VAR.email,
+          defaultValue: 'Hi {name}, {appName} has a staff record for you and wants to link it to the account you sign in with as {email}.',
+        }),
+      ),
+      button(t('email:personLinkConfirm.action', { defaultValue: 'Yes, this is me' }), VAR.confirmUrl),
+      paragraph(
+        'notice',
+        t('email:personLinkConfirm.notice', {
+          expiresInDays: VAR.expiresInDays,
+          defaultValue: 'Open this link while signed in to that account. It works only once and expires in {expiresInDays} days. If this isn’t you, ignore this email: nothing changes.',
         }),
       ),
     ],
@@ -1025,6 +1061,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     signInCodeTemplate(t),
     emailChangedTemplate(t),
     emailChangeConfirmTemplate(t),
+    personLinkConfirmTemplate(t),
     signInLinkTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),

@@ -20,6 +20,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
+import { logOpens, loggedConnections } from '../../crud/read-log-door.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { ExportBusyError, type ExportBinding, type ExportEverything } from '../../export/everything.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -74,6 +75,9 @@ export function exportEverythingRoutes(deps: ExportEverythingRoutesDeps): Fastif
       },
       async (request, reply) => {
         const binding = await superAdminSession(request);
+        // The file holds every read-logged table whole: said in the log first, one row per database that has one.
+        const logged = await loggedConnections(app.rbac.meta);
+        await logOpens(app.rbac.meta, request, logged.map((connectionId) => ({ connectionId, tableRef: '*', rowKey: '*', subjectKey: null, door: 'zip' as const })));
         // Never refused by a trial's data folder past its limit: exporting everything is the way out of it.
         try {
           const started = await deps.exports.start(binding);

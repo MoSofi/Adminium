@@ -197,7 +197,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
   for (const connectionId of connections) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }

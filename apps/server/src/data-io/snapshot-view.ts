@@ -22,9 +22,10 @@ import { NotFoundError } from '../errors.js';
  *
  * `forOthers`: the view of whatever reads rows for somebody other than the
  * person signed in — a rule, an owner's code. Private tables are not in it
- * (`withoutPrivateTables`), so nothing of that kind can name one.
+ * (`withoutPrivateTables`), so nothing of that kind can name one. `forPrivacy`:
+ * the same for the privacy action, which still reads a read-logged table.
  */
-export async function loadSnapshotView(meta: MetaDb, connectionId: string, opts: { lists?: boolean; forOthers?: boolean } = {}): Promise<SnapshotView> {
+export async function loadSnapshotView(meta: MetaDb, connectionId: string, opts: { lists?: boolean; forOthers?: boolean; forPrivacy?: boolean } = {}): Promise<SnapshotView> {
   const snapshot = await snapshotsRepo(meta).latest(connectionId);
   if (snapshot === null) {
     throw new NotFoundError('No schema snapshot — introspect the connection first.', { connectionId });
@@ -32,7 +33,7 @@ export async function loadSnapshotView(meta: MetaDb, connectionId: string, opts:
   const active = await overridesRepo(meta).listForConnection(connectionId, { status: 'active' });
   const model = snapshot.schema as DatabaseModel;
   const whole = applyOverrides(model, active, { addOnTables: await addOnTablesFor(meta, connectionId, model) });
-  const effective = opts.forOthers === true ? withoutPrivateTables(whole) : whole;
+  const effective = opts.forPrivacy === true ? withoutPrivateTables(whole, { keepLogged: true }) : opts.forOthers === true ? withoutPrivateTables(whole) : whole;
   if (opts.lists !== true) return new SnapshotView(connectionId, effective);
   const values = new Map<string, readonly string[]>();
   for (const row of active) {

@@ -14,6 +14,8 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { auditEntityKeyPart } from '../schema/json-payloads.js';
 import type { AdminiumRemovedRowsTable } from '../schema/tables.js';
+import { holdsNothing, sweepKeeping } from './held-sweep.js';
+import { isRowHeld, type HeldKeys } from './holds.js';
 import { packJson, readJson } from './util.js';
 
 /** One link of a removed row that named a row: the link column, the table it points at, and the value it held. */
@@ -156,12 +158,20 @@ export function removedRowsRepo(meta: MetaDb) {
     },
 
     /** The retention sweep: removals older than the audit log keeps its entries. */
-    async gc(at: number, retentionDays: number): Promise<number> {
-      const res = await db
-        .deleteFrom('adminium_removed_rows')
-        .where('removedAt', '<', at - retentionDays * 86_400_000)
-        .executeTakeFirst();
-      return Number(res.numDeletedRows);
+    async gc(at: number, retentionDays: number, held?: HeldKeys): Promise<number> {
+      const cutoff = at - retentionDays * 86_400_000;
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db.deleteFrom('adminium_removed_rows').where('removedAt', '<', cutoff).executeTakeFirst();
+        return Number(res.numDeletedRows);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db.selectFrom('adminium_removed_rows').select(['id', 'connectionId', 'entityTable', 'entityId']).where('removedAt', '<', cutoff);
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) => isRowHeld(held, row.connectionId, row.entityTable, row.entityId),
+        remove: async (ids) => Number((await db.deleteFrom('adminium_removed_rows').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows),
+      });
     },
   };
 }

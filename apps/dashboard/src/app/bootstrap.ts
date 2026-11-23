@@ -458,7 +458,8 @@ export type SystemAction =
   | 'payments.refund'
   | 'payments.view'
   | 'privacy.manage'
-  | 'privacy.people';
+  | 'privacy.people'
+  | 'privacy.records';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it
@@ -472,7 +473,7 @@ export type SystemAction =
  * Nor does the privacy key: it reads a person's data past every limit, the
  * Admin role is not seeded with it, and a server that sends no list has none.
  */
-const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'privacy.manage', 'privacy.people']);
+const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'privacy.manage', 'privacy.people', 'privacy.records']);
 
 export function holdsSystemAction(bootstrap: BootstrapData, action: SystemAction): boolean {
   if (bootstrap.systemActions === undefined) {

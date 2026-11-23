@@ -51,8 +51,9 @@ import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
-import { fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
+import { assertNotPrivate, fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
+import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
 import { assertLinksReached, assertLinksToUnreadTables, assertListedCanOpen, assertNoUnreachedChildren, assertStaffColumns, linkRefused, reachedKeys, type LinkWriter, type StaffWriteOptions } from '../../crud/row-writes.js';
 import { applyLookupMask, fetchLookupValues } from '../../crud/lookups.js';
 import { presentOnly } from '../../crud/present-only.js';
@@ -547,8 +548,22 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     };
     /** The requests whose reply is one written row: a create, a change, a record's button. */
     const answersRow = new WeakSet<FastifyRequest>();
+    /** A read-logged table's row in a write's reply: its key alone. Every write route answers through here, a delete and a button included. */
+    const keyOfLogged = (table: ResolvedTable, row: unknown): unknown => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
+      return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
+    };
     app.addHook('preSerialization', async (request, _reply, payload) => {
       const ctx = limitedOf.get(request);
+      // Only the logged doors show a logged row, and a write is not one of them.
+      if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
+        const reply = payload as { data?: unknown; children?: unknown };
+        return {
+          ...reply,
+          ...('data' in reply ? { data: Array.isArray(reply.data) ? reply.data.map((row) => keyOfLogged(ctx.table, row)) : keyOfLogged(ctx.table, reply.data) } : {}),
+          ...('children' in reply ? { children: {} } : {}),
+        };
+      }
       const data = (payload as { data?: unknown } | null)?.data;
       if (ctx === undefined || !answersRow.has(request) || typeof data !== 'object' || data === null || Array.isArray(data)) return payload;
       const told = await toldRow(ctx, data as Row);
@@ -1982,6 +1997,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ctx,
           request.query,
         );
+        // A read-logged table opens here, for this table alone: its lookups and figures stay behind the wall.
+        const logged = ctx.table.table.readLog !== undefined;
         const listed = await runList({
           db: ctx.db,
           view: ctx.view,
@@ -1989,12 +2006,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           params: request.query,
           canReadPii: ctx.unmasked,
           dialect: ctx.dialect,
-          rowTest: rowTestOf(ctx.rows, ctx.table.id, 'read') ?? undefined,
+          rowTest: rowTestOf(logged ? throughLoggedDoor(ctx.rows, ctx.table.id) : ctx.rows, ctx.table.id, 'read') ?? undefined,
           lookups,
           measures,
           requiredColumns,
           derivedFields: fields,
         });
+        // Before the reply: a log that cannot be written answers 503, and the page is not sent.
+        if (logged) await logOpens(meta, request, await opensOfPage(ctx.db, ctx.connectionId, ctx.table, listed.data, 'list'));
         // A SQLite source's times as instants, as every reader elsewhere gets them.
         const read = ctx.dialect === 'sqlite' ? listed.data.map((row) => staffInstants(row, ctx.readTable, ctx.dialect)) : listed.data;
         return { ...listed, data: presentOnly(read, request.query.presentOnly) };
@@ -3241,8 +3260,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
         const pk = parseRecordId(ctx.table, request.params.recordId);
-        const row = await startRow(ctx, pk, 'read');
+        const logged = ctx.table.table.readLog !== undefined;
+        const row = await startRow(logged ? { ...ctx, rows: throughLoggedDoor(ctx.rows, ctx.table.id) } : ctx, pk, 'read');
         if (row === undefined) throw new NotFoundError('Record not found.', { pk });
+        if (logged) await logOpens(meta, request, [openOfStoredRow(ctx.connectionId, ctx.table, row, 'record')]);
         let data = staffRow(ctx.dialect, row, ctx.readTable, ctx.unmasked);
         const { lookups, measures, fields } = await projectionsFor(request, ctx, request.query);
         if (lookups.length > 0) {
@@ -3293,6 +3314,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
+        // Answered over every row where a rule takes the times, so it would read past the log.
+        if (ctx.table.table.readLog !== undefined) assertNotPrivate(ctx.table, 'no calendar reads its times');
         const query = request.query;
         const { exclude: excludeId, ...rest } = query;
         const columns = availabilityColumns(ctx.view, ctx.table, rest, ctx.unmasked);
@@ -3895,7 +3918,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const at = row.node.at;
           if (at.length === 0) continue;
           // A child table's own columns are shown as a read of it would show them.
-          const data = staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
+          // …and a read-logged child, by its key alone: this reply is no door of its log.
+          const data = row.node.target.table.table.readLog !== undefined
+            ? (keyOfLogged(row.node.target.table, row.record) as Row)
+            : staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
           if (at.length === 2) {
             const entry = { data };
             (shown[String(at[0])] ??= [])[Number(at[1])] = entry;

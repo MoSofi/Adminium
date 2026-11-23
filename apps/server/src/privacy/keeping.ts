@@ -91,7 +91,7 @@ export async function formAnswersKeeping(deps: { meta: MetaDb; manager: Pick<Con
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }
@@ -119,7 +119,7 @@ export async function chatTranscriptsKeeping(deps: { meta: MetaDb; manager: Pick
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }
@@ -161,7 +161,7 @@ export async function foundPeopleKeeping(deps: { meta: MetaDb; manager: Pick<Con
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }

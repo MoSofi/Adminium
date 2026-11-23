@@ -67,6 +67,7 @@ import type { AddOnInstalls } from '../../apps/table-ref.js';
 import { WEBSITES_MAX } from '@adminium/add-on-contracts/forms/websites';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { PRIVACY_EXPORT_REF, logOpens, privacyExportMark } from '../../crud/read-log-door.js';
 import { BANNER_LOCALES, filesRepo, isHttpsPageUrl, privacyExportsRepo, settingsRepo, usersRepo, type EnqueueJobInput, type MetaDb, type PrivacyExport, type SettingKey } from '@adminium/meta';
 
 import { audited } from '../../audit/coverage.js';
@@ -367,6 +368,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         const address = searchAddress(request.body.address);
         const found = await find(address, await scopeFor(request, address));
+        // Before the answer: a log that cannot be written answers 503, and says nothing of what was found.
+        await logOpens(meta, request, found.loggedRows.map((row) => ({ ...row, door: 'privacy' as const })));
         await app.rbac.audit(request, { category: 'data', action: 'privacy.find', changes: { after: { address: await hashOf(address), counts: countsOf(found.sources) } } });
         return {
           data: {
@@ -486,6 +489,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         if (row.status !== 'ready' || row.fileId === null) throw new ConflictError(`The download is ${row.status}.`, 'CONFLICT', { status: row.status });
         const file = await filesRepo(meta).findById(row.fileId);
         if (file === null || file.deletedAt !== null) throw new NotFoundError('The download is no longer stored.');
+        // A file that holds read-logged rows (marked when it was made): each download is an open of them.
+        const marked = await privacyExportMark(meta, row.id);
+        if (marked !== null) await logOpens(meta, request, [{ connectionId: marked.connectionId, tableRef: PRIVACY_EXPORT_REF, rowKey: row.id, subjectKey: null, door: 'privacy' }]);
         await app.rbac.audit(request, { category: 'export', action: 'privacy.export.download', changes: { after: { exportId: row.id, address: row.address, counts: row.counts } } });
         const stream = await deps.storage.read(file);
         return reply

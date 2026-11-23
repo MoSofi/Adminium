@@ -19,7 +19,7 @@
  */
 import type { ReadLimit, RolePermission, TableActions, UpdateLimit } from '@adminium/meta';
 
-import { grantMatches, grantsFromMatrixRows, parseGrant, type ParsedGrant } from './permissions.js';
+import { grantApplies, grantsFromMatrixRows, isNamedPermission, parseGrant, type ParsedGrant } from './permissions.js';
 import { readLimitOf, readLimitOfRow } from './read-limits.js';
 import type { PermissionSet } from './resolver.js';
 import { rowReachOfRow, rowReachesOf, type RowAction } from './row-limits.js';
@@ -31,8 +31,10 @@ const segmentHeld = (held: string, wanted: string): boolean => held === '*' || h
 const segmentsMeet = (a: string, b: string): boolean => a === '*' || b === '*' || a === b;
 
 /** Does one grant someone holds reach everything one wanted grant does? Either may carry wildcards. */
-function grantCovers(held: string, wanted: string): boolean {
+function grantCovers(held: string, wanted: string, named: ReadonlySet<string> | undefined): boolean {
   if (held === wanted) return true;
+  // A named table is held by name: a wildcard cannot hand on what it does not reach.
+  if (named !== undefined && isNamedPermission(named, wanted)) return false;
   const own = parseGrant(held);
   const asked = parseGrant(wanted);
   if (own === null || asked === null) return false;
@@ -60,10 +62,10 @@ function limitWithin(wanted: UpdateLimit, own: UpdateLimit): boolean {
   });
 }
 
-function writesWithin(limits: UpdateLimits | undefined, heldTo: UpdateLimit | null, wanted: UpdateLimit | null, permission: string): boolean {
+function writesWithin(limits: UpdateLimits | undefined, heldTo: UpdateLimit | null, wanted: UpdateLimit | null, permission: string, named: ReadonlySet<string> | undefined): boolean {
   if (heldTo === null) return true;
   if (wanted === null) return false;
-  return (limits?.limited ?? []).some((entry) => grantMatches(entry.grant, permission) && limitWithin(wanted, entry.limit));
+  return (limits?.limited ?? []).some((entry) => grantApplies(entry.grant, permission, named) && limitWithin(wanted, entry.limit));
 }
 
 function columnsWithin(heldTo: ReadonlySet<string> | null, wanted: ReadLimit | null): boolean {
@@ -123,9 +125,9 @@ function tableGrantWithin(held: PermissionSet, row: RolePermission, grant: Table
     // An import brings new rows, under the create limit.
     case 'create':
     case 'import':
-      return writesWithin(held.createLimits, createLimitOf(held, connectionId, table), createLimitOfRow(row), `table:${connectionId}:${table}:create`);
+      return writesWithin(held.createLimits, createLimitOf(held, connectionId, table), createLimitOfRow(row), `table:${connectionId}:${table}:create`, held.named);
     case 'update':
-      return writesWithin(held.updateLimits, updateLimitOf(held, connectionId, table), limitOfRow(row), `table:${connectionId}:${table}:update`) && rowsWithin(held, row, connectionId, table, 'update');
+      return writesWithin(held.updateLimits, updateLimitOf(held, connectionId, table), limitOfRow(row), `table:${connectionId}:${table}:update`, held.named) && rowsWithin(held, row, connectionId, table, 'update');
     case 'delete':
       return rowsWithin(held, row, connectionId, table, 'delete');
   }
@@ -137,7 +139,7 @@ export type GrantRow = Pick<RolePermission, 'resourceKind' | 'resourceRef' | 'ac
 const asStored = (row: GrantRow): RolePermission => ({ id: '', roleId: '', ...row });
 
 function holdsGrant(held: PermissionSet, row: RolePermission, grant: string): boolean {
-  if (![...held.grants].some((own) => grantCovers(own, grant))) return false;
+  if (![...held.grants].some((own) => grantCovers(own, grant, held.named))) return false;
   const parsed = parseGrant(grant);
   return parsed?.kind !== 'table' || tableGrantWithin(held, row, parsed);
 }

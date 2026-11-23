@@ -27,6 +27,7 @@
  * {@link LlmRoutesDeps}.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { reachOfRequest } from '../../crud/row-reach-request.js';
 import { parseDatabaseModel, type DatabaseModel } from '@adminium/engine';
@@ -308,7 +309,7 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
     if (run.createdBy !== null && run.createdBy === actorIdOf(request)) return run;
     const reach = await reachOfRequest(meta, request, run.connectionId);
     if (reach === null) return run;
-    if (reach === 'unreadable' || reach.view.model.tables.some((table) => table.private !== true && rowTestOf(reach.rows, table.id, 'read') !== null)) return gone();
+    if (reach === 'unreadable' || reach.view.model.tables.some((table) => !closedToOthers(table) && rowTestOf(reach.rows, table.id, 'read') !== null)) return gone();
     return run;
   }
 

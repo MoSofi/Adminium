@@ -8,7 +8,7 @@
  * holding one install's grant opens no other. Somebody without it learns
  * nothing of the app. A person's row is read through the caller's own row limits.
  */
-import { manifestsRepo, type InstalledManifest, type MetaDb } from '@adminium/meta';
+import { manifestsRepo, usersRepo, type InstalledManifest, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -18,10 +18,11 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
 import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
-import { accessStates, invitePeople, issueSignInLink, personTableOf, suspendPerson, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
+import { accessStates, invitePeople, issueSignInLink, personTableOf, suspendPerson, type PersonTable } from '../../people-accounts/service.js';
+import { confirmPersonLink, type LinkDeps } from '../../people-accounts/links.js';
 import type { StopAuditEntry } from '../../rbac/stop-account.js';
 import { appPeoplePermission } from '../../rbac/permissions.js';
-import { queueInviteMail, queueIssuedMail } from '../users/invite.js';
+import { queueInviteMail, queueIssuedMail, queuePersonLinkMail } from '../users/invite.js';
 
 /** An app's key, with a later install's slug: `hr~kiln`. */
 const doorKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}(~[a-z0-9][a-z0-9-]{0,39})?$/, 'an app key');
@@ -62,6 +63,8 @@ const inviteBody = z
       .max(MAX_ROWS),
   })
   .strict();
+const confirmBody = z.object({ token: z.string().min(1).max(256) }).strict();
+const confirmReply = z.object({ row: z.string() });
 const rowParams = z.object({ key: doorKey, row: z.string().min(1).max(200) });
 const suspendReply = z.object({ state: z.enum(['none', 'invited', 'active', 'suspended']) });
 const linkBody = z.object({ deliver: z.enum(['mail', 'slip']) }).strict();
@@ -83,7 +86,7 @@ const inviteReply = z.object({
   ),
 });
 
-export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
+export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const manifests = manifestsRepo(deps.meta, { encrypt: (value) => value, decrypt: (value) => value });
     const actorOf = (request: FastifyRequest): string => (request.user as { id: string }).id;
@@ -142,11 +145,28 @@ export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
           rows,
           actorId,
           mail: (user, invite) => queueInviteMail({ meta: deps.meta, ...(secret === undefined ? {} : { secret }) }, request, user, invite, actorId),
+          mailConfirm: (user, token, expiresAt) => queuePersonLinkMail({ meta: deps.meta, ...(secret === undefined ? {} : { secret }) }, request, user, token, expiresAt),
           audit: (entry) => app.rbac.audit(request, entry),
         }, request.body.rows, app.rbac.now());
         // A reply may carry a working sign-in link.
         void reply.header('cache-control', 'no-store');
         return { results };
+      },
+    );
+
+    app.post(
+      '/me/person-link/confirm',
+      {
+        onRequest: app.requireAuth,
+        config: { rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { body: confirmBody, response: { 200: confirmReply } },
+      },
+      async (request) => {
+        const user = await usersRepo(deps.meta).findById(actorOf(request));
+        if (user === null) throw new NotFoundError('This account is not here.');
+        const out = await confirmPersonLink(deps, user, request.body.token, app.rbac.now());
+        await app.rbac.audit(request, { category: 'rbac', action: 'user.person_link.confirm', changes: { after: { userId: user.id, row: out.row } } });
+        return out;
       },
     );
 

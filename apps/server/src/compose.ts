@@ -74,6 +74,11 @@ import {
   snapshotsRepo,
   assistantSessionsRepo,
   type PayableRef,
+  holdsRepo,
+  isRowHeld,
+  readLogRepo,
+  sweepRunsRepo,
+  type HeldKeys,
 } from '@adminium/meta';
 
 import { buildServer, type AdminiumServer, type BuildServerOptions } from './app.js';
@@ -384,7 +389,7 @@ import { assistEndedReporter, createYoursAssist, hasOperatorBuildKey, YOURS_KEY 
 import { createPromptService } from './llm/prompt-service.js';
 import { YOUR_DATABASE_STATUS } from './project/your-database-state.js';
 import { meViewsRoutes } from './routes/me-views/index.js';
-import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
+import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, loggedFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
 import { notificationsRoutes } from './routes/notifications/index.js';
 import { summariesRoutes } from './routes/summaries/index.js';
 import { onboardingRoutes } from './routes/onboarding/index.js';
@@ -420,9 +425,13 @@ import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/ind
 import { leaveRoutes } from './routes/leave/index.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { privacyRoutes } from './routes/privacy/index.js';
+import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
+import { effectiveDays } from './retention/floors.js';
+import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
+import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -2013,7 +2022,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (swept > 0 || dropped > 0 || adopted > 0 || released > 0) app.log.info({ swept, dropped, adopted, released }, 'public uploads sweep');
   });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
-    const swept = await sweepPrivacyExports(meta, storage);
+    // A download of somebody on hold stays. If who that is cannot be read, none goes this run.
+    let held: ReadonlySet<string>;
+    try {
+      held = await heldExportHashes({ meta, manager, secret: env.ADMINIUM_SECRET });
+    } catch (error) {
+      app.log.warn({ err: error }, 'privacy downloads sweep: held people could not be read, nothing deleted');
+      return;
+    }
+    const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
@@ -2552,7 +2569,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(
     async (api) => {
-      await api.register(peopleAccountsRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
@@ -2791,6 +2808,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           hiddenFile: hiddenFileCheck(meta, manager),
           // …and a file of a record its reader's role does not reach is not theirs either.
           reachesRecord: fileRecordCheck(meta, manager),
+          // A read-logged table's file: its content is logged first.
+          loggedFile: loggedFileCheck(meta, manager),
           // An app's own file column first (its rule, read fresh), then a page's block.
           columnFileBlock: async (input) => (await ruledFileColumn(meta, input)) ?? columnBlocks.forColumn(input),
           tableIdOf: (connectionId, table) => tableIdOf(meta, connectionId, table),
@@ -2983,6 +3002,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
+      await api.register(recordKeepingRoutes({ meta, manager }));
       await api.register(
         privacyRoutes({
           meta,
@@ -4896,13 +4916,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let purged = 0;
     let failed = 0;
     let lastDue: string | undefined;
-    for (;;) {
+    // A held person's files stay in the bin. If the holds cannot be read, none is purged this run.
+    let heldFiles: HeldKeys | null = null;
+    try {
+      heldFiles = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.warn({ err: error }, 'files retention sweep: holds could not be read, nothing purged');
+    }
+    for (; heldFiles !== null; ) {
       // `upload` only, asked in the query: an export's bytes are the exports
       // sweep's business and its retention is a different setting.
       const due = await repo.listTrashedUploadsBefore(at - trashDays * DAY_MS, { afterId: lastDue, limit: 100 });
       if (due.length === 0) break;
       lastDue = due[due.length - 1]!.id;
       for (const file of due) {
+        if (isRowHeld(heldFiles, file.entityConnectionId, file.entityTable, file.entityId)) continue;
         try {
           // BYTES FIRST, then the row: a row that survives a failed byte
           // deletion is retried on the next tick, where a byte deletion with no
@@ -4960,6 +4988,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const settings = settingsRepo(meta);
     const at = Date.now();
 
+    // FIRST, before anything is deleted: which rows are on hold. If that cannot be read, nothing goes tonight.
+    let held: HeldKeys;
+    try {
+      await refreshHoldKeys({ meta, manager });
+      held = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.error({ err: error }, 'retention sweep did not run: the keys of a hold could not be read');
+      await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: 'did-not-run', reason: 'hold-keys' });
+      return;
+    }
+
     // Fixed-policy, so they read no setting: a session past its own `expires_at`
     // and a used/expired reset token are not retained data, they are dead rows.
     // Both `gc()` implementations keep revoked/expired rows for 24 h so an
@@ -4977,13 +5016,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // exists yet; honouring the delete half alone would destroy exactly the rows
     // the operator asked to keep. Skipping instead means the table grows — a
     // problem you can still fix — and says so in the log.
-    const auditLogDays = await settings.get('retention.auditLogDays');
+    // After the floors (D35, R9): never under a year while the read log has anything to answer for.
+    const { auditLogDays, readLogDays } = await effectiveDays(meta, at);
     const auditArchive = await settings.get('retention.auditArchive');
-    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays);
+    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays, held);
     // The removed rows a table keeps (`removal.history`) go with the audit entries they sit beside, under the same veto.
     let removedRows: number | null = null;
     try {
-      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays);
+      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: removed rows purge failed');
     }
@@ -4993,7 +5033,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // are kept twice as long and `pending`/`waiting` rows are never
     // swept — they are work that has not happened yet.
     const automationRunsDays = await settings.get('retention.automationRunsDays');
-    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays);
+    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays, held);
 
     // Assistant sessions: close what a closed browser left open, then delete
     // the closed ones past their window, with their turns. A few lines in this
@@ -5048,10 +5088,28 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let notifications: number | null = null;
     try {
       const days = await settings.get('retention.notificationsDays');
-      notifications = await notificationsRepo(meta).gc(at, days);
+      notifications = await notificationsRepo(meta).gc(at, days, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: notification purge failed');
     }
+    // Sign-in events of people who only use an app's screens: 30 days, reading no setting (Q17).
+    let shortKept: number | null = null;
+    try {
+      shortKept = await auditRepo(meta).gcShortKeep(at, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: short-keep sign-in purge failed');
+    }
+    // Who opened what: its own period, never under a year, and not under `retention.auditArchive`.
+    let readLogRows: number | null = null;
+    try {
+      readLogRows = await readLogRepo(meta).gc(at, readLogDays, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: read log purge failed');
+    }
+    // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
+    const classes = await sweepRecordClasses({ meta, manager, log: app.log }, at, held);
+    const failedClass = Object.values(classes).some((one) => one.failed);
+    await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 
     app.log.info(
       {
@@ -5068,6 +5126,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         publicRequestStats,
         paymentEvents,
         notifications,
+        readLogRows,
+        shortKept,
         jobsDays,
         auditLogDays,
         automationRunsDays,

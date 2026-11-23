@@ -1045,5 +1045,13 @@
     "name": "Potvrzení nové přihlašovací adresy",
     "notice": "Otevřete tento odkaz, když jste přihlášeni k tomuto účtu. Funguje jen jednou a vyprší za {expiresInHours} h. Pokud tento účet neznáte, e-mail ignorujte: nic se nezmění.",
     "subject": "Potvrďte svou novou přihlašovací adresu pro {appName}"
+  },
+  "personLinkConfirm": {
+    "action": "Ano, to jsem já",
+    "heading": "Jste to vy?",
+    "intro": "Dobrý den, {name}, {appName} o vás vede záznam zaměstnance a chce ho propojit s účtem, kterým se přihlašujete jako {email}.",
+    "name": "Potvrzení, že záznam zaměstnance je váš",
+    "notice": "Otevřete tento odkaz, když jste k tomuto účtu přihlášeni. Funguje jen jednou a jeho platnost vyprší za {expiresInDays} dní. Pokud to nejste vy, tento e-mail ignorujte a nic se nezmění.",
+    "subject": "Potvrďte svůj záznam zaměstnance v {appName}"
   }
 }
