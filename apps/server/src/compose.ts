@@ -2569,7 +2569,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(
     async (api) => {
-      await api.register(peopleAccountsRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {

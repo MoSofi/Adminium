@@ -13,6 +13,7 @@ import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
 import { instantOfWall } from '../chat/hours.js';
+import { hashToken, mintToken } from '../auth/sessions.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
@@ -75,7 +76,7 @@ export interface PersonAccess {
 }
 
 const accountOfRow = (door: PeopleDoor, row: Row, link: PersonLink | undefined): string | null => {
-  if (link?.liveUserId != null) return link.liveUserId;
+  if (link?.liveUserId != null && link.confirmHash === null) return link.liveUserId;
   const held = row[door.block.identity];
   return typeof held === 'string' && held !== '' ? held : null;
 };
@@ -112,7 +113,7 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
       linkExpiresAt: live.length === 0 ? null : Math.max(...live.map((one) => one.expiresAt)),
       mayIssue: false,
     };
-    if (user === null || state === 'none') entry.why = 'NO_ACCOUNT';
+    if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
     else if (state === 'suspended') entry.why = 'SUSPENDED';
     else {
       try {
@@ -131,6 +132,8 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
 // --- when ----------------------------------------------------------------------
 
 const DAY_MS = 86_400_000;
+export const PERSON_LINK_TTL_MS = 7 * DAY_MS;
+const PERSON_LINK_TOKEN_PREFIX = 'admp_';
 const SLIP_MAX_MS = 14 * DAY_MS;
 /** A printed slip works until the end of this many working days after the person starts. */
 const SLIP_WORKING_DAYS = 3;
@@ -210,6 +213,8 @@ export interface InviteContext {
   actorId: string;
   /** Queues the invitation mail; whether it was queued. */
   mail(user: User, invite: MintedInvite): Promise<boolean>;
+  /** Queues "is this you?" to an account that already exists; whether it was queued. */
+  mailConfirm(user: User, token: string, expiresAt: number): Promise<boolean>;
   audit(entry: { category: 'rbac'; action: string; changes: { after: Record<string, unknown> } }): Promise<void>;
 }
 
@@ -325,6 +330,89 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
   return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
 }
 
+/**
+ * The address or name already has an account. An active one is asked, and only
+ * its own holder can say yes: no password is touched. A stopped one is taken up
+ * again only by a rehire naming the row it last held. Anything else is somebody
+ * else's account, and not this door's to touch.
+ */
+async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number): Promise<InviteResult> {
+  if (holder.status === 'suspended' && line.rehireOf !== undefined) {
+    const rehired = await rehire(deps, ctx, row, rowKey, line, account, holder, at);
+    if (rehired !== null) return rehired;
+  }
+  if (holder.status === 'active' && account.mailbox) return askToConfirm(deps, ctx, row, rowKey, holder, at);
+  if (account.mailbox) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
+  const suggestion = await freeName(deps, signInNameOf(account.key) ?? '');
+  return { row: rowKey, outcome: 'refused', reason: 'SIGN_IN_NAME_TAKEN', ...(suggestion === undefined ? {} : { suggestion }) };
+}
+
+/** Asks an account that already exists whether this row is theirs. The token opens nothing for anybody else. */
+async function askToConfirm(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, holder: User, at: number): Promise<InviteResult> {
+  const { door, person, actorId } = ctx;
+  // The role is judged now, so a request that could never finish is refused before anyone is mailed.
+  const { start, zone } = await startAndZone(deps, ctx, row);
+  await roleForStart(deps, door, start, zone, at);
+  const token = mintToken(PERSON_LINK_TOKEN_PREFIX);
+  const expiresAt = at + PERSON_LINK_TTL_MS;
+  const opened = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: holder.id, confirmHash: hashToken(token), confirmExpiresAt: expiresAt, createdBy: actorId }, at);
+  if (!opened.ok) return { row: rowKey, outcome: 'refused', reason: opened.reason };
+  const emailSent = await ctx.mailConfirm(holder, token, expiresAt);
+  await ctx.audit({ category: 'rbac', action: 'user.person_link.ask', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, expiresAt, emailSent } } });
+  // Shown only when no mail went: it is of no use to anyone but the signed-in holder.
+  return { row: rowKey, outcome: 'confirm-sent', emailSent, ...(emailSent ? {} : { slip: { token, short: null, expiresAt } }) };
+}
+
+/**
+ * A leaver comes back on the account they had: nothing of how they signed in
+ * survives, and they start from a new invitation. Null when `rehireOf` is not
+ * the row this account last held, or it holds a role this install did not give.
+ */
+async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number): Promise<InviteResult | null> {
+  const { door, person, actorId } = ctx;
+  const ended = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey: line.rehireOf! });
+  if (ended === null || ended.userId !== holder.id || ended.liveUserId !== null || ended.endedAt === null) return null;
+  const held = await rolesRepo(deps.meta).rolesForUser(holder.id);
+  if (held.some((role) => role.manifestId !== door.install.row.id)) return null;
+  const { start, zone } = await startAndZone(deps, ctx, row);
+  const role = await roleForStart(deps, door, start, zone, at);
+  const reset = await deps.meta.db.transaction().execute(async (trx) => {
+    const inTransaction = { ...deps.meta, db: trx };
+    if (!(await usersRepo(inTransaction).resetForRehire(holder.id, at))) return false;
+    const roles = rolesRepo(inTransaction);
+    for (const old of held) await roles.removeFromUser(holder.id, old.id);
+    await roles.assignToUser(holder.id, role.id, actorId, at);
+    await sessionsRepo(inTransaction).revokeAllForUser(holder.id, at);
+    await passwordResetsRepo(inTransaction).retireFor([holder.id], at);
+    return true;
+  });
+  if (!reset) return null;
+  const bySlip = line.deliver === 'slip' || !account.mailbox;
+  let invite: MintedInvite;
+  try {
+    invite = await mintInvite(deps.meta, holder.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone) } : {});
+    const linked = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: holder.id, resetId: invite.resetId, createdBy: actorId }, at);
+    if (!linked.ok) throw new ConflictError('This row was linked to somebody else.', 'CONFLICT', { reason: linked.reason });
+  } catch (error) {
+    // Back to stopped, with nothing to sign in with, so the rehire can simply be asked for again.
+    await usersRepo(deps.meta).updateStatus(holder.id, 'suspended', at);
+    await passwordResetsRepo(deps.meta).retireFor([holder.id], at);
+    throw error;
+  }
+  const user = (await usersRepo(deps.meta).findById(holder.id)) ?? holder;
+  const emailSent = bySlip ? false : await ctx.mail(user, invite);
+  const handed = bySlip || !emailSent;
+  if (handed) await usersRepo(deps.meta).stampCredentialIssued(holder.id, actorId, at);
+  await ctx.audit({ category: 'rbac', action: 'user.rehire', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, rehireOf: line.rehireOf, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
+  return { row: rowKey, outcome: 'invited', userId: holder.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
+}
+
+/** The role this person should hold now, for a link confirmed after the invitation was made. */
+export async function roleForRow(deps: PeopleDeps, door: PeopleDoor, person: PersonTable, row: Row, at: number): Promise<Role> {
+  const { start, zone } = await startAndZone(deps, { door, person }, row);
+  return roleForStart(deps, door, start, zone, at);
+}
+
 async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine, at: number): Promise<InviteResult> {
   const { door, person } = ctx;
   const row = await readPerson(person, ctx.rows, line.row);
@@ -335,11 +423,7 @@ async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine
   const account = accountKeyOf(ctx, row, line);
   if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
   const holder = await usersRepo(deps.meta).findByEmail(account.key);
-  if (holder !== null) {
-    if (account.mailbox) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
-    const suggestion = await freeName(deps, signInNameOf(account.key) ?? '');
-    return { row: rowKey, outcome: 'refused', reason: 'SIGN_IN_NAME_TAKEN', ...(suggestion === undefined ? {} : { suggestion }) };
-  }
+  if (holder !== null) return inviteHeld(deps, ctx, row, rowKey, line, account, holder, at);
   return inviteFree(deps, ctx, row, rowKey, line, account, at);
 }
 

@@ -283,6 +283,32 @@ export function usersRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows) === 1;
     },
 
+    /**
+     * A stopped account taken up again by a rehire: back to `invited`, with
+     * nothing of the person it was left to sign in with. Only while it is
+     * stopped, by status or by its date, so it cannot wipe somebody active.
+     */
+    async resetForRehire(userId: string, at: number = Date.now()): Promise<boolean> {
+      const active = userStatusSchema.parse('active');
+      const res = await db
+        .updateTable('adminium_users')
+        .set({
+          status: userStatusSchema.parse('invited'),
+          passwordHash: null,
+          totpSecretEncrypted: null,
+          totpEnabled: writeBool(meta, false),
+          recoveryCodes: null,
+          accessEndsAt: null,
+          credentialIssuedBy: null,
+          credentialIssuedAt: null,
+          updatedAt: at,
+        })
+        .where('id', '=', userId)
+        .where((eb) => eb.or([eb('status', '=', userStatusSchema.parse('suspended')), eb.and([eb('status', '=', active), eb('accessEndsAt', '<=', at)])]))
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
     /** Somebody other than this account's holder was handed a working sign-in link for it. */
     async stampCredentialIssued(userId: string, by: string, at: number = Date.now()): Promise<boolean> {
       const res = await db
