@@ -13,19 +13,19 @@
  * older than the period. An empty value on the way means never due.
  */
 import type { RecordClass } from '@adminium/manifest';
-import { appTablesRepo, isRowHeld, manifestsRepo, recordPeriodsRepo, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
+import { appTablesRepo, isRowHeld, manifestsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
 import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
-import { NO_SECRETS } from '../privacy/sources.js';
 
 const BATCH = 500;
 
 export interface ClassSweepDeps {
   meta: MetaDb;
+  crypto: CredentialCrypto;
   manager: Pick<ConnectionManager, 'data'>;
   log?: { warn: (object: unknown, message: string) => void } | undefined;
 }
@@ -189,7 +189,7 @@ async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entr
 export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held: HeldKeys, only?: ReadonlySet<string>): Promise<SweepClasses> {
   const out: SweepClasses = {};
   const periods = new Map((await recordPeriodsRepo(deps.meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
-  for (const install of await manifestsRepo(deps.meta, NO_SECRETS).list('app')) {
+  for (const install of await manifestsRepo(deps.meta, deps.crypto).list('app')) {
     const classes = (install.document as { recordClasses?: readonly RecordClass[] }).recordClasses ?? [];
     const connectionId = install.row.connectionId;
     if (classes.length === 0 || connectionId === null) continue;

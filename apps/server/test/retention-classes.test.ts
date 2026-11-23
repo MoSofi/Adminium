@@ -9,7 +9,9 @@ import { holdsRepo, recordPeriodsRepo, sweepRunsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
+import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { cutoffDay, sweepRecordClasses } from '../src/retention/record-classes.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -71,7 +73,7 @@ for (const [dialect, reachable] of LEGS) {
       return String((res.json() as { data: { id: unknown } }).data.id);
     };
     const name = (key: string) => `${s.connectionId}/staffapp/${key}`;
-    const deps = () => ({ meta: s.meta, manager: s.manager });
+    const deps = () => ({ meta: s.meta, crypto: addOnCredentialCryptoFromSecret(TEST_SECRET), manager: s.manager });
 
     beforeAll(async () => {
       s = await wholeServer(dialect, app(), {});

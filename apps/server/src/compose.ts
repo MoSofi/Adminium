@@ -3026,7 +3026,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
-      await api.register(recordKeepingRoutes({ meta, manager, sweepCron: RETENTION_GC_CRON }));
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON }));
       await api.register(
         privacyRoutes({
           meta,
@@ -5015,7 +5015,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // FIRST, before anything is deleted: which rows are on hold. If that cannot be read, nothing goes tonight.
     let held: HeldKeys;
     try {
-      await refreshHoldKeys({ meta, manager });
+      await refreshHoldKeys({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager });
       held = await holdsRepo(meta).heldKeys();
     } catch (error) {
       app.log.error({ err: error }, 'retention sweep did not run: the keys of a hold could not be read');
@@ -5138,7 +5138,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.log.warn({ err: error }, 'retention sweep: document purge failed');
     }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, manager, log: app.log }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 

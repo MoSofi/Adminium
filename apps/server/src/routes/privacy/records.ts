@@ -27,6 +27,7 @@ import {
   appTablesRepo,
   holdsRepo,
   manifestsRepo,
+  type CredentialCrypto,
   readLogRepo,
   realTableOf,
   recordPeriodsRepo,
@@ -55,7 +56,6 @@ import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
-import { NO_SECRETS } from '../../privacy/sources.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
@@ -64,6 +64,7 @@ import { classFigures, sweepRecordClasses } from '../../retention/record-classes
 
 export interface RecordKeepingDeps {
   meta: MetaDb;
+  crypto: CredentialCrypto;
   manager: Pick<ConnectionManager, 'data'>;
   /** When the nightly sweep runs, as its schedule says. */
   sweepCron: string;
@@ -222,7 +223,7 @@ const holdRow = (hold: Hold) => ({
 });
 
 export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsyncZod {
-  const { meta, manager } = deps;
+  const { meta, crypto, manager } = deps;
   return async (app) => {
     const records = app.rbac.require(PERMISSIONS.privacyRecords);
     const manage = app.rbac.require(PERMISSIONS.privacyManage);
@@ -233,7 +234,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
 
     /** The installed apps that declare record classes, on their databases. */
     async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[] }[]> {
-      const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
+      const installed = await manifestsRepo(meta, crypto).list('app');
       return installed.flatMap((entry) => {
         const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown };
         return entry.row.connectionId === null || document.recordClasses === undefined
@@ -255,7 +256,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
           const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
           const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
           // A database that cannot be read leaves its figures out, and the periods still show.
-          const figures = await classFigures({ meta, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
+          const figures = await classFigures({ meta, crypto, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
           classes.push({
             key: entry.key,
             label: entry.label,
@@ -658,12 +659,12 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const at = app.rbac.now();
       let held;
       try {
-        await refreshHoldKeys({ meta, manager });
+        await refreshHoldKeys({ meta, crypto, manager });
         held = await holdsRepo(meta).heldKeys();
       } catch {
         throw new AppError(503, 'HOLDS_UNREADABLE', 'The people on hold could not be read, so nothing was deleted. Try again in a moment.');
       }
-      const again = await sweepRecordClasses({ meta, manager, log: request.log }, at, held, failed);
+      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log }, at, held, failed);
       const classes = { ...last.classes, ...again };
       const state = Object.values(classes).some((one) => one.failed) ? ('partial' as const) : ('ran' as const);
       await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: app.rbac.now(), state, classes });

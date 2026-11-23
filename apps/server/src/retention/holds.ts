@@ -14,7 +14,7 @@
  * that is down cannot stop the sweep of an install that holds nobody.
  */
 import type { RecordClass } from '@adminium/manifest';
-import { appTablesRepo, holdsRepo, manifestsRepo, usersRepo, type Hold, type HoldKey, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, holdsRepo, manifestsRepo, usersRepo, type CredentialCrypto, type Hold, type HoldKey, type MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -23,11 +23,11 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ConflictError } from '../errors.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { personHashes } from '../privacy/export.js';
-import { NO_SECRETS } from '../privacy/sources.js';
 import { parseRecordId, fetchByPk } from '../crud/records.js';
 
 export interface HoldDeps {
   meta: MetaDb;
+  crypto: CredentialCrypto;
   manager: Pick<ConnectionManager, 'data'>;
 }
 
@@ -44,7 +44,7 @@ export function recordKept(): ConflictError {
  * account's): a person's download is kept while it matches one. Throws when one
  * cannot be read, and the caller then deletes no download this run.
  */
-export async function heldExportHashes(deps: HoldDeps & { secret: string }): Promise<ReadonlySet<string>> {
+export async function heldExportHashes(deps: Omit<HoldDeps, 'crypto'> & { secret: string }): Promise<ReadonlySet<string>> {
   const active = await holdsRepo(deps.meta).active();
   const hashes = new Set<string>();
   const add = async (address: string): Promise<void> => {
@@ -67,8 +67,8 @@ export async function heldExportHashes(deps: HoldDeps & { secret: string }): Pro
 }
 
 /** The record classes an installed app declares on a connection; none when it is gone. */
-export async function recordClassesOf(meta: MetaDb, connectionId: string, appKey: string): Promise<readonly RecordClass[]> {
-  const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
+export async function recordClassesOf(meta: MetaDb, crypto: CredentialCrypto, connectionId: string, appKey: string): Promise<readonly RecordClass[]> {
+  const installed = await manifestsRepo(meta, crypto).list('app');
   const entry = installed.find((one) => one.row.connectionId === connectionId && one.row.manifestKey === appKey);
   return (entry?.document as { recordClasses?: readonly RecordClass[] } | undefined)?.recordClasses ?? [];
 }
@@ -76,7 +76,7 @@ export async function recordClassesOf(meta: MetaDb, connectionId: string, appKey
 /** Every row of the held person in the app's record classes, the person's own row included. */
 async function keysOfHold(deps: HoldDeps, hold: Hold): Promise<HoldKey[]> {
   const keys: HoldKey[] = [{ connectionId: hold.connectionId, tableRef: hold.personTable, rowKey: hold.personKey }];
-  const classes = await recordClassesOf(deps.meta, hold.connectionId, hold.appKey);
+  const classes = await recordClassesOf(deps.meta, deps.crypto, hold.connectionId, hold.appKey);
   if (classes.length === 0) return keys;
   const view = await loadSnapshotView(deps.meta, hold.connectionId, { forPrivacy: true });
   const real = await appTablesRepo(deps.meta).realNames(hold.connectionId, hold.appKey);
