@@ -17,6 +17,7 @@
  *   POST /leave/:connectionId/notices/:id/read    my notice, read
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
+ *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -409,6 +410,45 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         // What proves a lapse lawful: on the record, with who and when.
         await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
         return { data };
+      },
+    );
+
+    /** The connection's leave table this person reads, for a route that names no table. */
+    async function theLeaveTable(request: FastifyRequest, connectionId: string) {
+      const [one] = await leaveTablesOf(request, connectionId);
+      if (one?.runtime.door === undefined) throw new NotFoundError('Record not found.');
+      return { ...one, door: one.runtime.door };
+    }
+
+    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+
+    app.post(
+      '/leave/:connectionId/covers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: z.object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64), from_day: dayText, to_day: dayText }).strict(), response: { 201: coverReply } },
+      },
+      async (request, reply) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        const data = await door.coverSet(target, rule, userId, request.body);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.cover.set', changes: { after: { ...data } } });
+        return reply.status(201).send({ data });
+      },
+    );
+
+    app.delete(
+      '/leave/:connectionId/covers/:id',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string() }) }) } },
+      },
+      async (request) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        await door.coverDelete(target, rule, userId, request.params.id);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.cover.end', changes: { before: { id: request.params.id } } });
+        return { data: { id: request.params.id } };
       },
     );
 

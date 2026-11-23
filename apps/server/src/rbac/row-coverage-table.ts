@@ -45,6 +45,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/:table/:id/sick/confirm-return': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/:table/record-past': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/notices/:id/read': rows('safe', 'Marks one notice read, only for the person it was written to; anyone else is told it is not there.'),
+  'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
+  'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
   'POST /api/v1/leave/:connectionId/expiry/:id/send': rows('safe', 'Queues one expiry notice\'s stored words again, for the app\'s HR alone; anyone else is told it is not there.'),
   'POST /api/v1/leave/:connectionId/expiry/:id/seen': rows('safe', 'Marks one expiry notice seen, only for the person it is about; anyone else is told it is not there.'),
   'GET /api/v1/leave/:connectionId/:table/state': rows('safe', 'A person\'s own figures, found by their signed-in id and worked out by the one leave read: nobody else\'s row is reachable.'),
