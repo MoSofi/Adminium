@@ -18,6 +18,7 @@
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
  *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
+ *   GET  /leave/:connectionId/:table/queue        what waits for me, a page at a time
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
@@ -139,6 +140,30 @@ const doorCardReply = z.object({
     alsoAway: z.array(z.object({ name: z.string(), days: z.array(z.string()) })).optional(),
     events: z.array(z.object({ kind: z.string(), at: z.string().nullable(), as_role: z.string().nullable(), from_state: z.string().nullable(), to_state: z.string().nullable(), data: z.record(z.string(), z.unknown()).nullable() })).optional(),
   }),
+});
+
+const queueReply = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      as: z.enum(['manager', 'cover', 'next-up', 'hr']),
+      status: z.string(),
+      step: z.number().nullable(),
+      name: z.string(),
+      first_day: z.string().nullable(),
+      last_day: z.string().nullable(),
+      first_part: z.string().nullable(),
+      last_part: z.string().nullable(),
+      units: z.number(),
+      updated_at: z.string().nullable(),
+      may: z.array(z.string()),
+      proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+      type: z.object({ id: z.string(), code: z.string() }).optional(),
+      label: z.literal('Time off').optional(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+  badge: z.string().optional(),
 });
 
 const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
@@ -467,6 +492,20 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       if (stored === undefined) throw new NotFoundError('Record not found.');
       return stored;
     }
+
+    app.get(
+      '/leave/:connectionId/:table/queue',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading what waits for this person: nothing changes') },
+        schema: { params: leaveParams, querystring: z.object({ cursor: z.string().max(300).optional(), limit: z.coerce.number().int().min(1).max(100).default(25) }), response: { 200: queueReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return runtime.door.queue(target, rule, userId, request.query);
+      },
+    );
 
     app.get(
       '/leave/:connectionId/:table/:id/card',

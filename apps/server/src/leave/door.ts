@@ -16,6 +16,7 @@ import { cardFor, type LeaveCard } from './card.js';
 import { deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
 import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
+import { queueFor, type LeaveQueue } from './queue.js';
 import { keptRows } from './rows.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
@@ -25,6 +26,8 @@ export interface LeaveDoor {
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
   /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
+  /** What waits for this person to decide, a page at a time. */
+  queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
   /** End a cover. */
@@ -101,6 +104,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         await keptRows(db, target.view, rule, target.dialect).remove('covers', [id]);
       });
       deps.invalidate?.(target.connectionId, rule.tables.covers);
+    },
+    async queue(target, rule, userId, page) {
+      return queueFor(await loadDoor(target.db, target, rule, userId, deps), page);
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);

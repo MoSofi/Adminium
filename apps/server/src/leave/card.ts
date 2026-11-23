@@ -42,7 +42,7 @@ const word = (value: unknown): string | null => (value === null || value === und
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
 
 /** A discreet type reaches a manager only for days since they became this person's manager. */
-function showsType(as: DoorRole, type: LeaveTypeFacts, person: LeavePerson, row: Row): boolean {
+export function showsType(as: DoorRole, type: LeaveTypeFacts, person: LeavePerson, row: Row): boolean {
   if (as === 'person' || as === 'hr') return true;
   if (as !== 'manager') return false;
   if (!type.discreet) return true;
@@ -51,7 +51,7 @@ function showsType(as: DoorRole, type: LeaveTypeFacts, person: LeavePerson, row:
 }
 
 /** The change waiting on this request, if one is. */
-function proposalOf(row: Row): LeaveCard['proposal'] | undefined {
+export function proposalOf(row: Row): LeaveCard['proposal'] | undefined {
   const [first, last] = [dayOf(row['proposal_first_day']), dayOf(row['proposal_last_day'])];
   return first === null || last === null ? undefined : { first_day: first, last_day: last, first_part: partOf(row['proposal_first_part']), last_part: partOf(row['proposal_last_part']) };
 }
@@ -97,7 +97,7 @@ async function alsoAwayOf(door: DoorFacts, row: Row, person: LeavePerson): Promi
 }
 
 /** The moves this person can make now. */
-function mayOf(door: DoorFacts, as: DoorRole, row: Row, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
+export function mayOf(door: DoorFacts, as: DoorRole, row: Row, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
   const status = String(row['status']);
   const changing = proposalOf(row) !== undefined;
   if (as === 'person') return { may: status === 'pending' ? ['cancel'] : status === 'approved' ? (changing ? ['withdraw'] : ['withdraw', 'change']) : [] };

@@ -5,6 +5,7 @@
  * engine's way, so a differently spelled day can never slip past a unique key.
  */
 import type { LeaveKeptKey } from '@adminium/manifest';
+import { sql } from 'kysely';
 
 import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Dialect } from '@adminium/engine';
@@ -98,12 +99,20 @@ export interface KeptRows {
   firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
+  /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
+  openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
   noteOf(requestId: string): Promise<string | null>;
   /** A request's events, oldest first. */
   eventsOf(requestId: string): Promise<Row[]>;
   /** The states of some requests, by id. */
   requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
+}
+
+/** A place in the queue. No `at` is a row never stamped with when it was asked: those read first. */
+export interface QueuePlace {
+  at: string | null;
+  id: string | null;
 }
 
 export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, dialect: Dialect): KeptRows {
@@ -256,6 +265,25 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
           .execute()) as Row[];
         for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
       }
+      return out;
+    },
+    async openRequests(of, after, limit) {
+      const [atRef, idRef] = [sql.ref('asked_at'), sql.ref('id')];
+      const idValue = (value: string): unknown => (of.columns.get('id')?.textish === true || !/^\d+$/.test(value) ? value : Number(value));
+      const open = () => db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never);
+      const out: Row[] = [];
+      if (after.at === null) {
+        let undated = open().where(sql<boolean>`${atRef} IS NULL` as never);
+        if (after.id !== null) undated = undated.where(sql<boolean>`${idRef} > ${idValue(after.id)}` as never);
+        out.push(...((await undated.orderBy('id' as never).limit(limit).execute()) as Row[]));
+        if (out.length >= limit) return out;
+      }
+      let dated = open().where(sql<boolean>`${atRef} IS NOT NULL` as never);
+      if (after.at !== null) {
+        const at = bindWriteValue(of.columns.get('asked_at')!, after.at, dialect);
+        dated = dated.where(sql<boolean>`(${atRef} > ${at} OR (${atRef} = ${at} AND ${idRef} > ${idValue(after.id ?? '0')}))` as never);
+      }
+      out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
       return out;
     },
     async noteOf(requestId) {
