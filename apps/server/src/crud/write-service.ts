@@ -680,7 +680,7 @@ export async function deleteRows(
  */
 export type CurrencyOf = () => Promise<string | null>;
 
-const NO_CURRENCY: CurrencyOf = () => Promise.resolve(null);
+export const NO_CURRENCY: CurrencyOf = () => Promise.resolve(null);
 
 /** The parent row a settle works on: its table, key and own currency column. */
 interface SettledRow {

@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/** The one shape of a leave run: preview to lines, apply per person, undo newest first. Types only. */
+import type { leaveCore as core } from '@adminium/manifest';
+
+import type { TableLeaveRule } from '../../connections/effective-schema.js';
+import type { WriteTarget } from '../../crud/write-context.js';
+import type { LeavePerson, LeaveSetup } from '../facts.js';
+import type { KeptRows } from '../rows.js';
+import type { LeaveDb, LeaveDeps, LeaveSettle } from '../types.js';
+import type { RunRequest } from './api.js';
+
+export type { LineView, Periods, RunRequest, RunView } from './api.js';
+
+/** One person's facts, read on the connection the step runs on. */
+export interface RunPerson {
+  db: LeaveDb;
+  target: WriteTarget;
+  rule: TableLeaveRule;
+  deps: PeriodDeps;
+  setup: LeaveSetup;
+  kept: KeptRows;
+  person: LeavePerson;
+  today: string;
+  at: string;
+  request: RunRequest;
+  /** Who is running it. */
+  by: string;
+}
+
+export interface PlannedLine {
+  personId: string;
+  typeId: string | null;
+  hash: core.RunLineHash;
+  /** What the screen shows and what `post` and `undo` read back. JSON. */
+  figures: Record<string, unknown>;
+  /** Nothing to do for this person: listed, and never posted. */
+  empty?: boolean | undefined;
+}
+
+export interface RunKind {
+  /** Refuses what cannot be run at all, before anything is read per person. */
+  check?(request: RunRequest, setup: LeaveSetup): void;
+  /** Refuses applying now, though the preview stands (a year not over everywhere). */
+  checkApply?(request: RunRequest, setup: LeaveSetup): void;
+  /** Whose lines to work out. All the company's real people when left out. */
+  people?(request: RunRequest, setup: LeaveSetup): string[];
+  plan(ctx: RunPerson): Promise<PlannedLine[]>;
+  /** Posts one line, under the person's lock and in their transaction. Answers what to run after the commit. */
+  post(ctx: RunPerson, line: PlannedLine, lineId: string): Promise<(() => void)[]>;
+  /** Takes one applied line back, or throws why it cannot be. */
+  undo(ctx: RunPerson, line: StoredLine): Promise<(() => void)[]>;
+}
+
+export interface StoredLine {
+  id: string;
+  runId: string;
+  personId: string;
+  typeId: string | null;
+  hash: string;
+  outcome: string;
+  figures: Record<string, unknown>;
+  appliedAt: string | null;
+  undoneAt: string | null;
+  error: string | null;
+}
+
+export type PeriodDeps = LeaveDeps & {
+  /** The write service's own settle, on this transaction. */
+  settleOn: (db: LeaveDb, dialect: WriteTarget['dialect']) => LeaveSettle;
+};

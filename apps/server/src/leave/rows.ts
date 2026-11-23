@@ -4,7 +4,7 @@
  * the caller's transaction, under the person's lock, with every value bound the
  * engine's way, so a differently spelled day can never slip past a unique key.
  */
-import type { LeaveKeptKey } from '@adminium/manifest';
+import { leaveCore as core, type LeaveKeptKey } from '@adminium/manifest';
 import { sql } from 'kysely';
 
 import type { TableLeaveRule } from '../connections/effective-schema.js';
@@ -101,6 +101,13 @@ export interface KeptRows {
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
   openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
+  /** A run's lines after a place, in order. */
+  runLines(runId: string, after: string | null, limit: number): Promise<Row[]>;
+  runLinesAll(runId: string): Promise<Row[]>;
+  /** How each line of a run ended. */
+  runOutcomes(runId: string): Promise<string[]>;
+  /** A later run still applied for this person and type: an earlier one cannot be undone under it. */
+  laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
   /** Some requests, whole, by id. */
@@ -289,6 +296,23 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       }
       out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
       return out;
+    },
+    async runLines(runId, after, limit) {
+      const of = table('runLines');
+      let query = eq(db.selectFrom(of.id as never).selectAll(), 'run_id', runId);
+      if (after !== null) query = query.where(sql<boolean>`${sql.ref('id')} > ${of.columns.get('id')?.textish === true || !/^\d+$/.test(after) ? after : Number(after)}` as never);
+      return (await query.orderBy('id' as never).limit(limit).execute()) as Row[];
+    },
+    async runLinesAll(runId) {
+      return (await eq(db.selectFrom(table('runLines').id as never).selectAll(), 'run_id', runId).orderBy('id' as never).execute()) as Row[];
+    },
+    async runOutcomes(runId) {
+      return ((await eq(db.selectFrom(table('runLines').id as never).select(['outcome'] as never), 'run_id', runId).execute()) as Row[]).map((row) => String(row['outcome']));
+    },
+    async laterLine(employeeId, typeId, runId) {
+      const rows = (await eq(eq(db.selectFrom(table('runLines').id as never).select(['run_id', 'leave_type_id'] as never), 'employee_id', employeeId), 'outcome', 'done').execute()) as Row[];
+      const later = rows.filter((row) => core.compareIds(String(row['run_id']), runId) > 0 && (typeId === null || row['leave_type_id'] === null || String(row['leave_type_id']) === typeId));
+      return later.length === 0 ? null : String(later.sort((a, b) => core.compareIds(String(b['run_id']), String(a['run_id'])))[0]!['run_id']);
     },
     async openRequestsOf(of, employeeId) {
       return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];

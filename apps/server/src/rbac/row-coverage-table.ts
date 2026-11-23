@@ -15,6 +15,8 @@ const LEAVE_VERB = 'A leave move, judged under the person\'s lock against who th
 
 const LEAVE_DOOR = 'A fixed answer worked out for this person by decidersOf; a row they may not decide is not there.';
 
+const LEAVE_RUN = 'HR\'s alone, by the app\'s HR role: anyone else is told it is not there. Each person is written under their own lock.';
+
 export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   // --- /about
   'GET /api/v1/about': noRows('The product\'s own version and update check.'),
@@ -54,6 +56,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/:table/contested/preview': rows('safe', LEAVE_DOOR),
   'POST /api/v1/leave/:connectionId/:table/contested/apply': rows('safe', LEAVE_VERB),
   'GET /api/v1/leave/:connectionId/:table/:id/card': rows('safe', LEAVE_DOOR),
+  'POST /api/v1/leave/:connectionId/runs': rows('safe', LEAVE_RUN),
+  'GET /api/v1/leave/:connectionId/runs/:id': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
   'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
   'POST /api/v1/leave/:connectionId/expiry/:id/send': rows('safe', 'Queues one expiry notice\'s stored words again, for the app\'s HR alone; anyone else is told it is not there.'),

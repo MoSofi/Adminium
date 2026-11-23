@@ -14,6 +14,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
 import type { LeaveDoor } from './door-types.js';
+import type { Periods } from './periods/api.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
 
@@ -88,6 +89,8 @@ export interface LeaveRuntime {
   isSample(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<boolean>;
   /** The door's fixed answers: who decides, the card, the queue, the team, who is away, contested days and covers. */
   door?: LeaveDoor | undefined;
+  /** Leave runs: year close, recount, change of terms, a leaver, a closure, opening balances. HR's. */
+  periods?: Periods | undefined;
   /** A person's own figures, from the one read. Null when they are nobody in this app. */
   standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }

@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/** What a leave run answers, as types and nothing else: the runtime names them. */
+import type { TableLeaveRule } from '../../connections/effective-schema.js';
+import type { WriteTarget } from '../../crud/write-context.js';
+
+/** What HR asks for. */
+export interface RunRequest {
+  kind: string;
+  year?: number | undefined;
+  /** One person, for a run about one person. */
+  scope?: { employee_id?: string | undefined } | undefined;
+  input?: Record<string, unknown> | undefined;
+}
+
+export interface RunView {
+  id: string;
+  kind: string;
+  year: number | null;
+  state: string;
+  made_by: string | null;
+  at: string | null;
+  counts: Record<string, number>;
+}
+
+export interface LineView {
+  id: string;
+  employee_id: string;
+  name: string;
+  leave_type_id: string | null;
+  outcome: string;
+  figures: Record<string, unknown>;
+  applied_at: string | null;
+  undone_at: string | null;
+  error: string | null;
+}
+
+export interface Periods {
+  preview(target: WriteTarget, rule: TableLeaveRule, userId: string, request: RunRequest): Promise<{ run: RunView; lines: LineView[]; nextCursor: string | null }>;
+  read(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, page: { cursor?: string | undefined; limit?: number | undefined }): Promise<{ run: RunView; lines: LineView[]; nextCursor: string | null }>;
+}

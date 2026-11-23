@@ -6,6 +6,10 @@
  */
 import type { MetaDb } from '@adminium/meta';
 
+import type { TableLeaveRule } from '../src/connections/effective-schema.js';
+import type { WriteTarget } from '../src/crud/write-context.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+
 import { leaveManifest, leaveTables, refOf, type Doc } from '../../../packages/manifest/test/leave-fixture.js';
 import type { Dialect, WholeServer } from './whole-server.helpers.js';
 import { wholeServer } from './whole-server.helpers.js';
@@ -135,9 +139,17 @@ export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppM
   return w;
 }
 
+/** The write target the leave code runs on, as a route builds it. */
+export async function leaveTarget(w: LeaveWorld, dialect: Dialect): Promise<{ target: WriteTarget; rule: TableLeaveRule }> {
+  const view = await loadSnapshotView(w.meta, w.connectionId);
+  const table = view.table(w.t('leave_requests'));
+  const { db } = await w.manager.data(w.connectionId);
+  return { target: { connectionId: w.connectionId, view, table, db, dialect } as unknown as WriteTarget, rule: table.table!.leave! };
+}
+
 /** Every request and what it wrote, gone: the people and the setup stay. */
 export async function clearLeave(w: LeaveWorld): Promise<void> {
-  for (const ref of ['request_notes', 'sick_records', 'leave_day_lots', 'leave_entries', 'request_events', 'notices', 'leave_days', 'leave_balances', 'leave_lots', 'leave_requests', 'covers']) await w.rows(`DELETE FROM ${w.real(ref)}`);
+  for (const ref of ['period_run_lines', 'period_runs', 'expiry_notices', 'request_notes', 'sick_records', 'leave_day_lots', 'leave_entries', 'request_events', 'notices', 'leave_days', 'leave_balances', 'leave_lots', 'leave_requests', 'covers']) await w.rows(`DELETE FROM ${w.real(ref)}`);
 }
 
 /** Puts somebody away today, on approved leave with no request of its own to count against. */

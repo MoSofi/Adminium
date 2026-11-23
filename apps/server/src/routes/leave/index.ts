@@ -24,6 +24,7 @@
  *   POST /leave/:connectionId/:table/contested/preview   who competes for a limit's places
  *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
+ *   POST /leave/:connectionId/runs, GET …/runs/:id   HR's leave runs
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
@@ -227,6 +228,11 @@ const contestedApplied = z.object({
     stopped: z.object({ id: z.string(), code: z.string(), message: z.string() }).optional(),
   }),
 });
+
+const runView = z.object({ id: z.string(), kind: z.string(), year: z.number().nullable(), state: z.string(), made_by: z.string().nullable(), at: z.string().nullable(), counts: z.record(z.string(), z.number()) });
+const runLine = z.object({ id: z.string(), employee_id: z.string(), name: z.string(), leave_type_id: z.string().nullable(), outcome: z.string(), figures: z.record(z.string(), z.unknown()), applied_at: z.string().nullable(), undone_at: z.string().nullable(), error: z.string().nullable() });
+const runPage = z.object({ data: z.object({ run: runView, lines: z.array(runLine), nextCursor: z.string().nullable() }) });
+const runParams = z.object({ connectionId: z.string().min(1).max(64), id: z.string().min(1).max(64) });
 
 const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
 const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
@@ -723,6 +729,45 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.end', changes: { before: { id: request.params.id } } });
         await door.retellReports(target, rule, ended.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
         return { data: { id: request.params.id } };
+      },
+    );
+
+    /** The leave runs of this connection, for somebody signed in who reads its leave. */
+    async function runsOf(request: FastifyRequest, connectionId: string) {
+      const { runtime, target, rule, userId } = await theLeaveTable(request, connectionId);
+      if (runtime.periods === undefined) throw new NotFoundError('There is no leave here.');
+      return { periods: runtime.periods, target, rule, userId };
+    }
+
+    app.post(
+      '/leave/:connectionId/runs',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: z.object({ connectionId: z.string().min(1).max(64) }),
+          body: z.object({ kind: z.string().min(1).max(32), year: z.number().int().min(1970).max(9999).optional(), scope: z.object({ employee_id: z.string().min(1).max(64).optional() }).strict().optional(), input: z.record(z.string(), z.unknown()).optional() }).strict(),
+          response: { 201: runPage },
+        },
+      },
+      async (request, reply) => {
+        const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
+        const data = await periods.preview(target, rule, userId, request.body);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.run.preview', changes: { after: { run: data.run.id, kind: data.run.kind, year: data.run.year, counts: data.run.counts } } });
+        return reply.status(201).send({ data });
+      },
+    );
+
+    app.get(
+      '/leave/:connectionId/runs/:id',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('HR reading a run\'s lines: nothing changes') },
+        schema: { params: runParams, querystring: z.object({ cursor: z.string().max(64).optional(), limit: z.coerce.number().int().min(1).max(200).optional() }), response: { 200: runPage } },
+      },
+      async (request) => {
+        const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
+        return { data: await periods.read(target, rule, userId, request.params.id, request.query) };
       },
     );
 
