@@ -17,7 +17,7 @@
  * expires on the same schedule either way. A challenge carries the flag to
  * the session it becomes, and a re-minted session inherits it.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_TOUCH_INTERVAL_MS, readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
@@ -40,6 +40,32 @@ export const RESET_TOKEN_TTL_MS = 30 * 60_000;
 /** `<prefix>` + 32 random bytes base64url (43 chars of payload). */
 export function mintToken(prefix: string): string {
   return `${prefix}${randomBytes(32).toString('base64url')}`;
+}
+
+/** Crockford's base 32: no I, L, O or U to misread off a printed slip. */
+const SLIP_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const SLIP_LENGTH = 10;
+
+/** A code short enough to type off a printed slip: 50 bits, only as good as the limit on guessing it. */
+export function mintSlipCode(): string {
+  let code = '';
+  for (let at = 0; at < SLIP_LENGTH; at += 1) code += SLIP_ALPHABET[randomInt(SLIP_ALPHABET.length)];
+  return code;
+}
+
+/** As a person reads it off the paper: `ABCDE-FGHJK`. */
+export const slipCodeText = (code: string): string => `${code.slice(0, 5)}-${code.slice(5)}`;
+
+/**
+ * A sign-in link's token as it was stored. A printed code may come back in
+ * lower case, with spaces or a hyphen, and with I, L and O for 1 and 0.
+ * Anything else is left exactly as it came.
+ */
+export function canonicalResetToken(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed.startsWith(RESET_TOKEN_PREFIX)) return trimmed;
+  const code = trimmed.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  return code.length === SLIP_LENGTH && [...code].every((char) => SLIP_ALPHABET.includes(char)) ? code : trimmed;
 }
 
 /** SHA-256 hex of the full token string — the only form stored at rest. */

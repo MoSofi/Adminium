@@ -311,7 +311,7 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
   try {
     // `grantedBy` is the actor, so stopping them retires the links they issued.
     await rolesRepo(deps.meta).assignToUser(user.id, role.id, actorId, at);
-    invite = await mintInvite(deps.meta, user.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone) } : {});
+    invite = await mintInvite(deps.meta, user.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone), short: true } : {});
     const linked = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: user.id, resetId: invite.resetId, createdBy: actorId }, at);
     if (!linked.ok) {
       await deps.meta.db.deleteFrom('adminium_users').where('id', '=', user.id).execute();
@@ -327,7 +327,7 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
   const handed = bySlip || !emailSent;
   if (handed) await users.stampCredentialIssued(user.id, actorId, at);
   await ctx.audit({ category: 'rbac', action: 'user.invite', changes: { after: { userId: user.id, via: 'people-door', table: person.table.id, row: rowKey, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
-  return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
+  return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: invite.short, expiresAt: invite.expiresAt } } : {}) };
 }
 
 /**
@@ -390,7 +390,7 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
   const bySlip = line.deliver === 'slip' || !account.mailbox;
   let invite: MintedInvite;
   try {
-    invite = await mintInvite(deps.meta, holder.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone) } : {});
+    invite = await mintInvite(deps.meta, holder.id, at, bySlip ? { expiresAt: slipExpiry(at, start, zone), short: true } : {});
     const linked = await personLinksRepo(deps.meta).open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: holder.id, resetId: invite.resetId, createdBy: actorId }, at);
     if (!linked.ok) throw new ConflictError('This row was linked to somebody else.', 'CONFLICT', { reason: linked.reason });
   } catch (error) {
@@ -404,7 +404,7 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
   const handed = bySlip || !emailSent;
   if (handed) await usersRepo(deps.meta).stampCredentialIssued(holder.id, actorId, at);
   await ctx.audit({ category: 'rbac', action: 'user.rehire', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, rehireOf: line.rehireOf, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
-  return { row: rowKey, outcome: 'invited', userId: holder.id, emailSent, ...(handed ? { slip: { token: invite.token, short: null, expiresAt: invite.expiresAt } } : {}) };
+  return { row: rowKey, outcome: 'invited', userId: holder.id, emailSent, ...(handed ? { slip: { token: invite.token, short: invite.short, expiresAt: invite.expiresAt } } : {}) };
 }
 
 /** The role this person should hold now, for a link confirmed after the invitation was made. */
@@ -508,12 +508,12 @@ export async function issueSignInLink(
   let link: MintedInvite;
   let emailSent = false;
   if (user.status === 'invited') {
-    link = await mintInvite(deps.meta, user.id, at, { expiresAt });
+    link = await mintInvite(deps.meta, user.id, at, { expiresAt, short: bySlip });
     await personLinksRepo(deps.meta).open({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: target.rowKey, userId: user.id, resetId: link.resetId, createdBy: ctx.actorId }, at);
     if (!bySlip) emailSent = await ctx.mailInvite(user, link);
     if (bySlip || !emailSent) await users.stampCredentialIssued(user.id, ctx.actorId, at);
   } else {
-    link = await mintIssued(deps.meta, user.id, at, expiresAt);
+    link = await mintIssued(deps.meta, user.id, at, expiresAt, { short: bySlip });
     // Whoever is signed in as them now is signed out: the next person in is whoever holds this link.
     await sessionsRepo(deps.meta).revokeAllForUser(user.id, at);
     ctx.closeConnections(user.id);
@@ -522,5 +522,5 @@ export async function issueSignInLink(
   }
   const handed = bySlip || !emailSent;
   await ctx.audit({ category: 'rbac', action: 'user.signin_link.issue', changes: { after: { userId: user.id, via: 'people-door', table: ctx.person.table.id, row: target.rowKey, expiresAt, handed } } });
-  return { emailSent, ...(handed ? { slip: { token: link.token, short: null, expiresAt } } : {}) };
+  return { emailSent, ...(handed ? { slip: { token: link.token, short: link.short, expiresAt } } : {}) };
 }

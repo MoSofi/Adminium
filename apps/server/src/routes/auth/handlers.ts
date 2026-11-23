@@ -44,6 +44,7 @@ import {
   RESET_TOKEN_TTL_MS,
   clearSessionCookie,
   consumeChallenge,
+  canonicalResetToken,
   createChallenge,
   SHARED_DEVICE_IDLE_MS,
   sessionIdleMs,
@@ -424,7 +425,7 @@ export async function resetPasswordHandler(
   // another forgot-password round trip.
   await assertPasswordPolicy(ctx.meta, body.newPassword, 'newPassword');
 
-  const row = await resets.findValidByTokenHash(hashToken(body.token), now);
+  const row = await resets.findValidByTokenHash(hashToken(canonicalResetToken(body.token)), now);
   if (row === null) throw invalidCredentials('Invalid or expired reset token.');
 
   const user = await users.findById(row.userId);

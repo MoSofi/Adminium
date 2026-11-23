@@ -92,7 +92,8 @@ for (const [dialect, available] of LEGS) {
     it('a slip puts the token in the reply, stamps who held it, and it opens the account', async () => {
       const got = await invite('hana', { row: await row({ email: 'slip@example.test', start: day(1) }), deliver: 'slip' });
       expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
-      expect(got.slip?.token).toBeTruthy();
+      expect(got.slip?.token).toMatch(/^[0-9A-HJKMNP-TV-Z]{10}$/);
+      expect((got.slip as unknown as { short: string }).short).toBe(`${got.slip!.token.slice(0, 5)}-${got.slip!.token.slice(5)}`);
       expect(got.slip!.expiresAt).toBeLessThanOrEqual(Date.now() + 14 * DAY);
       const user = (await usersRepo(s.meta).findById(got.userId!))!;
       expect(user.credentialIssuedBy).toBe(s.ids['hana']);
