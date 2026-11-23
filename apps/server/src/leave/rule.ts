@@ -14,7 +14,8 @@ function keptIds(model: Pick<EffectiveModel, 'tables'>): ReadonlySet<string> {
   const known = KEPT.get(model);
   if (known !== undefined) return known;
   const ids = new Set<string>();
-  for (const table of model.tables) {
+  // A hand-built target may carry a model with no tables: nothing of it is kept.
+  for (const table of model.tables ?? []) {
     const rule = table.leave;
     if (rule !== undefined) for (const key of LEAVE_KEPT_KEYS) ids.add(rule.tables[key]);
   }

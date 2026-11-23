@@ -13,9 +13,20 @@ import type { ClimbStart } from '../crud/climb.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
-import type { KindInput } from '../outbox/producers.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
+
+/** One message of the app's outbox about a kept row. Spelled here so the seam the write service imports reaches no outbox module. */
+export interface LeaveMail {
+  connectionId: string;
+  appKey: string;
+  kind: string;
+  table: ResolvedTable;
+  row: Row;
+  repeatBy: string;
+  person?: unknown;
+  override?: { subject?: string | undefined; body?: string | undefined } | undefined;
+}
 
 export interface LeaveStep {
   target: WriteTarget;
@@ -76,7 +87,7 @@ export interface LeaveDeps {
   /** Whether this person's row came from the app's sample data. */
   isSamplePerson: (db: LeaveDb, connectionId: string, people: ResolvedTable, employeeId: string) => Promise<boolean>;
   /** A notice's mail, queued inside the caller's transaction. */
-  queueIn?: ((db: LeaveDb, input: KindInput) => Promise<{ id: unknown; settle: () => void } | null>) | undefined;
+  queueIn?: ((db: LeaveDb, input: LeaveMail) => Promise<{ id: unknown; settle: () => void } | null>) | undefined;
   /** The app that holds a table, for its outbox. */
   appKeyOf?: ((connectionId: string, tableId: string) => Promise<string | null>) | undefined;
   now?: (() => number) | undefined;
