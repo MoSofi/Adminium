@@ -60,6 +60,20 @@ export interface WriteActor {
   madeBy?: string | null | undefined;
 }
 
+/**
+ * What the leave door is doing, on a write of `origin: 'leave'`: the verb, who
+ * does it, and what they saw. Set only by `routes/leave` and the leave jobs.
+ */
+export interface LeaveAct {
+  verb: string;
+  /** The signed-in person, or null for a job. */
+  by: string | null;
+  note?: string | null | undefined;
+  /** The state and stamp the person saw the row in. */
+  seen?: { status: string; updated_at?: unknown } | undefined;
+  data?: Readonly<Record<string, unknown>> | undefined;
+}
+
 export interface WriteContext {
   origin: WriteOrigin;
   /**
@@ -84,6 +98,8 @@ export interface WriteContext {
    * nothing.
    */
   stamps?: 'left-out' | undefined;
+  /** The leave door's act (`origin: 'leave'`). */
+  leave?: LeaveAct | undefined;
   /**
    * When the thing the write records really happened, as the writer's device
    * says: a door scan made offline and sent later. Absent, the write happened
