@@ -42,6 +42,22 @@ for (const engine of META_ENGINES) {
       expect(await audited('record.update')).toBe(before + 1);
     });
 
+    it('audits a decision and a cover', async () => {
+      const asked = await w.ask('ann', asking({ first_day: '2026-12-21', last_day: '2026-12-22' }));
+      expect(asked.statusCode, asked.body).toBe(201);
+      const row = made(asked);
+      const before = await audited('record.update');
+      const decided = await w.send('max', 'POST', door(`/${String(row.id)}/decide`), { to: 'approved', seen: { status: 'pending', updated_at: String(row.updated_at) } });
+      expect(said(decided), decided.body).toBe('ok');
+      expect(await audited('record.update')).toBe(before + 1);
+      const set = await w.send('max', 'POST', kept('/covers'), { for_user_id: w.ids['max'], cover_user_id: w.ids['hana'], from_day: '2026-12-28', to_day: '2026-12-29' });
+      expect(set.statusCode, set.body).toBe(201);
+      expect(await audited('leave.cover.set')).toBe(1);
+      const ended = await w.send('max', 'DELETE', kept(`/covers/${String((JSON.parse(set.body) as { data: { id: string } }).data.id)}`));
+      expect(said(ended), ended.body).toBe('ok');
+      expect(await audited('leave.cover.end')).toBe(1);
+    });
+
     it('audits a report and a recorded absence', async () => {
       const before = await audited('record.create');
       const sick = await w.send('ann', 'POST', door('/sick'), { first_day: '2026-11-17', client_key: 'leave-meta-engine-key-0001' });
