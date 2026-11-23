@@ -124,6 +124,7 @@ import { up as up0104 } from './0104_connect_link_address.js';
 import { up as up0105 } from './0105_revoke_stopped_keys.js';
 import { up as up0106 } from './0106_owner_row_limits_pending.js';
 import { up as up0150 } from './0150_read_log.js';
+import { up as up0151 } from './0151_holds.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -235,4 +236,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0105_revoke_stopped_keys', up: up0105 },
   { name: '0106_owner_row_limits_pending', up: up0106 },
   { name: '0150_read_log', up: up0150 },
+  { name: '0151_holds', up: up0151 },
 ];

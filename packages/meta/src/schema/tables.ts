@@ -49,6 +49,29 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** A person whose records the sweep must leave alone (0151). */
+export interface AdminiumHoldsTable {
+  id: string;
+  connectionId: string;
+  appKey: string;
+  personTable: string;
+  personKey: string;
+  userId: string | null;
+  reason: string;
+  placedBy: string;
+  placedAt: number;
+  liftedBy: string | null;
+  liftedAt: number | null;
+}
+
+/** The held person's row keys, as last read from the source database (0151). */
+export interface AdminiumHoldKeysTable {
+  holdId: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+}
+
 /** Who opened whose record (0150). Keys only, never a value. */
 export interface AdminiumReadLogTable {
   id: string;
@@ -2483,6 +2506,8 @@ export interface MetaDB {
   adminium_audit_log: AdminiumAuditLogTable;
   adminium_notifications: AdminiumNotificationsTable;
   adminium_read_log: AdminiumReadLogTable;
+  adminium_holds: AdminiumHoldsTable;
+  adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -2613,6 +2638,8 @@ export const META_TABLE_NAMES = [
   'adminium_audit_log',
   'adminium_notifications',
   'adminium_read_log',
+  'adminium_holds',
+  'adminium_hold_keys',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',
