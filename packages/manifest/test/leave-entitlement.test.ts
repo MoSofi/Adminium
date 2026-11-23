@@ -100,6 +100,15 @@ describe('the US, earned as you go', () => {
     expect(core.earnedBy(joined, '2026-12-31')).toBe(joined.amount);
   });
 
+  it('marks its 15 days as a default for HR to confirm, not a legal figure, until HR sets a number', () => {
+    expect(core.unitedStates().defaults).toEqual([{ field: 'days_per_year', value: 15, isDefault: true, legalFigure: false, confirmBy: 'hr' }]);
+    expect(core.unitedStates(null).defaults).toHaveLength(1);
+    expect(core.unitedStates(20).defaults).toEqual([]);
+    expect(core.unitedStates().lotsFor(whole('2019-01-01'), 2026)[0]!.amount).toBe(15000);
+    expect(core.englandWales.defaults).toEqual([]);
+    expect(core.germany.defaults).toEqual([]);
+  });
+
   it('treats a lot with no rule as earned in full', () => {
     expect(core.earnedBy({ amount: 5000 }, '2020-01-01')).toBe(5000);
   });

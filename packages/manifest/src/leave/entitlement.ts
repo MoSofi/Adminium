@@ -92,9 +92,23 @@ export function earnedBy(lot: { amount: number; earn?: EarnRule | null | undefin
   return gone >= periods ? lot.amount : floorDiv(lot.amount * gone, periods);
 }
 
+/**
+ * A figure a preset starts with that no law sets. The setup screen shows it as
+ * a default for HR to confirm, never as a legal figure.
+ */
+export interface PresetDefault {
+  field: string;
+  value: number;
+  isDefault: true;
+  legalFigure: false;
+  confirmBy: 'hr';
+}
+
 /** What a country's starting rules say beyond the lots. */
 export interface LeavePreset {
   key: string;
+  /** The figures still at their default, for the setup screen. */
+  defaults: readonly PresetDefault[];
   /** How many days ahead a notice must go for days to lapse. */
   minNoticeDays: number;
   /** How long after a notice is sent it counts as read, when nobody saw it. */

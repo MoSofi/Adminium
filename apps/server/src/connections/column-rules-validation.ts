@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1468,10 +1468,8 @@ export function leaveRuleIssue(raw: unknown, table: TableModel, model: DatabaseM
   for (const key of LEAVE_TABLE_KEYS) {
     const named = model.tables.find((candidate) => candidate.id === tables[key]);
     if (named === undefined) return `The leave rule of ${table.name} names no table for ${key}.`;
-    if (key in LEAVE_COLUMNS) {
-      const issue = has(named, Object.keys(LEAVE_COLUMNS[key as LeaveKeptKey]));
-      if (issue !== null) return issue;
-    }
+    const issue = has(named, Object.keys(key in LEAVE_COLUMNS ? LEAVE_COLUMNS[key as LeaveKeptKey] : LEAVE_SETUP_COLUMNS[key as LeaveSetupKey]));
+    if (issue !== null) return issue;
   }
   return null;
 }

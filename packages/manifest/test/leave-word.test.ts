@@ -53,6 +53,11 @@ describe('the leave word', () => {
     said(leaveManifest({ tables: withRequest((table) => changed(table, 'client_key', ({ rules: _rules, ...column }) => column)) }), 'client_key" is the request\'s retry key');
   });
 
+  it('holds the app\'s own tables to the columns the engine reads', () => {
+    said(leaveManifest({ tables: withTable('locations', (table) => ({ ...table, columns: columnsOf(table).filter((column) => column['ref'] !== 'policy_group_id') })) }), '"locations" has no column "policy_group_id"');
+    said(leaveManifest({ tables: withTable('days', (table) => changed(table, 'day', (column) => ({ ...column, type: 'text', maxLength: 10 }))) }), '"days.day" must be date');
+  });
+
   it('holds the keys that keep a slot and a post single', () => {
     said(leaveManifest({ tables: withTable('leave_days', ({ unique: _unique, ...table }) => table) }), '"leave_days" holds (employee_id, day, part, live) unique');
     said(leaveManifest({ tables: withTable('notices', (table) => changed(table, 'post_key', ({ unique: _unique, ...column }) => column)) }), '"notices.post_key" is what posts a row once');
