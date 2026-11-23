@@ -1468,6 +1468,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       return (await ledgersListing(meta, db, connectionId, people, { [key]: whole ? Number(employeeId) : employeeId })).length > 0;
     },
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
+    // A notice's mail, in the save's own transaction.
+    queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
   const recordWrites = createWriteService({

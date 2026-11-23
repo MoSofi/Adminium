@@ -14,6 +14,7 @@ import { applyReplay, openYears, type ApplyContext } from './apply.js';
 import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
+import { tellPeople } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
 import type { LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStep } from './types.js';
 
@@ -41,6 +42,7 @@ export interface LeaveJudged {
   /** The figures as they stand. */
   before: core.LeaveStanding | null;
   deciders: core.Deciders;
+  facts: core.DeciderFacts;
   twoSteps: boolean;
   status: core.LeaveState;
   step: number | null;
@@ -136,7 +138,7 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
       }
     }
   }
-  return { judged: { setup, kept, person, type, policy, today, count, stored, state, before, deciders, twoSteps, status, step: status === 'pending' ? 1 : null } };
+  return { judged: { setup, kept, person, type, policy, today, count, stored, state, before, deciders, facts, twoSteps, status, step: status === 'pending' ? 1 : null } };
 }
 
 /** Units as a form shows them: 4500 is "4.5". */
@@ -204,9 +206,14 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     }
     if (type.isBalance) await applyReplay(ctx, { mode: 'judge', fresh });
     await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: 'asked', by_user_id: step.context.actor?.id ?? null, as_role: 'person', from_state: null, to_state: status, data: { units: count.units }, at });
+    // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
+    const noticeKind: core.LeaveNoticeKind | null = status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
+    const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
+    const settled = noticeKind === null ? [] : await tellPeople(db, ctx, deps, { kind: noticeKind, requestId, step: judged.step }, told);
     const connectionId = step.target.connectionId;
     return () => {
-      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
+      for (const one of settled) one();
+      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events', 'notices'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
     };
   };
 

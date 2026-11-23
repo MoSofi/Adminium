@@ -96,6 +96,8 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       // SQLite keeps JSON in a TEXT column, so an object is written as its text whatever the column reads as.
       if (next !== null && typeof next === 'object' && !(next instanceof Date)) next = JSON.stringify(next);
       else if (typeof next === 'boolean' && dialect === 'sqlite') next = next ? 1 : 0;
+      // SQLite would keep a number sent to a text column as `1.0`.
+      else if (typeof next === 'number' && column.textish) next = String(next);
       else if (next !== null) next = bindWriteValue(column, next, dialect);
       out[name] = next;
     }

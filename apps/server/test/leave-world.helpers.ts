@@ -50,6 +50,37 @@ export function leaveAppManifest(): Doc {
   });
 }
 
+/** The same company with its mail: each notice kind has a template, and goes to the person's work address. */
+export function leaveMailManifest(): Doc {
+  const manifest = leaveAppManifest();
+  const required = manifest['requiredSchema'] as { tables: Doc[] };
+  const kinds = ['leave-asked', 'leave-sick-reported'];
+  required.tables = required.tables.map((table) => (table['ref'] === 'employees' ? { ...table, columns: [...columnsOf(table), { ref: 'work_email', type: 'text', maxLength: 254, nullable: true }] } : table));
+  required.tables.push({
+    ref: 'outbox_messages',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'kind', type: 'enum', enum: kinds },
+      { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
+      { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
+      fk('notice_id', 'notices'),
+      fk('employee_id', 'employees'),
+      { ref: 'error', type: 'text', maxLength: 200, nullable: true },
+      { ref: 'sent_at', type: 'timestamptz', nullable: true },
+    ],
+  });
+  manifest['outbox'] = {
+    table: 'outbox_messages',
+    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at' },
+    links: { notice: 'notice_id', person: 'employee_id' },
+    recipient: { via: 'employee_id', table: 'employees', email: 'work_email', name: 'work_email' },
+    kinds: Object.fromEntries(kinds.map((kind) => [kind, `people-${kind}`])),
+    classes: Object.fromEntries(kinds.map((kind) => [kind, 'service'])),
+  };
+  manifest['emailTemplates'] = kinds.map((kind) => ({ key: `people-${kind}`, name: kind, locales: { 'en-US': { subject: 'Time off', blocks: [{ block: 'email.text', data: { text: 'Somebody asked for time off.' } }] } } }));
+  return manifest;
+}
+
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
