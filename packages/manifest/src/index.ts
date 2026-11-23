@@ -159,7 +159,9 @@ export { BOOKING_WEEKDAYS, bookingSchema, type BookingRule } from './booking.js'
 export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
 export { occupiesSchema, type OccupiesRule } from './occupies.js';
-export * from './leave/index.js';
+export * from './leave-shape.js';
+/** The pure leave core, kept under one name so its small words (`addDays`, `countDays`) never meet another export. */
+export * as leaveCore from './leave/index.js';
 export { leaveIssues, leaveSchema, type LeaveContext, type LeaveIssue, type LeaveRule } from './leave-word.js';
 export { REMOVAL_REASON_MAX, auditOnlyColumns, columnHistorySchema, removalIssues, removalSchema, type RemovalRule } from './removal.js';
 export {

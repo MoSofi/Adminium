@@ -2,6 +2,8 @@
 /**
  * The pure leave core: no zod, no I/O, and no import but its own files and
  * `../leave-shape.js`, so an app can vendor it and its demo can never disagree
- * with the engine.
+ * with the engine. Flat on purpose: the app's sync copies `leave/*.ts`.
  */
 export * from '../leave-shape.js';
+export * from './units.js';
+export * from './civil.js';
