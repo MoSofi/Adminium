@@ -8,10 +8,13 @@ import type { LeaveKeptKey } from '@adminium/manifest';
 
 import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Dialect } from '@adminium/engine';
+import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { dayOf } from '../crud/states.js';
 import { bindWriteValue, booleanOf } from '../crud/write-values.js';
+import { ConflictError } from '../errors.js';
+import { personLock } from './locks.js';
 import type { LeaveDb } from './types.js';
 
 const BATCH = 200;
@@ -197,4 +200,75 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       return rows.map((row) => ({ forUserId: String(row['for_user_id']), coverUserId: String(row['cover_user_id']), from: dayOf(row['from_day']) ?? '', to: dayOf(row['to_day']) ?? '' }));
     },
   };
+}
+
+/** The kept tables that name their person by `employee_id`; a day's charges and a request's events are found through their parent. */
+const BY_EMPLOYEE: readonly LeaveKeptKey[] = ['leaveDays', 'lots', 'entries', 'balances', 'notices', 'expiry'];
+
+/**
+ * A person linked to an account after their rows exist: a manifest `copy`
+ * follows one level, so their kept rows still name nobody. Fills every one, in
+ * one transaction under the person's lock. Safe to repeat. A row that already
+ * names somebody else refuses the whole of it, and nothing changes.
+ *
+ * Takes a named lock, so it is not called inside an open transaction.
+ */
+export async function relinkPersonRows(
+  deps: { data: (connectionId: string) => Promise<{ db: unknown; dialect: Dialect }>; viewFor: (connectionId: string) => Promise<SnapshotView | null> },
+  connectionId: string,
+  employeeId: string,
+  userId: string,
+): Promise<{ rows: number }> {
+  const view = await deps.viewFor(connectionId);
+  if (view === null) return { rows: 0 };
+  const handle = await deps.data(connectionId);
+  const target = { db: handle.db as LeaveDb, dialect: handle.dialect };
+  let rows = 0;
+  for (const request of view.model.tables.filter((table) => table.leave !== undefined)) {
+    const rule = request.leave!;
+    rows += await withNamedLocks(target, [personLock(connectionId, employeeId)], async (db: LeaveDb) => {
+      const person = (await db.selectFrom(rule.tables.people as never).select(['user_id'] as never).where(db.dynamic.ref('id'), '=', employeeId as never).executeTakeFirst()) as Row | undefined;
+      if (person === undefined) return 0;
+      const refuse = (table: string) => new ConflictError('These leave rows already belong to somebody else.', 'CONFLICT', { reason: 'linked-to-another', table });
+      if (String(person['user_id'] ?? '') !== userId) throw refuse(rule.tables.people);
+
+      const idsOf = async (table: string): Promise<string[]> => ((await db.selectFrom(table as never).select(['id'] as never).where(db.dynamic.ref('employee_id'), '=', employeeId as never).execute()) as Row[]).map((row) => String(row['id']));
+      // Each table, with the rows of it that are this person's.
+      const scopes: { table: string; column: string; values: readonly string[] }[] = [
+        { table: request.id, column: 'employee_id', values: [employeeId] },
+        ...BY_EMPLOYEE.map((key) => ({ table: rule.tables[key], column: 'employee_id', values: [employeeId] })),
+        { table: rule.tables.charges, column: 'day_id', values: await idsOf(rule.tables.leaveDays) },
+        { table: rule.tables.events, column: 'request_id', values: await idsOf(request.id) },
+      ];
+      const batches = scopes.flatMap((scope) => {
+        const out: { table: string; column: string; values: string[] }[] = [];
+        for (let at = 0; at < scope.values.length; at += BATCH) out.push({ table: scope.table, column: scope.column, values: scope.values.slice(at, at + BATCH) });
+        return out;
+      });
+      // Judged whole first: a refusal changes nothing.
+      for (const batch of batches) {
+        const other = await db
+          .selectFrom(batch.table as never)
+          .select(['person_user_id'] as never)
+          .where(db.dynamic.ref(batch.column), 'in', batch.values as never)
+          .where(db.dynamic.ref('person_user_id'), 'is not', null as never)
+          .where(db.dynamic.ref('person_user_id'), '!=', userId as never)
+          .limit(1)
+          .executeTakeFirst();
+        if (other !== undefined) throw refuse(batch.table);
+      }
+      let filled = 0;
+      for (const batch of batches) {
+        const result = await db
+          .updateTable(batch.table as never)
+          .set({ person_user_id: userId } as never)
+          .where(db.dynamic.ref(batch.column), 'in', batch.values as never)
+          .where(db.dynamic.ref('person_user_id'), 'is', null as never)
+          .executeTakeFirst();
+        filled += Number(result.numUpdatedRows ?? 0n);
+      }
+      return filled;
+    });
+  }
+  return { rows };
 }
