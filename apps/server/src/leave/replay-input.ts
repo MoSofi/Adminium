@@ -14,7 +14,8 @@ export function replayLots(lots: readonly LotRow[], entries: readonly EntryRow[]
     return {
       id: lot.id,
       kind,
-      year: lot.sourceYear || core.yearOf(lot.from),
+      // A carried lot keeps the year it came from, and counts in the year it was carried into.
+      year: kind === 'carry' ? lot.sourceYear + 1 : lot.sourceYear || core.yearOf(lot.from),
       tier: lot.tier,
       from: lot.from,
       date: lot.date,

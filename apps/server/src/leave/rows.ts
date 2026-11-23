@@ -101,6 +101,8 @@ export interface KeptRows {
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
   openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
+  /** A person's notices about a year of a type, oldest generation first. */
+  expiryOf(employeeId: string, typeId: string, year: number): Promise<Row[]>;
   /** A run's lines after a place, in order. */
   runLines(runId: string, after: string | null, limit: number): Promise<Row[]>;
   runLinesAll(runId: string): Promise<Row[]>;
@@ -296,6 +298,10 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       }
       out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
       return out;
+    },
+    async expiryOf(employeeId, typeId, year) {
+      const rows = (await eq(eq(eq(db.selectFrom(table('expiry').id as never).selectAll(), 'employee_id', employeeId), 'leave_type_id', typeId), 'source_year', year).execute()) as Row[];
+      return rows.sort((a, b) => Number(a['generation'] ?? 0) - Number(b['generation'] ?? 0) || core.compareIds(String(a['id']), String(b['id'])));
     },
     async runLines(runId, after, limit) {
       const of = table('runLines');

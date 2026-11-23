@@ -108,8 +108,8 @@ export interface ExtraPerson {
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
-export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = [], clock: () => number = () => LEAVE_NOW): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: clock }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";
@@ -155,13 +155,13 @@ export async function leaveTarget(w: LeaveWorld, dialect: Dialect): Promise<{ ta
 }
 
 /** One person's write context, on a transaction a test holds, with the service's own settle. */
-export async function inPersonTransaction<T>(w: LeaveWorld, dialect: Dialect, personId: number, run: (ctx: ApplyContext) => Promise<T>, typeId: number = TYPE.annual): Promise<T> {
+export async function inPersonTransaction<T>(w: LeaveWorld, dialect: Dialect, personId: number, run: (ctx: ApplyContext) => Promise<T>, typeId: number = TYPE.annual, now: number = LEAVE_NOW): Promise<T> {
   const { target, rule } = await leaveTarget(w, dialect);
   return withNamedLocks(target, [personLock(w.connectionId, String(personId))], async (db) => {
-    const setup = await readSetup(db as LeaveDb, rule, LEAVE_NOW);
+    const setup = await readSetup(db as LeaveDb, rule, now);
     const id = String(personId);
     const today = todayOf(setup, id);
-    return run({ target: { ...target, db: db as LeaveDb }, rule, kept: keptRows(db as LeaveDb, target.view, rule, dialect), setup, personId: id, userId: setup.people.get(id)!.userId, type: setup.types.get(String(typeId))!, policy: policyOn(setup, id, today), today, at: new Date(LEAVE_NOW).toISOString(), settle: (starts) => settleChain(db as LeaveDb, dialect, starts, NO_CURRENCY, { cap: 'strict' }) });
+    return run({ target: { ...target, db: db as LeaveDb }, rule, kept: keptRows(db as LeaveDb, target.view, rule, dialect), setup, personId: id, userId: setup.people.get(id)!.userId, type: setup.types.get(String(typeId))!, policy: policyOn(setup, id, today), today, at: new Date(now).toISOString(), settle: (starts) => settleChain(db as LeaveDb, dialect, starts, NO_CURRENCY, { cap: 'strict' }) });
   });
 }
 

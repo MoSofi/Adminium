@@ -41,7 +41,7 @@ async function balanceOf(ctx: ApplyContext, year: number): Promise<string> {
   return String(made['id']);
 }
 
-async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string }): Promise<string> {
+export async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string }): Promise<string> {
   const held = await ctx.kept.byPostKey('lots', lot.postKey);
   if (held !== null) return String(held['id']);
   const balanceId = await balanceOf(ctx, lot.year);
@@ -67,9 +67,9 @@ async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string |
   return id;
 }
 
-async function postEntry(ctx: ApplyContext, entry: { lotId: string; kind: string; inUnits: number; outUnits: number; reason: string; postKey: string }): Promise<void> {
+export async function postEntry(ctx: ApplyContext, entry: { lotId: string; kind: string; inUnits: number; outUnits: number; reason: string; postKey: string; runLineId?: string | undefined }): Promise<void> {
   if ((await ctx.kept.byPostKey('entries', entry.postKey)) !== null) return;
-  await ctx.kept.insert('entries', { lot_id: entry.lotId, employee_id: ctx.personId, person_user_id: ctx.userId, kind: entry.kind, in_units: entry.inUnits, out_units: entry.outUnits, reason: entry.reason, post_key: entry.postKey, at: ctx.at });
+  await ctx.kept.insert('entries', { lot_id: entry.lotId, employee_id: ctx.personId, person_user_id: ctx.userId, kind: entry.kind, in_units: entry.inUnits, out_units: entry.outUnits, reason: entry.reason, post_key: entry.postKey, ...(entry.runLineId === undefined ? {} : { run_line_id: entry.runLineId }), at: ctx.at });
 }
 
 /** A year's lots, posted the first time a save needs them. Only a save opens a year. */
@@ -77,7 +77,7 @@ export async function openYears(ctx: ApplyContext, years: readonly number[]): Pr
   if (!ctx.type.isBalance) return;
   const held = await ctx.kept.lots(ctx.personId, ctx.type.id);
   for (const year of years) {
-    if (held.some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && !lot.postKey.startsWith('overdraft:'))) continue;
+    if (held.some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && lot.postKey.startsWith('grant:'))) continue;
     for (const lot of lotsToOpen(ctx.setup, ctx.personId, ctx.type, year)) {
       await postLot(ctx, { postKey: lot.postKey, tier: lot.tier, year, from: lot.usableFrom, date: lot.expiresOn, amount: lot.amount, earn: lot.earn ?? null, reason: lot.rule });
     }

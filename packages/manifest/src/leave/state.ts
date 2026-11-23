@@ -76,7 +76,7 @@ export function leaveState(input: LeaveStateInput): LeaveStanding {
   const days = [...input.days.filter((day) => !replaced.has(day.id)), ...drafted];
 
   // A year any day falls in, or today does, that nobody has opened.
-  const stored = new Set(input.lots.filter((lot) => lot.kind !== 'overdraft').map((lot) => lot.year));
+  const stored = new Set(input.lots.filter((lot) => lot.kind === 'grant').map((lot) => lot.year));
   const wanted = [...new Set([yearOf(asOf), ...(input.alsoYears ?? []), ...days.map((day) => yearOf(day.day))])].filter((year) => !stored.has(year)).sort((a, b) => a - b);
   const virtual: StateLot[] = input.openYear === undefined ? [] : wanted.flatMap((year) => input.openYear!(year).map((lot) => ({ ...lot, virtual: true })));
   const lots = [...input.lots, ...virtual];

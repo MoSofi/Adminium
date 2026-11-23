@@ -64,7 +64,18 @@ export interface StoredLine {
   error: string | null;
 }
 
+/** What the mail proof is asked about one notice. */
+export interface ProofInput {
+  outboxId: string | null;
+  seenAt: number | null;
+  graceEndsAt: number;
+  now: number;
+  employeeId: string;
+}
+
 export type PeriodDeps = LeaveDeps & {
   /** The write service's own settle, on this transaction. */
   settleOn: (db: LeaveDb, dialect: WriteTarget['dialect']) => LeaveSettle;
+  /** Whether a notice reached the person. Left out, only their having seen it proves it. */
+  proveNotice?: ((target: WriteTarget, db: LeaveDb, input: ProofInput) => Promise<{ proved: boolean; missing: string | null }>) | undefined;
 };
