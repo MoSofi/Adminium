@@ -1045,5 +1045,13 @@
     "name": "Neue Anmeldeadresse bestätigen",
     "notice": "Öffne diesen Link, während du in diesem Konto angemeldet bist. Er funktioniert nur einmal und läuft in {expiresInHours} Stunden ab. Wenn du dieses Konto nicht kennst, ignoriere diese E-Mail: Es ändert sich nichts.",
     "subject": "Bestätige deine neue Anmeldeadresse für {appName}"
+  },
+  "personLinkConfirm": {
+    "action": "Ja, das bin ich",
+    "heading": "Bist du das?",
+    "intro": "Hallo {name}, {appName} führt einen Mitarbeiterdatensatz zu dir und möchte ihn mit dem Konto verknüpfen, mit dem du dich als {email} anmeldest.",
+    "name": "Bestätigen, dass ein Mitarbeiterdatensatz dir gehört",
+    "notice": "Öffne diesen Link, während du in diesem Konto angemeldet bist. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn du das nicht bist, ignoriere diese E-Mail. Dann ändert sich nichts.",
+    "subject": "Bestätige deinen Mitarbeiterdatensatz bei {appName}"
   }
 }

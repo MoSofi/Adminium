@@ -109,7 +109,9 @@ export function personLinksRepo(meta: MetaDb) {
         createdBy: input.createdBy ?? null,
       };
       const held = await forRow(input).executeTakeFirst();
-      if (held?.liveUserId != null && held.liveUserId !== input.userId) return { ok: false, reason: 'ROW_HAS_ANOTHER' };
+      // An account only asked, that never said yes, does not hold the row: a corrected address replaces it.
+      const onlyAsked = held?.confirmHash != null && held.linkedAt === null;
+      if (held?.liveUserId != null && held.liveUserId !== input.userId && !onlyAsked) return { ok: false, reason: 'ROW_HAS_ANOTHER' };
       try {
         if (held === undefined) {
           const row: PersonLink = { id: newId('pln'), installId: input.installId, tableRef: input.tableRef, rowKey: input.rowKey, ...fields, linkedAt: null, createdAt: at };

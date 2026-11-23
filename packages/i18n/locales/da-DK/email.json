@@ -1045,5 +1045,13 @@
     "name": "Bekræft en ny login-adresse",
     "notice": "Åbn linket, mens du er logget ind på den konto. Det virker kun én gang og udløber om {expiresInHours} timer. Hvis du ikke kender kontoen, kan du ignorere denne e-mail: Intet ændres.",
     "subject": "Bekræft din nye login-adresse til {appName}"
+  },
+  "personLinkConfirm": {
+    "action": "Ja, det er mig",
+    "heading": "Er det dig?",
+    "intro": "Hej {name}, {appName} har en medarbejderpost om dig og vil knytte den til den konto, du logger ind med som {email}.",
+    "name": "Bekræft, at en medarbejderpost er din",
+    "notice": "Åbn dette link, mens du er logget ind på den konto. Det virker kun én gang og udløber om {expiresInDays} dage. Hvis det ikke er dig, skal du bare ignorere denne e-mail, så ændres intet.",
+    "subject": "Bekræft din medarbejderpost i {appName}"
   }
 }

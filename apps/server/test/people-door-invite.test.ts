@@ -141,9 +141,9 @@ for (const [dialect, available] of LEGS) {
       expect(await invite('hana', { row: key })).toMatchObject({ outcome: 'refused', reason: 'HAS_ACCOUNT' });
     });
 
-    it('an address held by somebody else is refused', async () => {
-      const held = (await usersRepo(s.meta).findById(s.ids['eve']!))!.email;
-      expect(await invite('hana', { row: await row({ email: held }) })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+    it('an address on an account still waiting for its own invitation is refused', async () => {
+      const held = await usersRepo(s.meta).create({ email: 'waiting@example.test', name: 'Waiting', passwordHash: null, status: 'invited' });
+      expect(await invite('hana', { row: await row({ email: held.email }) })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
     });
 
     it('a role the owner widened is not handed out, and nothing is left behind', async () => {

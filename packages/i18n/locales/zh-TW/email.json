@@ -1045,5 +1045,13 @@
     "name": "確認新的登入地址",
     "notice": "請在登入該帳戶的狀態下開啟此連結。連結只能使用一次，將在 {expiresInHours} 小時後失效。如果你不認識此帳戶，請忽略這封郵件，一切都不會改變。",
     "subject": "確認你的 {appName} 新登入地址"
+  },
+  "personLinkConfirm": {
+    "action": "是的，這是我",
+    "heading": "這是您嗎？",
+    "intro": "{name}，您好。{appName} 中有一筆您的員工資料，希望將其連結到您以 {email} 登入的帳戶。",
+    "name": "確認員工資料屬於您",
+    "notice": "請在登入該帳戶時開啟此連結。連結僅能使用一次，將在 {expiresInDays} 天後失效。如果這不是您，請忽略此郵件，不會有任何變更。",
+    "subject": "確認您在 {appName} 的員工資料"
   }
 }
