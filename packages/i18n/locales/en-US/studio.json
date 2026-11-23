@@ -868,6 +868,10 @@
         "title": "A role can erase people",
         "body": "{roles} can find, download and erase everything this server keeps about a person, on the privacy page."
       },
+      "peopleGrants": {
+        "title": "A role can manage staff accounts",
+        "body": "{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role."
+      },
       "footerStepVersion": "Step {n} of {total} · {app} {version}",
       "refundGrants": {
         "title": "Who may refund online payments",

@@ -878,6 +878,10 @@ export default {
         "title": "Eine Rolle kann Personen löschen",
         "body": "{roles} kann auf der Datenschutzseite alles finden, herunterladen und löschen, was dieser Server über eine Person speichert."
       },
+      "peopleGrants": {
+        "title": "Eine Rolle kann Mitarbeiterkonten verwalten",
+        "body": "{roles} können Mitarbeitende dieser App einladen, sperren und ihnen neue Anmeldelinks ausstellen. Rollen vergeben können sie nicht."
+      },
       "footerStepVersion": "Schritt {n} von {total} · {app} {version}",
       "refundGrants": {
         "title": "Wer Online-Zahlungen erstatten darf",

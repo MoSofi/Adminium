@@ -878,6 +878,10 @@ export default {
         "title": "Un rôle peut effacer des personnes",
         "body": "{roles} peut trouver, télécharger et effacer tout ce que ce serveur conserve sur une personne, sur la page de confidentialité."
       },
+      "peopleGrants": {
+        "title": "Un rôle peut gérer les comptes du personnel",
+        "body": "{roles} peuvent inviter le personnel de cette app, le suspendre et lui remettre de nouveaux liens de connexion. Ils ne peuvent attribuer aucun rôle."
+      },
       "footerStepVersion": "Étape {n} sur {total} · {app} {version}",
       "refundGrants": {
         "title": "Qui peut rembourser les paiements en ligne",

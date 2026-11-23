@@ -1156,6 +1156,30 @@ describe('checking a new version and renaming to the prefix', () => {
     expect(posted('/api/v1/apps/clinic/update')[0]?.body).toEqual({ planChecksum: 'g'.repeat(64), roleGrants: true });
   });
 
+  it('an update that newly lets a role manage staff says so, and Update is the say', async () => {
+    catalog = {
+      apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],
+      catalogFetchedAt: 1,
+      onlineEnabled: true,
+    };
+    plan = {
+      ...contextPlan({ action: 'reuse', class: 'own-leftover', offers: ['reuse'] }),
+      checksum: 'g'.repeat(64),
+      installable: true,
+      problems: [],
+      peopleGrants: [{ role: 'clinic-owner', roleName: 'Owner', added: true }],
+    };
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    const dialog = await screen.findByRole('dialog');
+    const card = within(dialog).getByTestId('role-grants-added');
+    expect(within(card).getByText('Owner can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role.')).toBeTruthy();
+    expect(posted('/api/v1/apps/clinic/update')).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(await screen.findByText('clinic updated to v0.1.2')).toBeTruthy();
+    expect(posted('/api/v1/apps/clinic/update')[0]?.body).toEqual({ planChecksum: 'g'.repeat(64), roleGrants: true });
+  });
+
   it('asks an app installed without public access afresh, unticked', async () => {
     catalog = {
       apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],

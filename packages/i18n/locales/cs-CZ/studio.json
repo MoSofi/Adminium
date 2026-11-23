@@ -868,6 +868,10 @@
         "title": "Role může mazat osoby",
         "body": "{roles} může na stránce soukromí najít, stáhnout a vymazat vše, co tento server o osobě uchovává."
       },
+      "peopleGrants": {
+        "title": "Role může spravovat účty zaměstnanců",
+        "body": "{roles} mohou zvát zaměstnance této aplikace, pozastavovat je a vydávat jim nové přihlašovací odkazy. Role přidělovat nemohou."
+      },
       "footerStepVersion": "Krok {n} z {total} · {app} {version}",
       "refundGrants": {
         "title": "Kdo smí vracet online platby",
