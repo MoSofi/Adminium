@@ -13,7 +13,7 @@ import type { WriteTarget } from '../crud/write-context.js';
 import type { TableLeaveRule } from '../connections/effective-schema.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { cardFor, type LeaveCard } from './card.js';
-import { deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
+import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
 import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
 import { queueFor, type LeaveQueue } from './queue.js';
@@ -31,6 +31,8 @@ export interface LeaveDoor {
   queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
   /** A manager's direct reports, or HR's anyone, day by day. */
   team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
+  /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
+  away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<Extract<core.AwayAnswer, { from: string }>>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
   /** End a cover. */
@@ -113,6 +115,13 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     async team(target, rule, userId, query) {
       return teamFor(await loadDoor(target.db, target, rule, userId, deps), query);
+    },
+    async away(target, rule, userId, { from, to }) {
+      const door = await loadDoor(target.db, target, rule, userId, deps);
+      if (door.me === null) throw new NotFoundError('You have no leave here.');
+      const answer = core.awayFor(door.me.id, from, to, await awayFactsFor(door, from, to));
+      if (answer.refused === true) throw new ValidationFailedError('That window is further out or longer than this shows.', { fields: { to: { code: 'window' } } });
+      return answer;
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);

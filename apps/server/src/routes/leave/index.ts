@@ -20,6 +20,7 @@
  *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
  *   GET  /leave/:connectionId/:table/queue        what waits for me, a page at a time
  *   GET  /leave/:connectionId/:table/team         a manager's direct reports, HR's anyone
+ *   GET  /leave/:connectionId/:table/away         who is away: a name and the days, nothing else
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
@@ -175,6 +176,14 @@ const teamReply = z.object({
       days: z.array(z.object({ day: z.string(), parts: z.array(z.string()), state: z.string().optional(), type: z.object({ id: z.string(), code: z.string() }).optional(), label: z.literal('Away').optional() })),
     }),
   ),
+});
+
+const awayReply = z.object({
+  data: z.object({
+    from: z.string(),
+    to: z.string(),
+    rows: z.array(z.object({ person: z.string(), name: z.string(), label: z.literal('Away'), days: z.array(z.object({ day: z.string(), parts: z.array(z.string()) })) })),
+  }),
 });
 
 const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
@@ -529,6 +538,20 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { rule, runtime, target, userId } = await leaveTable(request, request.params);
         if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
         return { data: await runtime.door.team(target, rule, userId, request.query) };
+      },
+    );
+
+    app.get(
+      '/leave/:connectionId/:table/away',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading who is away: nothing changes') },
+        schema: { params: leaveParams, querystring: z.object({ from: dayText, to: dayText }), response: { 200: awayReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return { data: await runtime.door.away(target, rule, userId, request.query) };
       },
     );
 

@@ -50,6 +50,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/notices/:id/read': rows('safe', 'Marks one notice read, only for the person it was written to; anyone else is told it is not there.'),
   'GET /api/v1/leave/:connectionId/:table/queue': rows('safe', LEAVE_DOOR),
   'GET /api/v1/leave/:connectionId/:table/team': rows('safe', 'A manager\'s direct reports or, for HR, anyone, found from the people table; a discreet type shows only for days since they became the manager.'),
+  'GET /api/v1/leave/:connectionId/:table/away': rows('safe', 'The one colleague answer: a name, "Away" and the days, with no type, state or return date.'),
   'GET /api/v1/leave/:connectionId/:table/:id/card': rows('safe', LEAVE_DOOR),
   'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
   'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
