@@ -104,6 +104,13 @@ for (const [dialect, reachable] of LEGS) {
       expect(installed.length).toBeGreaterThan(0);
     });
 
+    it('answers a signed-out caller 401 on every read', async () => {
+      for (const url of ['classes', 'holds', 'log', 'sweep']) {
+        const res = await s.app.inject({ method: 'GET', url: `/api/v1/privacy/records/${url}` });
+        expect(res.statusCode, url).toBe(401);
+      }
+    });
+
     it('opens to the key and to privacy.manage, and to nobody else', async () => {
       for (const url of ['classes', 'holds', 'log', 'sweep']) {
         expect(said(await s.get('olga', `/api/v1/privacy/records/${url}`)), url).toBe('403 FORBIDDEN');

@@ -244,7 +244,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     }
 
     // ── what we keep ─────────────────────────────────────────────────────
-    app.get('/privacy/records/classes', { preHandler: eitherKey, config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async (request) => {
+    app.get('/privacy/records/classes', { preHandler: [app.requireAuth, eitherKey], config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async (request) => {
       const at = app.rbac.now();
       const days = await effectiveDays(meta, at);
       const settings = settingsRepo(meta);
