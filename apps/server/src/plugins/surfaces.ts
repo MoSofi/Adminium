@@ -242,13 +242,18 @@ export interface SurfacesPluginOptions {
  * already derives its expectation from `Host`), and the redirect back to
  * `next` re-enters the gated surface with the cookie present.
  *
- * Deliberately NOT here: `/state`, `/account`, and every other dashboard
- * surface — an operator managing the workspace does that on the admin host.
+ * `/account/confirm-person` is here though the rest of `/account` is not: it
+ * is a token screen, answered by somebody who may only ever open an app's
+ * staff address.
+ *
+ * Deliberately NOT here: `/state`, the rest of `/account`, and every other
+ * dashboard surface — an operator managing the workspace does that on the
+ * admin host.
  * The set is uniform across mapped customer and staff hosts: carving it
  * per-side would make the two mapped kinds behave differently for no one's
  * benefit.
  */
-export const RESERVED_AUTH_PATHS = ['/login', '/otp', '/forgot', '/reset'] as const;
+export const RESERVED_AUTH_PATHS = ['/login', '/otp', '/forgot', '/reset', '/account/confirm-person'] as const;
 
 /**
  * Should this path keep its normal (host-agnostic) meaning on a mapped host?

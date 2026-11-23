@@ -21,9 +21,10 @@ import {
   type UserPrefs,
   type UserPrefsPatch,
   type User,
+  isNoMailbox,
 } from '@adminium/meta';
 
-import { AppError, ConflictError, NotFoundError, RateLimitedError, UnauthorizedError } from '../../errors.js';
+import { AppError, ConflictError, NotFoundError, RateLimitedError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { EMAIL_CHANGE_CONFIRM_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -65,6 +66,7 @@ export async function patchMeHandler(
   if (body.email !== undefined) {
     const email = body.email.trim().toLowerCase();
     if (email !== user.email) {
+      if (isNoMailbox(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
       // Email is a credential — re-authenticate before changing it.
       const passwordOk =
         body.password !== undefined &&

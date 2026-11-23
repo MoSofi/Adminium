@@ -90,6 +90,22 @@
       "openingApp": "Opening the app…",
       "signedInAs": "Signed in as {name}",
       "codeInvalid": "That code didn’t work. Try the newest one in your app."
+    },
+    "confirmPerson": {
+      "title": "Is this your staff record?",
+      "checking": "Checking who is signed in…",
+      "signedOutBody": "Sign in with your own account to answer. Nothing changes until you do.",
+      "signIn": "Sign in",
+      "signedInBody": "You are signed in as {name}. Saying yes links a staff record at your workplace to this account. Only do it if your workplace asked you to.",
+      "confirm": "Yes, this is me",
+      "otherAccount": "Use a different account",
+      "doneTitle": "You are linked",
+      "doneBody": "Your staff record now belongs to this account.",
+      "deadTitle": "This link doesn’t work",
+      "deadBody": "It may have expired, already been used, been replaced by a newer one, or be meant for a different account. Ask your workplace for a new one, or sign in with a different account.",
+      "failed": "That did not work. Try again.",
+      "retry": "Try again",
+      "continue": "Continue"
     }
   },
   "nav": {

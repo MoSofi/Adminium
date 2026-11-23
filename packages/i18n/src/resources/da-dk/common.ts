@@ -100,6 +100,22 @@ export default {
       "openingApp": "Åbner appen…",
       "signedInAs": "Logget ind som {name}",
       "codeInvalid": "Koden virkede ikke. Prøv den nyeste fra din app."
+    },
+    "confirmPerson": {
+      "title": "Er dette din medarbejderpost?",
+      "checking": "Tjekker, hvem der er logget ind…",
+      "signedOutBody": "Log ind med din egen konto for at svare. Intet ændres, før du gør det.",
+      "signIn": "Log ind",
+      "signedInBody": "Du er logget ind som {name}. Hvis du svarer ja, knyttes en medarbejderpost hos din arbejdsplads til denne konto. Gør det kun, hvis din arbejdsplads har bedt dig om det.",
+      "confirm": "Ja, det er mig",
+      "otherAccount": "Brug en anden konto",
+      "doneTitle": "Du er knyttet til posten",
+      "doneBody": "Din medarbejderpost hører nu til denne konto.",
+      "deadTitle": "Dette link virker ikke",
+      "deadBody": "Det er måske udløbet, allerede brugt, erstattet af et nyere eller beregnet til en anden konto. Bed din arbejdsplads om et nyt, eller log ind med en anden konto.",
+      "failed": "Det lykkedes ikke. Prøv igen.",
+      "retry": "Prøv igen",
+      "continue": "Fortsæt"
     }
   },
   "nav": {

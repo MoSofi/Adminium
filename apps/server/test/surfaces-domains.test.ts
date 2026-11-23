@@ -166,7 +166,7 @@ describe('mapped CUSTOMER host', () => {
     );
     // FLIPPED ON PURPOSE: a customer's domain serves no part of
     // the admin panel — not its sign-in pages, not its bundle, not its API.
-    for (const path of ['/login', '/otp', '/forgot', '/reset', '/assets/app.js', '/ws']) {
+    for (const path of ['/login', '/otp', '/forgot', '/reset', '/account/confirm-person/admp_x', '/assets/app.js', '/ws']) {
       const res = await get(app, path, CUSTOMER_HOST, NAVIGATE);
       expect(res.statusCode, path).toBe(404);
       expect(res.body, path).not.toContain('data-app="dashboard"');
