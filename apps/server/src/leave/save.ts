@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE SAVE OF A LEAVE REQUEST. `decide` runs under the person's lock before the
+ * row is written: it counts the days, refuses what cannot be, and says which
+ * state the request starts in. Nothing a client sent for those reaches the row.
+ */
+import { leaveCore as core } from '@adminium/manifest';
+
+import { AppError, ForbiddenError, ValidationFailedError } from '../errors.js';
+import type { NamedLock } from '../crud/capacity/locks.js';
+import { dayOf } from '../crud/states.js';
+import { bindWriteValue } from '../crud/write-values.js';
+import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
+import { assertLimitsHeld, limitLock, personLock } from './locks.js';
+import { replayDays, replayLots } from './replay-input.js';
+import { keptRows, type DayRow, type KeptRows } from './rows.js';
+import type { LeaveDb, LeaveDeps, LeaveRuntime, LeaveStep } from './types.js';
+
+/** A request that cannot be: answered as an error by a save, and as data by a quote. */
+export interface LeaveRefusal {
+  status: number;
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+export const refusalError = (refusal: LeaveRefusal): AppError => new AppError(refusal.status, refusal.code, refusal.message, refusal.details);
+
+export interface LeaveJudged {
+  setup: LeaveSetup;
+  kept: KeptRows;
+  person: LeavePerson;
+  type: LeaveTypeFacts;
+  policy: LeavePolicy | null;
+  today: string;
+  count: core.DayCount;
+  stored: DayRow[];
+  /** The figures with these days asked for: only a type with a balance. */
+  state: core.LeaveStanding | null;
+  /** The figures as they stand. */
+  before: core.LeaveStanding | null;
+  deciders: core.Deciders;
+  twoSteps: boolean;
+  status: core.LeaveState;
+  step: number | null;
+}
+
+const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
+const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
+
+/** The lots a year nobody has opened would start with, never saved. */
+export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
+  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
+
+/** Everything a request is judged by, or the reason it cannot be. Reads only. */
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, quote = false): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal }> {
+  const { target, context, rule, values } = step;
+  const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) } });
+  const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
+  const employeeId = text(values['employee_id']);
+  const person = employeeId === null ? undefined : setup.people.get(employeeId);
+  if (person === undefined) throw new ValidationFailedError('Say whose leave this is.', { fields: { employee_id: { code: 'unknown' } } });
+  const type = setup.types.get(text(values['leave_type_id']) ?? '');
+  if (type === undefined) throw new ValidationFailedError('Choose a kind of leave.', { fields: { leave_type_id: { code: 'unknown' } } });
+  const [from, to] = [dayOf(values['first_day']), dayOf(values['last_day'])];
+  if (from === null || !core.isCivilDay(from)) throw new ValidationFailedError('Choose the first day.', { fields: { first_day: { code: 'required' } } });
+  if (to === null || !core.isCivilDay(to)) throw new ValidationFailedError('Choose the last day.', { fields: { last_day: { code: 'required' } } });
+  if (to < from) throw new ValidationFailedError('The last day is before the first.', { fields: { last_day: { code: 'before-first' } } });
+
+  // A sample person is read-only to everybody, and a person asks for their own leave alone.
+  if (await deps.isSamplePerson(db, target.connectionId, target.view.table(rule.tables.people), person.id)) return refuse(409, 'LEAVE_SAMPLE_PERSON', 'This person is part of the sample data, so their leave cannot change.');
+  if (context.origin !== 'leave' && (context.actor?.id === null || context.actor?.id === undefined || context.actor.id !== person.userId)) throw new ForbiddenError('You can ask for your own leave only.', 'FORBIDDEN', { reason: 'not-your-own' });
+
+  const count = core.countDays(countFactsOf(setup, person.id), from, to, partOf(values['first_part']), partOf(values['last_part']));
+  if (count.unconfirmed !== undefined) return refuse(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(count.unconfirmed)} calendar for this location has not been confirmed yet.`, { year: count.unconfirmed });
+  if (count.days.length === 0) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
+
+  const kept = keptRows(db, target.view, rule, target.dialect);
+  const stored = await kept.days(person.id);
+  const asked = count.days.flatMap((one) => one.parts.map((part) => ({ day: one.day, part: part.part, units: part.units })));
+  const clash = asked.find((one) => stored.some((row) => row.live && row.day === one.day && row.part === one.part));
+  if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
+
+  const days = count.days.map((one) => one.day);
+  if (type.limited) {
+    const blocked = windowsTouching(setup.blocked, person.departmentId, days)[0];
+    if (blocked !== undefined) return refuse(422, 'LEAVE_BLOCKED', blocked.reason ?? 'Those days are blocked.', { first: blocked.first, last: blocked.last, ...(blocked.reason === null || blocked.reason === undefined ? {} : { reason: blocked.reason }) });
+  }
+
+  const today = todayOf(setup, person.id);
+  const policy = policyOn(setup, person.id, from);
+  let state: core.LeaveStanding | null = null;
+  let before: core.LeaveStanding | null = null;
+  if (type.isBalance) {
+    const lots = await kept.lots(person.id, type.id);
+    const entries = await kept.entries(lots.map((lot) => lot.id));
+    const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type) };
+    before = core.leaveState(input);
+    state = core.leaveState({ ...input, draft: { days: asked } });
+    if (!state.fits) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
+  }
+
+  // Who would decide it, on what is true now.
+  const live = await kept.liveBetween(core.addDays(today, -1), core.addDays(today, 1));
+  const away = new Set(live.filter((row) => row.state !== 'pending').map((row) => `${row.employeeId}\u0000${row.day}`));
+  const byUser = new Map([...setup.people.values()].flatMap((one) => (one.userId === null ? [] : [[one.userId, one.id] as const])));
+  const covers = (await kept.covers(today)).flatMap((row) => {
+    const [forId, coverId] = [byUser.get(row.forUserId), byUser.get(row.coverUserId)];
+    return forId === undefined || coverId === undefined ? [] : [{ forId, coverId, from: row.from, to: row.to }];
+  });
+  const accounts = await deps.accounts(target.connectionId, target.table.id);
+  const facts = deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), policy?.waitDays);
+  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
+  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
+  const status: core.LeaveState = type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
+
+  // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
+  if (type.limited) {
+    // Named from a look before the lock: a group the days fall in that is not held starts the write over. A quote holds none.
+    if (!quote) assertLimitsHeld(db, target.connectionId, windowsTouching(setup.limits, person.departmentId, days).map((one) => one.id));
+    for (const limit of windowsTouching(setup.limits, person.departmentId, days)) {
+      if (status === 'pending' && (limit.closesOn === null || limit.closesOn === undefined || today <= limit.closesOn)) continue;
+      const taken = await kept.liveBetween(limit.first, limit.last);
+      for (const day of days.filter((one) => limit.first <= one && one <= limit.last)) {
+        const others = new Set(
+          taken
+            .filter((row) => row.day === day && row.state !== 'pending' && row.employeeId !== person.id && setup.types.get(row.typeId)?.limited === true && (limit.departmentId === null || setup.people.get(row.employeeId)?.departmentId === limit.departmentId))
+            .map((row) => row.employeeId),
+        );
+        if (others.size >= (limit.places ?? 0)) return refuse(409, 'LEAVE_LIMIT', 'There are no places left on one of those days.', { day });
+      }
+    }
+  }
+  return { judged: { setup, kept, person, type, policy, today, count, stored, state, before, deciders, twoSteps, status, step: status === 'pending' ? 1 : null } };
+}
+
+/** The leave save: what the write service calls, inside its own steps. */
+export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
+  return {
+    async names(step, stored) {
+      const merged = { ...(stored ?? {}), ...step.values };
+      const connectionId = step.target.connectionId;
+      const out: NamedLock[] = [personLock(connectionId, merged['employee_id'])];
+      const setup = await readSetup(step.target.db, step.rule, deps.now?.() ?? Date.now());
+      const person = setup.people.get(text(merged['employee_id']) ?? '');
+      const type = setup.types.get(text(merged['leave_type_id']) ?? '');
+      const [from, to] = [dayOf(merged['first_day']), dayOf(merged['last_day'])];
+      if (person !== undefined && type?.limited === true && from !== null && to !== null && from <= to) {
+        const days = core.daysFrom(from, to);
+        for (const limit of windowsTouching(setup.limits, person.departmentId, days)) out.push(limitLock(connectionId, limit.id));
+      }
+      return out;
+    },
+    async decide(db, step) {
+      const answer = await judgeRequest(db, step, deps);
+      if ('refusal' in answer) throw refusalError(answer.refusal);
+      const { judged } = answer;
+      return { status: judged.status, step: judged.step, units: judged.count.units, units_frozen: judged.status === 'pending' ? null : judged.count.units, asked_at: bindWriteValue(step.target.table.columns.get('asked_at')!, new Date(judged.setup.now).toISOString(), step.target.dialect) };
+    },
+    write() {
+      return Promise.resolve(() => undefined);
+    },
+  };
+}
+
