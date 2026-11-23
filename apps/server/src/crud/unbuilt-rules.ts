@@ -553,7 +553,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * a dry plan), and its install, update or apply is refused before anything is
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
-export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {};
+export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
+  personImport: 'an import of people',
+};
 
 /** Refuses to install a manifest that uses a word only planned so far: 422, naming each with its place. */
 export function refusePlannedOnly(document: unknown, subject: string, words: Readonly<Record<string, string>> = MANIFEST_WORDS_PLANNED): void {

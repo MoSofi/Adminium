@@ -117,6 +117,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'belongs.identity',
   'table.leave',
   'staffAccounts',
+  'personImport',
   'roles.invitedByApp',
   'roles.followsFrom',
   'roles.peopleManage',
@@ -776,6 +777,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.leave': LEAVE_MIN,
   // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
   staffAccounts: LEAVE_MIN,
+  // One file builds each person's rows: the people door's import.
+  personImport: LEAVE_MIN,
   'roles.invitedByApp': LEAVE_MIN,
   'roles.followsFrom': LEAVE_MIN,
   'roles.peopleManage': LEAVE_MIN,
@@ -1097,6 +1100,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   });
 
   if (document['staffAccounts'] !== undefined) out.push({ word: 'staffAccounts', path: 'staffAccounts' });
+  if (document['personImport'] !== undefined) out.push({ word: 'personImport', path: 'personImport' });
   list(document['roles']).forEach((role, r) => {
     if (!isDoc(role)) return;
     if (role['invitedByApp'] !== undefined) out.push({ word: 'roles.invitedByApp', path: `roles.${String(r)}.invitedByApp` });
