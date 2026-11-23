@@ -127,6 +127,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/llm/runs/:id/response': readsNone('A logged table gives no figures to a run, and a run changes the schema and pages only.'),
   'POST /api/v1/llm/runs/:id/undo/:token': readsNone('A logged table gives no figures to a run, and a run changes the schema and pages only.'),
   'POST /api/v1/llm/yours-assist/undo': readsNone('A logged table gives no figures to a run, and a run changes the schema and pages only.'),
+  'POST /api/v1/me/person-link/confirm': readsNone('Reads the linked person row as the system to judge the link, and answers only its key: no value of the row leaves.'),
   'POST /api/v1/me/summaries/:ruleId/send': refused('A summary reads through the view without logged tables.'),
   'POST /api/v1/payments/payables/check': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
   'POST /api/v1/payments/payables': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
