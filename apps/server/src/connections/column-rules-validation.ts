@@ -600,7 +600,10 @@ export function columnRuleIssue(
         return reached.columns.some((c) => c.name === far) ? null : `${reached.name} has no column ${JSON.stringify(far)}.`;
       };
       if (column.isGenerated || column.isPrimaryKey) return `${name} is not changed by a writer, so nothing guards its changes.`;
-      for (const guard of (Array.isArray(value['guards']) ? value['guards'] : []) as { while?: { column?: unknown }; by?: unknown; notBy?: unknown[] }[]) {
+      for (const guard of (Array.isArray(value['guards']) ? value['guards'] : []) as { while?: { column?: unknown }; by?: unknown; notBy?: unknown[]; notLoop?: unknown }[]) {
+        if (guard.notLoop === true && !model.relations.some((r) => r.through === null && r.from.tableId === table?.id && r.to.tableId === table?.id && r.from.columns.length === 1 && r.from.columns[0] === column.name)) {
+          return `${name} is not a link to a row of its own table, so it can never make a loop.`;
+        }
         if (guard.while !== undefined && (guard.while.column === column.name || !has(guard.while.column))) return `${table?.name ?? 'The table'} has no other column ${JSON.stringify(guard.while.column)} for the change to wait on.`;
         for (const path of [...(guard.by === undefined ? [] : [guard.by]), ...(guard.notBy ?? [])]) {
           const issue = person(path);

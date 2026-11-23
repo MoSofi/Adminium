@@ -234,7 +234,7 @@ function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string 
 
 /** A row the table's rules refused: its field and the reason. */
 /** The refusals of a column's guard (`crud/change-guards.ts`) and of a reach's `notBy` (`crud/row-writes.ts`). */
-const GUARD_REASONS: ReadonlySet<string> = new Set(['change-from', 'change-while', 'change-by', 'change-not-by', 'not-by']);
+const GUARD_REASONS: ReadonlySet<string> = new Set(['change-from', 'change-while', 'change-by', 'change-not-by', 'change-loop', 'not-by']);
 
 function refusedBy(fieldIssues: FieldIssues | null): LineVerdict {
   const [column, issue] = Object.entries(fieldIssues ?? {})[0] ?? ['', null];

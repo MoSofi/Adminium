@@ -745,6 +745,8 @@ export interface EffectiveChangeGuard {
   while?: { column: string; in: (string | number | boolean)[] } | { column: string; isNull: boolean };
   by?: string;
   notBy?: string[];
+  /** On a link to a row of the same table: no change makes a row its own ancestor. */
+  notLoop?: true;
 }
 
 /**

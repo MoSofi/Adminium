@@ -355,6 +355,8 @@ export interface ChangeGuardRule {
     while?: { column: string; in: readonly (string | number | boolean)[] } | { column: string; isNull: boolean };
     by?: GuardPerson;
     notBy?: readonly GuardPerson[];
+    /** On a link to a row of the same table: no change makes a row its own ancestor. */
+    notLoop?: true;
   }[];
 }
 
@@ -767,6 +769,7 @@ function changeGuardRuleOf(name: string, guards: readonly EffectiveChangeGuard[]
       ...(guard.while === undefined ? {} : { while: guard.while }),
       ...(guard.by === undefined ? {} : { by: person(guard.by) }),
       ...(guard.notBy === undefined ? {} : { notBy: guard.notBy.map(person) }),
+      ...(guard.notLoop === true ? { notLoop: true as const } : {}),
     })),
   };
 }

@@ -1869,9 +1869,11 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
                   .optional(),
                 by: z.string().regex(/^[^.]{1,128}(\.[^.]{1,128})?$/).optional(),
                 notBy: z.array(z.string().regex(/^[^.]{1,128}(\.[^.]{1,128})?$/)).min(1).max(4).optional(),
+                /** On a link to a row of the same table: no change makes a row its own ancestor. */
+                notLoop: z.literal(true).optional(),
               })
               .strict()
-              .refine((guard) => guard.from !== undefined || guard.while !== undefined || guard.by !== undefined || guard.notBy !== undefined, { message: 'a guard says what a change waits for: from, while, by or notBy' }),
+              .refine((guard) => guard.from !== undefined || guard.while !== undefined || guard.by !== undefined || guard.notBy !== undefined || guard.notLoop === true, { message: 'a guard says what a change waits for: from, while, by or notBy' }),
           )
           .min(1)
           .max(8),
