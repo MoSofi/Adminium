@@ -43,7 +43,11 @@ export default {
       "submit": "Log ind",
       "invalid": "Ugyldig e-mail eller adgangskode.",
       "rateLimited": "For mange forsøg — prøv igen om et minut.",
-      "failed": "Login mislykkedes. Tjek din forbindelse, og prøv igen."
+      "failed": "Login mislykkedes. Tjek din forbindelse, og prøv igen.",
+      "identifier": "E-mail eller loginnavn",
+      "identifierInvalid": "Indtast din e-mail eller dit loginnavn.",
+      "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
+      "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt."
     },
     "forgot": {
       "title": "Nulstil din adgangskode",
@@ -59,7 +63,10 @@ export default {
       "smtpUnconfigured": "Dette Adminium har ingen mailserver konfigureret og kan derfor ikke sende et nulstillingslink. Bed en administrator om at nulstille din adgangskode.",
       "subtitle": "Indtast din e-mail, så sender vi dig et nulstillingslink.",
       "sentBody": "Vi har sendt et nulstillingslink til {email}. Det udløber om 15 minutter.",
-      "resendHint": "Fik du det ikke?"
+      "resendHint": "Fik du det ikke?",
+      "subtitleName": "Indtast din e-mail eller dit loginnavn.",
+      "nameSentTitle": "Det sker der nu",
+      "nameSentBody": "Hvis kontoen har en e-mailadresse, er et nulstillingslink på vej. Hvis du logger ind med et navn og ikke har en e-mail, så bed din arbejdsplads om et nyt loginlink."
     },
     "reset": {
       "title": "Vælg en adgangskode",

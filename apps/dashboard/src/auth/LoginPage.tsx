@@ -14,6 +14,7 @@ import { t } from '../i18n/t.js';
 import { useBranding } from '../shell/BrandMark.js';
 import { addressSurface } from './addressSurface.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
+import { useSignInNames } from './signInOptions.js';
 import { login, storeChallenge } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
 import { StaffHandover } from './StaffHandover.js';
@@ -27,6 +28,8 @@ export function LoginPage() {
   const { surface } = useBranding();
   const [opening, setOpening] = useState<{ userName: string; appName: string | null } | null>(null);
   const queries = useQueryClient();
+  // Anybody here who signs in with a name: the first field takes one.
+  const names = useSignInNames();
 
   const finish = async (to: string | undefined, userName: string) => {
     // Whether this is an app's staff address, as its branding says: waited for, when the sign-in beat it here.
@@ -78,11 +81,15 @@ export function LoginPage() {
                 ? t('auth.signIn.title', 'Welcome back')
                 : t('auth.signIn.submit', 'Sign in'),
           ...(passwordSet === '1'
-            ? { subtitle: t('auth.signIn.passwordSetSubtitle', 'Sign in with your email and the password you just chose.') }
+            ? {
+                subtitle: names
+                  ? t('auth.signIn.passwordSetSubtitleName', 'Sign in with your email or sign-in name and the password you just chose.')
+                  : t('auth.signIn.passwordSetSubtitle', 'Sign in with your email and the password you just chose.'),
+              }
             : surface === undefined
               ? { subtitle: t('auth.signIn.subtitle', 'Sign in to your Adminium server.') }
               : {}),
-          email: t('auth.signIn.email', 'Email'),
+          email: names ? t('auth.signIn.identifier', 'Email or sign-in name') : t('auth.signIn.email', 'Email'),
           password: t('auth.signIn.password', 'Password'),
           forgot: t('auth.signIn.forgot', 'Forgot?'),
           remember:
@@ -90,7 +97,7 @@ export function LoginPage() {
               ? t('auth.signIn.remember', 'Keep me signed in')
               : t('auth.staff.remember', 'Keep me signed in on this tablet'),
           submit: t('auth.signIn.submit', 'Sign in'),
-          emailInvalid: t('auth.signIn.emailInvalid', 'Enter a valid email address.'),
+          emailInvalid: names ? t('auth.signIn.identifierInvalid', 'Enter your email or sign-in name.') : t('auth.signIn.emailInvalid', 'Enter a valid email address.'),
           passwordRequired: t('auth.signIn.passwordRequired', 'Enter your password.'),
           showPassword: t('auth.signIn.showPassword', 'Show password'),
           hidePassword: t('auth.signIn.hidePassword', 'Hide password'),
@@ -98,6 +105,7 @@ export function LoginPage() {
         // Ticked, as both sign-in comps draw it — and the cookie every sign-in
         // got before the box did anything.
         defaultRemember
+        identifier={names}
         loading={loading}
         error={error}
         onForgotPassword={() => void router.navigate({ to: '/forgot' })}
@@ -122,9 +130,11 @@ export function LoginPage() {
               const staff = surface !== undefined;
               if (cause instanceof ApiError && cause.status === 401) {
                 setError(
-                  staff
-                    ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
-                    : t('auth.signIn.invalid', 'Invalid email or password.'),
+                  names
+                    ? t('auth.signIn.invalidIdentifier', 'That sign-in name or email and password don’t match.')
+                    : staff
+                      ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
+                      : t('auth.signIn.invalid', 'Invalid email or password.'),
                 );
               } else if (cause instanceof ApiError && cause.status === 429) {
                 // The real window: five tries a minute.

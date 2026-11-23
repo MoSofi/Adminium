@@ -43,7 +43,11 @@ export default {
       "submit": "Se connecter",
       "invalid": "E-mail ou mot de passe invalide.",
       "rateLimited": "Trop de tentatives — réessayez dans une minute.",
-      "failed": "Échec de la connexion. Vérifiez votre connexion et réessayez."
+      "failed": "Échec de la connexion. Vérifiez votre connexion et réessayez.",
+      "identifier": "E-mail ou nom de connexion",
+      "identifierInvalid": "Saisissez votre e-mail ou votre nom de connexion.",
+      "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
+      "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir."
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -59,7 +63,10 @@ export default {
       "smtpUnconfigured": "Cet Adminium n'a pas de serveur e-mail configuré : il ne peut pas envoyer de lien de réinitialisation. Demandez à un administrateur de réinitialiser votre mot de passe.",
       "subtitle": "Saisissez votre adresse e-mail et nous vous enverrons un lien de réinitialisation.",
       "sentBody": "Nous avons envoyé un lien de réinitialisation à {email}. Il expire dans 15 minutes.",
-      "resendHint": "Vous ne l’avez pas reçu ?"
+      "resendHint": "Vous ne l’avez pas reçu ?",
+      "subtitleName": "Saisissez votre e-mail ou votre nom de connexion.",
+      "nameSentTitle": "Et maintenant",
+      "nameSentBody": "Si ce compte a une adresse e-mail, un lien de réinitialisation est en route. Si vous vous connectez avec un nom et n’avez pas d’e-mail, demandez un nouveau lien de connexion à votre employeur."
     },
     "reset": {
       "title": "Choisissez un mot de passe",

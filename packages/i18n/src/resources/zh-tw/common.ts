@@ -43,7 +43,11 @@ export default {
       "submit": "登入",
       "invalid": "電子郵件或密碼不正確。",
       "rateLimited": "嘗試次數過多——請一分鐘後再試。",
-      "failed": "登入失敗。請檢查網路連線後再試一次。"
+      "failed": "登入失敗。請檢查網路連線後再試一次。",
+      "identifier": "電子郵件或登入名稱",
+      "identifierInvalid": "請輸入您的電子郵件或登入名稱。",
+      "invalidIdentifier": "登入名稱或電子郵件與密碼不相符。",
+      "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。"
     },
     "forgot": {
       "title": "重設密碼",
@@ -59,7 +63,10 @@ export default {
       "smtpUnconfigured": "此 Adminium 未設定郵件伺服器，無法寄送重設連結。請請管理員為你重設密碼。",
       "subtitle": "輸入你的電子郵件，我們就會寄送重設連結給你。",
       "sentBody": "我們已將重設連結寄至 {email}，連結將於 15 分鐘後失效。",
-      "resendHint": "沒有收到嗎？"
+      "resendHint": "沒有收到嗎？",
+      "subtitleName": "請輸入您的電子郵件或登入名稱。",
+      "nameSentTitle": "接下來",
+      "nameSentBody": "如果該帳戶有電子郵件地址，重設連結正在寄送。如果您使用登入名稱且沒有電子郵件，請向工作單位索取新的登入連結。"
     },
     "reset": {
       "title": "設定密碼",
