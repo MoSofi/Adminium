@@ -139,6 +139,20 @@ export async function endPersonLinks(deps: LinkDeps, user: User, at: number): Pr
     }
     await links.end(link.id, at);
   }
+  // A row can name them with no link behind it (one put there before links existed): the door counts it as theirs, so this does too.
+  const installs = await manifestsRepo(deps.meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+  for (const install of installs) {
+    const door = peopleDoorOf(install);
+    if (door === null) continue;
+    const person = await personTableOf(deps, door);
+    if (person === null) continue;
+    const source = person.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+    const named = await source.selectFrom(person.table.id).selectAll().where(sql.ref(door.block.identity), '=', user.id).execute();
+    for (const row of named) {
+      const pk = pkOfRowKey(person.table, rowKeyOf(person.table, row as Row));
+      if (pk !== null) await writeIdentity(deps, { door, person, pk }, null);
+    }
+  }
 }
 
 /** What claiming a row also needs: making one. */
