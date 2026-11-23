@@ -317,6 +317,8 @@ export interface OutboxSender {
   sweep(now?: number): Promise<number>;
   /** A message sent for a row could not be delivered after every try. */
   markUndelivered(report: EmailSendReport, error: unknown): Promise<void>;
+  /** The relay accepted this message: stamp its row. Only that message's, and only once. */
+  markRelayAccepted(report: EmailSendReport, at: number): Promise<void>;
   /** The retry job of a sent message's change. */
   retryEffect(input: { app: string; pk: string | number; sentAt: number }): Promise<void>;
 }
@@ -2394,6 +2396,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (cols.error !== undefined) values[cols.error] = sentence(`Not delivered: ${detail}`);
     // With no column to say it failed, it forgets when it went: a person may queue it again.
     else if (cols.sentAt !== undefined) values[cols.sentAt] = null;
+    // A bounce takes back the proof that it left.
+    if (cols.relayAcceptedAt !== undefined) values[cols.relayAcceptedAt] = null;
     const result = await deps.writes.update({
       target: { connectionId: report.connectionId, view, table: outbox, db: handle.db, dialect: handle.dialect },
       pk: report.pk,
@@ -2421,7 +2425,47 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     }
   }
 
-  return { sendApp, sweep, markUndelivered, retryEffect };
+  /**
+   * The relay accepted this message: the positive proof it left, on the row it
+   * was sent for. Only that message: the row must still be `sent`, at the same
+   * moment, so a late stamp never lands on a failed row or on a later resend.
+   * Writes one column, once. Nothing to do for an outbox without the column.
+   */
+  async function markRelayAccepted(report: EmailSendReport, at: number): Promise<void> {
+    const stored = await appOutboxesRepo(deps.meta).findOnConnection(report.app, report.connectionId);
+    if (stored === null) return;
+    const definition = JSON.parse(stored.definition) as LiveOutbox['definition'];
+    const stamp = definition.columns.relayAcceptedAt;
+    const sentColumn = definition.columns.sentAt;
+    // With no moment to tell this message from a later resend, it proves nothing: no stamp.
+    if (definition.table !== report.table || stamp === undefined || sentColumn === undefined || report.sentAt === undefined) return;
+    const sentMs = report.sentAt;
+    const view = await deps.viewFor(report.connectionId);
+    if (view === null) return;
+    const handle = await deps.manager.data(report.connectionId);
+    const outbox = view.table(definition.table);
+    const cols = definition.columns;
+    await deps.writes.update({
+      target: { connectionId: report.connectionId, view, table: outbox, db: handle.db, dialect: handle.dialect },
+      pk: report.pk,
+      values: { [stamp]: new Date(at).toISOString() },
+      context: outboxContext(report.app, outbox.id),
+      refine: (query) => {
+        const sentAt = outbox.columns.get(sentColumn);
+        if (sentAt === undefined) return query.where(sql.lit(1), '=', sql.lit(0));
+        const spelled = (ms: number) => bindWriteValue(sentAt, new Date(ms).toISOString(), handle.dialect);
+        return query
+          .where(sql.ref(cols.status), '=', 'sent')
+          .where(sql.ref(stamp), 'is', null)
+          .where(sql.ref(sentAt.name), '>', spelled(sentMs - 1_000))
+          .where(sql.ref(sentAt.name), '<', spelled(sentMs + 1_000));
+      },
+      skipIfNone: true,
+      announce: async () => {},
+    });
+  }
+
+  return { sendApp, sweep, markUndelivered, markRelayAccepted, retryEffect };
 }
 
 /**

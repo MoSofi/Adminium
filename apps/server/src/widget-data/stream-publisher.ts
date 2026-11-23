@@ -45,6 +45,9 @@ export interface WidgetStreamMutation {
   at?: number | undefined;
 }
 
+/** Whether the table keeps a read log, as its effective schema says: a frame of it then names no row (`realtime/read-frames.ts`). */
+const isReadLogged = (table: ResolvedTable): boolean => (table.table as ResolvedTable['table'] | undefined)?.readLog !== undefined;
+
 /**
  * Whose the written row is, for each subscriber's filter (`realtime/read-
  * frames.ts`): the staff columns people belong to a row of this table by,
@@ -52,6 +55,7 @@ export interface WidgetStreamMutation {
  * stored, before anything is masked for the wire.
  */
 function reachOf(mutation: WidgetStreamMutation): FrameReach {
+  const logged = isReadLogged(mutation.table);
   const table = mutation.table.table as { columns?: readonly { name: string; staff?: true | undefined }[]; belongs?: readonly ({ column: string; person?: string } | { through: unknown } | { via: string })[]; private?: true } | undefined;
   const ways = table?.belongs ?? [];
   /*
@@ -68,12 +72,12 @@ function reachOf(mutation: WidgetStreamMutation): FrameReach {
     columns === null || row === null || row === undefined || columns.some((column) => !(column in row)) ? null : Object.fromEntries(columns.map((column) => [column, row[column]]));
   const row = image(mutation.row);
   // A deleted row's frame carries the row as it was: that is both of its images.
-  return { private: table?.private === true, readLog: table?.readLog !== undefined, columns, before: mutation.before === undefined ? (mutation.type === 'record.delete' ? row : null) : image(mutation.before), after: row };
+  return { private: table?.private === true, readLog: logged, columns, before: mutation.before === undefined ? (mutation.type === 'record.delete' ? row : null) : image(mutation.before), after: row };
 }
 
 /** What a frame that names no row says of its table, for a publisher with nothing but the table in hand (a file brought in). */
 export function tableFrameReach(table: ResolvedTable): FrameReach {
-  return { private: (table.table as { private?: true } | undefined)?.private === true, readLog: (table.table as { readLog?: unknown } | undefined)?.readLog !== undefined, columns: null, before: null, after: null };
+  return { private: (table.table as { private?: true } | undefined)?.private === true, readLog: isReadLogged(table), columns: null, before: null, after: null };
 }
 
 /**

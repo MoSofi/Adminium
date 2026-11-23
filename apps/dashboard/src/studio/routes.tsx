@@ -331,6 +331,7 @@ function SettingsRouteComponent() {
           onOpenProject={() => void navigate({ to: '/studio/settings/project' })}
           onOpenExport={() => void navigate({ to: '/studio/settings/export' })}
           onOpenPrivacy={() => void navigate({ to: '/studio/privacy' })}
+          onOpenRecords={() => void navigate({ to: '/studio/privacy/records' })}
         />
       </StudioBody>
     </StudioGuard>
@@ -363,6 +364,22 @@ function PrivacyRouteComponent() {
     <StudioGuard requires={['privacy.manage', 'privacy.people']}>
       <StudioBody>
         <StudioSettingsPageLazy privacy />
+      </StudioBody>
+    </StudioGuard>
+  );
+}
+
+/** Record keeping: its own chunk, open to `privacy.records` or `privacy.manage`. */
+const RecordKeepingPageLazy = lazy(async () => {
+  const mod = await import('./privacy/records/RecordKeepingPage.js');
+  return { default: mod.RecordKeepingPage };
+});
+
+function RecordKeepingRouteComponent() {
+  return (
+    <StudioGuard requires={['privacy.records', 'privacy.manage']}>
+      <StudioBody>
+        <RecordKeepingPageLazy />
       </StudioBody>
     </StudioGuard>
   );
@@ -573,6 +590,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: PrivacyRouteComponent,
   });
 
+  const recordKeepingRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/privacy/records',
+    component: RecordKeepingRouteComponent,
+  });
+
   const mapsSettingsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/settings/maps',
@@ -697,6 +720,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     mapsSettingsRoute,
     doNotEmailRoute,
     privacyRoute,
+    recordKeepingRoute,
     publicApiRoute,
     hostedAppsRoute,
     appSettingsRoute,

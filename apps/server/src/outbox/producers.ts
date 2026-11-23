@@ -371,6 +371,8 @@ export interface KindInput {
   repeatBy: string;
   person?: unknown;
   resend?: boolean | undefined;
+  /** Sent again though one is on record for this row: a person asked for it to go once more. */
+  again?: true | undefined;
   /** The message's own words, stored on it and sent in place of its template's. */
   override?: { subject?: string | undefined; body?: string | undefined } | undefined;
 }
@@ -978,7 +980,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       kind: input.kind,
       link,
       onCreate: { table: input.table.id },
-      repeatBy: input.repeatBy,
+      ...(input.again === true ? { repeat: true as const } : { repeatBy: input.repeatBy }),
       ...(recipient === undefined ? {} : { recipient }),
       ...(declared?.gate === undefined ? {} : { gate: declared.gate }),
     } as OutboxProducer;

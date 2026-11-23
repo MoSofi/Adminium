@@ -25,7 +25,7 @@
  * route behind it.
  */
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Clock, Lock, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, FormField, Input, Select, Skeleton, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '@adminium/ui';
@@ -431,6 +431,11 @@ function KeepingTable({ rows: all }: { rows: KeepingRow[] }): ReactNode {
     <Card padded={false} className="overflow-hidden">
       <div className="border-b border-border p-[var(--card-pad)]">
         <h2 className="text-section text-fg">{t('studio:privacy.keeping.heading', 'How long we keep things')}</h2>
+        <p className="mt-0.5 text-body-sm text-fg-muted">
+          <Link to="/studio/privacy/records" className="font-bold text-accent">
+            {t('studio:privacy.records.keepingLink', 'Apps’ records are on Record keeping')}
+          </Link>
+        </p>
         <p className="mt-0.5 text-body-sm text-fg-muted">{t('studio:privacy.keeping.sub', 'After this, each item is erased.')}</p>
       </div>
       <table className="w-full border-collapse text-[length:var(--cell-fs,13px)]" data-testid="privacy-keeping">

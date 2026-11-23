@@ -14,7 +14,10 @@ import { closedToOthers } from '../src/connections/closed-to-others.js';
 import { withoutPrivateTables } from '../src/connections/effective-schema.js';
 import { assertNotPrivate, mayBeRowLimited, rowLimitFor, type RowLimitContext } from '../src/crud/row-limit.js';
 import { widgetDataChannel, type RealtimeEvent } from '../src/realtime/hub.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import { publishPublicWrite } from '../src/public-api/publish.js';
 import { orderedSink, readLimitedFrames } from '../src/realtime/read-frames.js';
+import { publishWidgetDataStream, tableFrameReach } from '../src/widget-data/stream-publisher.js';
 import { ENGINES, world, type World } from './row-limit-world.js';
 
 describe('closed to others', () => {
@@ -111,6 +114,37 @@ for (const [dialect, available] of ENGINES) {
       for (const off of offs) off();
       expect(got.length).toBeGreaterThanOrEqual(2);
       for (const frame of got) expect(frame).toMatchObject({ pk: null, row: null, changed: true });
+    });
+
+    it('sends no row or key of it through the publisher, for any write', async () => {
+      const view = await loadSnapshotView(w.meta, w.connectionId);
+      const logged = view.table(w.id('followups'));
+      const open = view.table(w.id('deals'));
+      expect(tableFrameReach(logged).readLog).toBe(true);
+      expect(tableFrameReach(open).readLog).toBe(false);
+      const frameFor = readLimitedFrames(w.meta);
+      const heard = async (channel: string, people: string[], publish: () => void, want: number): Promise<Record<string, unknown>[]> => {
+        const got: Record<string, unknown>[] = [];
+        const offs = await Promise.all(people.map(async (id) => w.app.realtime.subscribe(channel, orderedSink(await frameFor({ id }, channel), (event: RealtimeEvent) => got.push(event.data as Record<string, unknown>)))));
+        publish();
+        const deadline = Date.now() + 10_000;
+        while (got.length < want && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+        for (const off of offs) off();
+        return got;
+      };
+      const row = { id: 1, note: 'words nobody may hear' };
+      const frames = await heard(widgetDataChannel(w.connectionId, logged.id), [w.people.dana, w.owner.id], () => {
+        for (const type of ['record.create', 'record.update', 'record.delete']) publishWidgetDataStream(w.app.realtime, { connectionId: w.connectionId, table: logged, type, pk: { id: 1 }, row });
+        publishPublicWrite(w.app.realtime, { connectionId: w.connectionId, table: logged, action: 'update', pk: { id: 1 }, row });
+      }, 8);
+      expect(frames).toHaveLength(8);
+      for (const frame of frames) expect(frame).toEqual({ type: expect.any(String), pk: null, row: null, changed: true });
+      expect(JSON.stringify(frames)).not.toContain('words nobody');
+      // The same publish on a table with no log does carry the key: the check above is not passing on an empty frame.
+      const control = await heard(widgetDataChannel(w.connectionId, open.id), [w.owner.id], () => {
+        publishWidgetDataStream(w.app.realtime, { connectionId: w.connectionId, table: open, type: 'record.update', pk: { id: 1 }, row: { id: 1 } });
+      }, 1);
+      expect(control[0]?.['pk']).toEqual({ id: 1 });
     });
 
     it('answers a delete with the key alone', async () => {

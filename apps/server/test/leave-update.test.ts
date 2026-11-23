@@ -37,6 +37,12 @@ for (const [dialect, available] of LEGS) {
       write,
       quote: () => Promise.reject(new Error('not asked')),
       standing: () => Promise.reject(new Error('not asked')),
+      sickFor: () => Promise.reject(new Error('not asked')),
+      noticeRead: () => Promise.reject(new Error('not asked')),
+      expirySeen: () => Promise.reject(new Error('not asked')),
+      expirySend: () => Promise.reject(new Error('not asked')),
+      clock: () => LEAVE_NOW,
+      isSample: () => Promise.resolve(false),
     });
 
     beforeAll(async () => {
@@ -92,18 +98,25 @@ for (const [dialect, available] of LEGS) {
 
     it('replays and records the event, with the real rules', async () => {
       const runtime = createLeaveSave({ accounts: () => Promise.resolve({ active: new Set(), hr: new Set() }), isSamplePerson: () => Promise.resolve(false), now: () => LEAVE_NOW });
-      await move(runtime, { status: 'approved' });
-      expect(await statusOf()).toBe('approved');
+      await move(runtime, { status: 'cancelled' }, { leave: { verb: 'cancel', by: w.ids['ann']! } });
+      expect(await statusOf()).toBe('cancelled');
       const events = await w.rows(`SELECT kind, from_state, to_state, by_user_id FROM ${w.real('request_events')} ORDER BY id`);
-      expect(events.at(-1)).toEqual({ kind: 'decide', from_state: 'pending', to_state: 'approved', by_user_id: 'tester' });
+      expect(events.at(-1)).toEqual({ kind: 'cancelled', from_state: 'pending', to_state: 'cancelled', by_user_id: w.ids['ann'] });
       const [lot] = await w.rows(`SELECT used FROM ${w.real('leave_lots')}`);
-      expect(Number(lot!['used'])).toBe(3000);
+      expect(Number(lot!['used'])).toBe(0);
+    });
+
+    it('refuses a verb it does not know', async () => {
+      const runtime = createLeaveSave({ accounts: () => Promise.resolve({ active: new Set(), hr: new Set() }), isSamplePerson: () => Promise.resolve(false), now: () => LEAVE_NOW });
+      await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'pending' WHERE id = ${String(id)}`);
+      await expect(move(runtime, { status: 'approved' }, { leave: { verb: 'no-such-verb', by: w.ids['ann']! } })).rejects.toMatchObject({ code: 'RULE_NOT_BUILT' });
+      expect(await statusOf()).toBe('pending');
     });
 
     it('refuses the door\'s write with no act', async () => {
       const runtime = createLeaveSave({ accounts: () => Promise.resolve({ active: new Set(), hr: new Set() }), isSamplePerson: () => Promise.resolve(false), now: () => LEAVE_NOW });
-      await expect(move(runtime, { status: 'withdrawn' }, { leave: undefined })).rejects.toMatchObject({ code: 'LEAVE_DOOR_ONLY' });
-      expect(await statusOf()).toBe('approved');
+      await expect(move(runtime, { status: 'cancelled' }, { leave: undefined })).rejects.toMatchObject({ code: 'LEAVE_DOOR_ONLY' });
+      expect(await statusOf()).toBe('pending');
     });
   });
 }

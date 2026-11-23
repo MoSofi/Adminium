@@ -157,7 +157,8 @@
     "drawerTitle": "Navigation",
     "emptyPartsOff": "Nothing is switched on for you right now. Ask an administrator.",
     "teams": "Teams",
-    "otherDatabases": "Other databases"
+    "otherDatabases": "Other databases",
+    "recordKeeping": "Record keeping"
   },
   "apps": {
     "frame": {

@@ -167,7 +167,8 @@ export default {
     "drawerTitle": "Navigace",
     "emptyPartsOff": "Právě pro vás není nic zapnuto. Obraťte se na správce.",
     "teams": "Týmy",
-    "otherDatabases": "Ostatní databáze"
+    "otherDatabases": "Ostatní databáze",
+    "recordKeeping": "Vedení záznamů"
   },
   "apps": {
     "frame": {

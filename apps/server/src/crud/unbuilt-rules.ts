@@ -142,6 +142,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'email.onlyWith',
   'email.onlyWithout',
   'outbox.pages.app',
+  // Stamped when the relay accepts a mail, emptied by a bounce (outbox/sender.ts).
+  'outbox.relayAcceptedAt',
   // Rows found by a table and a row: an add-on's rows for an order, listed in mail and in a document.
   'rows.pair',
   // A row opened by its own code: a code of another length is refused before the lookup, and a miss is held against the cards' count.

@@ -431,6 +431,7 @@ import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
+import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
 import { effectiveDays } from './retention/floors.js';
 import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
 import { sweepRecordClasses } from './retention/record-classes.js';
@@ -1871,6 +1872,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       secret: env.ADMINIUM_SECRET,
       storage,
       onGiveUp: (report, error) => outboxSender.markUndelivered(report, error),
+      onAccepted: (report, at) => outboxSender.markRelayAccepted(report, at),
       marketing: marketingMail,
       campaignSeams: tableAudienceSeams({ meta, manager, consent: marketingMail.consent }),
       // A campaign skips a found person who has not been told yet.
@@ -2594,7 +2596,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     async (api) => {
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
@@ -3025,7 +3027,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
-      await api.register(recordKeepingRoutes({ meta, manager }));
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON }));
       await api.register(
         privacyRoutes({
           meta,
@@ -5014,7 +5016,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // FIRST, before anything is deleted: which rows are on hold. If that cannot be read, nothing goes tonight.
     let held: HeldKeys;
     try {
-      await refreshHoldKeys({ meta, manager });
+      await refreshHoldKeys({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager });
       held = await holdsRepo(meta).heldKeys();
     } catch (error) {
       app.log.error({ err: error }, 'retention sweep did not run: the keys of a hold could not be read');
@@ -5129,8 +5131,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: read log purge failed');
     }
+    // An issued document's bytes, once `retention.documentsDays` is set and passed. The row stays.
+    let documentBytes: DocumentsSwept | null = null;
+    try {
+      documentBytes = await sweepDocuments({ meta, storage, log: app.log }, at, await settings.get('retention.documentsDays'), held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: document purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, manager, log: app.log }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 
@@ -5151,6 +5160,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         notifications,
         readLogRows,
         shortKept,
+        documentBytes,
         jobsDays,
         auditLogDays,
         automationRunsDays,

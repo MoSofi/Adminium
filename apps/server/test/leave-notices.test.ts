@@ -80,5 +80,98 @@ for (const [dialect, available] of LEGS) {
       const told = (await rows('notices')).filter((row) => row['kind'] === 'sick-reported');
       expect(told.map((row) => [row['person_user_id'], row['reason']])).toEqual([[w.ids['hana'], 'hr']]);
     });
+
+    describe('reading', () => {
+      const read = (who: string, id: unknown) => w.send(who, 'POST', `/api/v1/leave/${w.connectionId}/notices/${String(id)}/read`);
+      const seen = (who: string, id: unknown) => w.send(who, 'POST', `/api/v1/leave/${w.connectionId}/expiry/${String(id)}/seen`);
+      const expiry = async (over: string) => {
+        const column = over === 'sent' ? ", sent_at" : '';
+        const value = over === 'sent' ? ", '2026-09-01 08:30:00'" : '';
+        const key = `yearly:${String(PERSON.ann)}:${String(TYPE.annual)}:2026:${over}`;
+        await w.rows(`INSERT INTO ${w.real('expiry_notices')} (employee_id, person_user_id, leave_type_id, source_year, kind, generation, at_risk, text, post_key${column}) VALUES ('${String(PERSON.ann)}', '${w.ids['ann']!}', '${String(TYPE.annual)}', 2026, 'yearly', 1, 3000, 'You have 3 days left.', '${key}'${value})`);
+        return (await w.rows(`SELECT id FROM ${w.real('expiry_notices')} WHERE post_key = '${key}'`))[0]!['id'];
+      };
+
+      it('marks my notice read, once', async () => {
+        const [notice] = await w.rows(`SELECT id FROM ${w.real('notices')} WHERE person_user_id = '${w.ids['max']!}' ORDER BY id`);
+        const first = await read('max', notice!['id']);
+        expect(said(first), first.body).toBe('ok');
+        const at = (first.json() as { data: { read_at: string } }).data.read_at;
+        expect(at).toMatch(/^2026-11-17/);
+        expect((( await read('max', notice!['id'])).json() as { data: { read_at: string } }).data.read_at).toBe(at);
+      });
+
+      it('is nobody else\'s to mark', async () => {
+        const [notice] = await w.rows(`SELECT id FROM ${w.real('notices')} WHERE person_user_id = '${w.ids['max']!}' ORDER BY id`);
+        for (const who of ['ann', 'hana', 'owner']) expect(said(await read(who, notice!['id'])), who).toBe('404 NOT_FOUND');
+        expect(said(await read('max', 999999))).toBe('404 NOT_FOUND');
+        expect(said(await read('max', 'not-a-number'))).toBe('404 NOT_FOUND');
+      });
+
+      it('marks an expiry notice seen only once it was sent, and only by its person', async () => {
+        const unsent = await expiry('unsent');
+        expect(said(await seen('ann', unsent))).toBe('409 LEAVE_NOT_SENT');
+        const sent = await expiry('sent');
+        expect(said(await seen('bob', sent))).toBe('404 NOT_FOUND');
+        expect(said(await seen('hana', sent))).toBe('404 NOT_FOUND');
+        const reply = await seen('ann', sent);
+        expect(said(reply), reply.body).toBe('ok');
+        const at = (reply.json() as { data: { seen_at: string } }).data.seen_at;
+        expect(((await seen('ann', sent)).json() as { data: { seen_at: string } }).data.seen_at).toBe(at);
+      });
+
+      describe('sending again', () => {
+        const send = (who: string, id: unknown) => w.send(who, 'POST', `/api/v1/leave/${w.connectionId}/expiry/${String(id)}/send`);
+        const mail = async (id: unknown) => w.rows(`SELECT kind, status, to_address, body_override FROM ${w.real('outbox_messages')} WHERE expiry_id = ${String(id)} ORDER BY id`);
+
+        it('queues the stored words, in the person\'s name, and proves the first send', async () => {
+          const id = await expiry('resend');
+          const first = await send('hana', id);
+          expect(said(first), first.body).toBe('ok');
+          const at = (first.json() as { data: { sent_at: string } }).data.sent_at;
+          expect(await mail(id)).toEqual([{ kind: 'leave-expiry', status: 'queued', to_address: 'ann@foundry.test', body_override: 'You have 3 days left.' }]);
+          // Now it has been sent, its person can say they saw it.
+          expect(said(await seen('ann', id))).toBe('ok');
+          const again = await send('hana', id);
+          expect(said(again), again.body).toBe('ok');
+          expect((again.json() as { data: { sent_at: string } }).data.sent_at).toBe(at);
+          expect(await mail(id)).toHaveLength(2);
+          const [row] = await w.rows(`SELECT outbox_id FROM ${w.real('expiry_notices')} WHERE id = ${String(id)}`);
+          const last = (await w.rows(`SELECT id FROM ${w.real('outbox_messages')} WHERE expiry_id = ${String(id)} ORDER BY id`)).at(-1)!;
+          expect(String(row!['outbox_id'])).toBe(String(last['id']));
+        });
+
+        it('keeps the first date when sent again', async () => {
+          const id = await expiry('sent-before');
+          await w.rows(`UPDATE ${w.real('expiry_notices')} SET sent_at = '2026-09-01 08:30:00' WHERE id = ${String(id)}`);
+          const reply = await send('hana', id);
+          expect(said(reply), reply.body).toBe('ok');
+          expect((reply.json() as { data: { sent_at: string } }).data.sent_at).toMatch(/^2026-09-01/);
+        });
+
+        it('is HR\'s alone', async () => {
+          const id = await expiry('hr-only');
+          expect(said(await send('ann', id))).toBe('403 LEAVE_NOT_DECIDER');
+          expect(said(await send('max', id))).toBe('404 NOT_FOUND');
+          expect(await mail(id)).toEqual([]);
+        });
+
+        it('says so when it cannot be queued, and records nothing', async () => {
+          const id = await expiry('no-address');
+          await w.rows(`UPDATE ${w.real('employees')} SET work_email = NULL WHERE id = ${String(PERSON.ann)}`);
+          const box = (w.app as unknown as { outbox: { queueKindIn: unknown } }).outbox;
+          const real = box.queueKindIn;
+          box.queueKindIn = () => Promise.resolve(null);
+          try {
+            expect(said(await send('hana', id))).toBe('409 LEAVE_NOT_QUEUED');
+          } finally {
+            box.queueKindIn = real;
+            await w.rows(`UPDATE ${w.real('employees')} SET work_email = 'ann@foundry.test' WHERE id = ${String(PERSON.ann)}`);
+          }
+          const [row] = await w.rows(`SELECT sent_at, outbox_id FROM ${w.real('expiry_notices')} WHERE id = ${String(id)}`);
+          expect([row!['sent_at'], row!['outbox_id']]).toEqual([null, null]);
+        });
+      });
+    });
   });
 }

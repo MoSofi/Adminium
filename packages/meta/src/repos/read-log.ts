@@ -106,6 +106,19 @@ export function readLogRepo(meta: MetaDb) {
       return rows.map((row) => ({ ...row, at: Number(row.at), bucket: Number(row.bucket), door: row.door as ReadLogDoor }));
     },
 
+    /** How many rows a filter finds. */
+    async count(filter: ReadLogFilter = {}): Promise<number> {
+      let query = db.selectFrom('adminium_read_log').select((eb) => eb.fn.countAll().as('n'));
+      if (filter.actorId !== undefined) query = query.where('actorId', '=', filter.actorId);
+      if (filter.connectionId !== undefined) query = query.where('connectionId', '=', filter.connectionId);
+      if (filter.subjectKey !== undefined) query = query.where('subjectKey', '=', auditEntityKeyPart(filter.subjectKey));
+      if (filter.tableRef !== undefined) query = query.where('tableRef', '=', auditEntityKeyPart(filter.tableRef));
+      if (filter.door !== undefined) query = query.where('door', '=', filter.door);
+      if (filter.from !== undefined) query = query.where('at', '>=', filter.from);
+      if (filter.to !== undefined) query = query.where('at', '<=', filter.to);
+      return Number((await query.executeTakeFirst())?.n ?? 0);
+    },
+
     /** When the youngest row was written, or null for an empty log: what the retention floor stands on. */
     async newestAt(): Promise<number | null> {
       const row = await db.selectFrom('adminium_read_log').select((eb) => eb.fn.max('at').as('at')).executeTakeFirst();
