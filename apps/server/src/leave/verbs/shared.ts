@@ -48,6 +48,15 @@ export interface VerbDone {
 
 export type VerbHandler = (call: VerbCall) => Promise<VerbDone>;
 
+/** The same report sent twice: the first one's row is the answer, and nothing more is written. */
+export class LeaveRetried extends Error {
+  override readonly name = 'LeaveRetried';
+
+  constructor(readonly row: Row) {
+    super('This report was already made.');
+  }
+}
+
 export const sampleRefusal = (): AppError => new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
 export const movedRefusal = (): AppError => new AppError(409, 'LEAVE_MOVED', 'This request has changed. Look again.');
 

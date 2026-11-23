@@ -10,6 +10,7 @@
  *   POST /leave/:connectionId/:table/:id/change/ask   ask to move approved leave; holds no days
  *   POST /leave/:connectionId/:table/:id/change/decide   approve or decline it
  *   POST /leave/:connectionId/:table/:id/back-early/ask, /confirm   the remaining days return
+ *   POST /leave/:connectionId/:table/sick         report sick: always goes in, and displaces leave
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -31,12 +32,17 @@ import { requestWriteContext, type RecordWriteService } from '../../crud/write-s
 import { bindWriteValue } from '../../crud/write-values.js';
 import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
+import { LeaveRetried } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
+import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
+import { clientKeySecret } from '../public/tree.js';
 
 export interface LeaveRouteDeps {
   meta: MetaDb;
   manager: ConnectionManager;
-  writes: Pick<RecordWriteService, 'leave' | 'update'>;
+  writes: Pick<RecordWriteService, 'leave' | 'update' | 'create'>;
+  /** What a retry key is kept as is keyed by this server's secret. */
+  secret?: string | undefined;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
 }
 
@@ -238,6 +244,49 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: { params: rowParams, body: z.object({ last_day: dayText, note: z.string().max(500).optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
       },
       (request) => move(request, request.params, { verb: 'back-early/confirm', seen: request.body.seen, note: request.body.note, data: { last_day: request.body.last_day } }),
+    );
+
+    const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
+
+    app.post(
+      '/leave/:connectionId/:table/sick',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: leaveParams, body: z.object({ employee_id: z.union([z.string().min(1).max(64), z.number().int()]).optional(), first_day: dayText, first_part: partChoice.optional(), client_key: z.string().min(1).max(64) }).strict(), response: { 200: cardReply, 201: cardReply } },
+      },
+      async (request, reply) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        const { table, connectionId, view } = target;
+        const named = request.body.employee_id === undefined ? undefined : String(request.body.employee_id);
+        const whose = await runtime.sickFor(target, rule, userId, named);
+        if (await runtime.isSample(target, rule, whose.employeeId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+        const retry = staffRetryKey(retrySecret, await declaredColumns(deps.meta, connectionId, view, table), connectionId, table, userId, request.body.client_key);
+        const sent = (await target.db.selectFrom(table.id as never).selectAll().where(target.db.dynamic.ref(retry.column), '=', retry.hash as never).limit(1).executeTakeFirst()) as Row | undefined;
+        if (sent !== undefined) return reply.status(200).send(cardOf(sent));
+        // An open report runs to today, and is extended a day at a time.
+        const lastDay = request.body.first_day > whose.today ? request.body.first_day : whose.today;
+        const context: WriteContext = { ...requestWriteContext(request, 'leave'), leave: { verb: 'sick', by: userId } };
+        try {
+          const row = await deps.writes.create({
+            target,
+            values: { employee_id: whose.employeeId, leave_type_id: whose.typeId, first_day: request.body.first_day, last_day: lastDay, first_part: request.body.first_part ?? 'full', last_part: 'full', [retry.column]: retry.hash },
+            context,
+            mapError: (error) => {
+              if (error instanceof LeaveRetried) throw error;
+              return mapDbError(error, table);
+            },
+            announce: async (made) => {
+              const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
+              await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+            },
+          });
+          return await reply.status(201).send(cardOf(row));
+        } catch (error) {
+          if (error instanceof LeaveRetried) return reply.status(200).send(cardOf(error.row));
+          throw error;
+        }
+      },
     );
 
     app.get(

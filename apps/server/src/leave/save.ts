@@ -6,7 +6,7 @@
  */
 import { leaveCore as core } from '@adminium/manifest';
 
-import { AppError, ForbiddenError, ValidationFailedError } from '../errors.js';
+import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { RuleNotBuiltError } from '../crud/unbuilt-rules.js';
 import type { NamedLock } from '../crud/capacity/locks.js';
 import { dayOf } from '../crud/states.js';
@@ -17,7 +17,7 @@ import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import { LEAVE_VERBS, sampleRefusal, type VerbCall } from './verbs/index.js';
+import { LEAVE_VERBS, LeaveRetried, sampleRefusal, type VerbCall } from './verbs/index.js';
 import type { LeaveAccounts, LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStandingReply, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
@@ -91,17 +91,36 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   if (await deps.isSamplePerson(db, target.connectionId, target.view.table(rule.tables.people), person.id)) return refuse(409, 'LEAVE_SAMPLE_PERSON', 'This person is part of the sample data, so their leave cannot change.');
   if (context.origin !== 'leave' && (context.actor?.id === null || context.actor?.id === undefined || context.actor.id !== person.userId)) throw new ForbiddenError('You can ask for your own leave only.', 'FORBIDDEN', { reason: 'not-your-own' });
 
-  const count = core.countDays(countFactsOf(setup, person.id), from, to, partOf(values['first_part']), partOf(values['last_part']));
+  // A sick report made by the door: by the person, their manager or HR, for a day that has come. It always goes in.
+  const reporting = context.origin === 'leave' && context.leave?.verb === 'sick';
+  if (reporting) {
+    const by = context.leave?.by ?? null;
+    const accounts = await deps.accounts(target.connectionId, target.table.id);
+    const managerUser = person.managerId === null ? null : (setup.people.get(person.managerId)?.userId ?? null);
+    if (by === null || !(by === person.userId || by === managerUser || accounts.hr.has(by))) throw new NotFoundError('Record not found.');
+    if (type.code !== 'sick') throw new ValidationFailedError('A sick report is of the sick leave type.', { fields: { leave_type_id: { code: 'not-sick' } } });
+    if (from > todayOf(setup, person.id)) throw new ValidationFailedError('A sick report is for a day that has come.', { fields: { first_day: { code: 'ahead' } } });
+    const key = text(values['client_key']);
+    if (key !== null) {
+      const twin = await keptRows(db, target.view, rule, target.dialect).requestByKey(target.table, key);
+      if (twin !== null) throw new LeaveRetried(twin);
+    }
+  }
+  const counting = countFactsOf(setup, person.id);
+  // A report never waits for a calendar somebody has yet to confirm.
+  const countFacts = reporting ? { ...counting, confirmedYears: new Set([...counting.confirmedYears, core.yearOf(from), core.yearOf(to)]) } : counting;
+  const count = core.countDays(countFacts, from, to, partOf(values['first_part']), partOf(values['last_part']));
   seen = { count };
   if (count.unconfirmed !== undefined) return refuse(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(count.unconfirmed)} calendar for this location has not been confirmed yet.`, { year: count.unconfirmed });
-  if (count.days.length === 0) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
+  if (count.days.length === 0 && !reporting) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
 
   const kept = keptRows(db, target.view, rule, target.dialect);
   const stored = await kept.days(person.id);
   const asked = count.days.flatMap((one) => one.parts.map((part) => ({ day: one.day, part: part.part, units: part.units })));
   // A change of dates judges the new days as if this request's own were already gone.
   const others = opts.replaces === undefined ? stored : stored.filter((row) => row.requestId !== opts.replaces);
-  const clash = asked.find((one) => others.some((row) => row.live && row.day === one.day && row.part === one.part));
+  // Sickness overrides leave, which the write displaces. It does not stack on another sick day.
+  const clash = asked.find((one) => others.some((row) => row.live && row.day === one.day && row.part === one.part && (!reporting || row.typeId === type.id)));
   if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
 
   const days = count.days.map((one) => one.day);
@@ -206,6 +225,19 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const requestId = String(row['id']);
     const live = kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1;
     const dayState = status === 'pending' ? 'pending' : status === 'reported' ? 'reported' : 'approved';
+    // A sick report first takes the slot from whatever holds it. The row keeps charging until HR hands the day back, and goes before the sick row is written, because Postgres checks the key per statement.
+    const reporting = step.context.origin === 'leave' && step.context.leave?.verb === 'sick';
+    const displaced = new Set<string>();
+    if (reporting) {
+      for (const one of count.days) {
+        for (const part of one.parts) {
+          for (const held of judged.stored.filter((stored) => stored.live && stored.day === one.day && stored.part === part.part)) {
+            await kept.update('leaveDays', held.id, { live: null, state: 'displaced' });
+            displaced.add(held.typeId);
+          }
+        }
+      }
+    }
     const fresh = new Set<string>();
     for (const one of count.days) {
       for (const part of one.parts) {
@@ -214,7 +246,14 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       }
     }
     if (type.isBalance) await applyReplay(ctx, { mode: 'judge', fresh });
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: 'asked', by_user_id: step.context.actor?.id ?? null, as_role: 'person', from_state: null, to_state: status, data: { units: count.units }, at });
+    // The displaced days still charge, and no longer wait: the figures say so.
+    for (const typeId of displaced) {
+      const held = setup.types.get(typeId);
+      if (held?.isBalance === true) await applyReplay({ ...ctx, type: held }, { mode: 'absorb' });
+    }
+    const reporter = step.context.leave?.by ?? null;
+    const asRole = !reporting || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : 'asked', by_user_id: reporting ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
@@ -291,6 +330,14 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     },
     write(db, step, row, before, settle) {
       return step.action === 'create' ? writeCreated(db, step, row, settle) : writeMoved(db, step, row, before, settle);
+    },
+    async sickFor(target, rule, userId, employeeId) {
+      const setup = await readSetup(target.db, rule, deps.now?.() ?? Date.now());
+      const person = employeeId === undefined ? [...setup.people.values()].find((one) => one.userId === userId) : setup.people.get(employeeId);
+      if (person === undefined) throw new NotFoundError('Record not found.');
+      const type = [...setup.types.values()].find((one) => one.code === 'sick');
+      if (type === undefined) throw new ValidationFailedError('This app has no sick leave type.', { fields: { leave_type_id: { code: 'unknown' } } });
+      return { employeeId: person.id, typeId: type.id, today: todayOf(setup, person.id) };
     },
     clock: () => deps.now?.() ?? Date.now(),
     async isSample(target, rule, employeeId) {

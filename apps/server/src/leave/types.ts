@@ -72,6 +72,8 @@ export interface LeaveRuntime {
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
   /** The save's answer with nothing written and no lock taken. */
   quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  /** Whose sick report this is (the asker's own when none is named), its type, and that person's today. */
+  sickFor(target: WriteTarget, rule: TableLeaveRule, userId: string, employeeId: string | undefined): Promise<{ employeeId: string; typeId: string; today: string }>;
   /** The moment a write is stamped with: a test's fixed day. */
   clock(): number;
   /** Whether this person's row came from the app's sample data. */

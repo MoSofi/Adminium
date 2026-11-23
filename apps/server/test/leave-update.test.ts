@@ -37,6 +37,7 @@ for (const [dialect, available] of LEGS) {
       write,
       quote: () => Promise.reject(new Error('not asked')),
       standing: () => Promise.reject(new Error('not asked')),
+      sickFor: () => Promise.reject(new Error('not asked')),
       clock: () => LEAVE_NOW,
       isSample: () => Promise.resolve(false),
     });

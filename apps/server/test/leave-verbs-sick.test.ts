@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * SICKNESS, on SQLite, Postgres and MySQL. A report always goes in and takes
+ * the slot, while the leave it displaced keeps charging until HR hands the day
+ * back; the report is extended and ended a day at a time.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { LEGS, said } from './whole-server.helpers.js';
+import { asking, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+
+interface Card {
+  id: string;
+  status: string;
+  first_day: string | null;
+  last_day: string | null;
+  units: number;
+  updated_at: string | null;
+}
+
+let keys = 0;
+const key = () => `leave-sick-report-key-${String((keys += 1)).padStart(6, '0')}`;
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`sickness [${dialect}]`, () => {
+    let w: LeaveWorld;
+    const base = () => `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}`;
+    const report = (who: string, body: Record<string, unknown> = {}) => w.send(who, 'POST', `${base()}/sick`, { first_day: '2026-11-17', client_key: key(), ...body });
+    const verb = (who: string, id: string, name: string, body: Record<string, unknown>) => w.send(who, 'POST', `${base()}/${id}/${name}`, body);
+    const card = (reply: { body: string }) => (JSON.parse(reply.body) as { data: Card }).data;
+    const seenOf = (one: Card) => ({ status: one.status, updated_at: one.updated_at });
+    const rows = (where: string) => w.rows(`SELECT * FROM ${w.real('leave_days')} WHERE ${where} ORDER BY id`);
+    const used = async (person: number) => (await w.rows(`SELECT used FROM ${w.real('leave_lots')} WHERE employee_id = '${String(person)}'`)).reduce((sum, row) => sum + Number(row['used']), 0);
+    const approved = async (who: 'ann' | 'bob', first: string, last: string) => {
+      const reply = await w.ask(who, asking({ employee_id: PERSON[who], first_day: first, last_day: last }));
+      expect(reply.statusCode, reply.body).toBe(201);
+      const id = String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
+      await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
+      await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
+      return id;
+    };
+
+    beforeAll(async () => {
+      w = await leaveWorld(dialect);
+    }, 120_000);
+    afterAll(async () => {
+      await w?.close();
+    });
+    beforeEach(async () => {
+      for (const ref of ['leave_day_lots', 'leave_entries', 'notices', 'request_events', 'leave_days', 'leave_lots', 'leave_balances', 'leave_requests']) await w.rows(`DELETE FROM ${w.real(ref)}`);
+    });
+
+    describe('the report', () => {
+      it('goes in as reported, running to today, and tells the manager', async () => {
+        const reply = await report('ann');
+        expect(reply.statusCode, reply.body).toBe(201);
+        expect(card(reply)).toMatchObject({ status: 'reported', first_day: '2026-11-17', last_day: '2026-11-17', units: 1000 });
+        expect((await rows(`employee_id = '${String(PERSON.ann)}'`)).map((row) => [row['state'], Number(row['live'])])).toEqual([['reported', 1], ['reported', 1]]);
+        const told = await w.rows(`SELECT person_user_id, reason FROM ${w.real('notices')} WHERE kind = 'sick-reported'`);
+        expect(told).toEqual([{ person_user_id: w.ids['max'], reason: 'manager' }]);
+      });
+
+      it('takes the slot from approved leave, which keeps charging', async () => {
+        const leave = await approved('ann', '2026-11-16', '2026-11-18');
+        expect(await used(PERSON.ann)).toBe(3000);
+        const reply = await report('ann');
+        expect(reply.statusCode, reply.body).toBe(201);
+        const taken = await rows(`request_id = '${leave}' AND day = '2026-11-17'`);
+        expect(taken.map((row) => [row['state'], row['live'], row['returned_at']])).toEqual([['displaced', null, null], ['displaced', null, null]]);
+        expect(await used(PERSON.ann)).toBe(3000);
+        const others = await rows(`request_id = '${leave}' AND day <> '2026-11-17'`);
+        expect(others.every((row) => Number(row['live']) === 1)).toBe(true);
+      });
+
+      it('takes the slot from a request still waiting too', async () => {
+        const reply = await w.ask('ann', asking({ first_day: '2026-11-17', last_day: '2026-11-17' }));
+        const id = String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
+        expect((await report('ann')).statusCode).toBe(201);
+        expect((await rows(`request_id = '${id}'`)).every((row) => row['state'] === 'displaced')).toBe(true);
+      });
+
+      it('may be made by the manager or HR, and by nobody else', async () => {
+        expect((await report('max', { employee_id: PERSON.ann })).statusCode).toBe(201);
+        await w.rows(`DELETE FROM ${w.real('leave_days')}`);
+        expect((await report('hana', { employee_id: PERSON.ann, first_day: '2026-11-16' })).statusCode).toBe(201);
+        await w.rows(`DELETE FROM ${w.real('leave_days')}`);
+        expect(said(await report('bob', { employee_id: PERSON.ann }))).toBe('404 NOT_FOUND');
+      });
+
+      it('answers the first row to a repeat, and writes nothing more', async () => {
+        const client_key = key();
+        const first = await report('ann', { client_key });
+        expect(first.statusCode, first.body).toBe(201);
+        const again = await report('ann', { client_key });
+        expect(again.statusCode, again.body).toBe(200);
+        expect(card(again).id).toBe(card(first).id);
+        expect(await rows(`employee_id = '${String(PERSON.ann)}'`)).toHaveLength(2);
+        expect(await w.rows(`SELECT id FROM ${w.real('notices')}`)).toHaveLength(1);
+      });
+
+      it('makes one report of two sent together', async () => {
+        const client_key = key();
+        const replies = await Promise.all([report('ann', { client_key }), report('ann', { client_key })]);
+        expect(replies.map((reply) => reply.statusCode).sort()).toEqual([200, 201]);
+        expect(await w.rows(`SELECT id FROM ${w.real('leave_requests')}`)).toHaveLength(1);
+      });
+
+      it('does not stack on a sick day, nor run ahead of today', async () => {
+        expect((await report('ann')).statusCode).toBe(201);
+        expect(said(await report('ann'))).toBe('409 LEAVE_OVERLAP');
+        expect(said(await report('bob', { first_day: '2026-11-18' }))).toBe('422 VALIDATION_FAILED');
+      });
+
+      it('counts only the days worked since it began', async () => {
+        const reply = await report('ann', { first_day: '2026-11-15' });
+        expect(reply.statusCode, reply.body).toBe(201);
+        expect(card(reply).units).toBe(2000);
+      });
+
+      it('never tells a cover', async () => {
+        await w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(PERSON.max)}', '${w.ids['max']!}', '${String(TYPE.annual)}', '2026-11-17', 'am', 500, 1, 'approved', 'leave')`);
+        await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['bob']!}', '2026-11-16', '2026-11-20')`);
+        expect((await report('ann')).statusCode).toBe(201);
+        const told = await w.rows(`SELECT person_user_id FROM ${w.real('notices')}`);
+        expect(told).toEqual([{ person_user_id: w.ids['hana'] }]);
+        await w.rows(`DELETE FROM ${w.real('covers')}`);
+      });
+
+      it('gives its slots back when it is withdrawn', async () => {
+        const leave = await approved('ann', '2026-11-17', '2026-11-17');
+        const made = card(await report('ann'));
+        const reply = await verb('hana', made.id, 'withdraw', { reason: 'Reported by mistake', seen: seenOf(made) });
+        expect(said(reply), reply.body).toBe('ok');
+        expect((await rows(`request_id = '${leave}'`)).map((row) => [row['state'], Number(row['live'])])).toEqual([['approved', 1], ['approved', 1]]);
+        expect((await rows(`request_id = '${made.id}'`)).every((row) => row['live'] === null)).toBe(true);
+      });
+    });
+  });
+}

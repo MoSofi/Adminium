@@ -88,6 +88,8 @@ export interface KeptRows {
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
   /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
   updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
+  /** The request a retry key already made, if any. */
+  requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The states of some requests, by id. */
   requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
 }
@@ -199,6 +201,10 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async updateRequest(of, id, values) {
       await eq(db.updateTable(of.id as never).set(bound(of, values) as never), 'id', id).execute();
+    },
+    async requestByKey(of, key) {
+      const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
     },
     async requestStates(of, ids) {
       const out = new Map<string, string>();

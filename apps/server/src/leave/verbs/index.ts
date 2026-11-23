@@ -6,6 +6,6 @@ import { changeAsk, changeDecide } from './change.js';
 import type { VerbHandler } from './shared.js';
 import { withdraw } from './withdraw.js';
 
-export { sampleRefusal, type VerbCall } from './shared.js';
+export { LeaveRetried, sampleRefusal, type VerbCall } from './shared.js';
 
 export const LEAVE_VERBS: Readonly<Record<string, VerbHandler>> = { cancel, withdraw, 'change/ask': changeAsk, 'change/decide': changeDecide, 'back-early/ask': backEarlyAsk, 'back-early/confirm': backEarlyConfirm };
