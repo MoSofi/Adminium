@@ -34,6 +34,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/privacy/records/holds': readsNone('Asks whether the held person\'s row exists, and answers nothing of it.'),
   'GET /api/v1/privacy/records/log': logs('The page is written to the log before a title of a logged row is read.'),
   'POST /api/v1/privacy/records/sweep/retry': readsNone('Deletes or empties rows whose period is over, and answers counts.'),
+  'POST /api/v1/apps/:key/people/claim-me': readsNone('Answers the key of the caller\'s own row, and no value of any row.'),
   'POST /api/v1/add-ons': readsNone('Installs, updates or removes an app as the system: answers plans and counts, never a row of a logged table.'),
   'DELETE /api/v1/add-ons/:key': readsNone('Installs, updates or removes an app as the system: answers plans and counts, never a row of a logged table.'),
   'PATCH /api/v1/add-ons/:key': readsNone('Installs, updates or removes an app as the system: answers plans and counts, never a row of a logged table.'),

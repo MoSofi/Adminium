@@ -19,7 +19,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
 import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
 import { accessStates, invitePeople, issueSignInLink, personTableOf, suspendPerson, type PersonTable } from '../../people-accounts/service.js';
-import { confirmPersonLink, type LinkDeps } from '../../people-accounts/links.js';
+import { claimOwnRow, confirmPersonLink, type ClaimDeps } from '../../people-accounts/links.js';
 import type { StopAuditEntry } from '../../rbac/stop-account.js';
 import { appPeoplePermission } from '../../rbac/permissions.js';
 import { queueInviteMail, queueIssuedMail, queuePersonLinkMail } from '../users/invite.js';
@@ -63,6 +63,7 @@ const inviteBody = z
       .max(MAX_ROWS),
   })
   .strict();
+const claimBody = z.object({ name: z.string().trim().min(1).max(200).optional() }).strict();
 const confirmBody = z.object({ token: z.string().min(1).max(256) }).strict();
 const confirmReply = z.object({ row: z.string() });
 const rowParams = z.object({ key: doorKey, row: z.string().min(1).max(200) });
@@ -86,7 +87,7 @@ const inviteReply = z.object({
   ),
 });
 
-export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
+export function peopleAccountsRoutes(deps: ClaimDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const manifests = manifestsRepo(deps.meta, { encrypt: (value) => value, decrypt: (value) => value });
     const actorOf = (request: FastifyRequest): string => (request.user as { id: string }).id;
@@ -151,6 +152,25 @@ export function peopleAccountsRoutes(deps: LinkDeps): FastifyPluginAsyncZod {
         // A reply may carry a working sign-in link.
         void reply.header('cache-control', 'no-store');
         return { results };
+      },
+    );
+
+    app.post(
+      '/apps/:key/people/claim-me',
+      {
+        onRequest: app.requireAuth,
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { params: doorParams, body: claimBody, response: { 200: confirmReply } },
+      },
+      async (request) => {
+        const { door, person } = await doorFor(request, request.params.key);
+        // Not the door's grant: HR holds that, and could then take an unlinked colleague's row.
+        if ((await app.rbac.resolve(request)).superAdmin !== true) throw new ForbiddenError('Only a Super Admin can claim their own row.', 'FORBIDDEN', { reason: 'NOT_SUPER_ADMIN' });
+        const user = await usersRepo(deps.meta).findById(actorOf(request));
+        if (user === null) throw new NotFoundError('This account is not here.');
+        const out = await claimOwnRow(deps, door, person, user, request.body.name, app.rbac.now());
+        await app.rbac.audit(request, { category: 'rbac', action: 'user.person_link.claim', changes: { after: { userId: user.id, table: person.table.id, row: out.row } } });
+        return out;
       },
     );
 

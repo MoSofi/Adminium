@@ -9,14 +9,16 @@
  * A write that failed leaves it empty, and the person's next sign-in tries
  * again. Nothing here ever fails a sign-in.
  */
-import { auditRepo, manifestsRepo, personLinksRepo, rolesRepo, usersRepo, type PersonLink, type User } from '@adminium/meta';
+import { auditRepo, isNoMailbox, manifestsRepo, personLinksRepo, rolesRepo, usersRepo, type PersonLink, type User } from '@adminium/meta';
+
+import { sql, type Kysely } from 'kysely';
 
 import type { Row } from '../crud/mask.js';
 import { hashToken } from '../auth/sessions.js';
 import { fetchByPk } from '../crud/records.js';
 import type { createWriteService } from '../crud/write-service.js';
-import { AppError } from '../errors.js';
-import { pkOfRowKey } from '../payments/payables.js';
+import { AppError, ConflictError } from '../errors.js';
+import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { peopleDoorOf, type PeopleDoor } from './guard.js';
 import { personTableOf, roleForRow, type PeopleDeps, type PersonTable } from './service.js';
 
@@ -137,4 +139,59 @@ export async function endPersonLinks(deps: LinkDeps, user: User, at: number): Pr
     }
     await links.end(link.id, at);
   }
+}
+
+/** What claiming a row also needs: making one. */
+export interface ClaimDeps extends LinkDeps {
+  writes: Pick<ReturnType<typeof createWriteService>, 'update' | 'create'>;
+}
+
+const NAME_COLUMNS = ['full_name', 'display_name', 'name'];
+
+/**
+ * THE OWNER'S OWN ROW. Whoever set the app up is a person in it too, and nobody
+ * invited them. Only a signed-in Super Admin (the route asks) with no row yet.
+ *
+ * It never takes a row key, or HR could claim an unlinked colleague. It makes a
+ * new row, or takes the one row whose address is the claimant's own and that
+ * nobody holds.
+ */
+export async function claimOwnRow(deps: ClaimDeps, door: PeopleDoor, person: PersonTable, user: User, name: string | undefined, at: number = Date.now()): Promise<{ row: string }> {
+  const { identity, address } = door.block;
+  const source = person.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+  const links = personLinksRepo(deps.meta);
+  const already = (): ConflictError => new ConflictError('You already have a row here.', 'CONFLICT', { reason: 'ALREADY_LINKED' });
+  if ((await source.selectFrom(person.table.id).select(sql.ref(identity).as('who')).where(sql.ref(identity), '=', user.id).limit(1).executeTakeFirst()) !== undefined) throw already();
+  if ((await links.liveForUser(user.id)).some((link) => link.installId === door.install.row.id && link.tableRef === person.table.id)) throw already();
+
+  let rowKey: string | null = null;
+  if (address !== undefined && !isNoMailbox(user.email)) {
+    const mine = await source
+      .selectFrom(person.table.id)
+      .selectAll()
+      .where(sql`lower(${sql.ref(address)})`, '=', user.email)
+      .where(sql.ref(identity), 'is', null)
+      .limit(2)
+      .execute();
+    if (mine.length > 1) throw new ConflictError('More than one row has your address. Ask whoever keeps the records to remove the extra one.', 'CONFLICT', { reason: 'ROW_AMBIGUOUS' });
+    if (mine[0] !== undefined) rowKey = rowKeyOf(person.table, mine[0] as Row);
+  }
+  if (rowKey === null) {
+    const nameColumn = NAME_COLUMNS.find((column) => person.table.columns.has(column));
+    const made = await deps.writes.create({
+      target: { connectionId: person.connectionId, view: person.view, table: person.table, db: person.db, dialect: person.dialect },
+      values: {
+        [identity]: user.id,
+        ...(address === undefined || isNoMailbox(user.email) ? {} : { [address]: user.email }),
+        ...(nameColumn === undefined ? {} : { [nameColumn]: (name ?? user.name).trim().slice(0, 200) }),
+      },
+      context: { origin: 'action', hops: 0, actor: SYSTEM, request: null },
+      announce: async () => {},
+    });
+    rowKey = rowKeyOf(person.table, made as Row);
+  }
+  const opened = await links.open({ installId: door.install.row.id, tableRef: person.table.id, rowKey, userId: user.id, createdBy: user.id }, at);
+  if (!opened.ok) throw new ConflictError('That row has just been linked to somebody else.', 'CONFLICT', { reason: opened.reason });
+  await settlePersonLinks(deps, user.id, at);
+  return { row: rowKey };
 }
