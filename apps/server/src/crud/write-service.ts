@@ -139,8 +139,9 @@ import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
 import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten } from './states.js';
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
-import { refuseUnbuiltTable } from './unbuilt-rules.js';
+import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
+import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
 import type { AppliedReply } from './adjust/replies.js';
@@ -1524,6 +1525,8 @@ export interface CreateRecordInput {
   target: WriteTarget;
   values: Row;
   context: WriteContext;
+  /** The data route's single create: the one way a person's leave request comes in. Every other door is refused. */
+  leaveDoor?: true | undefined;
   /**
    * The caller's own checks (file columns), run again when before hooks
    * changed the values. The caller runs them once itself, where it always has.
@@ -2050,6 +2053,12 @@ export interface WriteServiceOptions {
    * Without it, no payment is known of and no move is refused for one.
    */
   paymentInFlight?: ((target: Pick<WriteTarget, 'connectionId' | 'table'>, row: Row) => Promise<boolean>) | undefined;
+  /**
+   * The leave rules (`leave/save.ts`), late-bound: they need the outbox. A
+   * service built without them refuses a person's leave write (501), and
+   * never writes the row bare.
+   */
+  leave?: (() => LeaveRuntime | undefined) | undefined;
 }
 
 /** What {@link WriteServiceOptions.paymentRows} says of a payable's payments table, or of an app's refund table. */
@@ -4468,7 +4477,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     mirrors: (target) => mirrored(target),
 
     async check(action, target, context, given, checkOpts) {
-      refuseLeaveWrite(target, context, 'other', false);
+      refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -4573,7 +4582,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async create(input) {
       const { context } = input;
       const target = freshReads(await withRights(input.target));
-      refuseLeaveWrite(target, context, 'single-create', false);
+      const leave = opts.leave?.();
+      refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
@@ -4588,6 +4598,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         mapError: input.mapError,
       });
       const currency = currencyFor(target);
+      // A leave request, decided under its person's lock. An app's sample rows bring their state with them.
+      const leaveStep: LeaveStep | null = rules?.leave === undefined || context.origin === 'import' ? null : { target, context, action: 'create', values: checked, rule: rules.leave };
+      if (leaveStep !== null && leave === undefined) throw new RuleNotBuiltError(target.table.id, 'leave');
+      let leaveAfter: (() => void) | null = null;
       await refuseUngrantedChain(target, [...(rules?.rollupsInto ?? []), ...(rules?.ownRollups ?? [])]);
       // A new row that moves its parent, or the earlier rows it supersedes (history moves nothing).
       const movesParent = context.origin !== 'import' && movesOnCreate(target.table);
@@ -4622,11 +4636,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const within = { ...target, db, timezone: zone, origin: context.origin };
         // The limits this row takes from, judged under their locks (the write's clock is read first, inside).
         if (limits) await judgeRows(db, [{ target: within, pk: null, row: checked, before: null }], { clock, origin: context.origin, mode: 'save' }, input.mapError);
+        leaveAfter = null;
+        const leaveHere: LeaveStep | null = leaveStep === null ? null : { ...leaveStep, target: within };
         // "Anyone" comes back as the person the guard picked, written and reported with the row.
+        // A leave request comes back with its count and the state it starts in.
         const placed =
           booking !== undefined && need !== null
             ? brand({ ...checked, ...(await guardedValue(() => checkBooking(booking, within, { row: checked, before: null, need, now }), input.mapError)) })
-            : checked;
+            : leaveHere !== null
+              ? brand({ ...checked, ...(await guardedValue(() => leave!.decide(db, leaveHere), input.mapError)) })
+              : checked;
         // A parent this row moves (`moveOnCreate`): the totals its move climbs into, held with this row's own, top-down,
         // before the parent itself is held — the order a change of the parent takes them in.
         if (movesParent && target.dialect !== 'sqlite') {
@@ -4643,6 +4662,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const followed = brand(await followNow({ db, dialect: target.dialect, rules, values: placed, currency }));
         const counted = brand(afterCounted(rules, 'create', context.origin, followed, await claimSequences(rules, 'create', within, followed, opts.sequences)));
         const out = await insertWithCodes(within, counted, codes, input.mapError);
+        // Its days, what they charge and who is told: in this transaction, so a refusal takes the row back too.
+        if (leaveHere !== null) leaveAfter = await guardedValue(() => leave!.write(db, leaveHere, out.row, null, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
         // The design a line names (or the line a paid feature is of), asked once the row is in: before its price and its totals.
         if (checks.length > 0) {
           const asked = designCheck.linesOf(within, out.row, null, 'all');
@@ -4693,8 +4714,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const series = numberLockName(target.table, checked);
       const save = (peeked: typeof posting) => conflicted(
         () =>
-          peeked !== null || pricing !== null
-            ? // A row that posts, or moves an order's price, always writes under one lock call: its own limits, its day, its series and the
+          peeked !== null || pricing !== null || leaveStep !== null
+            ? // A row that posts, or moves an order's price, or is a leave request, always writes under one lock call: its own limits, its day, its series and the
               // add-on's rows it stands on — and, with nothing to name, in a plain transaction, the add-ons it asks held against an update.
               withDeciders([...new Set([...(peeked?.addOns ?? []), ...(pricing?.addOns ?? []), ...checks])].sort(), () =>
                 withLimitLocks(
@@ -4703,6 +4724,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     ...(limits ? await capacityLockNames(target.db, [{ target: { ...target, timezone: zone }, row: checked, before: null, prepared: true }]) : []),
                     ...(day === null ? [] : [{ name: `${target.connectionId}|${target.table.id}|booking|${day}`, busy: 'BOOKING_BUSY' as const }]),
                     ...(series === null ? [] : seriesOf(rules, target.table, checked).map((name) => ({ name, busy: 'NUMBER_BUSY' as const }))),
+                    ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, null), input.mapError)),
                     // (Every row a use could be of, looked up again at each attempt: an offer switched on a moment ago is in the next one.)
                     ...(peeked === null
                       ? []
@@ -4749,6 +4771,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         posting = await ledgerStep(() => ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'create', before: null, after: stored, context, uses: usesBefore }), about, input.mapError);
         return save(posting);
       });
+      (leaveAfter as (() => void) | null)?.();
       await input.announce(row, written, posted, adjusted);
       await toldPeople('create', target, context, row, null);
       if (await hooks.wants('after', 'create', target, context)) {
@@ -4804,7 +4827,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         await at(rootRow.node, () => Promise.reject(new ValidationFailedError(`A create carries ${String(most)} rows below it at most.`, { child: levels[1]![0]!.node.name, reason: 'too-many' })));
       }
       // A leave table takes a person's request at the root of a tree, and no row below one.
-      for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 ? 'single-create' : 'other', false);
+      const leave = opts.leave?.();
+      for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
       for (const row of everyRow) await refuseOwnRecords(row.target, context);
@@ -5271,7 +5295,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async update(input) {
       const { context, pk } = input;
       const target = freshReads(await withRights(input.target));
-      refuseLeaveWrite(target, context, 'other', false);
+      const leave = opts.leave?.();
+      refuseLeaveWrite(target, context, 'other', leave !== undefined);
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -5772,7 +5797,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async delete(input) {
       const { context, pk } = input;
       const target = freshReads(input.target);
-      refuseLeaveWrite(target, context, 'other', false);
+      refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       const hooks = current();
       await refuseSealedDelete(target, context);
       const before = input.before ?? (input.load === undefined ? null : await input.load());
@@ -5841,7 +5866,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
     async beforeEach(action, givenTarget, context, givenRows, beforeOpts) {
       const target = action === 'delete' ? givenTarget : await withRights(givenTarget);
-      refuseLeaveWrite(target, context, 'other', false);
+      refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);

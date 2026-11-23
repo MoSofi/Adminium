@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A small company with leave, installed through the routes on a real database:
+ * Max manages Ann and Bob; Hana is HR; Sheffield's calendar is confirmed for
+ * 2026 and 2027; the clock is pinned to Tuesday 17 November 2026.
+ */
+import { leaveManifest, leaveTables, refOf, type Doc } from '../../../packages/manifest/test/leave-fixture.js';
+import type { Dialect, WholeServer } from './whole-server.helpers.js';
+import { wholeServer } from './whole-server.helpers.js';
+
+export const LEAVE_NOW = Date.UTC(2026, 10, 17, 9, 40);
+export const TYPE = { annual: 1, sick: 2, unpaid: 3, toil: 4, parental: 5 } as const;
+export const PERSON = { max: 1, ann: 2, bob: 3, hana: 4 } as const;
+
+const fk = (ref: string, references: string, nullable = true): Doc => ({ ref, type: 'fk', references, nullable });
+const columnsOf = (table: Doc) => table['columns'] as Doc[];
+const swap = (table: Doc, ...next: Doc[]): Doc => ({ ...table, columns: columnsOf(table).map((column) => next.find((one) => one['ref'] === column['ref']) ?? column) });
+
+function tables(): Doc[] {
+  return leaveTables().map((table) => {
+    switch (table['ref']) {
+      case 'leave_requests':
+        return swap(table, fk('employee_id', 'employees', false), fk('leave_type_id', 'leave_types', false), { ref: 'first_day', type: 'date' }, { ref: 'last_day', type: 'date' }, { ref: 'person_user_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true, copy: { via: 'employee_id', from: 'user_id', mode: 'always' } } });
+      case 'employees':
+        return swap(table, { ref: 'user_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } }, fk('manager_id', 'employees'), fk('position_id', refOf('positions')), fk('location_id', refOf('locations')), { ref: 'listed', type: 'bool', default: true });
+      case refOf('employment'):
+        return swap(table, fk('employee_id', 'employees', false));
+      case refOf('terms'):
+        return swap(table, fk('employee_id', 'employees', false), fk('pattern_id', refOf('patterns'), false));
+      case refOf('patternDays'):
+        return swap(table, fk('pattern_id', refOf('patterns'), false));
+      default:
+        return table;
+    }
+  });
+}
+
+const grants = (...refs: string[]) => refs.map((ref) => `table:@${ref}:read`);
+
+export function leaveAppManifest(): Doc {
+  const readable = ['employees', 'leave_requests', 'leave_days', 'leave_lots', 'leave_balances', 'leave_types'];
+  return leaveManifest({
+    tables: tables(),
+    roles: [
+      { key: 'staff', name: 'Staff', permissions: [...grants(...readable), 'table:@leave_requests:create', 'page:@people-leave:view'] },
+      { key: 'hr', name: 'HR', permissions: [...grants(...readable), 'table:@leave_requests:create', 'page:@people-leave:view'] },
+    ],
+  });
+}
+
+export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
+
+/** The company, on this engine. */
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest()): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'] }, compose: { leaveClock: () => LEAVE_NOW } });
+  const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
+  const yes = dialect === 'postgres' ? 'true' : '1';
+  const at = "'2026-01-01 00:00:00'";
+  const insert = (ref: string, columns: string, rows: string[]) => s.rows(`INSERT INTO ${real(ref)} (${columns}) VALUES ${rows.join(', ')}`);
+  await insert(refOf('groups'), 'id, preset', ["(1, 'england-wales')"]);
+  await insert(refOf('locations'), 'id, time_zone, policy_group_id', ["(1, 'Europe/London', '1')"]);
+  await insert(refOf('positions'), 'id, department_id', ["(1, '10')", "(2, '20')"]);
+  await insert(refOf('policies'), 'id, policy_group_id, version, valid_from, threshold_days, min_notice_days, grace_days, wait_days', ["(1, '1', 1, '2026-01-01', 5, 90, 14, 2)"]);
+  await insert(refOf('types'), 'id, code, kind, visibility, needs_approval', ["(1, 'annual', 'balance', 'as booked', 1)", "(2, 'sick', 'tracked', 'discreet', 0)", "(3, 'unpaid', 'tracked', 'as booked', 1)", "(4, 'toil', 'balance', 'as booked', 1)", "(5, 'parental', 'tracked', 'discreet', 1)"]);
+  await insert(refOf('years'), 'id, location_id, year, confirmed_at', [`(1, '1', 2026, ${at})`, `(2, '1', 2027, ${at})`]);
+  await insert(refOf('days'), 'id, location_id, day, name, kind', ["(1, '1', '2026-12-25', 'Christmas Day', 'holiday')"]);
+  await insert(refOf('patterns'), 'id, weeks', ['(1, 1)']);
+  await insert(refOf('patternDays'), 'id, pattern_id, week, weekday, hours', ['mon', 'tue', 'wed', 'thu', 'fri'].map((day, i) => `(${String(i + 1)}, 1, 1, '${day}', 8)`));
+  const person = (id: number, who: string, manager: number | null, position: number) => `(${String(id)}, '${s.ids[who]!}', ${manager === null ? 'NULL' : String(manager)}, ${String(position)}, 1, ${yes})`;
+  await insert('employees', 'id, user_id, manager_id, position_id, location_id, listed', [person(1, 'max', null, 1)]);
+  await insert('employees', 'id, user_id, manager_id, position_id, location_id, listed', [person(2, 'ann', 1, 1), person(3, 'bob', 1, 1), person(4, 'hana', null, 2)]);
+  for (const id of Object.values(PERSON)) {
+    await insert(refOf('employment'), 'id, employee_id, start_date, status', [`(${String(id)}, ${String(id)}, '2020-01-01', 'active')`]);
+    await insert(refOf('terms'), 'id, employee_id, valid_from, pattern_id, share', [`(${String(id)}, ${String(id)}, '2020-01-01', 1, 1000)`]);
+  }
+  return { ...s, real, ask: (who, values) => s.make(who, 'leave_requests', values) };
+}
+
+/** A week's annual leave of Ann's, or whatever a test changes. */
+export const asking = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ employee_id: PERSON.ann, leave_type_id: TYPE.annual, first_day: '2026-12-07', last_day: '2026-12-09', ...over });

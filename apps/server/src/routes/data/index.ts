@@ -3680,6 +3680,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             target: ctx.target,
             values,
             context,
+            leaveDoor: true,
             recheck: (final) => assertFileColumns(ctx, final),
             mapError: (error) => mapDbError(error, ctx.table),
             announce: async (row, written, posted, adjusted) => {
