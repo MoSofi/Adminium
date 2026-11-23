@@ -74,7 +74,7 @@ const SCREEN_GRANT = /^(?:table:@|page:@)|^app:@:staff$/;
 
 interface StaffColumn extends ColumnShape {
   unique?: true | undefined;
-  rules?: { staff?: unknown } | undefined;
+  rules?: { staff?: unknown; copy?: { clearsWithLink?: true | undefined } | undefined } | undefined;
 }
 
 interface StaffTable {
@@ -173,6 +173,9 @@ export function staffAccountsIssues(m: { staffAccounts?: StaffAccounts | undefin
       if (!tables.has(rule.table)) out.push({ path: here('followsFrom', 'table'), message: `there is no table "${rule.table}"` });
       else if (column === undefined) out.push({ path: here('followsFrom', 'column'), message: `"${rule.table}" has no column "${rule.column}"` });
       else if (column.rules?.staff === undefined) out.push({ path: here('followsFrom', 'column'), message: `"${rule.table}.${rule.column}" is not a staff column` });
+      else if (column.rules.copy !== undefined && column.rules.copy.clearsWithLink !== true) {
+        out.push({ path: here('followsFrom', 'column'), message: `"${rule.table}.${rule.column}" is a copy that keeps its value when its link is emptied, so the role would go on following somebody who left: give the copy "clearsWithLink": true` });
+      }
       if (rule.while !== undefined && tables.has(rule.table) && columnOf(rule.table, whileColumn(rule.while)) === undefined) {
         out.push({ path: here('followsFrom', 'while', 'column'), message: `"${rule.table}" has no column "${whileColumn(rule.while)}"` });
       }

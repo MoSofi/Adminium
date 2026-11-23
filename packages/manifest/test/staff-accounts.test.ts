@@ -147,6 +147,41 @@ describe('notLoop', () => {
   });
 });
 
+describe('clearsWithLink', () => {
+  const withCopy = (copy: Doc, nullable = true): Doc[] => {
+    const out = tables();
+    out[1]!['columns'] = (out[1]!['columns'] as Doc[]).map((c) => (c['ref'] === 'manager_user_id' ? staff('manager_user_id', { nullable, rules: { staff: true, copy } }) : c));
+    return out;
+  };
+  const link = { via: 'manager_id', from: 'user_id' };
+
+  it('takes an always-winning copy that follows, on a nullable column', () => {
+    expect(refusal(manifest({ tables: withCopy({ ...link, mode: 'always', follow: true, clearsWithLink: true }) }))).toBe('');
+  });
+
+  it.each([
+    ['no follow', { ...link, mode: 'always', clearsWithLink: true }],
+    ['a default copy', { ...link, mode: 'default', follow: true, clearsWithLink: true }],
+    ['no mode', { ...link, follow: true, clearsWithLink: true }],
+  ])('refuses %s', (_name, copy) => {
+    expect(refusal(manifest({ tables: withCopy(copy) }))).toContain('empties with its link');
+  });
+
+  it('refuses a column that cannot be empty', () => {
+    expect(refusal(manifest({ tables: withCopy({ ...link, mode: 'always', follow: true, clearsWithLink: true }, false) }))).toContain('must be nullable to empty with its link');
+  });
+
+  it('a role cannot follow a copy that would keep a stale person', () => {
+    expect(refusal(manifest({ tables: withCopy({ ...link, mode: 'always', follow: true }) }))).toContain('give the copy "clearsWithLink": true');
+  });
+
+  it('names its word and floor', () => {
+    const words = installFloorWords(manifest({ tables: withCopy({ ...link, mode: 'always', follow: true, clearsWithLink: true }) }));
+    expect(words).toContainEqual({ word: 'copy.clearsWithLink', path: 'requiredSchema.tables.1.columns.2.rules.copy.clearsWithLink' });
+    expect(WORD_FLOORS['copy.clearsWithLink']).toBe('0.3.71');
+  });
+});
+
 describe('the floors', () => {
   it('names each word where it is written', () => {
     const words = installFloorWords(manifest()).map((word) => word.word);

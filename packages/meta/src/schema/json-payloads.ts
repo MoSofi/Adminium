@@ -1261,6 +1261,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       mode: z.enum(['default', 'always']).optional(),
       /** Kept in step when the linked row's column changes later (with `mode: 'always'`). */
       follow: z.literal(true).optional(),
+      /** An update that empties the link empties this column too (with `follow`, on a nullable column). */
+      clearsWithLink: z.literal(true).optional(),
     }),
   }),
   z.object({

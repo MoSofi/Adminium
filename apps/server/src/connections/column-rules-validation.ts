@@ -372,6 +372,8 @@ export function columnRuleIssue(
         return `The linked table has no column ${JSON.stringify(from)}.`;
       }
       if (value['follow'] === true && value['mode'] !== 'always') return 'A copy that follows its row always wins: its mode is "always".';
+      if (value['clearsWithLink'] === true && (value['follow'] !== true || value['mode'] !== 'always')) return 'A copy that empties with its link always wins and follows its row: "mode": "always" and "follow": true.';
+      if (value['clearsWithLink'] === true && !column.nullable) return `${name} must be able to be empty for its copy to empty with its link.`;
       return null;
     }
 

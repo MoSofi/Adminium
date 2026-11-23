@@ -671,7 +671,7 @@ export const columnRulesSchema = z
      * when that row's column changes later (an extra's nights follow its stay's).
      */
     copy: z
-      .object({ via: refSchema, from: refSchema, mode: z.enum(['default', 'always']).optional(), follow: z.literal(true).optional() })
+      .object({ via: refSchema, from: refSchema, mode: z.enum(['default', 'always']).optional(), follow: z.literal(true).optional(), clearsWithLink: z.literal(true).optional() })
       .strict()
       .optional(),
     /**
@@ -2775,6 +2775,10 @@ export function appReferenceIssues(
           if (kept !== null) out.push({ path: here('copy', 'from'), message: `"${via.references}.${rules.copy.from}" is ${kept}, so no column copies it` });
         }
         if (rules.copy.follow === true) out.push(...followIssues(m.requiredSchema.tables, table, column.ref, rules.copy, here));
+        if (rules.copy.clearsWithLink === true) {
+          if (rules.copy.mode !== 'always' || rules.copy.follow !== true) out.push({ path: here('copy', 'clearsWithLink'), message: 'a copy that empties with its link always wins and follows its row: "mode": "always" and "follow": true' });
+          if (column.nullable !== true) out.push({ path: here('copy', 'clearsWithLink'), message: `"${table.ref}.${column.ref}" must be nullable to empty with its link` });
+        }
         // A copy may read through a link another copy fills, never round in a loop.
         const seen = new Set([column.ref]);
         for (let via: string | undefined = rules.copy.via; via !== undefined; via = table.columns.find((x) => x.ref === via)?.rules?.copy?.via) {

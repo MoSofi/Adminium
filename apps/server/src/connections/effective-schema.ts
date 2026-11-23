@@ -57,6 +57,8 @@ export interface ColumnCopyRule {
   mode?: 'default' | 'always';
   /** Kept in step when the linked row's column changes later. */
   follow?: true;
+  /** An update that empties the link empties this column too. */
+  clearsWithLink?: true;
 }
 
 /**

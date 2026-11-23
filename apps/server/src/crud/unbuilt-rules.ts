@@ -204,6 +204,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'belongs.identity',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
+  // A copy emptied when its link is (`crud/decided-columns.ts`).
+  'copy.clearsWithLink',
   // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
   'staffAccounts',
   'roles.invitedByApp',

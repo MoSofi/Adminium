@@ -219,6 +219,8 @@ export interface ColumnCopy {
   mode: 'default' | 'always';
   /** Kept in step when the linked row's column changes (`copy.follow`). */
   follow?: true;
+  /** An update that empties the link empties this column too (`copy.clearsWithLink`). */
+  clearsWithLink?: true;
 }
 
 /** `column.sequence`. */
@@ -1866,6 +1868,7 @@ function copyOf(tableId: string, column: EffectiveColumn, relations: readonly Re
     from: column.copy.from,
     mode: column.copy.mode ?? 'default',
     ...(column.copy.follow === true ? { follow: true as const } : {}),
+    ...(column.copy.clearsWithLink === true ? { clearsWithLink: true as const } : {}),
   };
 }
 
