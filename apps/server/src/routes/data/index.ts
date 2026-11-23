@@ -547,8 +547,22 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     };
     /** The requests whose reply is one written row: a create, a change, a record's button. */
     const answersRow = new WeakSet<FastifyRequest>();
+    /** A read-logged table's row in a write's reply: its key alone. Every write route answers through here, a delete and a button included. */
+    const keyOfLogged = (table: ResolvedTable, row: unknown): unknown => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
+      return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
+    };
     app.addHook('preSerialization', async (request, _reply, payload) => {
       const ctx = limitedOf.get(request);
+      // Only the logged doors show a logged row, and a write is not one of them.
+      if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
+        const reply = payload as { data?: unknown; children?: unknown };
+        return {
+          ...reply,
+          ...('data' in reply ? { data: Array.isArray(reply.data) ? reply.data.map((row) => keyOfLogged(ctx.table, row)) : keyOfLogged(ctx.table, reply.data) } : {}),
+          ...('children' in reply ? { children: {} } : {}),
+        };
+      }
       const data = (payload as { data?: unknown } | null)?.data;
       if (ctx === undefined || !answersRow.has(request) || typeof data !== 'object' || data === null || Array.isArray(data)) return payload;
       const told = await toldRow(ctx, data as Row);
@@ -3895,7 +3909,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const at = row.node.at;
           if (at.length === 0) continue;
           // A child table's own columns are shown as a read of it would show them.
-          const data = staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
+          // …and a read-logged child, by its key alone: this reply is no door of its log.
+          const data = row.node.target.table.table.readLog !== undefined
+            ? (keyOfLogged(row.node.target.table, row.record) as Row)
+            : staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
           if (at.length === 2) {
             const entry = { data };
             (shown[String(at[0])] ??= [])[Number(at[1])] = entry;

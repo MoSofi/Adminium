@@ -112,5 +112,25 @@ for (const [dialect, available] of ENGINES) {
       expect(got.length).toBeGreaterThanOrEqual(2);
       for (const frame of got) expect(frame).toMatchObject({ pk: null, row: null, changed: true });
     });
+
+    it('answers a delete with the key alone', async () => {
+      await w.role('remover', { followups: { actions: ['read', 'delete'] } });
+      await w.give('omar', 'remover');
+      const { cookie } = await w.signIn('omar');
+      const res = await w.app.inject({ method: 'DELETE', url: `/api/v1/data/${w.connectionId}/${encodeURIComponent(w.id('followups'))}/4`, headers: { cookie } });
+      expect(res.statusCode, res.body).toBe(200);
+      expect((JSON.parse(res.body) as { data: Record<string, unknown> }).data).toEqual({ id: 4, _handedOver: true });
+      expect(res.body).not.toContain('note');
+    });
+
+    it('answers a new row with the key alone', async () => {
+      await w.role('adder', { followups: { actions: ['read', 'create'] } });
+      await w.give('sam', 'adder');
+      const { cookie } = await w.signIn('sam');
+      const res = await w.app.inject({ method: 'POST', url: `/api/v1/data/${w.connectionId}/${encodeURIComponent(w.id('followups'))}`, headers: { cookie }, payload: { values: { id: 90, deal_id: 6, note: 'written' } } });
+      expect(res.statusCode, res.body).toBe(201);
+      expect(res.body).not.toContain('written');
+      expect((JSON.parse(res.body) as { data: Record<string, unknown> }).data).toEqual({ id: 90, _handedOver: true });
+    });
   });
 }
