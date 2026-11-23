@@ -204,6 +204,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'belongs.identity',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
+  // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
+  'staffAccounts',
+  'roles.invitedByApp',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).
@@ -541,8 +544,6 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
 export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
-  staffAccounts: 'the app\'s staff accounts',
-  'roles.invitedByApp': 'a role the people door gives',
   'roles.followsFrom': 'a role that follows the data',
   'changes.notLoop': 'a link that may not loop',
 };

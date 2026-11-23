@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * AN APP'S PEOPLE DOOR: how its HR invites and stops ordinary staff without
+ * holding `users.manage`.
+ *
+ * Every route needs a signed-in person (an API key is refused), resolves the
+ * install first, and then asks `people:<grantKey>:manage` of THAT install, so
+ * holding one install's grant opens no other. Somebody without it learns
+ * nothing of the app. A person's row is read through the caller's own row limits.
+ */
+import { manifestsRepo, type InstalledManifest } from '@adminium/meta';
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import { rowLimitContextOf } from '../../crud/row-limit-context.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
+import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
+import { accessStates, personTableOf, type PeopleDeps, type PersonTable } from '../../people-accounts/service.js';
+import { appPeoplePermission } from '../../rbac/permissions.js';
+
+/** An app's key, with a later install's slug: `hr~kiln`. */
+const doorKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}(~[a-z0-9][a-z0-9-]{0,39})?$/, 'an app key');
+const doorParams = z.object({ key: doorKey });
+
+const accessQuery = z.object({ rows: z.string().min(1).max(8192) }).strict();
+const accessReply = z.object({
+  people: z.array(
+    z.object({
+      row: z.string(),
+      state: z.enum(['none', 'invited', 'active', 'suspended']),
+      signInName: z.string().nullable(),
+      linkLive: z.boolean(),
+      linkExpiresAt: z.number().nullable(),
+      mayIssue: z.boolean(),
+      why: z.string().optional(),
+    }),
+  ),
+});
+
+const MAX_ROWS = 100;
+
+export function peopleAccountsRoutes(deps: PeopleDeps): FastifyPluginAsyncZod {
+  return async (app) => {
+    const manifests = manifestsRepo(deps.meta, { encrypt: (value) => value, decrypt: (value) => value });
+    const actorOf = (request: FastifyRequest): string => (request.user as { id: string }).id;
+
+    /** The install first, then that install's grant. Somebody with no grant learns nothing of the app. */
+    async function doorFor(request: FastifyRequest, key: string): Promise<{ door: PeopleDoor; person: PersonTable }> {
+      const refuse = () => new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_PEOPLE_ACCESS', appKey: key });
+      const may = (grantKey: string): Promise<boolean> => request.can(appPeoplePermission(grantKey));
+      let found: InstalledManifest | null;
+      try {
+        found = await resolveInstall(manifests, splitInstallKey(key).key, selectorOf(request, key), { kind: 'app', reaches: (one) => may(grantKeyOf(one.row)), unreached: refuse });
+      } catch (error) {
+        if (error instanceof ConflictError || error instanceof ForbiddenError) throw error;
+        throw refuse();
+      }
+      if (found === null || !(await may(grantKeyOf(found.row)))) throw refuse();
+      const door = peopleDoorOf(found);
+      if (door === null) throw new NotFoundError('This app keeps no staff accounts.');
+      const person = await personTableOf(deps, door);
+      if (person === null) throw new NotFoundError('This app\'s table of people is not there.');
+      // The grant says what the door does; reading the person's row is the table's own right.
+      if (!(await request.can(`table:${person.connectionId}:${person.table.id}:read`))) throw refuse();
+      return { door, person };
+    }
+
+    app.get(
+      '/apps/:key/people/access',
+      {
+        onRequest: app.requireAuth,
+        config: { rateLimitBucket: 'people-door' },
+        schema: { params: doorParams, querystring: accessQuery, response: { 200: accessReply } },
+      },
+      async (request) => {
+        const { door, person } = await doorFor(request, request.params.key);
+        const keys = request.query.rows.split(',').map((one) => one.trim()).filter((one) => one !== '').slice(0, MAX_ROWS);
+        const rows = await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), person.connectionId, person.view.model);
+        return { people: await accessStates(deps, door, person, rows, actorOf(request), keys) };
+      },
+    );
+  };
+}
