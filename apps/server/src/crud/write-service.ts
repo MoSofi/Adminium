@@ -5405,6 +5405,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const now = new Date();
       // A quote of the change (`dry`) runs it and rolls it back; a price check runs inside the change's transaction.
       const dry = input.mode === 'dry';
+      // A leave request moves through the door alone, judged inside the write. No quote of a change comes through here.
+      if (dry && rules?.leave !== undefined) throw new GuardedBatchError(target.table.name);
+      const leaveStep: LeaveStep | null = rules?.leave !== undefined && context.origin === 'leave' ? { target, context, action: 'update', values: checkedValues, rule: rules.leave } : null;
+      if (leaveStep !== null && leave === undefined) throw new RuleNotBuiltError(target.table.id, 'leave');
+      let leaveAfter: (() => void) | null = null;
       const quoted = dry || input.expect !== undefined || input.inside !== undefined;
       // A quote reads as things are and holds no row it does not write: it never waits on a save, nor a save on it.
       if (dry) quoteOnly(checkedValues);
@@ -5455,6 +5460,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
+        leaveAfter = null;
         // (An attempt that is made again starts with nothing priced: what an earlier one asked was rolled back with it.)
         adjusted = [];
         const within = { ...target, db, timezone: zone, origin: context.origin };
@@ -5486,8 +5492,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // What an open posting read of the row stays as it was read.
         if (posts !== null && stood !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood, values: checkedValues }), about, input.mapError);
         const prior =
-          limits || booking !== undefined || rolls
-            ? (stood ?? (!dry && (holdsParent(rules) || worked.length > 0 || limits || repricing || following) ? await fetchHeld(db, target, pk, true) : await fetchByPk(db, target.table, pk)) ?? null)
+          limits || booking !== undefined || rolls || leaveStep !== null
+            ? (stood ?? (!dry && (holdsParent(rules) || worked.length > 0 || limits || repricing || following || leaveStep !== null) ? await fetchHeld(db, target, pk, true) : await fetchByPk(db, target.table, pk)) ?? null)
             : null;
         if (limits && prior !== null) {
           // A quote of the change counts the same pools, holding none: its own places are left out by its key.
@@ -5546,6 +5552,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const renewing = await statement(() => withRenewRetry(db, target.dialect, written, (row) => updateRows(db, target.dialect, target.table, row, pk, input.refine)), input.mapError);
         written = renewing.values;
         const changed = renewing.result;
+        // The state guard was judged in that statement: what the move does to the days comes after it, and a refusal takes it back.
+        if (leaveStep !== null && changed > 0) {
+          const movedRow = (await fetchByPk(db, target.table, pk)) ?? null;
+          if (movedRow !== null) leaveAfter = await guardedValue(() => leave!.write(db, { ...leaveStep, target: within, values: written }, movedRow, prior, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
+        }
         // The design a line names, asked again once the change is in: before its price and its totals.
         if (checks.length > 0 && changed > 0) {
           const now = (await fetchByPk(db, target.table, pk)) ?? null;
@@ -5640,7 +5651,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         count = await conflicted(async () => {
           // A quote takes no named lock: it waits for nobody, and nobody waits for it.
           if (dry) return await withDeciders([...new Set([...(pricing?.addOns ?? []), ...checks])].sort(), () => withNamedLocks(target, [], write));
-          if (posts !== null || pricing !== null || limits || input.children !== undefined || effectLimits) {
+          if (posts !== null || pricing !== null || limits || input.children !== undefined || effectLimits || leaveStep !== null) {
             // The locks are named by the pools the row will take from, from a fresh look each time. A change of a posting table always
             // writes here: its own limits, its booking day and the add-on's rows it stands on in one call — and with nothing to name, a plain transaction.
             const locked = () =>
@@ -5648,7 +5659,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 target,
                 async () => {
                   // A caller that reads through a scope of its own (a guest's) is shown no more of the row here than there.
-                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || limits || effectLimits ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
+                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
                   const below = input.children === undefined ? [] : await input.children.names();
                   // The rows its effects move, as they will stand: their pools, and the rows they own.
                   const moved = effectLimits ? (await statement(() => effectRows(target.db, { ...target, timezone: zone }, context, clock, checkedValues, Promise.resolve(current)), input.mapError)).filter((effect) => keepsLimits(effect.rules)) : [];
@@ -5685,6 +5696,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     ...series,
                     ...ledger,
                     ...bookedDays,
+                    ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, current), input.mapError)),
                   ];
                 },
                 async (db) => {
@@ -5714,6 +5726,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       if (count === 0 && input.skipIfNone === true) return { before, after: null, values, count };
       const after = (await fetchByPk(target.db, target.table, pk)) ?? null;
+      (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       await input.announce(outcome);

@@ -217,6 +217,30 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     };
   };
 
+  /**
+   * After a move's UPDATE, whose state guard that statement judged: the replay
+   * and the event, in the same transaction, so a refusal takes the move back.
+   * Each verb's own work on the day rows comes before this.
+   */
+  const writeMoved = async (db: LeaveDb, step: LeaveStep, row: Record<string, unknown>, before: Record<string, unknown> | null, settle: LeaveSettle): Promise<() => void> => {
+    const act = step.context.leave;
+    if (act === undefined) throw new ForbiddenError('Leave is changed through its own actions.', 'LEAVE_DOOR_ONLY', { table: step.target.table.id });
+    const setup = await readSetup(db, step.rule, deps.now?.() ?? Date.now());
+    const person = setup.people.get(text(row['employee_id']) ?? '');
+    const type = setup.types.get(text(row['leave_type_id']) ?? '');
+    if (person === undefined || type === undefined) throw new ValidationFailedError('This request names nobody the company knows.', { fields: { employee_id: { code: 'unknown' } } });
+    const kept = keptRows(db, step.target.view, step.rule, step.target.dialect);
+    const first = dayOf(row['first_day']);
+    const at = new Date(setup.now).toISOString();
+    const ctx: ApplyContext = { target: { ...step.target, db }, rule: step.rule, kept, setup, personId: person.id, userId: person.userId, type, policy: first === null ? null : policyOn(setup, person.id, first), today: todayOf(setup, person.id), at, settle };
+    if (type.isBalance) await applyReplay(ctx, { mode: 'absorb' });
+    await kept.insert('events', { request_id: String(row['id']), person_user_id: person.userId, kind: act.verb, by_user_id: act.by, as_role: null, from_state: before?.['status'] ?? null, to_state: row['status'] ?? null, data: act.data ?? null, at });
+    const connectionId = step.target.connectionId;
+    return () => {
+      for (const key of ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events'] as const) deps.invalidate?.(connectionId, step.rule.tables[key]);
+    };
+  };
+
   return {
     async names(step, stored) {
       const merged = { ...(stored ?? {}), ...step.values };
@@ -239,8 +263,8 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       judgedFor.set(step, judged);
       return { status: judged.status, step: judged.step, units: judged.count.units, units_frozen: judged.status === 'pending' ? null : judged.count.units, asked_at: bindWriteValue(step.target.table.columns.get('asked_at')!, new Date(judged.setup.now).toISOString(), step.target.dialect) };
     },
-    write(db, step, row, _before, settle) {
-      return writeCreated(db, step, row, settle);
+    write(db, step, row, before, settle) {
+      return step.action === 'create' ? writeCreated(db, step, row, settle) : writeMoved(db, step, row, before, settle);
     },
     quote(target, context, rule, values) {
       return quoteRequest(deps, { target, context, action: 'create', values, rule });
