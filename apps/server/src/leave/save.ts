@@ -264,10 +264,13 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const held = setup.types.get(typeId);
       if (held?.isBalance === true) await applyReplay({ ...ctx, type: held }, { mode: 'absorb' });
     }
+    // What is said of a sickness stays in its own record, which HR alone reads. Events are read by the person and the door.
+    const sickNote = recording && type.code === 'sick' ? (step.context.leave?.note ?? undefined) : undefined;
+    if (type.code === 'sick') await kept.saveSickRecord(requestId, person.id, sickNote === undefined ? {} : { note: sickNote });
     const reporter = step.context.leave?.by ?? null;
     const byDoor = reporting || recording;
     const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording ? { reason: step.context.leave?.note ?? null } : {}) }, at });
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}) }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);

@@ -89,6 +89,9 @@ export interface KeptRows {
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
   /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
   updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
+  /** A sickness's own record (`sick_records`, HR's alone): made once per request, and what it is given is added to it. */
+  saveSickRecord(requestId: string, employeeId: string, values: { certificate_on?: string; follow_up_on?: string; note?: string }): Promise<Row>;
+  sickRecord(requestId: string): Promise<Row | null>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The states of some requests, by id. */
@@ -210,6 +213,28 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async updateRequest(of, id, values) {
       await eq(db.updateTable(of.id as never).set(bound(of, values) as never), 'id', id).execute();
+    },
+    async sickRecord(requestId) {
+      const found = await eq(db.selectFrom(rule.tables.sick as never).selectAll(), 'request_id', requestId).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
+    },
+    async saveSickRecord(requestId, employeeId, values) {
+      const of = view.table(rule.tables.sick);
+      const held = (await eq(db.selectFrom(of.id as never).selectAll(), 'request_id', requestId).limit(1).executeTakeFirst()) as Row | undefined;
+      // A note is added to, within what the column holds: an earlier one is never lost to a later one.
+      const room = of.table?.columns.find((column) => column.name === 'note')?.maxLength ?? 500;
+      const said = values.note?.trim();
+      const was = typeof held?.['note'] === 'string' ? held['note'] : '';
+      const note = said === undefined || said === '' ? undefined : (was === '' ? said : `${was}\n${said}`).slice(0, room);
+      const next: Row = { ...(values.certificate_on === undefined ? {} : { certificate_on: values.certificate_on }), ...(values.follow_up_on === undefined ? {} : { follow_up_on: values.follow_up_on }), ...(note === undefined ? {} : { note }) };
+      if (held === undefined) {
+        const written = bound(of, { request_id: requestId, employee_id: employeeId, ...next });
+        if (dialect !== 'mysql') return (await db.insertInto(of.id as never).values(written as never).returningAll().executeTakeFirstOrThrow()) as Row;
+        await db.insertInto(of.id as never).values(written as never).executeTakeFirstOrThrow();
+        return written;
+      }
+      if (Object.keys(next).length > 0) await eq(db.updateTable(of.id as never).set(bound(of, next) as never), 'id', held['id']).execute();
+      return { ...held, ...next };
     },
     async requestByKey(of, key) {
       const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();

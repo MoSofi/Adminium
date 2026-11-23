@@ -18,5 +18,7 @@ export const withdraw: VerbHandler = async (call) => {
   await call.kept.updateRequest(call.step.target.table, String(call.row['id']), NO_PROPOSAL);
   const moved = await restoreDisplaced(call, days);
   await replayTypes(call, [call.type.id, ...moved]);
-  return { event: 'withdrawn', asRole: asDecider ? 'decider' : 'hr', data: { reason }, tell: 'withdrawn' };
+  // Why a sickness was withdrawn is said in its own record, never on an event the person and the door can read.
+  if (call.type.code === 'sick') await call.kept.saveSickRecord(String(call.row['id']), call.person.id, { note: reason });
+  return { event: 'withdrawn', asRole: asDecider ? 'decider' : 'hr', ...(call.type.code === 'sick' ? {} : { data: { reason } }), tell: 'withdrawn' };
 };

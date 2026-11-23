@@ -135,7 +135,8 @@ export const LEAVE_SETUP_COLUMNS = {
   /** An empty `department_id` is the whole company. */
   blocked: { id: 'key', department_id: 'key', first_day: 'day', last_day: 'day', reason: 'text' },
   limits: { id: 'key', department_id: 'key', first_day: 'day', last_day: 'day', places: 'int', requests_close_on: 'day' },
-  sick: { id: 'key', request_id: 'key' },
+  /** HR's alone: a certificate, a follow-up and any note about a sickness are kept here and nowhere else. */
+  sick: { id: 'key', request_id: 'key', employee_id: 'key', certificate_on: 'day', follow_up_on: 'day', note: 'text' },
   notes: { id: 'key', request_id: 'key' },
 } as const satisfies Readonly<Record<LeaveSetupKey, Readonly<Record<string, LeaveColumnKind>>>>;
 

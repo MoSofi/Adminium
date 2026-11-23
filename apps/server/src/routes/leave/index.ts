@@ -272,9 +272,9 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional() }).strict(), response: { 200: cardReply } },
+        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional(), follow_up_on: dayText.optional(), note: z.string().max(500).optional() }).strict(), response: { 200: cardReply } },
       },
-      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true } }),
+      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true, ...(request.body.follow_up_on === undefined ? {} : { follow_up_on: request.body.follow_up_on }), ...(request.body.note === undefined ? {} : { note: request.body.note }) } }),
     );
 
     const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);

@@ -67,8 +67,10 @@ export const sickEnd: VerbHandler = async (call) => {
 export const sickConfirmReturn: VerbHandler = async (call) => {
   if (!call.byHr || call.byId === call.person.id) throw notAllowed(call);
   if (call.type.code !== 'sick') throw movedRefusal();
+  const id = String(call.row['id']);
   const certificate = call.act.data?.['certificate'] === true;
-  if (presetFor(call.setup, call.person.id)?.key === 'germany' && !certificate) throw new AppError(422, 'LEAVE_CERTIFICATE', 'This policy needs a medical certificate before the days can return.');
+  const onFile = dayOf((await call.kept.sickRecord(id))?.['certificate_on']) !== null;
+  if (presetFor(call.setup, call.person.id)?.key === 'germany' && !certificate && !onFile) throw new AppError(422, 'LEAVE_CERTIFICATE', 'This policy needs a medical certificate before the days can return.');
   const ids = new Set(((call.act.data?.['day_ids'] ?? []) as readonly unknown[]).map(String));
   const [first, last] = [dayOf(call.before['first_day']), dayOf(call.before['last_day'])];
   const stored = await call.kept.days(call.person.id);
@@ -77,5 +79,9 @@ export const sickConfirmReturn: VerbHandler = async (call) => {
   if (ids.size === 0 || rows.length !== ids.size || !rows.every(valid)) throw new ValidationFailedError('Choose days this report displaced and nobody has handed back.', { fields: { day_ids: { code: 'not-displaced' } } });
   for (const row of rows) await call.kept.update('leaveDays', row.id, { returned_at: call.at });
   await replayTypes(call, rows.map((row) => row.typeId));
-  return { event: 'return-confirmed', asRole: 'hr', data: { days: rows.length, certificate }, tell: 'returned' };
+  // The certificate and what follows it are HR's record, and appear on nothing the person or the door can read.
+  const followUp = dayOf(call.act.data?.['follow_up_on']);
+  const note = call.act.data?.['note'];
+  await call.kept.saveSickRecord(id, call.person.id, { ...(certificate ? { certificate_on: call.today } : {}), ...(followUp === null ? {} : { follow_up_on: followUp }), ...(typeof note === 'string' ? { note } : {}) });
+  return { event: 'return-confirmed', asRole: 'hr', data: { days: rows.length }, tell: 'returned' };
 };
