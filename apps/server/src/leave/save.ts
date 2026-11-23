@@ -15,7 +15,7 @@ import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, w
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import type { LeaveDb, LeaveDeps, LeaveRuntime, LeaveSettle, LeaveStep } from './types.js';
+import type { LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
 export interface LeaveRefusal {
@@ -54,9 +54,11 @@ export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveType
   lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
 
 /** Everything a request is judged by, or the reason it cannot be. Reads only. */
-export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, quote = false): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal }> {
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, quote = false): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
   const { target, context, rule, values } = step;
-  const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) } });
+  /** What is known by the time of a refusal: a quote still shows the days it counted. */
+  let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
+  const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) }, ...seen });
   const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
   const employeeId = text(values['employee_id']);
   const person = employeeId === null ? undefined : setup.people.get(employeeId);
@@ -73,6 +75,7 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   if (context.origin !== 'leave' && (context.actor?.id === null || context.actor?.id === undefined || context.actor.id !== person.userId)) throw new ForbiddenError('You can ask for your own leave only.', 'FORBIDDEN', { reason: 'not-your-own' });
 
   const count = core.countDays(countFactsOf(setup, person.id), from, to, partOf(values['first_part']), partOf(values['last_part']));
+  seen = { count };
   if (count.unconfirmed !== undefined) return refuse(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(count.unconfirmed)} calendar for this location has not been confirmed yet.`, { year: count.unconfirmed });
   if (count.days.length === 0) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
 
@@ -95,8 +98,9 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   if (type.isBalance) {
     const lots = await kept.lots(person.id, type.id);
     const entries = await kept.entries(lots.map((lot) => lot.id));
-    const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type) };
+    const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type), alsoYears: [...new Set(days.map((one) => core.yearOf(one)))] };
     before = core.leaveState(input);
+    seen = { count, before };
     state = core.leaveState({ ...input, draft: { days: asked } });
     if (!state.fits) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
   }
@@ -133,6 +137,41 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
     }
   }
   return { judged: { setup, kept, person, type, policy, today, count, stored, state, before, deciders, twoSteps, status, step: status === 'pending' ? 1 : null } };
+}
+
+/** Units as a form shows them: 4500 is "4.5". */
+const inDays = (units: number): string => String(units / core.UNITS_PER_DAY);
+
+/** A year's balance in a read, or null where the type keeps none. */
+const leftIn = (state: core.LeaveStanding | null | undefined, year: number): string | null => {
+  const found = state?.years.find((one) => one.year === year);
+  return found === undefined ? null : inDays(found.left);
+};
+
+/** The save's answer as data: it opens no transaction, takes no lock and writes nothing. */
+export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<LeaveQuote> {
+  const firstDay = dayOf(step.values['first_day']);
+  const year = firstDay === null ? null : core.yearOf(firstDay);
+  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], refusal: null };
+  let answer: Awaited<ReturnType<typeof judgeRequest>>;
+  try {
+    answer = await judgeRequest(step.target.db, step, deps, true);
+  } catch (error) {
+    // A form half filled in is told what is missing, as any other refusal.
+    if (error instanceof ValidationFailedError) return { ...blank, refusal: { code: error.code, message: error.message, details: error.details as Record<string, unknown> | undefined } };
+    throw error;
+  }
+  const shown = (count: core.DayCount | undefined) => ({ days: inDays(count?.units ?? 0), skipped: (count?.skipped ?? []).map((one) => ({ day: one.day, why: one.why, ...(one.name === undefined ? {} : { name: one.name }) })) });
+  if ('refusal' in answer) {
+    const { refusal } = answer;
+    const short = refusal.code === 'LEAVE_SHORT' ? Number(refusal.details?.['shortBy'] ?? 0) : null;
+    return { ...blank, ...shown(answer.count), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
+  }
+  const { judged } = answer;
+  const userOf = (id: string): string | null => judged.setup.people.get(id)?.userId ?? null;
+  const first = judged.status === 'pending' ? judged.deciders.who.flatMap((id) => { const userId = userOf(id); return userId === null ? [] : [{ step: 1, userId }]; }) : [];
+  const second = judged.status === 'pending' && judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
+  return { ...blank, ...shown(judged.count), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders: [...first, ...second] };
 }
 
 /** The leave save: what the write service calls, inside its own steps. */
@@ -195,6 +234,9 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     },
     write(db, step, row, _before, settle) {
       return writeCreated(db, step, row, settle);
+    },
+    quote(target, context, rule, values) {
+      return quoteRequest(deps, { target, context, action: 'create', values, rule });
     },
   };
 }

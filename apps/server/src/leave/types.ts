@@ -28,6 +28,19 @@ export interface LeaveStep {
 /** Add the totals up again from these rows, capped: the service's own settle, on this transaction. */
 export type LeaveSettle = (starts: readonly ClimbStart[]) => Promise<void>;
 
+/** What a form shows while a person picks days. A refusal is data, with its reason. */
+export interface LeaveQuote {
+  days: string;
+  skipped: { day: string; why: string; name?: string | undefined }[];
+  balanceBefore: string | null;
+  balanceAfter: string | null;
+  shortBy: string | null;
+  year: number | null;
+  /** Who would decide, by name alone: never why it is them. */
+  deciders: ({ step: number; userId: string } | { step: number; role: 'hr' })[];
+  refusal: { code: string; message: string; details?: Record<string, unknown> | undefined } | null;
+}
+
 export interface LeaveRuntime {
   /** The locks a write takes, named before they are held. */
   names(step: LeaveStep, stored: Row | null): Promise<NamedLock[]>;
@@ -35,6 +48,8 @@ export interface LeaveRuntime {
   decide(db: LeaveDb, step: LeaveStep): Promise<Row>;
   /** Under the locks, after the INSERT or UPDATE: days, charges, entries, events, notices, replay, settle. Answers what to run after commit. */
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
+  /** The save's answer with nothing written and no lock taken. */
+  quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
 }
 
 /** Who can sign in now, and who holds the app's HR role. */

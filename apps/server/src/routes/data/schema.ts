@@ -288,6 +288,19 @@ export const recordDryRunReply = z.object({
   children: z.record(z.string(), z.array(z.object({ data: rowSchema, children: z.record(z.string(), z.array(z.object({ data: rowSchema }))).optional() }))),
   /** A row priced by the night (a stay): each night, its rate, the rate before what was added, and the names of what was added to it. */
   nights: z.array(z.object({ date: z.string(), rate: z.string(), base: z.string(), tags: z.array(z.string()) })).optional(),
+  /** A leave request's quote: the days it takes, the balance either side, who would decide; a refusal comes back here, as data. */
+  leave: z
+    .object({
+      days: z.string(),
+      skipped: z.array(z.object({ day: z.string(), why: z.string(), name: z.string().optional() })),
+      balanceBefore: z.string().nullable(),
+      balanceAfter: z.string().nullable(),
+      shortBy: z.string().nullable(),
+      year: z.number().nullable(),
+      deciders: z.array(z.union([z.object({ step: z.number(), userId: z.string() }), z.object({ step: z.number(), role: z.literal('hr') })])),
+      refusal: z.object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() }).nullable(),
+    })
+    .optional(),
 });
 
 /**

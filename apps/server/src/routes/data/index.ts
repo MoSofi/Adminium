@@ -123,6 +123,7 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
+import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
 import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
 import { refusalTableOf } from '../../crud/refusal-table.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -3880,6 +3881,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A quote copies from the rows it names as a save would: judged first, as a save is.
         await judgeWrite(ctx, ctx.table.id, values, null);
         const context = requestWriteContext(request, 'dashboard');
+        // A leave request is quoted by the pure read: no transaction, no lock, nothing written and rolled back.
+        const leaveRule = ctx.table.table?.leave;
+        if (leaveRule !== undefined) {
+          if (writes.leave === undefined) throw new RuleNotBuiltError(ctx.table.id, 'leave');
+          return { data: null, children: {}, leave: await writes.leave.quote(ctx.target, context, leaveRule, values) };
+        }
         const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
         const tree = await staffTree(request, ctx, context, values, [], children, sentChildren ?? {}, 'dry');
         const shown: Record<string, { data: Row; children?: Record<string, { data: Row }[]> }[]> = {};

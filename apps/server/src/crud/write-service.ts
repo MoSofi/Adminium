@@ -1760,6 +1760,8 @@ export interface WrittenRow {
 export interface RecordWriteService {
   /** The hooks in force right now. */
   readonly hooks: RecordHooks;
+  /** The leave rules, on a service built with them. */
+  readonly leave?: LeaveRuntime | undefined;
   /**
    * FILL + CHECK for rows written through the statements directly, with no
    * before hook in the way — the CSV import's fast path. Reports per row and
@@ -4470,6 +4472,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   return {
     get hooks() {
       return current();
+    },
+
+    get leave() {
+      return opts.leave?.();
     },
 
     wants: (timing, action, target, context) => current().wants(timing, action, target, context),
