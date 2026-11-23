@@ -16,6 +16,7 @@ import { cardFor, type LeaveCard } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts, type DoorRole } from './door-facts.js';
 import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
+import { tellPeople } from './notices.js';
 import { contestedPreview, type ContestedPreview } from './contested.js';
 import { queueFor, type LeaveQueue } from './queue.js';
 import { keptRows } from './rows.js';
@@ -28,6 +29,10 @@ export interface LeaveDoor {
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
   /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
   mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
+  /** Whoever decides these people's open requests now is told, once each. */
+  retell(target: WriteTarget, rule: TableLeaveRule, employeeIds: readonly string[]): Promise<void>;
+  /** The same for everyone who reports to this account: their cover changed. */
+  retellReports(target: WriteTarget, rule: TableLeaveRule, forUserId: string): Promise<void>;
   /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
   /** What waits for this person to decide, a page at a time. */
@@ -41,7 +46,7 @@ export interface LeaveDoor {
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
   /** End a cover. */
-  coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<void>;
+  coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
 }
 
 export interface CoverInput {
@@ -72,6 +77,27 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     for (const one of people) {
       if (await deps.isSamplePerson(door.db, door.target.connectionId, door.target.view.table(door.rule.tables.people), one.id)) throw sampleRefusal();
     }
+  };
+  const retell: LeaveDoor['retell'] = async (target, rule, employeeIds) => {
+    const settled: (() => void)[] = [];
+    for (const employee of employeeIds) {
+      // Each person under their own lock, so a decision in flight is told of by one or the other, not both.
+      await withNamedLocks(target, [personLock(target.connectionId, employee)], async (db: LeaveDb) => {
+        const door = await loadDoor(db, target, rule, '', deps);
+        const rows = await door.kept.openRequestsOf(target.table, employee);
+        const signers = await door.kept.firstSigners(rows.map((row) => String(row['id'])));
+        const at = new Date(door.setup.now).toISOString();
+        for (const row of rows) {
+          const held = deciderRequestOf(door, row, signers);
+          if (held === null) continue;
+          const kind: core.LeaveNoticeKind = held.request.hasProposal === true ? 'change-asked' : held.request.step === 2 ? 'step' : 'asked';
+          const told = core.whoIsTold(kind, held.request, held.facts);
+          settled.push(...(await tellPeople(db, { target: { ...target, db }, kept: door.kept, setup: door.setup, at }, deps, { kind, requestId: String(row['id']), step: held.request.step ?? null }, told)));
+        }
+      });
+    }
+    for (const one of settled) one();
+    deps.invalidate?.(target.connectionId, rule.tables.notices);
   };
   return {
     async coverSet(target, rule, userId, input) {
@@ -114,6 +140,14 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         await keptRows(db, target.view, rule, target.dialect).remove('covers', [id]);
       });
       deps.invalidate?.(target.connectionId, rule.tables.covers);
+      return { for_user_id: forUser };
+    },
+    retell,
+    async retellReports(target, rule, forUserId) {
+      const door = await loadDoor(target.db, target, rule, forUserId, deps);
+      if (door.me === null) return;
+      const managerId = door.me.id;
+      await retell(target, rule, [...door.setup.people.values()].filter((one) => one.managerId === managerId).map((one) => one.id));
     },
     async queue(target, rule, userId, page) {
       return queueFor(await loadDoor(target.db, target, rule, userId, deps), page);

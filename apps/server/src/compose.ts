@@ -275,6 +275,7 @@ import { importVouchedEventHalves, registerAddOnEventHandlers } from './jobs/add
 import { registerJobsAndRealtime, type JobsAndRealtime } from './jobs/register.js';
 import { PEOPLE_ACCESS_END_CRON, PEOPLE_ACCESS_END_SCHEDULE, accessEndJob, registerAccessEndJob } from './people-accounts/end-access.js';
 import { relinkPersonRows } from './leave/rows.js';
+import { createLeavePeopleWatch } from './leave/watch.js';
 import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
 import { createAccountRoleWatch } from './people-accounts/reconcile.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
@@ -1490,6 +1491,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
+  app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
   const recordWrites = createWriteService({
     ledgers,
     leave: () => leaveRuntime,

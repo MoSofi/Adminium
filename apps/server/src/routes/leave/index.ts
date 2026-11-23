@@ -704,6 +704,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
         const data = await door.coverSet(target, rule, userId, request.body);
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.set', changes: { after: { ...data } } });
+        // The cover stands whether or not a notice could be written.
+        await door.retellReports(target, rule, data.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
         return reply.status(201).send({ data });
       },
     );
@@ -717,8 +719,9 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
-        await door.coverDelete(target, rule, userId, request.params.id);
+        const ended = await door.coverDelete(target, rule, userId, request.params.id);
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.end', changes: { before: { id: request.params.id } } });
+        await door.retellReports(target, rule, ended.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
         return { data: { id: request.params.id } };
       },
     );

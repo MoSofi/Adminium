@@ -101,6 +101,8 @@ export interface KeptRows {
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
   openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
+  /** One person's requests still waiting on somebody. */
+  openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
   /** Some requests, whole, by id. */
   requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
@@ -287,6 +289,9 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       }
       out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
       return out;
+    },
+    async openRequestsOf(of, employeeId) {
+      return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
     },
     async requestRows(of, ids) {
       const out: Row[] = [];

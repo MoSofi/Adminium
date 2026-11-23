@@ -74,6 +74,7 @@ for (const [dialect, available] of LEGS) {
       ['sick/end', 'hana', () => post('hana', door('/504/sick/end'), { day: '2026-11-13', seen: { status: 'reported' } })],
       ['sick/confirm-return', 'hana', () => post('hana', door('/504/sick/confirm-return'), { day_ids: [902] })],
       ['record-past', 'hana', () => post('hana', door('/record-past'), { employee_id: SAM, type: TYPE.annual, first_day: '2026-11-02', last_day: '2026-11-02', reason: 'Trying it' })],
+      ['covers', 'hana', async () => post('hana', kept('/covers'), { for_user_id: String((await w.rows(`SELECT user_id FROM ${w.real('employees')} WHERE id = ${String(SAM)}`))[0]!['user_id']), cover_user_id: w.ids['hana'], from_day: '2026-11-23', to_day: '2026-11-24' })],
       ['notices/read', 'hana', () => post('hana', kept('/notices/801/read'))],
       ['expiry/seen', 'hana', () => post('hana', kept('/expiry/701/seen'))],
       ['expiry/send', 'hana', () => post('hana', kept('/expiry/701/send'))],

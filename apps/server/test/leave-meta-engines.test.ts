@@ -56,6 +56,14 @@ for (const engine of META_ENGINES) {
       const ended = await w.send('max', 'DELETE', kept(`/covers/${String((JSON.parse(set.body) as { data: { id: string } }).data.id)}`));
       expect(said(ended), ended.body).toBe('ok');
       expect(await audited('leave.cover.end')).toBe(1);
+      const another = await w.ask('bob', asking({ employee_id: PERSON.bob, first_day: '2026-12-21', last_day: '2026-12-22' }));
+      expect(another.statusCode, another.body).toBe(201);
+      const held = made(another);
+      const at = await audited('record.update');
+      const applied = await w.send('max', 'POST', door('/contested/apply'), { approve: [String(held.id)], decline: [], seen: { [String(held.id)]: { status: 'pending', updated_at: String(held.updated_at) } } });
+      expect(applied.statusCode, applied.body).toBe(200);
+      expect((JSON.parse(applied.body) as { data: { approved: string[] } }).data.approved).toEqual([String(held.id)]);
+      expect(await audited('record.update')).toBe(at + 1);
     });
 
     it('audits a report and a recorded absence', async () => {

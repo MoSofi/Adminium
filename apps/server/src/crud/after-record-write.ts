@@ -158,6 +158,8 @@ declare module 'fastify' {
     refundMoves: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A written row whose calendar event may be out of date is marked for the sync (`calendar-sync/`); decorated by compose. Never throws. */
     calendarRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** A person's manager changed: whoever decides their open leave now is told (`leave/watch.ts`); decorated by compose. Never throws. */
+    leavePeople: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A row a person rehearsing their app's checkout made on its staff screens is a sample row (`payments/rehearsal.ts`). Never throws. */
     rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string }): Promise<void> };
   }
@@ -261,6 +263,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'update' && app.hasDecorator('refundMoves')) await app.refundMoves.onRecordEvent(event);
   // A booking written, or a row a booking's calendar title reads: marked, and a job makes the event right. Never throws.
   if (app.hasDecorator('calendarRows')) await app.calendarRows.onRecordEvent(event);
+  if (event.action === 'update' && app.hasDecorator('leavePeople')) await app.leavePeople.onRecordEvent(event);
   // A forms table's row may publish or change a form strangers see: the operator is told what changed. Never waits, never throws.
   app.operatorEvents?.onRecordEvent(event);
   if (!app.hasDecorator('automations')) return;
