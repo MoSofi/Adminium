@@ -76,6 +76,8 @@ import {
   type PayableRef,
   holdsRepo,
   isRowHeld,
+  readLogRepo,
+  sweepRunsRepo,
   type HeldKeys,
 } from '@adminium/meta';
 
@@ -421,7 +423,8 @@ import { privacyRoutes } from './routes/privacy/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
-import { heldExportHashes } from './retention/holds.js';
+import { effectiveDays } from './retention/floors.js';
+import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -4948,6 +4951,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const settings = settingsRepo(meta);
     const at = Date.now();
 
+    // FIRST, before anything is deleted: which rows are on hold. If that cannot be read, nothing goes tonight.
+    let held: HeldKeys;
+    try {
+      await refreshHoldKeys({ meta, manager });
+      held = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.error({ err: error }, 'retention sweep did not run: the keys of a hold could not be read');
+      await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: 'did-not-run', reason: 'hold-keys' });
+      return;
+    }
+
     // Fixed-policy, so they read no setting: a session past its own `expires_at`
     // and a used/expired reset token are not retained data, they are dead rows.
     // Both `gc()` implementations keep revoked/expired rows for 24 h so an
@@ -4965,13 +4979,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // exists yet; honouring the delete half alone would destroy exactly the rows
     // the operator asked to keep. Skipping instead means the table grows — a
     // problem you can still fix — and says so in the log.
-    const auditLogDays = await settings.get('retention.auditLogDays');
+    // After the floors (D35, R9): never under a year while the read log has anything to answer for.
+    const { auditLogDays, readLogDays } = await effectiveDays(meta, at);
     const auditArchive = await settings.get('retention.auditArchive');
-    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays);
+    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays, held);
     // The removed rows a table keeps (`removal.history`) go with the audit entries they sit beside, under the same veto.
     let removedRows: number | null = null;
     try {
-      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays);
+      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: removed rows purge failed');
     }
@@ -4981,7 +4996,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // are kept twice as long and `pending`/`waiting` rows are never
     // swept — they are work that has not happened yet.
     const automationRunsDays = await settings.get('retention.automationRunsDays');
-    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays);
+    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays, held);
 
     // Assistant sessions: close what a closed browser left open, then delete
     // the closed ones past their window, with their turns. A few lines in this
@@ -5036,10 +5051,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let notifications: number | null = null;
     try {
       const days = await settings.get('retention.notificationsDays');
-      notifications = await notificationsRepo(meta).gc(at, days);
+      notifications = await notificationsRepo(meta).gc(at, days, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: notification purge failed');
     }
+    // Who opened what: its own period, never under a year, and not under `retention.auditArchive`.
+    let readLogRows: number | null = null;
+    try {
+      readLogRows = await readLogRepo(meta).gc(at, readLogDays, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: read log purge failed');
+    }
+    await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: 'ran' });
 
     app.log.info(
       {
@@ -5056,6 +5079,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         publicRequestStats,
         paymentEvents,
         notifications,
+        readLogRows,
         jobsDays,
         auditLogDays,
         automationRunsDays,

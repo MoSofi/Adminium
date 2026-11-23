@@ -29,6 +29,7 @@ export * from './imports.js';
 export * from './notifications.js';
 export * from './read-log.js';
 export * from './holds.js';
+export * from './sweep-runs.js';
 export * from './notification-prefs.js';
 export * from './scheduled-reports.js';
 export * from './email-templates.js';

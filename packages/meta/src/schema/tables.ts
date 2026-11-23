@@ -49,6 +49,18 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** One nightly retention sweep (0152). */
+export interface AdminiumSweepRunsTable {
+  id: string;
+  startedAt: number;
+  finishedAt: number | null;
+  /** ran | did-not-run | partial */
+  state: string;
+  reason: string | null;
+  /** Per class: action, count, failed. */
+  classes: JsonColumn;
+}
+
 /** A person whose records the sweep must leave alone (0151). */
 export interface AdminiumHoldsTable {
   id: string;
@@ -2508,6 +2520,7 @@ export interface MetaDB {
   adminium_read_log: AdminiumReadLogTable;
   adminium_holds: AdminiumHoldsTable;
   adminium_hold_keys: AdminiumHoldKeysTable;
+  adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -2640,6 +2653,7 @@ export const META_TABLE_NAMES = [
   'adminium_read_log',
   'adminium_holds',
   'adminium_hold_keys',
+  'adminium_sweep_runs',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',
