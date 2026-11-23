@@ -39,6 +39,8 @@ const ALLOWED: Record<string, string> = {
     "a renamed table's stored name, rewritten in the columns that keep one (a receipt's source and line): Adminium's own mend of its own text, on rows no rule of the table may refuse or decide",
   'crud/booking-busy.ts':
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
+  'leave/rows.ts':
+    "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
   'crud/rows-naming.ts':
     "a leaver's rows handed to somebody else, as the person is suspended or removed: only the columns that decide whose a row is, a database's rows in one transaction, with one audit entry a table and the count (`rbac/hand-over.ts`) — no hook, rule or live frame a row, for a person who is no longer here",
   'outbox/release.ts':
