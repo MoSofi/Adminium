@@ -18,6 +18,7 @@ import type { LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
 import { queueFor, type LeaveQueue } from './queue.js';
 import { keptRows } from './rows.js';
+import { teamFor, type LeaveTeamLine } from './team.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
 
@@ -28,6 +29,8 @@ export interface LeaveDoor {
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
   /** What waits for this person to decide, a page at a time. */
   queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
+  /** A manager's direct reports, or HR's anyone, day by day. */
+  team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
   /** End a cover. */
@@ -107,6 +110,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     async queue(target, rule, userId, page) {
       return queueFor(await loadDoor(target.db, target, rule, userId, deps), page);
+    },
+    async team(target, rule, userId, query) {
+      return teamFor(await loadDoor(target.db, target, rule, userId, deps), query);
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);
