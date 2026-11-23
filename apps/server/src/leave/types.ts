@@ -13,6 +13,7 @@ import type { ClimbStart } from '../crud/climb.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
+import type { LeaveDoor } from './door-types.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
 
@@ -85,6 +86,8 @@ export interface LeaveRuntime {
   clock(): number;
   /** Whether this person's row came from the app's sample data. */
   isSample(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<boolean>;
+  /** The door's fixed answers: who decides, the card, the queue, the team, who is away, contested days and covers. */
+  door?: LeaveDoor | undefined;
   /** A person's own figures, from the one read. Null when they are nobody in this app. */
   standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }

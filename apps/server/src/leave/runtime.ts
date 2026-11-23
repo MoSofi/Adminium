@@ -3,6 +3,7 @@
 import { appTablesRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
+import { createLeaveDoor } from './door.js';
 import { createLeaveSave } from './save.js';
 import type { LeaveAccounts, LeaveDeps, LeaveRuntime } from './types.js';
 
@@ -24,5 +25,6 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
 
 export function createLeaveRuntime(input: { meta: MetaDb } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'>): LeaveRuntime {
   const { meta, ...rest } = input;
-  return createLeaveSave({ ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId) });
+  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId) };
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps) };
 }

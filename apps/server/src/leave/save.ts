@@ -12,7 +12,7 @@ import { withNamedLocks, type NamedLock } from '../crud/capacity/locks.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { applyReplay, openYears, type ApplyContext } from './apply.js';
-import { countFactsOf, deciderFacts, lotsToOpen, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
+import { countFactsOf, deciderFacts, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts, virtualYear } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
@@ -53,10 +53,6 @@ export interface LeaveJudged {
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
 
-/** The lots a year nobody has opened would start with, never saved. */
-export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
-  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
-
 /** Everything a request is judged by, or the reason it cannot be. Reads only. */
 /** Who would decide, on what is true now: the people, today's covers and who is away. */
 export async function deciderFactsFor(kept: KeptRows, setup: LeaveSetup, target: LeaveStep['target'], deps: LeaveDeps, today: string, waitDays: number | undefined): Promise<{ facts: core.DeciderFacts; accounts: LeaveAccounts }> {
@@ -71,7 +67,7 @@ export async function deciderFactsFor(kept: KeptRows, setup: LeaveSetup, target:
   return { facts: deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), waitDays), accounts };
 }
 
-export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState } = {}): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean } = {}): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
   const { target, context, rule, values } = step;
   /** What is known by the time of a refusal: a quote still shows the days it counted. */
   let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
@@ -131,7 +127,9 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   // A change of dates judges the new days as if this request's own were already gone.
   const others = opts.replaces === undefined ? stored : stored.filter((row) => row.requestId !== opts.replaces);
   // Sickness overrides leave, which the write displaces. It does not stack on another sick day.
-  const clash = asked.find((one) => others.some((row) => row.live && row.day === one.day && row.part === one.part && (!reporting || row.typeId === type.id)));
+  // A day sickness took from this very request stays the sickness's: deciding the request does not take it back.
+  const taken = new Set(opts.keepsDisplaced === true ? stored.filter((row) => row.requestId === opts.replaces && row.state === 'displaced').map((row) => `${row.day}\u0000${row.part}`) : []);
+  const clash = asked.find((one) => !taken.has(`${one.day}\u0000${one.part}`) && others.some((row) => row.live && row.day === one.day && row.part === one.part && (!reporting || row.typeId === type.id)));
   if (clash !== undefined) return refuse(409, 'LEAVE_OVERLAP', 'You already have time off on one of those days.', { day: clash.day, part: clash.part });
 
   const days = count.days.map((one) => one.day);
@@ -264,10 +262,13 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const held = setup.types.get(typeId);
       if (held?.isBalance === true) await applyReplay({ ...ctx, type: held }, { mode: 'absorb' });
     }
+    // What is said of a sickness stays in its own record, which HR alone reads. Events are read by the person and the door.
+    const sickNote = recording && type.code === 'sick' ? (step.context.leave?.note ?? undefined) : undefined;
+    if (type.code === 'sick') await kept.saveSickRecord(requestId, person.id, sickNote === undefined ? {} : { note: sickNote });
     const reporter = step.context.leave?.by ?? null;
     const byDoor = reporting || recording;
     const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording ? { reason: step.context.leave?.note ?? null } : {}) }, at });
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}) }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
@@ -309,9 +310,9 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     } };
     const done = await handler(call);
     const requestId = String(row['id']);
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: row['status'] ?? null, data: done.data ?? null, at });
-    const stepNow = row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
-    const told = done.tell === undefined ? [] : core.whoIsTold(done.tell, { personId: person.id, status: String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked' }, facts);
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data: done.data ?? null, at });
+    const stepNow = done.moved !== undefined ? done.moved.step : row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
+    const told = done.tell === undefined ? [] : core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts);
     const settled = done.tell === undefined ? [] : await tellPeople(db, apply, deps, { kind: done.tell, requestId, step: stepNow }, told);
     const connectionId = step.target.connectionId;
     return () => {

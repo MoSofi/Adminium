@@ -14,6 +14,10 @@ import type { LeaveAccounts, LeaveDb } from './types.js';
 
 export interface LeavePerson {
   id: string;
+  /** What a colleague calls them. */
+  name: string;
+  /** From this day their manager may see a discreet type. */
+  managerSince: string | null;
   userId: string | null;
   managerId: string | null;
   departmentId: string | null;
@@ -107,7 +111,7 @@ export async function readSetup(db: LeaveDb, rule: TableLeaveRule, now: number):
       people.map((row) => {
         const id = String(row['id']);
         const position = text(row['position_id']);
-        return [id, { id, userId: text(row['user_id']), managerId: text(row['manager_id']), departmentId: position === null ? null : (departmentOf.get(position) ?? null), locationId: text(row['location_id']), listed: booleanOf(row['listed']) === true, started: startedOf.get(id) ?? null }];
+        return [id, { id, name: text(row['preferred_name']) ?? text(row['name']) ?? '', managerSince: dayOf(row['manager_since']), userId: text(row['user_id']), managerId: text(row['manager_id']), departmentId: position === null ? null : (departmentOf.get(position) ?? null), locationId: text(row['location_id']), listed: booleanOf(row['listed']) === true, started: startedOf.get(id) ?? null }];
       }),
     ),
     terms: new Map(),
@@ -269,3 +273,7 @@ export function deciderFacts(setup: LeaveSetup, accounts: LeaveAccounts, covers:
   );
   return { people, covers, isAway, isWorking: (id, day) => isWorking(setup, id, day), todayOf: (id) => todayOf(setup, id), waitDays };
 }
+
+/** The lots a year nobody has opened would start with, never saved. */
+export const virtualYear = (setup: LeaveSetup, personId: string, type: LeaveTypeFacts) => (year: number): core.StateLot[] =>
+  lotsToOpen(setup, personId, type, year).map((lot, index) => ({ id: `virtual:${String(year)}:${String(index)}`, kind: 'grant', year, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));

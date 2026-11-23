@@ -5,6 +5,7 @@
  * engine's way, so a differently spelled day can never slip past a unique key.
  */
 import type { LeaveKeptKey } from '@adminium/manifest';
+import { sql } from 'kysely';
 
 import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Dialect } from '@adminium/engine';
@@ -87,12 +88,35 @@ export interface KeptRows {
   charges(dayIds: readonly string[]): Promise<ChargeRow[]>;
   balance(employeeId: string, typeId: string, year: number): Promise<Row | null>;
   covers(on: string): Promise<{ forUserId: string; coverUserId: string; from: string; to: string }[]>;
+  /** Every cover that runs on any day of a window. */
+  coversBetween(from: string, to: string): Promise<{ id: string; forUserId: string; coverUserId: string; from: string; to: string }[]>;
   /** The request row's columns a verb decides, beside its own UPDATE and in its transaction. */
   updateRequest(table: ResolvedTable, id: string, values: Row): Promise<void>;
+  /** A sickness's own record (`sick_records`, HR's alone): made once per request, and what it is given is added to it. */
+  saveSickRecord(requestId: string, employeeId: string, values: { certificate_on?: string; follow_up_on?: string; note?: string }): Promise<Row>;
+  sickRecord(requestId: string): Promise<Row | null>;
+  /** Who signed a first step, by request: the newest signature of each. */
+  firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
+  /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
+  openRequests(of: ResolvedTable, after: QueuePlace, limit: number): Promise<Row[]>;
+  /** One person's requests still waiting on somebody. */
+  openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
+  /** Some requests, whole, by id. */
+  requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
+  /** What the person wrote on a request, first written first. */
+  noteOf(requestId: string): Promise<string | null>;
+  /** A request's events, oldest first. */
+  eventsOf(requestId: string): Promise<Row[]>;
   /** The states of some requests, by id. */
   requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
+}
+
+/** A place in the queue. No `at` is a row never stamped with when it was asked: those read first. */
+export interface QueuePlace {
+  at: string | null;
+  id: string | null;
 }
 
 export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, dialect: Dialect): KeptRows {
@@ -211,6 +235,76 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     async updateRequest(of, id, values) {
       await eq(db.updateTable(of.id as never).set(bound(of, values) as never), 'id', id).execute();
     },
+    async sickRecord(requestId) {
+      const found = await eq(db.selectFrom(rule.tables.sick as never).selectAll(), 'request_id', requestId).limit(1).executeTakeFirst();
+      return (found as Row | undefined) ?? null;
+    },
+    async saveSickRecord(requestId, employeeId, values) {
+      const of = view.table(rule.tables.sick);
+      const held = (await eq(db.selectFrom(of.id as never).selectAll(), 'request_id', requestId).limit(1).executeTakeFirst()) as Row | undefined;
+      // A note is added to, within what the column holds: an earlier one is never lost to a later one.
+      const room = of.table?.columns.find((column) => column.name === 'note')?.maxLength ?? 500;
+      const said = values.note?.trim();
+      const was = typeof held?.['note'] === 'string' ? held['note'] : '';
+      const note = said === undefined || said === '' ? undefined : (was === '' ? said : `${was}\n${said}`).slice(0, room);
+      const next: Row = { ...(values.certificate_on === undefined ? {} : { certificate_on: values.certificate_on }), ...(values.follow_up_on === undefined ? {} : { follow_up_on: values.follow_up_on }), ...(note === undefined ? {} : { note }) };
+      if (held === undefined) {
+        const written = bound(of, { request_id: requestId, employee_id: employeeId, ...next });
+        if (dialect !== 'mysql') return (await db.insertInto(of.id as never).values(written as never).returningAll().executeTakeFirstOrThrow()) as Row;
+        await db.insertInto(of.id as never).values(written as never).executeTakeFirstOrThrow();
+        return written;
+      }
+      if (Object.keys(next).length > 0) await eq(db.updateTable(of.id as never).set(bound(of, next) as never), 'id', held['id']).execute();
+      return { ...held, ...next };
+    },
+    async firstSigners(requestIds) {
+      const out = new Map<string, string>();
+      for (let at = 0; at < requestIds.length; at += BATCH) {
+        const rows = (await db
+          .selectFrom(table('events').id as never)
+          .select(['id', 'request_id', 'by_user_id'] as never)
+          .where(db.dynamic.ref('kind'), '=', 'step-approved' as never)
+          .where(db.dynamic.ref('request_id'), 'in', requestIds.slice(at, at + BATCH) as never)
+          .orderBy('id' as never)
+          .execute()) as Row[];
+        for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
+      }
+      return out;
+    },
+    async openRequests(of, after, limit) {
+      const [atRef, idRef] = [sql.ref('asked_at'), sql.ref('id')];
+      const idValue = (value: string): unknown => (of.columns.get('id')?.textish === true || !/^\d+$/.test(value) ? value : Number(value));
+      const open = () => db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never);
+      const out: Row[] = [];
+      if (after.at === null) {
+        let undated = open().where(sql<boolean>`${atRef} IS NULL` as never);
+        if (after.id !== null) undated = undated.where(sql<boolean>`${idRef} > ${idValue(after.id)}` as never);
+        out.push(...((await undated.orderBy('id' as never).limit(limit).execute()) as Row[]));
+        if (out.length >= limit) return out;
+      }
+      let dated = open().where(sql<boolean>`${atRef} IS NOT NULL` as never);
+      if (after.at !== null) {
+        const at = bindWriteValue(of.columns.get('asked_at')!, after.at, dialect);
+        dated = dated.where(sql<boolean>`(${atRef} > ${at} OR (${atRef} = ${at} AND ${idRef} > ${idValue(after.id ?? '0')}))` as never);
+      }
+      out.push(...((await dated.orderBy('asked_at' as never).orderBy('id' as never).limit(limit - out.length).execute()) as Row[]));
+      return out;
+    },
+    async openRequestsOf(of, employeeId) {
+      return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async requestRows(of, ids) {
+      const out: Row[] = [];
+      for (let at = 0; at < ids.length; at += BATCH) out.push(...((await db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute()) as Row[]));
+      return out;
+    },
+    async noteOf(requestId) {
+      const found = (await eq(db.selectFrom(rule.tables.notes as never).select(['body'] as never), 'request_id', requestId).orderBy('id' as never).limit(1).executeTakeFirst()) as Row | undefined;
+      return typeof found?.['body'] === 'string' && found['body'] !== '' ? found['body'] : null;
+    },
+    async eventsOf(requestId) {
+      return (await eq(db.selectFrom(table('events').id as never).selectAll(), 'request_id', requestId).orderBy('id' as never).execute()) as Row[];
+    },
     async requestByKey(of, key) {
       const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();
       return (found as Row | undefined) ?? null;
@@ -222,6 +316,11 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
         for (const row of rows) out.set(String(row['id']), String(row['status']));
       }
       return out;
+    },
+    async coversBetween(from, to) {
+      const of = table('covers');
+      const rows = (await db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('from_day'), '<=', bindWriteValue(of.columns.get('from_day')!, to, dialect) as never).where(db.dynamic.ref('to_day'), '>=', bindWriteValue(of.columns.get('to_day')!, from, dialect) as never).execute()) as Row[];
+      return rows.map((row) => ({ id: String(row['id']), forUserId: String(row['for_user_id']), coverUserId: String(row['cover_user_id']), from: dayOf(row['from_day']) ?? '', to: dayOf(row['to_day']) ?? '' }));
     },
     async covers(on) {
       const of = table('covers');

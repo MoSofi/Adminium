@@ -15,7 +15,7 @@ import type { LeaveDb, LeaveDeps } from './types.js';
 export const noticeOutboxKind = (kind: string): string => `leave-${kind}`;
 
 /** Write a notice for each person told. Answers what to run once the transaction commits. */
-export async function tellPeople(db: LeaveDb, ctx: ApplyContext, deps: LeaveDeps, event: { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null }, told: readonly core.Told[]): Promise<(() => void)[]> {
+export async function tellPeople(db: LeaveDb, ctx: Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>, deps: LeaveDeps, event: { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null }, told: readonly core.Told[]): Promise<(() => void)[]> {
   const after: (() => void)[] = [];
   const connectionId = ctx.target.connectionId;
   const notices = ctx.kept.table('notices');

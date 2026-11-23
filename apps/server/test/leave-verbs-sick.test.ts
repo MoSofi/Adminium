@@ -47,7 +47,7 @@ for (const [dialect, available] of LEGS) {
       await w?.close();
     });
     beforeEach(async () => {
-      for (const ref of ['leave_day_lots', 'leave_entries', 'notices', 'request_events', 'leave_days', 'leave_lots', 'leave_balances', 'leave_requests']) await w.rows(`DELETE FROM ${w.real(ref)}`);
+      for (const ref of ['sick_records', 'leave_day_lots', 'leave_entries', 'notices', 'request_events', 'leave_days', 'leave_lots', 'leave_balances', 'leave_requests']) await w.rows(`DELETE FROM ${w.real(ref)}`);
     });
 
     describe('the report', () => {
@@ -254,6 +254,102 @@ for (const [dialect, available] of LEGS) {
           expect(await used(PERSON.ann)).toBe(1000);
           expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids, certificate: true }))).toBe('ok');
           expect(await used(PERSON.ann)).toBe(0);
+        } finally {
+          await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'england-wales'`);
+        }
+      });
+    });
+
+    describe('what is said of a sickness', () => {
+      const SECRET = 'Influenza, Dr Weber';
+      const dataUrl = (ref: string) => `/api/v1/data/${w.connectionId}/${w.t(ref)}`;
+      const record = async (id: string) => (await w.rows(`SELECT * FROM ${w.real('sick_records')} WHERE request_id = '${id}'`))[0];
+      const confirmed = async () => {
+        const leave = await approved('ann', '2026-11-17', '2026-11-17');
+        const made = card(await report('ann'));
+        const ids = (await rows(`request_id = '${leave}'`)).map((row) => String(row['id']));
+        const reply = await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids, certificate: true, follow_up_on: '2026-12-01', note: SECRET });
+        expect(said(reply), reply.body).toBe('ok');
+        expect(reply.body).not.toContain(SECRET);
+        return made;
+      };
+      const events = (id: string) => w.rows(`SELECT * FROM ${w.real('request_events')} WHERE request_id = '${id}'`);
+      const clean = (rowsToCheck: readonly unknown[]) => {
+        const text = JSON.stringify(rowsToCheck);
+        for (const word of [SECRET, 'certificate', 'follow_up', '2026-12-01']) expect(text, word).not.toContain(word);
+      };
+
+      beforeEach(async () => {
+        await w.rows(`DELETE FROM ${w.real('sick_records')}`);
+      });
+
+      it('makes one record per report', async () => {
+        const made = card(await report('ann'));
+        expect(await record(made.id)).toMatchObject({ request_id: made.id, employee_id: String(PERSON.ann), certificate_on: null, follow_up_on: null, note: null });
+        expect(await w.rows(`SELECT id FROM ${w.real('sick_records')}`)).toHaveLength(1);
+      });
+
+      it('keeps the certificate, the follow-up and the note there', async () => {
+        const made = await confirmed();
+        const row = (await record(made.id))!;
+        expect(String(row['certificate_on']).length).toBeGreaterThan(0);
+        expect(row['certificate_on']).not.toBeNull();
+        expect(row['follow_up_on']).not.toBeNull();
+        expect(row['note']).toBe(SECRET);
+      });
+
+      it('puts none of it on an event or a notice', async () => {
+        const made = await confirmed();
+        clean(await events(made.id));
+        clean(await w.rows(`SELECT * FROM ${w.real('notices')}`));
+      });
+
+      it('shows it to HR, and to no colleague, manager, cover or the person through the data door', async () => {
+        const made = await confirmed();
+        await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['bob']!}', '2026-11-16', '2026-11-20')`);
+        try {
+          const hr = await w.get('hana', dataUrl('sick_records'));
+          expect(said(hr), hr.body).toBe('ok');
+          expect(hr.body).toContain(SECRET);
+          for (const who of ['ann', 'max', 'bob']) {
+            const reply = await w.get(who, dataUrl('sick_records'));
+            expect(reply.statusCode, `${who}: ${reply.body}`).toBe(403);
+            expect(reply.body).not.toContain(SECRET);
+          }
+          // Who reads events reads nothing of it there.
+          const asHr = await w.get('hana', `${dataUrl('request_events')}?limit=200`);
+          expect(said(asHr), asHr.body).toBe('ok');
+          clean([asHr.body]);
+          expect(await events(made.id)).not.toHaveLength(0);
+        } finally {
+          await w.rows(`DELETE FROM ${w.real('covers')}`);
+        }
+      });
+
+      it('keeps why a report was withdrawn off its event too', async () => {
+        const made = card(await report('ann'));
+        const reply = await verb('hana', made.id, 'withdraw', { reason: SECRET, seen: seenOf(made) });
+        expect(said(reply), reply.body).toBe('ok');
+        clean(await events(made.id));
+        expect((await record(made.id))!['note']).toBe(SECRET);
+      });
+
+      it('keeps the reason for a past sickness off its event too', async () => {
+        const reply = await w.send('hana', 'POST', `${base()}/record-past`, { employee_id: PERSON.ann, type: TYPE.sick, first_day: '2026-11-02', last_day: '2026-11-02', reason: SECRET });
+        expect(reply.statusCode, reply.body).toBe(201);
+        const id = card(reply).id;
+        clean(await events(id));
+        expect((await record(id))!['note']).toBe(SECRET);
+      });
+
+      it('accepts a certificate already on file on a German policy', async () => {
+        await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'germany'`);
+        try {
+          const leave = await approved('ann', '2026-11-16', '2026-11-17');
+          const made = card(await report('ann', { first_day: '2026-11-16' }));
+          const ids = (await rows(`request_id = '${leave}'`)).map((row) => String(row['id']));
+          expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids.slice(0, 2), certificate: true }))).toBe('ok');
+          expect(said(await verb('hana', made.id, 'sick/confirm-return', { day_ids: ids.slice(2) }))).toBe('ok');
         } finally {
           await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'england-wales'`);
         }

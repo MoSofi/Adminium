@@ -81,6 +81,13 @@ for (const [dialect, available] of LEGS) {
       expect(told.map((row) => [row['person_user_id'], row['reason']])).toEqual([[w.ids['hana'], 'hr']]);
     });
 
+    it('says nothing of a sickness in a notice or its mail', async () => {
+      const text = JSON.stringify([await rows('notices'), await rows('outbox_messages')]).toLowerCase();
+      for (const word of ['certificate', 'follow_up', 'influenza', 'diagnos']) expect(text, word).not.toContain(word);
+      const subjects = (leaveMailManifest()['emailTemplates'] as { locales: Record<string, { subject: string }> }[]).map((one) => one.locales['en-US']!.subject.toLowerCase());
+      for (const subject of subjects) expect(subject).not.toMatch(/sick|ill|certificate/);
+    });
+
     describe('reading', () => {
       const read = (who: string, id: unknown) => w.send(who, 'POST', `/api/v1/leave/${w.connectionId}/notices/${String(id)}/read`);
       const seen = (who: string, id: unknown) => w.send(who, 'POST', `/api/v1/leave/${w.connectionId}/expiry/${String(id)}/seen`);

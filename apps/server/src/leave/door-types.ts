@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The leave door's answers, as types and nothing else: the runtime names them,
+ * and the code that works them out reads the runtime's types.
+ */
+import type { leaveCore as core } from '@adminium/manifest';
+
+import type { TableLeaveRule } from '../connections/effective-schema.js';
+import type { Row } from '../crud/mask.js';
+import type { WriteTarget } from '../crud/write-context.js';
+
+/** How somebody stands to one request. */
+export type DoorRole = 'person' | 'manager' | 'cover' | 'next-up' | 'hr';
+
+export interface LeaveCard {
+  id: string;
+  as: DoorRole;
+  status: string;
+  step: number | null;
+  name: string;
+  first_day: string | null;
+  last_day: string | null;
+  first_part: string | null;
+  last_part: string | null;
+  units: number;
+  updated_at: string | null;
+  fits: boolean;
+  may: string[];
+  proposal?: { first_day: string; last_day: string; first_part: string; last_part: string };
+  note?: string;
+  noteNeeded?: true;
+  type?: { id: string; code: string };
+  label?: 'Time off';
+  balance?: { year: number; before: number; after: number }[];
+  alsoAway?: { name: string; days: string[] }[];
+  events?: { kind: string; at: string | null; as_role: string | null; from_state: string | null; to_state: string | null; data: Record<string, unknown> | null }[];
+}
+
+export interface LeaveQueueLine extends Pick<LeaveCard, 'id' | 'status' | 'step' | 'name' | 'first_day' | 'last_day' | 'first_part' | 'last_part' | 'units' | 'updated_at' | 'may' | 'proposal' | 'type' | 'label'> {
+  as: Exclude<DoorRole, 'person'>;
+}
+
+export interface LeaveQueue {
+  data: LeaveQueueLine[];
+  nextCursor: string | null;
+  /** On the first page only. */
+  badge?: string;
+}
+
+export interface LeaveTeamDay {
+  day: string;
+  parts: string[];
+  state?: string;
+  type?: { id: string; code: string };
+  label?: 'Away';
+}
+
+export interface LeaveTeamLine {
+  person: string;
+  name: string;
+  days: LeaveTeamDay[];
+}
+
+export interface ContestedRow {
+  id: string;
+  as: Exclude<DoorRole, 'person'>;
+  name: string;
+  status: string;
+  step: number | null;
+  first_day: string | null;
+  last_day: string | null;
+  units: number;
+  days: string[];
+  updated_at: string | null;
+  fits: boolean;
+  may: string[];
+  noteNeeded?: true;
+  balanceAfter?: number;
+  hadLastYear?: boolean;
+}
+
+export interface ContestedPreview {
+  limitId: string;
+  days: { day: string; places: number; taken: number; left: number }[];
+  rows: ContestedRow[];
+  /** Requests on these days that are with another manager. */
+  others: number;
+  hrSeesMore?: true;
+}
+
+export interface LeaveDoor {
+  /** Who decides this request now, by account. */
+  deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
+  /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
+  mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
+  /** Whoever decides these people's open requests now is told, once each. */
+  retell(target: WriteTarget, rule: TableLeaveRule, employeeIds: readonly string[]): Promise<void>;
+  /** The same for everyone who reports to this account: their cover changed. */
+  retellReports(target: WriteTarget, rule: TableLeaveRule, forUserId: string): Promise<void>;
+  /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
+  card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
+  /** What waits for this person to decide, a page at a time. */
+  queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
+  /** A manager's direct reports, or HR's anyone, day by day. */
+  team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
+  /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
+  away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<Extract<core.AwayAnswer, { from: string }>>;
+  /** The requests competing for a limit's places, as this person may weigh them. */
+  contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
+  /** Name somebody to decide for a person, between two days. */
+  coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
+  /** End a cover. */
+  coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
+}
+
+export interface CoverInput {
+  for_user_id: string;
+  cover_user_id: string;
+  from_day: string;
+  to_day: string;
+}
+
+export interface CoverRow extends CoverInput {
+  id: string;
+}

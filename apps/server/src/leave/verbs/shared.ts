@@ -35,7 +35,7 @@ export interface VerbCall {
   byId: string | null;
   byHr: boolean;
   /** The save's judgement of some dates for this person: a change is judged as if its own days were gone. */
-  judge: (values: Row, opts: { replaces?: string; asStatus?: core.LeaveState }) => Promise<{ refusal: AppError } | { count: core.DayCount }>;
+  judge: (values: Row, opts: { replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean }) => Promise<{ refusal: AppError } | { count: core.DayCount }>;
 }
 
 export interface VerbDone {
@@ -44,6 +44,8 @@ export interface VerbDone {
   data?: Readonly<Record<string, unknown>> | undefined;
   /** Who hears of it, by the kind of notice. */
   tell?: core.LeaveNoticeKind | undefined;
+  /** Where the verb moved the row itself, when the route could not know: a first step of two stays waiting. */
+  moved?: { status: string; step: number | null; firstSignerId?: string | null } | undefined;
 }
 
 export type VerbHandler = (call: VerbCall) => Promise<VerbDone>;
@@ -59,14 +61,6 @@ export class LeaveRetried extends Error {
 
 export const sampleRefusal = (): AppError => new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
 export const movedRefusal = (): AppError => new AppError(409, 'LEAVE_MOVED', 'This request has changed. Look again.');
-
-/** What the person saw is what is there, read under the lock. */
-export function assertSeen(call: VerbCall): void {
-  const seen = call.act.seen;
-  if (seen === undefined) return;
-  if (String(call.before['status']) !== seen.status) throw movedRefusal();
-  if (seen.updated_at !== undefined && instantOf(seen.updated_at) !== instantOf(call.before['updated_at'])) throw movedRefusal();
-}
 
 /** Whether this person may know the request is there at all. */
 export const canSee = (call: VerbCall, who: readonly string[] = []): boolean => call.byHr || call.byId === call.person.id || (call.byId !== null && (call.byId === call.person.managerId || who.includes(call.byId)));
@@ -155,6 +149,17 @@ export async function takeSlots(call: VerbCall, count: core.DayCount): Promise<S
 /** Who could decide this request now, were it waiting. */
 export const decidersNow = (call: VerbCall, hasProposal = false): readonly string[] =>
   core.decidersOf({ personId: call.person.id, status: hasProposal ? 'approved' : 'pending', step: 1, discreet: call.type.discreet, waitFrom: call.today, hasProposal }, call.facts).who;
+
+/**
+ * What the person saw is what is there, read under the lock. Only somebody with
+ * a part in the request hears that it moved: to anyone else it is not there.
+ */
+export function assertSeen(call: VerbCall): void {
+  const seen = call.act.seen;
+  if (seen === undefined) return;
+  const same = String(call.before['status']) === seen.status && (seen.updated_at === undefined || instantOf(seen.updated_at) === instantOf(call.before['updated_at']));
+  if (!same) throw canSee(call, decidersNow(call)) ? movedRefusal() : new NotFoundError('Record not found.');
+}
 
 /** Replay each of these types' lots against the person's days. */
 export async function replayTypes(call: VerbCall, typeIds: Iterable<string>, mode: core.ReplayMode = 'absorb', fresh?: ReadonlySet<string>): Promise<void> {

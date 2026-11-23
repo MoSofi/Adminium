@@ -17,6 +17,14 @@
  *   POST /leave/:connectionId/notices/:id/read    my notice, read
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
+ *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
+ *   GET  /leave/:connectionId/:table/queue        what waits for me, a page at a time
+ *   GET  /leave/:connectionId/:table/team         a manager's direct reports, HR's anyone
+ *   GET  /leave/:connectionId/:table/away         who is away: a name and the days, nothing else
+ *   POST /leave/:connectionId/:table/contested/preview   who competes for a limit's places
+ *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
+ *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
+ *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -37,7 +45,7 @@ import { dayOf, instantOf } from '../../crud/states.js';
 import type { LeaveAct, WriteContext, WriteTarget } from '../../crud/write-context.js';
 import { requestWriteContext, type RecordWriteService } from '../../crud/write-service.js';
 import { bindWriteValue } from '../../crud/write-values.js';
-import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { LeaveRetried } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
@@ -108,6 +116,118 @@ const cardReply = z.object({
   }),
 });
 
+/**
+ * The door's card. Which fields are here depends on who asks, and anything
+ * else a handler returned is dropped by this schema on the way out.
+ */
+const doorCardReply = z.object({
+  data: z.object({
+    id: z.string(),
+    as: z.enum(['person', 'manager', 'cover', 'next-up', 'hr']),
+    status: z.string(),
+    step: z.number().nullable(),
+    name: z.string(),
+    first_day: z.string().nullable(),
+    last_day: z.string().nullable(),
+    first_part: z.string().nullable(),
+    last_part: z.string().nullable(),
+    units: z.number(),
+    updated_at: z.string().nullable(),
+    fits: z.boolean(),
+    may: z.array(z.string()),
+    proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+    note: z.string().optional(),
+    noteNeeded: z.literal(true).optional(),
+    type: z.object({ id: z.string(), code: z.string() }).optional(),
+    label: z.literal('Time off').optional(),
+    balance: z.array(z.object({ year: z.number(), before: z.number(), after: z.number() })).optional(),
+    alsoAway: z.array(z.object({ name: z.string(), days: z.array(z.string()) })).optional(),
+    events: z.array(z.object({ kind: z.string(), at: z.string().nullable(), as_role: z.string().nullable(), from_state: z.string().nullable(), to_state: z.string().nullable(), data: z.record(z.string(), z.unknown()).nullable() })).optional(),
+  }),
+});
+
+const queueReply = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      as: z.enum(['manager', 'cover', 'next-up', 'hr']),
+      status: z.string(),
+      step: z.number().nullable(),
+      name: z.string(),
+      first_day: z.string().nullable(),
+      last_day: z.string().nullable(),
+      first_part: z.string().nullable(),
+      last_part: z.string().nullable(),
+      units: z.number(),
+      updated_at: z.string().nullable(),
+      may: z.array(z.string()),
+      proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+      type: z.object({ id: z.string(), code: z.string() }).optional(),
+      label: z.literal('Time off').optional(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+  badge: z.string().optional(),
+});
+
+const teamReply = z.object({
+  data: z.array(
+    z.object({
+      person: z.string(),
+      name: z.string(),
+      days: z.array(z.object({ day: z.string(), parts: z.array(z.string()), state: z.string().optional(), type: z.object({ id: z.string(), code: z.string() }).optional(), label: z.literal('Away').optional() })),
+    }),
+  ),
+});
+
+const awayReply = z.object({
+  data: z.object({
+    from: z.string(),
+    to: z.string(),
+    rows: z.array(z.object({ person: z.string(), name: z.string(), label: z.literal('Away'), days: z.array(z.object({ day: z.string(), parts: z.array(z.string()) })) })),
+  }),
+});
+
+const contestedReply = z.object({
+  data: z.object({
+    limitId: z.string(),
+    days: z.array(z.object({ day: z.string(), places: z.number(), taken: z.number(), left: z.number() })),
+    rows: z.array(
+      z.object({
+        id: z.string(),
+        as: z.enum(['manager', 'cover', 'next-up', 'hr']),
+        name: z.string(),
+        status: z.string(),
+        step: z.number().nullable(),
+        first_day: z.string().nullable(),
+        last_day: z.string().nullable(),
+        units: z.number(),
+        days: z.array(z.string()),
+        updated_at: z.string().nullable(),
+        fits: z.boolean(),
+        may: z.array(z.string()),
+        noteNeeded: z.literal(true).optional(),
+        balanceAfter: z.number().optional(),
+        hadLastYear: z.boolean().optional(),
+      }),
+    ),
+    others: z.number(),
+    hrSeesMore: z.literal(true).optional(),
+  }),
+});
+
+const contestedApplied = z.object({
+  data: z.object({
+    approved: z.array(z.string()),
+    /** Signed at the first of two steps: it holds no place yet. */
+    advanced: z.array(z.string()),
+    declined: z.array(z.string()),
+    skipped: z.array(z.string()),
+    notDone: z.array(z.string()),
+    stopped: z.object({ id: z.string(), code: z.string(), message: z.string() }).optional(),
+  }),
+});
+
 const whole = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
 const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 
@@ -172,6 +292,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       const stored = await fetchByPk(target.db, table, pk);
       if (stored === undefined) throw new NotFoundError('Record not found.');
       if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+      // Before the state guard answers: a refused move would say the row is there, and what state it is in.
+      if (runtime.door !== undefined && !(await runtime.door.mayKnow(target, rule, userId, stored))) throw new NotFoundError('Record not found.');
       // A verb with no `seen` is held to the state it read just now.
       const seen = input.seen ?? { status: String(stored['status']) };
       const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
@@ -236,6 +358,16 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
     );
 
     app.post(
+      '/leave/:connectionId/:table/:id/decide',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: rowParams, body: z.object({ to: z.enum(['approved', 'declined']), note: z.string().max(500).optional(), seen: z.object({ status: z.string().min(1).max(64), updated_at: z.string().min(1).max(64) }).strict() }).strict(), response: { 200: cardReply } },
+      },
+      (request) => move(request, request.params, { verb: 'decide', seen: request.body.seen, note: request.body.note, data: { to: request.body.to } }),
+    );
+
+    app.post(
       '/leave/:connectionId/:table/:id/back-early/ask',
       {
         preHandler: app.requireAuth,
@@ -272,9 +404,9 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional() }).strict(), response: { 200: cardReply } },
+        schema: { params: rowParams, body: z.object({ day_ids: z.array(z.union([z.string().min(1).max(64), z.number().int()])).min(1).max(200), certificate: z.boolean().optional(), follow_up_on: dayText.optional(), note: z.string().max(500).optional() }).strict(), response: { 200: cardReply } },
       },
-      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true } }),
+      (request) => move(request, request.params, { verb: 'sick/confirm-return', data: { day_ids: request.body.day_ids, certificate: request.body.certificate === true, ...(request.body.follow_up_on === undefined ? {} : { follow_up_on: request.body.follow_up_on }), ...(request.body.note === undefined ? {} : { note: request.body.note }) } }),
     );
 
     const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
@@ -409,6 +541,188 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         // What proves a lapse lawful: on the record, with who and when.
         await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.seen', changes: { after: { id: data.id, seen_at: data.seen_at } } });
         return { data };
+      },
+    );
+
+    /** One stored request of a leave table, or "not there". */
+    async function storedRow(table: ResolvedTable, db: WriteTarget['db'], id: string): Promise<Row> {
+      let pk: Row;
+      try {
+        pk = parseRecordId(table, id);
+      } catch {
+        throw new NotFoundError('Record not found.');
+      }
+      const stored = await fetchByPk(db, table, pk);
+      if (stored === undefined) throw new NotFoundError('Record not found.');
+      return stored;
+    }
+
+    app.get(
+      '/leave/:connectionId/:table/queue',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading what waits for this person: nothing changes') },
+        schema: { params: leaveParams, querystring: z.object({ cursor: z.string().max(300).optional(), limit: z.coerce.number().int().min(1).max(100).default(25) }), response: { 200: queueReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return runtime.door.queue(target, rule, userId, request.query);
+      },
+    );
+
+    app.get(
+      '/leave/:connectionId/:table/team',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading a team\'s days: nothing changes') },
+        schema: { params: leaveParams, querystring: z.object({ person: z.string().min(1).max(64).optional(), from: dayText, to: dayText }), response: { 200: teamReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return { data: await runtime.door.team(target, rule, userId, request.query) };
+      },
+    );
+
+    app.get(
+      '/leave/:connectionId/:table/away',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading who is away: nothing changes') },
+        schema: { params: leaveParams, querystring: z.object({ from: dayText, to: dayText }), response: { 200: awayReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return { data: await runtime.door.away(target, rule, userId, request.query) };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/contested/preview',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('working out who competes for a limit: nothing changes') },
+        schema: { params: leaveParams, body: z.object({ limitId: z.string().min(1).max(64), days: z.array(dayText).min(1).max(62) }).strict(), response: { 200: contestedReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('There is no leave here.');
+        return { data: await runtime.door.contested(target, rule, userId, request.body) };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/:table/contested/apply',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: leaveParams,
+          body: z.object({ approve: z.array(z.string().min(1).max(64)).max(200), decline: z.array(z.string().min(1).max(64)).max(200), note: z.string().max(500).optional(), seen: z.record(z.string(), z.object({ status: z.string().min(1).max(64), updated_at: z.string().min(1).max(64) }).strict()) }).strict(),
+          response: { 200: contestedApplied },
+        },
+      },
+      async (request) => {
+        const { approve, decline, note, seen } = request.body;
+        const ids = [...approve, ...decline];
+        if (ids.length === 0) throw new ValidationFailedError('Choose at least one request.', { fields: { approve: { code: 'required' } } });
+        if (new Set(ids).size !== ids.length) throw new ValidationFailedError('A request can be decided once.', { fields: { approve: { code: 'duplicate' } } });
+        if (ids.some((id) => seen[id] === undefined)) throw new ValidationFailedError('Say what you saw of each request.', { fields: { seen: { code: 'required' } } });
+        const { target } = await leaveTable(request, request.params);
+        const out: z.infer<typeof contestedApplied>['data'] = { approved: [], advanced: [], declined: [], skipped: [], notDone: [] };
+        /** One decision in its own transaction. True to go on. A row somebody already decided is skipped, so a repeat is safe. */
+        const one = async (id: string, to: 'approved' | 'declined'): Promise<boolean> => {
+          try {
+            const { data } = await move(request, { ...request.params, id }, { verb: 'decide', seen: seen[id]!, note, data: { to } });
+            (to === 'declined' ? out.declined : data.status === 'approved' ? out.approved : out.advanced).push(id);
+            return true;
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            if (error.code === 'LEAVE_MOVED' && String((await storedRow(target.table, target.db, id))['status']) !== 'pending') {
+              out.skipped.push(id);
+              return true;
+            }
+            out.stopped = { id, code: error.code, message: error.message };
+            return false;
+          }
+        };
+        const left = (from: readonly string[], at: number) => from.slice(at + 1);
+        for (const [at, id] of approve.entries()) {
+          if (await one(id, 'approved')) continue;
+          out.notDone = [...left(approve, at), ...decline];
+          return { data: out };
+        }
+        // Nobody is refused for a place until every approval has taken theirs. One still waiting on its second step has not.
+        if (out.advanced.length > 0) {
+          out.notDone = [...decline];
+          return { data: out };
+        }
+        for (const [at, id] of decline.entries()) {
+          if (await one(id, 'declined')) continue;
+          out.notDone = left(decline, at);
+          break;
+        }
+        return { data: out };
+      },
+    );
+
+    app.get(
+      '/leave/:connectionId/:table/:id/card',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading one fixed card: nothing changes') },
+        schema: { params: rowParams, response: { 200: doorCardReply } },
+      },
+      async (request) => {
+        const { rule, runtime, target, userId } = await leaveTable(request, request.params);
+        if (runtime.door === undefined) throw new NotFoundError('Record not found.');
+        const data = await runtime.door.card(target, rule, userId, await storedRow(target.table, target.db, request.params.id));
+        if (data === null) throw new NotFoundError('Record not found.');
+        return { data };
+      },
+    );
+
+    /** The connection's leave table this person reads, for a route that names no table. */
+    async function theLeaveTable(request: FastifyRequest, connectionId: string) {
+      const [one] = await leaveTablesOf(request, connectionId);
+      if (one?.runtime.door === undefined) throw new NotFoundError('Record not found.');
+      return { ...one, door: one.runtime.door };
+    }
+
+    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+
+    app.post(
+      '/leave/:connectionId/covers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: z.object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64), from_day: dayText, to_day: dayText }).strict(), response: { 201: coverReply } },
+      },
+      async (request, reply) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        const data = await door.coverSet(target, rule, userId, request.body);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.cover.set', changes: { after: { ...data } } });
+        // The cover stands whether or not a notice could be written.
+        await door.retellReports(target, rule, data.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
+        return reply.status(201).send({ data });
+      },
+    );
+
+    app.delete(
+      '/leave/:connectionId/covers/:id',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: keptParams, response: { 200: z.object({ data: z.object({ id: z.string() }) }) } },
+      },
+      async (request) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        const ended = await door.coverDelete(target, rule, userId, request.params.id);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.cover.end', changes: { before: { id: request.params.id } } });
+        await door.retellReports(target, rule, ended.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
+        return { data: { id: request.params.id } };
       },
     );
 

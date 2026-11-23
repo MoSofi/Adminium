@@ -203,6 +203,7 @@ const LEAVE_ROUTES: ReadonlySet<string> = new Set([
   'POST /leave/:connectionId/:table/:id/withdraw',
   'POST /leave/:connectionId/:table/:id/change/ask',
   'POST /leave/:connectionId/:table/:id/change/decide',
+  'POST /leave/:connectionId/:table/:id/decide',
   'POST /leave/:connectionId/:table/:id/back-early/ask',
   'POST /leave/:connectionId/:table/:id/back-early/confirm',
   'POST /leave/:connectionId/:table/sick',
@@ -213,6 +214,14 @@ const LEAVE_ROUTES: ReadonlySet<string> = new Set([
   'POST /leave/:connectionId/notices/:id/read',
   'POST /leave/:connectionId/expiry/:id/seen',
   'POST /leave/:connectionId/expiry/:id/send',
+  'GET /leave/:connectionId/:table/queue',
+  'GET /leave/:connectionId/:table/team',
+  'GET /leave/:connectionId/:table/away',
+  'POST /leave/:connectionId/:table/contested/preview',
+  'POST /leave/:connectionId/:table/contested/apply',
+  'GET /leave/:connectionId/:table/:id/card',
+  'POST /leave/:connectionId/covers',
+  'DELETE /leave/:connectionId/covers/:id',
 ]);
 
 /**
