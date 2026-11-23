@@ -24,7 +24,7 @@
  *   POST /leave/:connectionId/:table/contested/preview   who competes for a limit's places
  *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
- *   POST /leave/:connectionId/runs, GET …/runs/:id   HR's leave runs
+ *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
  *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
@@ -768,6 +768,44 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       async (request) => {
         const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
         return { data: await periods.read(target, rule, userId, request.params.id, request.query) };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/runs/:id/apply',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: runParams,
+          body: z.object({ lines: z.array(z.string().min(1).max(64)).max(5000).optional() }).strict(),
+          response: { 200: z.object({ data: z.object({ run: runView, applied: z.array(z.string()), changed: z.array(z.string()), failed: z.array(z.object({ id: z.string(), code: z.string(), message: z.string() })), skipped: z.array(z.string()) }) }) },
+        },
+      },
+      async (request) => {
+        const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
+        const data = await periods.apply(target, rule, userId, request.params.id, request.body.lines);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.run.apply', changes: { after: { run: data.run.id, kind: data.run.kind, applied: data.applied.length, changed: data.changed.length, failed: data.failed.length } } });
+        return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/runs/:id/undo',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: runParams,
+          body: z.object({ lines: z.array(z.string().min(1).max(64)).min(1).max(5000) }).strict(),
+          response: { 200: z.object({ data: z.object({ run: runView, undone: z.array(z.string()), refused: z.array(z.object({ id: z.string(), code: z.string(), message: z.string(), details: z.unknown().optional() })) }) }) },
+        },
+      },
+      async (request) => {
+        const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
+        const data = await periods.undo(target, rule, userId, request.params.id, request.body.lines);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.run.undo', changes: { after: { run: data.run.id, kind: data.run.kind, undone: data.undone.length, refused: data.refused.length } } });
+        return { data };
       },
     );
 

@@ -58,6 +58,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/leave/:connectionId/:table/:id/card': rows('safe', LEAVE_DOOR),
   'POST /api/v1/leave/:connectionId/runs': rows('safe', LEAVE_RUN),
   'GET /api/v1/leave/:connectionId/runs/:id': rows('safe', LEAVE_RUN),
+  'POST /api/v1/leave/:connectionId/runs/:id/apply': rows('safe', LEAVE_RUN),
+  'POST /api/v1/leave/:connectionId/runs/:id/undo': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
   'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
   'POST /api/v1/leave/:connectionId/expiry/:id/send': rows('safe', 'Queues one expiry notice\'s stored words again, for the app\'s HR alone; anyone else is told it is not there.'),

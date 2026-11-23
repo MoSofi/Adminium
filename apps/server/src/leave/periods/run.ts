@@ -14,12 +14,15 @@ import { withNamedLocks } from '../../crud/capacity/locks.js';
 import type { Row } from '../../crud/mask.js';
 import { instantOf } from '../../crud/states.js';
 import type { WriteTarget } from '../../crud/write-context.js';
-import { NotFoundError, ValidationFailedError } from '../../errors.js';
+import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { readSetup, todayOf, type LeaveSetup } from '../facts.js';
+import { personLock } from '../locks.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
 import type { LineView, PeriodDeps, Periods, PlannedLine, RunKind, RunPerson, RunRequest, RunView, StoredLine } from './types.js';
 
+/** Whether a line can still be applied. */
+const OPEN_OUTCOMES: ReadonlySet<string> = new Set(['previewed', 'changed', 'error']);
 /** A line with nothing to do stays listed, and is never posted. */
 const EMPTY = 'nothing';
 export const LINES_PAGE = 200;
@@ -45,6 +48,12 @@ const text = (value: unknown): string | null => (value === null || value === und
 export function storedLine(row: Row): StoredLine {
   return { id: String(row['id']), runId: String(row['run_id']), personId: String(row['employee_id']), typeId: text(row['leave_type_id']), hash: String(row['hash'] ?? ''), outcome: String(row['outcome'] ?? ''), figures: parsedJson(row['figures']), appliedAt: iso(row['applied_at']), undoneAt: iso(row['undone_at']), error: text(row['error']) };
 }
+
+/** The request a run was made from, as each line keeps it. */
+const requestOf = (run: Row, figures: Record<string, unknown>): RunRequest => {
+  const asked = parsedJson(figures['request']);
+  return { kind: String(run['kind']), ...(run['year'] === null || run['year'] === undefined ? {} : { year: Number(run['year']) }), ...(asked['scope'] === undefined ? {} : { scope: asked['scope'] as RunRequest['scope'] }), ...(asked['input'] === undefined ? {} : { input: asked['input'] as Record<string, unknown> }) };
+};
 
 export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, RunKind>>): Periods {
   const clock = (): number => deps.now?.() ?? Date.now();
@@ -85,6 +94,14 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
     if (row === null) throw new NotFoundError('Record not found.');
     return row;
   };
+  /** The run's state, from its lines. */
+  const settleRun = async (kept: KeptRows, id: string): Promise<void> => {
+    const outcomes = await kept.runOutcomes(id);
+    const live = outcomes.filter((one) => one !== EMPTY);
+    const state = live.length === 0 ? 'previewed' : live.every((one) => one === 'undone') ? 'undone' : live.every((one) => one === 'done') ? 'applied' : live.some((one) => one === 'done' || one === 'undone') ? 'partial' : 'previewed';
+    await kept.update('runs', id, { state });
+  };
+
   return {
     async preview(target, rule, userId, request) {
       await assertHr(target, userId);
@@ -130,5 +147,111 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       return { run: await runView(kept, row), ...(await pageOf(kept, setup, id, page.cursor, Math.min(page.limit ?? LINES_PAGE, LINES_PAGE))) };
     },
 
+    async apply(target, rule, userId, id, only) {
+      await assertHr(target, userId);
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const run = await runRow(kept, id);
+      const kind = kindOf(String(run['kind']));
+      const lines = (await kept.runLinesAll(id)).map(storedLine);
+      const wanted = only === undefined ? lines : lines.filter((line) => only.includes(line.id));
+      if (only !== undefined && wanted.length !== new Set(only).size) throw new ValidationFailedError('One of those lines is not in this run.', { fields: { lines: { code: 'unknown' } } });
+      const first = lines[0];
+      kind.checkApply?.(first === undefined ? { kind: String(run['kind']), ...(run['year'] === null ? {} : { year: Number(run['year']) }) } : requestOf(run, first.figures), await readSetup(target.db, rule, clock()));
+      const out = { applied: [] as string[], changed: [] as string[], failed: [] as { id: string; code: string; message: string }[], skipped: [] as string[] };
+      const applyOne = async (line: StoredLine): Promise<'done' | 'changed' | 'skipped'> => {
+        let after: (() => void)[] = [];
+        const result = await withNamedLocks(target, [personLock(target.connectionId, line.personId)], async (db: LeaveDb) => {
+          const held = keptRows(db, target.view, rule, target.dialect);
+          const now = await held.byId('runLines', line.id);
+          // Read first, under the lock: a line already posted is never posted again.
+          if (now === null || !OPEN_OUTCOMES.has(String(now['outcome']))) return 'skipped' as const;
+          if (await isSample(db, target, rule, line.personId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+          const setup = await readSetup(db, rule, clock());
+          const ctx = personCtx(db, target, rule, setup, held, line.personId, requestOf(run, line.figures), userId);
+          if (ctx === null) throw new NotFoundError('That person is not here.');
+          const fresh = (await kind.plan(ctx)).find((one) => one.typeId === line.typeId);
+          if (fresh === undefined || hashLine(fresh.hash) !== line.hash) {
+            await held.update('runLines', line.id, { outcome: 'changed', error: null });
+            return 'changed' as const;
+          }
+          after = await kind.post(ctx, fresh, line.id);
+          await held.update('runLines', line.id, { outcome: 'done', applied_at: ctx.at, error: null });
+          return 'done' as const;
+        });
+        for (const one of after) one();
+        return result;
+      };
+      for (const line of wanted) {
+        if (!OPEN_OUTCOMES.has(line.outcome)) {
+          out.skipped.push(line.id);
+          continue;
+        }
+        try {
+          let result: Awaited<ReturnType<typeof applyOne>>;
+          try {
+            result = await applyOne(line);
+          } catch (error) {
+            // The unique key is the backstop: that person rolled back, and the line is worked out once more.
+            if (!isUniqueViolation(error)) throw error;
+            result = await applyOne(line);
+          }
+          if (result === 'done') out.applied.push(line.id);
+          else if (result === 'changed') out.changed.push(line.id);
+          else out.skipped.push(line.id);
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : 'LEAVE_RUN_LINE_FAILED';
+          const message = error instanceof Error ? error.message.slice(0, 200) : 'This line could not be applied.';
+          await kept.update('runLines', line.id, { outcome: 'error', error: message });
+          out.failed.push({ id: line.id, code, message });
+        }
+      }
+      await settleRun(kept, id);
+      for (const key of ['runs', 'runLines', 'lots', 'entries', 'charges', 'balances', 'leaveDays', 'notices', 'expiry'] as const) deps.invalidate?.(target.connectionId, rule.tables[key]);
+      return { run: await runView(kept, await runRow(kept, id)), ...out };
+    },
+
+    async undo(target, rule, userId, id, ids) {
+      await assertHr(target, userId);
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const run = await runRow(kept, id);
+      const kind = kindOf(String(run['kind']));
+      const lines = (await kept.runLinesAll(id)).map(storedLine);
+      const wanted = lines.filter((line) => ids.includes(line.id));
+      if (wanted.length !== new Set(ids).size) throw new ValidationFailedError('One of those lines is not in this run.', { fields: { lines: { code: 'unknown' } } });
+      const out = { undone: [] as string[], refused: [] as { id: string; code: string; message: string; details?: unknown }[] };
+      // Newest first, in the run too.
+      for (const line of [...wanted].sort((a, b) => core.compareIds(b.id, a.id))) {
+        try {
+          let after: (() => void)[] = [];
+          await withNamedLocks(target, [personLock(target.connectionId, line.personId)], async (db: LeaveDb) => {
+            const held = keptRows(db, target.view, rule, target.dialect);
+            const now = await held.byId('runLines', line.id);
+            if (now === null || String(now['outcome']) !== 'done') throw new AppError(409, 'LEAVE_RUN_NOT_APPLIED', 'This line is not applied.');
+            if (await isSample(db, target, rule, line.personId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+            const later = await held.laterLine(line.personId, line.typeId, line.runId);
+            if (later !== null) throw new AppError(409, 'LEAVE_RUN_NOT_NEWEST', 'A later run has used this one. Undo that first.', { run: later });
+            const setup = await readSetup(db, rule, clock());
+            const ctx = personCtx(db, target, rule, setup, held, line.personId, requestOf(run, line.figures), userId);
+            if (ctx === null) throw new NotFoundError('That person is not here.');
+            after = await kind.undo(ctx, storedLine(now));
+            await held.update('runLines', line.id, { outcome: 'undone', undone_at: ctx.at });
+          });
+          for (const one of after) one();
+          out.undone.push(line.id);
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          out.refused.push({ id: line.id, code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) });
+        }
+      }
+      await settleRun(kept, id);
+      for (const key of ['runs', 'runLines', 'lots', 'entries', 'charges', 'balances', 'leaveDays', 'notices', 'expiry'] as const) deps.invalidate?.(target.connectionId, rule.tables[key]);
+      return { run: await runView(kept, await runRow(kept, id)), ...out };
+    },
   };
+}
+
+/** A duplicate on a unique key, in any of the three engines' words. */
+function isUniqueViolation(error: unknown): boolean {
+  const { code, errno } = (error ?? {}) as { code?: unknown; errno?: unknown };
+  return code === '23505' || code === 'ER_DUP_ENTRY' || errno === 1062 || (typeof code === 'string' && code.startsWith('SQLITE_CONSTRAINT'));
 }

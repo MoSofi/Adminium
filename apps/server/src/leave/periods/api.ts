@@ -37,4 +37,6 @@ export interface LineView {
 export interface Periods {
   preview(target: WriteTarget, rule: TableLeaveRule, userId: string, request: RunRequest): Promise<{ run: RunView; lines: LineView[]; nextCursor: string | null }>;
   read(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, page: { cursor?: string | undefined; limit?: number | undefined }): Promise<{ run: RunView; lines: LineView[]; nextCursor: string | null }>;
+  apply(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, only?: readonly string[]): Promise<{ run: RunView; applied: string[]; changed: string[]; failed: { id: string; code: string; message: string }[]; skipped: string[] }>;
+  undo(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, lines: readonly string[]): Promise<{ run: RunView; undone: string[]; refused: { id: string; code: string; message: string; details?: unknown }[] }>;
 }
