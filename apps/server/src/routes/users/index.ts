@@ -39,6 +39,7 @@ import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { toUserView } from '../auth/handlers.js';
+import { assertNotFollowing } from '../../people-accounts/guard.js';
 import { roleGiving } from '../roles/role-giving.js';
 import { mintInvite, queueInviteMail, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
@@ -304,6 +305,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
       const granted = await resolveRoles(roleIds);
+      await assertNotFollowing(meta, granted);
       // Checked before the row exists — a refused invite leaves nothing behind.
       for (const role of granted) await giving.assertMayHandle(request, role);
 
@@ -510,6 +512,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const before = await roles.rolesForUser(user.id);
       // What this changes, in either direction: a role somebody keeps is not handed out again.
       const moved = [...after.filter((role) => !before.some((held) => held.id === role.id)), ...before.filter((role) => !after.some((kept) => kept.id === role.id))];
+      await assertNotFollowing(meta, moved);
       for (const role of moved) await giving.assertMayHandle(request, role);
       await assertKeepsLastSuperAdmin(user, before, after);
 

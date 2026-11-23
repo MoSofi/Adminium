@@ -33,7 +33,8 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
             { ref: 'work_email', type: 'text', maxLength: 320, nullable: true },
             { ref: 'location_id', type: 'fk', references: 'locations', nullable: true },
             { ref: 'manager_id', type: 'fk', references: 'employees', nullable: true },
-            staff('manager_user_id', { rules: { staff: true, copy: { via: 'manager_id', from: 'user_id', mode: 'always', follow: true } } }),
+            staff('manager_user_id', { rules: { staff: true, copy: { via: 'manager_id', from: 'user_id', mode: 'always', follow: true, clearsWithLink: true } } }),
+            { ref: 'listed', type: 'bool', default: true },
           ],
         },
         { ref: 'employment', columns: [id, { ref: 'employee_id', type: 'fk', references: 'employees' }, { ref: 'start_date', type: 'date' }] },
@@ -49,6 +50,7 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
     roles: [
       { key: 'starter', name: 'Starter', screensOnly: true, invitedByApp: 'before-start', permissions: screens, limits: ownRows },
       { key: 'employee', name: 'Employee', screensOnly: true, invitedByApp: 'from-start', permissions: screens, limits: ownRows },
+      { key: 'manager', name: 'Manager', screensOnly: true, followsFrom: { table: 'employees', column: 'manager_user_id', while: { column: 'listed', in: [true] } }, permissions: screens, limits: ownRows },
       { key: 'hr', name: 'HR', screensOnly: true, permissions: ['people:@:manage', 'table:@employment:read', ...screens] },
       { key: 'hr-own', name: 'HR, own rows', screensOnly: true, permissions: ['people:@:manage', ...screens], limits: ownRows },
       { key: 'confidential', name: 'Confidential', screensOnly: true, permissions: screens },

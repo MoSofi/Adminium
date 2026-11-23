@@ -32,6 +32,7 @@ import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { rowLimitIssue } from '../../rbac/row-limit-check.js';
 import { declaredRowLimitsOf } from '../../apps/mark-owner-row-limits.js';
 import { ownerRowsAfterEdit } from '../../apps/owner-row-limits.js';
+import { assertNotFollowing } from '../../people-accounts/guard.js';
 import { roleGiving } from './role-giving.js';
 import {
   roleCreateBody,
@@ -255,6 +256,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
           throw new ValidationFailedError('reassignTo must be a different role.', { reassignTo });
         }
         const target = await mustFindRole(reassignTo);
+        await assertNotFollowing(meta, [target]);
         // Moving people onto a role is giving it to them.
         await giving.assertMayHandle(request, target);
         const members = await meta.db
@@ -499,6 +501,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (user === null) throw new NotFoundError('User not found.', { userId: request.params.id });
       assertNotSample(user);
       const role = await mustFindRole(request.body.roleId);
+      await assertNotFollowing(meta, [role]);
       // granted_by is the acting *user* id when the actor is a session user.
       const actingUserId =
         request.apiKeyPrincipal === null
@@ -533,6 +536,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (user === null) throw new NotFoundError('User not found.', { userId: request.params.id });
       assertNotSample(user);
       const role = await mustFindRole(request.params.roleId);
+      await assertNotFollowing(meta, [role]);
       // Taking a role away is as much handing out power as giving it: a role above the caller is not theirs to move.
       await giving.assertMayHandle(request, role);
       if (role.slug === SUPER_ADMIN_SLUG) {
