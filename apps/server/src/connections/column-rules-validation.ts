@@ -372,6 +372,8 @@ export function columnRuleIssue(
         return `The linked table has no column ${JSON.stringify(from)}.`;
       }
       if (value['follow'] === true && value['mode'] !== 'always') return 'A copy that follows its row always wins: its mode is "always".';
+      if (value['clearsWithLink'] === true && (value['follow'] !== true || value['mode'] !== 'always')) return 'A copy that empties with its link always wins and follows its row: "mode": "always" and "follow": true.';
+      if (value['clearsWithLink'] === true && !column.nullable) return `${name} must be able to be empty for its copy to empty with its link.`;
       return null;
     }
 
@@ -598,7 +600,10 @@ export function columnRuleIssue(
         return reached.columns.some((c) => c.name === far) ? null : `${reached.name} has no column ${JSON.stringify(far)}.`;
       };
       if (column.isGenerated || column.isPrimaryKey) return `${name} is not changed by a writer, so nothing guards its changes.`;
-      for (const guard of (Array.isArray(value['guards']) ? value['guards'] : []) as { while?: { column?: unknown }; by?: unknown; notBy?: unknown[] }[]) {
+      for (const guard of (Array.isArray(value['guards']) ? value['guards'] : []) as { while?: { column?: unknown }; by?: unknown; notBy?: unknown[]; notLoop?: unknown }[]) {
+        if (guard.notLoop === true && !model.relations.some((r) => r.through === null && r.from.tableId === table?.id && r.to.tableId === table?.id && r.from.columns.length === 1 && r.from.columns[0] === column.name)) {
+          return `${name} is not a link to a row of its own table, so it can never make a loop.`;
+        }
         if (guard.while !== undefined && (guard.while.column === column.name || !has(guard.while.column))) return `${table?.name ?? 'The table'} has no other column ${JSON.stringify(guard.while.column)} for the change to wait on.`;
         for (const path of [...(guard.by === undefined ? [] : [guard.by]), ...(guard.notBy ?? [])]) {
           const issue = person(path);

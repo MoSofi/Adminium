@@ -100,6 +100,22 @@ export default {
       "openingApp": "Otevírá se aplikace…",
       "signedInAs": "Přihlášen(a) jako {name}",
       "codeInvalid": "Kód nefungoval. Zkuste nejnovější z vaší aplikace."
+    },
+    "confirmPerson": {
+      "title": "Je toto váš záznam zaměstnance?",
+      "checking": "Zjišťujeme, kdo je přihlášen…",
+      "signedOutBody": "Pro odpověď se přihlaste vlastním účtem. Dokud to neuděláte, nic se nezmění.",
+      "signIn": "Přihlásit se",
+      "signedInBody": "Jste přihlášeni jako {name}. Odpovědí ano propojíte záznam zaměstnance u vašeho zaměstnavatele s tímto účtem. Udělejte to, jen pokud vás o to zaměstnavatel požádal.",
+      "confirm": "Ano, to jsem já",
+      "otherAccount": "Použít jiný účet",
+      "doneTitle": "Jste propojeni",
+      "doneBody": "Váš záznam zaměstnance nyní patří k tomuto účtu.",
+      "deadTitle": "Tento odkaz nefunguje",
+      "deadBody": "Možná vypršel, už byl použit, byl nahrazen novějším nebo je určen pro jiný účet. Požádejte zaměstnavatele o nový, nebo se přihlaste jiným účtem.",
+      "failed": "To se nepovedlo. Zkuste to znovu.",
+      "retry": "Zkusit znovu",
+      "continue": "Pokračovat"
     }
   },
   "nav": {
@@ -144,7 +160,8 @@ export default {
     "drawerTitle": "Navigace",
     "emptyPartsOff": "Právě pro vás není nic zapnuto. Obraťte se na správce.",
     "teams": "Týmy",
-    "otherDatabases": "Ostatní databáze"
+    "otherDatabases": "Ostatní databáze",
+    "recordKeeping": "Vedení záznamů"
   },
   "apps": {
     "frame": {

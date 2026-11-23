@@ -219,7 +219,7 @@ export interface InviteContext {
 }
 
 /** The person's first day and time zone, read as the system: the server picks the role from them, and neither is shown. */
-async function startAndZone(deps: PeopleDeps, ctx: Pick<InviteContext, 'door' | 'person'>, row: Row): Promise<{ start: string | null; zone: string }> {
+export async function startAndZone(deps: Pick<PeopleDeps, 'meta'>, ctx: Pick<InviteContext, 'door' | 'person'>, row: Row): Promise<{ start: string | null; zone: string }> {
   const { door, person } = ctx;
   const names = await appTablesRepo(deps.meta).realNames(person.connectionId, door.install.row.manifestKey);
   const db = person.db;

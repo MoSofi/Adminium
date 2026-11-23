@@ -23,6 +23,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
 import {
   emailChangesRepo,
+  isNoMailbox,
   passwordResetsRepo,
   rolesRepo,
   sessionsRepo,
@@ -41,6 +42,7 @@ import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { toUserView } from '../auth/handlers.js';
+import { assertNotFollowing } from '../../people-accounts/guard.js';
 import { roleGiving } from '../roles/role-giving.js';
 import { mintInvite, queueInviteMail, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
@@ -90,6 +92,11 @@ function actingUserId(request: FastifyRequest): string | null {
   return request.apiKeyPrincipal === null
     ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null)
     : null;
+}
+
+/** The domain sign-in names are kept under: nobody claims one by typing it. */
+function assertNotReservedAddress(email: string): void {
+  if (isNoMailbox(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
 }
 
 export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -294,6 +301,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
     { ...guarded, schema: { body: userInviteBody, response: { 201: userInviteReply } } },
     async (request, reply) => {
       const { email, name } = request.body;
+      assertNotReservedAddress(email);
       const roleIds = request.body.roleIds ?? [];
       if (roleIds.length > 0 && !(await request.can(PERMISSIONS.rolesManage))) {
         throw new ForbiddenError('Assigning roles requires the roles permission.', 'FORBIDDEN', {
@@ -306,6 +314,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
       const granted = await resolveRoles(roleIds);
+      await assertNotFollowing(meta, granted);
       // Checked before the row exists — a refused invite leaves nothing behind.
       for (const role of granted) await giving.assertMayHandle(request, role);
 
@@ -364,6 +373,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       if (email !== undefined) {
         const next = email.trim().toLowerCase();
         if (next !== user.email) {
+          assertNotReservedAddress(next);
           await giving.assertHoldsAccount(request, user.id, await roles.rolesForUser(user.id));
           const taken = await users.findByEmail(next);
           if (taken !== null && taken.id !== user.id) {
@@ -513,6 +523,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const before = await roles.rolesForUser(user.id);
       // What this changes, in either direction: a role somebody keeps is not handed out again.
       const moved = [...after.filter((role) => !before.some((held) => held.id === role.id)), ...before.filter((role) => !after.some((kept) => kept.id === role.id))];
+      await assertNotFollowing(meta, moved);
       for (const role of moved) await giving.assertMayHandle(request, role);
       await assertKeepsLastSuperAdmin(user, before, after);
 

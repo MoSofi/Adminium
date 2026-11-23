@@ -58,6 +58,8 @@ export interface ColumnCopyRule {
   mode?: 'default' | 'always';
   /** Kept in step when the linked row's column changes later. */
   follow?: true;
+  /** An update that empties the link empties this column too. */
+  clearsWithLink?: true;
 }
 
 /**
@@ -743,6 +745,8 @@ export interface EffectiveChangeGuard {
   while?: { column: string; in: (string | number | boolean)[] } | { column: string; isNull: boolean };
   by?: string;
   notBy?: string[];
+  /** On a link to a row of the same table: no change makes a row its own ancestor. */
+  notLoop?: true;
 }
 
 /**

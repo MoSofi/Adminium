@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FILES_RETENTION_SCHEDULE_NAME } from '../src/compose.js';
 import type { FileStore } from '../src/files/store.js';
 import { sweepPrivacyExports } from '../src/privacy/export.js';
+import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { heldExportHashes, refreshHoldKeys } from '../src/retention/holds.js';
 import { TEST_SECRET } from './helpers.js';
 import { ENGINES, world, type World } from './row-limit-world.js';
@@ -99,7 +100,7 @@ for (const [dialect, reachable] of LEGS) {
     });
 
     it('refreshes to every row of theirs in the app\'s classes', async () => {
-      expect(await refreshHoldKeys({ meta: s.meta, manager: s.manager })).toBe(1);
+      expect(await refreshHoldKeys({ meta: s.meta, crypto: addOnCredentialCryptoFromSecret(TEST_SECRET), manager: s.manager })).toBe(1);
       const keys = await holdsRepo(s.meta).keysOf(hold.id);
       expect(keys.filter((key) => key.tableRef === s.t('notes'))).toHaveLength(2);
       expect(keys.some((key) => key.tableRef === s.t('people') && key.rowKey === person)).toBe(true);

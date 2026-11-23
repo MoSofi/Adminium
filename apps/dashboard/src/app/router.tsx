@@ -109,6 +109,8 @@ const AboutPageLazy = lazyRoute(async () => (await import('../about/AboutPage.js
 // every first paint was paying for two screens almost nobody opens.
 const ForgotPageLazy = lazyRoute(async () => (await import('../auth/ForgotPage.js')).ForgotPage);
 const ResetPageLazy = lazyRoute(async () => (await import('../auth/ResetPage.js')).ResetPage);
+// Reached only from the mail that asks an existing account whether a staff record is theirs.
+const ConfirmPersonPageLazy = lazyRoute(async () => (await import('../auth/ConfirmPersonPage.js')).ConfirmPersonPage);
 // The second step of signing in, never the first paint: nobody arrives at it but from the
 // sign-in form, which fetches this chunk before it sends them here (auth/LoginPage.tsx).
 const OtpPageLazy = lazyRoute(async () => (await import('../auth/OtpPage.js')).OtpPage);
@@ -439,6 +441,13 @@ const resetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reset/$token',
   component: ResetPageLazy,
+});
+
+/** Outside the shell, as the reset link is: whoever answers may only ever open their app's screens. */
+const confirmPersonRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/confirm-person/$token',
+  component: ConfirmPersonPageLazy,
 });
 
 const otpRoute = createRoute({
@@ -1117,6 +1126,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   forgotRoute,
   resetRoute,
+  confirmPersonRoute,
   otpRoute,
   stateRoute,
   setupRoute,

@@ -9,6 +9,8 @@ import { z } from 'zod';
 export const authUserView = z.object({
   id: z.string(),
   email: z.string(),
+  /** The name a person with no mailbox signs in with; empty for one with an address. Print this, never their stored address. */
+  signInName: z.string().nullable(),
   name: z.string(),
   status: z.enum(['active', 'invited', 'suspended', 'sample']),
   totpEnabled: z.boolean(),
@@ -17,6 +19,9 @@ export const authUserView = z.object({
   updatedAt: z.number(),
 });
 export type AuthUserView = z.infer<typeof authUserView>;
+
+/** Whether the sign-in form takes a name as well as an address. */
+export const authSignInOptionsReply = z.object({ names: z.boolean() });
 
 export const okReply = z.object({ data: z.object({ ok: z.literal(true) }) });
 export type OkReply = z.infer<typeof okReply>;

@@ -94,6 +94,30 @@ for (const [dialect, available] of LEGS) {
       expect((await linkOf(key, userId))?.linkedAt).not.toBeNull();
     });
 
+    it('relinks the rows kept for them after the row holds the account, and repeats it until it lands', async () => {
+      const { key, userId, token } = await invited();
+      const decorated = s.app as unknown as { settlePersonLinks: (id: string) => Promise<unknown> };
+      const live = decorated.settlePersonLinks;
+      decorated.settlePersonLinks = () => Promise.resolve(0);
+      try {
+        expect((await redeem(token)).statusCode).toBe(200);
+      } finally {
+        decorated.settlePersonLinks = live;
+      }
+      const { createWriteService } = await import('../src/crud/write-service.js');
+      const { writeStores } = await import('../src/crud/write-stores.js');
+      const writes = createWriteService(writeStores(s.meta));
+      const seen: unknown[][] = [];
+      await expect(settlePersonLinks(deps({ writes, relinkPersonRows: (...args) => { seen.push([...args, 'held', true]); return Promise.reject(new Error('locked')); } }), userId)).resolves.toBe(0);
+      expect(await holder(key)).toBe(userId);
+      expect((await linkOf(key, userId))?.linkedAt).toBeNull();
+      await expect(settlePersonLinks(deps({ writes, relinkPersonRows: (...args) => { seen.push(args); return Promise.resolve(); } }), userId)).resolves.toBe(1);
+      expect((await linkOf(key, userId))?.linkedAt).not.toBeNull();
+      expect(seen).toHaveLength(2);
+      expect(String(seen[1]![1])).toBe(key);
+      expect(seen[1]!.slice(2)).toEqual([userId, s.t('employees')]);
+    });
+
     it('never throws, whatever the source does', async () => {
       const { userId, token } = await invited();
       const decorated = s.app as unknown as { settlePersonLinks: (id: string) => Promise<unknown> };

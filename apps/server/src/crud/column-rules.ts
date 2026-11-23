@@ -219,6 +219,8 @@ export interface ColumnCopy {
   mode: 'default' | 'always';
   /** Kept in step when the linked row's column changes (`copy.follow`). */
   follow?: true;
+  /** An update that empties the link empties this column too (`copy.clearsWithLink`). */
+  clearsWithLink?: true;
 }
 
 /** `column.sequence`. */
@@ -353,6 +355,8 @@ export interface ChangeGuardRule {
     while?: { column: string; in: readonly (string | number | boolean)[] } | { column: string; isNull: boolean };
     by?: GuardPerson;
     notBy?: readonly GuardPerson[];
+    /** On a link to a row of the same table: no change makes a row its own ancestor. */
+    notLoop?: true;
   }[];
 }
 
@@ -765,6 +769,7 @@ function changeGuardRuleOf(name: string, guards: readonly EffectiveChangeGuard[]
       ...(guard.while === undefined ? {} : { while: guard.while }),
       ...(guard.by === undefined ? {} : { by: person(guard.by) }),
       ...(guard.notBy === undefined ? {} : { notBy: guard.notBy.map(person) }),
+      ...(guard.notLoop === true ? { notLoop: true as const } : {}),
     })),
   };
 }
@@ -1866,6 +1871,7 @@ function copyOf(tableId: string, column: EffectiveColumn, relations: readonly Re
     from: column.copy.from,
     mode: column.copy.mode ?? 'default',
     ...(column.copy.follow === true ? { follow: true as const } : {}),
+    ...(column.copy.clearsWithLink === true ? { clearsWithLink: true as const } : {}),
   };
 }
 

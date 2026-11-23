@@ -15,7 +15,10 @@
  *    the row one of its links names — in the stored row (a new row: as made);
  *  - `notBy`: the writer is none of the people these name, in the stored row
  *    nor as the write leaves it: naming somebody else in the same write
- *    changes nothing.
+ *    changes nothing;
+ *  - `notLoop`: on a link to a row of the same table, the row may not end up
+ *    above itself (Ana manages Ben, so Ben cannot manage Ana). Judged for
+ *    every writer, Adminium included: a loop is wrong whoever makes it.
  *
  * It is the data's own rule, judged here, in the write path, so every door
  * holds it: a change on a page, a record's button (saved as a change), a bulk
@@ -30,7 +33,8 @@
  * fails closed: a `by` holds for nobody, a `notBy` for everybody.
  *
  * The refusal is 403 `COLUMN_FORBIDDEN`, naming the column and why
- * (`reason`: `change-from`, `change-while`, `change-by`, `change-not-by`).
+ * (`reason`: `change-from`, `change-while`, `change-by`, `change-not-by`,
+ * `change-loop`).
  * What an update was judged on in the stored row goes with it to the
  * statement (`attachExpect`): a row changed meanwhile is not written.
  */
@@ -61,6 +65,40 @@ const UNREADABLE = Symbol('unreadable');
 
 /** Values as a refusal says them: `"approved" or "refused"`. */
 const said = (values: readonly unknown[]): string => values.map((value) => JSON.stringify(value)).join(' or ');
+
+/** How far up a link is walked. A real chain of managers is far shorter; one this long is refused rather than trusted. */
+const LOOP_STEPS = 64;
+
+/**
+ * Whether pointing this row at `next` puts it above itself, walking the link
+ * upward from `next`. A chain that already loops above it is refused too.
+ * Two writes racing can still close a loop between them: whatever reads the
+ * chain caps its own walk and keeps a visited set, so nothing hangs on one.
+ */
+async function makesLoop(target: Pick<WriteTarget, 'db' | 'table'>, column: string, row: Row, next: unknown): Promise<boolean> {
+  const [key, ...more] = target.table.primaryKey;
+  if (key === undefined || more.length > 0) return false;
+  const keyType = target.table.columns.get(key)?.logicalType;
+  const seen = new Set<string>();
+  let at = next;
+  for (let step = 0; step < LOOP_STEPS; step += 1) {
+    if (!empty(row[key]) && sameValue(at, row[key])) return true;
+    // Not a key at all: the link's own check refuses it, in its own words.
+    if (!couldBeKey(keyType, at)) return false;
+    const text = String(at);
+    if (seen.has(text)) return true;
+    seen.add(text);
+    const found = (await target.db
+      .selectFrom(target.table.id)
+      .select(sql.ref(column).as('above') as never)
+      .where((eb) => eb(target.db.dynamic.ref(key), '=', at))
+      .limit(1)
+      .executeTakeFirst()) as { above?: unknown } | undefined;
+    if (found === undefined || empty(found.above)) return false;
+    at = found.above;
+  }
+  return true;
+}
 
 /** Whether any guard of the table could hold this write at all: nothing to read otherwise. */
 export function changeGuardsJudge(rules: TableRules | null, action: WriteAction, context: Pick<WriteContext, 'origin' | 'stamps'>): boolean {
@@ -131,6 +169,9 @@ export async function judgeChangeGuards(rules: TableRules | null, action: WriteA
           return refuse(rule, 'change-while', `${rule.column} may ${to} only while ${state}.`, { while: guard.while });
         }
         held(guard.while.column);
+      }
+      if (guard.notLoop === true && !empty(next) && (await makesLoop(target, rule.column, action === 'create' ? after : stored!, next))) {
+        return refuse(rule, 'change-loop', `${rule.column} cannot put a row above itself.`, {});
       }
       if (person === null) continue;
       if (guard.by !== undefined) {

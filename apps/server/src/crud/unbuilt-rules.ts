@@ -142,6 +142,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'email.onlyWith',
   'email.onlyWithout',
   'outbox.pages.app',
+  // Stamped when the relay accepts a mail, emptied by a bounce (outbox/sender.ts).
+  'outbox.relayAcceptedAt',
   // Rows found by a table and a row: an add-on's rows for an order, listed in mail and in a document.
   'rows.pair',
   // A row opened by its own code: a code of another length is refused before the lookup, and a miss is held against the cards' count.
@@ -204,9 +206,15 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'belongs.identity',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
+  // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
+  'changes.notLoop',
+  // A copy emptied when its link is (`crud/decided-columns.ts`).
+  'copy.clearsWithLink',
   // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
   'staffAccounts',
   'roles.invitedByApp',
+  // A role held by whoever a staff column names (`people-accounts/reconcile.ts`).
+  'roles.followsFrom',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).
@@ -545,10 +553,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * a dry plan), and its install, update or apply is refused before anything is
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
-export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
-  'roles.followsFrom': 'a role that follows the data',
-  'changes.notLoop': 'a link that may not loop',
-};
+export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {};
 
 /** Refuses to install a manifest that uses a word only planned so far: 422, naming each with its place. */
 export function refusePlannedOnly(document: unknown, subject: string, words: Readonly<Record<string, string>> = MANIFEST_WORDS_PLANNED): void {

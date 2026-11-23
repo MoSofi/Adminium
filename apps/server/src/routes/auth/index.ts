@@ -42,8 +42,11 @@ import {
   authSessionListReply,
   authSessionReply,
   authSessionRevokeParams,
+  authSignInOptionsReply,
   okReply,
 } from './schema.js';
+import { usersRepo } from '@adminium/meta';
+
 import { tagRoutes } from '../../security/route-audience.js';
 
 /**
@@ -101,6 +104,17 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => loginHandler(ctx(), request, reply, request.body),
+  );
+
+  // Open before anybody has signed in, and kept while the public pages are hidden: the sign-in form depends on it.
+  app.get(
+    '/auth/sign-in-options',
+    {
+      preHandler: [app.requireMeta],
+      config: { rateLimitBucket: 'api' },
+      schema: { response: { 200: authSignInOptionsReply } },
+    },
+    async () => ({ names: await usersRepo(ctx().meta).hasSignInNames() }),
   );
 
   app.post(
