@@ -42,7 +42,7 @@ import type { MetaDb } from '@adminium/meta';
 import { appTablesRepo, connectionsRepo, overridesRepo, pagesRepo, permissionActionsSchemaFor, permissionsRepo, publicApiStateRepo, snapshotsRepo, type RowLimit, type RowReach, type TableActions } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
-import { mapTableRefs } from '../apps/real-refs.js';
+import { leaveValue, mapTableRefs } from '../apps/real-refs.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
 import { applyOverrides, columnPolicyFor } from '../connections/effective-schema.js';
 import { isUntouched, stamped } from '../pages/generated-stamp.js';
@@ -432,6 +432,16 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       .where('tableName', '=', from)
       .executeTakeFirst();
     result.overrides += Number(updated.numUpdatedRows ?? 0n);
+  }
+  // A leave word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
+  if (byOldId.size > 0) {
+    for (const row of await overridesRepo(meta).listForConnection(connectionId)) {
+      if (row.op !== 'table.leave') continue;
+      const moved = leaveValue(row.value, (id) => byOldId.get(id) ?? id).value;
+      if (JSON.stringify(moved) === JSON.stringify(row.value)) continue;
+      await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved) } as never).where('id', '=', row.id).execute();
+      result.overrides += 1;
+    }
   }
 
   // --- override rows keyed by a COLUMN ---------------------------------------

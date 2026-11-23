@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Who is told of a change to a request. Everyone told gets one kept notice,
+ * unique by a key built from what it is, and a notice never holds a leave type.
+ * A sick or parental matter never reaches a cover or a next person up, because
+ * `decidersOf` never names one for it.
+ */
+import { decidersOf, type DeciderFacts, type DeciderRequest } from './deciders.js';
+
+export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'recorded' | 'returned';
+
+/** Why this person is the one told. */
+export type ToldReason = 'yours' | 'manager' | 'cover' | 'next-up' | 'hr';
+
+export interface Told {
+  personId: string;
+  reason: ToldReason;
+}
+
+/** The events the person themselves is told of; every other tells whoever decides it now. */
+const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'withdrawn', 'recorded', 'returned']);
+
+/** Who is told of this event on this request, each once. */
+export function whoIsTold(kind: LeaveNoticeKind, request: DeciderRequest, facts: DeciderFacts): Told[] {
+  if (TELLS_THE_PERSON.has(kind)) return [{ personId: request.personId, reason: 'yours' }];
+  const asked: DeciderRequest = kind === 'sick-reported' ? { ...request, status: 'reported' } : kind === 'cancelled' ? { ...request, status: 'pending' } : request;
+  const out = decidersOf(asked, facts);
+  const managerId = facts.people.get(request.personId)?.managerId ?? null;
+  return out.who.map((personId) => {
+    if (personId === managerId) return { personId, reason: 'manager' };
+    if (out.why === 'cover') return { personId, reason: 'cover' };
+    return { personId, reason: facts.people.get(personId)?.isHr === true ? 'hr' : 'next-up' };
+  });
+}
+
+/** One notice row per person told: `<kind>:<request or ->:<step or ->:<person>:<reason>`. */
+export function noticePostKey(input: { kind: string; requestId?: string | number | null | undefined; step?: number | null | undefined; personId: string | number; reason: string }): string {
+  const part = (value: string | number | null | undefined): string => (value === null || value === undefined ? '-' : String(value));
+  return `${input.kind}:${part(input.requestId)}:${part(input.step)}:${String(input.personId)}:${input.reason}`;
+}

@@ -12,7 +12,7 @@
 export const LEAVE_MIN = '0.3.71';
 
 /** The app's own tables the leave rules read: people, their terms, the calendar and the policies. */
-export const LEAVE_SETUP_KEYS = ['people', 'employment', 'terms', 'patterns', 'patternDays', 'locations', 'days', 'years', 'groups', 'types', 'policies', 'blocked', 'limits', 'sick', 'notes'] as const;
+export const LEAVE_SETUP_KEYS = ['people', 'employment', 'terms', 'patterns', 'patternDays', 'positions', 'locations', 'days', 'years', 'groups', 'types', 'policies', 'blocked', 'limits', 'sick', 'notes'] as const;
 
 /** The tables only Adminium writes. */
 export const LEAVE_KEPT_KEYS = ['leaveDays', 'charges', 'lots', 'entries', 'balances', 'events', 'notices', 'covers', 'runs', 'runLines', 'expiry'] as const;
@@ -112,6 +112,32 @@ export const LEAVE_COLUMNS = {
     post_key: 'text',
   },
 } as const satisfies Readonly<Record<LeaveKeptKey, Readonly<Record<string, LeaveColumnKind>>>>;
+
+/**
+ * The columns the engine reads of the app's own tables. An app may add more;
+ * these it must have, under these names. A key is whatever the app's key is.
+ */
+export const LEAVE_SETUP_COLUMNS = {
+  people: { id: 'key', user_id: 'staff', manager_id: 'key', position_id: 'key', location_id: 'key', listed: 'flag' },
+  employment: { employee_id: 'key', start_date: 'day', status: 'word' },
+  terms: { employee_id: 'key', valid_from: 'day', valid_to: 'day', pattern_id: 'key', share: 'int' },
+  patterns: { id: 'key', weeks: 'int' },
+  patternDays: { pattern_id: 'key', week: 'int', weekday: 'word', hours: 'int' },
+  positions: { id: 'key', department_id: 'key' },
+  locations: { id: 'key', time_zone: 'text', policy_group_id: 'key' },
+  days: { location_id: 'key', day: 'day', name: 'text', kind: 'word' },
+  years: { location_id: 'key', year: 'int', confirmed_at: 'time' },
+  /** `preset`: `england-wales`, `germany` or `us`. `days_per_year`: the US preset's figure; empty means HR has not confirmed the default. */
+  groups: { id: 'key', preset: 'word', days_per_year: 'int' },
+  /** `code`: `annual`, `sick`, `parental`, `unpaid`, `toil`. `kind`: `balance` or `tracked`. `visibility`: `as booked` or `discreet`. */
+  types: { id: 'key', code: 'word', kind: 'word', visibility: 'word', needs_approval: 'flag' },
+  policies: { id: 'key', policy_group_id: 'key', version: 'int', valid_from: 'day', threshold_days: 'int', min_notice_days: 'int', grace_days: 'int', wait_days: 'int' },
+  /** An empty `department_id` is the whole company. */
+  blocked: { id: 'key', department_id: 'key', first_day: 'day', last_day: 'day', reason: 'text' },
+  limits: { id: 'key', department_id: 'key', first_day: 'day', last_day: 'day', places: 'int', requests_close_on: 'day' },
+  sick: { id: 'key', request_id: 'key' },
+  notes: { id: 'key', request_id: 'key' },
+} as const satisfies Readonly<Record<LeaveSetupKey, Readonly<Record<string, LeaveColumnKind>>>>;
 
 /** The sets of columns a kept table holds unique, beside the single `post_key` columns below. */
 export const LEAVE_UNIQUE_SETS: Readonly<Partial<Record<LeaveKeptKey, readonly (readonly string[])[]>>> = {

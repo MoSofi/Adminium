@@ -37,6 +37,8 @@
  * by name instead of storing a table that is not there (the live-model check).
  */
 
+import { LEAVE_TABLE_KEYS } from '@adminium/manifest';
+
 type Map = (ref: string) => string | undefined;
 
 export interface MappedRefs<T> {
@@ -83,6 +85,16 @@ export function mapTableRefs<T>(value: T, map: Map, opts: { refKeys?: readonly s
     return out;
   };
   return { value: walk(value, true) as T, missing };
+}
+
+/**
+ * A leave word as it is stored: each of its tables replaced by the real
+ * table's id. Its `tables` block is keyed by what each table is for, so it is
+ * mapped by those keys and by nothing else.
+ */
+export function leaveValue(value: Record<string, unknown>, map: (ref: string) => string | undefined): { value: Record<string, unknown>; missing: string[] } {
+  const mapped = mapTableRefs(value['tables'] as Record<string, unknown>, map, { refKeys: LEAVE_TABLE_KEYS });
+  return { value: { ...value, tables: mapped.value }, missing: mapped.missing };
 }
 
 /** Every table ref in `value`, the same three ways (no mapping). */
