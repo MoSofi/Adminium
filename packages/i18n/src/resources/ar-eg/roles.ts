@@ -91,6 +91,7 @@ export default {
     "paymentsManage": "إعداد المدفوعات",
     "paymentsRefund": "إصدار المبالغ المستردة",
     "paymentsView": "رؤية نشاط المدفوعات وتصديره",
+    "shippingManage": "إعداد الشحن",
     "privacyManage": "العثور على بيانات شخص وتنزيلها وإدارتها",
     "privacyPeople": "العثور على بيانات شخص وتنزيلها ومحوها"
   },
@@ -117,7 +118,10 @@ export default {
   },
   "apps": {
     "every": "فتح شاشات الموظفين لكل التطبيقات",
-    "one": "فتح شاشات الموظفين في {app}"
+    "one": "فتح شاشات الموظفين في {app}",
+    "shippingBook": "{app}: شراء الملصقات ضمن الحدود التي تضعها",
+    "shippingCancel": "{app}: طلب استرداد ثمن ملصق",
+    "shippingCustoms": "{app}: تقديم الإقرار الجمركي"
   },
   "rows": {
     "locked": "المشرف العام يصل إلى كل الصفوف.",
