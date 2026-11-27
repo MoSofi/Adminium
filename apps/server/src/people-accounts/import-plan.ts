@@ -61,6 +61,8 @@ export interface PeopleImportShape {
   root: ResolvedTable;
   /** Every table a mapping may name, by the app's own ref: the root, the parts and the tables cells look a row up in. */
   tables: ReadonlyMap<string, ResolvedTable>;
+  /** `<table>.<column>` of each column a strict stamp keeps: Adminium writes it, and no file says it. */
+  strictStamps?: ReadonlySet<string>;
 }
 
 /** The block of this install, with its tables found; null when the app brings in no people. */
@@ -78,7 +80,9 @@ export function peopleImportShape(document: unknown, view: SnapshotView, realNam
       return null;
     }
   }
-  return { block, root: tables.get(block.root)!, tables };
+  const strictStamps = new Set<string>();
+  for (const [ref, table] of tables) for (const stamp of tableRulesFor({ view, table })?.stamps ?? []) if (stamp.strict === true) strictStamps.add(`${ref}.${stamp.column}`);
+  return { block, root: tables.get(block.root)!, tables, strictStamps };
 }
 
 /** What one cell of a line fills. */
@@ -163,6 +167,7 @@ export function resolvePeopleMapping(shape: PeopleImportShape, header: readonly 
     if (isIdentity(table, column) || effective?.staff === true) refuse(name, 'ACCOUNT_COLUMN', `"${target}" says which account a row is, and a file never names that.`);
     if (resolved.isPrimaryKey) refuse(name, 'FILLED_BY_IMPORT', `"${target}" is the row's own key, which the database gives.`);
     if (effective?.code !== undefined) refuse(name, 'FILLED_BY_IMPORT', `"${target}" is a code Adminium makes.`);
+    if (shape.strictStamps?.has(target) === true) refuse(name, 'FILLED_BY_IMPORT', `"${target}" is written by Adminium, never brought in from a file.`);
     if (parts.get(ref)?.via === column) refuse(name, 'FILLED_BY_IMPORT', `"${target}" links the row to its person, which the import does.`);
     if (ref === block.root && column === block.self.column) {
       manager = index;
@@ -230,6 +235,8 @@ export type LineReason =
   | 'MANAGER_LOOP'
   /** The line changes the manager of a person already there, and the importer may not change that row's manager. */
   | 'MANAGER_NEEDS_UPDATE'
+  /** A new person would be nobody's, and the importer reaches only some people's rows: they could not open the row again. */
+  | 'NOBODYS_ROW'
   /** Pass 2: a name a `find` cell gives that no row the importer reaches holds. */
   | 'NOT_FOUND'
   /** Pass 2: a row already there keeps the row it hangs from (a position its department), and the line names another. */
