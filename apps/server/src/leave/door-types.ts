@@ -9,6 +9,9 @@ import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
 
+/** A change waiting on approved leave: new dates, or giving the whole request up. Its reason is the person's, said when they asked. */
+export type LeaveProposal = { first_day: string; last_day: string; first_part: string; last_part: string; reason?: string } | { cancel: true; reason?: string };
+
 /** How somebody stands to one request. */
 export type DoorRole = 'person' | 'manager' | 'cover' | 'next-up' | 'hr';
 
@@ -26,7 +29,7 @@ export interface LeaveCard {
   updated_at: string | null;
   fits: boolean;
   may: string[];
-  proposal?: { first_day: string; last_day: string; first_part: string; last_part: string };
+  proposal?: LeaveProposal;
   note?: string;
   noteNeeded?: true;
   type?: { id: string; code: string };

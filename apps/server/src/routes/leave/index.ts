@@ -101,6 +101,12 @@ const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.str
 const dayText = z.string().refine(leaveCore.isCivilDay, 'a day, written YYYY-MM-DD');
 const partChoice = z.enum(['full', 'am', 'pm']);
 
+/** A change waiting: new dates, or the request given up; with the person's reason on the card. */
+const proposalShape = z.union([
+  z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string(), reason: z.string().optional() }),
+  z.object({ cancel: z.literal(true), reason: z.string().optional() }),
+]);
+
 /** The one shape a move answers, whoever asks. It holds no type. */
 const cardReply = z.object({
   data: z.object({
@@ -137,7 +143,7 @@ const doorCardReply = z.object({
     updated_at: z.string().nullable(),
     fits: z.boolean(),
     may: z.array(z.string()),
-    proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+    proposal: proposalShape.optional(),
     note: z.string().optional(),
     noteNeeded: z.literal(true).optional(),
     type: z.object({ id: z.string(), code: z.string() }).optional(),
@@ -163,7 +169,7 @@ const queueReply = z.object({
       units: z.number(),
       updated_at: z.string().nullable(),
       may: z.array(z.string()),
-      proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+      proposal: proposalShape.optional(),
       type: z.object({ id: z.string(), code: z.string() }).optional(),
       label: z.literal('Time off').optional(),
     }),
@@ -353,11 +359,21 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: rowParams, body: z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+        schema: {
+          params: rowParams,
+          // New dates, or the whole request given up before it starts; either with the person's reason for the deciders.
+          body: z.union([
+            z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), reason: z.string().max(500).optional(), seen: seenBody }).strict(),
+            z.object({ cancel: z.literal(true), reason: z.string().max(500).optional(), seen: seenBody }).strict(),
+          ]),
+          response: { 200: cardReply },
+        },
       },
       (request) => {
-        const { first_day, last_day, first_part, last_part, seen } = request.body;
-        return move(request, request.params, { verb: 'change/ask', seen, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
+        const body = request.body;
+        if ('cancel' in body) return move(request, request.params, { verb: 'change/ask', seen: body.seen, note: body.reason, data: { cancel: true } });
+        const { first_day, last_day, first_part, last_part, reason, seen } = body;
+        return move(request, request.params, { verb: 'change/ask', seen, note: reason, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
       },
     );
 

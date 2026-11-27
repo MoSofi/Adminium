@@ -24,7 +24,7 @@ export function moveOfVerb(verb: string, data: Readonly<Record<string, unknown>>
     case 'back-early/confirm':
       return 'approve-change';
     case 'change/ask':
-      return 'change';
+      return data?.['cancel'] === true ? 'ask-cancel' : 'change';
     case 'back-early/ask':
       return 'back-early';
     case 'sick/extend':

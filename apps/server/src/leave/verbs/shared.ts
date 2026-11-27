@@ -74,6 +74,19 @@ export function notAllowed(call: VerbCall, who: readonly string[] = []): AppErro
   return canSee(call, who) ? new AppError(403, 'LEAVE_NOT_DECIDER', 'This is not yours to decide.') : new NotFoundError('Record not found.');
 }
 
+/** A stamp later than the one seen, so whoever read the row before this move is held to it even within one second. */
+export function nextStamp(call: VerbCall): string {
+  const was = instantOf(call.before['updated_at']);
+  const now = Date.parse(call.at);
+  return new Date(was !== null && was >= now ? was + 1000 : now).toISOString();
+}
+
+/** A note somebody may give, kept as said: blank is none. */
+export function optional(value: string | null | undefined): string | null {
+  const said = value?.trim() ?? '';
+  return said === '' ? null : said;
+}
+
 /** A note somebody must give. */
 export function required(value: string | null | undefined, field: string): string {
   const said = value?.trim() ?? '';

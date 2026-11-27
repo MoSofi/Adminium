@@ -43,7 +43,7 @@ for (const [dialect, available] of LEGS) {
     let dayId = 100;
     // The world wrote its own ids, so Postgres's sequence never moved: these take theirs too.
     const holiday = (day: string, name = 'Extra day') => w.rows(`INSERT INTO ${w.real('days')} (id, location_id, day, name, kind) VALUES (${String((dayId += 1))}, '1', '${day}', '${name}', 'holiday')`);
-    const ask = async (first: string, last: string, person = PERSON.ann, who = 'ann'): Promise<string> => {
+    const ask = async (first: string, last: string, person: number = PERSON.ann, who = 'ann'): Promise<string> => {
       const reply: Reply = await w.ask(who, asking({ employee_id: person, first_day: first, last_day: last }));
       expect(reply.statusCode, reply.body).toBe(201);
       return String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
