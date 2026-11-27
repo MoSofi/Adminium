@@ -134,14 +134,40 @@ export class UndoStore {
     return { token, entry: stored };
   }
 
-  /** Single-use: any consume removes the token (expired ones report 410-able state). */
-  consume(token: string): UndoConsumeResult {
+  /**
+   * What a token holds, without spending it, so the route can judge who is
+   * asking first: a token refused to a stranger, or to somebody who has lost
+   * the permission, is still there for the person who made the change. Only an
+   * expired token goes (it answers 410 once).
+   */
+  peek(token: string): UndoConsumeResult {
     const key = hashToken(token);
     const entry = this.#entries.get(key);
     if (entry === undefined) return { status: 'unknown' };
-    this.#entries.delete(key);
-    if (entry.expiresAt < this.#now()) return { status: 'expired' };
+    if (entry.expiresAt < this.#now()) {
+      this.#entries.delete(key);
+      return { status: 'expired' };
+    }
     return { status: 'ok', entry };
+  }
+
+  /**
+   * Spends the token, only while it still holds the entry `peek` gave. One
+   * synchronous check and delete: of two undos that both passed their checks,
+   * the first to get here goes ahead and the other is told the token is used.
+   */
+  take(token: string, entry: UndoEntry): boolean {
+    const key = hashToken(token);
+    if (this.#entries.get(key) !== entry) return false;
+    this.#entries.delete(key);
+    return true;
+  }
+
+  /** Single-use: `peek` and `take` at once, for a caller with nothing to judge in between. */
+  consume(token: string): UndoConsumeResult {
+    const result = this.peek(token);
+    if (result.status === 'ok') this.take(token, result.entry);
+    return result;
   }
 
   /** Expired entries linger briefly so `consume` can answer 410 instead of 404. */
