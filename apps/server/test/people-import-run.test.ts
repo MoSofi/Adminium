@@ -3,18 +3,21 @@
  * A FILE OF PEOPLE WRITTEN, OVER HTTP AND THE JOB: each new person as one
  * write with their parts, managers first; departments and positions found or
  * made; a dated part started on the file's date or the person's first day;
- * nothing that says which account a row is; and a second run makes nobody
- * twice.
+ * nothing that says which account a row is; the manager of somebody already
+ * there changed only with the update of their row; every line left out in the
+ * error report; and a second run makes nobody twice. The app installs with its
+ * `personImport` block.
  *
  * Twice: on every SOURCE engine with a SQLite meta store (`LEGS`), and on every
  * META engine with a SQLite source (`META_ENGINES`), since the run writes the
  * import's state, its job and its audit rows.
  */
-import { manifestsRepo, rolesRepo } from '@adminium/meta';
+import { rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
-import { peopleImportApp, personImportBlock } from './people-door.fixture.js';
+import { parseCsv } from '../src/data-io/csv.js';
+import { peopleImportApp } from './people-door.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
 
 const base = '/api/v1/apps/hr/people/import';
@@ -45,9 +48,6 @@ const MAPPING = {
 
 async function stand(dialect: Dialect, meta?: MetaHandle['meta']): Promise<WholeServer> {
   const s = await wholeServer(dialect, peopleImportApp(), { ...(meta === undefined ? {} : { meta }), people: { hana: ['hr-import'], harry: ['hr-import-update'] } });
-  const manifests = manifestsRepo(s.meta, { encrypt: (value) => value, decrypt: (value) => value });
-  const install = (await manifests.list('app')).find((one) => one.row.manifestKey === 'hr')!;
-  await manifests.setVersion(install.row.id, { version: install.row.version, document: { ...(install.document as object), personImport: personImportBlock() } });
   await s.rows(`INSERT INTO ${real(s, 'employees')} (id, full_name, staff_ref, work_email) VALUES (500, 'Old Hand', 'OLD', 'old@x.test')`);
   return s;
 }
@@ -79,6 +79,13 @@ async function run(s: WholeServer, who: string, id: string): Promise<void> {
   const res = await s.send(who, 'POST', `${base}/${id}/run`);
   expect(res.statusCode, res.body).toBe(202);
   await s.jobs();
+}
+
+/** The error report's lines: line, outcome, reason. */
+async function report(s: WholeServer, who: string, id: string): Promise<string[][]> {
+  const res = await s.get(who, `/api/v1/imports/${id}/error-report`);
+  expect(res.statusCode, res.body).toBe(200);
+  return parseCsv(res.body.replace(/^\uFEFF/, '')).slice(1).filter((line) => line.length > 1).map((line) => line.slice(0, 3));
 }
 
 const importRow = (s: WholeServer, id: string) => s.meta.db.selectFrom('adminium_imports').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
@@ -139,7 +146,11 @@ for (const [dialect, available] of LEGS) {
       expect([...all.values()].map((one) => one['user_id'] ?? null)).toEqual([null, null, null, null, null]);
       expect(terms.map((one) => one['person_user_id'] ?? null)).toEqual([null, null]);
       const audit = await s.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).where('action', 'in', ['people.import.run', 'people.import.written']).execute();
-      expect(audit.map((one) => one.action).sort()).toEqual(['people.import.run', 'people.import.written']);
+      expect(audit.map((one) => one.action).sort()).toEqual(['people.import.run', 'people.import.written']);      // Every line left out, and why, for its requester to download.
+      expect(await report(s, 'hana', id)).toEqual([
+        ['5', 'refused', 'MANAGER_NOT_FOUND'],
+        ['6', 'waiting', 'WAITING'],
+      ]);
     });
 
     it('a second run of the same file makes nobody twice', async () => {
@@ -173,9 +184,23 @@ for (const [dialect, available] of LEGS) {
       const without = await preview(s, 'hana', await made(s, 'hana', csv, mapping));
       expect(without.lines[0]).toMatchObject({ outcome: 'refused', reason: 'MANAGER_NEEDS_UPDATE' });
       expect(without.needsUpdate).toEqual([1]);
-      const withIt = await preview(s, 'harry', await made(s, 'harry', csv, mapping));
+      const theirs = await made(s, 'harry', csv, mapping);
+      const withIt = await preview(s, 'harry', theirs);
       expect(withIt.lines[0]).toMatchObject({ outcome: 'here', changesManager: true });
       expect(withIt.needsUpdate).toEqual([1]);
+      const b1 = String((await people()).get('B1')!['id']);
+
+      // Run without the update: the person stays as they are, and the report says why.
+      const refused = await made(s, 'hana', csv, mapping);
+      await run(s, 'hana', refused);
+      expect((await people()).get('OLD')!['manager_id']).toBeNull();
+      expect(await report(s, 'hana', refused)).toEqual([['1', 'refused', 'MANAGER_NEEDS_UPDATE']]);
+
+      // With it: an update of that row.
+      await run(s, 'harry', theirs);
+      expect(String((await people()).get('OLD')!['manager_id'])).toBe(b1);
+      expect(json((await importRow(s, theirs)).stats)).toEqual({ total: 1, inserted: 0, updated: 1, skipped: 0, alreadyHere: 0 });
+      expect((await importRow(s, theirs)).errorReportFileId).toBeNull();
     });
 
     it('never runs a file mapped to which account a row is', async () => {

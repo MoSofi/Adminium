@@ -24,9 +24,16 @@
  * links to and the people it names, as the importer reaches them. No column
  * saying which account a row is is ever written, on the person or a part:
  * an account comes only from that person's own invitation. Nobody is
- * invited. Changing the manager of a person already there is pass 3's.
+ * invited.
+ *
+ * Pass 3 sets the manager of each person already there whose line changes it,
+ * as an update by the importer (their update of that row, with a column
+ * limit that lets the manager be set, was asked line by line in pass 1):
+ * the stamp of when the manager changed and the copy of who they are follow.
+ * Then the roles that follow the people table are brought in line once, and
+ * every line not written as it asked goes into the import's error report.
  */
-import { auditRepo, importsRepo, manifestsRepo, type DataImport } from '@adminium/meta';
+import { auditRepo, filesRepo, importsRepo, manifestsRepo, newId, type DataImport } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { ConnectionManager } from '../connections/manager.js';
@@ -35,6 +42,7 @@ import type { RowLimitContext } from '../crud/row-limit.js';
 import { bindValue, type RecordWriteService } from '../crud/write-service.js';
 import type { TreeNode } from '../crud/write-tree.js';
 import { coerceCell } from '../data-io/coerce.js';
+import { EXPORT_BOM, serializeCsvRow } from '../data-io/csv.js';
 import { openImportJudge, type ImportJudge } from '../data-io/import-judge.js';
 import { ForbiddenError, NotFoundError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
@@ -43,12 +51,14 @@ import { JobCancelledError, type JobHandlerContext, type JobRegistry } from '../
 import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { appPeoplePermission } from '../rbac/permissions.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
+import { assertWithinLimit, updateLimitOf } from '../rbac/update-limits.js';
 import { widgetDataChannel, type RealtimeHub } from '../realtime/hub.js';
 import { tableFrameReach } from '../widget-data/stream-publisher.js';
 import { peopleDoorOf } from './guard.js';
 import { openPeopleImport, peopleFileText, peopleShapeFor } from './import-open.js';
 import type { Linked, PlannedRow } from './import-pass-two.js';
 import { countLines, rowsHoldingOf, settleWaiting, storedMappingOf, type LineVerdict, type PeopleImportShape } from './import-plan.js';
+import { reconcileAccountRoles } from './reconcile.js';
 import { personTableOf, type PeopleDeps, type PersonTable } from './service.js';
 
 export const PEOPLE_IMPORT_RUN_JOB = 'people-import-run';
@@ -63,6 +73,7 @@ export interface PeopleImportRunDeps extends PeopleDeps {
   hub?: RealtimeHub | undefined;
   /** Drops a table's cached widget figures once rows are written. */
   invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
+  log: { warn(fields: object, message: string): void };
   now?: (() => number) | undefined;
 }
 
@@ -72,6 +83,10 @@ export interface PeopleRunReport {
   counts: Record<LineVerdict['outcome'], number>;
   /** People written. */
   written: number;
+  /** People already there whose manager the file changed. */
+  changed: number;
+  /** The CSV of every line not written as it asked, when there is one. */
+  errorReportFileId: string | null;
   /** Rows made for them, by table ref. */
   made: Record<string, number>;
   lines: LineVerdict[];
@@ -106,7 +121,7 @@ export async function executePeopleImport(deps: PeopleImportRunDeps, payload: Pe
   }
   try {
     const report = await writePeople(deps, row, payload.userId, ctx);
-    await imports.markFinished(row.id, { status: 'succeeded', stats: { total: report.total, inserted: report.written, updated: 0, skipped: report.total - report.written, alreadyHere: report.counts.here } }, now());
+    await imports.markFinished(row.id, { status: 'succeeded', stats: { total: report.total, inserted: report.written, updated: report.changed, skipped: report.total - report.written - report.changed, alreadyHere: report.counts.here - report.changed }, errorReportFileId: report.errorReportFileId }, now());
     await auditRepo(deps.meta).append(
       {
         actorKind: 'user',
@@ -115,7 +130,7 @@ export async function executePeopleImport(deps: PeopleImportRunDeps, payload: Pe
         category: 'data',
         action: 'people.import.written',
         connectionId: row.connectionId,
-        changes: { after: { importId: row.id, table: row.tableName, total: report.total, written: report.written, counts: report.counts, made: report.made } },
+        changes: { after: { importId: row.id, table: row.tableName, total: report.total, written: report.written, changed: report.changed, counts: report.counts, made: report.made } },
       },
       now(),
     );
@@ -292,7 +307,57 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
     }
     ctx.progress(Math.min(95, 5 + Math.floor((done / Math.max(1, lines.length)) * 90)), { step: 'importing', message: `${String(done)} people written` });
   }
+
+  // 3. The managers of people already there: each an update by the importer, which stamps when the manager changed and copies who they are.
+  const selfColumn = block.self.column;
+  const updateLimit = updateLimitOf(permissions, person.connectionId, rootTable.id);
+  let changed = 0;
+  for (const verdict of lines) {
+    if (ctx.signal.aborted) throw new JobCancelledError('people-import-run');
+    if (verdict.outcome !== 'here' || verdict.changesManager !== true || verdict.manager === undefined || verdict.row === undefined) continue;
+    const boss = verdict.manager;
+    if ('line' in boss && !people.has(boss.line)) {
+      Object.assign(verdict, { outcome: 'waiting', waitingOn: boss.line });
+      delete verdict.manager;
+      delete verdict.changesManager;
+      continue;
+    }
+    const values: Row = { [selfColumn]: 'line' in boss ? people.get(boss.line) : pkOfRowKey(rootTable, boss.row)?.[rootKey] };
+    const pk = pkOfRowKey(rootTable, verdict.row);
+    try {
+      const before = pk === null ? undefined : ((await rootJudge.db.selectFrom(rootTable.id).selectAll().where((eb) => eb(rootJudge.db.dynamic.ref(rootKey), '=', pk[rootKey])).executeTakeFirst()) as Row | undefined);
+      if (pk === null || before === undefined) throw new NotFoundError('Record not found.');
+      assertWithinLimit(updateLimit, rootTable.id, values, before);
+      await rootJudge.vet(values, before);
+      await deps.writes.update({
+        target: rootJudge.writeTarget,
+        pk,
+        values,
+        before,
+        context: rootJudge.context,
+        announce: async () => {
+          touched.add(rootTable.id);
+          await Promise.resolve();
+        },
+        mapError: (error) => {
+          throw error;
+        },
+      });
+      changed += 1;
+    } catch (error) {
+      stopLine(verdict, { stopped: 'WRITE_REFUSED', column: `${block.root}.${selfColumn}`, message: rootJudge.told(error) });
+      delete verdict.changesManager;
+    }
+  }
   settleWaiting(lines);
+
+  // Who holds a role that follows the people table (a manager's), and who has started: brought in line once, for everybody.
+  try {
+    await reconcileAccountRoles({ meta: deps.meta, manager: deps.manager, viewFor: deps.viewFor, log: deps.log }, door.install);
+  } catch (error) {
+    deps.log.warn({ err: error, importId: row.id }, 'people-import-run: the roles that follow the people table were not brought in line');
+  }
+  const errorReportFileId = await errorReport(deps, row, userId, header, records, lines);
 
   for (const tableId of touched) {
     deps.invalidate?.(person.connectionId, tableId);
@@ -302,7 +367,26 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
       deps.hub.publish(widgetDataChannel(person.connectionId, tableId), 'record.bulk-create', { count: done }, undefined, tableFrameReach(table));
     }
   }
-  return { total: lines.length, counts: countLines(lines), written: done, made: madeCount, lines };
+  return { total: lines.length, counts: countLines(lines), written: done, changed, made: madeCount, errorReportFileId, lines };
+}
+
+/**
+ * The lines not written as they asked, each with why, and the line as the
+ * file had it: kept as an import's error report, its requester's to download.
+ */
+async function errorReport(deps: PeopleImportRunDeps, row: DataImport, userId: string, header: readonly string[], records: readonly (readonly string[])[], lines: readonly LineVerdict[]): Promise<string | null> {
+  const left = lines.filter((line) => line.outcome === 'refused' || line.outcome === 'waiting');
+  if (left.length === 0) return null;
+  let text = EXPORT_BOM + serializeCsvRow(['line', 'outcome', 'reason', 'column', 'lines', 'message', ...header]);
+  for (const line of left) {
+    const why = line.outcome === 'waiting' ? `waiting on line ${String(line.waitingOn)}` : (line.message ?? line.detail ?? '');
+    text += serializeCsvRow([line.line, line.outcome, line.reason ?? 'WAITING', line.column ?? '', (line.lines ?? []).join(' '), why, ...(records[line.line - 1] ?? [])]);
+  }
+  const id = newId('file');
+  const filename = `import-${row.id}-errors.csv`;
+  const written = await deps.storage.write({ id, kind: 'import', filename, mime: 'text/csv; charset=utf-8', bytes: text });
+  await filesRepo(deps.meta).create({ id, filename, mime: 'text/csv; charset=utf-8', sizeBytes: written.sizeBytes, sha256: written.sha256, kind: 'import', uploadedBy: userId, storageKey: written.storageKey, destinationId: written.destinationId, storage: written.storage });
+  return id;
 }
 
 /** Why a line stops before, or at, its write. */

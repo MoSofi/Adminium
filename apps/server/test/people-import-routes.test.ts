@@ -6,17 +6,13 @@
  * Twice: on every SOURCE engine with a SQLite meta store (`LEGS`), and on every
  * META engine with a SQLite source (`META_ENGINES`), since making an import
  * writes `adminium_imports` with the install it follows.
- *
- * `personImport` installs only once the whole run is built (`MANIFEST_WORDS_PLANNED`),
- * so the app is installed without it and the block is written onto the
- * installed manifest, as the install will write it.
  */
 import { manifestsRepo, rolesRepo } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
-import { peopleImportApp, personImportBlock } from './people-door.fixture.js';
+import { peopleImportApp } from './people-door.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
 
 const base = '/api/v1/apps/hr/people/import';
@@ -43,9 +39,6 @@ const MAPPING = { 'staff number': 'employees.staff_ref', email: 'employees.work_
 /** The app, its block written onto the install, one person already there, and the people who try. */
 async function stand(dialect: Dialect, meta?: MetaHandle['meta']): Promise<WholeServer> {
   const s = await wholeServer(dialect, peopleImportApp(), { ...(meta === undefined ? {} : { meta }), people: { hana: ['hr-import'], olive: ['hr-import-own'], hal: ['hr'], eve: ['employee'] } });
-  const manifests = manifestsRepo(s.meta, { encrypt: (value) => value, decrypt: (value) => value });
-  const install = (await manifests.list('app')).find((one) => one.row.manifestKey === 'hr')!;
-  await manifests.setVersion(install.row.id, { version: install.row.version, document: { ...(install.document as object), personImport: personImportBlock() } });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   await s.rows(`INSERT INTO ${real('employees')} (id, full_name, staff_ref, work_email) VALUES (500, 'Old Hand', 'OLD', 'old@x.test')`);
   return s;
@@ -80,7 +73,7 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('the fixture is a valid manifest with the block', () => {
-      const result = validateManifest({ ...peopleImportApp(), personImport: personImportBlock() });
+      const result = validateManifest(peopleImportApp());
       expect(result.ok, result.ok ? '' : JSON.stringify(result.issues)).toBe(true);
     });
 

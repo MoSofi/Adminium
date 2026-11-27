@@ -74,9 +74,8 @@ export function personImportBlock(): Record<string, unknown> {
 /**
  * {@link peopleApp} with what a file of people needs: a staff number, a unique
  * address, positions in departments, one employment row per person, dated
- * terms, and HR roles that may add rows (one may also change people). Without
- * the `personImport` block, which installs once the whole run is built: a test
- * writes it onto the installed manifest.
+ * terms, HR roles that may add rows (one may also change people), and the
+ * `personImport` block.
  */
 export function peopleImportApp(key = 'hr'): Record<string, unknown> {
   const app = peopleApp(key);
@@ -102,5 +101,6 @@ export function peopleImportApp(key = 'hr'): Record<string, unknown> {
     { key: 'hr-import-own', name: 'HR, bringing people in, own rows', screensOnly: true, permissions: ['people:@:manage', ...screens, ...adds], limits: ownRows },
     { key: 'hr-import-update', name: 'HR, bringing people in and changing them', screensOnly: true, permissions: ['people:@:manage', 'table:@employees:update', ...screens, ...adds] },
   );
+  app['personImport'] = personImportBlock();
   return app;
 }
