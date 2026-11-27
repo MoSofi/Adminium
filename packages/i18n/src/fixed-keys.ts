@@ -8,8 +8,13 @@
  * question and sells nothing; the reply line must say STOP), so the server
  * reads them from the compiled catalogue alone and an override would change
  * nothing. Offering them for editing would promise what cannot happen.
+ *
+ * `email:leaveExpiry.*` are the words of a leave expiry notice, which the
+ * company keeps as its proof that somebody was told their days could lapse.
+ * Each says only what is really at risk, and an adviser reads them as they
+ * ship, so the server stores them from the compiled catalogue alone.
  */
-const FIXED_GROUPS: Readonly<Record<string, readonly string[]>> = { email: ['texts'] };
+const FIXED_GROUPS: Readonly<Record<string, readonly string[]>> = { email: ['texts', 'leaveExpiry'] };
 
 /** Whether `namespace:key` is fixed: not listed by the editor, and refused as an override. */
 export function isFixedKey(namespace: string, key: string): boolean {

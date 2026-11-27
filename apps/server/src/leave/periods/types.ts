@@ -6,10 +6,11 @@ import type { TableLeaveRule } from '../../connections/effective-schema.js';
 import type { WriteTarget } from '../../crud/write-context.js';
 import type { LeavePerson, LeaveSetup } from '../facts.js';
 import type { KeptRows } from '../rows.js';
+import type { ExpiryWords } from '../expiry-words.js';
 import type { LeaveDb, LeaveDeps, LeaveSettle } from '../types.js';
 import type { RunRequest } from './api.js';
 
-export type { LineView, Periods, RunRequest, RunView } from './api.js';
+export type { ExpiryView, LineView, Periods, RunRequest, RunView } from './api.js';
 
 /** One person's facts, read on the connection the step runs on. */
 export interface RunPerson {
@@ -71,11 +72,15 @@ export interface ProofInput {
   graceEndsAt: number;
   now: number;
   employeeId: string;
+  /** Their account, whose last sign-in link handed to somebody else makes a "seen" soon after it prove nothing. */
+  userId: string | null;
 }
 
 export type PeriodDeps = LeaveDeps & {
   /** The write service's own settle, on this transaction. */
   settleOn: (db: LeaveDb, dialect: WriteTarget['dialect']) => LeaveSettle;
+  /** A notice's words in the language of the person it is for. Left out, US English. */
+  wordsFor?: ((userId: string | null) => Promise<ExpiryWords>) | undefined;
   /** Whether a notice reached the person. Left out, only their having seen it proves it. */
   proveNotice?: ((target: WriteTarget, db: LeaveDb, input: ProofInput) => Promise<{ proved: boolean; missing: string | null }>) | undefined;
 };

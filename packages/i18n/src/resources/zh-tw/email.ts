@@ -1084,5 +1084,14 @@ export default {
       "alone": "{business}：此號碼無人查看。"
     },
     "test": "來自 Adminium 的測試簡訊。您的簡訊連線正常。"
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "你 {year} 年還剩 {left, plural, other {# 天}}。其中最多 {carry, plural, other {# 天}} 可結轉至 {carryUntil}，屆時仍未休的可能失效。其餘 {atRisk, plural, other {# 天}} 可能在 {yearEnd} 之後失效，請在此之前休完。",
+      "carryOnly": "你 {year} 年還剩 {left, plural, other {# 天}}。這些天數可結轉至 {carryUntil}，屆時仍未休的可能失效。",
+      "lapseOnly": "你 {year} 年還剩 {left, plural, other {# 天}}。請在 {yearEnd} 之前休完，否則可能失效。"
+    },
+    "fresh": "你 {year} 年仍有 {left, plural, other {# 天}}。請在 {takeBy} 之前休完，否則可能失效。",
+    "keep": "請保留這封郵件，它是本通知的紀錄。"
   }
 } as const;

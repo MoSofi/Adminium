@@ -21,7 +21,7 @@ export async function gateNoticeOf(ctx: RunPerson, row: Row, graceDays: number):
       ? { proved: false, missing: 'not-sent' }
       : ctx.deps.proveNotice === undefined
         ? { proved: seen !== null, missing: seen === null ? 'no-provider' : null }
-        : await ctx.deps.proveNotice(ctx.target, ctx.db, { outboxId: row['outbox_id'] === null || row['outbox_id'] === undefined ? null : String(row['outbox_id']), seenAt: seen, graceEndsAt: sent + graceDays * DAY_MS, now: ctx.setup.now, employeeId: ctx.person.id });
+        : await ctx.deps.proveNotice(ctx.target, ctx.db, { outboxId: row['outbox_id'] === null || row['outbox_id'] === undefined ? null : String(row['outbox_id']), seenAt: seen, graceEndsAt: sent + graceDays * DAY_MS, now: ctx.setup.now, employeeId: ctx.person.id, userId: ctx.person.userId });
   return { id: String(row['id']), sentOn: sent === null ? null : core.dayInZone(sent, zone), atRisk: Number(row['at_risk'] ?? 0), carryUnits: Number(row['carry_units'] ?? 0), carryUntil: dayOf(row['carry_until']), proved: proof.proved, missing: proof.missing };
 }
 

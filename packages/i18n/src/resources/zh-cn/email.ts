@@ -1084,5 +1084,14 @@ export default {
       "alone": "{business}：此号码无人查看。"
     },
     "test": "来自 Adminium 的测试短信。您的短信连接正常。"
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "你 {year} 年还剩 {left, plural, other {# 天}}。其中最多 {carry, plural, other {# 天}} 可结转至 {carryUntil}，届时仍未休的可能作废。其余 {atRisk, plural, other {# 天}} 可能在 {yearEnd} 之后作废，请在此之前休完。",
+      "carryOnly": "你 {year} 年还剩 {left, plural, other {# 天}}。这些天数可结转至 {carryUntil}，届时仍未休的可能作废。",
+      "lapseOnly": "你 {year} 年还剩 {left, plural, other {# 天}}。请在 {yearEnd} 之前休完，否则可能作废。"
+    },
+    "fresh": "你 {year} 年仍有 {left, plural, other {# 天}}。请在 {takeBy} 之前休完，否则可能作废。",
+    "keep": "请保留这封邮件，它是本通知的记录。"
   }
 } as const;

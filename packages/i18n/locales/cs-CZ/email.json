@@ -1074,5 +1074,14 @@
       "alone": "{business}: Toto číslo nikdo nečte."
     },
     "test": "Testovací SMS z aplikace Adminium. Připojení pro SMS funguje."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Až {carry, plural, one {# den se převádí} few {# dny se převádějí} many {# dne se převádí} other {# dní se převádí}} do {carryUntil}; ty, které do té doby nevyčerpáte, mohou propadnout. {atRisk, plural, one {Zbývající # den může} few {Zbývající # dny mohou} many {Zbývající # dne může} other {Zbývajících # dní může}} propadnout po {yearEnd}, vyčerpejte je proto do té doby.",
+      "carryOnly": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Převádějí se do {carryUntil}. Ty, které do té doby nevyčerpáte, mohou propadnout.",
+      "lapseOnly": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Vyčerpejte je prosím do {yearEnd}, jinak mohou propadnout."
+    },
+    "fresh": "Z roku {year} vám stále zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Vyčerpejte je prosím do {takeBy}, jinak mohou propadnout.",
+    "keep": "Tento e-mail si prosím uschovejte. Je to váš záznam o tomto oznámení."
   }
 }

@@ -14,4 +14,12 @@ describe('isFixedKey', () => {
     expect(isFixedKey('studio', 'texts.title')).toBe(false);
     expect(isFixedKey('common', 'texts.optOut.reply')).toBe(false);
   });
+
+  it('fixes the words of a leave expiry notice, the company\'s proof', () => {
+    for (const key of ['leaveExpiry.yearly.carryAndLapse', 'leaveExpiry.yearly.carryOnly', 'leaveExpiry.yearly.lapseOnly', 'leaveExpiry.fresh', 'leaveExpiry.keep']) {
+      expect(sourceMessage('email', key), key).not.toBeNull();
+      expect(isFixedKey('email', key), key).toBe(true);
+    }
+    expect(isFixedKey('email', 'leaveExpiryExtra')).toBe(false);
+  });
 });

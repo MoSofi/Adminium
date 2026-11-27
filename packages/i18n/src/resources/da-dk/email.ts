@@ -1084,5 +1084,14 @@ export default {
       "alone": "{business}: Dette nummer læses ikke."
     },
     "test": "Test-sms fra Adminium. Din sms-forbindelse virker."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. Op til {carry, plural, one {# dag} other {# dage}} overføres til {carryUntil}, og dem, du ikke har holdt inden da, kan bortfalde. De øvrige {atRisk, plural, one {# dag} other {# dage}} kan bortfalde efter {yearEnd}, så hold dem gerne inden da.",
+      "carryOnly": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. De overføres til {carryUntil}. Dem, du ikke har holdt inden da, kan bortfalde.",
+      "lapseOnly": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. Hold dem gerne senest {yearEnd}, ellers kan de bortfalde."
+    },
+    "fresh": "Du har stadig {left, plural, one {# dag} other {# dage}} fra {year}. Hold dem gerne senest {takeBy}, ellers kan de bortfalde.",
+    "keep": "Gem venligst denne e-mail. Den er din dokumentation for denne meddelelse."
   }
 } as const;

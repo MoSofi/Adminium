@@ -39,4 +39,22 @@ export interface Periods {
   read(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, page: { cursor?: string | undefined; limit?: number | undefined }): Promise<{ run: RunView; lines: LineView[]; nextCursor: string | null }>;
   apply(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, only?: readonly string[]): Promise<{ run: RunView; applied: string[]; changed: string[]; failed: { id: string; code: string; message: string }[]; skipped: string[] }>;
   undo(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, lines: readonly string[]): Promise<{ run: RunView; undone: string[]; refused: { id: string; code: string; message: string; details?: unknown }[] }>;
+  /** A person's yearly notices for a year, one per type with days left, each with its mail. Nobody's door: the daily job's. */
+  yearlyNotices(target: WriteTarget, rule: TableLeaveRule, employeeId: string, year: number): Promise<ExpiryView[]>;
+  /** HR sends a fresh notice for a held lot's days. */
+  freshNotice(target: WriteTarget, rule: TableLeaveRule, userId: string, lotId: string): Promise<ExpiryView & { take_by: string }>;
+}
+
+/** A written expiry notice. */
+export interface ExpiryView {
+  id: string;
+  employee_id: string;
+  leave_type_id: string;
+  year: number;
+  kind: string;
+  generation: number;
+  at_risk: number;
+  carry_units: number;
+  carry_until: string | null;
+  sent_at: string | null;
 }

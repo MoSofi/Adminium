@@ -1074,5 +1074,14 @@
       "alone": "{business}: هذا الرقم غير مُتابَع."
     },
     "test": "رسالة تجريبية من Adminium. اتصال الرسائل النصية يعمل."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "لديك {left, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} متبقية من {year}. يُرحَّل منها حتى {carry, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} إلى {carryUntil}، وما لا تأخذه منها بحلول ذلك التاريخ قد يسقط. أما الباقي ({atRisk, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}) فقد يسقط بعد {yearEnd}، لذا يُرجى أخذه قبل ذلك.",
+      "carryOnly": "لديك {left, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} متبقية من {year}. تُرحَّل إلى {carryUntil}، وما لا تأخذه منها بحلول ذلك التاريخ قد يسقط.",
+      "lapseOnly": "لديك {left, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} متبقية من {year}. يُرجى أخذها بحلول {yearEnd}، وإلا فقد تسقط."
+    },
+    "fresh": "لا يزال لديك {left, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} من {year}. يُرجى أخذها بحلول {takeBy}، وإلا فقد تسقط.",
+    "keep": "يُرجى الاحتفاظ بهذه الرسالة، فهي سجلّك لهذا الإشعار."
   }
 }

@@ -1544,6 +1544,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
     // A notice's mail, in the save's own transaction.
     queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
+    // Whether an expiry notice reached its person: the relay's stamp on its outbox row, read live (the stop list is made below).
+    proof: { secret: env.ADMINIUM_SECRET, consent: { stop: { has: (address) => consent.stop.has(address) } } },
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
   app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));

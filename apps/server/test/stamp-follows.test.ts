@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `stamp.follows` (S15v): a followed copy recalculates formulas and fires no
+ * `stamp.follows`: a followed copy recalculates formulas and fires no
  * stamp, so a date counted from the copy keeps the old one when the row it
  * follows moves (a checklist task's due date, when its list's start date
  * moves). The word on an `addDays` stamp fires it again in the follow's own

@@ -17,6 +17,7 @@
  *   POST /leave/:connectionId/notices/:id/read    my notice, read
  *   POST /leave/:connectionId/expiry/:id/seen     my expiry notice, seen (only once it was sent)
  *   POST /leave/:connectionId/expiry/:id/send     HR sends its stored words again
+ *   POST /leave/:connectionId/expiry/:id/fresh    HR sends a fresh notice for a held lot (`:id` is the lot)
  *   GET  /leave/:connectionId/:table/:id/card     one request, in the shape fixed by who asks
  *   GET  /leave/:connectionId/:table/queue        what waits for me, a page at a time
  *   GET  /leave/:connectionId/:table/team         a manager's direct reports, HR's anyone
@@ -820,6 +821,24 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const data = await onKeptRow(request, request.params.connectionId, ({ runtime, target, rule, userId }) => runtime.expirySend(target, rule, request.params.id, userId));
         await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.send', changes: { after: { id: data.id, sent_at: data.sent_at } } });
         return { data };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/expiry/:id/fresh',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: {
+          params: keptParams,
+          response: { 201: z.object({ data: z.object({ id: z.string(), employee_id: z.string(), leave_type_id: z.string(), year: z.number(), kind: z.string(), generation: z.number(), at_risk: z.number(), carry_units: z.number(), carry_until: z.string().nullable(), sent_at: z.string().nullable(), take_by: z.string() }) }) },
+        },
+      },
+      async (request, reply) => {
+        const { periods, target, rule, userId } = await runsOf(request, request.params.connectionId);
+        const data = await periods.freshNotice(target, rule, userId, request.params.id);
+        await app.rbac.audit(request, { category: 'data', action: 'leave.expiry.fresh', changes: { after: { id: data.id, lot: request.params.id, at_risk: data.at_risk, sent_at: data.sent_at } } });
+        return reply.status(201).send({ data });
       },
     );
 

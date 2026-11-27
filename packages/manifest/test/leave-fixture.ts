@@ -25,7 +25,8 @@ function column(ref: string, kind: LeaveColumnKind): Doc {
     case 'word':
       return { ref, type: 'text', maxLength: 40, nullable: true };
     case 'text':
-      return { ref, type: 'text', maxLength: 191, nullable: true };
+      // An expiry notice keeps its words as sent, which run to a few sentences.
+      return { ref, type: 'text', maxLength: ref === 'text' ? 1000 : 191, nullable: true };
     case 'time':
       return { ref, type: 'timestamptz', nullable: true };
     case 'json':
