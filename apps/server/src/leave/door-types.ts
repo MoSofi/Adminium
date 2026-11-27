@@ -113,13 +113,21 @@ export interface LeaveDoor {
   coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
 }
 
+/** Who covers is named by their account, or by their row of the company, which the server reads the account from. */
 export interface CoverInput {
   for_user_id: string;
-  cover_user_id: string;
+  cover_user_id?: string | undefined;
+  cover?: { employee: string } | undefined;
   from_day: string;
   to_day: string;
 }
 
-export interface CoverRow extends CoverInput {
+export interface CoverRow {
   id: string;
+  for_user_id: string;
+  cover_user_id: string;
+  /** The cover's row of the company. */
+  cover_employee_id: string;
+  from_day: string;
+  to_day: string;
 }

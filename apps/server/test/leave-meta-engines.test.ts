@@ -62,6 +62,14 @@ for (const engine of META_ENGINES) {
       const ended = await w.send('max', 'DELETE', kept(`/covers/${String((JSON.parse(set.body) as { data: { id: string } }).data.id)}`));
       expect(said(ended), ended.body).toBe('ok');
       expect(await audited('leave.cover.end')).toBe(1);
+      // Named by the cover's row: the account is read from the store's people, and the audit says which account it was.
+      const byRow = await w.send('max', 'POST', kept('/covers'), { for_user_id: w.ids['max'], cover: { employee: PERSON.hana }, from_day: '2026-12-28', to_day: '2026-12-29' });
+      expect(byRow.statusCode, byRow.body).toBe(201);
+      expect((JSON.parse(byRow.body) as { data: { cover_user_id: string } }).data.cover_user_id).toBe(w.ids['hana']);
+      const audit = await handle.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'leave.cover.set').orderBy('id').execute();
+      expect(audit).toHaveLength(2);
+      expect(JSON.stringify(audit.at(-1))).toContain(String(w.ids['hana']));
+      expect(said(await w.send('max', 'DELETE', kept(`/covers/${String((JSON.parse(byRow.body) as { data: { id: string } }).data.id)}`)))).toBe('ok');
       const another = await w.ask('bob', asking({ employee_id: PERSON.bob, first_day: '2026-12-21', last_day: '2026-12-22' }));
       expect(another.statusCode, another.body).toBe(201);
       const held = made(another);

@@ -698,18 +698,26 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       return { ...one, door: one.runtime.door };
     }
 
-    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), cover_employee_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+    /** The cover by account (HR's tools), or by their row of the company (a person's picker): one of the two. */
+    const coverBody = z
+      .object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64).optional(), cover: z.object({ employee: z.union([z.string().min(1).max(64), z.number().int()]) }).strict().optional(), from_day: dayText, to_day: dayText })
+      .strict()
+      .superRefine((body, ctx) => {
+        if ((body.cover_user_id === undefined) === (body.cover === undefined)) ctx.addIssue({ code: 'custom', path: ['cover'], message: 'Name the cover once: by cover_user_id or by cover.employee.' });
+      });
 
     app.post(
       '/leave/:connectionId/covers',
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: z.object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64), from_day: dayText, to_day: dayText }).strict(), response: { 201: coverReply } },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: coverBody, response: { 201: coverReply } },
       },
       async (request, reply) => {
         const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
-        const data = await door.coverSet(target, rule, userId, request.body);
+        const { cover, ...rest } = request.body;
+        const data = await door.coverSet(target, rule, userId, { ...rest, ...(cover === undefined ? {} : { cover: { employee: String(cover.employee) } }) });
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.set', changes: { after: { ...data } } });
         // The cover stands whether or not a notice could be written.
         await door.retellReports(target, rule, data.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));

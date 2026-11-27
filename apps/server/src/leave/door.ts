@@ -29,6 +29,14 @@ function personByUser(door: DoorFacts, userId: string, field: string): LeavePers
   return found;
 }
 
+/** A row of the company named as a cover, with the account they sign in with; an unlinked person is refused. */
+function personByRow(door: DoorFacts, employeeId: string): LeavePerson {
+  const found = door.setup.people.get(employeeId);
+  if (found === undefined) throw new ValidationFailedError('That is nobody in this company.', { fields: { cover: { code: 'unknown' } } });
+  if (found.userId === null) throw new ValidationFailedError(`${found.name} has no account here yet, so they cannot cover. Invite them first.`, { fields: { cover: { code: 'not-linked' } } });
+  return found;
+}
+
 /** Who may name a cover for somebody: that person, or HR. */
 function mayCoverFor(door: DoorFacts, forUserId: string): boolean {
   return door.isHr || door.userId === forUserId;
@@ -65,14 +73,19 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     async coverSet(target, rule, userId, input) {
       const look = await loadDoor(target.db, target, rule, userId, deps);
       if (!mayCoverFor(look, input.for_user_id)) throw new AppError(403, 'LEAVE_NOT_DECIDER', 'Only the person or HR can name their cover.');
-      const [covered, cover] = [personByUser(look, input.for_user_id, 'for_user_id'), personByUser(look, input.cover_user_id, 'cover_user_id')];
+      const covered = personByUser(look, input.for_user_id, 'for_user_id');
+      // Named by their row, a refusal is about that field.
+      const field = input.cover === undefined ? 'cover_user_id' : 'cover';
+      const cover = input.cover === undefined ? personByUser(look, input.cover_user_id ?? '', field) : personByRow(look, input.cover.employee);
       await refuseSample(look, covered, cover);
       if (input.to_day < input.from_day) throw new ValidationFailedError('The last day is before the first.', { fields: { to_day: { code: 'before-first' } } });
+      const coverUserId = cover.userId!;
+      const kept = { for_user_id: input.for_user_id, cover_user_id: coverUserId, from_day: input.from_day, to_day: input.to_day };
       // The two people's locks, in the one order: a second cover for the same days waits, then finds this one.
       return withNamedLocks(target, [personLock(target.connectionId, covered.id), personLock(target.connectionId, cover.id)], async (db: LeaveDb) => {
         const door = await loadDoor(db, target, rule, userId, deps);
         const held = door.facts.people.get(cover.id);
-        const refuse = (code: string, message: string) => new ValidationFailedError(message, { fields: { cover_user_id: { code } } });
+        const refuse = (code: string, message: string) => new ValidationFailedError(message, { fields: { [field]: { code } } });
         if (cover.id === covered.id) throw refuse('self', 'Somebody else has to cover for you.');
         if (held?.active !== true) throw refuse('no-account', 'That person cannot sign in.');
         if (cover.managerId === covered.id) throw refuse('own-report', 'Somebody who reports to this person cannot cover for them.');
@@ -80,9 +93,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         if (!held.isHr && !leads) throw refuse('cannot-decide', 'A cover is somebody with people of their own, or in HR.');
         const clash = (await door.kept.coversBetween(input.from_day, input.to_day)).find((row) => row.forUserId === input.for_user_id);
         if (clash !== undefined) throw new AppError(409, 'LEAVE_OVERLAP', 'This person already has a cover on some of those days.', { from_day: clash.from, to_day: clash.to });
-        const made = await door.kept.insert('covers', { ...input });
+        const made = await door.kept.insert('covers', kept);
         deps.invalidate?.(target.connectionId, rule.tables.covers);
-        return { id: String(made['id']), ...input };
+        return { id: String(made['id']), ...kept, cover_employee_id: cover.id };
       });
     },
     async coverDelete(target, rule, userId, id) {

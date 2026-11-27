@@ -75,6 +75,47 @@ for (const [dialect, available] of LEGS) {
       expect(await count()).toBe(1);
     });
 
+    describe('named by their row of the company', () => {
+      const byRow = (who: string, employee: unknown, over: Record<string, unknown> = {}) => w.send(who, 'POST', url(), { for_user_id: w.ids['max'], cover: { employee }, from_day: '2026-11-16', to_day: '2026-11-20', ...over });
+
+      it('reads the account from the row, so the person never needs it', async () => {
+        const reply = await byRow('max', 4);
+        expect(reply.statusCode, reply.body).toBe(201);
+        expect((JSON.parse(reply.body) as { data: Record<string, unknown> }).data).toMatchObject({ for_user_id: w.ids['max'], cover_user_id: w.ids['hana'], cover_employee_id: '4' });
+        expect((await w.rows(`SELECT cover_user_id FROM ${w.real('covers')}`)).map((row) => String(row['cover_user_id']))).toEqual([w.ids['hana']]);
+        await w.rows(`DELETE FROM ${w.real('covers')}`);
+        expect((await byRow('hana', '1', { for_user_id: w.ids['hana'] })).statusCode).toBe(201);
+      });
+
+      it('refuses somebody with no account yet, in plain words', async () => {
+        await w.rows(`UPDATE ${w.real('employees')} SET user_id = NULL WHERE id = 4`);
+        try {
+          const reply = await byRow('max', 4);
+          expect(said(reply)).toBe('422 VALIDATION_FAILED');
+          expect(fieldCode(reply, 'cover')).toBe('not-linked');
+          expect((JSON.parse(reply.body) as { error: { message: string } }).error.message).toBe('Hana has no account here yet, so they cannot cover. Invite them first.');
+        } finally {
+          await w.rows(`UPDATE ${w.real('employees')} SET user_id = '${w.ids['hana']!}' WHERE id = 4`);
+        }
+        expect(await count()).toBe(0);
+      });
+
+      it('judges the row as it judges an account, naming the field it came by', async () => {
+        expect(fieldCode(await byRow('max', 999), 'cover')).toBe('unknown');
+        expect(fieldCode(await byRow('max', 1), 'cover')).toBe('self');
+        expect(fieldCode(await byRow('max', 2), 'cover')).toBe('own-report');
+        expect(fieldCode(await byRow('hana', 3, { for_user_id: w.ids['hana'] }), 'cover')).toBe('cannot-decide');
+        expect(said(await byRow('ann', 4))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(await count()).toBe(0);
+      });
+
+      it('takes one of the two ways of naming a cover, not both or neither', async () => {
+        expect(said(await byRow('max', 4, { cover_user_id: w.ids['hana'] }))).toBe('422 VALIDATION_FAILED');
+        expect(said(await w.send('max', 'POST', url(), { for_user_id: w.ids['max'], from_day: '2026-11-16', to_day: '2026-11-20' }))).toBe('422 VALIDATION_FAILED');
+        expect(await count()).toBe(0);
+      });
+    });
+
     it('is ended by the person or HR; the cover is told no, and anybody else that it is not there', async () => {
       const id = (JSON.parse((await set('max')).body) as { data: { id: string } }).data.id;
       expect(said(await w.send('ann', 'DELETE', `${url()}/${id}`))).toBe('404 NOT_FOUND');
