@@ -44,6 +44,11 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  leave:
+    'One door to leave data on an app’s leave table: a request’s card for whoever has a part in it, deciding '+
+    'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+
+    'sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested '+
+    'requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo)',
   chat:
     'A website chat, for staff: whether its automatic answers can call an AI service and a question tried ' +
     'on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an ' +
