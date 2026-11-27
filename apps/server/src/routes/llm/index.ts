@@ -757,7 +757,9 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
       '/llm/runs/:id/undo/:token',
       { preHandler: guard, schema: { params: runUndoParams, response: { 200: runUndoReply } } },
       async (request) => {
-        const consumed = undoStore.consume(request.params.token);
+        // Read, not spent: only an undo that will go ahead uses the token up (`take`, below).
+        const { token } = request.params;
+        const consumed = undoStore.peek(token);
         if (consumed.status === 'unknown') {
           throw new NotFoundError('Unknown or already-used undo token.', { runId: request.params.id });
         }
@@ -771,6 +773,9 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
         // Only the user who applied the run may undo it (mirrors the CRUD undo).
         if (entry.userId !== null && entry.userId !== actorIdOf(request)) {
           throw new ForbiddenError('Only the user who applied this run can undo it.', 'FORBIDDEN', {});
+        }
+        if (!undoStore.take(token, entry)) {
+          throw new NotFoundError('Unknown or already-used undo token.', { runId: request.params.id });
         }
         await applyService.undoApply(entry.undo);
         await app.rbac.audit(request, {

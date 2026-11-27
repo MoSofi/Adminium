@@ -5,8 +5,9 @@
  * `applyRun` captures a full before-image ({@link ApplyUndo}) inside its write
  * transaction; the apply route parks that image here under a `llmundo_<hex>`
  * token, returns the token in the reply, and the review screen renders it as the
- * toast's Undo action. `POST /llm/runs/:id/undo/:token` consumes the token and
- * replays {@link ApplyService.undoApply} in one transaction.
+ * toast's Undo action. `POST /llm/runs/:id/undo/:token` reads the token, judges
+ * the run id and the user, then spends it and replays
+ * {@link ApplyService.undoApply} in one transaction.
  *
  * Mirrors the CRUD `UndoStore` (crud/undo.ts): tokens are SHA-256-indexed,
  * single-use, expire after the toast window, and record the issuing user so only
@@ -61,14 +62,40 @@ export class LlmApplyUndoStore {
     return { token, entry: stored };
   }
 
-  /** Single-use: any consume removes the token (expired ones report 410-able state). */
-  consume(token: string): LlmUndoConsumeResult {
+  /**
+   * What a token holds, without spending it, so the route can judge the run id
+   * and who is asking first: a token refused to somebody else, or sent with the
+   * wrong run, is still there for the person who applied the run. Only an
+   * expired token goes (it answers 410 once).
+   */
+  peek(token: string): LlmUndoConsumeResult {
     const key = hashToken(token);
     const entry = this.#entries.get(key);
     if (entry === undefined) return { status: 'unknown' };
-    this.#entries.delete(key);
-    if (entry.expiresAt < this.#now()) return { status: 'expired' };
+    if (entry.expiresAt < this.#now()) {
+      this.#entries.delete(key);
+      return { status: 'expired' };
+    }
     return { status: 'ok', entry };
+  }
+
+  /**
+   * Spends the token, only while it still holds the entry `peek` gave. One
+   * synchronous check and delete: of two undos that both passed their checks,
+   * the first to get here goes ahead and the other is told the token is used.
+   */
+  take(token: string, entry: LlmApplyUndoEntry): boolean {
+    const key = hashToken(token);
+    if (this.#entries.get(key) !== entry) return false;
+    this.#entries.delete(key);
+    return true;
+  }
+
+  /** Single-use: `peek` and `take` at once, for a caller with nothing to judge in between. */
+  consume(token: string): LlmUndoConsumeResult {
+    const result = this.peek(token);
+    if (result.status === 'ok') this.take(token, result.entry);
+    return result;
   }
 
   /** Expired entries linger briefly so `consume` can answer 410 instead of 404. */

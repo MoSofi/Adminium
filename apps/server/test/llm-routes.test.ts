@@ -840,6 +840,91 @@ describe('llm routes — runs', () => {
   });
 });
 
+// ── A refused run undo keeps its token ───────────────────────────────────────
+// The token is read first and spent only when the undo goes ahead, as the
+// record undo does: a stranger, a wrong run id or a lost permission leaves it
+// for the person who applied the run.
+
+describe('llm routes — a refused run undo keeps its token', () => {
+  let t: Harness;
+  beforeEach(async () => {
+    t = await buildHarness();
+  });
+  afterEach(async () => {
+    await t.app.close();
+    await t.meta.db.destroy();
+  });
+
+  /** A run applied by the admin, and its undo token. */
+  async function appliedRun(): Promise<{ id: string; token: string }> {
+    const id = await validatedRun(t);
+    const diff = await t.app.inject({ method: 'GET', url: `/api/v1/llm/runs/${id}/diff`, headers: asUser(t.users.admin) });
+    const accepted = (diff.json().diff as { id: string; status: string }[])
+      .filter((d) => d.status === 'conflict' || d.status === 'llm-new' || d.status === 'agree')
+      .map((d) => d.id);
+    const apply = await t.app.inject({ method: 'POST', url: `/api/v1/llm/runs/${id}/apply`, headers: asUser(t.users.admin), payload: { accepted } });
+    expect(apply.statusCode, apply.body).toBe(200);
+    const token = apply.json().undoToken as string;
+    expect(typeof token).toBe('string');
+    return { id, token };
+  }
+  const undo = (user: User, id: string, token: string) =>
+    t.app.inject({ method: 'POST', url: `/api/v1/llm/runs/${id}/undo/${token}`, headers: asUser(user) });
+  const overrides = async (): Promise<number> => (await llmOverridesRepo(t.meta).listForConnection(t.connectionId)).length;
+
+  it('refuses somebody else, and the person who applied the run can still undo it', async () => {
+    const { id, token } = await appliedRun();
+    const before = await overrides();
+    expect(before).toBeGreaterThan(0);
+    const stranger = await undo(t.users.superAdmin, id, token);
+    expect(stranger.statusCode, stranger.body).toBe(403);
+    expect(await overrides()).toBe(before);
+    expect((await undo(t.users.admin, id, token)).statusCode).toBe(200);
+    expect(await overrides()).toBe(0);
+  });
+
+  it('refuses a wrong run id without spending the token', async () => {
+    const { id, token } = await appliedRun();
+    const other = await createByoRun(t);
+    for (const wrong of [other.id, 'no-such-run']) {
+      const refused = await undo(t.users.admin, wrong, token);
+      expect(refused.statusCode, refused.body).toBe(404);
+    }
+    expect(await overrides()).toBeGreaterThan(0);
+    expect((await undo(t.users.admin, id, token)).statusCode).toBe(200);
+    expect(await overrides()).toBe(0);
+  });
+
+  it('refuses the applier who lost the permission, and does not spend the token', async () => {
+    const { id, token } = await appliedRun();
+    const roles = rolesRepo(t.meta);
+    const admin = (await roles.findBySlug('admin'))!;
+    await roles.removeFromUser(t.users.admin.id, admin.id);
+    try {
+      const refused = await undo(t.users.admin, id, token);
+      expect(refused.statusCode, refused.body).toBe(403);
+      expect(refused.json().error.details.permission).toBe('system:llm:run');
+    } finally {
+      await roles.assignToUser(t.users.admin.id, admin.id);
+    }
+    expect(await overrides()).toBeGreaterThan(0);
+    expect((await undo(t.users.admin, id, token)).statusCode).toBe(200);
+    expect(await overrides()).toBe(0);
+  });
+
+  it('is still used once: a second undo, or two at the same moment, lets one through', async () => {
+    const first = await appliedRun();
+    expect((await undo(t.users.admin, first.id, first.token)).statusCode).toBe(200);
+    expect((await undo(t.users.admin, first.id, first.token)).statusCode).toBe(404);
+
+    const second = await appliedRun();
+    const both = await Promise.all([undo(t.users.admin, second.id, second.token), undo(t.users.admin, second.id, second.token)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+    const undone = (await auditRepo(t.meta).list({ category: 'llm' })).filter((e) => e.action === 'llm.run.undo');
+    expect(undone).toHaveLength(2);
+  });
+});
+
 // ── The two run routes that used to be KNOWN GAPS ────────────────────────────
 // `src/audit/coverage.ts` proves the marker exists; these prove the row does.
 
