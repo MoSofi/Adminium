@@ -96,7 +96,10 @@ export default {
     "statusExpired": "Udløbet",
     "emptyTitle": "Ingen eksporter endnu",
     "emptyBody": "Anmod om en ovenfor — artefakter vises her med deres status.",
-    "new": "Ny eksport"
+    "new": "Ny eksport",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# linje om en eksempelperson er udeladt. Filen indeholder kun rigtige medarbejdere.} other {# linjer om eksempelpersoner er udeladt. Filen indeholder kun rigtige medarbejdere.}}"
+    }
   },
   "builder": {
     "title": "Ny eksport",

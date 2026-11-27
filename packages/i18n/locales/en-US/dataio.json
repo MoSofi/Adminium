@@ -86,7 +86,10 @@
     "statusExpired": "Expired",
     "emptyTitle": "No exports yet",
     "emptyBody": "Request one above — artifacts appear here with their status.",
-    "new": "New export"
+    "new": "New export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# line about a sample person was left out. Only real staff are in this file.} other {# lines about sample people were left out. Only real staff are in this file.}}"
+    }
   },
   "builder": {
     "badge": {

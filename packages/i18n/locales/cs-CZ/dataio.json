@@ -86,7 +86,10 @@
     "statusExpired": "Vypršelo",
     "emptyTitle": "Zatím žádné exporty",
     "emptyBody": "Vyžádejte si jeden výše — artefakty se zde objeví se svým stavem.",
-    "new": "Nový export"
+    "new": "Nový export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {Vynechán # řádek o ukázkové osobě. V souboru jsou jen skuteční zaměstnanci.} few {Vynechány # řádky o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.} many {Vynecháno # řádku o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.} other {Vynecháno # řádků o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.}}"
+    }
   },
   "builder": {
     "title": "Nový export",

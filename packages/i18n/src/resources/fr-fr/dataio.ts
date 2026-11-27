@@ -96,7 +96,10 @@ export default {
     "statusExpired": "Expiré",
     "emptyTitle": "Aucun export pour l’instant",
     "emptyBody": "Demandez-en un ci-dessus — les artefacts apparaissent ici avec leur statut.",
-    "new": "Nouvel export"
+    "new": "Nouvel export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# ligne concernant une personne d’exemple a été omise. Ce fichier ne contient que votre personnel réel.} other {# lignes concernant des personnes d’exemple ont été omises. Ce fichier ne contient que votre personnel réel.}}"
+    }
   },
   "builder": {
     "title": "Nouvel export",

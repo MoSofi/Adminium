@@ -2028,7 +2028,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         await app.rbac.resolve(request); // 401 without a principal
         const actor = principalId(request);
-        const result = undoStore.consume(request.params.token);
+        // Read, not spent: only an undo that will go ahead uses the token up (`spend`, below).
+        const { token } = request.params;
+        const result = undoStore.peek(token);
         if (result.status === 'unknown') {
           throw new NotFoundError('Unknown or already-used undo token.', {});
         }
@@ -2046,6 +2048,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             permission,
           });
         }
+        const spend = (): void => {
+          if (!undoStore.take(token, entry)) throw new NotFoundError('Unknown or already-used undo token.', {});
+        };
         const view = await viewFor(entry.connectionId);
         const table = view.table(entry.tableId);
         const { db, dialect } = await manager.data(entry.connectionId);
@@ -2074,11 +2079,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         // A status move the app lists an undo for is taken back by that move: judged, stamped and told like any.
-        if (entry.moveBack !== undefined) return undoByMove(request, undone, entry, entry.moveBack);
+        if (entry.moveBack !== undefined) {
+          spend();
+          return undoByMove(request, undone, entry, entry.moveBack);
+        }
         // A token issued before the table kept states: the rule decides now.
         if (takesStateBack(undone, entry.children, entry.links)) {
           throw new ConflictError('This record moves through states, so a change to it cannot be undone.', 'CONFLICT', { reason: 'UNDO_STATES' });
         }
+        spend();
         const context = requestWriteContext(request, 'undo');
         const hookAction = UNDO_WRITE[entry.action];
         // Before hooks judge the restore like any other write, before the

@@ -86,7 +86,10 @@
     "statusExpired": "Abgelaufen",
     "emptyTitle": "Noch keine Exporte",
     "emptyBody": "Oben einen anfordern — Artefakte erscheinen hier mit ihrem Status.",
-    "new": "Neuer Export"
+    "new": "Neuer Export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# Zeile zu einer Beispielperson wurde weggelassen. In dieser Datei stehen nur echte Mitarbeitende.} other {# Zeilen zu Beispielpersonen wurden weggelassen. In dieser Datei stehen nur echte Mitarbeitende.}}"
+    }
   },
   "builder": {
     "title": "Neuer Export",

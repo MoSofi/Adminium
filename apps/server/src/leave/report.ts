@@ -75,8 +75,20 @@ async function labelsOf(target: WriteTarget, tableId: string): Promise<Map<strin
   return new Map(rows.flatMap((row) => (row[column.name] === null || row[column.name] === undefined ? [] : [[String(row['id']), String(row[column.name])] as const])));
 }
 
-/** The report's lines for a period, sorted by person and day. Reads only. */
-export async function leaveReportRows(target: WriteTarget, rule: TableLeaveRule, input: LeaveReportInput, runtime: Pick<LeaveRuntime, 'isSample'>, now: number): Promise<LeaveReportRow[]> {
+/** What the file holds: real staff's lines, and how many lines of sample people were left out. */
+export interface LeaveReport {
+  rows: LeaveReportRow[];
+  sampleRowsSkipped: number;
+}
+
+/**
+ * The report's lines for a period, sorted by person and day. Reads only.
+ *
+ * A sample person is left out whole: their name must never reach whoever runs
+ * pay. Their lines are still worked out, as of `sampleAsOf` as every leave
+ * read does, so the file can say how many it skipped.
+ */
+export async function leaveReportRows(target: WriteTarget, rule: TableLeaveRule, input: LeaveReportInput, runtime: Pick<LeaveRuntime, 'isSample'>, now: number): Promise<LeaveReport> {
   const db = target.db as unknown as LeaveDb;
   const setup = await readSetup(db, rule, now);
   const kept = keptRows(db, target.view, rule, target.dialect);
@@ -84,12 +96,14 @@ export async function leaveReportRows(target: WriteTarget, rule: TableLeaveRule,
   const wanted = input.locationIds === undefined ? null : new Set(input.locationIds);
   const within = (day: string): boolean => day >= input.from && day <= input.to;
   const out: LeaveReportRow[] = [];
+  let sampleRowsSkipped = 0;
 
   for (const person of setup.people.values()) {
     if (wanted !== null && (person.locationId === null || !wanted.has(person.locationId))) continue;
     const stored = await kept.days(person.id);
     if (!stored.some((row) => row.live && within(row.day))) continue;
-    const sampleAsOf = rule.sampleAsOf !== undefined && (await runtime.isSample(target, rule, person.id)) ? rule.sampleAsOf : null;
+    const sample = await runtime.isSample(target, rule, person.id);
+    const sampleAsOf = sample && rule.sampleAsOf !== undefined ? rule.sampleAsOf : null;
     const today = todayOf(setup, person.id);
     const basis = countFactsOf(setup, person.id).basis ?? 'days';
     for (const type of setup.types.values()) {
@@ -112,6 +126,10 @@ export async function leaveReportRows(target: WriteTarget, rule: TableLeaveRule,
         byDate.set(row.day, held);
       }
       for (const [date, held] of byDate) {
+        if (sample) {
+          sampleRowsSkipped += 1;
+          continue;
+        }
         out.push({
           personId: person.id,
           name: names.get(person.id) ?? `Person ${person.id}`,
@@ -126,5 +144,5 @@ export async function leaveReportRows(target: WriteTarget, rule: TableLeaveRule,
     }
   }
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-  return out.sort((a, b) => order(a.name, b.name) || order(a.personId, b.personId) || order(a.date, b.date) || order(a.type, b.type));
+  return { rows: out.sort((a, b) => order(a.name, b.name) || order(a.personId, b.personId) || order(a.date, b.date) || order(a.type, b.type)), sampleRowsSkipped };
 }
