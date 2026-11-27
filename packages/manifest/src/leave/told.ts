@@ -7,7 +7,7 @@
  */
 import { decidersOf, type DeciderFacts, type DeciderRequest } from './deciders.js';
 
-export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'recorded' | 'returned';
+export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'recorded' | 'returned' | 'adjusted';
 
 /** Why this person is the one told. */
 export type ToldReason = 'yours' | 'manager' | 'cover' | 'next-up' | 'hr';
@@ -17,8 +17,8 @@ export interface Told {
   reason: ToldReason;
 }
 
-/** The events the person themselves is told of; every other tells whoever decides it now. */
-const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'withdrawn', 'recorded', 'returned']);
+/** The events the person themselves is told of; every other tells whoever decides it now. `adjusted` is HR's recount or change of terms moving their days. */
+const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'withdrawn', 'recorded', 'returned', 'adjusted']);
 
 /** Who is told of this event on this request, each once. */
 export function whoIsTold(kind: LeaveNoticeKind, request: DeciderRequest, facts: DeciderFacts): Told[] {

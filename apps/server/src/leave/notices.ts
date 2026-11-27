@@ -15,13 +15,14 @@ import type { LeaveDb, LeaveDeps } from './types.js';
 export const noticeOutboxKind = (kind: string): string => `leave-${kind}`;
 
 /** Write a notice for each person told. Answers what to run once the transaction commits. */
-export async function tellPeople(db: LeaveDb, ctx: Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>, deps: LeaveDeps, event: { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null }, told: readonly core.Told[]): Promise<(() => void)[]> {
+export async function tellPeople(db: LeaveDb, ctx: Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>, deps: LeaveDeps, event: { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null; key?: string | undefined }, told: readonly core.Told[]): Promise<(() => void)[]> {
   const after: (() => void)[] = [];
   const connectionId = ctx.target.connectionId;
   const notices = ctx.kept.table('notices');
   const appKey = deps.queueIn === undefined ? null : ((await deps.appKeyOf?.(connectionId, ctx.target.table.id)) ?? null);
   for (const one of told) {
-    const postKey = core.noticePostKey({ kind: event.kind, requestId: event.requestId, step: event.step, personId: one.personId, reason: one.reason });
+    // A notice about no one request (a run's line) names what it is about in its key instead.
+    const postKey = core.noticePostKey({ kind: event.kind, requestId: event.key ?? event.requestId, step: event.step, personId: one.personId, reason: one.reason });
     if ((await ctx.kept.byPostKey('notices', postKey)) !== null) continue;
     const row = await ctx.kept.insert('notices', {
       employee_id: one.personId,

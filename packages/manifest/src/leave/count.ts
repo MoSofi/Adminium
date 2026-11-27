@@ -115,6 +115,19 @@ export function holidaysWithin(facts: CountFacts, year: number, within: (term: W
   return out;
 }
 
+/**
+ * What one half of a day counts now, on what is true today: 0 on a day the
+ * person does not work, or one their location is closed. A recount compares
+ * this with what a booked day was counted as.
+ */
+export function partUnits(facts: Pick<CountFacts, 'terms' | 'patterns' | 'holidays' | 'basis'>, day: CivilDay, part: DayPart): number {
+  const term = termOn(facts.terms, day);
+  const pattern = term === undefined ? undefined : facts.patterns[term.pattern];
+  const minutes = pattern === undefined ? 0 : patternMinutes(pattern, day);
+  if (minutes <= 0 || facts.holidays[day] !== undefined) return 0;
+  return halves((facts.basis ?? 'days') === 'minutes' ? minutes : UNITS_PER_DAY)[part];
+}
+
 /** The days a request takes, and why each other day of it is not one. */
 export function countDays(facts: CountFacts, from: CivilDay, to: CivilDay, first: PartChoice = 'full', last: PartChoice = 'full'): DayCount {
   const out: DayCount = { units: 0, days: [], skipped: [] };

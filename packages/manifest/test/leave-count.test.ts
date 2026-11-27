@@ -55,6 +55,15 @@ describe('civil days', () => {
 });
 
 describe('the day count', () => {
+  it('counts one half of a day as it stands today, and nothing on a day off', () => {
+    expect([core.partUnits(facts(), '2026-11-16', 'am'), core.partUnits(facts(), '2026-11-16', 'pm')]).toEqual([500, 500]);
+    expect(core.partUnits(facts(), '2026-11-21', 'am')).toBe(0);
+    expect(core.partUnits(facts(), '2026-12-25', 'pm')).toBe(0);
+    expect(core.partUnits(facts(), '2026-12-24', 'am')).toBe(0);
+    expect(core.partUnits(facts({ terms: [{ from: '2020-01-01', to: null, pattern: 'mtw' }] }), '2026-11-20', 'am')).toBe(0);
+    expect([core.partUnits(facts({ basis: 'minutes' }), '2026-11-16', 'am'), core.partUnits(facts({ basis: 'minutes' }), '2026-11-16', 'pm')]).toEqual([240, 240]);
+  });
+
   it('counts a week, and says why the weekend is not in it', () => {
     const out = core.countDays(facts(), '2026-11-16', '2026-11-22');
     expect(out.units).toBe(5000);
