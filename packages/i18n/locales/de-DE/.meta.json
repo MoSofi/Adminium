@@ -30635,6 +30635,14 @@
     "status": "mt",
     "srcHash": "5f73b1ca305f"
   },
+  "studio.hostedApps.install.peopleGrants.body": {
+    "status": "mt",
+    "srcHash": "a9d3e7c74da3"
+  },
+  "studio.hostedApps.install.peopleGrants.title": {
+    "status": "mt",
+    "srcHash": "250d4dfb102a"
+  },
   "studio.hostedApps.install.plan.create": {
     "status": "mt",
     "srcHash": "6e157c5da441"

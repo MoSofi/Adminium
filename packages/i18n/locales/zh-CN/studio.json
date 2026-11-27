@@ -868,6 +868,10 @@
         "title": "某个角色可以删除个人数据",
         "body": "{roles} 可以在隐私页面查找、下载并删除此服务器保存的关于某人的全部数据。"
       },
+      "peopleGrants": {
+        "title": "有角色可管理员工账户",
+        "body": "{roles} 可以邀请此应用的员工、暂停其账户并为其签发新的登录链接，但不能授予任何角色。"
+      },
       "footerStepVersion": "第 {n} 步，共 {total} 步 · {app} {version}",
       "refundGrants": {
         "title": "谁可以退还在线付款",

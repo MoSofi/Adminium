@@ -878,6 +878,10 @@ export default {
         "title": "En rolle kan slette personer",
         "body": "{roles} kan finde, hente og slette alt, hvad denne server gemmer om en person, på privatlivssiden."
       },
+      "peopleGrants": {
+        "title": "En rolle kan administrere medarbejderkonti",
+        "body": "{roles} kan invitere denne apps medarbejdere, suspendere dem og udstede nye loginlinks til dem. De kan ikke tildele roller."
+      },
       "footerStepVersion": "Trin {n} af {total} · {app} {version}",
       "refundGrants": {
         "title": "Hvem må refundere onlinebetalinger",

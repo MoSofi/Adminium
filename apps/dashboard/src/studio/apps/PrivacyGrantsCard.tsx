@@ -27,6 +27,24 @@ export function PrivacyGrantsCard({ grants }: { grants: readonly { role: string;
   );
 }
 
+/** The roles that would invite and stop the app's staff: said before anyone agrees to install it. */
+export function PeopleGrantsCard({ grants }: { grants: readonly { role: string; roleName: string }[] }) {
+  if (grants.length === 0) return null;
+  return (
+    <section className="rounded-[14px] border border-warn/30 bg-warn-soft p-[14px]" data-testid="people-grants">
+      <h3 className="flex items-center gap-[9px] text-[13px] font-extrabold">
+        <ShieldAlert aria-hidden className="size-4 text-warn" />
+        {t('studio:hostedApps.install.peopleGrants.title', 'A role can manage staff accounts')}
+      </h3>
+      <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+        {t('studio:hostedApps.install.peopleGrants.body', '{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role.', {
+          roles: namesList(grants.map((grant) => grant.roleName)),
+        })}
+      </p>
+    </section>
+  );
+}
+
 /**
  * An update's word on the grants its roles are given that the running
  * version's were not: finding and erasing people's data, or an add-on's
@@ -37,13 +55,16 @@ export function RoleGrantsAddedCard({
   privacy,
   addOn,
   refund = [],
+  people = [],
 }: {
   privacy: readonly { role: string; roleName: string }[];
   addOn: readonly { role: string; roleName: string; addOn: string }[];
   /** Roles newly given the app's refund right (`payments:@:refund`). */
   refund?: readonly { role: string; roleName: string }[];
+  /** Roles newly given the app's people door (`people:@:manage`). */
+  people?: readonly { role: string; roleName: string }[];
 }) {
-  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0) return null;
+  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0) return null;
   const addOns = [...new Set(addOn.map((grant) => grant.addOn))];
   return (
     <section className="rounded-[14px] border border-warn/30 bg-warn-soft p-[14px]" data-testid="role-grants-added">
@@ -62,6 +83,13 @@ export function RoleGrantsAddedCard({
         <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
           {t('studio:hostedApps.update.grantsAdded.refund', '{roles} can give back money customers paid online for this app’s records.', {
             roles: namesList(refund.map((grant) => grant.roleName)),
+          })}
+        </p>
+      )}
+      {people.length === 0 ? null : (
+        <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+          {t('studio:hostedApps.install.peopleGrants.body', '{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role.', {
+            roles: namesList(people.map((grant) => grant.roleName)),
           })}
         </p>
       )}

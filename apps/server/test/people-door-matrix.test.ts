@@ -8,7 +8,7 @@
  * The app's own database is SQLite here. Its other engines are the door suites'
  * (`people-door-*.test.ts`), which run with a SQLite meta store.
  */
-import { apiKeysRepo, jobsRepo, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, usersRepo, type User } from '@adminium/meta';
+import { apiKeysRepo, jobsRepo, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, settingsRepo, usersRepo, type User } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -30,7 +30,117 @@ const DAY = 86_400_000;
 type Result = { row: string; outcome: string; reason?: string; userId?: string; emailSent?: boolean; slip?: { token: string; short: string | null } };
 const reasonOf = (body: string): unknown => (JSON.parse(body) as { error?: { details?: { reason?: unknown } } }).error?.details?.reason;
 
+/** The smallest app with a private calendar feed: a team, and the visits booked with them. */
+function feedApp(): Record<string, unknown> {
+  const id = { ref: 'id', type: 'int', role: 'pk' };
+  const text = (ref: string, maxLength = 120) => ({ ref, type: 'text', maxLength, nullable: true });
+  const fk = (ref: string, references: string, nullable = true) => ({ ref, type: 'fk', references, nullable });
+  return {
+    kind: 'app',
+    manifestVersion: 1,
+    key: 'feeds',
+    name: 'Feeds',
+    version: '0.1.0',
+    publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
+    license: 'AGPL-3.0-only',
+    description: { key: 'mft.feeds.desc', fallback: 'Visits.' },
+    categories: ['operations'],
+    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    navGroups: [{ key: 'feeds', label: { 'en-US': 'Feeds' }, order: 1 }],
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'settings', columns: [id, text('name'), text('address'), text('website'), text('calendar_detail', 16), { ref: 'grid', type: 'int', default: 15 }] },
+        { ref: 'team', columns: [id, text('first_name'), { ref: 'email', type: 'text', maxLength: 254, nullable: true }, { ref: 'active', type: 'bool', default: true }, { ref: 'position', type: 'int', default: 1 }] },
+        { ref: 'services', columns: [id, text('name'), { ref: 'minutes', type: 'int', default: 60 }] },
+        { ref: 'team_services', columns: [id, fk('team_id', 'team', false), fk('service_id', 'services', false)] },
+        { ref: 'hours', columns: [id, { ref: 'weekday', type: 'enum', enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }, text('opens', 5), text('closes', 5)] },
+        { ref: 'customers', columns: [id, { ref: 'email', type: 'text', maxLength: 254, unique: true }, text('name')] },
+        {
+          ref: 'visits',
+          columns: [
+            id,
+            fk('customer_id', 'customers', false),
+            fk('team_id', 'team'),
+            fk('service_id', 'services', false),
+            { ref: 'starts_at', type: 'timestamptz' },
+            { ref: 'minutes', type: 'int', default: 60 },
+            { ref: 'state', type: 'enum', enum: ['booked', 'cancelled'], default: 'booked' },
+            text('code', 20),
+            { ref: 'revision', type: 'int', default: 0 },
+          ],
+          booking: {
+            start: 'starts_at',
+            minutes: 'minutes',
+            resource: 'team_id',
+            kind: 'service_id',
+            countWhere: { column: 'state', values: ['booked'] },
+            eligible: { table: 'team_services', resource: 'team_id', kind: 'service_id', order: { table: 'team', column: 'position', active: 'active' } },
+            hours: { practice: { table: 'hours', weekday: 'weekday', opens: 'opens', closes: 'closes' } },
+            grid: { table: 'settings', column: 'grid' },
+            calendar: {
+              revision: 'revision',
+              title: ['service_id', 'name'],
+              code: 'code',
+              person: ['team_id', 'first_name'],
+              studio: { name: { table: 'settings', column: 'name' }, address: { table: 'settings', column: 'address' }, website: { table: 'settings', column: 'website' } },
+              notice: { 'en-US': 'Declining in your calendar does not cancel.' },
+              feed: { own: 'email', active: 'active', detail: { table: 'settings', column: 'calendar_detail' }, customer: ['customer_id', 'name'] },
+            },
+          },
+        },
+      ],
+    },
+    roles: [{ key: 'rep', name: 'Rep', permissions: ['app:@:staff', 'table:@team:read', 'table:@team:update', 'table:@visits:read', 'page:@feeds-visits:view'] }],
+    pages: [{ ref: 'feeds-visits', template: 'page-crud', title: { key: 't.visits', fallback: 'Visits' }, nav: { group: 'feeds', icon: 'list', order: 1 }, bindings: { rows: 'visits' } }],
+    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
+  };
+}
+
 for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`a calendar feed under an end date (meta on ${engine.name})`, () => {
+    let handle: MetaHandle;
+    let f: WholeServer;
+
+    beforeAll(async () => {
+      handle = await engine.make();
+      f = await wholeServer('sqlite', feedApp(), { meta: handle.meta, people: { ivy: ['rep'] } });
+      await settingsRepo(f.meta).set('system.publicOrigin', 'https://admin.feeds.example' as never);
+      await settingsRepo(f.meta).set('system.instanceId', 'install-test' as never);
+      const real = (ref: string): string => f.t(ref).slice(f.t(ref).lastIndexOf('.') + 1);
+      await f.rows(`INSERT INTO ${real('team')} (id, first_name, email, position) VALUES (1, 'Ivy', 'ivy@feeds.test', 1)`);
+    }, 240_000);
+    afterAll(async () => {
+      await f?.close();
+      await handle?.destroy();
+    }, 60_000);
+
+    it('the link stops the moment the date passes, and stays stopped after the leaving run', async () => {
+      const query = `connection=${f.connectionId}&table=${encodeURIComponent(f.t('visits'))}&row=1`;
+      const asked = await f.get('ivy', `/api/v1/calendar-feed?${query}`);
+      expect(asked.statusCode, asked.body).toBe(200);
+      const { link, own } = (asked.json() as { data: { link: string; own: boolean } }).data;
+      expect(own).toBe(true);
+      const path = new URL(link).pathname;
+      const feed = () => f.app.inject({ method: 'GET', url: path, remoteAddress: '10.97.0.1' });
+      const open = await feed();
+      expect(open.statusCode, open.body).toBe(200);
+      expect(open.body).toContain('BEGIN:VCALENDAR');
+      const dead = await f.app.inject({ method: 'GET', url: `/x/cal/${'A'.repeat(80)}.ics`, remoteAddress: '10.97.0.2' });
+      expect(dead.statusCode).toBe(404);
+
+      await usersRepo(f.meta).setAccessEnd(f.ids['ivy']!, Date.now() - 1);
+      const ended = await feed();
+      expect([ended.statusCode, ended.body], 'before the run').toEqual([404, dead.body]);
+
+      await jobsRepo(f.meta).enqueue({ kind: PEOPLE_ACCESS_END_JOB, payload: {}, dedupeKey: `${PEOPLE_ACCESS_END_JOB}:feed`, maxAttempts: 1 });
+      await f.jobs();
+      expect(await usersRepo(f.meta).findById(f.ids['ivy']!)).toMatchObject({ status: 'suspended', accessEndsAt: null });
+      const after = await feed();
+      expect([after.statusCode, after.body], 'after the run').toEqual([404, dead.body]);
+    }, 120_000);
+  });
+
   describe.skipIf(!engine.available)(`the people door, whole (meta on ${engine.name})`, () => {
     let handle: MetaHandle;
     let s: WholeServer;
