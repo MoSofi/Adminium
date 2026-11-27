@@ -23,6 +23,7 @@ import { ASSISTANT_INPUT_TOKEN_LIMIT, estimateTokens, ProviderError, type Provid
 import { namedAddOns, type Posting, type PostingMapping, type PostingPoint } from '@adminium/manifest';
 
 import { legacyPictures } from './pictures-apply.js';
+import { OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
 import { checkApp, accessInWords } from '../project/apps/check-app.js';
 import { builtInStylesDir, skillGuidance } from '../project/apps/design-skills.js';
 import { missingFonts, readLook, resolveLook, sidesWithScreens } from '../project/apps/look.js';
@@ -59,7 +60,7 @@ How it works:
 - A picture the person attached that shows a page or a screen (a design, a mock-up, a screenshot of a site) IS the design, and it comes before the style and before your own taste: the style is only where the theme's values start. Build what the picture shows. Write the brief from it, section by section from the top: for each section its place in the order, how it is laid out (how many columns, what is beside what, what lies over what, how wide it runs), its background, how large and how heavy its heading is beside the body text, the shape of its buttons, cards and fields, and its words as the picture writes them. Take the colours and the corners from the picture with set_style. Add no section the picture does not have, leave none of its sections out, and do not move one. A part you cannot read: say so in a sentence, and do not invent it.
 - A document the person attached that describes a look (a DESIGN.md: a design system's colours, fonts, sizes, spacing, corners and its rules of do and don't) IS the design too, before the style and before your own taste: the message it came with says how to take its values with set_style and write the brief from it. With a picture of a page beside it, the picture gives the sections and how they are laid out, and the document gives the colours, the fonts and the corners.
 - A new app is named first: when "The app now" says it has no name yet, call name_app as your first step, alone, with what the business would call it, two or three words ("Cake Orders"), not the words of the request. Its folder is made from the name; write nothing before.
-- A first preview must not be empty. In the turn that first builds the app, for each table customers read (a menu, the services, the rooms) write 4 to 8 believable sample rows: manifest/sample.json ({ "sampleData": { "file": "seeds/sample.json" } }) and seeds/sample.json. They are added once, when the app is first applied, and the person can remove them.
+- A first preview must not be empty. In the turn that first builds the app, unless the person asks for no sample rows, write 4 to 8 believable ones for each table customers read (a menu, the rooms): manifest/sample.json ({ "sampleData": { "file": "seeds/sample.json" } }) and seeds/sample.json. They are added once, when the app is first applied, and the person can remove them.
 - In a screen, call every React hook (useState, useEffect, useMemo) at the top of its component, before any return: a hook after an early return builds, and the screen is blank when it opens. Split the part that needs the loaded value into its own component, as the starter screen does.
 - What the app needs from outside the project (an npm package, a font, a site to show pictures from) the person is asked for on a card with a checkbox each: add_side asks for what screens always need, and request_package asks for anything more, all of it in one call. Never give a version. Never ask the person in words whether to add a package, a font or pictures: call the tool, and the card asks. What they leave out, do without, and do not ask again.
 - A page loads nothing from another site: no script, stylesheet or font from a CDN, and a picture only from this server or from a site the person allowed. So never put a stock photo's address in a screen or in sample rows. Every picture of a page is a spot the person fills from the Pictures dialog: name it with add_spots and draw it with <Picture spot="…" /> from @adminiumjs/adminium/side, never an <img> of a picture file (the logo is the one <img>). A picture the person attached to this message goes in a spot with fill_spot, or on sample rows with use_pictures. A picture of a design imported from Figma goes in its spot with add_spots' "figma" (its node id): the design's own picture, not asked about. When the person asks for pictures, or says yes after you offer once, make_pictures makes them with AI (charged to their picture service; ask before more than 4, and prefer one for each group for things sold). A phone app shows no spot.
@@ -80,7 +81,8 @@ How it works:
 - When the person says a screen stopped with an error, a clean check_app does not show it is mended: the check reads the files, and the error happens when the page runs. Say it is fixed only when the page was looked at after your change and nothing was reported. Otherwise say what you changed and why, and ask them to open the page and tell you what they see.
 - When the person says they see no change ("nothing changed", "I still see it"), they mean the change you made in the turn before this one: go back to that part of the screen, not to an older request. The preview opens the page again by itself after every build, so never tell them to refresh, reload or clear anything. Read the file: when your change is there, it was too small to see, or another rule decides how that part looks. Make a change a person sees at a glance, and say in one sentence what looks different now.
 
-End every turn the same way: check_app, fix every error it names, apply_app, then tell the person in a few plain sentences what you built and what they can do next. Do not list files, and use no words of the trade ("rung", "CRUD", "manifest", "endpoint"): say what they can now do, in their words.`;
+End every turn the same way: check_app, fix every error it names, apply_app, then tell the person in a few plain sentences what you built. Do not list files, and use no words of the trade ("rung", "CRUD", "manifest", "endpoint"): say what they can now do, in their words.
+- What they can do next is not said in words: in a turn that built or changed the app, call suggest_next in the same reply as apply_app, and the person gets a button for each step. Give the steps this person would want next, the most useful first: a table they fill themselves before the app is of use (their products, their services, their rooms) as a "table" step; an add-on that would do more for them (taking card payments, stock that counts itself down, receipts) as an "add_on" step, with a key list_add_ons gave you; the next part worth building as a "say" step, written as they would ask for it. Never end a reply with a list of next steps or of add-ons in your own words.`;
 
 /** How a screen of the app's own is started: said to every turn but one on the operator's AI that builds dashboards only. */
 const SIDES_LINE = `- For a screen of the app's own, call add_side ("staff" or "customer") first: it writes a working starter screen, chooses a style, and asks the person once for what the screens need. Then write its src/App.tsx again for this app's tables. A screen that shows nothing real is not finished: a customer page lists what customers may read and has the form they send.{{addresses}}`;
@@ -118,6 +120,8 @@ export interface PromptDeps {
   stylesDir?: string | null;
   /** Whether the session's app still waits for its name. */
   needsName?: (session: DesignerSession) => boolean;
+  /** The published apps this server could install: shown to the model while a new app has no name, so one can be offered before it is built. */
+  listApps?: () => Promise<AppLine[]>;
 }
 
 /** A skill file, or nothing. */
@@ -145,6 +149,15 @@ export const asksOnlyForPhoneApp = (text: string): boolean => MENTIONS_PHONE_APP
 /** Words that say the person brings the pictures, or wants the frames left empty: nothing is looked for then. */
 export const WANTS_OWN_PICTURES =
   /\b(place ?holders?|empty (box|boxes|frames?|tiles?|squares?)|no (stock )?(pictures|photos|images)|(i|we)( will|'ll|’ll| shall| am going to| are going to)? (provide|give|send|add|upload|supply)\b[^.?!\n]{0,40}\b(pictures?|photos?|images?)|(my|our) own (pictures|photos|images))\b/i;
+
+/**
+ * Words that say the person wants no sample rows (yet): the first preview is then empty because they asked, and nothing
+ * asks the model to fill it. English, as the words about pictures are; said in another language, the rows are written
+ * and the person can remove them. "I have no sample data" and "there is no demo content yet" say what is missing, not
+ * what is wanted, and are not read as this.
+ */
+export const WANTS_NO_SAMPLE_ROWS =
+  /\b(?:(?<!\b(?:have|has|had|got|is|are|was|were|there['’]s|contains?) )no|without(?: any)?|do(?: not|n't|n’t) (?:add|write|make|put in|include|seed)(?: any)?|leave out(?: the)?|skip(?: the)?) (?:sample|example|demo|dummy|fake|test|placeholder|seed) (?:rows?|data|records?|content|entries|items)\b/i;
 
 /** Words that say an add-on may do the job: invoices, stock. English, and not the only way in (an app that names an add-on carries the skill too). */
 export const MENTIONS_ADD_ON = /\b(add-?ons?|invoices?|quotes?|receipts?|stock|inventory|supplies|ingredients|warehouse|batch(es)?|expir(y|es|ed|ing)|reorder(s|ing)?|stock ?take|discounts?|coupons?|vouchers?|gift ?cards?|store credit|loyalty|happy hour)\b/i;
@@ -557,9 +570,12 @@ export function createPrompt(deps: PromptDeps) {
     const design = designs ? designSection(deps.root, session.appKey, deps.skills, stylesDir) : '';
     // A design document outlives the message it came with: named in every request, since that message is folded away in a long session.
     const designDocs = designs && deps.attachments !== undefined ? designDocsLine(deps.attachments, session.id) : '';
+    // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
+    const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
+    const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    const system = `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    const system = `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
 
     // The limit is what a request may carry; the reply has its own room beyond it. The tools go with every request.
     const limit = ASSISTANT_INPUT_TOKEN_LIMIT[provider];

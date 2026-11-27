@@ -11,10 +11,14 @@
  *    keeps about them, each with its count.
  *  - "Download everything" queues a .zip; this person's downloads are listed
  *    below with their expiry, each fetched by its id alone.
+ *  - A person known only by phone gets the same .zip from their number
+ *    (`POST /privacy/phone/exports`): the rows that hold it, its texts, its
+ *    text consent and its do-not-text entry. "Erase…" beside it opens the
+ *    same erase dialog by that number.
  *  - "Erase…" opens the erase dialog (`EraseDialog.tsx`); once it is done,
  *    the "Erased" line with the way to the audit log.
  *
- * The address typed is held in this tab's state alone: it goes to the
+ * The address (or number) typed is held in this tab's state alone: it goes to the
  * server in request bodies, never in the page's address, a query key or a
  * log line.
  */
@@ -50,18 +54,19 @@ import {
   Workflow,
   type LucideIcon,
   Package,
+  Smartphone,
   Star,
 } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Input, Skeleton } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
-import { EraseDialog } from './EraseDialog.js';
+import { EraseDialog, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestExport, type FoundSource, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestExport, requestPhoneExport, type FoundSource, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -207,7 +212,8 @@ export function PersonDataTab(): ReactNode {
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<PersonFound | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [erasing, setErasing] = useState(false);
+  const [erasing, setErasing] = useState<EraseSubject | null>(null);
+  const [phone, setPhone] = useState('');
   const [done, setDone] = useState<{ filesFailed: number } | null>(null);
   const [asking, setAsking] = useState(false);
   const doneRef = useRef<HTMLElement>(null);
@@ -300,7 +306,7 @@ export function PersonDataTab(): ReactNode {
       )}
 
       {found === null || done !== null ? null : found.found ? (
-        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing(true)} />
+        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} />
       ) : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
           <div className="flex size-14 items-center justify-center rounded-lg bg-surface-3 text-fg-muted">
@@ -311,14 +317,17 @@ export function PersonDataTab(): ReactNode {
         </section>
       )}
 
+      <PhoneCard phone={phone} onPhone={setPhone} onErase={() => setErasing({ kind: 'phone', phone: phone.trim() })} />
+
       <Downloads />
 
-      {erasing && found !== null ? (
+      {erasing !== null ? (
         <EraseDialog
-          address={found.address}
-          onClose={() => setErasing(false)}
+          subject={erasing}
+          onClose={() => setErasing(null)}
           onErased={async (result) => {
-            setErasing(false);
+            if (erasing.kind === 'phone') setPhone('');
+            setErasing(null);
             setFound(null);
             setDone({ filesFailed: result.filesFailed });
             // Their downloads went with them.
@@ -328,6 +337,112 @@ export function PersonDataTab(): ReactNode {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Why a download by phone could not be asked for, in words of its own. */
+function phoneFailureWords(failure: unknown): string {
+  if (failure instanceof ApiError && failure.status === 503) return lockedWords();
+  if (failure instanceof ApiError && failure.status === 422) return t('studio:privacy.phone.notNumber', 'That isn’t a phone number that can be read. Write it with its country code.');
+  if (failure instanceof ApiError && failure.status === 404) return t('studio:privacy.phone.unavailable', 'Downloads by phone number aren’t available on this server.');
+  return t('studio:privacy.person.downloadFailed', 'The download could not be asked for. Try again.');
+}
+
+/**
+ * Someone known only by phone, beside the search by address: "Download
+ * everything" (same .zip, same Downloads list) and "Erase…" (the same erase
+ * dialog, by the number). The number is held in the tab's state alone.
+ */
+function PhoneCard({ phone, onPhone, onErase }: { phone: string; onPhone: (next: string) => void; onErase: () => void }): ReactNode {
+  const toasts = useAppToasts();
+  const queryClient = useQueryClient();
+  const ids = useId();
+  const setPhone = onPhone;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function ask(): Promise<void> {
+    if (phone.trim() === '') return;
+    setBusy(true);
+    setError(null);
+    try {
+      await requestPhoneExport(phone.trim());
+      setPhone('');
+      await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
+      toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
+    } catch (failure) {
+      setError(phoneFailureWords(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card data-testid="privacy-phone">
+      <form
+        className="flex flex-col gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
+        <label htmlFor={`${ids}-phone`} className="flex items-center gap-2 text-body-sm font-bold text-fg">
+          <Smartphone aria-hidden className="size-4 shrink-0 text-fg-muted" />
+          {t('studio:privacy.phone.q', 'Phone number')}
+        </label>
+        <p id={`${ids}-sub`} className="text-caption text-fg-subtle">
+          {t('studio:privacy.phone.sub', 'For someone known only by phone: download or erase everything kept with their number, its texts and their text consent. Write it with its country code.')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id={`${ids}-phone`}
+            type="tel"
+            inputMode="tel"
+            dir="ltr"
+            mono
+            autoComplete="off"
+            spellCheck={false}
+            value={phone}
+            aria-describedby={error === null ? `${ids}-sub` : `${ids}-sub ${ids}-error`}
+            aria-invalid={error === null ? undefined : true}
+            onChange={(event) => {
+              setPhone(event.target.value);
+              setError(null);
+            }}
+            className="min-w-[200px] flex-1 bg-surface-2 text-[12.5px] max-sm:min-h-11"
+            data-testid="privacy-phone-q"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            iconLeft={<Download />}
+            loading={busy}
+            disabled={phone.trim() === ''}
+            aria-label={t('studio:privacy.phone.downloadLabel', 'Download everything kept with this number')}
+            className="font-bold max-sm:min-h-11"
+            data-testid="privacy-phone-download"
+          >
+            {t('studio:privacy.person.download', 'Download everything')}
+          </Button>
+          <Button
+            variant="outline"
+            iconLeft={<Trash2 />}
+            disabled={phone.trim() === ''}
+            onClick={onErase}
+            aria-label={t('studio:privacy.phone.eraseLabel', 'Erase… everything kept with this number')}
+            className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11"
+            data-testid="privacy-phone-erase"
+          >
+            {t('studio:privacy.person.erase', 'Erase…')}
+          </Button>
+        </div>
+        {error === null ? null : (
+          <p id={`${ids}-error`} role="alert" className="text-body-sm text-danger" data-testid="privacy-phone-error">
+            {error}
+          </p>
+        )}
+      </form>
+    </Card>
   );
 }
 

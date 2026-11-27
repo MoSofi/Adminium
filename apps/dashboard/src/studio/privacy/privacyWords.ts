@@ -37,6 +37,17 @@ export function confirmMatches(typed: string, address: string): boolean {
   return want !== '' && typed.trim().toLowerCase() === want;
 }
 
+/**
+ * The number typed again to confirm an erasure by phone: the same digits as
+ * the number they were looked up by, spaces, dashes and brackets aside. The
+ * server compares the two as numbers and refuses a mismatch on its own.
+ */
+export function phoneConfirmMatches(typed: string, phone: string): boolean {
+  const digits = (value: string): string => value.trim().replace(/[\s().-]/gu, '');
+  const want = digits(phone);
+  return /\d{3}/u.test(want) && digits(typed) === want;
+}
+
 /** One "What goes" item, its count first so the number can be set in mono. */
 export function goesWords(item: GoesItem): string {
   const label = item.label ?? item.table ?? '';
@@ -68,6 +79,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.sources.visitsGoes', '{count, plural, one {# page visit} other {# page visits}}', { count });
     case 'reviews':
       return t('studio:privacy.erase.goes.reviews', '{count, plural, one {# review} other {# reviews}} in {label}, kept without their name', { count, label });
+    case 'text-records':
+      return t('studio:privacy.erase.goes.textRecords', '{count, plural, one {# text message record} other {# text message records}}', { count });
     case 'found-people':
       return t('studio:privacy.erase.goes.foundPeople', '{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them', { count, label });
   }

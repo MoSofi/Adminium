@@ -2966,6 +2966,11 @@ export default {
       "body": "Vyberte dopravce, s nímž každá aplikace odesílá, připojte jeho klíč a nastavte velikost štítků a kdo je smí kupovat.",
       "cta": "Otevřít dopravu",
       "heading": "Doprava"
+    },
+    "textsCard": {
+      "body": "Posílejte zákazníkům krátké SMS z vlastního účtu Twilio nebo Telnyx.",
+      "cta": "Otevřít SMS",
+      "heading": "SMS"
     }
   },
   "source": {
@@ -3641,7 +3646,9 @@ export default {
     "phone": "Aplikace pro telefon",
     "phoneLine": "Tato aplikace má aplikaci pro telefon určenou zákazníkům. Adminium ji nikomu neposkytuje: běží v telefonu a s vlastním klíčem se dostane k tomu, k čemu smějí hosté. Vypnutím zákaznických obrazovek se zastaví i ona.",
     "phoneBuild": "Aplikace pro telefon sestavená pro obchod potřebuje od tohoto serveru dvě věci: jeho adresu, jak se na ni telefon dostane, a klíč aplikace „aplikace pro telefon“.",
-    "phoneKeys": "Otevřít klíče API"
+    "phoneKeys": "Otevřít klíče API",
+    "customerNotAllowed": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejný přístup aplikace zatím nikdo nepovolil. Povolte ho na této stránce v části „Veřejný přístup“.",
+    "customerConfigDecides": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: soubor adminium.config.ts tohoto serveru veřejný přístup aplikace nepovoluje. Nastavte v něm apps.{key}.publicAccess na true a server restartujte."
   },
   "uninstall": {
     "files": "Soubory aplikace",
@@ -4785,6 +4792,7 @@ export default {
         "invitations": "{count, plural, one {# pozvánka do průzkumu} few {# pozvánky do průzkumu} many {# pozvánky do průzkumu} other {# pozvánek do průzkumu}} v {label}, uchováno bez adresy",
         "answerFiles": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}} z odpovědí na formuláře v {label}",
         "chats": "{count, plural, one {# konverzace v chatu} few {# konverzace v chatu} many {# konverzace v chatu} other {# konverzací v chatu}} v {label}, i se zprávami",
+        "textRecords": "{count, plural, one {# záznam textové zprávy} few {# záznamy textových zpráv} many {# záznamu textových zpráv} other {# záznamů textových zpráv}}",
         "foundPeople": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} o tom, kde byli nalezeni, v {label}, s e-maily, které jim to sdělily",
         "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména",
         "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}"
@@ -4823,7 +4831,11 @@ export default {
       "leftSub": "Tyto sloupce nelze vyprázdnit, jejich obsah zůstane:",
       "leftRows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
       "confirm": "Pro potvrzení zadejte adresu",
-      "eraseForGood": "Vymazat natrvalo"
+      "eraseForGood": "Vymazat natrvalo",
+      "sharedTitle": "Jedno z jejich čísel je i v řádku někoho jiného",
+      "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
+      "confirmPhone": "Pro potvrzení zadejte číslo",
+      "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {
@@ -5012,6 +5024,15 @@ export default {
       "visits": "Stránky, které viděli",
       "visitsCount": "{count, plural, one {# návštěva stránky} few {# návštěvy stránek} many {# návštěvy stránky} other {# návštěv stránek}}",
       "visitsGoes": "{count, plural, one {# návštěva stránky} few {# návštěvy stránek} many {# návštěvy stránky} other {# návštěv stránek}}"
+    },
+    "phone": {
+      "q": "Telefonní číslo",
+      "sub": "Pro někoho, koho znáte jen podle telefonu: stáhněte nebo vymažte vše uložené k jeho číslu, jeho SMS a souhlas se SMS. Zadejte číslo s předvolbou země.",
+      "notNumber": "Toto není čitelné telefonní číslo. Zadejte ho s předvolbou země.",
+      "unavailable": "Stahování podle telefonního čísla není na tomto serveru k dispozici.",
+      "eraseUnavailable": "Mazání podle telefonního čísla není na tomto serveru k dispozici.",
+      "downloadLabel": "Stáhnout vše uložené k tomuto číslu",
+      "eraseLabel": "Vymazat… vše uložené k tomuto číslu"
     }
   },
   "marketingMail": {
@@ -6436,5 +6457,824 @@ export default {
       "subtitle": "{carrier} posílá každý sken dopravce na tento server.",
       "waiting": "Čeká se"
     }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "Požádejte vlastníka, aby to ověřil u poskytovatele {provider}.",
+      "calledAt": "Předáno v",
+      "clear": "Vymazat filtry",
+      "code": "Odpověď poskytovatele {provider}:",
+      "col": {
+        "about": "Týká se",
+        "number": "Číslo",
+        "price": "Cena",
+        "segments": "Segmenty",
+        "status": "Stav",
+        "when": "Kdy"
+      },
+      "confirmResend": "Nebyla odeslána. Odeslat znovu",
+      "confirmTitle": "Odeslat tuto SMS znovu?",
+      "declare": "Ověřeno u poskytovatele {provider}: tato SMS nebyla odeslána.",
+      "emptyBody": "Když aplikace nebo automatizace odešle SMS, objeví se zde.",
+      "emptyTitle": "Zatím žádné SMS",
+      "filter": {
+        "about": "Týká se",
+        "all": "Vše",
+        "code": "Předvolba země",
+        "status": "Stav"
+      },
+      "kind": "Druh",
+      "loading": "Načítají se SMS",
+      "marketing": "Marketing",
+      "noBody": "Samotná zpráva se neukládá, proto ji zde nelze zobrazit.",
+      "noMatch": "Těmto filtrům neodpovídá žádná SMS.",
+      "notSent": "Nebyla odeslána, odeslat znovu",
+      "openLog": "Otevřít protokol zpráv poskytovatele {provider}",
+      "provider": "Poskytovatel",
+      "rechecked": "Než odejde znovu, znovu se zkontroluje souhlas, seznam bez SMS, doba odesílání a dnešní limit. Přesto může být přeskočena.",
+      "reported": "hlášeno poskytovatelem",
+      "rule": "Automatizace",
+      "service": "Servisní",
+      "story": {
+        "handed": "Předáno poskytovateli {provider}",
+        "queued": "Ve frontě",
+        "retried": "Bezpečně zopakováno se stejným klíčem"
+      },
+      "text": "Text",
+      "twice": "Pokud to není pravda, dostane ji dotyčný dvakrát a firma zaplatí dvakrát.",
+      "unknownCount": "{count, plural, one {# SMS vyžaduje kontrolu} few {# SMS vyžadují kontrolu} many {# SMS vyžaduje kontrolu} other {# SMS vyžaduje kontrolu}}",
+      "viewOnly": "SMS zde můžete prohlížet. O vyřešení SMS nebo změnu nastavení požádejte vlastníka.",
+      "went": "Byla odeslána",
+      "whatHappened": "Co se stalo"
+    },
+    "askOwner": {
+      "body": "SMS nastavuje ten, kdo má oprávnění „Nastavit textové zprávy“.",
+      "title": "Požádejte vlastníka o změnu"
+    },
+    "cancel": "Zrušit",
+    "changed": {
+      "body": "SMS se teď budou účtovat na účet {account} místo na nyní připojený účet.",
+      "bodyNoName": "SMS se teď budou účtovat na jiný účet, než je nyní připojený.",
+      "confirm": "Účtovat na nový účet",
+      "kept": "Zatím se nic nezměnilo. Stávající klíč platí, dokud to nepotvrdíte. Odesílatel se vymaže, protože patří ke starému účtu.",
+      "title": "Toto je jiný účet"
+    },
+    "check": {
+      "bad": {
+        "line": "Zkopírujte klíč znovu z konzole poskytovatele.",
+        "title": "Poskytovatel tento klíč nepřijal"
+      },
+      "closed": {
+        "line": "Vyřešte to v konzoli poskytovatele a pak zkontrolujte znovu.",
+        "title": "Poskytovatel tento účet uzavřel nebo pozastavil"
+      },
+      "networkOff": {
+        "line": "Dokud se nezapnou, nelze se spojit s žádným poskytovatelem.",
+        "title": "Síťové funkce jsou na tomto serveru vypnuté"
+      },
+      "noSender": {
+        "line": "Přidejte v konzoli poskytovatele číslo nebo jméno odesílatele a pak ho zadejte sem.",
+        "title": "Připojeno, ale zatím nelze nic odeslat"
+      },
+      "operatorOff": {
+        "line": "Ten, kdo tento server provozuje, je vypnul.",
+        "title": "SMS jsou na tomto serveru vypnuté"
+      },
+      "profile": {
+        "line": "Zkopírujte ID profilu zpráv znovu z Telnyx.",
+        "title": "Tento profil zpráv nebyl nalezen"
+      },
+      "trial": {
+        "line": "Zkušební účet Twilio posílá jen vlastní šablony Twilio na ověřená čísla. Změňte ho v Twilio na placený účet a pak zkontrolujte znovu.",
+        "title": "Toto je zkušební účet"
+      },
+      "unreachable": {
+        "line": "Váš uložený klíč se nezměnil. Zkontrolujte připojení tohoto serveru k internetu a zkuste to znovu.",
+        "title": "Nepodařilo se spojit s poskytovatelem"
+      }
+    },
+    "close": "Zavřít",
+    "cn": {
+      "sentence": "Adminium neposílá SMS do pevninské Číny (+86). Žádný z poskytovatelů tam nemůže slíbit doručení, odpovědi ani fungující odhlášení. Tchaj-wanu a Hongkongu se to netýká."
+    },
+    "connect": {
+      "heading": "Připojte svého poskytovatele",
+      "sub": "Jeden účet u poskytovatele slouží celému tomuto serveru."
+    },
+    "connected": {
+      "badge": "Připojeno",
+      "badgeProblem": "Vyžaduje pozornost",
+      "checkAgain": "Zkontrolovat znovu",
+      "checkFirst": "Po vypršení časového limitu musíte před opětovným odesláním ověřit stav.",
+      "disconnect": "Odpojit",
+      "key": "Klíč",
+      "lastChecked": "Naposledy zkontrolováno",
+      "replace": "Nahradit klíč",
+      "sameKey": "Po vypršení časového limitu bezpečně opakuje, po dobu 24 hodin.",
+      "saved": "Uloženo",
+      "title": "Připojeno k účtu {account}",
+      "titleNoName": "Připojeno k poskytovateli {provider}",
+      "unreadable": "Uložený klíč už nelze otevřít",
+      "unreadableLine": "Tajný klíč tohoto serveru se změnil. Chcete-li posílat SMS, vložte klíč znovu."
+    },
+    "counter": {
+      "announce": "{count, plural, one {# segment} few {# segmenty} many {# segmentu} other {# segmentů}}",
+      "characters": "znaků",
+      "estimate": "odhad",
+      "left": "zbývá v tomto segmentu",
+      "segments": "segmentů",
+      "standard": "Standardní",
+      "tooLong": "Příliš dlouhá k odeslání. Zkraťte ji. SMS, která má víc segmentů než {count}, se nikdy neodešle.",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "Země",
+        "dial": "Předvolba",
+        "marketing": "Marketingové SMS",
+        "replies": "Odpovědi",
+        "sender": "Odesílatel",
+        "service": "Servisní SMS",
+        "stop": "Jak se příjemce odhlásí"
+      },
+      "heading": "Kam můžete posílat SMS",
+      "no": "Ne",
+      "search": "Hledat země",
+      "serviceOnly": "Jen servisní",
+      "stopReply": "Odpoví STOP",
+      "stopThroughYou": "Bez odpovědí, takže odhlášení jde přes vás",
+      "yes": "Ano"
+    },
+    "country": {
+      "AE": "Jen registrovaná jména odesílatele. V textu žádná čísla ani odkazy.",
+      "AU": "Neregistrovaná jména přicházejí s označením „Unverified“.",
+      "CA": "Žádná jména odesílatele. Použijte dlouhé číslo, ověřené bezplatné číslo nebo krátký kód.",
+      "CZ": "T-Mobile a O2 blokují neregistrovaná jména. Pro plné pokrytí se zaregistrujte.",
+      "EG": "Odpovědi nejsou podporovány.",
+      "ES": "Neregistrovaná jména odesílatele jsou blokována.",
+      "FR": "Zaregistrujte své jméno odesílatele. Zdroje se rozcházejí, proto to berte jako povinné.",
+      "HK": "Jména odesílatele vyžadují registraci. Odpovědi fungují.",
+      "IN": "Domácí trasa vyžaduje registraci DLT.",
+      "SA": "Jen registrovaná jména odesílatele. Místní saúdská firma potřebuje místního poskytovatele.",
+      "TW": "Každá SMS musí začínat názvem značky. Odkazy musí být na seznamu povolených.",
+      "US": "Registrace 10DLC nebo bezplatného čísla. SMS se neposílají, dokud není schválena. Může to trvat dny až týdny.",
+      "nameFree": "Jména odesílatele nevyžadují registraci."
+    },
+    "disconnect": {
+      "body": "SMS se okamžitě zastaví a klíče se z tohoto serveru smažou. SMS už předané poskytovateli {provider} se nezruší.",
+      "title": "Odpojit poskytovatele {provider}?",
+      "yes": "Odpojit a smazat klíče"
+    },
+    "editor": {
+      "addedForYou": "Přidáno za vás",
+      "back": "Všechny šablony",
+      "businessContact": "Telefon nebo e-mail pro odhlášení",
+      "businessContactHelp": "Pro náhled. SMS používají telefon aplikace nebo adresu pro odpověď vašeho odesílatele e-mailů.",
+      "businessName": "Název firmy",
+      "country": "Země",
+      "emptyChip": "prázdné",
+      "fallback": "Lidé s jazykem {language} to dostanou v angličtině.",
+      "insert": "Vložit",
+      "insertOne": "Vložit {name}",
+      "languages": "Jazyky",
+      "noReplies": "Tento server nemůže přijímat odpovědi STOP, proto každá SMS uvádí váš telefon nebo e-mail pro odhlášení.",
+      "ownStop": "Vaše SMS sama obsahuje STOP, proto se nic nepřidává.",
+      "plain": "Použít jednoduchou verzi",
+      "preview": "Náhled",
+      "problem": {
+        "credential": "SMS nesmí obsahovat odkaz pro přihlášení, kód, odkaz na průzkum ani hodnotu QR: {names}",
+        "empty": "Nejdřív napište text.",
+        "missing": "Tato SMS se neodešle, dokud nebude mít hodnotu: {names}.",
+        "noContact": "Tento odesílatel nemůže přijmout odpověď STOP a není uveden telefon ani e-mail pro odhlášení, proto se SMS neodešle.",
+        "shortLink": "Veřejné zkrácené odkazy operátoři filtrují. Adminium nemá zkracovač odkazů, proto odkaz vynechte.",
+        "tooLong": "Příliš dlouhá k odeslání. Zkraťte ji.",
+        "yes": "Nežádejte lidi, aby odpověděli YES. Odpověď YES může u poskytovatele zrušit odhlášení. Požádejte lidi raději o souhlas ve formuláři."
+      },
+      "sampleBusiness": "Vaše firma",
+      "samples": "Ukázkové hodnoty pro náhled",
+      "saveEmpty": "Uložit jako prázdnou",
+      "sender": "Odesláno z",
+      "table": "Počítá se jako",
+      "tableCanada": "Kanada, dlouhé číslo",
+      "tableStandard": "Většina zemí",
+      "tableTollFree": "USA a Kanada, bezplatné číslo",
+      "taiwan": "Každá SMS musí začínat názvem značky.",
+      "undo": "Vrátit změny",
+      "unicode": "Kvůli tomuto znaku se SMS počítá jako Unicode:",
+      "whereTo": "Kam jde a od koho je",
+      "words": "Text",
+      "optOutCounts": "Započítává se do délky a nelze ho upravit.",
+      "notHeard": "Na tento server zatím nedorazila žádná odpověď, proto každá SMS uvádí váš telefon nebo e-mail pro odhlášení. V Nastavení zvolte „Zobrazit adresu pro odpovědi“ a pošlete zkušební odpověď."
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "Klíč API",
+      "authToken": "Auth Token",
+      "authTokenHelp": "Odesílá SMS a ověřuje, že aktualizace opravdu přišly od Twilio.",
+      "profile": "ID profilu zpráv",
+      "publicKey": "Veřejný klíč",
+      "publicKeyHelp": "Slouží jen k ověření, že aktualizace opravdu přišly od Telnyx."
+    },
+    "intro": "Krátké zprávy pro vaše zákazníky, odeslané z vašeho vlastního účtu u poskytovatele. Adminium nikdy nevede účet ani nedrží peníze.",
+    "key": {
+      "billed": "SMS se odesílají a účtují na vašem účtu {provider}. Telefonní čísla zákazníků a text zpráv se posílají poskytovateli {provider} a operátorům.",
+      "checking": "Kontroluje se…",
+      "keep": "Ponechat stávající klíč",
+      "kept": "Uložený klíč se používá dál, dokud poskytovatel neodpoví."
+    },
+    "limits": {
+      "anyTime": "SMS, na které zákazník právě čeká, například „Váš pokoj je připraven“, mohou odejít kdykoli. Každá aplikace uvádí, které její SMS to jsou.",
+      "clock": "Doba pro servisní SMS se řídí časem firmy. SMS, která má odejít mimo ni, počká na nejbližší začátek a přeskočí se, pokud ten připadne až po jejím okamžiku.",
+      "from": "Servisní SMS od",
+      "heading": "Denní limit a doba odesílání",
+      "hoursBad": "Dva různé časy, například 08:00 a 21:00.",
+      "limit": "Nejvýše SMS za den",
+      "limitBad": "Celé číslo od 1 do 100 000.",
+      "marketing": "Marketingové SMS: 09:00–20:00, pondělí až sobota. Pevně dáno.",
+      "raise": "Zvýšit limit",
+      "reached": "Dnešní limit je vyčerpán. SMS čekají do zítřka, pokud dřív nemine jejich okamžik.",
+      "to": "Do",
+      "today": "Odesláno dnes",
+      "warnAt": "Upozornění začíná od {count}. Počet se nuluje o půlnoci, {zone}.",
+      "why": "Chrání to vaše vyúčtování u poskytovatele, pokud se automatizace pokazí."
+    },
+    "loadFailed": "Nepodařilo se načíst",
+    "noAccess": "Požádejte toho, kdo tento server provozuje, aby vám dal oprávnění „Nastavit textové zprávy“.",
+    "notAffiliated": "Adminium není spojeno s Twilio, Telnyx ani žádným operátorem.",
+    "paste": {
+      "empty": "Sem vložte hodnotu.",
+      "keySid": "Tato hodnota je API key SID. Sem vložte Account SID. Začíná AC.",
+      "notKey": "Tohle nevypadá jako klíč. Zkopírujte ho znovu.",
+      "notSid": "Toto není Account SID. Začíná AC.",
+      "profile": "Toto není ID profilu zpráv. Zkopírujte ho ze stránky profilu.",
+      "publicKey": "Toto není veřejný klíč. Zkopírujte ho ze stránky Public key.",
+      "sidInToken": "Tato hodnota je Account SID. Sem vložte Auth Token.",
+      "spaces": "Vložte ji bez čehokoli před ní a za ní."
+    },
+    "provider": {
+      "legend": "Váš poskytovatel",
+      "price": "Spojené státy, za segment: {price} plus poplatky operátorů. Ceny se mohou změnit.",
+      "telnyxLine": "Samoobslužně, může vyžadovat ověření totožnosti. Po vypršení časového limitu může bezpečně opakovat.",
+      "twilioLine": "Samoobslužně. Po vypršení časového limitu musíte před opětovným odesláním ověřit stav."
+    },
+    "reach": {
+      "heading": "Dostanou se odpovědi na tento server?",
+      "no": "Bez odpovědí",
+      "ok": "Odpovědi a doručenky se na tento server dostanou.",
+      "problem": "Tento server nemá veřejnou adresu https. Může posílat servisní SMS, ale nemůže přijímat odpovědi STOP ani doručenky. Marketingové SMS jsou vypnuté.",
+      "yes": "Odpovědi přicházejí",
+      "waiting": "Zatím nic nepřišlo",
+      "heardAt": "První odpověď přišla {date}.",
+      "waitingLine": "Nastaveno, ale zatím nepřišla žádná odpověď. Předejte poskytovateli adresu pro odpovědi tohoto serveru a pošlete zkušební odpověď.",
+      "waitingWhy": "Dokud nepřijde odpověď, SMS uvádějí k odhlášení váš telefon nebo e-mail místo „Odpovězte STOP“ a marketingové SMS jsou vypnuté.",
+      "connectFirst": "Níže připojte svého poskytovatele. Pak vám tato karta dá adresu pro odpovědi, kterou do něj vložíte."
+    },
+    "reason": {
+      "badNumber": "Neodesláno. Číslo nelze přečíst jako skutečné telefonní číslo.",
+      "cannotReceive": "Neodesláno. Toto číslo nemůže přijímat SMS.",
+      "countryNotEnabled": "Neodesláno. Váš účet u poskytovatele zatím nemůže posílat SMS do této země. Zapněte to v konzoli poskytovatele.",
+      "dailyLimit": "Neodesláno. Dnešní limit byl vyčerpán.",
+      "marketingCountry": "Neodesláno. Marketingové SMS nemohou jít do této země, protože lidé tam nemohou odpovědět STOP.",
+      "marketingName": "Neodesláno. Marketing nemůže jít ze jména odesílatele, protože to nemůže přijmout STOP.",
+      "missingValue": "Neodesláno. Zástupný symbol neměl hodnotu.",
+      "needsConfirm": "Neodesláno. V této zemi musí dotyčný nejdřív potvrdit souhlas.",
+      "noCn": "Neodesláno. Adminium neposílá SMS do pevninské Číny (+86).",
+      "noConsent": "Neodesláno. Tato osoba nesouhlasila se zasíláním SMS.",
+      "noDoor": "Neodesláno. Odpovědi se na tento server zatím nedostanou, proto nelze přijmout STOP a marketingové SMS jsou vypnuté.",
+      "noLongerNeeded": "Neodesláno. To, čeho se týkala, bylo během čekání zrušeno.",
+      "noOptOut": "Neodesláno. Pro tohoto odesílatele nešlo uvést žádný způsob odhlášení. Přidejte telefon nebo e-mail firmy.",
+      "notConnected": "Neodesláno. Žádný funkční účet u poskytovatele ani odesílatel. Zkontrolujte Nastavení.",
+      "notReached": "Neodesláno. S poskytovatelem se nepodařilo spojit a nic nebylo předáno.",
+      "operatorOff": "Neodesláno. SMS jsou na tomto serveru vypnuté.",
+      "other": "Neodesláno. Poskytovatel ji odmítl.",
+      "sender": "Neodesláno. Poskytovatel odmítl odesílatele. Zkontrolujte ho v konzoli poskytovatele.",
+      "spendLimit": "Neodesláno. Byl dosažen limit útraty vašeho účtu u poskytovatele.",
+      "stopped": "Neodesláno. Tato osoba požádala, aby jí už SMS nechodily.",
+      "tooLate": "Neodesláno. Nejbližší doba odesílání připadá až po okamžiku, pro který byla SMS určena.",
+      "waitingRegistration": "Neodesláno. Vaše registrace pro tuto zemi stále čeká na vyřízení.",
+      "words": "Neodesláno. Šablonu nebo hodnotu v ní nelze odeslat jako SMS.",
+      "marketingLocked": "Neodesláno. Marketingové SMS v této verzi zatím nejsou k dispozici.",
+      "senderChanged": "Neodesláno. Odesílatel se změnil, zatímco čekala na své hodiny, a její řádek pro odhlášení byl psán pro původního."
+    },
+    "registration": {
+      "between": "Registrace je věcí vaší firmy a poskytovatele {provider}. Adminium ji nemůže vidět, schválit ani urychlit.",
+      "heading": "Registrace",
+      "open": "Otevřít registraci u poskytovatele {provider}",
+      "sub": "Některé země vyžadují, aby se firma před posíláním SMS zaregistrovala.",
+      "unknown": "{provider} nám to pro vašeho odesílatele nesděluje. Zkontrolujte to tam.",
+      "us": "SMS do Spojených států se nedoručují, dokud není vaše registrace 10DLC nebo bezplatného čísla schválena. To může trvat dny až týdny."
+    },
+    "save": "Uložit",
+    "saveFailed": "Nepodařilo se uložit",
+    "sender": {
+      "badCountry": "Vyberte zemi ze seznamu.",
+      "badName": "Až 11 písmen, číslic a mezer, alespoň jedno písmeno.",
+      "badNumber": "Napište celé číslo, začínající + a předvolbou země.",
+      "badPool": "Vložte Messaging Service SID (MG…), nebo u Telnyx ID tohoto profilu.",
+      "contact": "Když SMS nemůže přijmout odpověď STOP, končí telefonním číslem aplikace nebo adresou pro odpověď vašeho odesílatele e-mailů, aby vás dotyčný mohl požádat o zastavení. Zaměstnanci to pak zapíšou do seznamu bez SMS.",
+      "country": "Země pro místní čísla",
+      "countryHelp": "Číslo napsané bez + se čte jako číslo z této země.",
+      "heading": "Od koho SMS přicházejí",
+      "kind": "Druh odesílatele",
+      "name": "Jméno odesílatele",
+      "nameLine": "Nemůže přijímat odpovědi, proto každá SMS uvádí váš telefon nebo e-mail pro odhlášení.",
+      "noCountry": "Žádná: jen čísla s +",
+      "number": "Číslo",
+      "numberLine": "Může přijímat odpovědi.",
+      "otherProfile": "Toto číslo je v jiném profilu zpráv. Přesuňte ho v Telnyx do tohoto profilu.",
+      "pool": "Služba zpráv nebo skupina čísel",
+      "poolLine": "Odpovědi závisí na odesílatelích v ní, proto SMS uvádějí váš telefon nebo e-mail pro odhlášení.",
+      "refused": "Tohoto odesílatele se nepodařilo uložit.",
+      "sub": "Číslo nebo jméno odesílatele z konzole vašeho poskytovatele. Adminium žádné nekupuje ani neregistruje."
+    },
+    "status": {
+      "checkedNotSent": "Ověřeno: nebyla odeslána",
+      "checkedWent": "Ověřeno: byla odeslána",
+      "delivered": "Doručeno",
+      "failed": "Selhalo",
+      "notSent": "Neodesláno",
+      "sent": "Předáno poskytovateli",
+      "skipped": "Přeskočeno",
+      "undelivered": "Nedoručeno",
+      "unknown": "Neznámé, před opětovným odesláním ověřte",
+      "waiting": "Čeká"
+    },
+    "statusLine": {
+      "checkedNotSent": "Někdo ověřil u poskytovatele, že nebyla odeslána. Aplikace ji může odeslat znovu, až znovu proběhnou všechny kontroly.",
+      "checkedWent": "Někdo ověřil u poskytovatele, že byla odeslána.",
+      "delivered": "Poskytovatel hlásí, že dorazila do telefonu.",
+      "failed": "Nebyla odeslána. Důvod níže říká, co opravit.",
+      "notSent": "Poskytovateli určitě nebyla předána.",
+      "sent": "Poskytovatel {provider} ji převzal. Zatím není známo, zda dorazila do telefonu.",
+      "skipped": "Pravidlo ji zastavilo dřív, než se cokoli odeslalo.",
+      "undelivered": "Operátor ji nemohl doručit. Před dalším odesláním si ověřte číslo u dotyčného.",
+      "unknown": "Od poskytovatele {provider} nepřišla odpověď. Tuto SMS možná odeslal. Adminium ji samo znovu neodešle.",
+      "waiting": "Ve frontě. Odejde, až začne doba odesílání a dnešní limit bude mít volno."
+    },
+    "steps": {
+      "check": "Zkontrolovat připojení",
+      "checkLine": "Klíč se před uložením ověří u poskytovatele.",
+      "openConsole": "Otevřít konzoli",
+      "openPortal": "Otevřít portál",
+      "openTelnyx": "Otevřít Telnyx",
+      "openTwilio": "Otevřít Twilio",
+      "paste": "Vložte je níže",
+      "pasteLine": "Každou hodnotu zvlášť, bez čehokoli před ní a za ní.",
+      "telnyx": {
+        "account": "Založte si účet Telnyx",
+        "accountLine": "Samoobslužně. Telnyx může vyžadovat ověření totožnosti.",
+        "keys": "Vytvořte klíč API a zkopírujte veřejný klíč",
+        "keysLine": "Obojí najdete v portálu Telnyx v části Auth.",
+        "profile": "Zkopírujte ID svého profilu zpráv",
+        "profileLine": "Profil, který obsahuje čísla, ze kterých posíláte."
+      },
+      "twilio": {
+        "account": "Založte si placený účet Twilio",
+        "accountLine": "Zkušební účet tyto SMS odesílat nemůže.",
+        "keys": "Zkopírujte Account SID a Auth Token",
+        "keysLine": "Obojí je na domovské stránce konzole v části Account info."
+      }
+    },
+    "stop": {
+      "added": "SMS na toto číslo jsou zastavené.",
+      "already": "Toto číslo už na seznamu je.",
+      "badNumber": "Toto není telefonní číslo, na které lze poslat SMS. Napište ho s + a předvolbou země.",
+      "col": {
+        "actions": "Akce",
+        "from": "Odkud",
+        "number": "Číslo",
+        "when": "Kdy",
+        "why": "Proč"
+      },
+      "confirmSent": "Odešlo jedno prosté potvrzení, bez otázky a bez nabídky.",
+      "count": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}}",
+      "empty": "Na seznamu zatím nikdo není.",
+      "erased": "Vymazaná osoba, ponechaná, aby jí už nikdy nepřišla SMS",
+      "from": {
+        "email": "Žádost e-mailem. Zapsáno: {name}",
+        "erased": "Vymazáno na žádost",
+        "inPerson": "Žádost osobně. Zapsáno: {name}",
+        "phone": "Žádost telefonicky. Zapsáno: {name}",
+        "provider": "Poskytovatel {provider} nahlásil odhlášení",
+        "reply": "Odpověď STOP na SMS"
+      },
+      "how": "Způsob žádosti",
+      "asked": {
+        "email": "E-mailem",
+        "inPerson": "Osobně",
+        "phone": "Telefonicky",
+        "paper": "Na papíře"
+      },
+      "line": "Nikdo z tohoto seznamu nedostane od této firmy žádnou SMS, ani servisní.",
+      "noConfirm": "Bez potvrzení přes SMS, protože tato osoba požádala firmu přímo.",
+      "noMatch": "Žádný záznam neodpovídá.",
+      "number": "Telefonní číslo",
+      "record": "Zapsat žádost o zastavení",
+      "recordWhy": "Pro někoho, kdo vás jinak než přes SMS požádal, aby mu SMS už nechodily. Na SMS od jména odesílatele nelze odpovědět STOP, takže se odhlásí takto.",
+      "recordedBy": "Zapíše se pod vaším jménem. Platí okamžitě pro každou SMS od této firmy.",
+      "remove": "Odebrat",
+      "removeBody": "Jen pokud tato osoba znovu souhlasila se zasíláním SMS. Odebráním se nezaznamená souhlas: dál dostane jen SMS, se kterými souhlasila.",
+      "removeTitle": "Odebrat toto číslo ze seznamu?",
+      "save": "Zastavit SMS na toto číslo",
+      "search": "Hledat čísla",
+      "start": "Odpověď START zruší blokaci u poskytovatele a odebere číslo z tohoto seznamu, ale neznamená souhlas. Dotyčný musí před jakoukoli SMS znovu souhlasit.",
+      "why": {
+        "erased": "Vymazaná osoba",
+        "hand": "Žádost u firmy",
+        "provider": "Nahlášeno poskytovatelem",
+        "reply": "Odpověď STOP"
+      },
+      "whyAny": "Důvod: jakýkoli",
+      "deskWhy": "Vyhledávejte po jednom čísle. Celý seznam obsahuje zákazníky všech aplikací, proto ho vidí jen ten, kdo spravuje SMS.",
+      "lookup": "Vyhledat",
+      "lookupNone": "Toto číslo na seznamu není.",
+      "lookupFound": "Na seznamu od {date}: {why}.",
+      "liftTitle": "Znovu posílat SMS vymazané osobě?",
+      "liftWhy": "Jen pro číslo, které změnilo majitele nebo je sdílené, když jeho držitel znovu souhlasil se SMS. Zadejte číslo a slova, se kterými souhlasil: uloží se pod vaším jménem.",
+      "liftFailed": "Nic nebylo zrušeno. Zkontrolujte, že jde o číslo, pro které byl tento záznam uložen.",
+      "liftPurpose": "Souhlasil(a) s",
+      "liftService": "Servisní SMS",
+      "liftMarketing": "Marketingové SMS",
+      "liftWords": "Slova, se kterými souhlasili",
+      "liftVersion": "Verze těchto slov",
+      "lift": "Uložit souhlas a zrušit",
+      "liftOpen": "Zrušit"
+    },
+    "tab": {
+      "activity": "Aktivita",
+      "setup": "Nastavení",
+      "stop": "Seznam bez SMS",
+      "templates": "Šablony",
+      "conversations": "Konverzace",
+      "marketing": "Marketing"
+    },
+    "templates": {
+      "col": {
+        "app": "Aplikace",
+        "languages": "Jazyky",
+        "name": "Šablona",
+        "segments": "Nejvíc segmentů"
+      },
+      "emptyBody": "Aplikace, které posílají SMS, mají vlastní šablony. Nainstalujte některou na stránce aplikací a její šablony se tu objeví k úpravě.",
+      "emptyTitle": "Žádná aplikace zatím nenainstalovala šablonu SMS",
+      "languagesOf": "{count} z {total}",
+      "notConnected": "Není připojen žádný poskytovatel, takže tyto šablony zatím nic neposílají.",
+      "openApps": "Otevřít doplňky a aplikace",
+      "openSetup": "Otevřít Nastavení",
+      "segmentsNote": "Segmenty se počítají se zástupnými hodnotami a řádkem pro odhlášení. Vlastní hodnoty každého zákazníka to mohou změnit."
+    },
+    "test": {
+      "cost": "Použije se váš účet u poskytovatele a může to stát malý poplatek.",
+      "fixed": "Testovací SMS má vždy tento text, takže toto tlačítko nemůže poslat nic jiného.",
+      "limited": "Příliš mnoho testovacích SMS. Zkuste to znovu za pár minut.",
+      "message": "Testovací SMS",
+      "notReady": "Nejdřív připojte poskytovatele a vyberte odesílatele.",
+      "notTaken": "Neodesláno",
+      "open": "Odeslat testovací SMS",
+      "refused": "Neodesláno",
+      "send": "Odeslat test",
+      "sending": "Odesílá se…",
+      "sent": "Předáno poskytovateli {provider}",
+      "sentLine": "Testovací SMS zde nedostane doručenku, takže se podívejte do telefonu. S testovacím klíčem se nic nedoručí.",
+      "sub": "Jedna pevně daná SMS na telefon, který máte u sebe.",
+      "title": "Odeslat testovací SMS",
+      "to": "Telefonní číslo",
+      "toHelp": "S + a předvolbou země, nebo místní číslo země nastavené výše.",
+      "unknownLine": "Od poskytovatele {provider} nepřišla odpověď. Než pošlete další, podívejte se do jeho protokolu zpráv.",
+      "own": "Pošlete ji na svůj vlastní telefon. Započítá se do dnešního limitu SMS a denně můžete otestovat nejvýš dvě různá čísla.",
+      "ownNumber": "Testovací SMS jde na vaše vlastní číslo. Dnes jste už testovali jiná čísla: zkuste to zítra.",
+      "dailyLimit": "Dnešní limit SMS je vyčerpán, včetně testovacích."
+    },
+    "title": "SMS",
+    "conv": {
+      "noApp": "Žádná aplikace",
+      "lastAutomated": "Automatická SMS",
+      "unreadCount": "{count, plural, one {# nepřečtená zpráva} few {# nepřečtené zprávy} many {# nepřečtené zprávy} other {# nepřečtených zpráv}}",
+      "stoppedBadge": "Požádal o zastavení",
+      "stopLine": "Odpověď STOP. Na toto číslo teď nejde žádná SMS od této firmy.",
+      "stopConfirmed": "Odešlo jedno prosté potvrzení, bez otázky a bez nabídky.",
+      "stopNotConfirmed": "Žádné potvrzení neodešlo.",
+      "startLine": "Odpověď START. Blokace u poskytovatele je zrušena, ale není to souhlas: před každou SMS musí znovu souhlasit.",
+      "appText": "Automatická SMS z {app}, šablona {template}. Její text se neukládá.",
+      "helpLine": "Poslal HELP. Poskytovatel odpověděl vašimi kontaktními údaji.",
+      "by": "Odpověděl(a) {name}",
+      "held": "Vaše odpověď čeká na hodiny odesílání. Odejde v {time}.",
+      "queued": "Vaše odpověď je ve frontě a odchází teď.",
+      "replyLabel": "Vaše odpověď",
+      "optOutContact": "Na konec se přidá řádek s vaším telefonem nebo e-mailem pro odhlášení. Takto přijaté žádosti zapíše personál.",
+      "optOutReply": "„{line}“ se přidá na konec a počítá se do délky.",
+      "answering": "Osoba psala během posledních 7 dní, takže odpověď nepotřebuje vlastní souhlas. STOP ji přesto zastaví.",
+      "send": "Odeslat odpověď",
+      "markedRead": "Označeno jako přečtené.",
+      "back": "Všechny konverzace",
+      "openRecord": "Otevřít záznam",
+      "markRead": "Označit jako přečtené",
+      "readBy": "Přečetl(a) {name}",
+      "stopState": "Seznam bez SMS",
+      "stoppedYes": "Na seznamu bez SMS. Na toto číslo nic nejde.",
+      "stoppedNo": "Není na seznamu bez SMS.",
+      "consentState": "Odpovídání",
+      "answeringYes": "Osoba psala během posledních 7 dní: odpověď nepotřebuje další souhlas.",
+      "answeringNo": "Odpověď potřebuje souhlas se SMS jako každá SMS.",
+      "replyState": "Odpovědi osoby",
+      "canReplyYes": "Osoba může odpovědět SMS.",
+      "canReplyNo": "Tato osoba nemůže odpovědět SMS.",
+      "messages": "Zprávy",
+      "older": "Zobrazit starší zprávy",
+      "noAccess": "Nemůžete číst SMS zákazníků. Kdo spravuje tento server, vám může dát právo pro všechny aplikace nebo pro jednu.",
+      "reach": {
+        "title": "Odpovědi se na tento server nedostanou",
+        "notConnected": "Není připojen žádný poskytovatel, takže sem nemůže dorazit žádná odpověď. Připojte ho v Nastavení.",
+        "desktop": "Desktopová aplikace umí SMS odesílat, ale odpovědi a STOP se k ní nedostanou, takže sem žádná nová zpráva nepřijde.",
+        "keyUnreadable": "Klíč poskytovatele nelze na tomto serveru přečíst, takže sem žádná odpověď nedorazí. Vložte ho znovu v Nastavení.",
+        "noDoor": "Tento server nemá veřejnou adresu https. Umí SMS odesílat, ale odpovědi a STOP se k němu nedostanou, takže sem žádná nová zpráva nepřijde.",
+        "notHeardTitle": "Na tento server zatím nedorazila žádná odpověď",
+        "notHeard": "Nastaveno, ale zatím nepřišla žádná odpověď. V Nastavení zvolte „Zobrazit adresu pro odpovědi“, předejte ji poskytovateli a pošlete zkušební odpověď. Odpovědi zákazníků se tu zobrazí, jakmile nějaká přijde."
+      },
+      "filterApp": "Aplikace",
+      "allApps": "Všechny aplikace",
+      "unreadOnly": "Jen nepřečtené",
+      "unreadTotal": "{count, plural, =0 {Nic nepřečteného} one {# nepřečtená} few {# nepřečtené} many {# nepřečtené} other {# nepřečtených}}",
+      "recorded": "Čtení a odpovídání se zaznamenává.",
+      "emptyUnread": "Nic nepřečteného.",
+      "empty": "Zatím žádné konverzace.",
+      "emptyBody": "Když zákazník odpoví na SMS, konverzace se zobrazí zde. Ukládají je jen aplikace se zapnutými odpověďmi.",
+      "listLabel": "Konverzace",
+      "noMatch": "Žádná konverzace neodpovídá.",
+      "pick": "Vyberte konverzaci, kterou chcete číst.",
+      "block": {
+        "notAllowed": "Tuto konverzaci můžete číst, ale ne na ni odpovídat. Požádejte vlastníka o právo odpovídat.",
+        "stopped": "Tato osoba požádala, aby jí už SMS nechodily. Zde nemůžete odpovědět.",
+        "notConnected": "Není připojen žádný poskytovatel, nic nelze odeslat. Připojte ho v Nastavení.",
+        "noConsent": "Tato osoba nedala této aplikaci souhlas se SMS a za posledních 7 dní nepsala, odpověď tedy nemůže odejít.",
+        "cannotReceive": "Toto číslo nemůže přijímat SMS.",
+        "other": "Odsud teď nemůže odejít žádná odpověď."
+      },
+      "refused": {
+        "notAllowed": "Neodesláno. Tuto konverzaci smíte číst, ale ne na ni odpovídat.",
+        "earlierOpen": "Neodesláno. Stejná odpověď je ještě na cestě. Počkejte na ni, než odešlete znovu.",
+        "other": "Neodesláno.",
+        "noConsent": "Neodesláno. Tato osoba nedala této aplikaci souhlas se SMS."
+      },
+      "fail": {
+        "forbidden": "Na tuto konverzaci nesmíte odpovídat.",
+        "gone": "Tato konverzace už neexistuje.",
+        "network": "Server se nepodařilo zastihnout. Nic neodešlo. Zkuste to znovu."
+      },
+      "maskedForYou": "Vaše role nezobrazuje celá telefonní čísla.",
+      "maskedList": "Vaše role zobrazuje jen část každého čísla."
+    },
+    "replies": {
+      "title": "Odpovědi podle aplikace",
+      "on": "Odpovědi se ukládají",
+      "off": "Odpovědi vypnuty",
+      "startsOff": "Při instalaci vypnuto: zákazníci této aplikace mohou psát i tak soukromé věci jako příznaky.",
+      "changedBy": "Změnil(a) {name}",
+      "askTitle": "Ukládat odpovědi pro {app}?",
+      "askBody": "Tato aplikace začíná s vypnutými odpověďmi, protože její zákazníci mohou psát i příznaky. Po zapnutí se vše, co napíší, uchová zde na rok a přečte si to každý, kdo smí číst SMS této aplikace.",
+      "askYes": "Zapnout odpovědi",
+      "subtitle": "Zda se odpověď zákazníka na SMS aplikace uloží jako konverzace.",
+      "notRead": "Když má aplikace odpovědi vypnuté, odpověď se neukládá. Odesílatel dostane nejvýš jednou měsíčně jednu pevnou odpověď: „Toto číslo nikdo nečte“ s vaším telefonem nebo e-mailem. STOP stále funguje.",
+      "none": "Zatím není nainstalovaná žádná aplikace.",
+      "noAppOn": "Ukládá se i odpověď na SMS, kterou neposlala žádná aplikace.",
+      "noAppOff": "Odpověď na SMS, kterou neposlala žádná aplikace, se neukládá, protože některá aplikace zde má odpovědi vypnuté."
+    },
+    "mkt": {
+      "hours": {
+        "days": "od pondělí do soboty",
+        "line": "Marketingové SMS odcházejí {from}–{to}, {days}, podle času každého člověka. Čas mimo ně se přesune na nejbližší otevření. Země s více časovými pásmy je dostane, jen když jsou hodiny otevřené ve všech.",
+        "short": "Odcházejí {from}–{to}, {days}, podle času každého člověka."
+      },
+      "refusals": {
+        "title": "Marketingové SMS zatím z tohoto serveru odejít nemohou",
+        "serviceStill": "Servisní SMS odcházejí jako dřív."
+      },
+      "locked": {
+        "title": "Marketingové SMS zatím nejsou k dispozici",
+        "preview": "Stále můžete vidět, koho by marketingová SMS zasáhla. Odesílání a plánování přijde v pozdější verzi.",
+        "short": "V této verzi zatím není k dispozici",
+        "body": "Marketingové SMS v této verzi zatím nejsou k dispozici. Servisní SMS a konverzace fungují normálně."
+      },
+      "yes": {
+        "saved": "Jejich souhlas s marketingem je zapsán pod vaším jménem. Kde to země vyžaduje, odchází teď potvrzovací e-mail.",
+        "title": "Zapsat souhlas s marketingem",
+        "why": "Jen pro někoho, kdo vám těmito slovy souhlasil s marketingovými SMS. Souhlas s e-maily nebo newsletterem se nikdy nepočítá. Nikoho nežádáme o odpověď YES.",
+        "how": "Jak souhlasil(a)",
+        "paper": "Na papíře",
+        "wording": "Znění, se kterým souhlasil(a)",
+        "version": "Verze tohoto znění",
+        "save": "Zapsat souhlas",
+        "savedLocked": "Jejich souhlas s marketingem je zapsán pod vaším jménem."
+      },
+      "confirm": {
+        "ask": "Požádat o potvrzení e-mailem",
+        "inPerson": "Potvrdil(a) osobně",
+        "sent": "Potvrzovací e-mail je na cestě. Marketingové SMS dostane až po potvrzení.",
+        "notNeeded": "Jejich země potvrzení nevyžaduje.",
+        "already": "Už potvrdil(a).",
+        "noConsent": "Nemá souhlas s marketingem, který by šlo potvrdit. Nejprve zapište souhlas.",
+        "noRow": "Řádek nebo jeho mobilní číslo zmizel.",
+        "noEmail": "Zatím nelze potvrdit: nemá e-mailovou adresu. Zeptejte se osobně.",
+        "noOrigin": "Tento server nemá veřejnou adresu, odkaz v e-mailu by se neotevřel. Zeptejte se osobně.",
+        "noMail": "Není nastaven poštovní server, žádný e-mail nemůže odejít. Zeptejte se osobně.",
+        "notSent": "Žádný potvrzovací e-mail neodešel. Zeptejte se osobně.",
+        "locked": "Dokud nejsou marketingové SMS v této verzi k dispozici, žádný potvrzovací e-mail neodchází.",
+        "held": "Potvrzovací e-mail už dnes odešel této osobě nebo na tuto adresu. Požádejte znovu zítra.",
+        "doNotEmail": "Jejich e-mailová adresa je na seznamu bez e-mailů, takže potvrzovací e-mail neodejde. Zeptejte se osobně."
+      },
+      "who": {
+        "ok": "Kdo ji dostane",
+        "title": "Kdo je vynechán",
+        "okLine": "{count, plural, one {Tuto SMS může dostat # osoba.} few {Tuto SMS mohou dostat # osoby.} many {Tuto SMS může dostat # osoby.} other {Tuto SMS může dostat # osob.}}",
+        "confirmWhy": "Každý čeká na potvrzení e-mailem. Kdo nemá e-mail, zatím potvrzen být nemůže: zeptejte se osobně a pak to zapište sem.",
+        "previous": "Předchozí",
+        "next": "Další"
+      },
+      "reach": {
+        "line": "{canSend} z {people} ji může dostat.",
+        "seeWho": "Zobrazit kdo"
+      },
+      "unfilled": "Nic nevyplní {names} v této šabloně. Dejte mu záložní hodnotu v Šablonách, nebo ho odstraňte.",
+      "country": {
+        "title": "Marketingové SMS nemohou jít do těchto zemí, protože lidé tam nemohou odpovědět STOP.",
+        "service": "Servisní SMS k nim stále fungují, s odhlášením přes vás."
+      },
+      "countries": {
+        "caption": "Podle země",
+        "country": "Země",
+        "people": "Lidé",
+        "canSend": "Mohou ji dostat",
+        "when": "Kdy",
+        "noWindow": "Do dvou týdnů nejsou hodiny odesílání otevřené ve všech jejích časových pásmech",
+        "now": "Ve zvolený čas",
+        "opens": "Přesune se na {time}, kdy se hodiny otevřou"
+      },
+      "daily": {
+        "days": "Dnes zbývá {left} z {limit} SMS, takže se to rozloží do {days} dnů.",
+        "today": "Dnes zbývá {left} z {limit} SMS.",
+        "used": "Dnes: využito {used} z {limit} SMS, včetně servisních."
+      },
+      "new": {
+        "title": "Nová marketingová SMS",
+        "onlyAgreed": "Jen lidé, kteří souhlasili s marketingovými SMS.",
+        "name": "Název",
+        "nameHelp": "Pro vás a váš tým. Zákazníci ho nikdy neuvidí.",
+        "template": "Šablona",
+        "noTemplate": "Zatím žádná šablona SMS",
+        "table": "Lidé",
+        "noTable": "Žádná tabulka lidí, kterým můžete psát",
+        "tableHidden": "{app} · {table} (čísla jsou před vámi skrytá)",
+        "view": "Uložené zobrazení",
+        "everyone": "Všichni v tabulce",
+        "when": "Kdy",
+        "now": "Jakmile to hodiny dovolí",
+        "later": "V určitý čas",
+        "at": "Odeslat v",
+        "check": "Zobrazit, koho zasáhne",
+        "schedule": "Naplánovat pro {count, plural, one {# osobu} few {# osoby} many {# osoby} other {# osob}}",
+        "send": "Odeslat {count, plural, one {# osobě} few {# osobám} many {# osobě} other {# osobám}}",
+        "look": "Zobrazit, koho by marketingová SMS zasáhla"
+      },
+      "results": {
+        "people": "Lidé",
+        "sent": "Předáno poskytovateli",
+        "delivered": "Doručeno",
+        "failed": "Selhalo",
+        "unknown": "Neznámé",
+        "skipped": "Přeskočeno",
+        "waiting": "Ještě zbývá",
+        "optOuts": "Odhlásili se potom",
+        "sentNote": "„Předáno poskytovateli“ neznamená „doručeno“: doručeno se ukáže, jen když to poskytovatel ohlásí.",
+        "waitingUntil": "Dnešní limit je vyčerpán. Pokračuje se v {time}.",
+        "skippedBy": "Přeskočeno, podle důvodu",
+        "who": "Každá osoba",
+        "forbidden": "Můžete číst jen některé z těchto lidí nebo žádné z jejich čísel, proto se vám seznam nezobrazí.",
+        "open": "Výsledky"
+      },
+      "cancel": {
+        "open": "Zrušit toto rozesílání",
+        "title": "Zrušit „{name}“?",
+        "body": "Poskytovateli se už nic nepředá a SMS, které ještě čekají na své hodiny, neodejdou. Již předané SMS nelze vrátit.",
+        "keep": "Ponechat",
+        "yes": "Zrušit rozesílání",
+        "done": "Rozesílání je zrušeno."
+      },
+      "title": "Marketingové SMS",
+      "never": "Nikdy nalezeným kontaktům ani koupeným seznamům, nikdy ze jména odesílatele a nikdy tam, kde nelze odpovědět STOP.",
+      "empty": "Zatím nebyla odeslána žádná marketingová SMS.",
+      "runs": "Marketingové SMS",
+      "col": {
+        "name": "Název",
+        "status": "Stav",
+        "when": "Kdy",
+        "reached": "Předáno · doručeno",
+        "of": "z {count}"
+      },
+      "made": {
+        "scheduled": "Naplánováno na {time}.",
+        "now": "Odchází teď, v rámci hodin odesílání."
+      },
+      "refusal": {
+        "operatorOff": "SMS jsou na tomto serveru vypnuté tím, kdo ho spravuje.",
+        "marketingOff": "Marketing je na tomto serveru vypnutý tím, kdo ho spravuje.",
+        "notConnected": "Není připojen žádný poskytovatel, nebo jeho klíč nelze přečíst. Připojte ho v Nastavení.",
+        "noSender": "Váš účet u poskytovatele nemá číslo k odesílání. Přidejte ho v Nastavení.",
+        "fromName": "Marketing nemůže jít ze jména odesílatele, protože to nemůže přijmout STOP. Přidejte číslo pro tuto zemi ve svém účtu u poskytovatele.",
+        "noDoor": "Tento server nemůže přijmout STOP, proto jsou marketingové SMS vypnuté.",
+        "templateOff": "Tato šablona nemá zapnutý žádný jazyk.",
+        "asksYes": "Tato šablona žádá o odpověď YES. Odpověď YES může zrušit blokaci u poskytovatele. Nechte lidi souhlasit raději ve formuláři.",
+        "templateRefused": "Tato šablona nemůže odejít jako SMS: obsahuje kód, přihlašovací či průzkumný odkaz nebo hodnotu QR.",
+        "other": "Marketingové SMS teď z tohoto serveru odejít nemohou.",
+        "desktop": "Desktopová aplikace nemůže přijímat odpovědi od poskytovatele.",
+        "networkOff": "Síťové funkce tohoto serveru jsou vypnuté, takže se k němu odpověď STOP nedostane.",
+        "noDoorDetail": "Nemá veřejnou adresu https, takže se k němu odpověď STOP nedostane.",
+        "notHeard": "Na tento server zatím nedorazila žádná odpověď, proto jsou marketingové SMS vypnuté, dokud nějaká nepřijde.",
+        "notHeardDetail": "V Nastavení zvolte „Zobrazit adresu pro odpovědi“, předejte ji poskytovateli a pošlete zkušební odpověď."
+      },
+      "skip": {
+        "noPhone": "Neodesláno. Řádek nemá mobilní číslo.",
+        "sample": "Neodesláno. Jde o řádek ukázkových dat aplikace.",
+        "foundLead": "Neodesláno. Tuto osobu našel vyhledávač kontaktů. Marketing nikdy nejde nalezeným kontaktům.",
+        "sameNumber": "Neodesláno znovu. Jiný řádek má stejné číslo a to dostane jednu SMS.",
+        "outOfReach": "Neodesláno. Řádek zmizel, nebo k němu už nemáte přístup.",
+        "phoneChanged": "Neodesláno. Řádek teď obsahuje jiné číslo.",
+        "runFailed": "Neodesláno. Rozesílání se zastavilo dřív, než přišla na řadu.",
+        "noLanguage": "Neodesláno. Šablona nemá jazyk, ve kterém jí lze napsat.",
+        "needsConfirm": "Neodesláno. Jejich země vyžaduje nejprve potvrzení, odkazem v e-mailu nebo osobně. Nikoho nikdy nežádáme o odpověď YES.",
+        "other": "Neodesláno."
+      },
+      "state": {
+        "scheduled": "Naplánováno",
+        "running": "Odesílá se",
+        "waiting": "Čeká na zítřejší limit",
+        "done": "Předáno",
+        "cancelled": "Zrušeno",
+        "failed": "Zastaveno"
+      },
+      "audience": {
+        "notPeople": "Tato tabulka není tabulka lidí, kterou aplikace uvádí s mobilním číslem.",
+        "cannotSend": "Marketing už odesílat nesmíte.",
+        "cannotRead": "Tuto tabulku nemůžete číst.",
+        "phones": "Vaše role nezobrazuje mobilní čísla této tabulky celá, proto jejím lidem nemůžete psát.",
+        "viewGone": "Toto uložené zobrazení zmizelo, nebo není vaše.",
+        "viewSearch": "Uložené zobrazení s vyhledáváním nemůže určit, kdo dostane SMS. Použijte zobrazení jen s filtry.",
+        "viewHidden": "Toto uložené zobrazení filtruje podle sloupce, který vaše role nemůže číst.",
+        "other": "Této tabulce nelze posílat SMS."
+      },
+      "inPerson": {
+        "confirmed": "Zapsáno pod vaším jménem: potvrdil(a).",
+        "superseded": "Novější odpověď tento souhlas nahradila. Nejprve znovu zapište souhlas."
+      }
+    },
+    "address": {
+      "copied": "Zkopírováno do schránky.",
+      "twilio": {
+        "open": "V Twiliu otevřete Phone Numbers, pak Active numbers, a vyberte číslo, ze kterého posíláte.",
+        "paste": "V části Messaging nastavte „A message comes in“ na Webhook, vložte celou adresu pro odpovědi včetně části za #, a ponechte HTTP POST. Uložte.",
+        "service": "Pokud číslo patří do služby Messaging Service, vložte ji místo toho do nastavení Integration této služby."
+      },
+      "test": "Ze svého telefonu pošlete na své číslo libovolné slovo. Jakmile dorazí, tato karta ukáže „Odpovědi přicházejí“.",
+      "telnyx": {
+        "open": "V Telnyxu otevřete Messaging a vyberte svůj profil zpráv.",
+        "paste": "V části Inbound vložte adresu pro odpovědi jako URL webhooku, s verzí API 2. Uložte."
+      },
+      "show": "Zobrazit adresu pro odpovědi",
+      "none": "Zatím není co předat: tento server není zvenku dosažitelný.",
+      "inbound": "Adresa pro odpovědi",
+      "copyInbound": "Zkopírovat adresu pro odpovědi",
+      "status": "Zprávy o doručení (status callback)",
+      "copyStatus": "Zkopírovat adresu pro zprávy o doručení",
+      "statusLine": "Stejná adresa. Adminium ji předává s každou SMS, takže ji vložíte jen tam, kde se váš poskytovatel ptá na status callback.",
+      "secret": "Tuto adresu znáte jen vy a váš poskytovatel. Kdo ji má, může jen zaklepat: každá zpráva musí být stejně podepsána vaším poskytovatelem."
+    },
+    "failed": {
+      "kind": {
+        "reply": "Odpověď",
+        "delivery": "Zpráva o doručení",
+        "optOut": "Odhlášení u poskytovatele"
+      },
+      "holds": "Zadržuje SMS na toto číslo",
+      "when": "Přijato {date} · {reason}",
+      "until": "Může jít o žádost o zastavení, proto na toto číslo nepůjde žádná SMS, dokud to nezkusíte znovu nebo to nezavřete, nebo do {date}, kdy se jeho obsah smaže.",
+      "retry": "Zkusit znovu",
+      "close": "Zavřít",
+      "heading": "Odpovědi, které nešlo přečíst",
+      "summary": "{failed, plural, one {# nešlo zpracovat} few {# nešly zpracovat} other {# nešlo zpracovat}}, {holding, plural, one {# zadržuje SMS} few {# zadržují SMS} other {# zadržuje SMS}}.",
+      "retryAll": "Zkusit vše znovu"
+    }
+  },
+  "folderAccess": {
+    "allowed": "Veřejný přístup povolen.",
+    "takenBack": "Veřejný přístup odebrán.",
+    "changed": "Aplikace se od zobrazení tohoto seznamu změnila. Zkontrolujte ho znovu a pak ho povolte.",
+    "openIntro": "Povoleno. Zákaznické obrazovky aplikace mohou:",
+    "moreIntro": "Aplikace teď žádá víc. Dokud to někdo nepovolí, její zákaznické obrazovky pracují dál s tím, co bylo povoleno. Navíc by mohly:",
+    "closedIntro": "Zatím to nikdo nepovolil, takže se zákaznické obrazovky aplikace otevřou, ale nemohou nic číst ani ukládat. Potřebují:",
+    "widerIntro": "A tam, kde už mohou, by viděly nebo mohly víc:",
+    "failed": "Veřejný přístup se nezměnil",
+    "leftOut": "Povoleno, kromě tohoto:",
+    "takeBack": "Odebrat",
+    "takeBackHelp": "Odebráním se zákaznické obrazovky aplikace ihned uzavřou pro všechny. Přístup tu můžete povolit znovu.",
+    "allowHelp": "Kdokoli, kdo může otevřít zákaznické obrazovky aplikace, to pak může dělat bez přihlášení. Odebrat to můžete tady."
   }
 } as const;

@@ -123,7 +123,9 @@
     "stopDesc": "Ukončit tento běh zde",
     "document": "Vytvořit dokument",
     "digest": "Poslat každému souhrn",
-    "digestDesc": "Každému jeden e-mail s jeho řádky"
+    "digestDesc": "Každému jeden e-mail s jeho řádky",
+    "text": "Odeslat SMS",
+    "textDesc": "Krátká SMS ze šablony SMS"
   },
   "node": {
     "email": {
@@ -174,6 +176,10 @@
     },
     "digest": {
       "summary": "{template} · {count, plural, one {# oddíl} few {# oddíly} many {# oddílu} other {# oddílů}}"
+    },
+    "text": {
+      "sub": "Šablona · vyberte",
+      "summary": "SMS · {template} → {to}"
     }
   },
   "event": {
@@ -449,6 +455,30 @@
       "skipped": "žádný doklad nenakreslen · {reason}",
       "would": "Nakreslil by {kind} · {name}",
       "off": "přiřazení je vypnuté · {name}"
+    },
+    "text": {
+      "queued": "SMS zařazena do fronty pro {to}",
+      "held": "SMS pro {to} pozdržena do {at}: mimo časy odesílání",
+      "would": "Odeslalo by SMS na {to}",
+      "wouldHold": "Pozdrželo by SMS pro {to} do {at}: mimo časy odesílání",
+      "notSent": "SMS nebyla odeslána: {reason}",
+      "reason": {
+        "number": "číslo nelze přečíst",
+        "cannotReceive": "toto číslo nemůže přijímat SMS",
+        "country": "do této země se SMS neposílají",
+        "kind": "tento druh SMS odtud nelze odeslat",
+        "stopped": "tato osoba si nepřeje další SMS",
+        "noConsent": "tato osoba nesouhlasila se SMS",
+        "template": "šablonu nebo hodnotu v ní nelze odeslat",
+        "unfilled": "zástupný znak nemá hodnotu",
+        "optOut": "pro tohoto odesílatele nelze uvést způsob odhlášení",
+        "notConnected": "není připojen žádný poskytovatel SMS",
+        "off": "SMS jsou na tomto serveru vypnuté",
+        "limit": "dnešní limit SMS je vyčerpán",
+        "hours": "časy odesílání by ji pozdržely příliš dlouho",
+        "sample": "toto je ukázkový řádek",
+        "open": "dřívější odeslání tohoto kroku je stále otevřené"
+      }
     }
   },
   "dur": {
@@ -540,5 +570,21 @@
     "budget": "Pravidla smí denně hledat nejvýše 50krát v každém rejstříku.",
     "pick": "Rejstříky · vyberte jeden",
     "summary": "Prázdné údaje z {registers}"
+  },
+  "text": {
+    "characters": "znaků",
+    "checked": "Při odesílání se kontroluje souhlas, seznam bez SMS, doba odesílání a dnešní limit. SMS, která nesmí odejít, se přeskočí a běh pokračuje.",
+    "estimate": "odhad pro ukázkový záznam",
+    "fillWith": "Text, nebo sloupec záznamu",
+    "noMoment": "Bez okamžiku: odeslat, kdykoli to doba odesílání dovolí",
+    "noProvider": "Nejdřív připojte poskytovatele v části SMS.",
+    "noTemplates": "Žádná aplikace zatím nenainstalovala šablonu SMS.",
+    "notAfter": "Nikdy neodesílat po",
+    "openTexts": "Otevřít SMS",
+    "segments": "segmentů",
+    "standard": "Standardní",
+    "template": "Šablona SMS",
+    "to": "Sloupec s telefonním číslem",
+    "unicode": "Unicode"
   }
 }

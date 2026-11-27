@@ -56,7 +56,8 @@ export const UNBUILT_ENTRY_RULES: readonly UnbuiltEntryRule[] = [];
  * to {@link MANIFEST_WORDS_RUN}: every word the manifest package can name is
  * in one of the two, and a test says so.
  */
-export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {};
+export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {
+};
 
 /** The newer words of a manifest this server runs: nothing is refused for using one. */
 export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
@@ -534,6 +535,27 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.booking.sync',
   'addOn.reviews',
   'appGrants.appColumn',
+  // Text messages: a kind sent as a text through the outbox sender and the `sms.send` job (outbox/sender.ts, sms/send/),
+  // to a person's number; a kind the customer is waiting for, which may go outside the sending hours.
+  'textTemplates',
+  'outbox.channels',
+  'outbox.recipient.phone',
+  'outbox.waiting',
+  // A person's number, found and erased by it (privacy/erase.ts); a public form's own unticked box for texts (people/consent-writes.ts).
+  'people.phone',
+  'publicAccess.textConsent',
+  // A rule's text step, sent through the same path by the automation runner (automations/actions/text.ts).
+  'automations.text',
+  // An edited copy of the mail that asks a person to confirm marketing texts (sms/marketing/confirm.ts).
+  'instance.textMarketingConfirm',
+  // Whether an app's replies are kept or answered "not read", and an app role's conversations (sms/threads/).
+  'textReplies',
+  'roles.texts',
+  // The name automatic texts give the business by (sms/text-name.ts), a text kind sent to the number typed on the row it
+  // is about (outbox/recipient.ts), and the code beside each text's sentence on its outbox row (outbox/sender.ts).
+  'outbox.settings.textName',
+  'outbox.recipient.textPhone',
+  'outbox.columns.textReason',
 ];
 
 /**

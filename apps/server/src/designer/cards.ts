@@ -11,9 +11,22 @@ import type { NeedItem } from './needs.js';
 import { planAnswerFor, type TemplatePlanAnswer, type TemplatePlanRequest } from './site/template-plan.js';
 
 /** A change to who may do what, as the "Check this before it goes live" card words it. */
+/**
+ * What a role could newly do, for the card to say: each table with the actions on it (as the grant names them: read,
+ * read_pii, create, update, delete…), how many pages open to it, whether what its changes may write was changed,
+ * a few other grants as they are written, and how many more there are.
+ */
+export interface RoleRights {
+  tables: { table: string; actions: string[] }[];
+  pages: number;
+  limits: boolean;
+  other: string[];
+  more: number;
+}
+
 export type ChangeView =
   | { kind: 'access'; verb: 'read' | 'add' | 'change' | 'read-columns' | 'write-columns' | 'read-all' | 'no-check' | 'hidden-rows'; table: string; columns?: string[] }
-  | { kind: 'role'; role: string; isNew: boolean }
+  | { kind: 'role'; role: string; isNew: boolean; rights?: RoleRights }
   | { kind: 'call'; screen: string };
 
 export type DesignerCard =
@@ -85,6 +98,21 @@ export type DesignerCard =
     }
   | {
       id: string;
+      /**
+       * A published app that already does what the person asked for, offered before anything is named or written. Every
+       * word of it is the server's, from the list adminium.dev gave: the model gave a key. A yes builds nothing here: the
+       * page takes the person to the Apps page, where the app is installed as any app is.
+       */
+      type: 'app';
+      key: string;
+      name: string;
+      version: string;
+      line: string;
+      /** This server may also copy the app into the project to be changed ("Start with an app"): absent where an app's own build is off. */
+      copy?: true;
+    }
+  | {
+      id: string;
       /** Rows of a CSV the person attached, into a table of the app. Every word is the server's: the file's label, the table, the counts. */
       type: 'rows';
       attachment: string;
@@ -149,6 +177,8 @@ export type CardAnswer =
   /** The ids of the pictures ticked. */
   | { type: 'pictures'; accept: string[] }
   | { type: 'add-on'; accept: boolean }
+  /** Yes: the published app, in place of one built here. */
+  | { type: 'app'; accept: boolean }
   | { type: 'rows'; accept: boolean }
   /** Yes: keep the picture on its screen. */
   | { type: 'keep-spot'; accept: boolean }

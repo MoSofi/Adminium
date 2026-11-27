@@ -66,8 +66,8 @@ export interface DesignerTool {
   description: string;
   /** A JSON Schema of type `object`. */
   inputSchema: Record<string, unknown>;
-  /** What the step says while it runs: "Writing tables/jobs.json". */
-  running(input: Record<string, unknown>): string;
+  /** What the step says while it runs: "Writing tables/jobs.json". The turn is there for a name only it can find. */
+  running(input: Record<string, unknown>, ctx?: ToolContext): string;
   /** What the step is about, for its line, when the input does not say it in a path or a name. */
   subject?(input: Record<string, unknown>, ctx: ToolContext): string | undefined;
   run(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome>;
@@ -105,6 +105,7 @@ export const DESIGNER_TOOL_NAMES = [
   'read_reference',
   'list_add_ons',
   'get_add_on',
+  'offer_app',
   'name_app',
   'add_side',
   'add_ui_part',
@@ -116,9 +117,11 @@ export const DESIGNER_TOOL_NAMES = [
   'read_attachment',
   'load_rows',
   'add_spots',
+  'remove_spots',
   'fill_spot',
   'use_pictures',
   'ask_person',
+  'suggest_next',
   'request_package',
   'make_pictures',
   'read_figma',

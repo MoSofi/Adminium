@@ -756,6 +756,23 @@ export interface AdminiumEmailTemplatesTable {
   sendAs: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+/** An app's or an operator's text-message template, one row per key and language (wave 0120). */
+export interface AdminiumTextTemplatesTable {
+  key: string;
+  locale: string;
+  name: string;
+  body: string;
+  enabled: BoolColumn;
+  /** The app that shipped it; NULL for the operator's. */
+  managedBy: ColumnType<string | null, string | null | undefined, string | null>;
+  installId: ColumnType<Id | null, Id | null | undefined, Id | null>;
+  /** The hash of what the app shipped; a row that no longer hashes to it was edited. */
+  contentHash: ColumnType<string | null, string | null | undefined, string | null>;
+  updatedBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
 /** Saved reusable email blocks, workspace-wide. */
 export interface AdminiumEmailBlocksTable {
   id: Id;
@@ -2191,6 +2208,266 @@ export interface AdminiumCalendarFeedsTable {
   changedBy: string | null;
 }
 
+// waves 0125–0128 — SMS: the account, text consent, inbound events, deliveries
+
+/** The server's one SMS provider account (0125). */
+export interface AdminiumSmsAccountsTable {
+  id: Id;
+  slot: string;
+  revision: number;
+  provider: string;
+  /** `enc:v1:` under the SMS key: the provider's keys. */
+  sealedCredentials: string;
+  accountName: string | null;
+  accountHint: string;
+  accountType: string | null;
+  senderKind: string | null;
+  senderValue: string | null;
+  defaultCountry: string | null;
+  checkOk: number | boolean;
+  checkReason: string | null;
+  checkAt: Ts;
+  savedAt: Ts;
+  savedBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** A number that must get no text, by its keyed hash (0126). */
+export interface AdminiumTextStopListTable {
+  id: Id;
+  phoneHash: string;
+  keyVersion: number;
+  /** The display copy, sealed under a key from the address keys. Empty once erased. */
+  phoneEncrypted: string | null;
+  reason: string;
+  origin: string | null;
+  addedAt: Ts;
+  addedById: Id | null;
+  addedByLabel: string | null;
+  erasedAt: Ts | null;
+}
+
+/** One yes, no or START about texts (0126). */
+export interface AdminiumTextConsentLogTable {
+  id: Id;
+  connectionId: string | null;
+  personTable: string | null;
+  personKey: string | null;
+  phoneHash: string | null;
+  keyVersion: number | null;
+  purpose: string | null;
+  state: string;
+  source: string;
+  detail: string | null;
+  how: string | null;
+  note: string | null;
+  staffId: string | null;
+  staffLabel: string | null;
+  wording: string | null;
+  wordingVersion: string | null;
+  ip: string | null;
+  userAgent: string | null;
+  at: Ts;
+  confirmedAt: Ts | null;
+}
+
+/** One event a provider handed this server, stored once (0127). */
+export interface AdminiumInboundEventsTable {
+  id: Id;
+  channel: string;
+  account: string;
+  /** A keyed digest of the provider's id, never the id. */
+  providerId: string;
+  source: string;
+  kind: string;
+  state: string;
+  subjectHash: string | null;
+  keyVersion: number | null;
+  /** The event, sealed under a key from the address keys. Gone once it finishes. */
+  sealedBody: string | null;
+  attempts: number;
+  /** Claims that never came back, because the process died with them. */
+  lostClaims: number;
+  reason: string | null;
+  occurredAt: Ts | null;
+  receivedAt: Ts;
+  claimedAt: Ts | null;
+  finishedAt: Ts | null;
+  retainUntil: Ts | null;
+}
+
+/** What became of one text. Holds no body and no number (0128). */
+export interface AdminiumTextDeliveriesTable {
+  id: Id;
+  claimHash: string;
+  messageHash: string;
+  openMessageHash: string | null;
+  phoneHash: string | null;
+  keyVersion: number | null;
+  phoneMasked: string | null;
+  textClass: string;
+  state: string;
+  reason: string | null;
+  provider: string | null;
+  providerMessageId: string | null;
+  providerStatus: string | null;
+  providerErrorCode: string | null;
+  segments: number | null;
+  priceAmount: string | null;
+  priceCurrency: string | null;
+  estimatedSegments: number;
+  encoding: string;
+  version: number;
+  attempts: number;
+  attemptStartedAt: Ts | null;
+  attemptAccount: string | null;
+  mayHaveGoneAt: Ts | null;
+  mayHaveGoneAccount: string | null;
+  slotDay: string | null;
+  stopOwedAt: Ts | null;
+  reportTarget: string | null;
+  settleOwedAt: Ts | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+  /** The app that sent it, and its template (0136). Null for a text no app sent. */
+  aboutApp: string | null;
+  aboutTemplate: string | null;
+}
+
+/** The daily limit's count for one business day (0128). */
+export interface AdminiumTextSendDaysTable {
+  day: string;
+  used: number;
+  updatedAt: Ts;
+}
+
+// waves 0130–0132 — marketing texts: runs, who each reaches, double opt-in
+
+/** One marketing text run: a template sent to the people of one table (0130). */
+export interface AdminiumTextRunsTable {
+  id: Id;
+  name: string;
+  templateKey: string;
+  /** The template's languages as they were when the run was made: JSON `{ locale: body }`. */
+  content: string;
+  connectionId: Id;
+  personTable: string;
+  viewId: Id | null;
+  status: string;
+  reason: string | null;
+  scheduledAt: Ts;
+  startedAt: Ts | null;
+  finishedAt: Ts | null;
+  waitingUntil: Ts | null;
+  jobId: Id | null;
+  createdBy: Id;
+  cancelledBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One person a marketing text run judged. Holds no number and no word of the message (0131). */
+export interface AdminiumTextRunRecipientsTable {
+  id: Id;
+  runId: Id;
+  connectionId: Id;
+  personTable: string;
+  personKey: string;
+  name: string | null;
+  phoneHash: string | null;
+  keyVersion: number | null;
+  phoneMasked: string | null;
+  country: string | null;
+  locale: string | null;
+  state: string;
+  reason: string | null;
+  deliveryId: Id | null;
+  tries: number;
+  claim: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** A marketing yes waiting for its confirmation (0132). */
+export interface AdminiumTextConfirmationsTable {
+  id: Id;
+  consentEventId: Id;
+  phoneHash: string;
+  keyVersion: number;
+  phoneMasked: string | null;
+  connectionId: Id | null;
+  personTable: string | null;
+  personKey: string | null;
+  language: string | null;
+  state: string;
+  requestedAt: Ts;
+  requestedBy: Id | null;
+  confirmedAt: Ts | null;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+/** A conversation with one number, for one app (0134). */
+export interface AdminiumTextThreadsTable {
+  id: Id;
+  phoneHash: string;
+  keyVersion: number;
+  /** Empty when no app texted the number. */
+  appKey: string;
+  /** The number, sealed under a key from the address keys. */
+  phoneEncrypted: string | null;
+  phoneMasked: string | null;
+  /** The business's own number the customer wrote to. */
+  line: string | null;
+  recordConnection: string | null;
+  recordTable: string | null;
+  recordKey: string | null;
+  lastAt: Ts;
+  lastDirection: string;
+  lastKind: string;
+  unread: number;
+  readAt: Ts | null;
+  readById: string | null;
+  readByLabel: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One message of a conversation (0134). */
+export interface AdminiumTextThreadMessagesTable {
+  id: Id;
+  threadId: string;
+  direction: string;
+  kind: string;
+  /** The words, sealed under a key from the address keys. */
+  sealedBody: string | null;
+  eventId: string | null;
+  deliveryId: string | null;
+  outcome: string | null;
+  byId: string | null;
+  byLabel: string | null;
+  at: Ts;
+  createdAt: Ts;
+}
+
+/** Whether one app's replies are read, as a person set it (0135). */
+export interface AdminiumTextReplySwitchesTable {
+  appKey: string;
+  replies: string;
+  changedById: string | null;
+  changedByLabel: string | null;
+  changedAt: Ts;
+}
+
+/** When a number last got the "this number is not read" answer (0135). */
+export interface AdminiumTextAutoAnswersTable {
+  id: Id;
+  phoneHash: string;
+  keyVersion: number;
+  answeredAt: Ts;
+}
+
 export interface AdminiumSourceDaysTable {
   installId: string;
   source: string;
@@ -2672,6 +2949,7 @@ export interface MetaDB {
   adminium_exports: AdminiumExportsTable;
   adminium_imports: AdminiumImportsTable;
   adminium_email_templates: AdminiumEmailTemplatesTable;
+  adminium_text_templates: AdminiumTextTemplatesTable;
   adminium_email_blocks: AdminiumEmailBlocksTable;
   adminium_email_runs: AdminiumEmailRunsTable;
   adminium_invoice_documents: AdminiumInvoiceDocumentsTable;
@@ -2769,6 +3047,19 @@ export interface MetaDB {
   adminium_shipping_parcels: AdminiumShippingParcelsTable;
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
+  adminium_sms_accounts: AdminiumSmsAccountsTable;
+  adminium_text_stop_list: AdminiumTextStopListTable;
+  adminium_text_consent_log: AdminiumTextConsentLogTable;
+  adminium_inbound_events: AdminiumInboundEventsTable;
+  adminium_text_deliveries: AdminiumTextDeliveriesTable;
+  adminium_text_send_days: AdminiumTextSendDaysTable;
+  adminium_text_runs: AdminiumTextRunsTable;
+  adminium_text_run_recipients: AdminiumTextRunRecipientsTable;
+  adminium_text_confirmations: AdminiumTextConfirmationsTable;
+  adminium_text_threads: AdminiumTextThreadsTable;
+  adminium_text_thread_messages: AdminiumTextThreadMessagesTable;
+  adminium_text_reply_switches: AdminiumTextReplySwitchesTable;
+  adminium_text_auto_answers: AdminiumTextAutoAnswersTable;
 }
 
 /**
@@ -2810,6 +3101,7 @@ export const META_TABLE_NAMES = [
   'adminium_exports',
   'adminium_imports',
   'adminium_email_templates',
+  'adminium_text_templates',
   'adminium_email_blocks',
   'adminium_email_runs',
   'adminium_invoice_documents',
@@ -2898,4 +3190,17 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_parcels',
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
+  'adminium_sms_accounts',
+  'adminium_text_stop_list',
+  'adminium_text_consent_log',
+  'adminium_inbound_events',
+  'adminium_text_deliveries',
+  'adminium_text_send_days',
+  'adminium_text_runs',
+  'adminium_text_run_recipients',
+  'adminium_text_confirmations',
+  'adminium_text_threads',
+  'adminium_text_thread_messages',
+  'adminium_text_reply_switches',
+  'adminium_text_auto_answers',
 ] as const satisfies readonly (keyof MetaDB)[];

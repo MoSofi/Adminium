@@ -2966,6 +2966,11 @@ export default {
       "body": "Wählen Sie den Versanddienstleister, mit dem jede App versendet, verbinden Sie seinen Schlüssel und legen Sie die Etikettengröße fest und wer Etiketten kaufen darf.",
       "cta": "Versand öffnen",
       "heading": "Versand"
+    },
+    "textsCard": {
+      "body": "Senden Sie Kunden kurze SMS über Ihr eigenes Twilio- oder Telnyx-Konto.",
+      "cta": "SMS öffnen",
+      "heading": "SMS"
     }
   },
   "source": {
@@ -3641,7 +3646,9 @@ export default {
     "phone": "Handy-App",
     "phoneLine": "Diese App hat eine Handy-App für Kunden. Adminium liefert sie an niemanden aus: Sie läuft auf einem Handy und erreicht mit einem eigenen Schlüssel, was Gäste erreichen dürfen. Wer die Kundenansichten abschaltet, hält auch sie an.",
     "phoneBuild": "Eine Handy-App, die für einen Store gebaut wird, braucht zwei Dinge von diesem Server: seine Adresse, wie ein Handy sie erreicht, und den Schlüssel „Handy-App“ der App.",
-    "phoneKeys": "API-Schlüssel öffnen"
+    "phoneKeys": "API-Schlüssel öffnen",
+    "customerNotAllowed": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Noch hat niemand den öffentlichen Zugriff der App erlaubt. Erlauben Sie ihn auf dieser Seite unter „Öffentlicher Zugriff“.",
+    "customerConfigDecides": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die adminium.config.ts dieses Servers erlaubt den öffentlichen Zugriff der App nicht. Setzen Sie dort apps.{key}.publicAccess auf true und starten Sie neu."
   },
   "uninstall": {
     "files": "Die Dateien der App",
@@ -4785,6 +4792,7 @@ export default {
         "invitations": "{count, plural, one {# Umfrageeinladung} other {# Umfrageeinladungen}} in {label}, ohne ihre Adresse aufbewahrt",
         "answerFiles": "{count, plural, one {# Datei} other {# Dateien}} aus Formularantworten in {label}",
         "chats": "{count, plural, one {# Chat-Unterhaltung} other {# Chat-Unterhaltungen}} in {label}, mit ihren Nachrichten",
+        "textRecords": "{count, plural, one {# Textnachrichten-Eintrag} other {# Textnachrichten-Einträge}}",
         "foundPeople": "{count, plural, one {# Eintrag} other {# Einträge}} darüber, wo die Person gefunden wurde, in {label}, mit den E-Mails, die es ihr sagten",
         "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen",
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}"
@@ -4823,7 +4831,11 @@ export default {
       "leftSub": "Diese Spalten können nicht geleert werden, ihr Inhalt bleibt:",
       "leftRows": "{count, plural, one {# Zeile} other {# Zeilen}}",
       "confirm": "Geben Sie zur Bestätigung die Adresse ein",
-      "eraseForGood": "Endgültig löschen"
+      "eraseForGood": "Endgültig löschen",
+      "sharedTitle": "Eine ihrer Nummern steht auch bei jemand anderem",
+      "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
+      "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
+      "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein."
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {
@@ -5012,6 +5024,15 @@ export default {
       "visits": "Seiten, die sie sahen",
       "visitsCount": "{count, plural, one {# Seitenaufruf} other {# Seitenaufrufe}}",
       "visitsGoes": "{count, plural, one {# Seitenaufruf} other {# Seitenaufrufe}}"
+    },
+    "phone": {
+      "q": "Telefonnummer",
+      "sub": "Für jemanden, den Sie nur über die Telefonnummer kennen: alles herunterladen oder löschen, was zu der Nummer gespeichert ist, ihre SMS und die SMS-Einwilligung. Geben Sie sie mit Ländervorwahl ein.",
+      "notNumber": "Das ist keine lesbare Telefonnummer. Geben Sie sie mit Ländervorwahl ein.",
+      "unavailable": "Downloads nach Telefonnummer sind auf diesem Server nicht verfügbar.",
+      "eraseUnavailable": "Löschen nach Telefonnummer ist auf diesem Server nicht verfügbar.",
+      "downloadLabel": "Alles herunterladen, was zu dieser Nummer gespeichert ist",
+      "eraseLabel": "Löschen… alles, was zu dieser Nummer gespeichert ist"
     }
   },
   "marketingMail": {
@@ -6436,5 +6457,824 @@ export default {
       "subtitle": "{carrier} sendet jeden Scan der Versanddienstleister an diesen Server.",
       "waiting": "Wartet"
     }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "Bitten Sie den Inhaber, das bei {provider} zu prüfen.",
+      "calledAt": "Übergeben um",
+      "clear": "Filter zurücksetzen",
+      "code": "{provider} meldete:",
+      "col": {
+        "about": "Anlass",
+        "number": "Nummer",
+        "price": "Preis",
+        "segments": "Segmente",
+        "status": "Status",
+        "when": "Wann"
+      },
+      "confirmResend": "Sie wurde nicht gesendet. Erneut senden",
+      "confirmTitle": "Diese SMS erneut senden?",
+      "declare": "Ich habe bei {provider} nachgesehen: Diese SMS wurde nicht gesendet.",
+      "emptyBody": "Wenn eine App oder eine Automatisierung eine SMS sendet, erscheint sie hier.",
+      "emptyTitle": "Noch keine SMS",
+      "filter": {
+        "about": "Anlass",
+        "all": "Alle",
+        "code": "Ländervorwahl",
+        "status": "Status"
+      },
+      "kind": "Art",
+      "loading": "SMS werden geladen",
+      "marketing": "Marketing",
+      "noBody": "Der Nachrichtentext wird nicht gespeichert und kann daher hier nicht gezeigt werden.",
+      "noMatch": "Keine SMS passt zu diesen Filtern.",
+      "notSent": "Sie wurde nicht gesendet, erneut senden",
+      "openLog": "Nachrichtenprotokoll von {provider} öffnen",
+      "provider": "Anbieter",
+      "rechecked": "Bevor sie erneut geht, werden Einwilligung, Keine-SMS-Liste, Sendezeiten und das heutige Limit noch einmal geprüft. Sie kann trotzdem übersprungen werden.",
+      "reported": "vom Anbieter gemeldet",
+      "rule": "Eine Automatisierung",
+      "service": "Service",
+      "story": {
+        "handed": "An {provider} übergeben",
+        "queued": "Eingereiht",
+        "retried": "Sicher mit demselben Schlüssel wiederholt"
+      },
+      "text": "SMS",
+      "twice": "Wenn das falsch ist, erhält die Person sie zweimal und das Unternehmen zahlt zweimal.",
+      "unknownCount": "{count, plural, one {# SMS muss geprüft werden} other {# SMS müssen geprüft werden}}",
+      "viewOnly": "Sie können SMS hier sehen. Bitten Sie den Inhaber, einen Fall zu klären oder Einstellungen zu ändern.",
+      "went": "Sie wurde gesendet",
+      "whatHappened": "Was passiert ist"
+    },
+    "askOwner": {
+      "body": "SMS richtet ein, wer die Berechtigung „Textnachrichten einrichten“ hat.",
+      "title": "Bitten Sie den Inhaber, das zu ändern"
+    },
+    "cancel": "Abbrechen",
+    "changed": {
+      "body": "SMS werden künftig {account} in Rechnung gestellt statt dem jetzt verbundenen Konto.",
+      "bodyNoName": "SMS werden künftig einem anderen Konto in Rechnung gestellt als dem jetzt verbundenen.",
+      "confirm": "Neues Konto belasten",
+      "kept": "Noch hat sich nichts geändert. Der aktuelle Schlüssel gilt, bis Sie bestätigen. Der Absender wird geleert, weil er zum alten Konto gehört.",
+      "title": "Das ist ein anderes Konto"
+    },
+    "check": {
+      "bad": {
+        "line": "Kopieren Sie den Schlüssel erneut aus der Konsole Ihres Anbieters.",
+        "title": "Der Anbieter hat diesen Schlüssel nicht angenommen"
+      },
+      "closed": {
+        "line": "Klären Sie das in der Konsole des Anbieters und prüfen Sie dann erneut.",
+        "title": "Der Anbieter hat dieses Konto geschlossen oder pausiert"
+      },
+      "networkOff": {
+        "line": "Kein Anbieter ist erreichbar, bis sie eingeschaltet sind.",
+        "title": "Netzwerkfunktionen sind auf diesem Server ausgeschaltet"
+      },
+      "noSender": {
+        "line": "Fügen Sie in der Konsole Ihres Anbieters eine Nummer oder einen Absendernamen hinzu und tragen Sie ihn hier ein.",
+        "title": "Verbunden, aber noch kann nichts senden"
+      },
+      "operatorOff": {
+        "line": "Der Betreiber dieses Servers hat sie ausgeschaltet.",
+        "title": "SMS sind auf diesem Server ausgeschaltet"
+      },
+      "profile": {
+        "line": "Kopieren Sie die ID des Messaging-Profils erneut aus Telnyx.",
+        "title": "Dieses Messaging-Profil wurde nicht gefunden"
+      },
+      "trial": {
+        "line": "Ein Twilio-Testkonto sendet nur die eigenen Vorlagen von Twilio an verifizierte Nummern. Machen Sie es in Twilio zu einem bezahlten Konto und prüfen Sie dann erneut.",
+        "title": "Das ist ein Testkonto"
+      },
+      "unreachable": {
+        "line": "Ihr gespeicherter Schlüssel ist unverändert. Prüfen Sie die Internetverbindung dieses Servers und versuchen Sie es erneut.",
+        "title": "Der Anbieter war nicht erreichbar"
+      }
+    },
+    "close": "Schließen",
+    "cn": {
+      "sentence": "Adminium sendet keine SMS nach Festlandchina (+86). Keiner der beiden Anbieter kann dort Zustellung, Antworten oder eine funktionierende Abmeldung zusagen. Taiwan und Hongkong sind nicht betroffen."
+    },
+    "connect": {
+      "heading": "Ihren Anbieter verbinden",
+      "sub": "Ein Anbieterkonto gilt für diesen ganzen Server."
+    },
+    "connected": {
+      "badge": "Verbunden",
+      "badgeProblem": "Bitte prüfen",
+      "checkAgain": "Erneut prüfen",
+      "checkFirst": "Nach einer Zeitüberschreitung prüfen Sie, bevor Sie erneut senden.",
+      "disconnect": "Trennen",
+      "key": "Schlüssel",
+      "lastChecked": "Zuletzt geprüft",
+      "replace": "Schlüssel ersetzen",
+      "sameKey": "Wiederholt nach einer Zeitüberschreitung sicher, 24 Stunden lang.",
+      "saved": "Gespeichert",
+      "title": "Verbunden mit {account}",
+      "titleNoName": "Verbunden mit {provider}",
+      "unreadable": "Der gespeicherte Schlüssel lässt sich nicht mehr öffnen",
+      "unreadableLine": "Das Geheimnis dieses Servers hat sich geändert. Fügen Sie den Schlüssel erneut ein, um SMS zu senden."
+    },
+    "counter": {
+      "announce": "{count, plural, one {# Segment} other {# Segmente}}",
+      "characters": "Zeichen",
+      "estimate": "Schätzung",
+      "left": "übrig in diesem Segment",
+      "segments": "Segmente",
+      "standard": "Standard",
+      "tooLong": "Zu lang zum Senden. Kürzen Sie sie. Eine SMS mit mehr als {count} Segmenten wird nie gesendet.",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "Land",
+        "dial": "Vorwahl",
+        "marketing": "Marketing-SMS",
+        "replies": "Antworten",
+        "sender": "Absender",
+        "service": "Service-SMS",
+        "stop": "Wie eine Person abbestellt"
+      },
+      "heading": "Wohin Sie SMS senden können",
+      "no": "Nein",
+      "search": "Länder suchen",
+      "serviceOnly": "Nur Service",
+      "stopReply": "Antwortet STOP",
+      "stopThroughYou": "Keine Antworten, daher läuft die Abmeldung über Sie",
+      "yes": "Ja"
+    },
+    "country": {
+      "AE": "Nur registrierte Absendernamen. Keine Nummern oder Links in der SMS.",
+      "AU": "Nicht registrierte Namen kommen mit dem Hinweis „Unverified“ an.",
+      "CA": "Keine Absendernamen. Verwenden Sie eine Langnummer, eine verifizierte gebührenfreie Nummer oder eine Kurzwahlnummer.",
+      "CZ": "T-Mobile und O2 sperren nicht registrierte Namen. Registrieren Sie sich für volle Abdeckung.",
+      "EG": "Antworten werden nicht unterstützt.",
+      "ES": "Nicht registrierte Absendernamen werden gesperrt.",
+      "FR": "Registrieren Sie Ihren Absendernamen. Die Quellen widersprechen sich, behandeln Sie es also als Pflicht.",
+      "HK": "Absendernamen müssen registriert werden. Antworten funktionieren.",
+      "IN": "Der Inlandsweg braucht eine DLT-Registrierung.",
+      "SA": "Nur registrierte Absendernamen. Ein lokales saudisches Unternehmen braucht einen lokalen Anbieter.",
+      "TW": "Der Markenname muss jede SMS einleiten. Links müssen freigegeben werden.",
+      "US": "10DLC- oder Toll-free-Registrierung. SMS werden erst gesendet, wenn sie genehmigt ist. Das kann Tage bis Wochen dauern.",
+      "nameFree": "Absendernamen brauchen keine Registrierung."
+    },
+    "disconnect": {
+      "body": "SMS stoppen sofort, und die Schlüssel werden von diesem Server gelöscht. SMS, die bereits an {provider} übergeben wurden, werden nicht zurückgeholt.",
+      "title": "{provider} trennen?",
+      "yes": "Trennen und Schlüssel löschen"
+    },
+    "editor": {
+      "addedForYou": "Für Sie hinzugefügt",
+      "back": "Alle Vorlagen",
+      "businessContact": "Telefon oder E-Mail zum Abbestellen",
+      "businessContactHelp": "Für die Vorschau. SMS verwenden das Telefon der App oder die Antwortadresse Ihres E-Mail-Absenders.",
+      "businessName": "Name des Unternehmens",
+      "country": "Land",
+      "emptyChip": "leer",
+      "fallback": "Wer {language} liest, erhält diese SMS auf Englisch.",
+      "insert": "Einfügen",
+      "insertOne": "{name} einfügen",
+      "languages": "Sprachen",
+      "noReplies": "Dieser Server kann keine STOP-Antworten empfangen, daher nennt jede SMS Ihr Telefon oder Ihre E-Mail zum Abbestellen.",
+      "ownStop": "Ihre SMS nennt STOP selbst, daher wird nichts hinzugefügt.",
+      "plain": "Eine einfache verwenden",
+      "preview": "Vorschau",
+      "problem": {
+        "credential": "Eine SMS darf keinen Anmeldelink, keinen Code, keinen Umfragelink und keinen QR-Wert enthalten: {names}",
+        "empty": "Schreiben Sie zuerst den Text.",
+        "missing": "Diese SMS wird erst gesendet, wenn {names} einen Wert hat.",
+        "noContact": "Dieser Absender kann keine STOP-Antwort empfangen, und es ist kein Telefon und keine E-Mail zum Abbestellen angegeben. Daher wird sie nicht gesendet.",
+        "shortLink": "Öffentliche Kurzlinks werden von Netzbetreibern gefiltert. Adminium hat keinen Linkkürzer, lassen Sie den Link also weg.",
+        "tooLong": "Zu lang zum Senden. Kürzen Sie sie.",
+        "yes": "Bitten Sie niemanden, mit YES zu antworten. Eine YES-Antwort kann eine Sperre beim Anbieter aufheben. Lassen Sie Personen stattdessen in einem Formular zustimmen."
+      },
+      "sampleBusiness": "Ihr Unternehmen",
+      "samples": "Beispielwerte für die Vorschau",
+      "saveEmpty": "Leer speichern",
+      "sender": "Gesendet von",
+      "table": "Gezählt als",
+      "tableCanada": "Kanada, Langnummer",
+      "tableStandard": "Die meisten Länder",
+      "tableTollFree": "USA und Kanada, gebührenfrei",
+      "taiwan": "Der Markenname muss jede SMS einleiten.",
+      "undo": "Änderungen verwerfen",
+      "unicode": "Dieses Zeichen nutzt den Unicode-Satz:",
+      "whereTo": "Wohin sie geht und von wem sie kommt",
+      "words": "Der Text",
+      "optOutCounts": "Sie zählt zur Länge und kann nicht bearbeitet werden.",
+      "notHeard": "Noch hat keine Antwort diesen Server erreicht, daher nennt jede SMS Ihr Telefon oder Ihre E-Mail zum Abbestellen. Wählen Sie unter Einrichtung „Antwortadresse zeigen“ und senden Sie eine Testantwort."
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "API-Schlüssel",
+      "authToken": "Auth Token",
+      "authTokenHelp": "Sendet die SMS und prüft, dass Meldungen wirklich von Twilio kommen.",
+      "profile": "ID des Messaging-Profils",
+      "publicKey": "Öffentlicher Schlüssel",
+      "publicKeyHelp": "Dient nur zur Prüfung, dass Meldungen wirklich von Telnyx kommen."
+    },
+    "intro": "Kurze Nachrichten an Ihre Kunden, gesendet über Ihr eigenes Anbieterkonto. Adminium hält nie das Konto oder das Geld.",
+    "key": {
+      "billed": "SMS werden über Ihr {provider}-Konto gesendet und abgerechnet. Telefonnummern der Kunden und Nachrichtentexte gehen an {provider} und die Netzbetreiber.",
+      "checking": "Wird geprüft…",
+      "keep": "Aktuellen Schlüssel behalten",
+      "kept": "Der gespeicherte Schlüssel bleibt in Gebrauch, bis der Anbieter antwortet."
+    },
+    "limits": {
+      "anyTime": "SMS, auf die eine Kundin oder ein Kunde gerade wartet, etwa „Ihr Zimmer ist bereit“, dürfen jederzeit gehen. Jede App gibt an, welche ihrer SMS das sind.",
+      "clock": "Die Servicezeiten richten sich nach der Uhr des Unternehmens. Eine SMS, die außerhalb fällig ist, wartet auf die nächste Öffnung und wird übersprungen, wenn diese nach ihrem Zeitpunkt liegt.",
+      "from": "Service-SMS ab",
+      "heading": "Tageslimit und Sendezeiten",
+      "hoursBad": "Zwei verschiedene Uhrzeiten, etwa 08:00 und 21:00.",
+      "limit": "Höchstens SMS am Tag",
+      "limitBad": "Eine ganze Zahl von 1 bis 100.000.",
+      "marketing": "Marketing-SMS: 09:00–20:00, Montag bis Samstag. Fest.",
+      "raise": "Limit erhöhen",
+      "reached": "Das heutige Limit ist erreicht. SMS warten bis morgen, außer ihr Zeitpunkt ist vorher vorbei.",
+      "to": "Bis",
+      "today": "Heute gesendet",
+      "warnAt": "Die Warnung beginnt bei {count}. Die Zählung beginnt um Mitternacht neu, {zone}.",
+      "why": "Das schützt Ihre Anbieterrechnung, falls eine Automatisierung schiefläuft."
+    },
+    "loadFailed": "Das konnte nicht geladen werden",
+    "noAccess": "Bitten Sie den Betreiber dieses Servers, Ihnen die Berechtigung „Textnachrichten einrichten“ zu geben.",
+    "notAffiliated": "Adminium steht in keiner Verbindung zu Twilio, Telnyx oder einem Netzbetreiber.",
+    "paste": {
+      "empty": "Fügen Sie hier einen Wert ein.",
+      "keySid": "Dieser Wert ist eine API key SID. Fügen Sie hier die Account SID ein. Sie beginnt mit AC.",
+      "notKey": "Das sieht nicht wie ein Schlüssel aus. Kopieren Sie ihn erneut.",
+      "notSid": "Das ist keine Account SID. Sie beginnt mit AC.",
+      "profile": "Das ist keine ID eines Messaging-Profils. Kopieren Sie sie von der Seite des Profils.",
+      "publicKey": "Das ist kein öffentlicher Schlüssel. Kopieren Sie ihn von der Seite Public key.",
+      "sidInToken": "Dieser Wert ist eine Account SID. Fügen Sie hier das Auth Token ein.",
+      "spaces": "Fügen Sie ihn ohne etwas davor oder danach ein."
+    },
+    "provider": {
+      "legend": "Ihr Anbieter",
+      "price": "Vereinigte Staaten, je Segment: {price}, zuzüglich Netzbetreibergebühren. Preise können sich ändern.",
+      "telnyxLine": "Selbstbedienung, kann Identitätsprüfungen verlangen. Kann nach einer Zeitüberschreitung sicher wiederholen.",
+      "twilioLine": "Selbstbedienung. Nach einer Zeitüberschreitung prüfen Sie, bevor Sie erneut senden."
+    },
+    "reach": {
+      "heading": "Können Antworten diesen Server erreichen?",
+      "no": "Keine Antworten",
+      "ok": "Antworten und Zustellberichte können diesen Server erreichen.",
+      "problem": "Dieser Server hat keine öffentliche https-Adresse. Er kann Service-SMS senden, aber keine STOP-Antworten oder Zustellberichte empfangen. Marketing-SMS sind aus.",
+      "yes": "Antworten kommen an",
+      "waiting": "Noch nichts empfangen",
+      "heardAt": "Die erste Antwort kam am {date} an.",
+      "waitingLine": "Eingerichtet, aber noch ist keine Antwort angekommen. Geben Sie Ihrem Anbieter die Antwortadresse dieses Servers und senden Sie dann eine Testantwort.",
+      "waitingWhy": "Bis eine Antwort ankommt, nennen SMS zum Abbestellen Ihre Telefonnummer oder E-Mail statt „Antworten Sie STOP“, und Marketing-SMS sind aus.",
+      "connectFirst": "Verbinden Sie unten Ihren Anbieter. Danach zeigt diese Karte die Antwortadresse, die Sie dort einfügen."
+    },
+    "reason": {
+      "badNumber": "Nicht gesendet. Die Nummer lässt sich nicht als echte Telefonnummer lesen.",
+      "cannotReceive": "Nicht gesendet. Diese Nummer kann keine SMS empfangen.",
+      "countryNotEnabled": "Nicht gesendet. Ihr Anbieterkonto kann dieses Land noch nicht erreichen. Schalten Sie es in der Konsole des Anbieters ein.",
+      "dailyLimit": "Nicht gesendet. Das heutige Limit war erreicht.",
+      "marketingCountry": "Nicht gesendet. Marketing-SMS können nicht in dieses Land gehen, weil Personen dort nicht mit STOP antworten können.",
+      "marketingName": "Nicht gesendet. Marketing kann nicht von einem Absendernamen gehen, weil er kein STOP empfangen kann.",
+      "missingValue": "Nicht gesendet. Ein Platzhalter hatte keinen Wert.",
+      "needsConfirm": "Nicht gesendet. In diesem Land muss die Person zuerst bestätigen.",
+      "noCn": "Nicht gesendet. Adminium sendet keine SMS nach Festlandchina (+86).",
+      "noConsent": "Nicht gesendet. Diese Person hat SMS nicht zugestimmt.",
+      "noDoor": "Nicht gesendet. Antworten erreichen diesen Server noch nicht, daher kann kein STOP empfangen werden und Marketing-SMS sind aus.",
+      "noLongerNeeded": "Nicht gesendet. Worum es ging, wurde abgesagt, während sie wartete.",
+      "noOptOut": "Nicht gesendet. Für diesen Absender ließ sich kein Weg zum Abbestellen angeben. Fügen Sie Telefon oder E-Mail des Unternehmens hinzu.",
+      "notConnected": "Nicht gesendet. Kein funktionierendes Anbieterkonto oder kein Absender. Prüfen Sie die Einrichtung.",
+      "notReached": "Nicht gesendet. Der Anbieter war nicht erreichbar, und nichts wurde übergeben.",
+      "operatorOff": "Nicht gesendet. SMS sind auf diesem Server ausgeschaltet.",
+      "other": "Nicht gesendet. Der Anbieter hat sie abgelehnt.",
+      "sender": "Nicht gesendet. Der Anbieter hat den Absender abgelehnt. Prüfen Sie ihn in der Konsole des Anbieters.",
+      "spendLimit": "Nicht gesendet. Das Ausgabenlimit Ihres Anbieterkontos ist erreicht.",
+      "stopped": "Nicht gesendet. Diese Person möchte keine SMS mehr.",
+      "tooLate": "Nicht gesendet. Die nächsten Sendezeiten liegen nach dem Zeitpunkt, für den diese SMS bestimmt war.",
+      "waitingRegistration": "Nicht gesendet. Ihre Registrierung für dieses Land steht noch aus.",
+      "words": "Nicht gesendet. Die Vorlage oder ein Wert darin kann nicht als SMS gesendet werden.",
+      "marketingLocked": "Nicht gesendet. Marketing-SMS sind in dieser Version noch nicht verfügbar.",
+      "senderChanged": "Nicht gesendet. Der Absender hat sich geändert, während sie auf ihre Zeiten wartete, und ihre Abmeldezeile war für den alten geschrieben."
+    },
+    "registration": {
+      "between": "Die Registrierung läuft zwischen Ihrem Unternehmen und {provider}. Adminium kann sie weder sehen noch genehmigen noch beschleunigen.",
+      "heading": "Registrierung",
+      "open": "Registrierung bei {provider} öffnen",
+      "sub": "Manche Länder verlangen, dass sich ein Unternehmen registriert, bevor es dort SMS senden kann.",
+      "unknown": "{provider} teilt uns das für Ihren Absender nicht mit. Prüfen Sie es dort.",
+      "us": "SMS in die Vereinigten Staaten werden erst zugestellt, wenn Ihre 10DLC- oder Toll-free-Registrierung genehmigt ist. Das kann Tage bis Wochen dauern."
+    },
+    "save": "Speichern",
+    "saveFailed": "Das konnte nicht gespeichert werden",
+    "sender": {
+      "badCountry": "Wählen Sie ein Land aus der Liste.",
+      "badName": "Bis zu 11 Buchstaben, Ziffern und Leerzeichen, mit mindestens einem Buchstaben.",
+      "badNumber": "Schreiben Sie die Nummer vollständig, beginnend mit + und der Ländervorwahl.",
+      "badPool": "Fügen Sie die Messaging Service SID (MG…) ein, oder bei Telnyx die ID dieses Profils.",
+      "contact": "Kann eine SMS keine STOP-Antwort empfangen, endet sie mit der Telefonnummer der App oder der Antwortadresse Ihres E-Mail-Absenders, damit die Person Sie um das Abbestellen bitten kann. Das Team trägt sie dann in die Keine-SMS-Liste ein.",
+      "country": "Land für lokale Nummern",
+      "countryHelp": "Eine Nummer ohne + wird als Nummer aus diesem Land gelesen.",
+      "heading": "Von wem SMS kommen",
+      "kind": "Art des Absenders",
+      "name": "Absendername",
+      "nameLine": "Kann keine Antworten empfangen, daher nennt jede SMS Ihr Telefon oder Ihre E-Mail zum Abbestellen.",
+      "noCountry": "Keins: nur Nummern mit +",
+      "number": "Nummer",
+      "numberLine": "Kann Antworten empfangen.",
+      "otherProfile": "Diese Nummer gehört zu einem anderen Messaging-Profil. Verschieben Sie sie in Telnyx in dieses Profil.",
+      "pool": "Messaging-Service oder Nummernpool",
+      "poolLine": "Antworten hängen von den enthaltenen Absendern ab, daher nennen SMS Ihr Telefon oder Ihre E-Mail zum Abbestellen.",
+      "refused": "Dieser Absender konnte nicht gespeichert werden.",
+      "sub": "Eine Nummer oder ein Absendername aus der Konsole Ihres Anbieters. Adminium kauft keine und registriert keine."
+    },
+    "status": {
+      "checkedNotSent": "Geprüft: nicht gesendet",
+      "checkedWent": "Geprüft: gesendet",
+      "delivered": "Zugestellt",
+      "failed": "Fehlgeschlagen",
+      "notSent": "Nicht gesendet",
+      "sent": "An den Anbieter übergeben",
+      "skipped": "Übersprungen",
+      "undelivered": "Nicht zugestellt",
+      "unknown": "Unbekannt, vor erneutem Senden prüfen",
+      "waiting": "Wartet"
+    },
+    "statusLine": {
+      "checkedNotSent": "Jemand hat beim Anbieter nachgesehen: Sie wurde nicht gesendet. Die App darf sie erneut senden, nachdem alle Prüfungen noch einmal gelaufen sind.",
+      "checkedWent": "Jemand hat beim Anbieter nachgesehen: Sie wurde gesendet.",
+      "delivered": "Der Anbieter meldet, dass sie das Telefon erreicht hat.",
+      "failed": "Sie wurde nicht gesendet. Der Grund unten sagt, was zu beheben ist.",
+      "notSent": "Sie wurde sicher nicht an den Anbieter übergeben.",
+      "sent": "{provider} hat sie angenommen. Ob sie das Telefon erreicht hat, ist noch nicht bekannt.",
+      "skipped": "Eine Regel hat sie gestoppt, bevor etwas gesendet wurde.",
+      "undelivered": "Der Netzbetreiber konnte sie nicht zustellen. Prüfen Sie die Nummer mit der Person, bevor Sie erneut senden.",
+      "unknown": "Wir haben keine Antwort von {provider} erhalten. Die SMS wurde vielleicht gesendet. Adminium sendet sie nicht von selbst erneut.",
+      "waiting": "Eingereiht. Sie geht, sobald die Sendezeiten beginnen und das heutige Limit Platz hat."
+    },
+    "steps": {
+      "check": "Verbindung prüfen",
+      "checkLine": "Der Anbieter wird zum Schlüssel befragt, bevor er gespeichert wird.",
+      "openConsole": "Konsole öffnen",
+      "openPortal": "Portal öffnen",
+      "openTelnyx": "Telnyx öffnen",
+      "openTwilio": "Twilio öffnen",
+      "paste": "Unten einfügen",
+      "pasteLine": "Jeden Wert einzeln, ohne etwas davor oder danach.",
+      "telnyx": {
+        "account": "Ein Telnyx-Konto eröffnen",
+        "accountLine": "Selbstbedienung. Telnyx kann Identitätsprüfungen verlangen.",
+        "keys": "Einen API-Schlüssel erstellen und den öffentlichen Schlüssel kopieren",
+        "keysLine": "Beides finden Sie unter Auth im Telnyx-Portal.",
+        "profile": "Die ID Ihres Messaging-Profils kopieren",
+        "profileLine": "Das Profil mit den Nummern, von denen Sie senden."
+      },
+      "twilio": {
+        "account": "Ein bezahltes Twilio-Konto eröffnen",
+        "accountLine": "Ein Testkonto kann diese SMS nicht senden.",
+        "keys": "Account SID und Auth Token kopieren",
+        "keysLine": "Beides steht auf der Startseite der Konsole, unter Account info."
+      }
+    },
+    "stop": {
+      "added": "SMS an diese Nummer sind gestoppt.",
+      "already": "Diese Nummer steht bereits auf der Liste.",
+      "badNumber": "Das ist keine Telefonnummer, die eine SMS erreichen kann. Schreiben Sie sie mit + und der Ländervorwahl.",
+      "col": {
+        "actions": "Aktionen",
+        "from": "Herkunft",
+        "number": "Nummer",
+        "when": "Wann",
+        "why": "Grund"
+      },
+      "confirmSent": "Eine einfache Bestätigung wurde gesendet, ohne Frage und ohne Angebot.",
+      "count": "{count, plural, one {# Eintrag} other {# Einträge}}",
+      "empty": "Noch steht niemand auf der Liste.",
+      "erased": "Gelöschte Person, aufbewahrt, damit sie nie wieder eine SMS erhält",
+      "from": {
+        "email": "Per E-Mail gebeten. Erfasst von {name}",
+        "erased": "Auf Anfrage gelöscht",
+        "inPerson": "Persönlich gebeten. Erfasst von {name}",
+        "phone": "Telefonisch gebeten. Erfasst von {name}",
+        "provider": "{provider} hat eine Abmeldung gemeldet",
+        "reply": "Hat auf eine SMS mit STOP geantwortet"
+      },
+      "how": "Wie die Person gebeten hat",
+      "asked": {
+        "email": "Per E-Mail",
+        "inPerson": "Persönlich",
+        "phone": "Telefonisch",
+        "paper": "Auf Papier"
+      },
+      "line": "Niemand auf dieser Liste erhält eine SMS von diesem Unternehmen, auch keine Service-SMS.",
+      "noConfirm": "Keine Bestätigung per SMS, weil diese Person sich direkt an das Unternehmen gewandt hat.",
+      "noMatch": "Kein Eintrag passt.",
+      "number": "Telefonnummer",
+      "record": "Abbestellung erfassen",
+      "recordWhy": "Für jemanden, der Sie nicht per SMS gebeten hat, keine SMS mehr zu erhalten. Eine SMS von einem Absendernamen kann keine STOP-Antwort empfangen, daher bestellt man so ab.",
+      "recordedBy": "Unter Ihrem Namen erfasst. Es gilt sofort, für jede SMS von diesem Unternehmen.",
+      "remove": "Entfernen",
+      "removeBody": "Nur wenn diese Person wieder zugestimmt hat, SMS zu erhalten. Das Entfernen erfasst keine Zustimmung: Sie erhält weiterhin nur die SMS, denen sie zugestimmt hat.",
+      "removeTitle": "Diese Nummer von der Liste nehmen?",
+      "save": "SMS an diese Nummer stoppen",
+      "search": "Nummern suchen",
+      "start": "Eine START-Antwort hebt die Sperre beim Anbieter auf und nimmt die Nummer von dieser Liste, ist aber keine Zustimmung. Die Person muss vor jeder SMS erneut zustimmen.",
+      "why": {
+        "erased": "Gelöschte Person",
+        "hand": "Hat das Unternehmen gebeten",
+        "provider": "Vom Anbieter gemeldet",
+        "reply": "Hat STOP geantwortet"
+      },
+      "whyAny": "Grund: alle",
+      "deskWhy": "Schlagen Sie eine Nummer nach der anderen nach. Die ganze Liste enthält die Kunden aller Apps, darum sieht sie nur, wer die SMS verwaltet.",
+      "lookup": "Nachschlagen",
+      "lookupNone": "Diese Nummer steht nicht auf der Liste.",
+      "lookupFound": "Auf der Liste seit {date}: {why}.",
+      "liftTitle": "Einer gelöschten Person wieder SMS senden?",
+      "liftWhy": "Nur für eine Nummer, die den Besitzer gewechselt hat oder geteilt wird, wenn ihr Inhaber wieder in SMS eingewilligt hat. Geben Sie die Nummer und die Worte ein, denen er zugestimmt hat: Sie werden unter Ihrem Namen gespeichert.",
+      "liftFailed": "Nicht aufgehoben. Prüfen Sie, ob es die Nummer ist, für die dieser Eintrag gespeichert wurde.",
+      "liftPurpose": "Eingewilligt in",
+      "liftService": "Service-SMS",
+      "liftMarketing": "Marketing-SMS",
+      "liftWords": "Die Worte, denen sie zugestimmt haben",
+      "liftVersion": "Version dieser Worte",
+      "lift": "Einwilligung speichern und aufheben",
+      "liftOpen": "Aufheben"
+    },
+    "tab": {
+      "activity": "Aktivität",
+      "setup": "Einrichtung",
+      "stop": "Keine-SMS-Liste",
+      "templates": "Vorlagen",
+      "conversations": "Unterhaltungen",
+      "marketing": "Marketing"
+    },
+    "templates": {
+      "col": {
+        "app": "App",
+        "languages": "Sprachen",
+        "name": "Vorlage",
+        "segments": "Höchstens Segmente"
+      },
+      "emptyBody": "Apps, die SMS senden, bringen ihre eigenen Vorlagen mit. Installieren Sie eine auf der Seite der Apps, dann erscheinen ihre Vorlagen hier zum Bearbeiten.",
+      "emptyTitle": "Noch keine App hat eine SMS-Vorlage installiert",
+      "languagesOf": "{count} von {total}",
+      "notConnected": "Es ist kein Anbieter verbunden, daher senden diese Vorlagen noch nichts.",
+      "openApps": "Add-ons und Apps öffnen",
+      "openSetup": "Einrichtung öffnen",
+      "segmentsNote": "Segmente werden mit Platzhalterwerten und der Abmeldezeile gezählt. Die eigenen Werte jeder Kundin und jedes Kunden können das ändern."
+    },
+    "test": {
+      "cost": "Das nutzt Ihr Anbieterkonto und kann eine kleine Gebühr kosten.",
+      "fixed": "Die Test-SMS hat immer diesen Wortlaut, daher kann diese Schaltfläche nichts anderes senden.",
+      "limited": "Zu viele Test-SMS. Versuchen Sie es in ein paar Minuten erneut.",
+      "message": "Die Test-SMS",
+      "notReady": "Verbinden Sie zuerst einen Anbieter und wählen Sie einen Absender.",
+      "notTaken": "Nicht gesendet",
+      "open": "Test-SMS senden",
+      "refused": "Nicht gesendet",
+      "send": "Test senden",
+      "sending": "Wird gesendet…",
+      "sent": "An {provider} übergeben",
+      "sentLine": "Eine Test-SMS erhält hier keinen Zustellbericht, sehen Sie also auf das Telefon. Mit einem Testschlüssel wird nichts zugestellt.",
+      "sub": "Eine feste SMS an ein Telefon, das Sie bei sich haben.",
+      "title": "Test-SMS senden",
+      "to": "Telefonnummer",
+      "toHelp": "Mit + und der Ländervorwahl, oder eine lokale Nummer des oben eingestellten Landes.",
+      "unknownLine": "Wir haben keine Antwort von {provider} erhalten. Sehen Sie in dessen Nachrichtenprotokoll nach, bevor Sie eine weitere senden.",
+      "own": "Senden Sie sie an Ihr eigenes Telefon. Sie zählt zum heutigen SMS-Limit, und Sie können höchstens zwei verschiedene Nummern am Tag testen.",
+      "ownNumber": "Eine Test-SMS geht an Ihre eigene Nummer. Sie haben heute schon andere Nummern getestet: Versuchen Sie es morgen wieder.",
+      "dailyLimit": "Das heutige SMS-Limit ist aufgebraucht, Test-SMS eingeschlossen."
+    },
+    "title": "SMS",
+    "conv": {
+      "noApp": "Keine App",
+      "lastAutomated": "Eine automatische SMS",
+      "unreadCount": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}",
+      "stoppedBadge": "Möchte keine SMS",
+      "stopLine": "Hat STOP geantwortet. Keine SMS dieses Unternehmens geht jetzt an diese Nummer.",
+      "stopConfirmed": "Eine schlichte Bestätigung ging hinaus, ohne Frage und ohne Angebot.",
+      "stopNotConfirmed": "Es ging keine Bestätigung hinaus.",
+      "startLine": "Hat START geantwortet. Die Sperre beim Anbieter ist aufgehoben, aber das ist kein Ja: Die Person muss vor jeder SMS erneut zustimmen.",
+      "appText": "Automatische SMS von {app}, Vorlage {template}. Ihr Wortlaut wird nicht gespeichert.",
+      "helpLine": "Hat HELP gesendet. Der Anbieter hat mit Ihren Kontaktdaten geantwortet.",
+      "by": "Beantwortet von {name}",
+      "held": "Ihre Antwort wartet auf die Sendezeiten. Sie geht um {time}.",
+      "queued": "Ihre Antwort steht zum Senden bereit.",
+      "replyLabel": "Ihre Antwort",
+      "optOutContact": "Am Ende wird eine Zeile mit Ihrer Telefonnummer oder E-Mail zum Abmelden angefügt. Wer sich so meldet, wird vom Team eingetragen.",
+      "optOutReply": "„{line}“ wird am Ende angefügt und zählt zur Länge.",
+      "answering": "Die Person hat in den letzten 7 Tagen geschrieben, daher braucht eine Antwort kein eigenes Ja. Ein STOP stoppt sie trotzdem.",
+      "send": "Antwort senden",
+      "markedRead": "Als gelesen markiert.",
+      "back": "Alle Unterhaltungen",
+      "openRecord": "Datensatz öffnen",
+      "markRead": "Als gelesen markieren",
+      "readBy": "Gelesen von {name}",
+      "stopState": "Keine-SMS-Liste",
+      "stoppedYes": "Auf der Keine-SMS-Liste. Nichts geht an diese Nummer.",
+      "stoppedNo": "Nicht auf der Keine-SMS-Liste.",
+      "consentState": "Antworten",
+      "answeringYes": "Die Person hat in den letzten 7 Tagen geschrieben: Eine Antwort braucht kein weiteres Ja.",
+      "answeringNo": "Eine Antwort braucht wie jede SMS das Ja der Person zu SMS.",
+      "replyState": "Antworten der Person",
+      "canReplyYes": "Die Person kann per SMS antworten.",
+      "canReplyNo": "Diese Person kann nicht per SMS antworten.",
+      "messages": "Nachrichten",
+      "older": "Frühere Nachrichten zeigen",
+      "noAccess": "Sie können die SMS von Kunden nicht lesen. Wer diesen Server betreibt, kann Ihnen das Recht geben, für alle Apps oder für eine.",
+      "reach": {
+        "title": "Antworten erreichen diesen Server nicht",
+        "notConnected": "Kein Anbieter ist verbunden, daher kann hier keine Antwort ankommen. Verbinden Sie einen unter Einrichtung.",
+        "desktop": "Die Desktop-App kann SMS senden, aber Antworten und STOP erreichen sie nicht, daher kommt hier keine neue Nachricht an.",
+        "keyUnreadable": "Der Anbieterschlüssel kann auf diesem Server nicht gelesen werden, daher kommt hier keine Antwort an. Fügen Sie ihn unter Einrichtung erneut ein.",
+        "noDoor": "Dieser Server hat keine öffentliche https-Adresse. Er kann SMS senden, aber Antworten und STOP erreichen ihn nicht, daher kommt hier keine neue Nachricht an.",
+        "notHeardTitle": "Noch hat keine Antwort diesen Server erreicht",
+        "notHeard": "Eingerichtet, aber noch ist keine Antwort angekommen. Wählen Sie unter Einrichtung „Antwortadresse zeigen“, geben Sie sie Ihrem Anbieter und senden Sie dann eine Testantwort. Antworten von Kunden erscheinen hier, sobald eine ankommt."
+      },
+      "filterApp": "App",
+      "allApps": "Jede App",
+      "unreadOnly": "Nur ungelesene",
+      "unreadTotal": "{count, plural, =0 {Nichts ungelesen} one {# ungelesen} other {# ungelesen}}",
+      "recorded": "Lesen und Antworten werden protokolliert.",
+      "emptyUnread": "Nichts ungelesen.",
+      "empty": "Noch keine Unterhaltungen.",
+      "emptyBody": "Wenn Kunden auf eine SMS antworten, erscheint die Unterhaltung hier. Nur Apps mit eingeschalteten Antworten speichern sie.",
+      "listLabel": "Unterhaltungen",
+      "noMatch": "Keine Unterhaltung passt.",
+      "pick": "Wählen Sie eine Unterhaltung, um sie zu lesen.",
+      "block": {
+        "notAllowed": "Sie können diese Unterhaltung lesen, aber nicht beantworten. Bitten Sie den Inhaber um das Recht zu antworten.",
+        "stopped": "Diese Person möchte keine SMS mehr. Sie können hier nicht antworten.",
+        "notConnected": "Kein Anbieter ist verbunden, daher kann nichts gesendet werden. Verbinden Sie einen unter Einrichtung.",
+        "noConsent": "Diese Person hat dieser App kein Ja zu SMS gegeben und in den letzten 7 Tagen nicht geschrieben, daher kann keine Antwort gehen.",
+        "cannotReceive": "Diese Nummer kann keine SMS empfangen.",
+        "other": "Von hier kann gerade keine Antwort gehen."
+      },
+      "refused": {
+        "notAllowed": "Nicht gesendet. Sie dürfen diese Unterhaltung lesen, aber nicht beantworten.",
+        "earlierOpen": "Nicht gesendet. Dieselbe Antwort ist noch unterwegs. Warten Sie darauf, bevor Sie erneut senden.",
+        "other": "Nicht gesendet.",
+        "noConsent": "Nicht gesendet. Diese Person hat dieser App kein Ja zu SMS gegeben."
+      },
+      "fail": {
+        "forbidden": "Sie dürfen diese Unterhaltung nicht beantworten.",
+        "gone": "Diese Unterhaltung gibt es nicht mehr.",
+        "network": "Der Server war nicht erreichbar. Nichts wurde gesendet. Versuchen Sie es erneut."
+      },
+      "maskedForYou": "Ihre Rolle zeigt keine vollständigen Telefonnummern.",
+      "maskedList": "Ihre Rolle zeigt von jeder Nummer nur einen Teil."
+    },
+    "replies": {
+      "title": "Antworten je App",
+      "on": "Antworten gespeichert",
+      "off": "Antworten aus",
+      "startsOff": "Bei der Installation aus: Kunden dieser App schreiben womöglich so Privates wie Symptome.",
+      "changedBy": "Geändert von {name}",
+      "askTitle": "Antworten an {app} speichern?",
+      "askBody": "Diese App startet mit ausgeschalteten Antworten, weil ihre Kunden womöglich so Privates wie Symptome schreiben. Eingeschaltet wird alles, was sie schreiben, ein Jahr lang hier gespeichert und ist für alle lesbar, die die SMS dieser App lesen dürfen.",
+      "askYes": "Antworten einschalten",
+      "subtitle": "Ob die Antwort eines Kunden auf die SMS einer App als Unterhaltung gespeichert wird.",
+      "notRead": "Sind die Antworten einer App aus, wird die Antwort nicht gespeichert. Der Absender bekommt höchstens einmal im Monat eine feste Antwort: „Diese Nummer wird nicht gelesen“, mit Ihrer Telefonnummer oder E-Mail. Ein STOP wirkt weiterhin.",
+      "none": "Noch keine App installiert.",
+      "noAppOn": "Eine Antwort auf eine SMS, die keine App gesendet hat, wird ebenfalls gespeichert.",
+      "noAppOff": "Eine Antwort auf eine SMS, die keine App gesendet hat, wird nicht gespeichert, weil hier eine App ihre Antworten ausgeschaltet hat."
+    },
+    "mkt": {
+      "hours": {
+        "days": "Montag bis Samstag",
+        "line": "Marketing-SMS gehen {from}–{to}, {days}, nach der Uhr der jeweiligen Person. Eine Zeit außerhalb wird auf die nächste Öffnung verschoben. Ein Land mit mehreren Zeitzonen bekommt sie nur, wenn die Zeiten in allen offen sind.",
+        "short": "Sie gehen {from}–{to}, {days}, nach der Uhr der jeweiligen Person."
+      },
+      "refusals": {
+        "title": "Marketing-SMS können von diesem Server noch nicht gehen",
+        "serviceStill": "Service-SMS gehen weiter wie bisher."
+      },
+      "locked": {
+        "title": "Marketing-SMS sind noch nicht verfügbar",
+        "preview": "Sie können trotzdem sehen, wen eine Marketing-SMS erreichen würde. Senden und Planen kommen in einer späteren Version.",
+        "short": "In dieser Version noch nicht verfügbar",
+        "body": "Marketing-SMS sind in dieser Version noch nicht verfügbar. Service-SMS und Unterhaltungen funktionieren wie gewohnt."
+      },
+      "yes": {
+        "saved": "Ihr Ja zu Marketing ist unter Ihrem Namen eingetragen. Wo das Land es erwartet, geht jetzt eine Bestätigungs-E-Mail an die Person.",
+        "title": "Ja zu Marketing eintragen",
+        "why": "Nur für jemanden, der Ihnen mit genau diesen Worten Ja zu Marketing-SMS gesagt hat. Ein Ja zu E-Mails oder Newsletter zählt nie. Niemand wird gebeten, mit YES zu antworten.",
+        "how": "Wie die Person zugestimmt hat",
+        "paper": "Auf Papier",
+        "wording": "Der Wortlaut, dem die Person zugestimmt hat",
+        "version": "Version dieses Wortlauts",
+        "save": "Ja eintragen",
+        "savedLocked": "Ihr Ja zu Marketing ist unter Ihrem Namen eingetragen."
+      },
+      "confirm": {
+        "ask": "Per E-Mail um Bestätigung bitten",
+        "inPerson": "Persönlich bestätigt",
+        "sent": "Eine Bestätigungs-E-Mail ist unterwegs. Marketing-SMS bekommt die Person erst nach der Bestätigung.",
+        "notNeeded": "Ihr Land braucht keine Bestätigung.",
+        "already": "Die Person hat bereits bestätigt.",
+        "noConsent": "Die Person hat kein Ja zu Marketing, das bestätigt werden könnte. Tragen Sie zuerst ihr Ja ein.",
+        "noRow": "Ihre Zeile oder deren Mobilnummer ist weg.",
+        "noEmail": "Noch nicht bestätigbar: Die Person hat keine E-Mail-Adresse. Fragen Sie persönlich.",
+        "noOrigin": "Dieser Server hat keine öffentliche Adresse, daher könnte sich der Link in der E-Mail nicht öffnen. Fragen Sie persönlich.",
+        "noMail": "Kein Mailserver ist eingerichtet, daher kann keine E-Mail gehen. Fragen Sie persönlich.",
+        "notSent": "Keine Bestätigungs-E-Mail ging hinaus. Fragen Sie persönlich.",
+        "locked": "Solange Marketing-SMS in dieser Version noch nicht verfügbar sind, geht keine Bestätigungs-E-Mail hinaus.",
+        "held": "Eine Bestätigungs-E-Mail ging heute schon an die Person oder an diese Adresse. Fragen Sie morgen erneut.",
+        "doNotEmail": "Die E-Mail-Adresse steht auf der Keine-E-Mail-Liste, daher geht keine Bestätigungs-E-Mail. Fragen Sie persönlich."
+      },
+      "who": {
+        "ok": "Wer sie bekommt",
+        "title": "Wer ausgelassen wird",
+        "okLine": "{count, plural, one {# Person kann} other {# Personen können}} diese SMS bekommen.",
+        "confirmWhy": "Alle warten auf ihre Bestätigung per E-Mail. Wer keine E-Mail hat, kann noch nicht bestätigt werden: Fragen Sie persönlich und tragen Sie es dann hier ein.",
+        "previous": "Zurück",
+        "next": "Weiter"
+      },
+      "reach": {
+        "line": "{canSend} von {people} können sie bekommen.",
+        "seeWho": "Wer?"
+      },
+      "unfilled": "Nichts füllt {names} in dieser Vorlage. Geben Sie unter Vorlagen einen Ersatzwert an oder nehmen Sie es heraus.",
+      "country": {
+        "title": "Marketing-SMS können nicht in diese Länder gehen, weil Menschen dort nicht mit STOP antworten können.",
+        "service": "Service-SMS an sie funktionieren weiter, mit einer Abmeldung über Sie."
+      },
+      "countries": {
+        "caption": "Nach Land",
+        "country": "Land",
+        "people": "Personen",
+        "canSend": "Können sie bekommen",
+        "when": "Wann",
+        "noWindow": "Innerhalb von zwei Wochen sind die Sendezeiten nicht in allen Zeitzonen offen",
+        "now": "Zur gewählten Zeit",
+        "opens": "Verschoben auf {time}, wenn die Zeiten öffnen"
+      },
+      "daily": {
+        "days": "Heute sind noch {left} von {limit} SMS übrig, daher verteilt sich das auf {days} Tage.",
+        "today": "Heute sind noch {left} von {limit} SMS übrig.",
+        "used": "Heute: {used} von {limit} SMS verbraucht, Service-SMS eingeschlossen."
+      },
+      "new": {
+        "title": "Neue Marketing-SMS",
+        "onlyAgreed": "Nur Personen, die Marketing-SMS zugestimmt haben.",
+        "name": "Name",
+        "nameHelp": "Für Sie und Ihr Team. Kunden sehen ihn nie.",
+        "template": "Vorlage",
+        "noTemplate": "Noch keine SMS-Vorlage",
+        "table": "Personen",
+        "noTable": "Keine Personentabelle, an die Sie SMS senden können",
+        "tableHidden": "{app} · {table} (Nummern für Sie verborgen)",
+        "view": "Gespeicherte Ansicht",
+        "everyone": "Alle in der Tabelle",
+        "when": "Wann",
+        "now": "Sobald die Zeiten es erlauben",
+        "later": "Zu einer Zeit",
+        "at": "Senden um",
+        "check": "Sehen, wen sie erreicht",
+        "schedule": "Für {count, plural, one {# Person} other {# Personen}} planen",
+        "send": "An {count, plural, one {# Person} other {# Personen}} senden",
+        "look": "Sehen, wen eine Marketing-SMS erreichen würde"
+      },
+      "results": {
+        "people": "Personen",
+        "sent": "An den Anbieter übergeben",
+        "delivered": "Zugestellt",
+        "failed": "Fehlgeschlagen",
+        "unknown": "Unbekannt",
+        "skipped": "Übersprungen",
+        "waiting": "Noch ausstehend",
+        "optOuts": "Danach abgemeldet",
+        "sentNote": "„An den Anbieter übergeben“ heißt nicht „zugestellt“: Zugestellt erscheint nur, wenn der Anbieter es meldet.",
+        "waitingUntil": "Das Tageslimit ist erreicht. Es geht um {time} weiter.",
+        "skippedBy": "Übersprungen, nach Grund",
+        "who": "Jede Person",
+        "forbidden": "Sie können nur einige dieser Personen oder keine ihrer Nummern lesen, daher wird Ihnen die Liste nicht gezeigt.",
+        "open": "Ergebnisse"
+      },
+      "cancel": {
+        "open": "Diesen Lauf abbrechen",
+        "title": "„{name}“ abbrechen?",
+        "body": "Nichts mehr wird an den Anbieter übergeben, und SMS, die noch auf ihre Zeiten warten, gehen nicht hinaus. Bereits übergebene SMS lassen sich nicht zurückholen.",
+        "keep": "Behalten",
+        "yes": "Lauf abbrechen",
+        "done": "Der Lauf ist abgebrochen."
+      },
+      "title": "Marketing-SMS",
+      "never": "Nie an gefundene Leads oder gekaufte Listen, nie von einem Absendernamen und nie dorthin, wo niemand mit STOP antworten kann.",
+      "empty": "Noch keine Marketing-SMS gesendet.",
+      "runs": "Marketing-SMS",
+      "col": {
+        "name": "Name",
+        "status": "Status",
+        "when": "Wann",
+        "reached": "Übergeben · zugestellt",
+        "of": "von {count}"
+      },
+      "made": {
+        "scheduled": "Geplant für {time}.",
+        "now": "Sie geht jetzt hinaus, innerhalb der Sendezeiten."
+      },
+      "refusal": {
+        "operatorOff": "SMS sind auf diesem Server vom Betreiber ausgeschaltet.",
+        "marketingOff": "Marketing ist auf diesem Server vom Betreiber ausgeschaltet.",
+        "notConnected": "Kein Anbieter ist verbunden, oder sein Schlüssel kann nicht gelesen werden. Verbinden Sie einen unter Einrichtung.",
+        "noSender": "Ihr Anbieterkonto hat keine Nummer zum Senden. Fügen Sie eine unter Einrichtung hinzu.",
+        "fromName": "Marketing kann nicht von einem Absendernamen gehen, weil er kein STOP empfangen kann. Fügen Sie in Ihrem Anbieterkonto eine Nummer für dieses Land hinzu.",
+        "noDoor": "Dieser Server kann kein STOP empfangen, daher sind Marketing-SMS aus.",
+        "templateOff": "Diese Vorlage hat keine eingeschaltete Sprache.",
+        "asksYes": "Diese Vorlage bittet darum, mit YES zu antworten. Eine YES-Antwort kann eine Sperre beim Anbieter aufheben. Lassen Sie Menschen stattdessen auf einem Formular zustimmen.",
+        "templateRefused": "Diese Vorlage kann nicht als SMS gehen: Sie enthält einen Code, einen Anmelde- oder Umfragelink oder einen QR-Wert.",
+        "other": "Marketing-SMS können gerade nicht von diesem Server gehen.",
+        "desktop": "Die Desktop-App kann keine Antworten von einem Anbieter empfangen.",
+        "networkOff": "Die Netzwerkfunktionen dieses Servers sind ausgeschaltet, daher erreicht ihn keine STOP-Antwort.",
+        "noDoorDetail": "Er hat keine öffentliche https-Adresse, daher erreicht ihn keine STOP-Antwort.",
+        "notHeard": "Noch hat keine Antwort diesen Server erreicht, daher sind Marketing-SMS aus, bis eine ankommt.",
+        "notHeardDetail": "Wählen Sie unter Einrichtung „Antwortadresse zeigen“, geben Sie sie Ihrem Anbieter und senden Sie dann eine Testantwort."
+      },
+      "skip": {
+        "noPhone": "Nicht gesendet. Ihre Zeile hat keine Mobilnummer.",
+        "sample": "Nicht gesendet. Das ist eine Zeile der Beispieldaten der App.",
+        "foundLead": "Nicht gesendet. Ein Lead-Finder hat diese Person gefunden. Marketing geht nie an gefundene Leads.",
+        "sameNumber": "Nicht noch einmal gesendet. Eine andere Zeile hat dieselbe Nummer, und sie bekommt eine SMS.",
+        "outOfReach": "Nicht gesendet. Ihre Zeile ist weg oder für Sie jetzt nicht mehr erreichbar.",
+        "phoneChanged": "Nicht gesendet. Ihre Zeile hat jetzt eine andere Nummer.",
+        "runFailed": "Nicht gesendet. Der Lauf hat vor ihrer Reihe angehalten.",
+        "noLanguage": "Nicht gesendet. Die Vorlage hat keine Sprache, in der man ihr schreiben kann.",
+        "needsConfirm": "Nicht gesendet. Ihr Land erwartet zuerst eine Bestätigung, per E-Mail-Link oder persönlich. Niemand wird je gebeten, mit YES zu antworten.",
+        "other": "Nicht gesendet."
+      },
+      "state": {
+        "scheduled": "Geplant",
+        "running": "Wird gesendet",
+        "waiting": "Wartet auf das Limit von morgen",
+        "done": "Übergeben",
+        "cancelled": "Abgebrochen",
+        "failed": "Angehalten"
+      },
+      "audience": {
+        "notPeople": "Diese Tabelle ist keine Personentabelle, die eine App mit Mobilnummer angibt.",
+        "cannotSend": "Sie dürfen kein Marketing mehr senden.",
+        "cannotRead": "Sie können diese Tabelle nicht lesen.",
+        "phones": "Ihre Rolle zeigt die Mobilnummern dieser Tabelle nicht vollständig, daher können Sie ihren Personen keine SMS senden.",
+        "viewGone": "Diese gespeicherte Ansicht gibt es nicht mehr, oder sie gehört nicht Ihnen.",
+        "viewSearch": "Eine gespeicherte Ansicht mit Suche kann nicht bestimmen, wer eine SMS bekommt. Verwenden Sie eine nur mit Filtern.",
+        "viewHidden": "Diese gespeicherte Ansicht filtert nach einer Spalte, die Ihre Rolle nicht lesen kann.",
+        "other": "Dieser Tabelle können keine SMS gesendet werden."
+      },
+      "inPerson": {
+        "confirmed": "Unter Ihrem Namen eingetragen: Die Person hat bestätigt.",
+        "superseded": "Eine neuere Antwort hat dieses Ja ersetzt. Tragen Sie zuerst erneut ihr Ja ein."
+      }
+    },
+    "address": {
+      "copied": "In die Zwischenablage kopiert.",
+      "twilio": {
+        "open": "Öffnen Sie in Twilio „Phone Numbers“, dann „Active numbers“, und wählen Sie die Nummer, von der Sie senden.",
+        "paste": "Stellen Sie unter „Messaging“ „A message comes in“ auf „Webhook“, fügen Sie die Antwortadresse vollständig ein, einschließlich des Teils nach #, und lassen Sie HTTP POST stehen. Speichern.",
+        "service": "Gehört die Nummer zu einem Messaging Service, fügen Sie die Adresse stattdessen in dessen Integration-Einstellungen ein."
+      },
+      "test": "Schicken Sie von Ihrem eigenen Telefon ein beliebiges Wort an Ihre Nummer. Sobald es ankommt, zeigt diese Karte „Antworten kommen an“.",
+      "telnyx": {
+        "open": "Öffnen Sie in Telnyx „Messaging“ und wählen Sie Ihr Messaging-Profil.",
+        "paste": "Fügen Sie unter „Inbound“ die Antwortadresse als Webhook-URL ein, mit API-Version 2. Speichern."
+      },
+      "show": "Antwortadresse zeigen",
+      "none": "Es gibt noch keine Adresse: Dieser Server ist von außen nicht erreichbar.",
+      "inbound": "Antwortadresse",
+      "copyInbound": "Antwortadresse kopieren",
+      "status": "Zustellberichte (Status-Callback)",
+      "copyStatus": "Adresse für Zustellberichte kopieren",
+      "statusLine": "Dieselbe Adresse. Adminium gibt sie mit jeder SMS mit, Sie fügen sie also nur dort ein, wo Ihr Anbieter nach einem Status-Callback fragt.",
+      "secret": "Geben Sie diese Adresse nur Ihrem Anbieter. Wer sie kennt, kann nur anklopfen: Jede Nachricht muss trotzdem von Ihrem Anbieter signiert sein."
+    },
+    "failed": {
+      "kind": {
+        "reply": "Antwort",
+        "delivery": "Zustellbericht",
+        "optOut": "Abmeldung beim Anbieter"
+      },
+      "holds": "Hält SMS an diese Nummer zurück",
+      "when": "Empfangen {date} · {reason}",
+      "until": "Es könnte eine Bitte sein, keine SMS mehr zu senden. Darum geht keine SMS an diese Nummer, bis Sie es erneut versuchen oder schließen, oder bis {date}, wenn sein Inhalt gelöscht wird.",
+      "retry": "Erneut versuchen",
+      "close": "Schließen",
+      "heading": "Antworten, die nicht gelesen werden konnten",
+      "summary": "{failed, plural, one {# konnte nicht verarbeitet werden} other {# konnten nicht verarbeitet werden}}, {holding, plural, one {# hält SMS zurück} other {# halten SMS zurück}}.",
+      "retryAll": "Alle erneut versuchen"
+    }
+  },
+  "folderAccess": {
+    "allowed": "Öffentlicher Zugriff erlaubt.",
+    "takenBack": "Öffentlicher Zugriff zurückgenommen.",
+    "changed": "Die App hat sich geändert, seit diese Liste angezeigt wurde. Prüfen Sie sie erneut und erlauben Sie sie dann.",
+    "openIntro": "Erlaubt. Die Kundenseiten der App können:",
+    "moreIntro": "Die App verlangt jetzt mehr. Bis jemand es erlaubt, arbeiten ihre Kundenseiten mit dem weiter, was erlaubt war. Zusätzlich würden sie:",
+    "closedIntro": "Noch hat das niemand erlaubt, daher öffnen sich die Kundenseiten der App, können aber nichts lesen oder speichern. Sie müssen:",
+    "widerIntro": "Und wo sie es schon können, würden sie mehr sehen oder tun:",
+    "failed": "Der öffentliche Zugriff wurde nicht geändert",
+    "leftOut": "Erlaubt, mit Ausnahme von:",
+    "takeBack": "Zurücknehmen",
+    "takeBackHelp": "Das Zurücknehmen schließt die Kundenseiten der App sofort für alle. Sie können den Zugriff hier wieder erlauben.",
+    "allowHelp": "Jeder, der die Kundenseiten der App öffnen kann, darf das dann ohne Anmeldung. Sie können es hier zurücknehmen."
   }
 } as const;

@@ -315,6 +315,13 @@ export const SYSTEM_ACTION_KEYS = [
   // rates. A key of its own because a carrier account spends real money. Held
   // as the payments keys are: only the Super Admin, unless granted on purpose.
   'shipping.manage',
+  // Connecting the business's text message provider: its key spends the business's money.
+  'sms.manage',
+  // Customers' texts and the answers to them: reading every conversation, and replying or texting a record's
+  // number. What a customer writes can be anything, so only the Super Admin holds either unless it is granted on
+  // purpose; an app's own role reads and answers its app's conversations alone (`texts:@:read`, `texts:@:reply`).
+  'texts.read',
+  'texts.reply',
   // A person's data: finding everything kept about one address, downloading
   // it for them, and the privacy notice. It reads every people table whole,
   // past any role's table and row limits, so it is a key of its own. Only the
@@ -2527,6 +2534,27 @@ export const automationActionSchema = z.discriminatedUnion('kind', [
     addOnName: z.string().max(120).default(''),
     /** What fills each of the step's inputs: text, which may carry `{{record.<column>}}`. */
     inputs: z.record(z.string().max(80), z.string().max(2000)).default({}),
+  }),
+  z.object({
+    /*
+     * SEND A TEXT: one installed text template (`adminium_text_templates`),
+     * to the phone number in a column of the record or of the row a link of
+     * it names. It goes through the same send path as an outbox text, so the
+     * consent, stop list, country, send window and daily limit are that
+     * path's. Service texts only: marketing texts have their own release.
+     */
+    kind: z.literal('text'),
+    /** `adminium_text_templates.key`. Null while the step is being written. */
+    templateKey: z.string().max(120).nullable().default(null),
+    /** The column that holds the number: `mobile`, or `<link>.<column>` of the row a link names. */
+    to: z.object({ kind: z.literal('field'), column: z.string().max(260) }).nullable().default(null),
+    /** What fills a placeholder of the template that the record does not, as on an email step. */
+    vars: z
+      .record(z.string().regex(/^[A-Za-z0-9_.-]{1,120}$/), z.string().max(2000))
+      .refine((value) => Object.keys(value).length <= 60, 'At most 60 placeholders')
+      .default({}),
+    /** A date-and-time column of the record this text is about (the visit): it is never sent after that moment. */
+    notAfter: z.string().max(128).optional(),
   }),
   z.object({
     /*

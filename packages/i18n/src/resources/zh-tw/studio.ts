@@ -2966,6 +2966,11 @@ export default {
       "body": "選擇每個應用程式使用的貨運業者，連接它的金鑰，並設定標籤尺寸以及誰可以購買標籤。",
       "cta": "開啟寄送設定",
       "heading": "寄送"
+    },
+    "textsCard": {
+      "body": "用你自己的 Twilio 或 Telnyx 帳戶，傳送簡短的簡訊給顧客。",
+      "cta": "開啟簡訊",
+      "heading": "簡訊"
     }
   },
   "source": {
@@ -3641,7 +3646,9 @@ export default {
     "phone": "手機應用程式",
     "phoneLine": "此應用程式附有給顧客用的手機應用程式。Adminium 不會提供給任何人：它在手機上執行，並用專屬金鑰存取訪客可以存取的內容。關閉顧客畫面也會讓它停止。",
     "phoneBuild": "為應用程式商店建置的手機應用程式需要這台伺服器提供兩樣東西：手機連得到的伺服器位址，以及該應用程式的「手機應用程式」金鑰。",
-    "phoneKeys": "開啟 API 金鑰"
+    "phoneKeys": "開啟 API 金鑰",
+    "customerNotAllowed": "這些頁面可以開啟，但無法讀取或儲存任何內容：尚未有人允許此應用程式的公開存取。請在本頁的「公開存取」下允許它。",
+    "customerConfigDecides": "這些頁面可以開啟，但無法讀取或儲存任何內容：此伺服器的 adminium.config.ts 不允許此應用程式的公開存取。請在其中將 apps.{key}.publicAccess 設為 true，然後重新啟動。"
   },
   "uninstall": {
     "files": "應用程式的檔案",
@@ -4785,6 +4792,7 @@ export default {
         "invitations": "{label} 中的 {count, plural, other {# 份問卷邀請}}，保留但不含地址",
         "answerFiles": "{label} 中隨表單回覆傳送的 {count, plural, other {# 個檔案}}",
         "chats": "{label} 中的 {count, plural, other {# 個聊天對話}}，連同其訊息",
+        "textRecords": "{count, plural, other {# 筆簡訊記錄}}",
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}"
@@ -4823,7 +4831,11 @@ export default {
       "leftSub": "這些欄無法清空，因此其中的內容會保留：",
       "leftRows": "{count, plural, other {# 列}}",
       "confirm": "輸入地址以確認",
-      "eraseForGood": "永久刪除"
+      "eraseForGood": "永久刪除",
+      "sharedTitle": "其某個號碼也在他人的記錄中",
+      "sharedBody": "{numbers}：共用或已轉給他人的號碼。只刪除其本人的簡訊記錄。該號碼與另一人的簡訊和對話會保留。",
+      "confirmPhone": "輸入號碼以確認",
+      "phoneMismatch": "號碼不一致。請重新輸入。"
     },
     "title": "隱私與公開頁面",
     "tab": {
@@ -5012,6 +5024,15 @@ export default {
       "visits": "其看過的頁面",
       "visitsCount": "{count, plural, other {# 次頁面造訪}}",
       "visitsGoes": "{count, plural, other {# 次頁面造訪}}"
+    },
+    "phone": {
+      "q": "電話號碼",
+      "sub": "適用於只知道電話號碼的人：下載或刪除與該號碼一起保存的所有內容、其簡訊及簡訊同意紀錄。請連同國碼一起填寫。",
+      "notNumber": "這不是可辨識的電話號碼。請連同國碼一起填寫。",
+      "unavailable": "此伺服器不支援依電話號碼下載。",
+      "eraseUnavailable": "此伺服器不支援依電話號碼刪除。",
+      "downloadLabel": "全部下載與此號碼一起保存的內容",
+      "eraseLabel": "刪除… 與此號碼一起保存的所有內容"
     }
   },
   "marketingMail": {
@@ -6436,5 +6457,824 @@ export default {
       "subtitle": "{carrier} 會把貨運業者的每次掃描傳送到這台伺服器。",
       "waiting": "等待中"
     }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "請擁有者向 {provider} 確認這件事。",
+      "calledAt": "交付時間",
+      "clear": "清除篩選條件",
+      "code": "{provider} 回覆：",
+      "col": {
+        "about": "事由",
+        "number": "號碼",
+        "price": "價格",
+        "segments": "段數",
+        "status": "狀態",
+        "when": "時間"
+      },
+      "confirmResend": "沒有送出，再傳送一次",
+      "confirmTitle": "要再傳送一次這則簡訊嗎？",
+      "declare": "我已在 {provider} 確認，這則簡訊沒有送出。",
+      "emptyBody": "應用程式或自動化傳送簡訊後，會顯示在這裡。",
+      "emptyTitle": "還沒有簡訊",
+      "filter": {
+        "about": "事由",
+        "all": "全部",
+        "code": "國碼",
+        "status": "狀態"
+      },
+      "kind": "類型",
+      "loading": "正在載入簡訊",
+      "marketing": "行銷",
+      "noBody": "簡訊內容本身不會保留，因此無法在這裡顯示。",
+      "noMatch": "沒有符合這些篩選條件的簡訊。",
+      "notSent": "沒有送出，再傳送一次",
+      "openLog": "開啟 {provider} 的訊息記錄",
+      "provider": "服務商",
+      "rechecked": "再次傳送前，會重新檢查同意、簡訊拒收名單、傳送時段和今日上限。它仍可能被略過。",
+      "reported": "由服務商回報",
+      "rule": "自動化",
+      "service": "服務",
+      "story": {
+        "handed": "已交給 {provider}",
+        "queued": "已排入佇列",
+        "retried": "以同一個金鑰安全重試"
+      },
+      "text": "簡訊",
+      "twice": "如果判斷錯了，對方會收到兩次，商家也要付兩次費用。",
+      "unknownCount": "{count, plural, other {# 則簡訊需要確認}}",
+      "viewOnly": "你可以在這裡查看簡訊。要處理某則簡訊或變更設定，請洽擁有者。",
+      "went": "已送出",
+      "whatHappened": "發生了什麼"
+    },
+    "askOwner": {
+      "body": "簡訊由擁有「設定簡訊」權限的人設定。",
+      "title": "請擁有者變更此設定"
+    },
+    "cancel": "取消",
+    "changed": {
+      "body": "簡訊今後將向 {account} 收費，而不是目前連接的帳戶。",
+      "bodyNoName": "簡訊今後將向另一個帳戶收費，而不是目前連接的帳戶。",
+      "confirm": "向新帳戶收費",
+      "kept": "目前還沒有任何變動。在你確認之前，目前的金鑰繼續有效。傳送者已清除，因為它屬於舊帳戶。",
+      "title": "這是另一個帳戶"
+    },
+    "check": {
+      "bad": {
+        "line": "請重新從服務商的主控台複製金鑰。",
+        "title": "服務商不接受這個金鑰"
+      },
+      "closed": {
+        "line": "請在服務商的主控台處理後，再檢查一次。",
+        "title": "服務商已關閉或暫停此帳戶"
+      },
+      "networkOff": {
+        "line": "在開啟這些功能之前，無法連到任何服務商。",
+        "title": "這台伺服器已關閉網路功能"
+      },
+      "noSender": {
+        "line": "請在服務商的主控台新增號碼或傳送者名稱，然後在這裡輸入。",
+        "title": "已連接，但還無法傳送"
+      },
+      "operatorOff": {
+        "line": "營運這台伺服器的人已將其關閉。",
+        "title": "這台伺服器已關閉簡訊"
+      },
+      "profile": {
+        "line": "請重新從 Telnyx 複製訊息設定檔 ID。",
+        "title": "找不到這個訊息設定檔"
+      },
+      "trial": {
+        "line": "Twilio 試用帳戶只能傳送 Twilio 自己的範本給已驗證的號碼。請在 Twilio 中改為付費帳戶，再檢查一次。",
+        "title": "這是試用帳戶"
+      },
+      "unreachable": {
+        "line": "已儲存的金鑰沒有變動。請檢查這台伺服器的網路連線後再試一次。",
+        "title": "無法連到服務商"
+      }
+    },
+    "close": "關閉",
+    "cn": {
+      "sentence": "Adminium 不傳送簡訊至中國大陸（+86）。兩家服務商都無法保證在當地的送達、回覆或有效退訂。臺灣和香港不受影響。"
+    },
+    "connect": {
+      "heading": "連接你的服務商",
+      "sub": "一個服務商帳戶供整台伺服器使用。"
+    },
+    "connected": {
+      "badge": "已連接",
+      "badgeProblem": "需要檢查",
+      "checkAgain": "再次檢查",
+      "checkFirst": "逾時後，需先確認再重新傳送。",
+      "disconnect": "中斷連接",
+      "key": "金鑰",
+      "lastChecked": "上次檢查",
+      "replace": "替換金鑰",
+      "sameKey": "逾時後 24 小時內可安全重試。",
+      "saved": "已儲存",
+      "title": "已連接到 {account}",
+      "titleNoName": "已連接到 {provider}",
+      "unreadable": "已儲存的金鑰無法再開啟",
+      "unreadableLine": "這台伺服器的密鑰已變更。請重新貼上金鑰才能傳送簡訊。"
+    },
+    "counter": {
+      "announce": "{count, plural, other {# 段}}",
+      "characters": "個字元",
+      "estimate": "估計值",
+      "left": "此段剩餘",
+      "segments": "段",
+      "standard": "標準",
+      "tooLong": "太長，無法傳送。請縮短。超過 {count} 段的簡訊一律不會傳送。",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "國家或地區",
+        "dial": "國碼",
+        "marketing": "行銷簡訊",
+        "replies": "回覆",
+        "sender": "傳送者",
+        "service": "服務簡訊",
+        "stop": "對方如何退訂"
+      },
+      "heading": "可以傳送簡訊的地區",
+      "no": "否",
+      "search": "搜尋國家或地區",
+      "serviceOnly": "僅限服務簡訊",
+      "stopReply": "回覆 STOP",
+      "stopThroughYou": "無法回覆，因此由你處理退訂",
+      "yes": "是"
+    },
+    "country": {
+      "AE": "僅限已登記的傳送者名稱。簡訊中不可有號碼或連結。",
+      "AU": "未登記的名稱送達時會標示為「Unverified」。",
+      "CA": "不支援傳送者名稱。請使用長號碼、已驗證的免付費號碼或短碼。",
+      "CZ": "T-Mobile 和 O2 會封鎖未登記的名稱。登記後才能完整涵蓋。",
+      "EG": "不支援回覆。",
+      "ES": "未登記的傳送者名稱會被封鎖。",
+      "FR": "請登記你的傳送者名稱。各方說法不一，請視為必要。",
+      "HK": "傳送者名稱需要登記。可以回覆。",
+      "IN": "國內路由需要 DLT 登記。",
+      "SA": "僅限已登記的傳送者名稱。沙烏地阿拉伯當地的企業需要使用當地的服務商。",
+      "TW": "每則簡訊開頭必須是品牌名稱。連結需要加入允許清單。",
+      "US": "需要 10DLC 或免付費號碼登記。核准之前不會傳送簡訊，可能需要數天到數週。",
+      "nameFree": "傳送者名稱無需登記。"
+    },
+    "disconnect": {
+      "body": "簡訊會立即停止，金鑰也會從這台伺服器刪除。已交給 {provider} 的簡訊不會被撤回。",
+      "title": "要中斷與 {provider} 的連接嗎？",
+      "yes": "中斷連接並刪除金鑰"
+    },
+    "editor": {
+      "addedForYou": "已為你加上",
+      "back": "所有範本",
+      "businessContact": "用於退訂的電話或電子郵件",
+      "businessContactHelp": "用於預覽。簡訊會使用應用程式的電話，或你電子郵件寄件者的回覆地址。",
+      "businessName": "商家名稱",
+      "country": "國家或地區",
+      "emptyChip": "空白",
+      "fallback": "使用{language}的人會收到英文版本。",
+      "insert": "插入",
+      "insertOne": "插入 {name}",
+      "languages": "語言",
+      "noReplies": "這台伺服器無法接收 STOP 回覆，因此每則簡訊都會附上你的退訂電話或電子郵件。",
+      "ownStop": "你的簡訊已自行寫明 STOP，因此不會另外加上。",
+      "plain": "使用簡單版本",
+      "preview": "預覽",
+      "problem": {
+        "credential": "簡訊不能包含登入連結、驗證碼、問卷連結或 QR 值：{names}",
+        "empty": "請先撰寫簡訊。",
+        "missing": "在 {names} 有值之前，這則簡訊不會傳送。",
+        "noContact": "這個傳送者無法接收 STOP 回覆，也沒有提供退訂用的電話或電子郵件，因此不會傳送。",
+        "shortLink": "公開短網址會被電信業者過濾。Adminium 沒有縮網址功能，請不要放入連結。",
+        "tooLong": "太長，無法傳送。請縮短。",
+        "yes": "不要請對方回覆 YES。回覆 YES 可能會解除服務商端的退訂。請改用表單取得對方同意。"
+      },
+      "sampleBusiness": "你的商家",
+      "samples": "預覽用的範例值",
+      "saveEmpty": "儲存為空白",
+      "sender": "傳送自",
+      "table": "計算方式",
+      "tableCanada": "加拿大，長號碼",
+      "tableStandard": "大多數國家",
+      "tableTollFree": "美國和加拿大，免付費號碼",
+      "taiwan": "每則簡訊開頭必須是品牌名稱。",
+      "undo": "復原變更",
+      "unicode": "這個字元以 Unicode 計費：",
+      "whereTo": "傳送對象與傳送者",
+      "words": "簡訊內容",
+      "optOutCounts": "這段文字計入長度，且無法編輯。",
+      "notHeard": "此伺服器還沒有收到任何回覆，因此每則簡訊都會附上你的退訂電話或電子郵件。請在「設定」中選擇「顯示回覆地址」，然後傳送一則測試回覆。"
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "API 金鑰",
+      "authToken": "Auth Token",
+      "authTokenHelp": "用於傳送簡訊，並確認更新確實來自 Twilio。",
+      "profile": "訊息設定檔 ID",
+      "publicKey": "公開金鑰",
+      "publicKeyHelp": "只用於確認更新確實來自 Telnyx。"
+    },
+    "intro": "用你自己的服務商帳戶，傳送簡短訊息給顧客。Adminium 從不持有帳戶或款項。",
+    "key": {
+      "billed": "簡訊透過你的 {provider} 帳戶傳送並計費。顧客的電話號碼和簡訊內容會傳送給 {provider} 和電信業者。",
+      "checking": "檢查中…",
+      "keep": "保留目前的金鑰",
+      "kept": "在服務商回應之前，已儲存的金鑰繼續使用。"
+    },
+    "limits": {
+      "anyTime": "顧客正在等候的簡訊，例如「你的房間已準備好」，可以隨時傳送。每個應用程式會說明哪些簡訊屬於這一類。",
+      "clock": "服務時段以商家的時區為準。在時段外到期的簡訊會等到下一個時段開始；如果那時已超過它的指定時刻，就會略過。",
+      "from": "服務簡訊傳送時間：從",
+      "heading": "每日上限與傳送時段",
+      "hoursBad": "請輸入兩個不同的時間，例如 08:00 和 21:00。",
+      "limit": "每日最多簡訊數",
+      "limitBad": "請輸入 1 到 100,000 的整數。",
+      "marketing": "行銷簡訊：週一至週六 09:00–20:00。固定不變。",
+      "raise": "提高上限",
+      "reached": "已達今日上限。簡訊會等到明天，除非指定時刻先過了。",
+      "to": "至",
+      "today": "今日已傳送",
+      "warnAt": "達到 {count} 時開始警告。計數在 {zone} 時間午夜歸零。",
+      "why": "如果自動化出錯，這能保護你的服務商帳單。"
+    },
+    "loadFailed": "無法載入",
+    "noAccess": "請讓營運這台伺服器的人授予你「設定簡訊」權限。",
+    "notAffiliated": "Adminium 與 Twilio、Telnyx 及任何電信業者皆無關聯。",
+    "paste": {
+      "empty": "請在這裡貼上一個值。",
+      "keySid": "這個值是 API key SID。請在這裡貼上 Account SID，它以 AC 開頭。",
+      "notKey": "這看起來不像金鑰。請重新複製。",
+      "notSid": "這不是 Account SID。Account SID 以 AC 開頭。",
+      "profile": "這不是訊息設定檔 ID。請從該設定檔的頁面複製。",
+      "publicKey": "這不是公開金鑰。請從 Public key 頁面複製。",
+      "sidInToken": "這個值是 Account SID。請在這裡貼上 Auth Token。",
+      "spaces": "貼上時，前後不要帶任何字元。"
+    },
+    "provider": {
+      "legend": "你的服務商",
+      "price": "美國，每段：{price}，另加電信業者費用。價格可能變動。",
+      "telnyxLine": "自助申請，可能要求身分驗證。逾時後可安全重試。",
+      "twilioLine": "自助申請。逾時後，需先確認再重新傳送。"
+    },
+    "reach": {
+      "heading": "回覆能送達這台伺服器嗎？",
+      "no": "無法接收回覆",
+      "ok": "回覆和送達回報可以送達這台伺服器。",
+      "problem": "這台伺服器沒有公開的 https 網址。它可以傳送服務簡訊，但無法接收 STOP 回覆或送達回報。行銷簡訊已關閉。",
+      "yes": "可接收回覆",
+      "waiting": "尚未收到回覆",
+      "heardAt": "第一則回覆於 {date} 送達。",
+      "waitingLine": "已設定，但還沒有收到任何回覆。請把此伺服器的回覆地址交給你的服務商，然後傳送一則測試回覆。",
+      "waitingWhy": "在收到回覆之前，簡訊會提供你的電話或電子郵件用於退訂，而不是「回覆 STOP」，行銷簡訊也處於關閉狀態。",
+      "connectFirst": "請在下方連接你的服務商。之後此卡片會給出要貼到服務商處的回覆地址。"
+    },
+    "reason": {
+      "badNumber": "未傳送。無法將此號碼辨識為有效的電話號碼。",
+      "cannotReceive": "未傳送。此號碼無法接收簡訊。",
+      "countryNotEnabled": "未傳送。你的服務商帳戶還無法傳送簡訊到這個國家或地區。請在服務商的主控台開啟。",
+      "dailyLimit": "未傳送。已達今日上限。",
+      "marketingCountry": "未傳送。行銷簡訊無法傳送到這個國家或地區，因為當地的人無法回覆 STOP。",
+      "marketingName": "未傳送。行銷簡訊不能從傳送者名稱發出，因為它無法接收 STOP。",
+      "missingValue": "未傳送。有一個預留位置沒有值。",
+      "needsConfirm": "未傳送。這個國家或地區需要對方先確認。",
+      "noCn": "未傳送。Adminium 不傳送簡訊至中國大陸（+86）。",
+      "noConsent": "未傳送。此人尚未同意接收簡訊。",
+      "noDoor": "未傳送。回覆還無法到達此伺服器，因此無法接收 STOP，行銷簡訊已關閉。",
+      "noLongerNeeded": "未傳送。等待期間，相關事項已取消。",
+      "noOptOut": "未傳送。無法為此傳送者提供退訂方式。請加入商家的電話或電子郵件。",
+      "notConnected": "未傳送。沒有可用的服務商帳戶或傳送者。請檢查「設定」。",
+      "notReached": "未傳送。無法連到服務商，沒有交出任何內容。",
+      "operatorOff": "未傳送。這台伺服器已關閉簡訊。",
+      "other": "未傳送。服務商拒絕了它。",
+      "sender": "未傳送。服務商拒絕了此傳送者。請在服務商的主控台檢查。",
+      "spendLimit": "未傳送。已達你服務商帳戶的支出上限。",
+      "stopped": "未傳送。此人已要求不再接收簡訊。",
+      "tooLate": "未傳送。下一個傳送時段晚於這則簡訊的指定時刻。",
+      "waitingRegistration": "未傳送。你在這個國家或地區的登記仍在等待審核。",
+      "words": "未傳送。範本或其中的某個值無法以簡訊傳送。",
+      "marketingLocked": "未傳送。此版本暫不提供行銷簡訊。",
+      "senderChanged": "未傳送。等待傳送時段期間傳送者已變更，其退訂行是為原傳送者寫的。"
+    },
+    "registration": {
+      "between": "登記是你的商家與 {provider} 之間的事。Adminium 無法查看、核准或加快登記。",
+      "heading": "登記",
+      "open": "在 {provider} 中開啟登記",
+      "sub": "有些國家要求商家先登記，才能在當地傳送簡訊。",
+      "unknown": "{provider} 沒有提供你的傳送者的這項資訊。請到那裡查看。",
+      "us": "在你的 10DLC 或免付費號碼登記獲得核准之前，傳往美國的簡訊不會送達。這可能需要數天到數週。"
+    },
+    "save": "儲存",
+    "saveFailed": "無法儲存",
+    "sender": {
+      "badCountry": "請從清單中選擇國家或地區。",
+      "badName": "最多 11 個字母、數字和空格，至少要有一個字母。",
+      "badNumber": "請寫出完整號碼，以 + 和國碼開頭。",
+      "badPool": "請貼上 Messaging Service SID（MG…）；若是 Telnyx，則貼上此設定檔的 ID。",
+      "contact": "當簡訊無法接收 STOP 回覆時，結尾會附上應用程式的電話號碼，或你電子郵件寄件者的回覆地址，讓對方可以要求你停止。員工再將其記錄到簡訊拒收名單。",
+      "country": "本地號碼所屬國家或地區",
+      "countryHelp": "沒有 + 的號碼會視為這裡的號碼。",
+      "heading": "簡訊的傳送者",
+      "kind": "傳送者類型",
+      "name": "傳送者名稱",
+      "nameLine": "無法接收回覆，因此每則簡訊會附上你的退訂電話或電子郵件。",
+      "noCountry": "無：只接受帶 + 的號碼",
+      "number": "號碼",
+      "numberLine": "可以接收回覆。",
+      "otherProfile": "這個號碼在另一個訊息設定檔上。請在 Telnyx 中把它移到這個設定檔。",
+      "pool": "訊息服務或號碼池",
+      "poolLine": "能否回覆取決於其中的傳送者，因此簡訊會附上你的退訂電話或電子郵件。",
+      "refused": "無法儲存這個傳送者。",
+      "sub": "來自服務商主控台的號碼或傳送者名稱。Adminium 不購買號碼，也不代為登記。"
+    },
+    "status": {
+      "checkedNotSent": "已確認：沒有送出",
+      "checkedWent": "已確認：已送出",
+      "delivered": "已送達",
+      "failed": "失敗",
+      "notSent": "未傳送",
+      "sent": "已交給服務商",
+      "skipped": "已略過",
+      "undelivered": "未送達",
+      "unknown": "不明，重新傳送前請先確認",
+      "waiting": "等待中"
+    },
+    "statusLine": {
+      "checkedNotSent": "有人已向服務商確認：沒有送出。應用程式可能會再次傳送，但所有檢查都會重新執行。",
+      "checkedWent": "有人已向服務商確認：已送出。",
+      "delivered": "服務商回報已送達手機。",
+      "failed": "沒有送出。下方的原因說明需要修正什麼。",
+      "notSent": "確定沒有交給服務商。",
+      "sent": "{provider} 已接收。目前還不知道是否已送達手機。",
+      "skipped": "在傳送任何內容之前，一條規則攔下了它。",
+      "undelivered": "電信業者無法送達。再次傳送前，請先向對方確認號碼。",
+      "unknown": "{provider} 沒有回應。它可能已傳送這則簡訊。Adminium 不會自行再次傳送。",
+      "waiting": "已排入佇列。在傳送時段開始且今日上限還有空間時傳送。"
+    },
+    "steps": {
+      "check": "檢查連線",
+      "checkLine": "儲存金鑰前，會先向服務商確認。",
+      "openConsole": "開啟主控台",
+      "openPortal": "開啟入口網站",
+      "openTelnyx": "開啟 Telnyx",
+      "openTwilio": "開啟 Twilio",
+      "paste": "貼到下方",
+      "pasteLine": "每個值分開貼上，前後不要帶任何字元。",
+      "telnyx": {
+        "account": "開設 Telnyx 帳戶",
+        "accountLine": "自助申請。Telnyx 可能會要求身分驗證。",
+        "keys": "建立 API 金鑰並複製公開金鑰",
+        "keysLine": "兩者都在 Telnyx 入口網站的 Auth 下。",
+        "profile": "複製你的訊息設定檔 ID",
+        "profileLine": "存放你傳送用號碼的那個設定檔。"
+      },
+      "twilio": {
+        "account": "開設付費的 Twilio 帳戶",
+        "accountLine": "試用帳戶無法傳送這些簡訊。",
+        "keys": "複製你的 Account SID 和 Auth Token",
+        "keysLine": "兩者都在主控台首頁的 Account info 下。"
+      }
+    },
+    "stop": {
+      "added": "已停止傳送簡訊到這個號碼。",
+      "already": "這個號碼已在名單上。",
+      "badNumber": "這不是可接收簡訊的電話號碼。請加上 + 和國碼。",
+      "col": {
+        "actions": "操作",
+        "from": "來源",
+        "number": "號碼",
+        "when": "時間",
+        "why": "原因"
+      },
+      "confirmSent": "已傳送一則簡單的確認，不含任何提問或優惠。",
+      "count": "{count, plural, other {# 筆}}",
+      "empty": "名單上還沒有任何人。",
+      "erased": "已刪除資料的人，保留號碼以確保不再傳送簡訊給對方",
+      "from": {
+        "email": "透過電子郵件要求。由 {name} 記錄",
+        "erased": "應要求刪除",
+        "inPerson": "當面要求。由 {name} 記錄",
+        "phone": "透過電話要求。由 {name} 記錄",
+        "provider": "{provider} 回報了退訂",
+        "reply": "回覆簡訊 STOP"
+      },
+      "how": "要求方式",
+      "asked": {
+        "email": "電子郵件",
+        "inPerson": "當面",
+        "phone": "電話",
+        "paper": "紙本"
+      },
+      "line": "名單上的人不會收到這個商家的任何簡訊，包括服務簡訊。",
+      "noConfirm": "不以簡訊確認，因為此人是直接向商家提出要求。",
+      "noMatch": "沒有符合的項目。",
+      "number": "電話號碼",
+      "record": "記錄停止要求",
+      "recordWhy": "適用於不是透過簡訊、而是直接向你要求停止接收簡訊的人。從傳送者名稱發出的簡訊無法接收 STOP 回覆，所以他們要用這種方式停止。",
+      "recordedBy": "以你的名義記錄。立即生效，適用於這個商家的所有簡訊。",
+      "remove": "移除",
+      "removeBody": "只在此人再次同意接收簡訊時才這樣做。移出名單並不代表記錄了同意：對方仍只會收到自己同意的簡訊。",
+      "removeTitle": "要將這個號碼移出名單嗎？",
+      "save": "停止傳送簡訊到這個號碼",
+      "search": "搜尋號碼",
+      "start": "回覆 START 會解除服務商的封鎖，並將號碼移出這份名單，但這不代表同意。對方仍須再次同意，才能收到任何簡訊。",
+      "why": {
+        "erased": "已刪除資料的人",
+        "hand": "已向商家要求",
+        "provider": "由服務商回報",
+        "reply": "回覆 STOP"
+      },
+      "whyAny": "原因：全部",
+      "deskWhy": "每次查詢一個號碼。完整名單包含所有應用程式的客戶，因此只有管理簡訊的人才能看到。",
+      "lookup": "查詢",
+      "lookupNone": "此號碼不在名單上。",
+      "lookupFound": "自 {date} 起在名單上：{why}。",
+      "liftTitle": "再次向已刪除的人傳送簡訊？",
+      "liftWhy": "僅適用於已易主或共用的號碼，且其持有人已再次同意接收簡訊。請輸入號碼及其同意的文字：它們會以你的名義保存。",
+      "liftFailed": "未能解除。請檢查該號碼是否就是此項目所記錄的號碼。",
+      "liftPurpose": "同意接收",
+      "liftService": "服務簡訊",
+      "liftMarketing": "行銷簡訊",
+      "liftWords": "其同意的文字",
+      "liftVersion": "這些文字的版本",
+      "lift": "記錄同意並解除",
+      "liftOpen": "解除"
+    },
+    "tab": {
+      "activity": "活動",
+      "setup": "設定",
+      "stop": "簡訊拒收名單",
+      "templates": "範本",
+      "conversations": "對話",
+      "marketing": "行銷"
+    },
+    "templates": {
+      "col": {
+        "app": "應用程式",
+        "languages": "語言",
+        "name": "範本",
+        "segments": "最多段數"
+      },
+      "emptyBody": "傳送簡訊的應用程式會自帶範本。從應用程式頁面安裝一個，它的範本就會出現在這裡供你編輯。",
+      "emptyTitle": "還沒有應用程式安裝簡訊範本",
+      "languagesOf": "{count} / {total}",
+      "notConnected": "尚未連接服務商，因此這些範本目前不會傳送任何內容。",
+      "openApps": "開啟外掛與應用程式",
+      "openSetup": "開啟「設定」",
+      "segmentsNote": "段數以替代值和退訂文字計算。每位顧客自己的值可能會改變段數。"
+    },
+    "test": {
+      "cost": "這會使用你的服務商帳戶，可能產生少量費用。",
+      "fixed": "測試簡訊的內容固定不變，因此這個按鈕不會傳送其他內容。",
+      "limited": "測試簡訊太多。請幾分鐘後再試。",
+      "message": "測試簡訊",
+      "notReady": "請先連接服務商並選擇傳送者。",
+      "notTaken": "未傳送",
+      "open": "傳送測試簡訊",
+      "refused": "未傳送",
+      "send": "傳送測試",
+      "sending": "傳送中…",
+      "sent": "已交給 {provider}",
+      "sentLine": "測試簡訊在這裡不會有送達回報，請直接查看手機。使用測試金鑰時不會送達任何內容。",
+      "sub": "一則固定的簡訊，傳到你手邊的手機。",
+      "title": "傳送測試簡訊",
+      "to": "電話號碼",
+      "toHelp": "加上 + 和國碼，或使用上方所設國家或地區的本地號碼。",
+      "unknownLine": "{provider} 沒有回應。再傳送另一則之前，請先查看它的訊息記錄。",
+      "own": "請傳送到您自己的手機。它會計入今天的簡訊上限，每天最多可測試兩個不同號碼。",
+      "ownNumber": "測試簡訊會傳送到您自己的號碼。您今天已測試過其他號碼，請明天再試。",
+      "dailyLimit": "今天的簡訊上限已用完，含測試簡訊。"
+    },
+    "title": "簡訊",
+    "conv": {
+      "noApp": "無應用程式",
+      "lastAutomated": "一則自動簡訊",
+      "unreadCount": "{count, plural, other {# 則未讀訊息}}",
+      "stoppedBadge": "已要求停止",
+      "stopLine": "回覆了 STOP。本商家的任何簡訊現在都不會傳送到此號碼。",
+      "stopConfirmed": "已發出一則簡單確認，不含提問，也不含優惠。",
+      "stopNotConfirmed": "未發出確認。",
+      "startLine": "回覆了 START。服務商的封鎖已解除，但這不是同意：傳送任何簡訊之前，此人必須再次同意。",
+      "appText": "來自 {app} 的自動簡訊，範本 {template}。其內容不會保存。",
+      "helpLine": "傳送了 HELP。服務商已回覆您的聯絡資訊。",
+      "by": "由 {name} 回覆",
+      "held": "您的回覆在等待傳送時段，將於 {time} 發出。",
+      "queued": "您的回覆已排入佇列，正在傳送。",
+      "replyLabel": "您的回覆",
+      "optOutContact": "結尾會加上一行，提供您用於退訂的電話或電子郵件。員工會登記以此方式收到的退訂請求。",
+      "optOutReply": "結尾會加上「{line}」，並計入長度。",
+      "answering": "對方在過去 7 天內傳過訊息，因此回覆無需另行同意。STOP 仍會阻止它。",
+      "send": "傳送回覆",
+      "markedRead": "已標為已讀。",
+      "back": "全部對話",
+      "openRecord": "開啟記錄",
+      "markRead": "標為已讀",
+      "readBy": "{name} 已讀",
+      "stopState": "拒收名單",
+      "stoppedYes": "在簡訊拒收名單上。不會向此號碼傳送任何內容。",
+      "stoppedNo": "不在簡訊拒收名單上。",
+      "consentState": "回覆",
+      "answeringYes": "對方在過去 7 天內傳過訊息：回覆無需其他同意。",
+      "answeringNo": "與任何簡訊一樣，回覆需要對方同意接收簡訊。",
+      "replyState": "對方回覆",
+      "canReplyYes": "對方可以用簡訊回覆。",
+      "canReplyNo": "此人無法用簡訊回覆。",
+      "messages": "訊息",
+      "older": "顯示較早的訊息",
+      "noAccess": "您無法閱讀客戶的簡訊。此伺服器的管理者可以授予您權限，針對所有應用程式或某一個。",
+      "reach": {
+        "title": "回覆無法到達此伺服器",
+        "notConnected": "未連接服務商，因此這裡不會收到回覆。請在「設定」中連接。",
+        "desktop": "桌面應用程式可以傳送簡訊，但回覆和 STOP 無法到達，因此這裡不會收到新訊息。",
+        "keyUnreadable": "此伺服器無法讀取服務商金鑰，因此這裡不會收到回覆。請在「設定」中重新貼上。",
+        "noDoor": "此伺服器沒有公開的 https 位址。它可以傳送簡訊，但回覆和 STOP 無法到達，因此這裡不會收到新訊息。",
+        "notHeardTitle": "此伺服器還沒有收到任何回覆",
+        "notHeard": "已設定，但還沒有收到任何回覆。請在「設定」中選擇「顯示回覆地址」，把它交給你的服務商，然後傳送一則測試回覆。收到回覆後，客戶的回覆會顯示在這裡。"
+      },
+      "filterApp": "應用程式",
+      "allApps": "所有應用程式",
+      "unreadOnly": "僅未讀",
+      "unreadTotal": "{count, plural, =0 {沒有未讀} other {# 則未讀}}",
+      "recorded": "閱讀和回覆都會被記錄。",
+      "emptyUnread": "沒有未讀。",
+      "empty": "還沒有對話。",
+      "emptyBody": "客戶回覆簡訊後，對話會顯示在這裡。只有開啟回覆的應用程式才會保存。",
+      "listLabel": "對話",
+      "noMatch": "沒有符合的對話。",
+      "pick": "選擇一個對話來閱讀。",
+      "block": {
+        "notAllowed": "您可以閱讀此對話，但不能回覆。請向擁有者申請回覆權限。",
+        "stopped": "此人已要求不再接收簡訊。您無法在此回覆。",
+        "notConnected": "未連接服務商，無法傳送任何內容。請在「設定」中連接。",
+        "noConsent": "此人未向此應用程式同意接收簡訊，且過去 7 天內沒有傳過訊息，因此無法回覆。",
+        "cannotReceive": "此號碼無法接收簡訊。",
+        "other": "目前無法從這裡回覆。"
+      },
+      "refused": {
+        "notAllowed": "未傳送。您可以閱讀此對話，但不能回覆。",
+        "earlierOpen": "未傳送。相同的回覆仍在傳送中。請等待完成後再傳送。",
+        "other": "未傳送。",
+        "noConsent": "未傳送。此人未向此應用程式同意接收簡訊。"
+      },
+      "fail": {
+        "forbidden": "您無權回覆此對話。",
+        "gone": "此對話已不存在。",
+        "network": "無法連線到伺服器。未傳送任何內容。請重試。"
+      },
+      "maskedForYou": "你的角色無法查看完整的電話號碼。",
+      "maskedList": "你的角色只能看到每個號碼的一部分。"
+    },
+    "replies": {
+      "title": "依應用程式設定回覆",
+      "on": "保存回覆",
+      "off": "回覆已關閉",
+      "startsOff": "安裝時關閉：此應用程式的客戶可能會傳送症狀等私密內容。",
+      "changedBy": "由 {name} 變更",
+      "askTitle": "保存 {app} 的回覆？",
+      "askBody": "此應用程式預設關閉回覆，因為其客戶可能會傳送症狀等私密內容。開啟後，他們寫的所有內容都會在此保存一年，凡有權閱讀此應用程式簡訊的人都能看到。",
+      "askYes": "開啟回覆",
+      "subtitle": "客戶對應用程式簡訊的回覆是否作為對話保存。",
+      "notRead": "應用程式的回覆關閉時，回覆不會保存。傳送者最多每月收到一次固定答覆：「此號碼無人查看」，並附上您的電話或電子郵件。STOP 仍然有效。",
+      "none": "尚未安裝任何應用程式。",
+      "noAppOn": "對非應用程式傳送的簡訊的回覆也會保存。",
+      "noAppOff": "對非應用程式傳送的簡訊的回覆不會保存，因為這裡有應用程式關閉了回覆。"
+    },
+    "mkt": {
+      "hours": {
+        "days": "週一至週六",
+        "line": "行銷簡訊在{days} {from}–{to}依每個人的當地時間傳送。超出時段的時間會順延到下一個開放時段。有多個時區的國家或地區，只有在所有時區都開放時才會收到。",
+        "short": "在{days} {from}–{to}依每個人的當地時間傳送。"
+      },
+      "refusals": {
+        "title": "此伺服器暫時無法傳送行銷簡訊",
+        "serviceStill": "服務簡訊照常傳送。"
+      },
+      "locked": {
+        "title": "行銷簡訊暫不可用",
+        "preview": "您仍可查看行銷簡訊會傳給誰。傳送和排程將在後續版本開放。",
+        "short": "此版本暫不可用",
+        "body": "此版本暫不提供行銷簡訊。服務簡訊和對話照常運作。"
+      },
+      "yes": {
+        "saved": "其行銷同意已以您的名義記錄。若其所在國家要求，確認郵件現在會寄給對方。",
+        "title": "記錄行銷同意",
+        "why": "僅限以這些文字向您同意接收行銷簡訊的人。電子郵件或電子報的同意從不算數。不會要求任何人回覆 YES。",
+        "how": "對方如何同意",
+        "paper": "紙本",
+        "wording": "對方同意的文字",
+        "version": "文字版本",
+        "save": "記錄同意",
+        "savedLocked": "其行銷同意已以您的名義記錄。"
+      },
+      "confirm": {
+        "ask": "透過電子郵件請求確認",
+        "inPerson": "已當面確認",
+        "sent": "確認郵件已在路上。對方確認後才會收到行銷簡訊。",
+        "notNeeded": "其所在國家無需確認。",
+        "already": "對方已確認。",
+        "noConsent": "對方沒有可確認的行銷同意。請先記錄其同意。",
+        "noRow": "其記錄或手機號碼已不存在。",
+        "noEmail": "暫時無法確認：對方沒有電子郵件地址。請當面詢問。",
+        "noOrigin": "此伺服器沒有公開位址，郵件中的連結無法開啟。請當面詢問。",
+        "noMail": "未設定郵件伺服器，無法寄送郵件。請當面詢問。",
+        "notSent": "未寄出確認郵件。請當面詢問。",
+        "locked": "在此版本提供行銷簡訊之前，不會寄送確認郵件。",
+        "held": "今天已向對方或該地址寄送過確認郵件。請明天再請求。",
+        "doNotEmail": "其電子郵件地址在拒收郵件名單上，因此不會寄送確認郵件。請當面詢問。"
+      },
+      "who": {
+        "ok": "會收到的人",
+        "title": "被排除的人",
+        "okLine": "{count, plural, other {# 人可以收到此簡訊。}}",
+        "confirmWhy": "每個人都在等待透過電子郵件確認。沒有電子郵件的人暫時無法確認：請當面詢問，然後在這裡記錄。",
+        "previous": "上一頁",
+        "next": "下一頁"
+      },
+      "reach": {
+        "line": "{people} 人中有 {canSend} 人可以收到。",
+        "seeWho": "查看是誰"
+      },
+      "unfilled": "此範本中沒有內容可填入 {names}。請在「範本」中設定備用值，或將其刪除。",
+      "country": {
+        "title": "行銷簡訊無法傳往這些國家或地區，因為當地人無法回覆 STOP。",
+        "service": "傳給他們的服務簡訊仍可傳送，退訂透過您進行。"
+      },
+      "countries": {
+        "caption": "依國家或地區",
+        "country": "國家或地區",
+        "people": "人數",
+        "canSend": "可收到",
+        "when": "時間",
+        "noWindow": "兩週內沒有在其所有時區都開放的傳送時段",
+        "now": "在所選時間",
+        "opens": "延到 {time}，傳送時段開放時"
+      },
+      "daily": {
+        "days": "今天還剩 {limit} 則中的 {left} 則，因此將分 {days} 天傳送。",
+        "today": "今天還剩 {limit} 則中的 {left} 則。",
+        "used": "今天：已用 {limit} 則中的 {used} 則，含服務簡訊。"
+      },
+      "new": {
+        "title": "新增行銷簡訊",
+        "onlyAgreed": "僅限同意接收行銷簡訊的人。",
+        "name": "名稱",
+        "nameHelp": "供您和團隊使用，客戶永遠看不到。",
+        "template": "範本",
+        "noTemplate": "還沒有簡訊範本",
+        "table": "人員",
+        "noTable": "沒有您可以傳簡訊的人員表",
+        "tableHidden": "{app} · {table}（號碼對您隱藏）",
+        "view": "已儲存的檢視",
+        "everyone": "表中的所有人",
+        "when": "時間",
+        "now": "在時段允許時儘快傳送",
+        "later": "指定時間",
+        "at": "傳送時間",
+        "check": "查看會傳給誰",
+        "schedule": "{count, plural, other {為 # 人排程傳送}}",
+        "send": "{count, plural, other {傳送給 # 人}}",
+        "look": "查看行銷簡訊會傳給誰"
+      },
+      "results": {
+        "people": "人數",
+        "sent": "已交給服務商",
+        "delivered": "已送達",
+        "failed": "失敗",
+        "unknown": "不明",
+        "skipped": "已略過",
+        "waiting": "尚待傳送",
+        "optOuts": "之後退訂",
+        "sentNote": "「已交給服務商」不等於「已送達」：只有服務商回報後才顯示已送達。",
+        "waitingUntil": "今天的上限已用完，將於 {time} 繼續。",
+        "skippedBy": "已略過，依原因",
+        "who": "每個人",
+        "forbidden": "您只能讀取其中部分人員，或無法讀取其號碼，因此不會向您顯示清單。",
+        "open": "結果"
+      },
+      "cancel": {
+        "open": "取消此次傳送",
+        "title": "取消「{name}」？",
+        "body": "不會再交給服務商任何內容，仍在等待時段的簡訊也不會發出。已交出的簡訊無法撤回。",
+        "keep": "保留",
+        "yes": "取消傳送",
+        "done": "已取消傳送。"
+      },
+      "title": "行銷簡訊",
+      "never": "絕不傳給找到的潛在客戶或購買的名單，絕不用傳送者名稱傳送，也絕不傳往無法回覆 STOP 的地方。",
+      "empty": "尚未傳送任何行銷簡訊。",
+      "runs": "行銷簡訊",
+      "col": {
+        "name": "名稱",
+        "status": "狀態",
+        "when": "時間",
+        "reached": "已交出 · 已送達",
+        "of": "共 {count}"
+      },
+      "made": {
+        "scheduled": "已排定於 {time}。",
+        "now": "正在傳送，在傳送時段內進行。"
+      },
+      "refusal": {
+        "operatorOff": "此伺服器的管理者已關閉簡訊。",
+        "marketingOff": "此伺服器的管理者已關閉行銷。",
+        "notConnected": "未連接服務商，或無法讀取其金鑰。請在「設定」中連接。",
+        "noSender": "您的服務商帳戶沒有可傳送的號碼。請在「設定」中新增。",
+        "fromName": "行銷簡訊不能從傳送者名稱發出，因為它無法接收 STOP。請在您的服務商帳戶中為該國家或地區新增號碼。",
+        "noDoor": "此伺服器無法接收 STOP，因此行銷簡訊已關閉。",
+        "templateOff": "此範本沒有啟用任何語言。",
+        "asksYes": "此範本要求對方回覆 YES。回覆 YES 可能會解除服務商的封鎖。請改為透過表單取得同意。",
+        "templateRefused": "此範本不能作為簡訊傳送：其中含有驗證碼、登入或問卷連結，或 QR 碼值。",
+        "other": "此伺服器目前無法傳送行銷簡訊。",
+        "desktop": "桌面應用程式無法接收服務商轉來的回覆。",
+        "networkOff": "此伺服器的網路功能已關閉，因此 STOP 回覆無法到達。",
+        "noDoorDetail": "它沒有公開的 https 位址，因此 STOP 回覆無法到達。",
+        "notHeard": "此伺服器還沒有收到任何回覆，因此在收到之前，行銷簡訊保持關閉。",
+        "notHeardDetail": "請在「設定」中選擇「顯示回覆地址」，把它交給你的服務商，然後傳送一則測試回覆。"
+      },
+      "skip": {
+        "noPhone": "未傳送。其記錄中沒有手機號碼。",
+        "sample": "未傳送。這是應用程式範例資料中的一列。",
+        "foundLead": "未傳送。此人是潛在客戶搜尋工具找到的。行銷簡訊絕不傳給找到的潛在客戶。",
+        "sameNumber": "不重複傳送。另一列有相同號碼，該號碼只收到一則簡訊。",
+        "outOfReach": "未傳送。其記錄已不存在，或您現在無權存取。",
+        "phoneChanged": "未傳送。其記錄現在是另一個號碼。",
+        "runFailed": "未傳送。傳送在輪到此人之前已停止。",
+        "noLanguage": "未傳送。範本中沒有可用於此人的語言。",
+        "needsConfirm": "未傳送。其所在國家要求先確認，透過郵件連結或當面確認。絕不會要求任何人回覆 YES。",
+        "other": "未傳送。"
+      },
+      "state": {
+        "scheduled": "已排程",
+        "running": "傳送中",
+        "waiting": "等待明天的上限",
+        "done": "已交出",
+        "cancelled": "已取消",
+        "failed": "已停止"
+      },
+      "audience": {
+        "notPeople": "此表不是應用程式宣告的、含手機號碼的人員表。",
+        "cannotSend": "您已無權傳送行銷內容。",
+        "cannotRead": "您無法讀取此表。",
+        "phones": "您的角色無法完整查看此表的手機號碼，因此不能傳簡訊給其中的人。",
+        "viewGone": "該已儲存的檢視已不存在，或不屬於您。",
+        "viewSearch": "含搜尋的已儲存檢視不能用來選擇收件人。請使用僅含篩選條件的檢視。",
+        "viewHidden": "該已儲存的檢視依您的角色無法讀取的欄位進行篩選。",
+        "other": "無法向此表傳送簡訊。"
+      },
+      "inPerson": {
+        "confirmed": "已以您的名義記錄：對方已確認。",
+        "superseded": "較新的答覆已取代該同意。請先重新記錄其同意。"
+      }
+    },
+    "address": {
+      "copied": "已複製到剪貼簿。",
+      "twilio": {
+        "open": "在 Twilio 中開啟 Phone Numbers，再開啟 Active numbers，選擇你用來傳送的號碼。",
+        "paste": "在 Messaging 下，把「A message comes in」設為 Webhook，完整貼上回覆地址（包括 # 之後的部分），並保留 HTTP POST。儲存。",
+        "service": "如果該號碼屬於某個 Messaging Service，請改為貼到該服務的 Integration 設定中。"
+      },
+      "test": "用你自己的手機傳任意一個字到你的號碼。收到後，此卡片會顯示「可接收回覆」。",
+      "telnyx": {
+        "open": "在 Telnyx 中開啟 Messaging，選擇你的訊息設定檔。",
+        "paste": "在 Inbound 下，把回覆地址貼為 webhook URL，API 版本選 2。儲存。"
+      },
+      "show": "顯示回覆地址",
+      "none": "暫時沒有可提供的地址：外部無法連到此伺服器。",
+      "inbound": "回覆地址",
+      "copyInbound": "複製回覆地址",
+      "status": "送達報告（狀態回呼）",
+      "copyStatus": "複製送達報告地址",
+      "statusLine": "同一個地址。Adminium 會隨每則簡訊一併提供，因此只在服務商要求填寫狀態回呼的地方貼上即可。",
+      "secret": "此地址只給你自己和你的服務商。拿到它的人也只能敲門：每則訊息仍須由你的服務商簽署。"
+    },
+    "failed": {
+      "kind": {
+        "reply": "回覆",
+        "delivery": "送達報告",
+        "optOut": "服務商處的退訂"
+      },
+      "holds": "暫停發往此號碼的簡訊",
+      "when": "收到於 {date} · {reason}",
+      "until": "這可能是一則停止請求，因此在你重試或關閉它之前，或在 {date} 其內容被刪除之前，不會向此號碼傳送任何簡訊。",
+      "retry": "重試",
+      "close": "關閉",
+      "heading": "無法讀取的回覆",
+      "summary": "{failed, plural, other {# 則無法處理}}，{holding, plural, other {# 則正在暫停簡訊}}。",
+      "retryAll": "全部重試"
+    }
+  },
+  "folderAccess": {
+    "allowed": "已允許公開存取。",
+    "takenBack": "已收回公開存取。",
+    "changed": "自此清單顯示以來，應用程式已有變更。請重新檢視後再允許。",
+    "openIntro": "已允許。此應用程式的客戶畫面可以：",
+    "moreIntro": "此應用程式現在要求更多。在有人允許之前，它的客戶畫面會繼續使用已允許的內容。它們還將能夠：",
+    "closedIntro": "尚未有人允許，因此此應用程式的客戶畫面可以開啟，但無法讀取或儲存任何內容。它們需要：",
+    "widerIntro": "在它們已經可以存取的地方，將能看到或做更多：",
+    "failed": "公開存取未變更",
+    "leftOut": "已允許，但以下項目除外：",
+    "takeBack": "收回",
+    "takeBackHelp": "收回後，此應用程式的客戶畫面會立即對所有人關閉。您可以在此處重新允許。",
+    "allowHelp": "之後，任何能開啟此應用程式客戶畫面的人都可以這樣做，無需登入。您可以在此處收回。"
   }
 } as const;

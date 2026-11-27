@@ -78,6 +78,7 @@ import {
   shippingRepo,
 } from '@adminium/meta';
 
+import { z } from 'zod';
 import { buildServer, type AdminiumServer, type BuildServerOptions } from './app.js';
 import type { HostedSurface } from './cli/surfaces-root.js';
 import type { Env } from './config/env.js';
@@ -117,7 +118,8 @@ import {
   providersFor,
   type AddOnRuntimeState,
 } from './add-ons/runtime.js';
-import { addOnStateOn, installOfRecord, resolveInstall } from './installs/resolve.js';
+import { createInboundWiring, INBOUND_SWEEP_CRON, INBOUND_SWEEP_SCHEDULE } from './inbound/index.js';
+import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
 import { keepAddOnInstalls } from './apps/table-ref.js';
 import { createAnswerDoor } from './forms/answer.js';
@@ -204,6 +206,7 @@ import { projectBundlerManifest, rebuildApps } from './project/build.js';
 import { addOnLines, readAddOnManifest } from './designer/add-on-lines.js';
 import { createAttachments } from './designer/attachments.js';
 import { createAddOnGetter } from './designer/get-add-on.js';
+import { appLines } from './designer/offer-app.js';
 import { createRowLoader } from './designer/load-rows.js';
 import { createSkills } from './designer/skills.js';
 import { createPrompt } from './designer/prompt.js';
@@ -232,6 +235,8 @@ import { designerLiveRoutes } from './routes/designer/live.js';
 import { pickLocalized } from './add-ons/catalog.js';
 import { designerRoutes } from './routes/designer/index.js';
 import { designSessionRoutes } from './routes/auth/design-session.js';
+import { hostRole } from './designer/design-mode.js';
+import { onPreviewHost } from './designer/live-preview.js';
 import { registerPreview } from './designer/preview.js';
 import { registerPhonePreview } from './plugins/phone-preview.js';
 import { createPhoneDoor, type PhoneDoor } from './designer/phone-door.js';
@@ -415,6 +420,16 @@ import { registerShippingPolling } from './shipping/polling.js';
 import { registerShippingTracking } from './shipping/tracking.js';
 import { SHIPPING_APPLY_PICKUP_CRON, SHIPPING_APPLY_PICKUP_NAME, enqueueApply, pickUpApplies, registerShippingApplyHandler } from './shipping/apply.js';
 import { paymentsRoutes } from './routes/payments/index.js';
+import { textSubject } from './sms/consent/index.js';
+import { SMS_STOP_EVENT_KINDS } from './sms/inbound/index.js';
+import { createTextSendPath, registerSmsSendHandler, textPhoneKeys, TEXT_SETTLE_AFTER_MS, TEXT_SETTLE_CRON, TEXT_SETTLE_JOB, TEXT_SETTLE_SCHEDULE, type TextSendPath } from './sms/send/index.js';
+import { recordPhoneReader, textConversationDeps } from './sms/threads/server-deps.js';
+import { textAppGrants } from './sms/threads/permission.js';
+import { appOfRow } from './sms/app-of-row.js';
+import { createConsentTicks } from './public-api/consent-tick.js';
+import { createSmsWiring } from './sms/wiring.js';
+import { createTextMarketing } from './sms/marketing/index.js';
+import { textConfirmDoorRoutes } from './routes/mail-door/text-confirm.js';
 import { paymentPayablesRoutes } from './routes/payments/payables.js';
 import { paymentWaysRoutes } from './routes/payments/ways.js';
 import { createLinkRights, paymentLinksRoutes } from './routes/payments/links.js';
@@ -986,8 +1001,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const liveAllowed = opts.designer === undefined && env.ADMINIUM_DESIGNER === 'live' && env.ADMINIUM_RUNTIME !== 'desktop';
   if (!app.hasDecorator('designerMode')) app.decorate('designerMode', opts.designer !== undefined ? opts.designer.mode : liveAllowed ? 'live' : 'off');
   if (!app.hasDecorator('designerLink')) app.decorate('designerLink', opts.designer?.token != null);
-  // The preview's own low session, spent on the preview's name (designer/preview.ts).
-  const previewTickets = opts.designer === undefined ? null : registerPreview(app, { meta, port: opts.designer.port });
+  // The preview's own low session, spent on the preview's name (designer/preview.ts): `localhost` under `adminium design`,
+  // the operator's preview address where the live Designer is allowed and has one (designer/live-preview.ts).
+  const designPort = opts.designer?.port;
+  const livePreview = liveAllowed && app.hasDecorator('livePreview') ? app.livePreview : null;
+  const previewOrigin = designPort !== undefined ? `http://localhost:${String(designPort)}` : (livePreview?.origin ?? null);
+  const previewTickets =
+    designPort !== undefined
+      ? registerPreview(app, { meta, onPreview: (request) => hostRole(request.headers.host, designPort) === 'preview' })
+      : livePreview !== null
+        ? registerPreview(app, { meta, onPreview: (request) => onPreviewHost(livePreview, request) })
+        : null;
+  if (!app.hasDecorator('designerPreview')) app.decorate('designerPreview', previewTickets !== null);
 
   await app.register(rbacPlugin, { meta });
 
@@ -1010,7 +1035,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const addOns = asksAnAddOn.includes(route) ? await appAddOns(meta, set.screensOnly, connections) : undefined;
     // The assistant's routes, when their role was given the assistant (never by default, and no app's manifest can).
     const assistant = route.startsWith('/api/v1/assistant/') && isGranted(set.grants, 'system:assistant:use');
-    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant)) return;
+    // Their app's conversations, when their role was given its `texts:@:read` or `texts:@:reply`.
+    const theirApps = set.screensOnly;
+    const textThreads = route.startsWith('/api/v1/texts/threads') && [...textAppGrants(set.grants).keys()].some((key) => theirApps.includes(splitInstallKey(key).key));
+    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant, textThreads)) return;
     throw screensOnlyError(settings, set.screensOnly, request);
   });
 
@@ -1494,7 +1522,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).
-    people: { ...writeStores(meta).people!, written: (write) => (peopleConsent === null ? Promise.resolve() : peopleConsent.written(write)) },
+    people: {
+      ...writeStores(meta).people!,
+      written: (write) => (peopleConsent === null ? Promise.resolve() : peopleConsent.written(write)),
+      textBoxesOn: (target) => (peopleConsent === null ? Promise.resolve(false) : peopleConsent.hasTextBoxes(target)),
+    },
     // An update of a table an app's email watches for a change reads the row first.
     // …and so does one of a table a rule watches for one column's change ("status became paid").
     watched: async (connectionId, tableId) =>
@@ -1581,6 +1613,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
     ...(opts.marketingSeams ?? {}),
   });
+  let textSendPath: TextSendPath | null = null;
   const outboxSender = createOutboxSender({
     meta,
     manager,
@@ -1624,6 +1657,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tell: createTellMail({ meta, secret: env.ADMINIUM_SECRET }),
     // …and no other message reaches them until it has gone (one on a database whose found people cannot be read waits).
     untold: (address, on) => untoldBy({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address, { on }),
+    // Text kinds: read when one goes, because the send path is composed further down.
+    texts: () => textSendPath,
   });
   app.decorate('outboxSender', outboxSender);
   const projectActions =
@@ -1934,6 +1969,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // inside the renderer.
     documents,
     leadSources: companyFillDeps,
+    // A function, because the SMS wiring is built after this handler is registered.
+    texts: () => sms.texts ?? undefined,
     // A condition step that asks an add-on's words reads them as the staff's and the public pages' do.
     ledgers,
     hub: jobs.hub,
@@ -2003,11 +2040,109 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const consentTables = consentTableSource({ meta, manager });
   const consent = createConsentService({ meta, secret: env.ADMINIUM_SECRET, tables: consentTables });
   // …and the declared columns that mirror it: a write told to the log, a log event written into the column.
-  peopleConsent = createPeopleConsent({ meta, consent, tables: consentTables, viewFor: (connectionId) => publicViews.viewFor(connectionId), log: app.log });
+  // Text messages: the provider account, text consent and the inbound door. Built whether or not an account is
+  // connected, and silent until one is: no provider call, no required setting, and the sweep queues nothing.
+  const inboundEvents = createInboundWiring({ meta, secret: env.ADMINIUM_SECRET });
+  const sms = createSmsWiring({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    inbound: inboundEvents,
+    networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+    desktop: env.ADMINIUM_RUNTIME === 'desktop',
+    trustProxy: env.ADMINIUM_TRUST_PROXY,
+    operator: () => app.trialPolicy.allows('smsProviders'),
+    log: app.log,
+    // A text yes counts for the app it was given to: the app a row's table belongs to.
+    appOfRow: appOfRow(meta),
+    // Conversations: who an answer is from, the business's clock and language, and the `texts` realtime notice.
+    conversations: textConversationDeps({ meta, manager, hub: jobs.hub }),
+  });
+  // Marketing texts: their consent and double opt-in, the audience, runs through the one send path (`sms/marketing/`).
+  const textMarketing = createTextMarketing({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    manager,
+    consent: sms.consent,
+    store: sms.marketing,
+    sms: sms.service,
+    texts: () => sms.texts,
+    replyReach: () => sms.channel.replyReach(),
+    policy: app.trialPolicy,
+    country: sms.defaultCountry,
+    // The same settings the send path reads: the console's own setting comes with its page.
+    sendPolicy: async () => null,
+    phoneKeys: textPhoneKeys(meta, env.ADMINIUM_SECRET),
+    enqueue: (job) => jobs.enqueue(job),
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    // The mail door's do-not-email list: a confirmation mail never goes to an address on it.
+    mailStopped: (address) => consent.stop.has(address),
+    logger: app.log,
+  });
+  textMarketing.registerJobs(jobs.registry);
+  const rowApp = appOfRow(meta);
+  const tableBoxes = createConsentTicks(meta);
+  peopleConsent = createPeopleConsent({
+    meta,
+    consent,
+    tables: consentTables,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    log: app.log,
+    // A public form's own box for texts: its yes is kept apart from any yes to mail.
+    textConsent: sms.consent,
+    textCountry: () => sms.readingCountry(),
+    textMarketingYes: (person) => textMarketing.afterFormYes(person),
+    textAppOf: rowApp,
+    // A staff change of a box's column: the boxes the row's app declares on its table.
+    textBoxesOn: async (target) => {
+      const app = await rowApp({ connectionId: target.connectionId, table: target.tableId, key: '' });
+      return app === null ? [] : tableBoxes.textBoxesOn({ connectionId: target.connectionId, app, view: target.view, tableId: target.tableId });
+    },
+  });
   const consentMirror = peopleConsent;
+  inboundEvents.registerJobs(jobs.registry);
+  // The send path: an outbox text kind goes prepare, queue, then the sealed `sms.send` job. Never in the ended-trial list.
+  textSendPath = createTextSendPath({
+    sms: sms.service,
+    consent: sms.consent,
+    store: sms.deliveries,
+    secret: env.ADMINIUM_SECRET,
+    phoneKeys: textPhoneKeys(meta, env.ADMINIUM_SECRET),
+    // Studio → Texts → Setup's limit and hours. A value that cannot be read is the defaults: 500 a day, 08:00 to 21:00, counted in UTC.
+    policy: async () => {
+      try {
+        return await settingsRepo(meta).get('sms.sendPolicy');
+      } catch {
+        return null;
+      }
+    },
+    repliesReachUs: async () => (await sms.channel.replyReach()).canReceiveStop,
+    operatorAllows: () => app.trialPolicy.allows('smsProviders').allowed,
+    enqueue: (job) => jobs.enqueue(job),
+    callbackUrl: async () => (await sms.channel.replyReach()).address,
+    inboundWaiting: (e164) => sms.inbound.waitingFrom(textSubject(e164), SMS_STOP_EVENT_KINDS),
+    // A marketing run's text asks its run; every other text its outbox row.
+    stillWanted: (report, e164) => (textMarketing.owns(report) ? textMarketing.stillWanted(report, e164) : outboxSender.textStillWanted(report, e164)),
+    onSettled: (report, delivery) => (textMarketing.owns(report) ? textMarketing.settled(report, delivery) : outboxSender.markText(report, delivery)),
+  });
+  registerSmsSendHandler(jobs.registry, textSendPath.handOver);
+  sms.joinSendPath(textSendPath);
+  // …and keeps conversations to their time: a message after a year, the "not read" marks after their month.
+  jobs.registry.registerJobHandler(TEXT_SETTLE_JOB, z.object({}).passthrough(), async () => ({ ended: await textSendPath?.settleAbandoned(Date.now() - TEXT_SETTLE_AFTER_MS), conversations: await sms.threads.sweep() }), { internal: true });
+  // A text whose worker died, a source row a failed telling never reached, an envelope a job could not blank.
+  jobs.scheduler.registerSchedule(TEXT_SETTLE_SCHEDULE, TEXT_SETTLE_CRON, async () => sms.enqueueTextSettle((input) => jobs.enqueue(input)));
+  // Without this a stored event whose job could not be queued is never processed, and a STOP lost while the server was up is never found.
+  jobs.scheduler.registerSchedule(INBOUND_SWEEP_SCHEDULE, INBOUND_SWEEP_CRON, async () => inboundEvents.enqueueSweep((input) => jobs.enqueue(input)));
+  // What the provider took while this server was down. After start-up and never holding it up; a copy told to run nothing asks nothing.
+  if (env.ADMINIUM_SCHEDULER) {
+    app.addHook('onReady', async () => {
+      void sms.catchUpAtBoot().catch(() => {
+        app.log.warn('sms catch-up could not run at start');
+      });
+    });
+  }
   // A person's data downloaded for them ("Download everything"): written by a job, deleted once its time is up.
   // "Download everything": their reviews among their data too.
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh() });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -2698,9 +2833,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           policy: app.trialPolicy,
           enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
           onRulesChanged: () => automations.matcher.onRulesChanged(),
-          runner: { storage, hub: jobs.hub, writes: recordWrites, leadSources: companyFillDeps, ledgers },
+          runner: { storage, hub: jobs.hub, writes: recordWrites, leadSources: companyFillDeps, ledgers, texts: () => sms.texts ?? undefined },
           // The steps installed add-ons give: offered in the builder, judged at the save, read again by a test run.
           installs: () => addOnInstalls.fresh(),
+          // A Send text step says "connect a provider first" when none is.
+          textsConnected: async () => (await sms.service.view())?.keyReadable === true,
         }),
       );
       await api.register(automationRunsRoutes({ meta }));
@@ -2938,6 +3075,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));
       // Where a mail service tells of bounces, spam reports and its own unsubscribes: no session, its own proof is the gate.
       await api.register(mailNoticeRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
+      // Studio → Text messages, and the door a provider hands texts and reports to. Its token is scrubbed from the request log (`log-scrub.ts`).
+      await api.register(sms.settingsRoutes());
+      await api.register(sms.consoleRoutes());
+      await api.register(textMarketing.routes());
+      // Texts → Conversations, the replies switches, and "Send a text" on a record, read under the person's row limits.
+      await api.register(sms.conversationRoutes({ recordPhone: recordPhoneReader({ meta, manager, resolve: (request) => app.rbac.resolve(request) }) }));
+      await api.register(inboundEvents.doorRoutes());
       // Refunding a payment: what the dialog shows, and the confirm step.
       await api.register(paymentRefundRoutes(paymentRefundDeps));
       await api.register(paymentActivityRoutes({ meta }));
@@ -3014,6 +3158,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and blanks the name on their reviews, keeping the words.
           reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
+          // A phone number's text records, for an erasure.
+          texts: sms.erasure,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
         }),
@@ -3172,6 +3318,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             publicResolver.invalidate(keyId);
           },
         },
+        // Who allows a folder app's public access here, and the queue the folder's own applies run in.
+        ...(opts.project === undefined
+          ? {}
+          : {
+              folderAccess: {
+                decides: opts.project.mode === 'dev' ? ('dev' as const) : opts.project.operator === true ? ('person' as const) : ('config' as const),
+                inTurn: (work) => (projectApps === null ? work() : projectApps.inTurn(work)),
+              },
+            }),
       };
       await api.register(appRoutes(appDeps));
       // Export everything (Studio): the archive's export variant, made here and downloaded once.
@@ -3262,6 +3417,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           service: appService,
           meta,
           apps: project.apps,
+          // No config file to say it: a person allows a folder app's public access, on its settings page.
+          ...(project.operator === true ? { accessBy: 'person' as const } : {}),
           databases: project.databases ?? [],
           connectionFor: async (key) => (await manager.connections.findByProjectKey(key))?.id ?? null,
           log: project.log,
@@ -3443,6 +3600,23 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             return designerOpts.mode === 'live' ? set.superAdmin : permissionSetAllows(set, 'system:manifests:manage');
           },
         });
+        // The published apps a new session may offer before it builds one: the cached list, read from disk, less what is installed.
+        const designerApps = (): ReturnType<typeof appLines> =>
+          appLines({
+            store: appStore,
+            catalogEnabled: () => appCatalog.isEnabled(),
+            installedKeys: async () => (await manifestsRepo(meta, addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET)).list('app')).map((installed) => installed.row.manifestKey),
+            // A server that never read the list (a trial's first start asks for nothing): the page's own refresh job, waited for briefly.
+            fetchOnce: async () => {
+              const job = await enqueueAppCatalogRefresh(meta);
+              const until = Date.now() + 8000;
+              for (;;) {
+                const now = await jobsRepo(meta).findById(job.id);
+                if (now === null || now.status === 'succeeded' || now.status === 'failed' || now.status === 'cancelled' || Date.now() > until) return;
+                await new Promise((resolve) => setTimeout(resolve, 250));
+              }
+            },
+          });
         // What people attach to a message, and loading an attached CSV's rows: the dashboard's own Import, for one of the app's tables.
         const designerAttachments = createAttachments(root);
         // A site being staged when the server stopped: older than an hour, it is taken away.
@@ -3678,6 +3852,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             // A model that could not be asked is sent no picture: a request refused for one would end the turn.
             readsImages: (session) => aiConnections.readsImages(session.connectionId as Parameters<typeof aiConnections.readsImages>[0], session.model).catch(() => null),
             needsName: (session) => designer?.needsName(session) === true,
+            listApps: designerApps,
           }),
           attachments: designerAttachments,
           windowOf: async (session) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(session.connectionId))?.provider ?? 'openai-compatible'],
@@ -3699,6 +3874,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                     catalogEnabled: () => addOnCatalog.isEnabled(),
                   }),
                 mode: designerOpts.mode,
+                listApps: designerApps,
                 addOnGetter: designerAddOns,
                 attachments: designerAttachments,
                 rowLoader: designerRows,
@@ -3748,8 +3924,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             ...(live === null ? {} : { live }),
             root,
             limits,
-            // A preview needs a second name for this server, which only `adminium design` has: off on a live server.
-            preview: previewTickets === null || opts.designer === undefined ? null : { tickets: previewTickets, origin: `http://localhost:${String(opts.designer.port)}` },
+            // A preview needs a second name for this server: `adminium design` has one, a live server only with ADMINIUM_PREVIEW_ORIGIN.
+            preview: previewTickets === null || previewOrigin === null ? null : { tickets: previewTickets, origin: previewOrigin },
             appCatalog,
             previewRoles: (appKey) => appRoleNames(meta, appKey),
             // The first password of the owner `design` made: offered where the server is that person's own machine only.
@@ -4113,6 +4289,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         chatForget: (place, id) => chatStore.forget(place, id),
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
+        texts: sms.erasure,
       },
       address,
       scope,
@@ -4128,6 +4305,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
       erase: eraseAsEngine,
+    }),
+  );
+  // The marketing text confirm page (`/m/t/`): double opt-in, by the link in the mail that asks. Beside the unsubscribe page.
+  await app.register(
+    textConfirmDoorRoutes({
+      meta,
+      secret: env.ADMINIUM_SECRET,
+      consent,
+      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      desktop: env.ADMINIUM_RUNTIME === 'desktop',
+      trustProxy: env.ADMINIUM_TRUST_PROXY,
+      texts: textMarketing.confirm,
     }),
   );
   /*
@@ -4444,6 +4633,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         rehearsal: { ledgerFor: ledgerMaker(meta, (app, connectionId) => createSampleDataService(sampleDataDeps).ledgerFor(app, connectionId)) },
         // "Delete my details" withdraws a yes before it empties the column that held it.
         peopleConsent: consentMirror,
+        // A verified person's own standing on the app's texts, for their Prefs.
+        texts: { consent: sms.consent, country: () => sms.readingCountry(), ready: () => sms.ready() },
         // A guest's file for an app's column, and the holds a write that names it makes.
         uploads: { store: publicUploads, columns: columnUploads },
         // A guest's own draft removed through its link: its files to the bin, as a staff delete sends them.

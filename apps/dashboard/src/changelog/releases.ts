@@ -67,6 +67,75 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.79',
+    date: '2026-11-27',
+    title: 'The Designer on a live server, and apps from a site template',
+    summary:
+      'The Designer can show its preview on a server people reach, a person can allow the public access of an app it built there, and building from a site template now follows the plan a person approved.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'An app of your own is checked more strictly the next time it is applied or updated: a public entry that adds or changes rows and names nothing a browser may set, or one that lets a browser write a row\u2019s key, is refused. No such entry ever worked, and an installed app keeps running without it.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'The Designer\u2019s preview on a server people reach: set ADMINIUM_PREVIEW_ORIGIN to a second address on another domain. Nothing that acts for a person is answered there.' },
+      { tag: 'New', text: 'On a server with no config file, such as a trial, a person allows the public access of an app the Designer built on the app\u2019s page under Studio \u2192 Apps, and takes it back in the same place.' },
+      { tag: 'New', text: 'The Designer offers a ready-made app before it builds one of the same kind, and ends a reply with buttons for what to do next.' },
+      { tag: 'Improved', text: 'From a site template, the plan comes before anything is written, lists only what the template has, and is kept for every template an app is built from. A checkout is planned as an order with its lines, and no customer page sends a price or a total.' },
+      { tag: 'Improved', text: '\u201cCheck this before it goes live\u201d names what more a role could do: the tables with their actions, the pages and the limits.' },
+      { tag: 'Improved', text: 'The Designer is told before a person meets it when a screen writes an order without its lines, reads a form after waiting, or leaves a field or a picture link unnamed.' },
+      { tag: 'Fixed', text: 'A page and its stylesheet attached one by one are one template with one plan. Before, the stylesheet\u2019s empty plan replaced the approved one.' },
+      { tag: 'Fixed', text: 'The Designer can add the packages an app\u2019s screens need to a project with no package.json, asks again when the model\u2019s provider loses a tool call, and no longer mistakes a dark page or a background tab for a broken screen.' },
+      { tag: 'Fixed', text: 'Radio groups choose on an arrow key also when the key is pressed and released at once, as a switch device or a remote desktop sends it.' },
+      { tag: 'Fixed', text: 'A zip refused for a file name in an old encoding names the file and says to rename it.' },
+    ],
+  },
+  {
+    version: '0.3.78',
+    date: '2026-11-25',
+    title: 'Add-on pages on an app\u2019s own key',
+    summary: 'An add-on page an app\u2019s public key cannot reach no longer takes the others with it. Point of Sale\u2019s gift-card balance page works again with Offers 1.0.34 and later.',
+    changes: [
+      { tag: 'Fixed', text: 'An add-on entry an app\u2019s public key cannot reach is now left out on its own, named with its reason in the reply and the audit log. Before, it took every other add-on entry off that key with it.' },
+    ],
+  },
+  {
+    version: '0.3.77',
+    date: '2026-11-25',
+    title: 'Fixes for texts and add-ons 1.0.37',
+    summary: 'Updated apps can send their new texts on PostgreSQL and MySQL, a till\u2019s own staff can use texts, and the bundled add-ons move to 1.0.37.',
+    changes: [
+      { tag: 'Fixed', text: 'An app update that adds a value to a list with a single value (such as a new kind of message) now widens it on PostgreSQL and MySQL. Before, a Point of Sale updated from 0.3.0 could not send any of its new texts there.' },
+      { tag: 'Fixed', text: 'A till\u2019s screens-only staff can read whether texts are set up, see and record a customer\u2019s answer, and send, with the rights their app gives them.' },
+      { tag: 'Fixed', text: 'A staff change of a text consent box on a row with no person linked, such as a stay booked for a guest with no account, is now recorded.' },
+      { tag: 'Fixed', text: 'Forms 1.0.37 opens its forms, invitations and answers to the app roles that grant them again.' },
+      { tag: 'Improved', text: 'The bundled add-ons move to 1.0.37.' },
+    ],
+  },
+  {
+    version: '0.3.76',
+    date: '2026-11-24',
+    title: 'Text messages',
+    summary:
+      'Send texts to customers through your own Twilio or Telnyx account. Adminium holds no account and takes no money. Nothing is texted until you connect a provider on Studio → Texts and an app declares a text.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        '"Download everything" about a person now also holds their text records. On a server that never sent a text they are empty.',
+        'The words a text carries (the opt-out line, the STOP confirmation) are no longer listed in the Translations editor: they come only from the shipped words.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Studio → Texts: connect Twilio or Telnyx, choose a sender, set a daily limit and sending hours, see the reply address to give your provider, and see every text and its delivery.' },
+      { tag: 'New', text: 'Text templates with a live counter of characters and segments, in all eight languages, and a "Send text" step for automations.' },
+      { tag: 'New', text: 'Each form can carry its own unticked box for texts, and staff can record a yes given in person. A yes to e-mail never counts for texts.' },
+      { tag: 'New', text: 'STOP, in eight languages, stops every text from the business and gets one plain confirmation. A do-not-text list, and erasure and export by phone number.' },
+      { tag: 'New', text: 'Read and answer customers’ replies on Studio → Texts → Conversations. Every read and reply is audited, and each app can switch its replies off.' },
+      { tag: 'New', text: 'Marketing texts are built but not yet available: every marketing text is refused until their wording has been reviewed.' },
+    ],
+  },
+  {
     version: '0.3.75',
     date: '2026-11-24',
     title: 'Add-ons 1.0.36',

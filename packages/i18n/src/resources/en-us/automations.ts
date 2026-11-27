@@ -133,7 +133,9 @@ export default {
     "stopDesc": "Halt this run here",
     "document": "Draw document",
     "digest": "Send each person a summary",
-    "digestDesc": "One email each, of the rows that are theirs"
+    "digestDesc": "One email each, of the rows that are theirs",
+    "text": "Send text",
+    "textDesc": "A short text from a text template"
   },
   "node": {
     "email": {
@@ -184,6 +186,10 @@ export default {
     },
     "digest": {
       "summary": "{template} · {count, plural, one {# section} other {# sections}}"
+    },
+    "text": {
+      "sub": "Template · pick one",
+      "summary": "Text · {template} → {to}"
     }
   },
   "event": {
@@ -459,6 +465,30 @@ export default {
       "skipped": "no document drawn · {reason}",
       "would": "Would draw {kind} · {name}",
       "off": "mapping is switched off · {name}"
+    },
+    "text": {
+      "queued": "Text queued for {to}",
+      "held": "Text held for {to} until {at}: outside the sending hours",
+      "would": "Would send a text to {to}",
+      "wouldHold": "Would hold a text for {to} until {at}: outside the sending hours",
+      "notSent": "No text sent: {reason}",
+      "reason": {
+        "number": "the number cannot be read",
+        "cannotReceive": "this number cannot receive texts",
+        "country": "texts do not go to this country",
+        "kind": "this kind of text cannot go from here",
+        "stopped": "this person asked for no more texts",
+        "noConsent": "this person has not agreed to texts",
+        "template": "the template or a value in it cannot be sent",
+        "unfilled": "a placeholder has no value",
+        "optOut": "no way to opt out can be given for this sender",
+        "notConnected": "no text provider is connected",
+        "off": "texts are switched off on this server",
+        "limit": "today’s text limit is used",
+        "hours": "the sending hours would hold it too long",
+        "sample": "this is a sample row",
+        "open": "an earlier send of this step is still open"
+      }
     }
   },
   "dur": {
@@ -550,5 +580,21 @@ export default {
     "budget": "Up to 50 look-ups a day for rules, on each register.",
     "pick": "Registers · pick one",
     "summary": "Empty details from {registers}"
+  },
+  "text": {
+    "characters": "characters",
+    "checked": "Consent, the do-not-text list, the sending hours and today’s limit are checked when it sends. A text that may not go is skipped, and the run goes on.",
+    "estimate": "estimate, for a sample record",
+    "fillWith": "A text, or a column of the record",
+    "noMoment": "No moment: send whenever the hours allow",
+    "noProvider": "Connect a provider in Texts first.",
+    "noTemplates": "No app has installed a text template yet.",
+    "notAfter": "Never send after",
+    "openTexts": "Open Texts",
+    "segments": "segments",
+    "standard": "Standard",
+    "template": "Text template",
+    "to": "Phone number column",
+    "unicode": "Unicode"
   }
 } as const;

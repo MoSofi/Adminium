@@ -2956,6 +2956,11 @@
       "body": "Choose the carrier each app ships with, connect its key, and set label size and who can buy labels.",
       "cta": "Open shipping",
       "heading": "Shipping"
+    },
+    "textsCard": {
+      "body": "Send customers short texts from your own Twilio or Telnyx account.",
+      "cta": "Open texts",
+      "heading": "Texts"
     }
   },
   "source": {
@@ -3631,7 +3636,9 @@
     "phone": "Phone app",
     "phoneLine": "This app has a phone app for customers. Adminium serves it to nobody: it runs on a phone, and reaches what guests may reach with a key of its own. Switching the customer screens off stops it too.",
     "phoneBuild": "A phone app built for a store needs two things from this server: its address as a phone reaches it, and the app’s “phone app” key.",
-    "phoneKeys": "Open API keys"
+    "phoneKeys": "Open API keys",
+    "customerNotAllowed": "These pages open, but they cannot read or save anything: nobody has allowed the app’s public access yet. Allow it under “Public access” on this page.",
+    "customerConfigDecides": "These pages open, but they cannot read or save anything: this server’s adminium.config.ts does not allow the app’s public access. Set apps.{key}.publicAccess to true there, and restart."
   },
   "uninstall": {
     "files": "The app’s files",
@@ -4775,6 +4782,7 @@
         "invitations": "{count, plural, one {# survey invitation} other {# survey invitations}} in {label}, kept without their address",
         "answerFiles": "{count, plural, one {# file} other {# files}} sent with form answers in {label}",
         "chats": "{count, plural, one {# chat conversation} other {# chat conversations}} in {label}, with their messages",
+        "textRecords": "{count, plural, one {# text message record} other {# text message records}}",
         "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
         "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name",
         "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}"
@@ -4813,7 +4821,11 @@
       "leftSub": "These columns can’t be emptied, so what they hold stays:",
       "leftRows": "{count, plural, one {# row} other {# rows}}",
       "confirm": "Type the address to confirm",
-      "eraseForGood": "Erase for good"
+      "eraseForGood": "Erase for good",
+      "sharedTitle": "A number of theirs is also on someone else’s row",
+      "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
+      "confirmPhone": "Type the number to confirm",
+      "phoneMismatch": "That isn’t the same number. Type it again."
     },
     "title": "Privacy & public pages",
     "tab": {
@@ -5002,6 +5014,15 @@
       "visits": "Pages they saw",
       "visitsCount": "{count, plural, one {# page visit} other {# page visits}}",
       "visitsGoes": "{count, plural, one {# page visit} other {# page visits}}"
+    },
+    "phone": {
+      "q": "Phone number",
+      "sub": "For someone known only by phone: download or erase everything kept with their number, its texts and their text consent. Write it with its country code.",
+      "notNumber": "That isn’t a phone number that can be read. Write it with its country code.",
+      "unavailable": "Downloads by phone number aren’t available on this server.",
+      "eraseUnavailable": "Erasing by phone number isn’t available on this server.",
+      "downloadLabel": "Download everything kept with this number",
+      "eraseLabel": "Erase… everything kept with this number"
     }
   },
   "marketingMail": {
@@ -6426,5 +6447,824 @@
       "subtitle": "{carrier} sends each carrier scan to this server.",
       "waiting": "Waiting"
     }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "Ask the owner to check this with {provider}.",
+      "calledAt": "Handed over at",
+      "clear": "Clear filters",
+      "code": "{provider} said:",
+      "col": {
+        "about": "About",
+        "number": "Number",
+        "price": "Price",
+        "segments": "Segments",
+        "status": "Status",
+        "when": "When"
+      },
+      "confirmResend": "It was not sent. Send again",
+      "confirmTitle": "Send this text again?",
+      "declare": "I checked {provider} and this text was not sent.",
+      "emptyBody": "When an app or an automation sends a text, it appears here.",
+      "emptyTitle": "No texts yet",
+      "filter": {
+        "about": "About",
+        "all": "All",
+        "code": "Country code",
+        "status": "Status"
+      },
+      "kind": "Kind",
+      "loading": "Loading texts",
+      "marketing": "Marketing",
+      "noBody": "The message itself is not kept, so it can’t be shown here.",
+      "noMatch": "No texts match these filters.",
+      "notSent": "It was not sent, send again",
+      "openLog": "Open {provider}’s message log",
+      "provider": "Provider",
+      "rechecked": "Before it goes again, consent, the do-not-text list, the sending hours and today’s limit are all checked again. It may still be skipped.",
+      "reported": "reported by the provider",
+      "rule": "An automation",
+      "service": "Service",
+      "story": {
+        "handed": "Handed to {provider}",
+        "queued": "Queued",
+        "retried": "Retried safely with the same key"
+      },
+      "text": "Text",
+      "twice": "If that’s wrong, the person gets it twice and the business pays twice.",
+      "unknownCount": "{count, plural, one {# text needs a check} other {# texts need a check}}",
+      "viewOnly": "You can see texts here. Ask the owner to settle one or change settings.",
+      "went": "It was sent",
+      "whatHappened": "What happened"
+    },
+    "askOwner": {
+      "body": "Texts are set up by whoever holds the “Set up text messages” permission.",
+      "title": "Ask the owner to change this"
+    },
+    "cancel": "Cancel",
+    "changed": {
+      "body": "Texts will now be billed to {account} instead of the account connected now.",
+      "bodyNoName": "Texts will now be billed to another account than the one connected now.",
+      "confirm": "Bill the new account",
+      "kept": "Nothing has changed yet. The current key stays in force until you confirm. The sender is cleared, because it belongs to the old account.",
+      "title": "This is a different account"
+    },
+    "check": {
+      "bad": {
+        "line": "Copy the key again from your provider’s console.",
+        "title": "The provider did not accept this key"
+      },
+      "closed": {
+        "line": "Sort it out in the provider’s console, then check again.",
+        "title": "The provider has closed or paused this account"
+      },
+      "networkOff": {
+        "line": "No provider can be reached until they are switched on.",
+        "title": "Network features are off on this server"
+      },
+      "noSender": {
+        "line": "Add a number or sender name in your provider’s console, then enter it here.",
+        "title": "Connected, but nothing can send yet"
+      },
+      "operatorOff": {
+        "line": "Whoever runs this server has turned them off.",
+        "title": "Texts are switched off on this server"
+      },
+      "profile": {
+        "line": "Copy the messaging profile id again from Telnyx.",
+        "title": "This messaging profile was not found"
+      },
+      "trial": {
+        "line": "A Twilio trial sends only Twilio’s own templates to verified numbers. Make it a paid account in Twilio, then check again.",
+        "title": "This is a trial account"
+      },
+      "unreachable": {
+        "line": "Your saved key has not changed. Check this server’s internet connection and try again.",
+        "title": "We couldn’t reach the provider"
+      }
+    },
+    "close": "Close",
+    "cn": {
+      "sentence": "Adminium does not send texts to mainland China (+86). Neither provider can promise delivery, replies or a working opt-out there. Taiwan and Hong Kong are not affected."
+    },
+    "connect": {
+      "heading": "Connect your provider",
+      "sub": "One provider account serves this whole server."
+    },
+    "connected": {
+      "badge": "Connected",
+      "badgeProblem": "Needs a look",
+      "checkAgain": "Check again",
+      "checkFirst": "After a timeout, you check before resending.",
+      "disconnect": "Disconnect",
+      "key": "Key",
+      "lastChecked": "Last checked",
+      "replace": "Replace key",
+      "sameKey": "Retries safely after a timeout, for 24 hours.",
+      "saved": "Saved",
+      "title": "Connected to {account}",
+      "titleNoName": "Connected to {provider}",
+      "unreadable": "The saved key can no longer be opened",
+      "unreadableLine": "This server’s secret changed. Paste the key again to send texts."
+    },
+    "counter": {
+      "announce": "{count, plural, one {# segment} other {# segments}}",
+      "characters": "characters",
+      "estimate": "estimate",
+      "left": "left in this segment",
+      "segments": "segments",
+      "standard": "Standard",
+      "tooLong": "Too long to send. Shorten it. A text over {count} segments is never sent.",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "Country",
+        "dial": "Code",
+        "marketing": "Marketing texts",
+        "replies": "Replies",
+        "sender": "Sender",
+        "service": "Service texts",
+        "stop": "How a person stops"
+      },
+      "heading": "Where you can text",
+      "no": "No",
+      "search": "Search countries",
+      "serviceOnly": "Service only",
+      "stopReply": "Replies STOP",
+      "stopThroughYou": "No replies, so opt-out goes through you",
+      "yes": "Yes"
+    },
+    "country": {
+      "AE": "Registered sender names only. No numbers or links in the text.",
+      "AU": "Unregistered names arrive labelled “Unverified”.",
+      "CA": "No sender names. Use a long code, a verified toll-free number or a short code.",
+      "CZ": "T-Mobile and O2 block unregistered names. Register for full coverage.",
+      "EG": "Replies are not supported.",
+      "ES": "Unregistered sender names are blocked.",
+      "FR": "Register your sender name. Sources disagree, so treat it as required.",
+      "HK": "Sender names need registration. Replies work.",
+      "IN": "The domestic route needs DLT registration.",
+      "SA": "Registered sender names only. A local Saudi business needs a local provider.",
+      "TW": "The brand name must open each text. Links need allowlisting.",
+      "US": "10DLC or toll-free registration. Texts are not sent until it is approved. It can take days to weeks.",
+      "nameFree": "Sender names need no registration."
+    },
+    "disconnect": {
+      "body": "Texts stop at once, and the keys are deleted from this server. Texts already handed to {provider} are not called back.",
+      "title": "Disconnect {provider}?",
+      "yes": "Disconnect and delete the keys"
+    },
+    "editor": {
+      "addedForYou": "Added for you",
+      "back": "All templates",
+      "businessContact": "Phone or e-mail for stopping",
+      "businessContactHelp": "For the preview. Texts use the app’s phone, or your e-mail sender’s reply-to address.",
+      "businessName": "Business name",
+      "country": "Country",
+      "emptyChip": "empty",
+      "fallback": "People who read {language} get this in English.",
+      "insert": "Insert",
+      "insertOne": "Insert {name}",
+      "languages": "Languages",
+      "noReplies": "This server can’t receive STOP replies, so every text gives your phone or e-mail for stopping.",
+      "ownStop": "Your text says STOP itself, so nothing is added.",
+      "plain": "Use a plain one",
+      "preview": "Preview",
+      "problem": {
+        "credential": "A text can’t carry a sign-in link, a code, a survey link or a QR value: {names}",
+        "empty": "Write the text first.",
+        "missing": "This text won’t send until {names} has a value.",
+        "noContact": "This sender can’t take a STOP reply, and no phone or e-mail is given for stopping, so it won’t send.",
+        "shortLink": "A public short link is filtered by carriers. Adminium has no link shortener, so leave the link out.",
+        "tooLong": "Too long to send. Shorten it.",
+        "yes": "Don’t ask people to reply YES. A YES reply can lift a stop at the provider. Ask people to agree on a form instead."
+      },
+      "sampleBusiness": "Your business",
+      "samples": "Sample values for the preview",
+      "saveEmpty": "Save as empty",
+      "sender": "Sent from",
+      "table": "Counted as",
+      "tableCanada": "Canada, long code",
+      "tableStandard": "Most countries",
+      "tableTollFree": "US and Canada, toll-free",
+      "taiwan": "The brand name must open each text.",
+      "undo": "Undo changes",
+      "unicode": "This character uses the Unicode rate:",
+      "whereTo": "Where it goes and who it is from",
+      "words": "The text",
+      "optOutCounts": "It counts toward the length, and can’t be edited.",
+      "notHeard": "No reply has reached this server yet, so every text gives your phone or e-mail for stopping. In Setup, choose “Show the reply address” and send a test reply."
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "API key",
+      "authToken": "Auth Token",
+      "authTokenHelp": "Sends the texts, and checks that updates really came from Twilio.",
+      "profile": "Messaging profile id",
+      "publicKey": "Public key",
+      "publicKeyHelp": "Used only to check that updates really came from Telnyx."
+    },
+    "intro": "Short messages to your customers, sent from your own provider account. Adminium never holds the account or the money.",
+    "key": {
+      "billed": "Texts are sent and billed on your {provider} account. Customer phone numbers and message text go to {provider} and the carriers.",
+      "checking": "Checking…",
+      "keep": "Keep the current key",
+      "kept": "The saved key stays in use until the provider answers."
+    },
+    "limits": {
+      "anyTime": "Texts a customer is waiting for right now, such as “Your room is ready”, may go at any time. Each app says which of its texts these are.",
+      "clock": "Service hours are on the business’s clock. A text due outside them waits for the next opening, and is skipped if that is after its moment.",
+      "from": "Service texts from",
+      "heading": "Daily limit and sending hours",
+      "hoursBad": "Two different times, like 08:00 and 21:00.",
+      "limit": "Texts a day, at most",
+      "limitBad": "A whole number from 1 to 100,000.",
+      "marketing": "Marketing texts: 09:00–20:00, Monday to Saturday. Fixed.",
+      "raise": "Raise the limit",
+      "reached": "Today’s limit is reached. Texts wait until tomorrow, unless their moment passes first.",
+      "to": "Until",
+      "today": "Sent today",
+      "warnAt": "The warning starts at {count}. The count starts again at midnight, {zone}.",
+      "why": "This protects your provider bill if an automation goes wrong."
+    },
+    "loadFailed": "This could not be loaded",
+    "noAccess": "Ask whoever runs this server to give you the “Set up text messages” permission.",
+    "notAffiliated": "Adminium is not affiliated with Twilio, Telnyx or any carrier.",
+    "paste": {
+      "empty": "Paste a value here.",
+      "keySid": "That value is an API key SID. Paste the Account SID here. It starts with AC.",
+      "notKey": "This doesn’t look like a key. Copy it again.",
+      "notSid": "This is not an Account SID. It starts with AC.",
+      "profile": "This is not a messaging profile id. Copy it from the profile’s page.",
+      "publicKey": "This is not a public key. Copy it from the Public key page.",
+      "sidInToken": "That value is an Account SID. Paste the Auth Token here.",
+      "spaces": "Paste it with nothing before or after it."
+    },
+    "provider": {
+      "legend": "Your provider",
+      "price": "United States, per segment: {price}, plus carrier fees. Prices can change.",
+      "telnyxLine": "Self-serve, may ask for identity checks. Can retry safely after a timeout.",
+      "twilioLine": "Self-serve. After a timeout, you check before resending."
+    },
+    "reach": {
+      "heading": "Can replies reach this server?",
+      "no": "No replies",
+      "ok": "Replies and delivery reports can reach this server.",
+      "problem": "This server has no public https address. It can send service texts, but it can’t receive STOP replies or delivery reports. Marketing texts are off.",
+      "yes": "Replies arrive",
+      "waiting": "Not yet heard from",
+      "heardAt": "The first reply arrived on {date}.",
+      "waitingLine": "Set up, but no reply has arrived yet. Give your provider this server’s reply address, then send a test reply.",
+      "waitingWhy": "Until a reply arrives, texts give your phone or e-mail for stopping instead of “Reply STOP”, and marketing texts are off.",
+      "connectFirst": "Connect your provider below. Then this card gives the reply address to paste into it."
+    },
+    "reason": {
+      "badNumber": "Not sent. The number can’t be read as a real phone number.",
+      "cannotReceive": "Not sent. This number can’t receive texts.",
+      "countryNotEnabled": "Not sent. Your provider account can’t text this country yet. Switch it on in the provider’s console.",
+      "dailyLimit": "Not sent. Today’s limit was reached.",
+      "marketingCountry": "Not sent. Marketing texts can’t go to this country because people there can’t reply STOP.",
+      "marketingName": "Not sent. Marketing can’t go from a sender name because it can’t receive STOP.",
+      "missingValue": "Not sent. A placeholder had no value.",
+      "needsConfirm": "Not sent. This country needs the person to confirm first.",
+      "noCn": "Not sent. Adminium does not send texts to mainland China (+86).",
+      "noConsent": "Not sent. This person has not agreed to texts.",
+      "noDoor": "Not sent. Replies can’t reach this server yet, so STOP can’t be received and marketing texts are off.",
+      "noLongerNeeded": "Not sent. What it was about was called off while it waited.",
+      "noOptOut": "Not sent. No way to opt out could be given for this sender. Add the business’s phone or e-mail.",
+      "notConnected": "Not sent. No working provider account or sender. Check Setup.",
+      "notReached": "Not sent. The provider could not be reached, and nothing was handed over.",
+      "operatorOff": "Not sent. Texts are switched off on this server.",
+      "other": "Not sent. The provider refused it.",
+      "sender": "Not sent. The provider refused the sender. Check it in the provider’s console.",
+      "spendLimit": "Not sent. Your provider account’s spending limit is reached.",
+      "stopped": "Not sent. This person asked for no more texts.",
+      "tooLate": "Not sent. The next sending hours fall after the moment this text was for.",
+      "waitingRegistration": "Not sent. Your registration for this country is still waiting.",
+      "words": "Not sent. The template, or a value in it, can’t be sent as a text.",
+      "marketingLocked": "Not sent. Marketing texts are not yet available in this version.",
+      "senderChanged": "Not sent. The sender changed while it waited for its hours, and its opt-out line was written for the old one."
+    },
+    "registration": {
+      "between": "Registration is between your business and {provider}. Adminium can’t see it, approve it or speed it up.",
+      "heading": "Registration",
+      "open": "Open registration in {provider}",
+      "sub": "Some countries ask a business to register before it can text there.",
+      "unknown": "{provider} doesn’t tell us this for your sender. Check it there.",
+      "us": "Texts to the United States are not delivered until your 10DLC or toll-free registration is approved. This can take days to weeks."
+    },
+    "save": "Save",
+    "saveFailed": "This could not be saved",
+    "sender": {
+      "badCountry": "Choose a country from the list.",
+      "badName": "Up to 11 letters, digits and spaces, with at least one letter.",
+      "badNumber": "Write the number in full, starting with + and the country code.",
+      "badPool": "Paste the Messaging Service SID (MG…), or this profile’s id for Telnyx.",
+      "contact": "Where a text can’t take a STOP reply, it ends with the app’s phone number, or the reply-to address of your e-mail sender, so the person can ask you to stop. Staff then record it on the do-not-text list.",
+      "country": "Country for local numbers",
+      "countryHelp": "A number written without + is read as one from here.",
+      "heading": "Who texts come from",
+      "kind": "Kind of sender",
+      "name": "Sender name",
+      "nameLine": "Can’t receive replies, so each text gives your phone or e-mail for stopping.",
+      "noCountry": "None: only numbers with +",
+      "number": "Number",
+      "numberLine": "Can receive replies.",
+      "otherProfile": "That number is on another messaging profile. Move it to this profile in Telnyx.",
+      "pool": "Messaging service or number pool",
+      "poolLine": "Replies depend on the senders in it, so texts give your phone or e-mail for stopping.",
+      "refused": "That sender could not be saved.",
+      "sub": "A number or sender name from your provider’s console. Adminium buys none and registers none."
+    },
+    "status": {
+      "checkedNotSent": "Checked: it was not sent",
+      "checkedWent": "Checked: it was sent",
+      "delivered": "Delivered",
+      "failed": "Failed",
+      "notSent": "Not sent",
+      "sent": "Handed to the provider",
+      "skipped": "Skipped",
+      "undelivered": "Not delivered",
+      "unknown": "Unknown, check before resending",
+      "waiting": "Waiting"
+    },
+    "statusLine": {
+      "checkedNotSent": "Someone checked with the provider: it was not sent. The app may send it again, after every check runs again.",
+      "checkedWent": "Someone checked with the provider: it was sent.",
+      "delivered": "The provider reports it reached the phone.",
+      "failed": "It was not sent. The reason below says what to fix.",
+      "notSent": "It was certainly not handed to the provider.",
+      "sent": "{provider} took it. It is not known yet whether it reached the phone.",
+      "skipped": "A rule stopped it before anything was sent.",
+      "undelivered": "The carrier could not deliver it. Check the number with the person before sending again.",
+      "unknown": "We didn’t get an answer from {provider}. It may have sent this text. Adminium won’t send it again by itself.",
+      "waiting": "Queued. It goes when the sending hours open and today’s limit has room."
+    },
+    "steps": {
+      "check": "Check connection",
+      "checkLine": "The provider is asked about the key before it is saved.",
+      "openConsole": "Open the console",
+      "openPortal": "Open the portal",
+      "openTelnyx": "Open Telnyx",
+      "openTwilio": "Open Twilio",
+      "paste": "Paste them below",
+      "pasteLine": "Each value on its own, with nothing before or after it.",
+      "telnyx": {
+        "account": "Open a Telnyx account",
+        "accountLine": "Self-serve. Telnyx may ask for identity checks.",
+        "keys": "Create an API key and copy the public key",
+        "keysLine": "Both are under Auth in the Telnyx portal.",
+        "profile": "Copy your messaging profile id",
+        "profileLine": "The profile that holds the numbers you send from."
+      },
+      "twilio": {
+        "account": "Open a paid Twilio account",
+        "accountLine": "A trial account can’t send these texts.",
+        "keys": "Copy your Account SID and Auth Token",
+        "keysLine": "Both are on the console’s home page, under Account info."
+      }
+    },
+    "stop": {
+      "added": "Texts to this number are stopped.",
+      "already": "This number is on the list already.",
+      "badNumber": "This is not a phone number a text can reach. Write it with + and the country code.",
+      "col": {
+        "actions": "Actions",
+        "from": "Where from",
+        "number": "Number",
+        "when": "When",
+        "why": "Why"
+      },
+      "confirmSent": "One plain confirmation went out, with no question and no offer.",
+      "count": "{count, plural, one {# entry} other {# entries}}",
+      "empty": "Nobody is on the list yet.",
+      "erased": "Erased person, kept so they’re never texted again",
+      "from": {
+        "email": "Asked by e-mail. Recorded by {name}",
+        "erased": "Erased on request",
+        "inPerson": "Asked in person. Recorded by {name}",
+        "phone": "Asked by phone. Recorded by {name}",
+        "provider": "{provider} reported an opt-out",
+        "reply": "Replied STOP to a text"
+      },
+      "how": "How they asked",
+      "asked": {
+        "email": "By e-mail",
+        "inPerson": "In person",
+        "phone": "By phone",
+        "paper": "On paper"
+      },
+      "line": "Nobody here gets any text from this business, including service texts.",
+      "noConfirm": "No confirmation by text, because this person asked the business directly.",
+      "noMatch": "No entry matches.",
+      "number": "Phone number",
+      "record": "Record a stop request",
+      "recordWhy": "For someone who asked you, not by text, to stop getting texts. A text from a sender name can’t take a STOP reply, so this is how they stop.",
+      "recordedBy": "Recorded under your name. It takes effect at once, for every text from this business.",
+      "remove": "Remove",
+      "removeBody": "Only if this person has agreed again to get texts. Taking them off does not record a yes: they still get only the texts they agreed to.",
+      "removeTitle": "Take this number off the list?",
+      "save": "Stop texts to this number",
+      "search": "Search numbers",
+      "start": "A START reply lifts the provider’s block and takes the number off this list, but it is not a yes. The person still has to agree again before any text.",
+      "why": {
+        "erased": "Erased person",
+        "hand": "Asked the business",
+        "provider": "Reported by the provider",
+        "reply": "Replied STOP"
+      },
+      "whyAny": "Why: any",
+      "deskWhy": "Look up one number at a time. The whole list holds every app’s customers, so only whoever manages texts sees it.",
+      "lookup": "Look up",
+      "lookupNone": "This number is not on the list.",
+      "lookupFound": "On the list since {date}: {why}.",
+      "liftTitle": "Text an erased person again?",
+      "liftWhy": "Only for a number that changed hands or is shared, when its holder has agreed to texts again. Type the number, and the words they agreed to: they are kept under your name.",
+      "liftFailed": "This was not lifted. Check that the number is the one this entry was kept for.",
+      "liftPurpose": "They agreed to",
+      "liftService": "Service texts",
+      "liftMarketing": "Marketing texts",
+      "liftWords": "The words they agreed to",
+      "liftVersion": "Version of those words",
+      "lift": "Record the yes and lift",
+      "liftOpen": "Lift"
+    },
+    "tab": {
+      "activity": "Activity",
+      "setup": "Setup",
+      "stop": "Do-not-text list",
+      "templates": "Templates",
+      "conversations": "Conversations",
+      "marketing": "Marketing"
+    },
+    "templates": {
+      "col": {
+        "app": "App",
+        "languages": "Languages",
+        "name": "Template",
+        "segments": "Most segments"
+      },
+      "emptyBody": "Apps that send texts bring their own templates. Install one from the apps page, and its templates appear here to edit.",
+      "emptyTitle": "No app has installed a text template yet",
+      "languagesOf": "{count} of {total}",
+      "notConnected": "No provider is connected, so these templates send nothing yet.",
+      "openApps": "Open add-ons and apps",
+      "openSetup": "Open Setup",
+      "segmentsNote": "Segments are counted with stand-in values and the opt-out line. Each customer’s own values can change it."
+    },
+    "test": {
+      "cost": "This uses your provider account and may cost a small charge.",
+      "fixed": "The test text is always these words, so this button can’t send anything else.",
+      "limited": "Too many test texts. Try again in a few minutes.",
+      "message": "The test text",
+      "notReady": "Connect a provider and choose a sender first.",
+      "notTaken": "Not sent",
+      "open": "Send a test text",
+      "refused": "Not sent",
+      "send": "Send test",
+      "sending": "Sending…",
+      "sent": "Handed to {provider}",
+      "sentLine": "A test text gets no delivery report here, so look at the phone. With a test key nothing is delivered.",
+      "sub": "One fixed text, to a phone you hold.",
+      "title": "Send a test text",
+      "to": "Phone number",
+      "toHelp": "With + and the country code, or a local number of the country set above.",
+      "unknownLine": "We didn’t get an answer from {provider}. Look in its message log before sending another.",
+      "own": "Send it to your own phone. It counts toward today’s text limit, and you can test at most two different numbers a day.",
+      "ownNumber": "A test text goes to your own number. You have tested other numbers today: try again tomorrow.",
+      "dailyLimit": "Today’s text limit is used up, test texts included."
+    },
+    "title": "Texts",
+    "conv": {
+      "noApp": "No app",
+      "lastAutomated": "An automated text",
+      "unreadCount": "{count, plural, one {# unread message} other {# unread messages}}",
+      "stoppedBadge": "Asked to stop",
+      "stopLine": "Replied STOP. No text from this business goes to this number now.",
+      "stopConfirmed": "One plain confirmation went out, with no question and no offer.",
+      "stopNotConfirmed": "No confirmation went out.",
+      "startLine": "Replied START. The provider’s block is lifted, but this is not a yes: they must agree again before any text.",
+      "appText": "Automated text from {app}, template {template}. Its words are not kept.",
+      "helpLine": "Asked for HELP. The provider answered with your contact details.",
+      "by": "Answered by {name}",
+      "held": "Your answer waits for the sending hours. It goes at {time}.",
+      "queued": "Your answer is queued to go now.",
+      "replyLabel": "Your answer",
+      "optOutContact": "A line giving your phone or e-mail for stopping texts is added to the end. Staff record a stop request they get that way.",
+      "optOutReply": "“{line}” is added to the end, and counts toward the length.",
+      "answering": "They wrote in the last 7 days, so an answer needs no yes of its own. A STOP still stops it.",
+      "send": "Send answer",
+      "markedRead": "Marked as read.",
+      "back": "All conversations",
+      "openRecord": "Open the record",
+      "markRead": "Mark as read",
+      "readBy": "Read by {name}",
+      "stopState": "Stop list",
+      "stoppedYes": "On the do-not-text list. Nothing goes to this number.",
+      "stoppedNo": "Not on the do-not-text list.",
+      "consentState": "Answering",
+      "answeringYes": "They wrote in the last 7 days: an answer needs no other yes.",
+      "answeringNo": "An answer needs their yes to texts, as any text does.",
+      "replyState": "Their replies",
+      "canReplyYes": "They can reply by text.",
+      "canReplyNo": "This person can’t reply by text.",
+      "messages": "Messages",
+      "older": "Show earlier messages",
+      "noAccess": "You can’t read customers’ texts. Whoever runs this server can give you the right, for every app or for one.",
+      "reach": {
+        "title": "Replies can’t reach this server",
+        "notConnected": "No provider is connected, so no reply can arrive here. Connect one in Setup.",
+        "desktop": "The desktop app can send texts, but replies and STOP can’t reach it, so no new message will arrive here.",
+        "keyUnreadable": "The provider key can’t be read on this server, so no reply can arrive here. Paste it again in Setup.",
+        "noDoor": "This server has no public https address. It can send texts, but replies and STOP can’t reach it, so no new message will arrive here.",
+        "notHeardTitle": "No reply has reached this server yet",
+        "notHeard": "Set up, but no reply has arrived yet. In Setup, choose “Show the reply address”, give it to your provider, then send a test reply. Customers’ replies show here once one arrives."
+      },
+      "filterApp": "App",
+      "allApps": "Every app",
+      "unreadOnly": "Unread only",
+      "unreadTotal": "{count, plural, =0 {Nothing unread} one {# unread} other {# unread}}",
+      "recorded": "Reading and replying are recorded.",
+      "emptyUnread": "Nothing unread.",
+      "empty": "No conversations yet.",
+      "emptyBody": "When a customer answers a text, the conversation shows here. Only apps whose replies are on keep them.",
+      "listLabel": "Conversations",
+      "noMatch": "No conversation matches.",
+      "pick": "Choose a conversation to read it.",
+      "block": {
+        "notAllowed": "You can read this conversation, but not answer it. Ask the owner for the right to answer.",
+        "stopped": "This person asked for no more texts. You can’t reply here.",
+        "notConnected": "No provider is connected, so nothing can be sent. Connect one in Setup.",
+        "noConsent": "This person has not given this app a yes to texts and has not written in the last 7 days, so an answer can’t go.",
+        "cannotReceive": "This number can’t receive texts.",
+        "other": "An answer can’t go from here now."
+      },
+      "refused": {
+        "notAllowed": "Not sent. You may read this conversation, but not answer it.",
+        "earlierOpen": "Not sent. The same answer is still on its way. Wait for it before sending again.",
+        "other": "Not sent.",
+        "noConsent": "Not sent. This person has not given this app a yes to texts."
+      },
+      "fail": {
+        "forbidden": "You may not answer this conversation.",
+        "gone": "This conversation is no longer there.",
+        "network": "The server could not be reached. Nothing was sent. Try again."
+      },
+      "maskedForYou": "Your role doesn’t show full phone numbers.",
+      "maskedList": "Your role shows only part of each number."
+    },
+    "replies": {
+      "title": "Replies by app",
+      "on": "Replies kept",
+      "off": "Replies off",
+      "startsOff": "Off when installed: customers of this app may text things as private as symptoms.",
+      "changedBy": "Changed by {name}",
+      "askTitle": "Keep replies to {app}?",
+      "askBody": "This app starts with replies off because its customers may text things as private as symptoms. Once on, whatever they write is kept here for a year and can be read by everyone allowed to read this app’s texts.",
+      "askYes": "Turn replies on",
+      "subtitle": "Whether a customer’s reply to an app’s texts is kept as a conversation.",
+      "notRead": "When an app’s replies are off, the reply is not kept. The sender gets one fixed answer, at most once a month: “This number is not read”, with your phone or e-mail. A STOP still works.",
+      "none": "No app is installed yet.",
+      "noAppOn": "A reply to a text no app sent is kept too.",
+      "noAppOff": "A reply to a text no app sent is not kept, because some app here has its replies off."
+    },
+    "mkt": {
+      "hours": {
+        "days": "Monday to Saturday",
+        "line": "Marketing texts go {from}–{to}, {days}, on each person’s clock. A time outside them moves to the next opening. A country with several time zones gets them only when the hours are open in all of them.",
+        "short": "They go {from}–{to}, {days}, on each person’s clock."
+      },
+      "refusals": {
+        "title": "Marketing texts can’t go from this server yet",
+        "serviceStill": "Service texts still go as before."
+      },
+      "locked": {
+        "title": "Marketing texts are not yet available",
+        "preview": "You can still see who a marketing text would reach. Sending and scheduling open in a later version.",
+        "short": "Not yet available in this version",
+        "body": "Marketing texts are not yet available in this version. Service texts and conversations work as normal."
+      },
+      "yes": {
+        "saved": "Their marketing yes is recorded under your name. Where their country expects it, a confirmation e-mail goes to them now.",
+        "title": "Record a marketing yes",
+        "why": "Only for someone who said yes to marketing texts, in these words, to you. An e-mail or newsletter yes never counts. Nobody is asked to reply YES.",
+        "how": "How they said yes",
+        "paper": "On paper",
+        "wording": "The words they agreed to",
+        "version": "Version of those words",
+        "save": "Record their yes",
+        "savedLocked": "Their marketing yes is recorded under your name."
+      },
+      "confirm": {
+        "ask": "Ask to confirm by e-mail",
+        "inPerson": "They confirmed in person",
+        "sent": "A confirmation e-mail is on its way. They get marketing texts once they confirm.",
+        "notNeeded": "Their country needs no confirmation.",
+        "already": "They have confirmed already.",
+        "noConsent": "They have no marketing yes to confirm. Record their yes first.",
+        "noRow": "Their row or its mobile number is gone.",
+        "noEmail": "Can’t be confirmed yet: they have no e-mail address. Ask them in person.",
+        "noOrigin": "This server has no public address, so the link in the e-mail couldn’t open. Ask them in person.",
+        "noMail": "No mail server is set up, so no e-mail can go. Ask them in person.",
+        "notSent": "No confirmation e-mail went. Ask them in person.",
+        "locked": "No confirmation e-mail goes while marketing texts are not yet available in this version.",
+        "held": "A confirmation e-mail already went to them, or to that address, today. Ask again tomorrow.",
+        "doNotEmail": "Their e-mail address is on the do-not-email list, so no confirmation e-mail goes. Ask them in person."
+      },
+      "who": {
+        "ok": "Who gets it",
+        "title": "Who is left out",
+        "okLine": "{count, plural, one {# person} other {# people}} can get this text.",
+        "confirmWhy": "Each is waiting to confirm by e-mail. Someone with no e-mail can’t be confirmed yet: ask them in person, then record it here.",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "reach": {
+        "line": "{canSend} of {people} can get it.",
+        "seeWho": "See who"
+      },
+      "unfilled": "Nothing fills {names} in this template. Give it a backup in Templates, or take it out.",
+      "country": {
+        "title": "Marketing texts can’t go to these countries because people there can’t reply STOP.",
+        "service": "Service texts to them still work, with a way to stop through you."
+      },
+      "countries": {
+        "caption": "By country",
+        "country": "Country",
+        "people": "People",
+        "canSend": "Can get it",
+        "when": "When",
+        "noWindow": "No sending hours open in all its time zones within two weeks",
+        "now": "At the time chosen",
+        "opens": "Moves to {time}, when the hours open"
+      },
+      "daily": {
+        "days": "Today has {left} of {limit} texts left, so this goes over {days} days.",
+        "today": "Today has {left} of {limit} texts left.",
+        "used": "Today: {used} of {limit} texts used, service texts included."
+      },
+      "new": {
+        "title": "New marketing text",
+        "onlyAgreed": "Only people who agreed to marketing texts.",
+        "name": "Name",
+        "nameHelp": "For you and your team. Customers never see it.",
+        "template": "Template",
+        "noTemplate": "No text template yet",
+        "table": "People",
+        "noTable": "No people table you can text",
+        "tableHidden": "{app} · {table} (numbers hidden from you)",
+        "view": "Saved view",
+        "everyone": "Everyone in the table",
+        "when": "When",
+        "now": "As soon as the hours allow",
+        "later": "At a time",
+        "at": "Send at",
+        "check": "See who it reaches",
+        "schedule": "Schedule for {count, plural, one {# person} other {# people}}",
+        "send": "Send to {count, plural, one {# person} other {# people}}",
+        "look": "See who a marketing text would reach"
+      },
+      "results": {
+        "people": "People",
+        "sent": "Handed to the provider",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "unknown": "Unknown",
+        "skipped": "Skipped",
+        "waiting": "Still to go",
+        "optOuts": "Opted out after it",
+        "sentNote": "“Handed to the provider” is not “delivered”: delivered shows only when the provider reports it.",
+        "waitingUntil": "Today’s limit is used. It goes on at {time}.",
+        "skippedBy": "Skipped, by reason",
+        "who": "Each person",
+        "forbidden": "You can read only some of these people, or none of their numbers, so the list is not shown to you.",
+        "open": "Results"
+      },
+      "cancel": {
+        "open": "Cancel this run",
+        "title": "Cancel “{name}”?",
+        "body": "Nothing more is handed to the provider, and texts still waiting for their hours are not sent. Texts already handed over can’t be called back.",
+        "keep": "Keep it",
+        "yes": "Cancel the run",
+        "done": "The run is cancelled."
+      },
+      "title": "Marketing texts",
+      "never": "Never to a found lead or a bought list, never from a sender name, and never where people can’t reply STOP.",
+      "empty": "No marketing text has been sent yet.",
+      "runs": "Marketing texts",
+      "col": {
+        "name": "Name",
+        "status": "Status",
+        "when": "When",
+        "reached": "Handed over · delivered",
+        "of": "of {count}"
+      },
+      "made": {
+        "scheduled": "Scheduled for {time}.",
+        "now": "It is going out now, within the sending hours."
+      },
+      "refusal": {
+        "operatorOff": "Texts are switched off on this server by whoever runs it.",
+        "marketingOff": "Marketing is switched off on this server by whoever runs it.",
+        "notConnected": "No provider is connected, or its key can’t be read. Connect one in Setup.",
+        "noSender": "Your provider account has no number to send from. Add one in Setup.",
+        "fromName": "Marketing can’t go from a sender name because it can’t receive STOP. Add a number for this country in your provider’s account.",
+        "noDoor": "This server can’t receive STOP, so marketing texts are off.",
+        "templateOff": "This template has no language switched on.",
+        "asksYes": "This template asks people to reply YES. A YES reply can lift a stop at the provider. Ask people to agree on a form instead.",
+        "templateRefused": "This template can’t go as a text: it carries a code, a sign-in or survey link, or a QR value.",
+        "other": "Marketing texts can’t go from this server now.",
+        "desktop": "The desktop app can’t receive replies from a provider.",
+        "networkOff": "This server’s network features are switched off, so a STOP reply can’t reach it.",
+        "noDoorDetail": "It has no public https address, so a STOP reply can’t reach it.",
+        "notHeard": "No reply has reached this server yet, so marketing texts are off until one does.",
+        "notHeardDetail": "In Setup, choose “Show the reply address”, give it to your provider, then send a test reply."
+      },
+      "skip": {
+        "noPhone": "Not sent. Their row has no mobile number.",
+        "sample": "Not sent. This is a row of the app’s sample data.",
+        "foundLead": "Not sent. A lead finder found this person. Marketing never goes to found leads.",
+        "sameNumber": "Not sent again. Another row holds the same number, and it gets one text.",
+        "outOfReach": "Not sent. Their row is gone, or out of your reach now.",
+        "phoneChanged": "Not sent. Their row holds another number now.",
+        "runFailed": "Not sent. The run stopped before their turn.",
+        "noLanguage": "Not sent. The template has no language they can be written in.",
+        "needsConfirm": "Not sent. Their country expects them to confirm first, by the e-mail link or in person. Nobody is ever asked to reply YES.",
+        "other": "Not sent."
+      },
+      "state": {
+        "scheduled": "Scheduled",
+        "running": "Sending",
+        "waiting": "Waiting for tomorrow’s limit",
+        "done": "Handed over",
+        "cancelled": "Cancelled",
+        "failed": "Stopped"
+      },
+      "audience": {
+        "notPeople": "This table is not a people table an app declares with a mobile number.",
+        "cannotSend": "You may no longer send marketing.",
+        "cannotRead": "You can’t read this table.",
+        "phones": "Your role doesn’t show this table’s mobile numbers in full, so you can’t text its people.",
+        "viewGone": "That saved view is gone, or isn’t yours to use.",
+        "viewSearch": "A saved view with a search can’t choose who gets a text. Use one with filters only.",
+        "viewHidden": "That saved view filters on a column your role can’t read.",
+        "other": "This table can’t be texted."
+      },
+      "inPerson": {
+        "confirmed": "Recorded under your name: they confirmed.",
+        "superseded": "A newer answer replaced that yes. Record their yes again first."
+      }
+    },
+    "address": {
+      "copied": "Copied to the clipboard.",
+      "twilio": {
+        "open": "In Twilio, open Phone Numbers, then Active numbers, and choose the number you send from.",
+        "paste": "Under Messaging, set “A message comes in” to Webhook, paste the reply address in full, including the part after #, and keep HTTP POST. Save.",
+        "service": "If the number belongs to a Messaging Service, paste it in that service’s Integration settings instead."
+      },
+      "test": "From your own phone, text any word to your number. When it arrives, this card says “Replies arrive”.",
+      "telnyx": {
+        "open": "In Telnyx, open Messaging and choose your messaging profile.",
+        "paste": "Under Inbound, paste the reply address as the webhook URL, with API version 2. Save."
+      },
+      "show": "Show the reply address",
+      "none": "There is no address to give yet: this server can’t be reached from outside.",
+      "inbound": "Reply address",
+      "copyInbound": "Copy the reply address",
+      "status": "Delivery reports (status callback)",
+      "copyStatus": "Copy the delivery report address",
+      "statusLine": "The same address. Adminium gives it with each text, so you paste it only where your provider asks for a status callback.",
+      "secret": "Keep this address to yourself and your provider. Anyone who has it can only knock: every message must still be signed by your provider."
+    },
+    "failed": {
+      "kind": {
+        "reply": "Reply",
+        "delivery": "Delivery report",
+        "optOut": "Opt-out from the provider"
+      },
+      "holds": "Holds texts to this number",
+      "when": "Received {date} · {reason}",
+      "until": "It may be a request to stop, so no text goes to this number until you try it again or close it, or until {date}, when its content is deleted.",
+      "retry": "Try again",
+      "close": "Close",
+      "heading": "Replies that could not be read",
+      "summary": "{failed, plural, one {# could not be acted on} other {# could not be acted on}}, {holding, plural, one {# holds texts} other {# hold texts}}.",
+      "retryAll": "Try all again"
+    }
+  },
+  "folderAccess": {
+    "allowed": "Public access allowed.",
+    "takenBack": "Public access taken back.",
+    "changed": "The app changed since this list was shown. Check it again, then allow it.",
+    "openIntro": "Allowed. The app’s customer screens can:",
+    "moreIntro": "The app now asks for more. Until someone allows it, its customer screens go on with what was allowed. They would also:",
+    "closedIntro": "Nobody has allowed this yet, so the app’s customer screens open and can read or save nothing. They need to:",
+    "widerIntro": "And where they already can, they would see or do more:",
+    "failed": "Public access was not changed",
+    "leftOut": "Allowed, with this left out:",
+    "takeBack": "Take it back",
+    "takeBackHelp": "Taking it back closes the app’s customer screens to everyone at once. You can allow it again here.",
+    "allowHelp": "Anyone who can open the app’s customer screens can then do this, with no sign-in. You can take it back here."
   }
 }

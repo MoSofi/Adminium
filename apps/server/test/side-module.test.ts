@@ -26,6 +26,9 @@ import {
   shootForFrame,
   ruleText,
   areaWithin,
+  colourScheme,
+  seeThrough,
+  smallCopy,
   SideError,
 } from '../src/side/index.js';
 
@@ -572,6 +575,67 @@ describe('what is measurably broken on a page as it shows', () => {
       await vi.advanceTimersByTimeAsync(100);
       expect(sights().slice(1).map((message) => message['faults'])).toEqual([[{ kind: 'error', error: 'The menu could not be read' }], [{ kind: 'error', error: 'The menu could not be read' }]]);
       expect(sights().slice(1).every((message) => !('picture' in message))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says which look it is drawn in, as its own stylesheet asks', async () => {
+    vi.useFakeTimers();
+    try {
+      const customer = await bundled('repairs', 'customer');
+      const posted: Record<string, unknown>[] = [];
+      const doc = { ...page({}), readyState: 'complete', addEventListener: () => undefined };
+      const asked: string[] = [];
+      const matchMedia = (query: string) => (asked.push(query), { matches: true }) as MediaQueryList;
+      const target = { ...view, matchMedia, innerHeight: 800, document: doc, location: { pathname: '/apps/repairs/customer/' }, addEventListener: () => undefined, parent: { postMessage: (message: Record<string, unknown>) => void posted.push(message) } };
+      customer.reportSightToFrame(target as unknown as Window, true);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(asked).toEqual(['(prefers-color-scheme: dark)']);
+      expect(posted).toEqual([expect.objectContaining({ type: 'adminium:side-sight', scheme: 'dark' })]);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(colourScheme({ matchMedia: () => ({ matches: false }) } as unknown as Window)).toBe('light');
+    expect(colourScheme({ matchMedia: () => { throw new Error('no'); } } as unknown as Window)).toBeNull();
+    expect(colourScheme(undefined)).toBeNull();
+  });
+
+  it('waits for a page out of sight to be shown, and goes without a picture, saying so, when it is not', async () => {
+    vi.useFakeTimers();
+    try {
+      const customer = await bundled('repairs', 'customer');
+      const posted: Record<string, unknown>[] = [];
+      const listeners = new Map<string, () => void>();
+      const doc = {
+        ...page({}),
+        readyState: 'complete',
+        visibilityState: 'hidden',
+        addEventListener: (name: string, run: () => void) => void listeners.set(name, run),
+        removeEventListener: (name: string) => void listeners.delete(name),
+      };
+      const target = { ...view, innerHeight: 800, document: doc, location: { pathname: '/apps/repairs/customer/' }, addEventListener: () => undefined, parent: { postMessage: (message: Record<string, unknown>) => void posted.push(message) } };
+      customer.reportSightToFrame(target as unknown as Window, true);
+      // Settled, but out of sight: the look waits for the person to come back to the tab.
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(posted).toEqual([]);
+      await vi.advanceTimersByTimeAsync(customer.HIDDEN_WAIT_MS);
+      expect(posted).toEqual([expect.objectContaining({ type: 'adminium:side-sight', hidden: true, faults: [] })]);
+      expect(posted[0]).not.toHaveProperty('picture');
+      expect(listeners.has('visibilitychange')).toBe(false);
+
+      // Shown again in time: the look goes on as a whole one.
+      const again: Record<string, unknown>[] = [];
+      const back = { ...doc, visibilityState: 'hidden' };
+      const heard = new Map<string, () => void>();
+      back.addEventListener = (name: string, run: () => void) => void heard.set(name, run);
+      customer.reportSightToFrame({ ...target, document: back, parent: { postMessage: (message: Record<string, unknown>) => void again.push(message) } } as unknown as Window, true);
+      await vi.advanceTimersByTimeAsync(3000);
+      back.visibilityState = 'visible';
+      heard.get('visibilitychange')?.();
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(again).toHaveLength(1);
+      expect(again[0]).not.toHaveProperty('hidden');
     } finally {
       vi.useRealTimers();
     }
@@ -1213,5 +1277,52 @@ describe('a picture in its spot', () => {
     hooks.set = false;
     side.Picture({ spot: 'plain' });
     expect(side.creditsLine()).toEqual([]);
+  });
+});
+
+describe('a picture on the page, as the page picture holds it', () => {
+  /** A canvas whose pixels are what the test says, and that records the type it was asked for. */
+  const docWith = (alpha: number[], opts: { tainted?: boolean } = {}) => {
+    const asked: string[] = [];
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        drawImage: () => undefined,
+        getImageData: () => {
+          if (opts.tainted === true) throw new Error('SecurityError');
+          return { data: Uint8ClampedArray.from(alpha.flatMap((a) => [10, 20, 30, a])) };
+        },
+      }),
+      toDataURL: (type: string) => {
+        asked.push(type);
+        return `data:${type};base64,AAAA`;
+      },
+    };
+    return { doc: { createElement: () => canvas } as unknown as Document, canvas, asked };
+  };
+  const shown = (width: number, height: number) => ({ naturalWidth: width, naturalHeight: height }) as HTMLImageElement;
+
+  it('tells a picture that can be seen through from a solid one', () => {
+    expect(seeThrough([1, 2, 3, 255, 4, 5, 6, 255])).toBe(false);
+    expect(seeThrough([1, 2, 3, 255, 0, 0, 0, 0])).toBe(true);
+    expect(seeThrough([1, 2, 3, 254])).toBe(true);
+    expect(seeThrough([])).toBe(false);
+  });
+
+  it('keeps a see-through picture see-through (PNG): a JPEG would put it on a black box the page does not show', () => {
+    const clear = docWith([255, 0, 128, 255]);
+    expect(smallCopy(shown(640, 480), clear.doc)).toBe('data:image/png;base64,AAAA');
+    expect(clear.asked).toEqual(['image/png']);
+    expect([clear.canvas.width, clear.canvas.height]).toEqual([480, 360]);
+    const solid = docWith([255, 255, 255, 255]);
+    expect(smallCopy(shown(200, 100), solid.doc)).toBe('data:image/jpeg;base64,AAAA');
+    expect([solid.canvas.width, solid.canvas.height]).toEqual([200, 100]);
+  });
+
+  it('leaves a picture it may not read (another site’s) out', () => {
+    const other = docWith([255], { tainted: true });
+    expect(smallCopy(shown(100, 100), other.doc)).toBeNull();
+    expect(other.asked).toEqual([]);
   });
 });

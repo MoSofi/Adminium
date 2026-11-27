@@ -133,7 +133,9 @@ export default {
     "stopDesc": "在此结束本次运行",
     "document": "生成文档",
     "digest": "给每人发送摘要",
-    "digestDesc": "每人一封邮件，只含属于自己的行"
+    "digestDesc": "每人一封邮件，只含属于自己的行",
+    "text": "发送短信",
+    "textDesc": "使用短信模板发送一条简短短信"
   },
   "node": {
     "email": {
@@ -184,6 +186,10 @@ export default {
     },
     "digest": {
       "summary": "{template} · {count, plural, other {# 个分区}}"
+    },
+    "text": {
+      "sub": "模板 · 选择一个",
+      "summary": "短信 · {template} → {to}"
     }
   },
   "event": {
@@ -459,6 +465,30 @@ export default {
       "skipped": "未绘制单据 · {reason}",
       "would": "将绘制 {kind} · {name}",
       "off": "映射已关闭 · {name}"
+    },
+    "text": {
+      "queued": "短信已排队发送给 {to}",
+      "held": "发给 {to} 的短信暂缓至 {at}：不在发送时段内",
+      "would": "将向 {to} 发送短信",
+      "wouldHold": "将暂缓发给 {to} 的短信至 {at}：不在发送时段内",
+      "notSent": "未发送短信：{reason}",
+      "reason": {
+        "number": "无法识别该号码",
+        "cannotReceive": "该号码无法接收短信",
+        "country": "不向该国家或地区发送短信",
+        "kind": "此类短信无法从这里发送",
+        "stopped": "此人已要求不再接收短信",
+        "noConsent": "此人未同意接收短信",
+        "template": "模板或其中的值无法发送",
+        "unfilled": "有占位符没有值",
+        "optOut": "无法为此发送方提供退订方式",
+        "notConnected": "未连接短信服务商",
+        "off": "此服务器已关闭短信",
+        "limit": "今日短信额度已用完",
+        "hours": "发送时段会使其等待过久",
+        "sample": "这是示例数据行",
+        "open": "此步骤之前的发送仍未结束"
+      }
     }
   },
   "dur": {
@@ -550,5 +580,21 @@ export default {
     "budget": "规则每天在每个登记机构最多查询 50 次。",
     "pick": "登记机构 · 选择一个",
     "summary": "从 {registers} 补全空白信息"
+  },
+  "text": {
+    "characters": "字符",
+    "checked": "发送时会检查同意情况、短信拒收名单、发送时段和今日上限。不能发送的短信会被跳过，自动化继续运行。",
+    "estimate": "估算，基于一条示例记录",
+    "fillWith": "一段文字，或记录中的某一列",
+    "noMoment": "无时间点：只要在发送时段内就发送",
+    "noProvider": "请先在“短信”中连接服务商。",
+    "noTemplates": "还没有应用安装短信模板。",
+    "notAfter": "此时间之后不再发送",
+    "openTexts": "打开“短信”",
+    "segments": "段",
+    "standard": "标准",
+    "template": "短信模板",
+    "to": "电话号码列",
+    "unicode": "Unicode"
   }
 } as const;
