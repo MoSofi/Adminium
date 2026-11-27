@@ -12,6 +12,7 @@
  *   POST /privacy/records/log/export          the same as a file; logged with its filters
  *   GET  /privacy/records/sweep               how the last night's sweep went
  *   POST /privacy/records/sweep/retry         the classes that failed, again
+ *   GET  /apps/:key/records-statement         what one app records, for its own staff (`records-statement.ts`)
  *
  * `privacy.records` opens the page, the log and the holds. Changing a period
  * and retrying the sweep take `privacy.manage`. What happens at the end of a
@@ -61,6 +62,7 @@ import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../..
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses } from '../../retention/record-classes.js';
+import { registerRecordsStatement } from './records-statement.js';
 
 export interface RecordKeepingDeps {
   meta: MetaDb;
@@ -671,5 +673,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.sweep-retry', changes: { after: { classes: [...failed], state } } });
       return { data: { retried: failed.size, state } };
     });
+
+    registerRecordsStatement(app, { meta, crypto });
   };
 }
