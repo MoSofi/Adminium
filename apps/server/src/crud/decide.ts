@@ -508,23 +508,59 @@ function stampValue(stamp: ColumnStamp, context: DecideContext, row: Row): unkno
     if (guest) return context.claimed?.[set.claim] ?? undefined;
     return set.staff === undefined ? undefined : who(set.staff);
   }
-  if ('addDays' in set) {
-    const from = dayOf(row[set.addDays.date]);
-    if (from === null) return null;
-    const { days, map } = set.addDays;
-    const count = typeof days === 'number' ? days : map !== undefined ? map[String(row[days])] : Number(row[days]);
-    if (count === undefined || !Number.isFinite(count)) return undefined;
-    // A number of days a calendar holds: a hundred years either way, never a date past the end of time.
-    if (Math.abs(count) > MAX_DAYS) {
-      throw new ValidationFailedError('Some values were refused.', {
-        fields: { [typeof days === 'string' ? days : stamp.column]: { code: 'out-of-range' } },
-        column: typeof days === 'string' ? days : stamp.column,
-      });
-    }
-    return addDays(from, Math.trunc(count));
-  }
+  if ('addDays' in set) return daysAfter(stamp, set.addDays, row);
   // A fingerprint is sealed later, over everything the write stored.
   return undefined;
+}
+
+type AddDays = Extract<ColumnStamp['set'], { addDays: unknown }>['addDays'];
+
+/** What an `addDays` stamp writes on `row`: null with no date to count from, undefined with no number of days. */
+function daysAfter(stamp: ColumnStamp, rule: AddDays, row: Row): unknown {
+  const from = dayOf(row[rule.date]);
+  if (from === null) return null;
+  const { days, map } = rule;
+  const count = typeof days === 'number' ? days : map !== undefined ? map[String(row[days])] : Number(row[days]);
+  if (count === undefined || !Number.isFinite(count)) return undefined;
+  // A number of days a calendar holds: a hundred years either way, never a date past the end of time.
+  if (Math.abs(count) > MAX_DAYS) {
+    throw new ValidationFailedError('Some values were refused.', {
+      fields: { [typeof days === 'string' ? days : stamp.column]: { code: 'out-of-range' } },
+      column: typeof days === 'string' ? days : stamp.column,
+    });
+  }
+  return addDays(from, Math.trunc(count));
+}
+
+/**
+ * FOLLOWED STAMPS (`stamp.follows`): the dates a follow works out again. A
+ * followed copy (`crud/follow.ts`) writes Adminium's own columns and fires no
+ * stamp; an `addDays` stamp that says `follows` is the one exception: when the
+ * follow rewrites the date it counts from (`moved`), it is worked out again
+ * from `row` (the row as the follow leaves it; `stored`, as it was), in the
+ * same write, except on a row whose `unless` column is filled (a task already
+ * done keeps its dates). A yes-or-no column is filled when it says yes. Empty
+ * for a table with no such stamp: without the word, a follow is unchanged.
+ */
+export function followedStamps(rules: TableRules | null, table: ResolvedTable, stored: Row, row: Row, moved: readonly string[]): Row {
+  const out: Row = {};
+  for (const stamp of rules?.stamps ?? []) {
+    if (stamp.follows === undefined || typeof stamp.set !== 'object' || !('addDays' in stamp.set)) continue;
+    if (!moved.includes(stamp.set.addDays.date)) continue;
+    const unless = stamp.follows.unless;
+    if (unless !== undefined && filled(table, unless, row[unless])) continue;
+    const value = daysAfter(stamp, stamp.set.addDays, row);
+    if (value === undefined) continue;
+    const next = laterOf(stamp, value, stored);
+    if (!sameValue(stored[stamp.column], next)) out[stamp.column] = next;
+  }
+  return out;
+}
+
+/** Whether a column holds something: a yes-or-no column only when it says yes (a stored `0` or `false` is a no). */
+function filled(table: ResolvedTable, column: string, value: unknown): boolean {
+  if (table.columns.get(column)?.logicalType === 'boolean') return value === true || value === 1 || value === '1' || value === 't' || value === 'true';
+  return !empty(value);
 }
 
 /** The words a stamp writes by meaning rather than as text. */

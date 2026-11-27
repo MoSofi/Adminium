@@ -284,6 +284,8 @@ export interface ColumnStampRule {
   strict?: true;
   /** Never earlier than the date the column holds: the later of the two is written. */
   notEarlier?: true;
+  /** Fired again when a followed copy rewrites the date it counts from (`addDays`), except on a row whose `unless` column is filled. */
+  follows?: { unless?: string };
 }
 
 /**

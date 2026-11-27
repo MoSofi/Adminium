@@ -1477,6 +1477,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       strict: z.literal(true).optional(),
       /** Never earlier than the date the column holds: the later of the two is written. */
       notEarlier: z.literal(true).optional(),
+      /** Fired again when a followed copy rewrites the date it counts from, except on a row whose `unless` column is filled. */
+      follows: z.object({ unless: ruleColumn.optional() }).strict().optional(),
     }),
   }),
   z.object({
