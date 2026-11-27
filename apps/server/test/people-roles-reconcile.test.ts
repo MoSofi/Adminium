@@ -4,7 +4,7 @@
  * else, however they got it. Starter moves to Employee on the first day and
  * keeps a slip; gaining Manager kills one.
  */
-import { auditRepo, manifestsRepo, passwordResetsRepo, rolesRepo, usersRepo, type InstalledManifest, type User } from '@adminium/meta';
+import { auditRepo, connectionTenantConfig, manifestsRepo, passwordResetsRepo, rolesRepo, usersRepo, type InstalledManifest, type User } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAccountRoleWatch, reconcileAccountRoles, type ReconcileDeps } from '../src/people-accounts/reconcile.js';
@@ -127,8 +127,14 @@ for (const [dialect, available] of LEGS) {
     });
 
     describe('a starter on their first day', () => {
-      const today = (): string => dayIn(Date.now(), 'UTC');
-      const inDays = (days: number): string => dayIn(Date.now() + days * DAY, 'UTC');
+      // A person with no location counts days in the company's zone, which an install sets to the server's own:
+      // count them the same way, or the case fails for the hours after midnight anywhere east or west of UTC.
+      let zone = 'UTC';
+      beforeAll(async () => {
+        zone = (await connectionTenantConfig(s.meta, s.connectionId))?.timezone ?? 'UTC';
+      });
+      const today = (): string => dayIn(Date.now(), zone);
+      const inDays = (days: number): string => dayIn(Date.now() + days * DAY, zone);
 
       async function invitedStarter(start: string): Promise<{ key: string; userId: string; token: string }> {
         next += 1;
