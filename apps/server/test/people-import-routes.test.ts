@@ -7,7 +7,7 @@
  * META engine with a SQLite source (`META_ENGINES`), since making an import
  * writes `adminium_imports` with the install it follows.
  *
- * `personImport` installs only once A6's run lands (`MANIFEST_WORDS_PLANNED`),
+ * `personImport` installs only once the whole run is built (`MANIFEST_WORDS_PLANNED`),
  * so the app is installed without it and the block is written onto the
  * installed manifest, as the install will write it.
  */
@@ -21,7 +21,7 @@ import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole
 
 const base = '/api/v1/apps/hr/people/import';
 type Line = { line: number; outcome: string; reason?: string; column?: string; lines?: number[]; waitingOn?: number; key?: string; row?: string; manager?: { line: number } | { row: string } };
-type Preview = { total: number; counts: Record<string, number>; lines: Line[]; willCreate: Record<string, unknown[]> };
+type Preview = { total: number; counts: Record<string, number>; lines: Line[]; willCreate: Record<string, unknown[]>; needsUpdate: number[] };
 const reasonOf = (body: string): unknown => (JSON.parse(body) as { error?: { details?: { reason?: unknown } } }).error?.details?.reason;
 
 const FILE = [
@@ -102,7 +102,9 @@ for (const [dialect, available] of LEGS) {
       expect(by(8)).toMatchObject({ outcome: 'here', row: '500' });
       expect(by(9)).toMatchObject({ outcome: 'new', manager: { row: '500' } });
       expect(by(10)).toMatchObject({ outcome: 'refused', reason: 'INVALID_CELL', column: 'employment.start_date' });
-      expect(preview.willCreate).toEqual({ positions: [], departments: [] });
+      // Every department and position the run would make, a department once however many positions join it.
+      expect(preview.willCreate).toEqual({ positions: [{ name: 'Chef', within: 'Kitchen' }, { name: 'Cook', within: 'Kitchen' }], departments: [{ name: 'Kitchen' }] });
+      expect(preview.needsUpdate).toEqual([]);
       expect([await count(s, 'employees'), await count(s, 'employment'), await count(s, 'positions')]).toEqual([before, 0, 0]);
       // Kept as the person table's import, with the install it follows, and the manager's column found by its header.
       const row = await s.meta.db.selectFrom('adminium_imports').selectAll().where('id', '=', id).executeTakeFirstOrThrow();

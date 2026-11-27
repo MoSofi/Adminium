@@ -16,9 +16,14 @@
  *  - lines that manage each other, however long the ring ("Line 12 and line 31
  *    manage each other"), and a line managing itself.
  *
- * A line already there by one of its keys is HERE, and the run leaves it as it
- * is, so a second run makes nobody twice. A line whose manager is a refused
- * line WAITS on it. The preview and the job share this code.
+ * A line already there by one of its keys is HERE: the run makes nobody twice.
+ * Its manager cell is read: one naming somebody other than the manager the
+ * row has changes a person already there, which needs the importer's update
+ * of the person table, its column limit letting them set the manager, and the
+ * row within their update's reach (`MANAGER_NEEDS_UPDATE` otherwise). A ring
+ * such a change would close, through the people already there too, is refused
+ * as one in the file is. A line whose manager is a refused line WAITS on it.
+ * The preview and the job share this code.
  *
  * What a line may fill is narrow. Which account a row is (an `identity`
  * column, on the root or a copy on a part), a column holding a staff member's
@@ -38,7 +43,7 @@ import { normalizeText } from '../crud/write-service.js';
 import { coerceCell } from '../data-io/coerce.js';
 import { sameAs } from '../data-io/import-judge.js';
 import { ValidationFailedError } from '../errors.js';
-import { rowKeyOf } from '../payments/payables.js';
+import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import type { Dialect } from '@adminium/engine';
 
 /** A people file is one company's staff: past this, it is refused whole rather than read. */
@@ -222,7 +227,23 @@ export type LineReason =
   /** The manager's cell fits two people. */
   | 'MANAGER_AMBIGUOUS'
   | 'MANAGES_SELF'
-  | 'MANAGER_LOOP';
+  | 'MANAGER_LOOP'
+  /** The line changes the manager of a person already there, and the importer may not change that row's manager. */
+  | 'MANAGER_NEEDS_UPDATE'
+  /** Pass 2: a name a `find` cell gives that no row the importer reaches holds. */
+  | 'NOT_FOUND'
+  /** Pass 2: a row already there keeps the row it hangs from (a position its department), and the line names another. */
+  | 'WITHIN_DIFFERS'
+  /** Pass 2: lines give one new row two different rows to hang from (one new position, two departments). */
+  | 'WITHIN_DISAGREES'
+  /** Pass 2: a new row must hang from one (a position's department), and no line of it names one. */
+  | 'WITHIN_NEEDED'
+  /** Pass 2: the line needs a new row of a table the importer may not add that row to. */
+  | 'CANNOT_CREATE'
+  /** Pass 2: a dated part's first row has no date: none in the file, and no start date. */
+  | 'NO_FIRST_DATE'
+  /** The run: the write of the person, or of a row they need, was refused. */
+  | 'WRITE_REFUSED';
 
 export interface LineVerdict {
   /** The line's number among the file's lines, the header not counted. */
@@ -239,10 +260,14 @@ export interface LineVerdict {
   waitingOn?: number;
   /** The first key the line brings, to tell the person by. */
   key?: string;
-  /** For a HERE line, the row it is. */
+  /** For a HERE line, the row it is; for a line the run wrote, the row it made. */
   row?: string;
-  /** For a new line, its manager: a line of the file, or a person already there. */
+  /** For a new line, its manager: a line of the file, or a person already there. For a HERE line, the manager it changes to. */
   manager?: { line: number } | { row: string };
+  /** A HERE line that sets or changes the manager of the person already there: the importer's update of that row is needed. */
+  changesManager?: true;
+  /** For `WRITE_REFUSED`, the refusal as the importer may read it. */
+  message?: string;
 }
 
 export interface PassOneResult {
@@ -255,6 +280,8 @@ export interface PassOneResult {
 export interface KeyHit {
   row: string;
   reached: boolean;
+  /** The row's manager now, as a row key; null for none. Absent: not read. */
+  manager?: string | null | undefined;
 }
 
 export interface PassOneInput {
@@ -266,7 +293,14 @@ export interface PassOneInput {
   sameKey: (column: string) => (value: string) => string;
   /** The rows holding these values in a key column, by {@link sameKey}. */
   lookup: (column: string, values: readonly string[]) => Promise<ReadonlyMap<string, KeyHit>>;
+  /** Of these rows already there, the ones whose manager the importer may change. Absent: none. */
+  mayChangeManager?: ((rows: readonly string[]) => Promise<ReadonlySet<string>>) | undefined;
+  /** The managers these stored rows have now, as row keys, for a ring through people already there. Absent: not walked. */
+  above?: ((rows: readonly string[]) => Promise<ReadonlyMap<string, string | null>>) | undefined;
 }
+
+/** How far a ring through people already there is walked: as far as the guard on the column walks (`crud/change-guards.ts`). */
+const RING_STEPS = 64;
 
 const blank = (record: readonly string[]): boolean => record.length === 0 || (record.length === 1 && record[0]?.trim() === '');
 
@@ -288,6 +322,11 @@ export async function passOne(input: PassOneInput): Promise<PassOneResult> {
   const refuseLine = (verdict: LineVerdict, reason: LineReason, extra: Omit<LineVerdict, 'line' | 'outcome'> = {}): void => {
     if (!open(verdict)) return;
     Object.assign(verdict, { outcome: 'refused', reason, ...extra });
+  };
+  /** A HERE line is refused too, when what it changes cannot be made: the person stays as they are. */
+  const refuseAny = (verdict: LineVerdict, reason: LineReason, extra: Omit<LineVerdict, 'line' | 'outcome'> = {}): void => {
+    if (verdict.outcome === 'here') Object.assign(verdict, { outcome: 'refused', reason, ...extra });
+    else refuseLine(verdict, reason, extra);
   };
   const keyOf = new Map(mapping.keys.map((key) => [key.column, sameKey(key.column)]));
 
@@ -367,51 +406,86 @@ export async function passOne(input: PassOneInput): Promise<PassOneResult> {
   // Each line's manager, by key alone: a line of the file, else a person the importer sees.
   const names = nameCells(shape, mapping, records);
   const managerOf = new Map<number, number>();
+  const selfColumn = `${root}.${shape.block.self.column}`;
+  type Target = { kind: 'none' } | { kind: 'refuse'; reason: LineReason } | { kind: 'row'; row: string } | { kind: 'line'; line: number };
+  /** What a line's manager cell names: nobody, a refusal, a person already there, or another line. */
+  const targetOf = (at: number): Target => {
+    const value = managerCells[at]!;
+    if (value === '') return { kind: 'none' };
+    const targets = new Set<string>();
+    for (const key of mapping.keys) {
+      const same = keyOf.get(key.column)!(value);
+      const lines = index.get(key.column)!.get(same);
+      // Lines sharing the key are one target: the first, which is refused, and this line waits on it.
+      if (lines !== undefined) {
+        targets.add(`line:${String(Math.min(...lines))}`);
+        continue;
+      }
+      const hit = stored.get(key.column)!.get(same);
+      if (hit?.reached === true) targets.add(`row:${hit.row}`);
+    }
+    if (targets.size === 0) return { kind: 'refuse', reason: names.has(value.toLowerCase()) || /\s/.test(value) ? 'MANAGER_IS_A_NAME' : 'MANAGER_NOT_FOUND' };
+    // A line already there is its row: the manager is that person.
+    const resolved = new Set([...targets].map((target) => {
+      if (!target.startsWith('line:')) return target;
+      const line = verdicts[Number(target.slice(5)) - 1]!;
+      return line.outcome === 'here' ? `row:${line.row!}` : target;
+    }));
+    if (resolved.size > 1) return { kind: 'refuse', reason: 'MANAGER_AMBIGUOUS' };
+    const target = [...resolved][0]!;
+    const own = verdicts[at]!;
+    if (target === `line:${String(at + 1)}` || (own.outcome === 'here' && target === `row:${own.row!}`)) return { kind: 'refuse', reason: 'MANAGES_SELF' };
+    return target.startsWith('row:') ? { kind: 'row', row: target.slice(4) } : { kind: 'line', line: Number(target.slice(5)) };
+  };
+  /** A HERE line's stored manager, by the key it was found by. */
+  const storedManagerOf = (record: readonly string[]): string | null | undefined => {
+    for (const key of mapping.keys) {
+      const value = cell(record, key.index);
+      if (value === '') continue;
+      const hit = stored.get(key.column)!.get(keyOf.get(key.column)!(value));
+      if (hit !== undefined) return hit.manager;
+    }
+    return undefined;
+  };
+  /** The HERE lines whose cell sets or changes the manager the row has, with what it changes to. */
+  const changing: { at: number; target: Extract<Target, { kind: 'row' | 'line' }> }[] = [];
   if (mapping.manager !== null) {
-    records.forEach((_, at) => {
+    records.forEach((record, at) => {
       const verdict = verdicts[at]!;
-      if (verdict.outcome === 'here') return;
-      const value = managerCells[at]!;
-      if (value === '') return;
-      const targets = new Set<string>();
-      for (const key of mapping.keys) {
-        const same = keyOf.get(key.column)!(value);
-        const lines = index.get(key.column)!.get(same);
-        // Lines sharing the key are one target: the first, which is refused, and this line waits on it.
-        if (lines !== undefined) {
-          targets.add(`line:${String(Math.min(...lines))}`);
-          continue;
-        }
-        const hit = stored.get(key.column)!.get(same);
-        if (hit?.reached === true) targets.add(`row:${hit.row}`);
-      }
-      if (targets.size === 0) {
-        refuseLine(verdict, names.has(value.toLowerCase()) || /\s/.test(value) ? 'MANAGER_IS_A_NAME' : 'MANAGER_NOT_FOUND', { column: `${root}.${shape.block.self.column}` });
+      const target = targetOf(at);
+      if (target.kind === 'none') return;
+      if (target.kind === 'refuse') {
+        refuseAny(verdict, target.reason, { column: selfColumn });
         return;
       }
-      // A line already there is its row: the manager is that person.
-      const resolved = new Set([...targets].map((target) => {
-        if (!target.startsWith('line:')) return target;
-        const line = verdicts[Number(target.slice(5)) - 1]!;
-        return line.outcome === 'here' ? `row:${line.row!}` : target;
-      }));
-      if (resolved.size > 1) {
-        refuseLine(verdict, 'MANAGER_AMBIGUOUS', { column: `${root}.${shape.block.self.column}` });
+      if (verdict.outcome === 'here') {
+        // The manager the row already has: nothing changes.
+        if (target.kind === 'row' && storedManagerOf(record) === target.row) return;
+        changing.push({ at, target });
         return;
       }
-      const target = [...resolved][0]!;
-      if (target.startsWith('row:')) {
-        if (open(verdict)) verdict.manager = { row: target.slice(4) };
+      // A line refused for something else still names its manager: a ring through it is a ring.
+      if (target.kind === 'row') {
+        if (open(verdict)) verdict.manager = { row: target.row };
         return;
       }
-      const line = Number(target.slice(5));
-      if (line === at + 1) {
-        refuseLine(verdict, 'MANAGES_SELF', { column: `${root}.${shape.block.self.column}` });
-        return;
-      }
-      managerOf.set(at + 1, line);
-      if (open(verdict)) verdict.manager = { line };
+      managerOf.set(at + 1, target.line);
+      if (open(verdict)) verdict.manager = { line: target.line };
     });
+  }
+
+  // A change to a person already there is the importer's update of that row: refused by line where they may not make it.
+  if (changing.length > 0) {
+    const may = (await input.mayChangeManager?.(changing.map((one) => verdicts[one.at]!.row!))) ?? new Set<string>();
+    for (const one of changing) {
+      const verdict = verdicts[one.at]!;
+      if (!may.has(verdict.row!)) {
+        refuseAny(verdict, 'MANAGER_NEEDS_UPDATE', { column: selfColumn });
+        continue;
+      }
+      verdict.changesManager = true;
+      verdict.manager = one.target.kind === 'row' ? { row: one.target.row } : { line: one.target.line };
+    }
   }
 
   // Rings, over every line that names another, refused or not: a loop is found before anything is written.
@@ -427,43 +501,110 @@ export async function passOne(input: PassOneInput): Promise<PassOneResult> {
     }
     if (at !== undefined && state.get(at) === 'walking') {
       const ring = path.slice(path.indexOf(at));
-      for (const line of ring) refuseLine(verdicts[line - 1]!, 'MANAGER_LOOP', { column: `${root}.${shape.block.self.column}`, lines: ring.filter((other) => other !== line).sort((a, b) => a - b) });
+      for (const line of ring) refuseLine(verdicts[line - 1]!, 'MANAGER_LOOP', { column: selfColumn, lines: ring.filter((other) => other !== line).sort((a, b) => a - b) });
     }
     for (const line of path) state.set(line, 'done');
   }
 
-  // A line whose manager is refused, or waits, waits on that line. The lines still open form no ring by now.
-  const settled = new Map<number, LineOutcome>();
-  const outcomeOf = (line: number): LineOutcome => {
-    const chain: number[] = [];
-    let at: number | undefined = line;
-    while (at !== undefined && !settled.has(at)) {
-      const verdict: LineVerdict = verdicts[at - 1]!;
-      if (!open(verdict)) {
-        settled.set(at, verdict.outcome);
+  // …and rings a change to a person already there would close, through the lines and the people already there.
+  await herePersonRings(verdicts, input.above, selfColumn);
+
+  settleWaiting(verdicts);
+
+  return { total: verdicts.length, counts: countLines(verdicts), lines: verdicts };
+}
+
+/**
+ * Rings a change to a person already there would close. From each HERE line
+ * that changes its manager, the chain is walked upward: a line of the file by
+ * its manager, a person already there by the manager the file gives them
+ * (a HERE line) or else the one they have now. Back at the line, every line
+ * of the file on the way is refused, naming the others.
+ */
+async function herePersonRings(verdicts: LineVerdict[], above: PassOneInput['above'], column: string): Promise<void> {
+  const lineOfRow = new Map<string, number>();
+  for (const verdict of verdicts) if (verdict.row !== undefined) lineOfRow.set(verdict.row, verdict.line);
+  const storedAbove = new Map<string, string | null>();
+  const next = async (node: { line: number } | { row: string }): Promise<{ line: number } | { row: string } | null> => {
+    if ('row' in node) {
+      const line = lineOfRow.get(node.row);
+      if (line !== undefined) return { line };
+      if (above === undefined) return null;
+      if (!storedAbove.has(node.row)) for (const [row, boss] of await above([node.row])) storedAbove.set(row, boss);
+      const boss = storedAbove.get(node.row) ?? null;
+      return boss === null ? null : { row: boss };
+    }
+    const verdict = verdicts[node.line - 1]!;
+    if (verdict.row !== undefined && verdict.changesManager !== true) {
+      // A person already there whose manager stays: the one they have now.
+      if (above === undefined) return null;
+      if (!storedAbove.has(verdict.row!)) for (const [row, boss] of await above([verdict.row!])) storedAbove.set(row, boss);
+      const boss = storedAbove.get(verdict.row!) ?? null;
+      return boss === null ? null : { row: boss };
+    }
+    return verdict.outcome === 'new' || verdict.changesManager === true ? (verdict.manager ?? null) : null;
+  };
+  for (const start of verdicts) {
+    if (start.changesManager !== true || start.outcome !== 'here') continue;
+    const path: number[] = [start.line];
+    const seen = new Set<string>([`line:${String(start.line)}`]);
+    let node = await next({ line: start.line });
+    let ring = false;
+    for (let step = 0; node !== null && step < RING_STEPS; step += 1) {
+      const at: { line: number } | { row: string } = 'row' in node && lineOfRow.has(node.row) ? { line: lineOfRow.get(node.row)! } : node;
+      if ('line' in at && at.line === start.line) {
+        ring = true;
         break;
       }
-      chain.push(at);
-      at = managerOf.get(at);
+      const name = 'line' in at ? `line:${String(at.line)}` : `row:${at.row}`;
+      // A ring above that does not come back here is not this line's.
+      if (seen.has(name)) break;
+      seen.add(name);
+      if ('line' in at) path.push(at.line);
+      node = await next(at);
     }
-    let below: LineOutcome | undefined = at === undefined ? undefined : settled.get(at);
-    for (const one of chain.reverse()) {
-      const verdict = verdicts[one - 1]!;
-      const boss = managerOf.get(one);
-      if (boss !== undefined && (below === 'refused' || below === 'waiting')) {
-        Object.assign(verdict, { outcome: 'waiting', waitingOn: boss });
-        delete verdict.manager;
-      }
-      settled.set(one, verdict.outcome);
-      below = verdict.outcome;
+    if (!ring) continue;
+    for (const line of path) {
+      const verdict = verdicts[line - 1]!;
+      if (verdict.outcome !== 'new' && verdict.outcome !== 'here') continue;
+      Object.assign(verdict, { outcome: 'refused', reason: 'MANAGER_LOOP', column, lines: path.filter((other) => other !== line).sort((a, b) => a - b) });
+      delete verdict.changesManager;
+      delete verdict.manager;
     }
-    return settled.get(line)!;
-  };
-  for (const verdict of verdicts) outcomeOf(verdict.line);
+  }
+}
 
+/**
+ * A line whose manager is a line refused, or waiting itself, waits on it: a
+ * new person, and a change to a person already there. Run after each pass
+ * that refuses lines; the lines still open form no ring by then.
+ */
+export function settleWaiting(verdicts: LineVerdict[]): void {
+  const below = new Map<number, number[]>();
+  for (const verdict of verdicts) {
+    if (verdict.manager === undefined || !('line' in verdict.manager)) continue;
+    if (verdict.outcome !== 'new' && verdict.changesManager !== true) continue;
+    below.set(verdict.manager.line, [...(below.get(verdict.manager.line) ?? []), verdict.line]);
+  }
+  const queue = verdicts.filter((verdict) => verdict.outcome === 'refused' || verdict.outcome === 'waiting').map((verdict) => verdict.line);
+  while (queue.length > 0) {
+    const boss = queue.shift()!;
+    for (const line of below.get(boss) ?? []) {
+      const verdict = verdicts[line - 1]!;
+      if (verdict.outcome !== 'new' && !(verdict.outcome === 'here' && verdict.changesManager === true)) continue;
+      Object.assign(verdict, { outcome: 'waiting', waitingOn: boss });
+      delete verdict.manager;
+      delete verdict.changesManager;
+      queue.push(line);
+    }
+  }
+}
+
+/** Each outcome counted. */
+export function countLines(verdicts: readonly LineVerdict[]): Record<LineOutcome, number> {
   const counts: Record<LineOutcome, number> = { new: 0, here: 0, refused: 0, waiting: 0 };
   for (const verdict of verdicts) counts[verdict.outcome] += 1;
-  return { total: verdicts.length, counts, lines: verdicts };
+  return counts;
 }
 
 /** The names the file gives its people, lower-cased: a manager cell that is one of them is a name, not a key. */
@@ -504,35 +645,101 @@ export function sameKeyOf(source: PersonSource, root: ResolvedTable): (column: s
   };
 }
 
+/** A value found in a column: the row's key, whether the importer reaches it, and the other columns asked for. */
+export interface RowHit {
+  row: string;
+  reached: boolean;
+  values: Row;
+}
+
 /**
- * The rows of the person table holding these values in a key column: every
+ * The rows of a table holding these values in a column (compared as
+ * {@link sameKeyOf} compares them), with the other columns asked for: every
  * one, and whether the importer's read reaches it. A row they do not reach is
  * told only as taken, never as somebody.
  */
-export function keyLookupOf(source: PersonSource, root: ResolvedTable, reach: RowLimitContext | null): (column: string, values: readonly string[]) => Promise<ReadonlyMap<string, KeyHit>> {
-  const sameKey = sameKeyOf(source, root);
-  const test = reach === null ? null : rowLimitFor(reach, root.id, 'read');
+export function rowsHoldingOf(source: PersonSource, table: ResolvedTable, reach: RowLimitContext | null): (column: string, values: readonly string[], also?: readonly string[]) => Promise<ReadonlyMap<string, RowHit>> {
+  const sameKey = sameKeyOf(source, table);
+  const test = reach === null ? null : rowLimitFor(reach, table.id, 'read');
   const { db } = source;
-  return async (column, values) => {
+  const rules = tableRulesFor({ view: source.view, table });
+  return async (column, values, also = []) => {
     const same = sameKey(column);
-    const rules = tableRulesFor({ view: source.view, table: root });
     const asked = [...new Set(values.map((value) => {
       const stored = normalizeText(rules, { [column]: value })[column];
       return typeof stored === 'string' ? stored : value;
     }))];
-    const out = new Map<string, KeyHit>();
+    const read = [...new Set([...table.primaryKey, column, ...also])];
+    const out = new Map<string, RowHit>();
     for (let at = 0; at < asked.length; at += LOOKUP_BATCH) {
       const batch = asked.slice(at, at + LOOKUP_BATCH);
-      const select = () => db.selectFrom(root.id).select([...root.primaryKey, column].map((name) => db.dynamic.ref(name))).where((eb) => eb(db.dynamic.ref(column), 'in', batch));
+      const select = () => db.selectFrom(table.id).select(read.map((name) => db.dynamic.ref(name))).where((eb) => eb(db.dynamic.ref(column), 'in', batch));
       const all = (await select().execute()) as Row[];
-      const reached = test === null ? null : new Set(((await select().where(test(db, root.name)).execute()) as Row[]).map((row) => rowKeyOf(root, row)));
+      const reached = test === null ? null : new Set(((await select().where(test(db, table.name)).execute()) as Row[]).map((row) => rowKeyOf(table, row)));
       for (const row of all) {
         const value = row[column];
         if (typeof value !== 'string') continue;
-        const key = rowKeyOf(root, row);
+        const key = rowKeyOf(table, row);
         const k = same(value);
-        if (!out.has(k)) out.set(k, { row: key, reached: reached === null || reached.has(key) });
+        if (!out.has(k)) out.set(k, { row: key, reached: reached === null || reached.has(key), values: Object.fromEntries(also.map((name) => [name, row[name] ?? null])) });
       }
+    }
+    return out;
+  };
+}
+
+/**
+ * The rows of the person table holding these values in a key column, each
+ * with the manager it has now: every one, and whether the importer's read
+ * reaches it. A row they do not reach is told only as taken.
+ */
+export function keyLookupOf(source: PersonSource, root: ResolvedTable, reach: RowLimitContext | null, managerColumn?: string): (column: string, values: readonly string[]) => Promise<ReadonlyMap<string, KeyHit>> {
+  const holding = rowsHoldingOf(source, root, reach);
+  return async (column, values) => {
+    const out = new Map<string, KeyHit>();
+    for (const [key, hit] of await holding(column, values, managerColumn === undefined ? [] : [managerColumn])) {
+      const boss = managerColumn === undefined ? undefined : hit.values[managerColumn];
+      out.set(key, { row: hit.row, reached: hit.reached, ...(managerColumn === undefined ? {} : { manager: boss === null || boss === undefined ? null : String(boss) }) });
+    }
+    return out;
+  };
+}
+
+/** The managers these people have now, as row keys: a ring through the people already there is walked by it. */
+export function managersOf(source: PersonSource, root: ResolvedTable, managerColumn: string): (rows: readonly string[]) => Promise<ReadonlyMap<string, string | null>> {
+  const { db } = source;
+  const [key] = root.primaryKey;
+  return async (rows) => {
+    const out = new Map<string, string | null>();
+    if (key === undefined || root.primaryKey.length !== 1) return out;
+    const pks = rows.flatMap((row) => {
+      const pk = pkOfRowKey(root, row);
+      return pk === null ? [] : [pk[key]];
+    });
+    for (let at = 0; at < pks.length; at += LOOKUP_BATCH) {
+      const found = (await db.selectFrom(root.id).select([db.dynamic.ref(key), db.dynamic.ref(managerColumn)]).where((eb) => eb(db.dynamic.ref(key), 'in', pks.slice(at, at + LOOKUP_BATCH) as never)).execute()) as Row[];
+      for (const row of found) out.set(rowKeyOf(root, row), row[managerColumn] === null || row[managerColumn] === undefined ? null : String(row[managerColumn]));
+    }
+    return out;
+  };
+}
+
+/** Of these people already there, the ones the importer's update of the person table reaches. */
+export function updatableOf(source: PersonSource, root: ResolvedTable, reach: RowLimitContext | null): (rows: readonly string[]) => Promise<ReadonlySet<string>> {
+  const { db } = source;
+  const [key] = root.primaryKey;
+  const test = reach === null ? null : rowLimitFor(reach, root.id, 'update');
+  return async (rows) => {
+    if (test === null) return new Set(rows);
+    const out = new Set<string>();
+    if (key === undefined || root.primaryKey.length !== 1) return out;
+    const pks = rows.flatMap((row) => {
+      const pk = pkOfRowKey(root, row);
+      return pk === null ? [] : [pk[key]];
+    });
+    for (let at = 0; at < pks.length; at += LOOKUP_BATCH) {
+      const found = (await db.selectFrom(root.id).select(db.dynamic.ref(key)).where((eb) => eb(db.dynamic.ref(key), 'in', pks.slice(at, at + LOOKUP_BATCH) as never)).where(test(db, root.name)).execute()) as Row[];
+      for (const row of found) out.add(rowKeyOf(root, row));
     }
     return out;
   };

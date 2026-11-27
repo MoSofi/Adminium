@@ -8,48 +8,41 @@
  *   import is kept in `adminium_imports`, its `tableName` the person table and
  *   the install it follows in `options.people`.
  * - `GET /apps/:key/people/import/:id/preview`: what running it would do with
- *   each line, judged again as the importer's roles stand now. It writes nothing.
+ *   each line, judged again as the importer's roles stand now: the rows each
+ *   new person needs made (`willCreate`), and the lines that change a person
+ *   already there (`needsUpdate`). It writes nothing.
+ * - `POST /apps/:key/people/import/:id/run`: judged again, then the
+ *   `people-import-run` job (`people-accounts/import-run.ts`) writes it, as its
+ *   requester stands when it runs.
  *
- * Both ask `people:<grantKey>:manage` of the install, the read of its table of
- * people, and `create` on every table a line writes; and each table's own
- * create limits and read limits on the columns the file brings, as any import
- * does. An import is its requester's alone. A people import is never run or
+ * All ask `people:<grantKey>:manage` of the install, the read of its table of
+ * people, the read of every table a cell looks a row up in, and `create` on
+ * every table a line writes; and each table's own create limits and read
+ * limits on the columns the file brings, as any import does
+ * (`people-accounts/import-open.ts`). An import is its requester's alone. A people import is never run or
  * previewed by the plain import routes, which would read it as one table.
  */
-import { appTablesRepo, filesRepo, importsRepo, manifestsRepo, type DataImport, type MetaDb } from '@adminium/meta';
+import { importsRepo, manifestsRepo, type DataImport, type EnqueueJobInput, type Job, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
-import { unmaskAllows } from '../../crud/mask.js';
-import { assertImportReadable, readViewOf } from '../../crud/read-view.js';
-import { rowLimitContextOf } from '../../crud/row-limit-context.js';
-import { assertNotPrivate } from '../../crud/row-limit.js';
-import { parseCsv } from '../../data-io/csv.js';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
+import { ConflictError, NotFoundError } from '../../errors.js';
 import type { FileStore } from '../../files/store.js';
 import type { PeopleDoor } from '../../people-accounts/guard.js';
-import {
-  PEOPLE_IMPORT_MAX_LINES,
-  keyLookupOf,
-  passOne,
-  peopleImportShape,
-  personRecords,
-  resolvePeopleMapping,
-  sameKeyOf,
-  storedMappingOf,
-  type PassOneResult,
-  type PeopleImportShape,
-} from '../../people-accounts/import-plan.js';
+import { openPeopleImport, peopleFileText, peopleShapeFor, type OpenedPeopleImport } from '../../people-accounts/import-open.js';
+import { storedMappingOf } from '../../people-accounts/import-plan.js';
+import { PEOPLE_IMPORT_RUN_JOB } from '../../people-accounts/import-run.js';
 import type { PeopleDeps, PersonTable } from '../../people-accounts/service.js';
-import { assertImportCreatable, createLimitOf } from '../../rbac/update-limits.js';
 import { doorKey, peopleDoorFor } from './door.js';
 
 export interface PeopleImportDeps extends PeopleDeps {
   manager: Pick<ConnectionManager, 'data' | 'mustFind'>;
   storage: FileStore;
+  /** `jobs.enqueue` in compose. */
+  enqueue: (input: EnqueueJobInput) => Promise<Job>;
 }
 
 const doorParams = z.object({ key: doorKey });
@@ -80,80 +73,39 @@ const previewReply = z.object({
       key: z.string().optional(),
       row: z.string().optional(),
       manager: z.union([z.object({ line: z.number() }), z.object({ row: z.string() })]).optional(),
+      changesManager: z.literal(true).optional(),
     }),
   ),
-  /** The rows the run would make in each table a cell looks a row up in, by name. Filled by pass 2. */
+  /** The rows the run would make in each table a cell looks a row up in, by name: every department and position, with the department a new position joins. */
   willCreate: z.record(z.string(), z.array(z.object({ name: z.string(), within: z.string().optional() }))),
+  /** The lines that set or change the manager of a person already there: each needs the importer's update of that row. */
+  needsUpdate: z.array(z.number()),
 });
+const runReply = z.object({ jobId: z.string() });
 
 export function peopleImportRoutes(deps: PeopleImportDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const meta: MetaDb = deps.meta;
     const manifests = manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value });
     const imports = importsRepo(meta);
-    const files = filesRepo(meta);
     const actorOf = (request: FastifyRequest): string => (request.user as { id: string }).id;
 
-    async function readFileText(fileId: string, actorId: string): Promise<string> {
-      const upload = await files.findById(fileId);
-      if (upload === null || upload.kind !== 'import' || upload.deletedAt !== null) throw new NotFoundError(`Upload ${fileId} not found.`);
-      if (upload.uploadedBy !== actorId) throw new ForbiddenError('You can only import files you uploaded.', 'FORBIDDEN', {});
-      const stream = await deps.storage.read(upload);
-      stream.setEncoding('utf8');
-      let text = '';
-      for await (const chunk of stream) text += chunk as string;
-      return text;
-    }
-
-    /** The door, its block, and everything that refuses the import as a whole. */
-    async function shapeFor(door: PeopleDoor, person: PersonTable): Promise<PeopleImportShape> {
-      const names = await appTablesRepo(meta).realNames(person.connectionId, door.install.row.manifestKey);
-      const shape = peopleImportShape(door.install.document, person.view, names);
-      if (shape === null) throw new NotFoundError('This app brings in no people from a file.');
-      if ((await deps.manager.mustFind(person.connectionId)).readOnly) {
-        throw new ForbiddenError('This connection is read-only — Adminium never writes to it.', 'READ_ONLY_MODE', { connectionId: person.connectionId });
-      }
-      for (const ref of [shape.block.root, ...(shape.block.parts ?? []).map((part) => part.table)]) assertNotPrivate(shape.tables.get(ref)!, 'no file is brought in to it');
-      return shape;
-    }
-
     /** The whole file read and judged, as the importer's roles stand now. */
-    async function judge(request: FastifyRequest, person: PersonTable, shape: PeopleImportShape, fileId: string, asked: Readonly<Record<string, string | null>>) {
-      const rows = parseCsv(await readFileText(fileId, actorOf(request)));
-      const header = rows[0];
-      if (header === undefined) throw new ValidationFailedError('The file is empty.', {});
-      const records = personRecords(rows.slice(1));
-      if (records.length === 0) throw new ValidationFailedError('There are no people in the file.', {});
-      if (records.length > PEOPLE_IMPORT_MAX_LINES) {
-        throw new ValidationFailedError(`A file brings in at most ${String(PEOPLE_IMPORT_MAX_LINES)} people at a time.`, { reason: 'TOO_MANY_LINES', lines: records.length, max: PEOPLE_IMPORT_MAX_LINES });
-      }
-      const mapping = resolvePeopleMapping(shape, header, asked);
-
-      // Every table a line writes: the person's, and each part the file fills.
-      const permissions = await app.rbac.resolve(request);
-      const readView = readViewOf(person.view, permissions);
-      const written = new Set([shape.block.root, ...mapping.cells.filter((cell) => cell.kind !== 'within').map((cell) => cell.table)]);
-      for (const ref of written) {
-        const table = shape.tables.get(ref)!;
-        const permission = `table:${person.connectionId}:${table.id}:create`;
-        if (!(await request.can(permission))) throw new ForbiddenError('You may not add rows to a table this file fills.', 'TABLE_FORBIDDEN', { permission });
-        const columns = mapping.cells.filter((cell) => cell.table === ref && cell.kind !== 'within').map((cell) => ({ to: cell.column }));
-        assertImportReadable(readView, table.id, columns, null, null, unmaskAllows(permissions, person.connectionId, table.id));
-        assertImportCreatable(createLimitOf(permissions, person.connectionId, table.id), table.id, columns);
-      }
-
-      const reach = await rowLimitContextOf(meta, permissions, person.connectionId, person.view.model);
-      const result = await passOne({
-        shape,
-        mapping,
-        records,
-        sameKey: sameKeyOf(person, shape.root),
-        lookup: keyLookupOf(person, shape.root, reach),
-      });
-      return { mapping, result };
+    async function judge(request: FastifyRequest, door: PeopleDoor, person: PersonTable, fileId: string, asked: Readonly<Record<string, string | null>>): Promise<OpenedPeopleImport> {
+      const shape = await peopleShapeFor(meta, deps.manager, door, person);
+      const text = await peopleFileText(meta, deps.storage, fileId, actorOf(request));
+      return openPeopleImport({ meta, person, shape, door, permissions: await app.rbac.resolve(request), text, mapping: asked });
     }
 
-    const reportOf = (result: PassOneResult) => ({ total: result.total, counts: result.counts });
+    /** The requester's own import, at the door of the install it follows, still waiting to run. */
+    async function readyImport(request: FastifyRequest, door: PeopleDoor, id: string): Promise<DataImport> {
+      const row = await imports.findById(id);
+      if (row === null || row.requestedBy !== actorOf(request) || row.options.people?.installId !== door.install.row.id) throw new NotFoundError(`Import ${id} not found.`);
+      if (row.status !== 'ready') throw new ConflictError(`Import is ${row.status}.`, 'CONFLICT', { status: row.status });
+      return row;
+    }
+
+    const reportOf = ({ result }: OpenedPeopleImport) => ({ total: result.total, counts: result.counts });
 
     app.post(
       '/apps/:key/people/import',
@@ -164,24 +116,23 @@ export function peopleImportRoutes(deps: PeopleImportDeps): FastifyPluginAsyncZo
       },
       async (request, reply) => {
         const { door, person } = await peopleDoorFor(deps, manifests, request, request.params.key);
-        const shape = await shapeFor(door, person);
-        const { mapping, result } = await judge(request, person, shape, request.body.fileId, request.body.mapping);
+        const opened = await judge(request, door, person, request.body.fileId, request.body.mapping);
         const row = await imports.create({
           connectionId: person.connectionId,
-          tableName: shape.root.id,
+          tableName: person.table.id,
           requestedBy: actorOf(request),
           fileId: request.body.fileId,
-          mapping: mapping.stored,
+          mapping: opened.mapping.stored,
           options: { mode: 'insert', people: { installId: door.install.row.id } },
         });
-        await imports.markReady(row.id, { total: result.total });
+        await imports.markReady(row.id, { total: opened.result.total });
         await app.rbac.audit(request, {
           category: 'data',
           action: 'people.import.create',
           connectionId: person.connectionId,
-          changes: { after: { importId: row.id, install: door.install.row.id, table: shape.root.id, ...reportOf(result) } },
+          changes: { after: { importId: row.id, install: door.install.row.id, table: person.table.id, ...reportOf(opened) } },
         });
-        return reply.status(201).send({ id: row.id, report: reportOf(result) });
+        return reply.status(201).send({ id: row.id, report: reportOf(opened) });
       },
     );
 
@@ -194,18 +145,32 @@ export function peopleImportRoutes(deps: PeopleImportDeps): FastifyPluginAsyncZo
       },
       async (request) => {
         const { door, person } = await peopleDoorFor(deps, manifests, request, request.params.key);
-        const row: DataImport | null = await imports.findById(request.params.id);
-        // Its requester's alone, and only at the door of the install it follows.
-        if (row === null || row.requestedBy !== actorOf(request) || row.options.people?.installId !== door.install.row.id) throw new NotFoundError(`Import ${request.params.id} not found.`);
-        if (row.status !== 'ready') throw new ConflictError(`Import is ${row.status}.`, 'CONFLICT', { status: row.status });
-        const shape = await shapeFor(door, person);
-        const { result } = await judge(request, person, shape, row.fileId, storedMappingOf(row));
-        const willCreate: Record<string, { name: string; within?: string }[]> = {};
-        for (const one of shape.block.findOrCreate ?? []) {
-          willCreate[one.table] = [];
-          if (one.within !== undefined) willCreate[one.within.table] = [];
-        }
-        return { ...reportOf(result), lines: result.lines, willCreate };
+        const row = await readyImport(request, door, request.params.id);
+        const opened = await judge(request, door, person, row.fileId, storedMappingOf(row));
+        return { ...reportOf(opened), lines: opened.result.lines.map(({ message: _message, ...line }) => line), willCreate: opened.two.willCreate, needsUpdate: opened.needsUpdate };
+      },
+    );
+
+    app.post(
+      '/apps/:key/people/import/:id/run',
+      {
+        onRequest: app.requireAuth,
+        config: { audience: 'staff', rateLimitBucket: 'people-door', audit: audited('rbac') },
+        schema: { params: importParams, response: { 202: runReply } },
+      },
+      async (request, reply) => {
+        const { door, person } = await peopleDoorFor(deps, manifests, request, request.params.key);
+        const row = await readyImport(request, door, request.params.id);
+        // Judged again now: a grant taken away since the preview refuses the run whole, before anything is queued.
+        const opened = await judge(request, door, person, row.fileId, storedMappingOf(row));
+        const job = await deps.enqueue({ kind: PEOPLE_IMPORT_RUN_JOB, payload: { importId: row.id, userId: actorOf(request) }, dedupeKey: `${PEOPLE_IMPORT_RUN_JOB}:${row.id}`, maxAttempts: 1 });
+        await app.rbac.audit(request, {
+          category: 'data',
+          action: 'people.import.run',
+          connectionId: person.connectionId,
+          changes: { after: { importId: row.id, jobId: job.id, ...reportOf(opened) } },
+        });
+        return reply.status(202).send({ jobId: job.id });
       },
     );
   };
