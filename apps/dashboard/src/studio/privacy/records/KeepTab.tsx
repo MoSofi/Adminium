@@ -4,13 +4,14 @@
  * per app with its record classes (comp lines 130–227). The change drawer is
  * `PeriodDrawer.tsx`.
  *
- * Departures from the comp, each forced by a finding in `81-comp-map/P6.md`:
- *  - the server's logs are one group of their own, above the apps (F12), and
- *    sign-in events have no Change button;
- *  - the sweep also says "Hasn't run yet" and "Didn't run last night" (F19);
+ * Departures from the comp, each because the comp's version would mislead:
+ *  - the server's logs are one group of their own, above the apps, since no
+ *    app owns them, and sign-in events have no Change button;
+ *  - the sweep also says "Hasn't run yet" and "Didn't run last night", so a
+ *    sweep that never ran does not read as a clean one;
  *  - "Next sweep" is always the next nightly run, with a class's first due
- *    date under it when that is later (F18);
- *  - someone without `privacy.manage` sees Change disabled, and why (F1).
+ *    date under it when that is later;
+ *  - someone without `privacy.manage` sees Change disabled, and why.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
