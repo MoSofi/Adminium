@@ -203,6 +203,58 @@ export async function erasePhonePerson(phone: string, confirm: string): Promise<
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/phone/erase', { phone, confirm })).data;
 }
 
+// --- a person with a staff account -------------------------------------------------
+
+/** A staff account the finder found: who they are, and whether they could still sign in. */
+export interface StaffFound {
+  id: string;
+  name: string;
+  /** Their sign-in name, for an account with no mailbox; null when they sign in with an address. */
+  signInName: string | null;
+  /** Their address, when they sign in with one; null for a sign-in name and for an erased account. */
+  email: string | null;
+  status: string;
+  erased: boolean;
+}
+
+/**
+ * Staff accounts by name or sign-in name (`privacy.manage` alone). The words
+ * typed go to the server in this one request and are kept nowhere here: not
+ * in the page's address and not in a query key.
+ */
+export async function findStaff(q: string): Promise<StaffFound[]> {
+  return (await api.get<{ data: StaffFound[] }>(`/api/v1/privacy/staff?q=${encodeURIComponent(q)}`)).data;
+}
+
+export interface StaffErasePreview extends ErasePreview {
+  /** Who they will read as in the logs. */
+  pseudonym: string;
+}
+
+/** What erasing a staff person would do, by their account. Refused (409/403, `details.reason`) as the erasure would be. */
+export async function previewStaffErasure(userId: string): Promise<StaffErasePreview> {
+  return (await api.post<{ data: StaffErasePreview }>('/api/v1/privacy/staff/erase/preview', { userId })).data;
+}
+
+export interface StaffEraseResult extends EraseResult {
+  pseudonym: string;
+}
+
+/** The erasure of a staff person, confirmed by their sign-in name or address typed again. */
+export async function eraseStaffPerson(userId: string, confirm: string): Promise<StaffEraseResult> {
+  return (await api.post<{ data: StaffEraseResult }>('/api/v1/privacy/staff/erase', { userId, confirm })).data;
+}
+
+/** Turns their staff account off, as Team does (`users.manage`): what an erasure needs first. */
+export async function turnOffStaffAccount(userId: string): Promise<void> {
+  await api.patch(`/api/v1/users/${encodeURIComponent(userId)}`, { status: 'suspended' });
+}
+
+/** "Download everything" for a staff person, by their account. */
+export async function requestStaffExport(userId: string): Promise<PrivacyExport> {
+  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/staff/exports', { userId })).data;
+}
+
 // --- "Download everything" ------------------------------------------------------
 
 export interface PrivacyExport {

@@ -39791,6 +39791,190 @@
     "status": "mt",
     "srcHash": "fb6e2beb6d83"
   },
+  "studio.privacy.staff.accountOff": {
+    "status": "mt",
+    "srcHash": "97acda40b848"
+  },
+  "studio.privacy.staff.accountOffBody": {
+    "status": "mt",
+    "srcHash": "89aa64b04de1"
+  },
+  "studio.privacy.staff.accountOn": {
+    "status": "mt",
+    "srcHash": "a775ac1766aa"
+  },
+  "studio.privacy.staff.accountOnAsk": {
+    "status": "mt",
+    "srcHash": "498e95e9d381"
+  },
+  "studio.privacy.staff.accountOnBody": {
+    "status": "mt",
+    "srcHash": "bb7a00f13515"
+  },
+  "studio.privacy.staff.accountRow": {
+    "status": "mt",
+    "srcHash": "85a8117ba86d"
+  },
+  "studio.privacy.staff.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "studio.privacy.staff.confirmAddress": {
+    "status": "mt",
+    "srcHash": "02d19e72f91e"
+  },
+  "studio.privacy.staff.confirmSignIn": {
+    "status": "mt",
+    "srcHash": "e72e1422fc41"
+  },
+  "studio.privacy.staff.downloadLabel": {
+    "status": "mt",
+    "srcHash": "db58fc9d8852"
+  },
+  "studio.privacy.staff.emptied": {
+    "status": "mt",
+    "srcHash": "3dd3aead9f35"
+  },
+  "studio.privacy.staff.erase": {
+    "status": "mt",
+    "srcHash": "cb71af06c7a2"
+  },
+  "studio.privacy.staff.eraseLabel": {
+    "status": "mt",
+    "srcHash": "1951ec0a9211"
+  },
+  "studio.privacy.staff.goHolds": {
+    "status": "mt",
+    "srcHash": "b745cccc88ed"
+  },
+  "studio.privacy.staff.gone": {
+    "status": "mt",
+    "srcHash": "50d771dfa88f"
+  },
+  "studio.privacy.staff.list": {
+    "status": "mt",
+    "srcHash": "f3ff9f0cc443"
+  },
+  "studio.privacy.staff.mismatch": {
+    "status": "mt",
+    "srcHash": "0d7a1a704066"
+  },
+  "studio.privacy.staff.none": {
+    "status": "mt",
+    "srcHash": "dd929a6ed000"
+  },
+  "studio.privacy.staff.nothingStays": {
+    "status": "mt",
+    "srcHash": "b0099e2c022b"
+  },
+  "studio.privacy.staff.nowReads": {
+    "status": "mt",
+    "srcHash": "498f4d917c6b"
+  },
+  "studio.privacy.staff.offFirst": {
+    "status": "mt",
+    "srcHash": "6da87299685f"
+  },
+  "studio.privacy.staff.pseudonym": {
+    "status": "mt",
+    "srcHash": "1fba2a97c6db"
+  },
+  "studio.privacy.staff.q": {
+    "status": "mt",
+    "srcHash": "93255871e08d"
+  },
+  "studio.privacy.staff.refuse.kept": {
+    "status": "mt",
+    "srcHash": "66ebd041c341"
+  },
+  "studio.privacy.staff.refuse.liftFirst": {
+    "status": "mt",
+    "srcHash": "757acea9e2a8"
+  },
+  "studio.privacy.staff.refuse.nothing": {
+    "status": "mt",
+    "srcHash": "40015d959573"
+  },
+  "studio.privacy.staff.refuse.open": {
+    "status": "mt",
+    "srcHash": "79a0271e4091"
+  },
+  "studio.privacy.staff.refuse.openTitle": {
+    "status": "mt",
+    "srcHash": "0483d0e624ea"
+  },
+  "studio.privacy.staff.refuse.self": {
+    "status": "mt",
+    "srcHash": "80d1a0c1ffcb"
+  },
+  "studio.privacy.staff.refuse.selfTitle": {
+    "status": "mt",
+    "srcHash": "363b280511aa"
+  },
+  "studio.privacy.staff.refuse.superAdmin": {
+    "status": "mt",
+    "srcHash": "b89f7a3dcad3"
+  },
+  "studio.privacy.staff.refuse.title": {
+    "status": "mt",
+    "srcHash": "7206bebbeb2f"
+  },
+  "studio.privacy.staff.status.active": {
+    "status": "mt",
+    "srcHash": "e1a78b4779c0"
+  },
+  "studio.privacy.staff.status.erased": {
+    "status": "mt",
+    "srcHash": "b948fdec31ea"
+  },
+  "studio.privacy.staff.status.invited": {
+    "status": "mt",
+    "srcHash": "d26c43c65ebf"
+  },
+  "studio.privacy.staff.status.off": {
+    "status": "mt",
+    "srcHash": "c4b44603a690"
+  },
+  "studio.privacy.staff.status.sample": {
+    "status": "mt",
+    "srcHash": "119e245d429f"
+  },
+  "studio.privacy.staff.sub": {
+    "status": "mt",
+    "srcHash": "d543510fa285"
+  },
+  "studio.privacy.staff.title": {
+    "status": "mt",
+    "srcHash": "16086e964e28"
+  },
+  "studio.privacy.staff.turnOff": {
+    "status": "mt",
+    "srcHash": "58ec12e438b0"
+  },
+  "studio.privacy.staff.turnOffFailed": {
+    "status": "mt",
+    "srcHash": "bf84aa96060a"
+  },
+  "studio.privacy.staff.typeAddress": {
+    "status": "mt",
+    "srcHash": "f86068ef8431"
+  },
+  "studio.privacy.staff.typeSignIn": {
+    "status": "mt",
+    "srcHash": "8ba7acd3e6ad"
+  },
+  "studio.privacy.staff.undone": {
+    "status": "mt",
+    "srcHash": "3a81fa9a6291"
+  },
+  "studio.privacy.staff.whatStays": {
+    "status": "mt",
+    "srcHash": "55e78f3ef1fb"
+  },
+  "studio.privacy.staff.willEmpty": {
+    "status": "mt",
+    "srcHash": "f18d16c61f9f"
+  },
   "studio.privacy.tab.keeping": {
     "status": "mt",
     "srcHash": "aa413501810c"

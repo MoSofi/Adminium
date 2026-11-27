@@ -17,6 +17,10 @@
  *    same erase dialog by that number.
  *  - "Erase…" opens the erase dialog (`EraseDialog.tsx`); once it is done,
  *    the "Erased" line with the way to the audit log.
+ *  - Someone with a staff account is found by name or sign-in name instead,
+ *    and only by whoever manages privacy for the whole server
+ *    (`StaffPersonCard.tsx`, its own chunk): the same download, and an erase
+ *    by the account.
  *
  * The address (or number) typed is held in this tab's state alone: it goes to the
  * server in request bodies, never in the page's address, a query key or a
@@ -57,13 +61,14 @@ import {
   Smartphone,
   Star,
 } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Input, Skeleton } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
+import { AuditLink } from './AuditLink.js';
 import { EraseDialog, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
 import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestExport, requestPhoneExport, type FoundSource, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
@@ -192,6 +197,12 @@ function initialsOf(name: string): string {
   return letters.join('').toLocaleUpperCase(locale());
 }
 
+/** Only a manager of the whole server's privacy ever sees it: its own chunk. */
+const StaffPersonCardLazy = lazy(async () => {
+  const mod = await import('./StaffPersonCard.js');
+  return { default: mod.StaffPersonCard };
+});
+
 const GROUPS = ['gave', 'agreed', 'held'] as const;
 
 function groupWords(group: (typeof GROUPS)[number]): string {
@@ -208,6 +219,8 @@ function groupWords(group: (typeof GROUPS)[number]): string {
 export function PersonDataTab(): ReactNode {
   const toasts = useAppToasts();
   const queryClient = useQueryClient();
+  const bootstrap = useQuery(bootstrapQuery());
+  const managesStaff = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'privacy.manage');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<PersonFound | null>(null);
@@ -318,6 +331,12 @@ export function PersonDataTab(): ReactNode {
       )}
 
       <PhoneCard phone={phone} onPhone={setPhone} onErase={() => setErasing({ kind: 'phone', phone: phone.trim() })} />
+
+      {managesStaff ? (
+        <Suspense fallback={<Skeleton className="h-[120px] w-full" />}>
+          <StaffPersonCardLazy />
+        </Suspense>
+      ) : null}
 
       <Downloads />
 
@@ -443,18 +462,6 @@ function PhoneCard({ phone, onPhone, onErase }: { phone: string; onPhone: (next:
         )}
       </form>
     </Card>
-  );
-}
-
-/** "Open the audit log": the erasure is its newest entry. Only for a reader of the log. */
-function AuditLink(): ReactNode {
-  const navigate = useNavigate();
-  const bootstrap = useQuery(bootstrapQuery());
-  if (bootstrap.data === undefined || !holdsSystemAction(bootstrap.data, 'audit.read')) return null;
-  return (
-    <Button variant="link" className="min-h-[34px] text-body-sm font-bold" onClick={() => void navigate({ to: '/audit' })}>
-      {t('studio:privacy.person.audit', 'Open the audit log')}
-    </Button>
   );
 }
 
