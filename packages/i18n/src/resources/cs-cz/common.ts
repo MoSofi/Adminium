@@ -48,7 +48,8 @@ export default {
       "identifierInvalid": "Zadejte svůj e-mail nebo přihlašovací jméno.",
       "invalidIdentifier": "Přihlašovací jméno nebo e-mail a heslo si neodpovídají.",
       "passwordSetSubtitleName": "Přihlaste se e-mailem nebo přihlašovacím jménem a heslem, které jste si právě zvolili.",
-      "haveCode": "Máte kód?"
+      "haveCode": "Máte kód?",
+      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo."
     },
     "forgot": {
       "title": "Obnovení hesla",

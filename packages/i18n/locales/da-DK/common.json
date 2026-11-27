@@ -38,7 +38,8 @@
       "identifierInvalid": "Indtast din e-mail eller dit loginnavn.",
       "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
       "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt.",
-      "haveCode": "Har du en kode?"
+      "haveCode": "Har du en kode?",
+      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen."
     },
     "forgot": {
       "title": "Nulstil din adgangskode",

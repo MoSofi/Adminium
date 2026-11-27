@@ -21,7 +21,7 @@ import { StaffHandover } from './StaffHandover.js';
 
 export function LoginPage() {
   const router = useRouter();
-  const { returnTo, next, passwordSet } = useSearch({ from: '/login' });
+  const { returnTo, next, passwordSet, why } = useSearch({ from: '/login' });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // On an app's staff address the words are the venue's (`App Address Pages.dc.html`).
@@ -80,7 +80,10 @@ export function LoginPage() {
               : surface === undefined
                 ? t('auth.signIn.title', 'Welcome back')
                 : t('auth.signIn.submit', 'Sign in'),
-          ...(passwordSet === '1'
+          // Signed out by an app's screens for being idle: the line says so, and is read out once.
+          ...(why === 'idle' && passwordSet !== '1'
+            ? { subtitle: <span role="status">{t('auth.signIn.idle', 'You were signed out after a while without use. Nothing was left on screen.')}</span> }
+            : passwordSet === '1'
             ? {
                 subtitle: names
                   ? t('auth.signIn.passwordSetSubtitleName', 'Sign in with your email or sign-in name and the password you just chose.')

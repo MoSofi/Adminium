@@ -48,7 +48,8 @@ export default {
       "identifierInvalid": "Enter your email or sign-in name.",
       "invalidIdentifier": "That sign-in name or email and password don’t match.",
       "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
-      "haveCode": "Have a code?"
+      "haveCode": "Have a code?",
+      "idle": "You were signed out after a while without use. Nothing was left on screen."
     },
     "forgot": {
       "title": "Reset your password",
