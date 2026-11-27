@@ -8,9 +8,11 @@
 import { readLogRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { openTextAudience } from '../src/sms/marketing/index.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const ADDRESS = 'noa@example.test';
+const PHONE = '+4915123456789';
 const id = { ref: 'id', type: 'int', role: 'pk' };
 
 const app = (): Record<string, unknown> => ({
@@ -23,7 +25,7 @@ const app = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: '0.3.76' },
   requiredSchema: {
     prefixed: true,
     tables: [
@@ -32,11 +34,11 @@ const app = (): Record<string, unknown> => ({
         keyField: 'name',
         access: 'named',
         readLog: { subject: 'id' },
-        columns: [id, { ref: 'name', type: 'text', maxLength: 80, nullable: true }, { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { personal: true } }],
+        columns: [id, { ref: 'name', type: 'text', maxLength: 80, nullable: true }, { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { personal: true } }, { ref: 'phone', type: 'text', maxLength: 40, nullable: true, rules: { personal: true } }],
       },
     ],
   },
-  people: [{ table: 'people', kind: 'people', email: 'email', name: 'name' }],
+  people: [{ table: 'people', kind: 'people', email: 'email', name: 'name', phone: 'phone' }],
   roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@people:read', 'table:@people:create', 'page:@staff-people:view'] }],
   pages: [{ ref: 'staff-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'people' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
@@ -58,7 +60,7 @@ for (const [dialect, reachable] of LEGS) {
 
     beforeAll(async () => {
       s = await wholeServer(dialect, app(), { people: { rita: ['clerk'] } });
-      const made = await s.make('owner', 'people', { name: 'Noa Hughes', email: ADDRESS });
+      const made = await s.make('owner', 'people', { name: 'Noa Hughes', email: ADDRESS, phone: PHONE });
       expect(said(made), made.body).toBe('ok');
       rowKey = String((made.json() as { data: { id: unknown } }).data.id);
     }, 180_000);
@@ -100,6 +102,21 @@ for (const [dialect, reachable] of LEGS) {
       expect(refused.statusCode).toBe(503);
     });
 
+    it('logs a download asked for by phone number, as one asked for by address', async () => {
+      const asked = await s.send('owner', 'POST', '/api/v1/privacy/phone/exports', { phone: PHONE });
+      expect(said(asked), asked.body).toBe('ok');
+      const exportId = (asked.json() as { data: { id: string } }).data.id;
+      await s.jobs();
+      expect((await logged()).map((row) => [row.door, row.rowKey]).sort()).toEqual([['privacy', exportId], ['privacy', rowKey]].sort());
+
+      // And none is made by phone either when the log cannot be written.
+      const again = await s.send('owner', 'POST', '/api/v1/privacy/phone/exports', { phone: PHONE });
+      const secondId = (again.json() as { data: { id: string } }).data.id;
+      await broken(() => s.jobs());
+      const row = await s.get('owner', `/api/v1/privacy/exports/${secondId}`);
+      expect((row.json() as { data: { status: string } }).data.status).toBe('failed');
+    });
+
     it('makes no download when the log cannot be written', async () => {
       const asked = await s.send('owner', 'POST', '/api/v1/privacy/exports', { address: ADDRESS });
       const exportId = (asked.json() as { data: { id: string } }).data.id;
@@ -108,12 +125,24 @@ for (const [dialect, reachable] of LEGS) {
       expect((row.json() as { data: { status: string } }).data.status).toBe('failed');
     });
 
+    it('is no audience for a marketing text, even to the Super Admin', async () => {
+      const opened = await openTextAudience(
+        { meta: s.meta, manager: s.manager, consent: { decide: () => Promise.reject(new Error('never asked')) }, country: () => Promise.resolve('DE') },
+        s.ids['owner']!,
+        { connectionId: s.connectionId, table: s.t('people') },
+      );
+      expect(opened).toMatchObject({ refuse: 'cannot-read' });
+      expect(await logged()).toEqual([]);
+    });
+
     it('says when the whole database leaves, and stops if it cannot', async () => {
       const refused = await broken(() => s.send('owner', 'POST', '/api/v1/export/zip'));
       expect(said(refused)).toBe('503 READ_LOG_UNAVAILABLE');
       const res = await s.send('owner', 'POST', '/api/v1/export/zip');
       expect(said(res), res.body).toBe('ok');
       expect((await logged()).map((row) => [row.door, row.connectionId, row.tableRef, row.rowKey])).toEqual([['zip', s.connectionId, '*', '*']]);
+      // The file is made after the answer: wait for it, so closing the server meets no half-written folder.
+      await expect.poll(async () => ((await s.get('owner', '/api/v1/export/zip')).json() as { export: { state: string } | null }).export?.state, { timeout: 60_000, interval: 100 }).not.toBe('preparing');
     });
   });
 }
