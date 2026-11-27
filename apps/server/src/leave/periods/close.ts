@@ -9,6 +9,7 @@ import { leaveCore as core } from '@adminium/manifest';
 import { AppError, ValidationFailedError } from '../../errors.js';
 import { applyReplay, postEntry, postLot } from '../apply.js';
 import { policyOn, presetFor, todayOf, type LeaveSetup } from '../facts.js';
+import { replayDays, replayLots } from '../replay-input.js';
 import { applyContextOf } from './context.js';
 import { closeLotsOf } from './lots.js';
 import { noticesFor } from './notice-facts.js';
@@ -114,7 +115,43 @@ export const closeRun: RunKind = {
     await applyReplay(apply, { mode: 'absorb', touched: [...line.sources.map((one) => one.id), ...carried] });
     return [];
   },
-  undo() {
-    throw new AppError(501, 'LEAVE_RUN_NOT_BUILT', 'Undoing a close is not built yet.');
+  async undo(ctx, stored) {
+    const line = stored.figures as unknown as core.CloseLine;
+    const lineId = stored.id;
+    const typeId = stored.typeId!;
+    const apply = applyContextOf(ctx, typeId);
+    const sourceIds = new Set(line.sources.map((one) => one.id));
+    const lots = await ctx.kept.lots(ctx.person.id, typeId);
+    const entries = await ctx.kept.entries(lots.map((lot) => lot.id));
+    const carried = lots.filter((lot) => lot.postKey.startsWith(`carry:${lineId}:`));
+    const carriedIds = new Set(carried.map((lot) => lot.id));
+    const ours = (entry: { postKey: string }): boolean => entry.postKey.startsWith(`carry-out:${lineId}:`) || entry.postKey.startsWith(`lapse:${lineId}:`) || entry.postKey.startsWith(`in:carry:${lineId}:`);
+    // A day recorded since took back a lapse or handed days back on these lots: that history stands, and a correction says the rest.
+    if (entries.some((entry) => sourceIds.has(entry.lotId) && (entry.kind === 'lapse-fix' || entry.kind === 'restore-out'))) throw new AppError(409, 'LEAVE_RUN_MOVED_SINCE', 'Days recorded since have moved these lots. Post a correction instead.');
+    // What this line did, taken out in memory first: the person must not be left short by it.
+    const before = (state: (lot: (typeof lots)[number]) => 'open' | 'held' | 'sealed') => lots.filter((lot) => !carriedIds.has(lot.id)).map((lot) => ({ ...lot, state: state(lot) }));
+    const prior = line.stage === 'held' ? 'held' : 'open';
+    const days = replayDays((await ctx.kept.days(ctx.person.id)).filter((row) => row.typeId === typeId));
+    const shortNow = core.replayLeave({ mode: 'judge', lots: replayLots(lots, entries), days }).shortBy;
+    const shortAfter = core.replayLeave({ mode: 'judge', lots: replayLots(before((lot) => (sourceIds.has(lot.id) ? prior : lot.state)), entries.filter((entry) => !ours(entry))), days }).shortBy;
+    if (shortAfter > shortNow) {
+      const taken = shortAfter - shortNow;
+      const spent = taken / core.UNITS_PER_DAY;
+      throw new AppError(409, 'LEAVE_RUN_SPENT', `${String(spent)} of these days ${spent === 1 ? 'is' : 'are'} already taken. Post a correction instead.`, { shortBy: taken });
+    }
+    // The charges on the carried lots go first, then what this line posted, then the lots it made.
+    const dayIds = (await ctx.kept.days(ctx.person.id)).map((row) => row.id);
+    await ctx.kept.remove('charges', (await ctx.kept.charges(dayIds)).filter((charge) => carriedIds.has(charge.lotId)).map((charge) => charge.id));
+    const keys = [...line.sources.flatMap((one) => [`carry-out:${lineId}:${one.id}`, `lapse:${lineId}:${one.id}`, `in:carry:${lineId}:${one.id}`])];
+    const entryIds: string[] = [];
+    for (const key of keys) {
+      const row = await ctx.kept.byPostKey('entries', key);
+      if (row !== null) entryIds.push(String(row['id']));
+    }
+    await ctx.kept.remove('entries', entryIds);
+    await ctx.kept.remove('lots', [...carriedIds]);
+    for (const id of sourceIds) await ctx.kept.update('lots', id, { state: prior });
+    await applyReplay(apply, { mode: 'absorb', touched: [...sourceIds] });
+    return [];
   },
 };

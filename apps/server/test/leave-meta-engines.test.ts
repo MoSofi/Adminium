@@ -121,7 +121,7 @@ for (const engine of META_ENGINES) {
       expect(await card()).toBe('hr');
     });
 
-    it('proves a notice by its relay stamp read through this store, and audits a run applied', async () => {
+    it('proves a notice by its relay stamp read through this store, and audits a run applied and undone, and a fresh notice', async () => {
       await inPersonTransaction(w, 'sqlite', PERSON.bob, async (ctx) => {
         await openYears(ctx, [2026]);
         await applyReplay(ctx, { mode: 'absorb' });
@@ -147,6 +147,18 @@ for (const engine of META_ENGINES) {
         const applied = await w.send('hana', 'POST', kept(`/runs/${proved.run}/apply`), {});
         expect(said(applied), applied.body).toBe('ok');
         expect(await audited('leave.run.apply')).toBe(1);
+        const [line] = await w.rows(`SELECT id FROM ${w.real('period_run_lines')} WHERE run_id = '${proved.run}' AND employee_id = '${String(PERSON.bob)}'`);
+        const undone = await w.send('hana', 'POST', kept(`/runs/${proved.run}/undo`), { lines: [String(line!['id'])] });
+        expect(said(undone), undone.body).toBe('ok');
+        expect((JSON.parse(undone.body) as { data: { undone: string[] } }).data.undone).toEqual([String(line!['id'])]);
+        expect(await audited('leave.run.undo')).toBe(1);
+        // A lot the gate held gets a fresh notice from HR, and that is audited too. Held days go first, so Bob's booked days take some.
+        await w.rows(`INSERT INTO ${w.real('leave_lots')} (employee_id, person_user_id, leave_type_id, tier, source_year, usable_from, expires_on, state, amount, used, moved, "left", post_key) VALUES ('${String(PERSON.bob)}', '${w.ids['bob']!}', '${String(TYPE.annual)}', NULL, 2025, '2025-01-01', '2025-12-31', 'held', 50000, 0, 0, 50000, 'grant:meta-engine-held')`);
+        const [lot] = await w.rows(`SELECT id FROM ${w.real('leave_lots')} WHERE post_key = 'grant:meta-engine-held'`);
+        const fresh = await w.send('hana', 'POST', kept(`/expiry/${String(lot!['id'])}/fresh`));
+        expect(fresh.statusCode, fresh.body).toBe(201);
+        expect((JSON.parse(fresh.body) as { data: { at_risk: number } }).data.at_risk).toBeGreaterThan(40_000);
+        expect(await audited('leave.expiry.fresh')).toBe(1);
       } finally {
         now = LEAVE_NOW;
       }
