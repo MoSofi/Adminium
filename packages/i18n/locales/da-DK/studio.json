@@ -872,6 +872,10 @@
         "title": "En rolle kan administrere medarbejderkonti",
         "body": "{roles} kan invitere denne apps medarbejdere, suspendere dem og udstede nye loginlinks til dem. De kan ikke tildele roller."
       },
+      "leaveReportGrants": {
+        "title": "En rolle kan lave fraværsrapporten til bogholderen",
+        "body": "{roles} kan downloade alle medarbejderes fravær for en periode, sygedage medregnet, som en fil til lønnen. Hver rapport gemmes i læseloggen."
+      },
       "footerStepVersion": "Trin {n} af {total} · {app} {version}",
       "refundGrants": {
         "title": "Hvem må refundere onlinebetalinger",

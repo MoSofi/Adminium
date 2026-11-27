@@ -31147,6 +31147,14 @@
     "status": "mt",
     "srcHash": "5e48a5e9b6ee"
   },
+  "studio.hostedApps.install.leaveReportGrants.body": {
+    "status": "mt",
+    "srcHash": "551d85883349"
+  },
+  "studio.hostedApps.install.leaveReportGrants.title": {
+    "status": "mt",
+    "srcHash": "e788ed469a7a"
+  },
   "studio.hostedApps.install.madeHere": {
     "status": "mt",
     "srcHash": "5f73b1ca305f"

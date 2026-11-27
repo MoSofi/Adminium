@@ -2,7 +2,7 @@
 /**
  * "Who opened what" (comp lines 264–309, export dialog 506–515). It shows that
  * something was opened, never the value. A confidential title reads "A
- * confidential document" for anyone but that table's very reader (F6), which
+ * confidential document" for anyone but that table's very reader, which
  * the server decides. Reading this page is itself logged.
  */
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';

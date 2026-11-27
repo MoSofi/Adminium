@@ -882,6 +882,10 @@ export default {
         "title": "Un rôle peut gérer les comptes du personnel",
         "body": "{roles} peuvent inviter le personnel de cette app, le suspendre et lui remettre de nouveaux liens de connexion. Ils ne peuvent attribuer aucun rôle."
       },
+      "leaveReportGrants": {
+        "title": "Un rôle peut établir le rapport de congés pour le comptable",
+        "body": "{roles} peuvent télécharger les congés de tout le personnel sur une période, jours de maladie compris, sous forme de fichier pour la paie. Chaque rapport est consigné dans le journal des consultations."
+      },
       "footerStepVersion": "Étape {n} sur {total} · {app} {version}",
       "refundGrants": {
         "title": "Qui peut rembourser les paiements en ligne",

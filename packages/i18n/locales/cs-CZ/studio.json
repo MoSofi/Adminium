@@ -872,6 +872,10 @@
         "title": "Role může spravovat účty zaměstnanců",
         "body": "{roles} mohou zvát zaměstnance této aplikace, pozastavovat je a vydávat jim nové přihlašovací odkazy. Role přidělovat nemohou."
       },
+      "leaveReportGrants": {
+        "title": "Role může vytvořit přehled dovolených pro účetní",
+        "body": "{roles} mohou stáhnout nepřítomnosti všech zaměstnanců za období, včetně dnů nemoci, jako soubor pro mzdy. Každý přehled se zapíše do protokolu čtení."
+      },
       "footerStepVersion": "Krok {n} z {total} · {app} {version}",
       "refundGrants": {
         "title": "Kdo smí vracet online platby",

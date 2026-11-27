@@ -2,6 +2,8 @@
 /**
  * THE ACCOUNTANT'S REPORT, on SQLite, Postgres and MySQL: fixed columns, figures
  * from `leaveState`, one reader, 24 hours, and every download logged first.
+ * Each part runs again with a SQLite source and the meta store on each engine:
+ * the report's export row, its read log rows and the sample ledger are meta.
  */
 import { exportsRepo, readLogRepo, rolesRepo, userPrefsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -9,7 +11,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allowedForScreensOnly } from '../src/apps/screens-only.js';
 import { amountText, LEAVE_REPORT_MS, LEAVE_REPORT_REF } from '../src/leave/report.js';
 import { asking, leaveAppManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
-import { LEGS, said, type Reply } from './whole-server.helpers.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { LEGS, said, type Reply, type Dialect } from './whole-server.helpers.js';
 
 const manifest = () => {
   const doc = leaveAppManifest();
@@ -43,9 +46,49 @@ describe('the report on a screens-only account', () => {
   });
 });
 
-for (const [dialect, available] of LEGS) {
-  describe.skipIf(!available)(`the accountant's report [${dialect}]`, () => {
+
+/** Where a part runs: a source engine with meta on SQLite, or a SQLite source with the meta store on an engine. */
+interface Leg {
+  name: string;
+  available: boolean;
+  open: (doc: Record<string, unknown>, files?: Record<string, string>) => Promise<{ w: LeaveWorld; destroy: () => Promise<void> }>;
+}
+const LEAVE_LEGS: Leg[] = [
+  ...LEGS.map(([dialect, available]: [Dialect, boolean]): Leg => ({
+    name: dialect,
+    available,
+    open: async (doc, files) => {
+      const w = await leaveWorld(dialect, doc, files);
+      return { w, destroy: () => w.close() };
+    },
+  })),
+  // Meta on SQLite is the source legs' own store already.
+  ...META_ENGINES.filter((engine) => engine.name !== 'sqlite').map((engine): Leg => ({
+    name: `meta store on ${engine.name}`,
+    available: engine.available,
+    open: async (doc, files) => {
+      const handle: MetaHandle = await engine.make();
+      try {
+        const w = await leaveWorld('sqlite', doc, files, handle.meta);
+        return {
+          w,
+          destroy: async () => {
+            await w.close();
+            await handle.destroy();
+          },
+        };
+      } catch (error) {
+        await handle.destroy();
+        throw error;
+      }
+    },
+  })),
+];
+
+for (const leg of LEAVE_LEGS) {
+  describe.skipIf(!leg.available)(`the accountant's report [${leg.name}]`, () => {
     let w: LeaveWorld;
+    let destroy: (() => Promise<void>) | undefined;
     const url = (rest = '') => `/api/v1/leave/${w.connectionId}/accountant-report${rest}`;
     const base = () => `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}`;
     const made = async (body: Record<string, unknown> = { from: '2026-11-01', to: '2026-12-31' }, who = 'hana'): Promise<string> => {
@@ -65,10 +108,10 @@ for (const [dialect, available] of LEGS) {
     };
 
     beforeAll(async () => {
-      w = await leaveWorld(dialect, manifest());
+      ({ w, destroy } = await leg.open(manifest()));
     }, 180_000);
     afterAll(async () => {
-      await w?.close();
+      await destroy?.();
     });
     beforeEach(async () => {
       for (const ref of ['leave_day_lots', 'leave_entries', 'notices', 'request_events', 'leave_days', 'leave_lots', 'leave_balances', 'leave_requests']) await w.rows(`DELETE FROM ${w.real(ref)}`);
@@ -241,9 +284,10 @@ const SAMPLE = {
 };
 const SKIPPED_TWO = '2 lines about sample people were left out. Only real staff are in this file.';
 
-for (const [dialect, available] of LEGS) {
-  describe.skipIf(!available)(`the accountant's report leaves sample people out [${dialect}]`, () => {
+for (const leg of LEAVE_LEGS) {
+  describe.skipIf(!leg.available)(`the accountant's report leaves sample people out [${leg.name}]`, () => {
     let w: LeaveWorld;
+    let destroy: (() => Promise<void>) | undefined;
     const url = (rest = '') => `/api/v1/leave/${w.connectionId}/accountant-report${rest}`;
     const lines = (reply: Reply): string[] => reply.body.replace(/^\uFEFF/, '').split('\r\n').filter((line) => line !== '');
     const fileOf = async (from: string, to: string): Promise<{ id: string; lines: string[] }> => {
@@ -260,13 +304,13 @@ for (const [dialect, available] of LEGS) {
 
     beforeAll(async () => {
       const doc = { ...manifest(), sampleData: { file: 'seeds/people.json', people: [{ key: 'pat', name: 'Pat Sample', role: 'staff' }] } };
-      w = await leaveWorld(dialect, doc, { 'seeds/people.json': JSON.stringify(SAMPLE) });
+      ({ w, destroy } = await leg.open(doc, { 'seeds/people.json': JSON.stringify(SAMPLE) }));
       const queued = await w.send('owner', 'POST', '/api/v1/apps/people/sample-data', {});
       expect(said(queued), queued.body).toBe('ok');
       await w.jobs();
     }, 180_000);
     afterAll(async () => {
-      await w?.close();
+      await destroy?.();
     });
     beforeEach(async () => {
       await w.meta.db.deleteFrom('adminium_read_log').execute();

@@ -9,7 +9,7 @@
  * charged until HR hands it back, but the person was not away on it, so only a
  * day holding its slot gets a line, and the sickness has its own.
  *
- * The type stays, sickness included (R5): whoever runs pay needs it. So the
+ * The type stays, sickness included: whoever runs pay needs it. So the
  * file has one named door, one reader and 24 hours (`routes/leave/report.ts`).
  */
 import { leaveCore as core } from '@adminium/manifest';

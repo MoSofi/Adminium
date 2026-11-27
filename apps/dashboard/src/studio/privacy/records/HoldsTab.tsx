@@ -2,7 +2,8 @@
 /**
  * "Holds" (comp lines 229–262, dialogs 371–421): who must not be deleted for
  * now, placed and lifted here. A hold's reason stays on this page: someone
- * else who meets it reads only "This record can't be deleted right now" (F7).
+ * else who meets it reads only "This record can't be deleted right now", never
+ * the reason, which could tell a colleague that a dispute is under way.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, LockOpen, Search } from 'lucide-react';

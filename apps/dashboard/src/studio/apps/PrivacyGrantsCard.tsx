@@ -45,6 +45,24 @@ export function PeopleGrantsCard({ grants }: { grants: readonly { role: string; 
   );
 }
 
+/** The roles that would make the accountant's leave report (`leave:@:report`): said before anyone agrees to install it. */
+export function LeaveReportGrantsCard({ grants }: { grants: readonly { role: string; roleName: string }[] }) {
+  if (grants.length === 0) return null;
+  return (
+    <section className="rounded-[14px] border border-warn/30 bg-warn-soft p-[14px]" data-testid="leave-report-grants">
+      <h3 className="flex items-center gap-[9px] text-[13px] font-extrabold">
+        <ShieldAlert aria-hidden className="size-4 text-warn" />
+        {t('studio:hostedApps.install.leaveReportGrants.title', 'A role can make the accountant’s leave report')}
+      </h3>
+      <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+        {t('studio:hostedApps.install.leaveReportGrants.body', '{roles} can download every staff member’s leave for a period, sick days included, as a file for payroll. Each report is kept in the read log.', {
+          roles: namesList(grants.map((grant) => grant.roleName)),
+        })}
+      </p>
+    </section>
+  );
+}
+
 /**
  * An update's word on the grants its roles are given that the running
  * version's were not: finding and erasing people's data, or an add-on's
@@ -56,6 +74,7 @@ export function RoleGrantsAddedCard({
   addOn,
   refund = [],
   people = [],
+  leaveReport = [],
   shipping = [],
 }: {
   privacy: readonly { role: string; roleName: string }[];
@@ -64,10 +83,12 @@ export function RoleGrantsAddedCard({
   refund?: readonly { role: string; roleName: string }[];
   /** Roles newly given the app's people door (`people:@:manage`). */
   people?: readonly { role: string; roleName: string }[];
+  /** Roles newly given the app's accountant's leave report (`leave:@:report`). */
+  leaveReport?: readonly { role: string; roleName: string }[];
   /** Roles newly given a right on the app's own labels (`shipping:@:book`, `:cancel`, `:customs`). */
   shipping?: readonly { role: string; roleName: string; action: 'book' | 'cancel' | 'customs' }[];
 }) {
-  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && shipping.length === 0) return null;
+  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && leaveReport.length === 0 && shipping.length === 0) return null;
   const shippers = (action: 'book' | 'cancel' | 'customs') => [...new Set(shipping.filter((grant) => grant.action === action).map((grant) => grant.roleName))];
   const addOns = [...new Set(addOn.map((grant) => grant.addOn))];
   return (
@@ -94,6 +115,13 @@ export function RoleGrantsAddedCard({
         <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
           {t('studio:hostedApps.install.peopleGrants.body', '{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role.', {
             roles: namesList(people.map((grant) => grant.roleName)),
+          })}
+        </p>
+      )}
+      {leaveReport.length === 0 ? null : (
+        <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+          {t('studio:hostedApps.install.leaveReportGrants.body', '{roles} can download every staff member’s leave for a period, sick days included, as a file for payroll. Each report is kept in the read log.', {
+            roles: namesList(leaveReport.map((grant) => grant.roleName)),
           })}
         </p>
       )}
