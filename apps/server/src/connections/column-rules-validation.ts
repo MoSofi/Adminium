@@ -821,6 +821,16 @@ export function columnRuleIssue(
           }
         }
       }
+      const follows = value['follows'] as Value | undefined;
+      if (follows !== undefined) {
+        // Fired again by a follow: a date counted from another, kept on a row whose `unless` is filled. (The manifest
+        // refuses one whose date is no followed copy; here such a stamp is only never fired again, as no follow moves it.)
+        if (!(typeof set === 'object' && set !== null && 'addDays' in set)) return 'A stamp fired again by a follow is a date counted from another column.';
+        const unless = follows['unless'];
+        if (unless !== undefined && (String(unless) === column.name || table?.columns.some((c) => c.name === String(unless)) !== true)) {
+          return `${table?.name ?? 'This table'} has no other column ${JSON.stringify(unless)} to keep the date by.`;
+        }
+      }
       if (typeof set === 'object' && set !== null && 'hashOf' in set) {
         if (column.maxLength !== null && column.maxLength < 64) return `A fingerprint is 64 characters; ${name} holds ${String(column.maxLength)}.`;
         const hash = (set as { hashOf: Value }).hashOf;

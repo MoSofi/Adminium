@@ -58,7 +58,7 @@ export function leaveAppManifest(): Doc {
     tables: tables(),
     roles: [
       { key: 'staff', name: 'Staff', permissions: [...grants(...readable), 'table:@leave_requests:create', 'table:@request_notes:create', 'page:@people-leave:view'] },
-      { key: 'hr', name: 'HR', permissions: [...grants(...readable, 'sick_records', 'request_events'), 'table:@leave_requests:create', 'page:@people-leave:view'] },
+      { key: 'hr', name: 'HR', permissions: [...grants(...readable, 'sick_records', 'request_events', 'period_runs'), 'table:@leave_requests:create', 'page:@people-leave:view'] },
     ],
   });
 }

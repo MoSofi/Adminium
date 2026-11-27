@@ -878,6 +878,15 @@ export const columnRulesSchema = z
          * A date or a timestamptz column only.
          */
         notEarlier: z.literal(true).optional(),
+        /**
+         * Fired again when a followed copy rewrites the date it counts from
+         * (a checklist task's due date, when its list's start date moves),
+         * in the same write, except on a row whose `unless` column is filled
+         * (a task already done keeps its dates). An `addDays` stamp whose
+         * date is a copy that follows its row only. Without it, a follow
+         * works the formulas out again and fires no stamp.
+         */
+        follows: z.object({ unless: refSchema.optional() }).strict().optional(),
       })
       .strict()
       .optional(),
@@ -2884,6 +2893,15 @@ export function appReferenceIssues(
           out.push({ path: here('stamp', 'notEarlier'), message: 'a stamp kept from moving earlier needs a date or timestamptz column' });
         }
         const set = stamp.set;
+        if (stamp.follows !== undefined) {
+          // Fired again by a follow: only a date counted from a copy that follows its row, which is what a follow rewrites.
+          const date = typeof set === 'object' && 'addDays' in set ? index.column(table.ref, set.addDays.date) : undefined;
+          if (!(typeof set === 'object' && 'addDays' in set)) out.push({ path: here('stamp', 'follows'), message: 'a stamp fired again by a follow is a date counted from another ("addDays")' });
+          else if (date !== undefined && date.rules?.copy?.follow !== true) out.push({ path: here('stamp', 'follows'), message: `"${table.ref}.${set.addDays.date}" is not a copy that follows its row, so no follow rewrites it` });
+          const unless = stamp.follows.unless;
+          if (unless !== undefined && !has(table.ref, unless)) out.push({ path: here('stamp', 'follows', 'unless'), message: `"${table.ref}" has no column "${unless}"` });
+          else if (unless === column.ref) out.push({ path: here('stamp', 'follows', 'unless'), message: 'a stamp is kept by another column, not its own' });
+        }
         // A strict stamp is the server's on every write: a staff writer's own word (`byOrigin` with no `staff`) would be theirs.
         if (stamp.strict === true && typeof set === 'object' && 'byOrigin' in set && set.byOrigin.staff === undefined) {
           out.push({ path: here('stamp', 'strict'), message: 'a strict stamp is always the server\'s, so a staff write says its value too (byOrigin.staff)' });

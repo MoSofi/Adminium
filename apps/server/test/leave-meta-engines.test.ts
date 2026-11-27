@@ -5,8 +5,10 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
+import { permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { roleSlugFor } from '../src/apps/manifest-roles.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { asking, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
@@ -87,6 +89,32 @@ for (const engine of META_ENGINES) {
       const seen = await w.send('ann', 'POST', kept(`/expiry/${String(expiry!['id'])}/seen`));
       expect(said(seen), seen.body).toBe('ok');
       expect(await audited('leave.expiry.seen')).toBe(1);
+    });
+
+    it("reads HR from the role's named grant on the period runs, and audits a run only for HR", async () => {
+      const role = (await rolesRepo(handle.meta).findBySlug(roleSlugFor('people', 'hr')))!;
+      const ref = `${w.connectionId}/${w.t('period_runs')}`;
+      const run = () => w.send('hana', 'POST', kept('/runs'), { kind: 'close', year: 2026 });
+      const asked = await w.ask('ann', asking({ first_day: '2027-01-11', last_day: '2027-01-12' }));
+      expect(asked.statusCode, asked.body).toBe(201);
+      const card = async () => {
+        const reply = await w.get('hana', door(`/${String(made(asked).id)}/card`));
+        return reply.statusCode === 200 ? (JSON.parse(reply.body) as { data: { as: string } }).data.as : said(reply);
+      };
+      expect(await card()).toBe('hr');
+      const ran = await run();
+      expect(ran.statusCode, ran.body).toBe(201);
+      expect(await audited('leave.run.preview')).toBe(1);
+      const held = (await permissionsRepo(handle.meta).find(role.id, 'table', ref))!;
+      expect(await permissionsRepo(handle.meta).revoke(role.id, 'table', ref)).toBe(true);
+      try {
+        expect(await card()).toBe('404 NOT_FOUND');
+        expect(said(await run())).toBe('404 NOT_FOUND');
+        expect(await audited('leave.run.preview')).toBe(1);
+      } finally {
+        await permissionsRepo(handle.meta).grant(role.id, 'table', ref, held.actions);
+      }
+      expect(await card()).toBe('hr');
     });
 
     it('audits nothing for a refusal', async () => {

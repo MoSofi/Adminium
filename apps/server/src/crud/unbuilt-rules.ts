@@ -212,6 +212,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'changes.notLoop',
   // A copy emptied when its link is (`crud/decided-columns.ts`).
   'copy.clearsWithLink',
+  // A date a followed copy moves, worked out again in the follow (`crud/follow.ts`).
+  'stamp.follows',
   // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
   'staffAccounts',
   'roles.invitedByApp',

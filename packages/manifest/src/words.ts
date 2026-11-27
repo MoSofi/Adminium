@@ -130,6 +130,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.leaveReport',
   'changes.notLoop',
   'copy.clearsWithLink',
+  'stamp.follows',
   'shape.create',
   'table.appGrants',
   'roles.rows',
@@ -832,6 +833,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'changes.notLoop': LEAVE_MIN,
   // A copy that names a person, emptied when its link is, so it never goes on naming them.
   'copy.clearsWithLink': LEAVE_MIN,
+  // A date a followed copy moves, worked out again with it (a checklist task's due date, when its list's date moves).
+  'stamp.follows': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
   textTemplates: SMS_WORDS_FLOOR,
@@ -1167,6 +1170,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (rules['band'] !== undefined) out.push({ word: 'column.band', path: `${here}.band` });
       if (list(rules['changes']).some((guard) => isDoc(guard) && guard['notLoop'] !== undefined)) out.push({ word: 'changes.notLoop', path: `${here}.changes` });
       if (isDoc(rules['copy']) && rules['copy']['clearsWithLink'] !== undefined) out.push({ word: 'copy.clearsWithLink', path: `${here}.copy.clearsWithLink` });
+      if (isDoc(rules['stamp']) && rules['stamp']['follows'] !== undefined) out.push({ word: 'stamp.follows', path: `${here}.stamp.follows` });
       if (isDoc(rules['stamp']) && isDoc(rules['stamp']['set']) && rules['stamp']['set']['addWorkingDays'] !== undefined) {
         out.push({ word: 'stamp.addWorkingDays', path: `${here}.stamp.set.addWorkingDays` });
       }
