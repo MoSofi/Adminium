@@ -297,7 +297,8 @@ export const recordDryRunReply = z.object({
       balanceAfter: z.string().nullable(),
       shortBy: z.string().nullable(),
       year: z.number().nullable(),
-      deciders: z.array(z.union([z.object({ step: z.number(), userId: z.string() }), z.object({ step: z.number(), role: z.literal('hr') })])),
+      deciders: z.array(z.union([z.object({ step: z.number(), userId: z.string(), name: z.string() }), z.object({ step: z.number(), role: z.literal('hr') })])),
+      startsAs: z.enum(['pending', 'approved', 'recorded', 'reported', 'undecidable']).nullable(),
       refusal: z.object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() }).nullable(),
     })
     .optional(),

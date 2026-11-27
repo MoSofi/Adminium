@@ -68,10 +68,16 @@ export async function deciderFactsFor(kept: KeptRows, setup: LeaveSetup, target:
   return { facts: deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), waitDays), accounts };
 }
 
-export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean } = {}): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
+/** What is known by the time of a refusal: a quote still shows the days it counted, and who would have decided. */
+export interface LeaveRefusalSeen {
+  count?: core.DayCount;
+  before?: core.LeaveStanding | null;
+  judged?: Pick<LeaveJudged, 'setup' | 'deciders' | 'status' | 'twoSteps'>;
+}
+
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean } = {}): Promise<{ judged: LeaveJudged } | ({ refusal: LeaveRefusal } & LeaveRefusalSeen)> {
   const { target, context, rule, values } = step;
-  /** What is known by the time of a refusal: a quote still shows the days it counted. */
-  let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
+  let seen: LeaveRefusalSeen = {};
   const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) }, ...seen });
   const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
   const employeeId = text(values['employee_id']);
@@ -141,6 +147,11 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
 
   const today = todayOf(setup, person.id);
   const policy = policyOn(setup, person.id, from);
+  // Who would decide it, on what is true now: a quote refused for being short still says who.
+  const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
+  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
+  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
+  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : recording ? 'recorded' : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
   let state: core.LeaveStanding | null = null;
   let before: core.LeaveStanding | null = null;
   if (type.isBalance) {
@@ -148,16 +159,11 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
     const entries = await kept.entries(lots.map((lot) => lot.id));
     const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type), alsoYears: [...new Set(days.map((one) => core.yearOf(one)))] };
     before = core.leaveState(input);
-    seen = { count, before };
+    seen = { count, before, judged: { setup, deciders, status, twoSteps } };
     state = core.leaveState({ ...input, draft: { days: asked, replaces: stored.filter((row) => row.requestId === opts.replaces).map((row) => row.id) } });
     if (!state.fits && !recording) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
   }
 
-  // Who would decide it, on what is true now.
-  const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
-  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
-  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
-  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : recording ? 'recorded' : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
 
   // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
   if (type.limited && !recording) {
@@ -192,7 +198,7 @@ const leftIn = (state: core.LeaveStanding | null | undefined, year: number): str
 export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<LeaveQuote> {
   const firstDay = dayOf(step.values['first_day']);
   const year = firstDay === null ? null : core.yearOf(firstDay);
-  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], refusal: null };
+  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], startsAs: null, refusal: null };
   let answer: Awaited<ReturnType<typeof judgeRequest>>;
   try {
     answer = await judgeRequest(step.target.db, step, deps, { quote: true });
@@ -205,13 +211,28 @@ export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<Le
   if ('refusal' in answer) {
     const { refusal } = answer;
     const short = refusal.code === 'LEAVE_SHORT' ? Number(refusal.details?.['shortBy'] ?? 0) : null;
-    return { ...blank, ...shown(answer.count), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
+    // Short of days, it still says who would decide, had it fitted.
+    const deciders = refusal.code === 'LEAVE_SHORT' && answer.judged !== undefined ? decidersShown(answer.judged) : [];
+    return { ...blank, ...shown(answer.count), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), deciders, refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
   }
   const { judged } = answer;
-  const userOf = (id: string): string | null => judged.setup.people.get(id)?.userId ?? null;
-  const first = judged.status === 'pending' ? judged.deciders.who.flatMap((id) => { const userId = userOf(id); return userId === null ? [] : [{ step: 1, userId }]; }) : [];
-  const second = judged.status === 'pending' && judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
-  return { ...blank, ...shown(judged.count), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders: [...first, ...second] };
+  const deciders = decidersShown(judged);
+  // Waiting for somebody nobody can be is said as it is.
+  const startsAs: LeaveQuote['startsAs'] = judged.status === 'pending' && judged.deciders.who.length === 0 ? 'undecidable' : STARTS.has(judged.status) ? (judged.status as LeaveQuote['startsAs']) : null;
+  return { ...blank, ...shown(judged.count), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders, startsAs };
+}
+
+const STARTS: ReadonlySet<string> = new Set(['pending', 'approved', 'recorded', 'reported']);
+
+/** Who would decide, by account and by the name a colleague calls them: never why it is them. */
+function decidersShown(judged: Pick<LeaveJudged, 'setup' | 'deciders' | 'status' | 'twoSteps'>): LeaveQuote['deciders'] {
+  if (judged.status !== 'pending') return [];
+  const first = judged.deciders.who.flatMap((id) => {
+    const one = judged.setup.people.get(id);
+    return one?.userId === null || one?.userId === undefined ? [] : [{ step: 1, userId: one.userId, name: one.name }];
+  });
+  const second = judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
+  return [...first, ...second];
 }
 
 /** The leave save: what the write service calls, inside its own steps. */

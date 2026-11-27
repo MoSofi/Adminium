@@ -50,8 +50,10 @@ export interface LeaveQuote {
   balanceAfter: string | null;
   shortBy: string | null;
   year: number | null;
-  /** Who would decide, by name alone: never why it is them. */
-  deciders: ({ step: number; userId: string } | { step: number; role: 'hr' })[];
+  /** Who would decide, by account and name alone: never why it is them. */
+  deciders: ({ step: number; userId: string; name: string } | { step: number; role: 'hr' })[];
+  /** The state a save would start it in; `undecidable` is waiting with nobody who can decide. Null when refused. */
+  startsAs: 'pending' | 'approved' | 'recorded' | 'reported' | 'undecidable' | null;
   refusal: { code: string; message: string; details?: Record<string, unknown> | undefined } | null;
 }
 

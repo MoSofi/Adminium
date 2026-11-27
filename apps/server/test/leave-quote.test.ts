@@ -19,7 +19,8 @@ interface Quote {
   balanceAfter: string | null;
   shortBy: string | null;
   year: number | null;
-  deciders: ({ step: number; userId: string } | { step: number; role: string })[];
+  deciders: ({ step: number; userId: string; name: string } | { step: number; role: string })[];
+  startsAs: string | null;
   refusal: { code: string; message: string; details?: Record<string, unknown> } | null;
 }
 
@@ -56,14 +57,36 @@ for (const [dialect, available] of LEGS) {
         { day: '2026-12-26', why: 'weekend' },
         { day: '2026-12-27', why: 'weekend' },
       ]);
-      expect(out.deciders).toEqual([{ step: 1, userId: w.ids['max'] }]);
+      expect(out.deciders).toEqual([{ step: 1, userId: w.ids['max'], name: 'Max' }]);
+      expect(out.startsAs).toBe('pending');
       expect(await written()).toEqual(before);
     });
 
     it('names a second step by its role, past the policy\'s threshold', async () => {
       const out = await quote(asking({ first_day: '2026-12-07', last_day: '2026-12-14' }));
       expect(out.days).toBe('6');
-      expect(out.deciders).toEqual([{ step: 1, userId: w.ids['max'] }, { step: 2, role: 'hr' }]);
+      expect(out.deciders).toEqual([{ step: 1, userId: w.ids['max'], name: 'Max' }, { step: 2, role: 'hr' }]);
+    });
+
+    it('says the state a save would start it in', async () => {
+      await w.rows(`UPDATE ${w.real('leave_types')} SET needs_approval = 0 WHERE id = ${String(TYPE.unpaid)}`);
+      try {
+        expect(await quote(asking({ leave_type_id: TYPE.unpaid, first_day: '2026-12-07', last_day: '2026-12-07' }))).toMatchObject({ startsAs: 'approved', deciders: [] });
+      } finally {
+        await w.rows(`UPDATE ${w.real('leave_types')} SET needs_approval = 1 WHERE id = ${String(TYPE.unpaid)}`);
+      }
+      expect((await quote(asking({ leave_type_id: TYPE.sick, first_day: '2026-11-17', last_day: '2026-11-17' }))).startsAs).toBe('reported');
+      expect((await quote(asking({ first_day: '2026-01-05', last_day: '2026-03-27' }))).startsAs).toBeNull();
+    });
+
+    it('says when nobody can decide it, rather than naming nobody', async () => {
+      const set = (status: string) => w.meta.db.updateTable('adminium_users').set({ status } as never).where('id', 'in', [w.ids['max']!, w.ids['hana']!]).execute();
+      await set('suspended');
+      try {
+        expect(await quote(asking({ first_day: '2026-12-07', last_day: '2026-12-07' }))).toMatchObject({ startsAs: 'undecidable', deciders: [] });
+      } finally {
+        await set('active');
+      }
     });
 
     it('answers for a year nobody has opened, and does not open it', async () => {
@@ -77,6 +100,8 @@ for (const [dialect, available] of LEGS) {
       const short = await quote(asking({ first_day: '2026-01-05', last_day: '2026-03-27' }));
       expect(short.refusal?.code).toBe('LEAVE_SHORT');
       expect(short).toMatchObject({ days: '60', shortBy: '35', balanceBefore: '25', balanceAfter: null });
+      // Short of days, it still says who would have decided.
+      expect(short.deciders).toEqual([{ step: 1, userId: w.ids['max'], name: 'Max' }, { step: 2, role: 'hr' }]);
       expect((await quote(asking({ first_day: '2026-12-25', last_day: '2026-12-25' }))).refusal?.code).toBe('LEAVE_NOTHING_TO_BOOK');
       expect((await quote(asking({ first_day: '2028-01-05', last_day: '2028-01-05' }))).refusal?.code).toBe('LEAVE_CALENDAR_UNCONFIRMED');
     });
