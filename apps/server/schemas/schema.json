@@ -79,6 +79,8 @@
               "column.changes",
               "table.belongs",
               "table.private",
+              "table.access",
+              "table.readLog",
               "table.removal",
               "column.history",
               "relation.add",

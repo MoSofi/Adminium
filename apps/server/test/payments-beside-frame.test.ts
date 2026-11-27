@@ -6,7 +6,8 @@
  * framed link is still a public start's link for every limit that counts it.
  */
 import { createDemoPaymentBackend, type DemoPaymentBackend } from '@adminium/add-on-contracts';
-import { NO_RULES, connectionsRepo, keptPaymentsRepo, paymentAttemptsRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, appTablesRepo, type MetaDb, type PayableRef } from '@adminium/meta';
+import { NO_RULES, connectionsRepo, snapshotsRepo, keptPaymentsRepo, paymentAttemptsRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, appTablesRepo, type MetaDb, type PayableRef } from '@adminium/meta';
+import { parseDatabaseModel } from '@adminium/engine';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -163,6 +164,13 @@ for (const engine of META_ENGINES) {
         .execute();
     }
 
+    const LUMEN_MODEL = parseDatabaseModel({
+      irVersion: 1,
+      dialect: 'sqlite',
+      name: 'lumen',
+      defaultSchema: 'main',
+      tables: [{ schema: 'main', name: 'zz_lumen_services', columns: [{ name: 'slug', logicalType: 'text', isPrimaryKey: true, nullable: false }, { name: 'name', logicalType: 'text' }], primaryKey: ['slug'] }],
+    });
     const CHOOSE = { query: 'service', table: 'services', value: 'slug', label: 'name', title: 'A particular service', any: 'Any service' };
     const customer = (embed: unknown) => [{ side: 'customer', kind: 'spa', embed }];
 
@@ -173,6 +181,8 @@ for (const engine of META_ENGINES) {
       await meta.db.schema.createTable('zz_lumen_services').addColumn('slug', 'varchar(100)').addColumn('name', 'varchar(100)').execute();
       await meta.db.insertInto('zz_lumen_services' as never).values([{ slug: 'gel', name: 'Gel Manicure' }, { slug: 'cut', name: 'Cut & Style' }, { slug: 'bad value', name: 'Left out' }] as never).execute();
       await appTablesRepo(meta).record({ appKey: 'bookings', manifestId: null, connectionId: conn, ref: 'services', tableName: 'zz_lumen_services', owned: true, state: 'created' });
+      // The snippet maker reads the snapshot to keep a private or read-logged table out, and offers nothing without one.
+      await snapshotsRepo(meta).create({ connectionId: conn, source: 'introspection', schema: LUMEN_MODEL, checksum: 'sha-lumen-1' });
     }, 60_000);
 
     afterEach(async () => {
