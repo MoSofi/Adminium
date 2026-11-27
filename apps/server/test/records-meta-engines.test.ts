@@ -3,10 +3,11 @@
  * RECORD KEEPING ON EVERY META ENGINE. `wholeServer`'s usual legs change the
  * source and keep the meta store on SQLite, so this suite does the reverse:
  * a SQLite source, with the meta store on each engine, through the real routes.
- * The read log's write-first and fail-closed path, holds and their keys, record
- * periods, the sweep's run record and the relay stamp all write meta tables.
+ * The read log's write-first and fail-closed path at its list, one-row and file
+ * doors, holds and their keys, record periods, the sweep's run record, the
+ * documents sweep and the relay stamp all write meta tables.
  */
-import { holdsRepo, readLogRepo, rolesRepo, sweepRunsRepo } from '@adminium/meta';
+import { documentsRepo, filesRepo, holdsRepo, readLogRepo, rolesRepo, settingsRepo, sweepRunsRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,6 +20,8 @@ import { said, wholeServer, type Reply, type WholeServer } from './whole-server.
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const SENT = Date.parse('2026-03-04T05:06:07.000Z');
+const DAY = 86_400_000;
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
 
 const manifest = (): Record<string, unknown> => ({
   kind: 'app',
@@ -88,6 +91,21 @@ for (const engine of META_ENGINES) {
     };
     const letters = async (): Promise<number[]> => (await s.rows(`SELECT id FROM ${bare('letters')} ORDER BY id`)).map((row) => Number(row['id']));
     const sweepName = (): string => `${s.connectionId}/staffapp/letters`;
+    const broken = async <T>(run: () => Promise<T>): Promise<T> => {
+      await s.meta.db.schema.alterTable('adminium_read_log').renameTo('adminium_read_log_away').execute();
+      try {
+        return await run();
+      } finally {
+        await s.meta.db.schema.alterTable('adminium_read_log_away' as never).renameTo('adminium_read_log').execute();
+      }
+    };
+    /** A file uploaded by the owner, on a row of `table` when given one. */
+    const uploaded = async (on?: { table: string; record: number }): Promise<string> => {
+      const query = new URLSearchParams({ connectionId: s.connectionId, filename: 'letter.pdf', ...(on === undefined ? {} : { table: s.t(on.table), recordId: String(on.record) }) }).toString();
+      const res = await s.app.inject({ method: 'POST', url: `/api/v1/files?${query}`, headers: { cookie: s.cookie['owner']!, 'content-type': 'application/pdf' }, payload: PDF });
+      expect(res.statusCode, res.body).toBeLessThan(300);
+      return dataOf<{ id: string }>(res).id;
+    };
 
     beforeAll(async () => {
       handle = await engine.make();
@@ -152,6 +170,69 @@ for (const engine of META_ENGINES) {
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('409 CONFLICT');
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect(await letters()).toEqual([]);
+    });
+
+    it('logs one row opened first, and sends no row when it cannot', async () => {
+      const letter = await made('rita', 'letters', { person_id: Number(heldPerson), title: 'Clinic letter', on_day: '2026-06-01' });
+      await s.meta.db.deleteFrom('adminium_read_log').execute();
+      const url = `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${String(letter)}`;
+      const refused = await broken(() => s.get('rita', url));
+      expect(said(refused)).toBe('503 READ_LOG_UNAVAILABLE');
+      expect(refused.body).not.toContain('Clinic letter');
+      expect(await readLogRepo(s.meta).list({ limit: 50 })).toEqual([]);
+      const opened = await s.get('rita', url);
+      expect(said(opened), opened.body).toBe('ok');
+      expect(opened.body).toContain('Clinic letter');
+      const logged = await readLogRepo(s.meta).list({ limit: 50 });
+      expect(logged.map((row) => [row.door, row.rowKey, row.subjectKey, row.actorId])).toEqual([['record', String(letter), heldPerson, s.ids['rita']]]);
+    });
+
+    it('logs a file of a logged row first, and sends no byte when it cannot', async () => {
+      const letter = await made('rita', 'letters', { person_id: Number(heldPerson), title: 'Scan', on_day: '2026-06-02' });
+      const fileId = await uploaded({ table: 'letters', record: letter });
+      await s.meta.db.deleteFrom('adminium_read_log').execute();
+      const url = `/api/v1/files/${fileId}/content`;
+      const refused = await broken(() => s.get('rita', url));
+      expect(refused.statusCode).toBe(503);
+      expect(refused.body).not.toContain('%PDF');
+      expect(await readLogRepo(s.meta).list({ limit: 50 })).toEqual([]);
+      const opened = await s.get('rita', url);
+      expect(opened.statusCode, opened.body).toBe(200);
+      expect(opened.headers['cache-control']).toBe('no-store');
+      expect(opened.body).toContain('%PDF');
+      const logged = await readLogRepo(s.meta).list({ limit: 50 });
+      expect(logged.map((row) => [row.door, row.rowKey, row.subjectKey, row.actorId])).toEqual([['file', String(letter), heldPerson, s.ids['rita']]]);
+    });
+
+    it('takes an old document’s file on the sweep and keeps its number, past a held person’s until the hold is lifted', async () => {
+      const held = await made('owner', 'people', { name: 'Lea' });
+      const free = await made('owner', 'people', { name: 'Max' });
+      const documents = documentsRepo(s.meta);
+      const issue = async (person: number) => {
+        const at = Date.now() - 40 * DAY;
+        const doc = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: s.connectionId, entity: { connectionId: s.connectionId, table: s.t('people'), pk: { id: person }, label: 'Person' }, subject: {}, locale: 'en-US', format: 'pdf' }, at);
+        await documents.markRendered(doc.id, { number: `DOC-${doc.id}`, fileId: await uploaded(), htmlFileId: await uploaded(), format: 'pdf' }, at);
+        return (await documents.findById(doc.id))!;
+      };
+      const heldDoc = await issue(held);
+      const freeDoc = await issue(free);
+      const placed = await s.send('kim', 'POST', '/api/v1/privacy/records/holds', { person: { connectionId: s.connectionId, table: s.t('people'), key: String(held) }, reason: 'A claim' });
+      expect(said(placed), placed.body).toBe('ok');
+      await settingsRepo(s.meta).set('retention.documentsDays', 30, { updatedBy: null });
+      try {
+        await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+        const swept = await documents.findById(freeDoc.id);
+        expect([swept?.fileId, swept?.htmlFileId, swept?.number]).toEqual([null, null, freeDoc.number]);
+        expect(await filesRepo(s.meta).findById(freeDoc.fileId!)).toBeNull();
+        expect((await documents.findById(heldDoc.id))?.fileId).toBe(heldDoc.fileId);
+
+        expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${dataOf<{ id: string }>(placed).id}/lift`))).toBe('ok');
+        await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+        const after = await documents.findById(heldDoc.id);
+        expect([after?.fileId, after?.number]).toEqual([null, heldDoc.number]);
+      } finally {
+        await settingsRepo(s.meta).set('retention.documentsDays', null, { updatedBy: null });
+      }
     });
 
     it('stamps the relay on the row, reading the outbox from this store, and a bounce takes it back', async () => {
