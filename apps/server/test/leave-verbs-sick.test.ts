@@ -29,6 +29,8 @@ for (const [dialect, available] of LEGS) {
     const verb = (who: string, id: string, name: string, body: Record<string, unknown>) => w.send(who, 'POST', `${base()}/${id}/${name}`, body);
     const card = (reply: { body: string }) => (JSON.parse(reply.body) as { data: Card }).data;
     const seenOf = (one: Card) => ({ status: one.status, updated_at: one.updated_at });
+    /** An event's data as the engine keeps it: SQLite keeps JSON as text. */
+    const said$ = (data: unknown): string => JSON.stringify(typeof data === 'string' ? JSON.parse(data) : data);
     const rows = (where: string) => w.rows(`SELECT * FROM ${w.real('leave_days')} WHERE ${where} ORDER BY id`);
     const used = async (person: number) => (await w.rows(`SELECT used FROM ${w.real('leave_lots')} WHERE employee_id = '${String(person)}'`)).reduce((sum, row) => sum + Number(row['used']), 0);
     const approved = async (who: 'ann' | 'bob', first: string, last: string) => {
@@ -117,6 +119,24 @@ for (const [dialect, available] of LEGS) {
         expect(card(reply).units).toBe(2000);
       });
 
+      it('says on its event why each one told was, and never who', async () => {
+        const made = card(await report('ann'));
+        const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'sick-reported'`);
+        const data = (typeof event!['data'] === 'string' ? JSON.parse(event!['data']) : event!['data']) as Record<string, unknown>;
+        expect(data).toEqual({ units: 1000, told: ['manager'] });
+        // The person reads it on their own card, by role alone.
+        const own = JSON.parse((await w.get('ann', `${base()}/${made.id}/card`)).body) as { data: { events: { kind: string; data: unknown }[] } };
+        expect(own.data.events.find((one) => one.kind === 'sick-reported')?.data).toEqual({ units: 1000, told: ['manager'] });
+        expect(JSON.stringify(own.data.events)).not.toContain(String(w.ids['max']));
+      });
+
+      it('says HR was told while the manager is away', async () => {
+        await w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(PERSON.max)}', '${w.ids['max']!}', '${String(TYPE.annual)}', '2026-11-17', 'am', 500, 1, 'approved', 'leave')`);
+        const made = card(await report('ann'));
+        const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'sick-reported'`);
+        expect(said$(event!['data'])).toContain('"told":["hr"]');
+      });
+
       it('never tells a cover', async () => {
         await w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(PERSON.max)}', '${w.ids['max']!}', '${String(TYPE.annual)}', '2026-11-17', 'am', 500, 1, 'approved', 'leave')`);
         await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['bob']!}', '2026-11-16', '2026-11-20')`);
@@ -183,6 +203,25 @@ for (const [dialect, available] of LEGS) {
         expect((await rows(`request_id = '${leave}' AND day = '2026-11-17'`)).map((row) => [row['state'], Number(row['live'])])).toEqual([['approved', 1], ['approved', 1]]);
         expect((await rows(`request_id = '${leave}' AND day = '2026-11-16'`)).every((row) => row['state'] === 'displaced')).toBe(true);
         expect(await used(PERSON.ann)).toBe(2000);
+      });
+
+      it('tells whoever was told of the report that it ended, and says so on its event', async () => {
+        const made = card(await report('ann', { first_day: '2026-11-16' }));
+        // Max goes away after hearing of it: the end still goes to him, as the report did.
+        await w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(PERSON.max)}', '${w.ids['max']!}', '${String(TYPE.annual)}', '2026-11-17', 'am', 500, 1, 'approved', 'leave')`);
+        expect(said(await verb('ann', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) }))).toBe('ok');
+        const told = await w.rows(`SELECT person_user_id, reason, post_key FROM ${w.real('notices')} WHERE request_id = '${made.id}' AND kind = 'sick-ended'`);
+        expect(told).toEqual([{ person_user_id: w.ids['max'], reason: 'manager', post_key: `sick-ended:${made.id}:-:${String(PERSON.max)}:manager` }]);
+        const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'sick-ended'`);
+        expect(said$(event!['data'])).toContain('"told":["manager"]');
+      });
+
+      it('does not tell the one who ended it of their own move', async () => {
+        const made = card(await report('ann', { first_day: '2026-11-16' }));
+        expect(said(await verb('max', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) }))).toBe('ok');
+        expect(await w.rows(`SELECT id FROM ${w.real('notices')} WHERE request_id = '${made.id}' AND kind = 'sick-ended'`)).toEqual([]);
+        const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'sick-ended'`);
+        expect(said$(event!['data'])).toContain('"told":[]');
       });
 
       it('holds who may, the day, and what was seen', async () => {

@@ -118,6 +118,8 @@ export interface KeptRows {
   noteOf(requestId: string): Promise<string | null>;
   /** A request's events, oldest first. */
   eventsOf(requestId: string): Promise<Row[]>;
+  /** Who was told of one kind of event on a request, and why, in the order they were told. */
+  noticesOf(requestId: string, kind: string): Promise<{ personId: string; reason: string }[]>;
   /** The states of some requests, by id. */
   requestStates(table: ResolvedTable, ids: readonly string[]): Promise<Map<string, string>>;
 }
@@ -334,6 +336,10 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async eventsOf(requestId) {
       return (await eq(db.selectFrom(table('events').id as never).selectAll(), 'request_id', requestId).orderBy('id' as never).execute()) as Row[];
+    },
+    async noticesOf(requestId, kind) {
+      const rows = (await eq(eq(db.selectFrom(table('notices').id as never).select(['employee_id', 'reason'] as never), 'request_id', requestId), 'kind', kind).orderBy('id' as never).execute()) as Row[];
+      return rows.map((row) => ({ personId: String(row['employee_id']), reason: String(row['reason']) }));
     },
     async requestByKey(of, key) {
       const found = await eq(db.selectFrom(of.id as never).selectAll(), 'client_key', key).limit(1).executeTakeFirst();

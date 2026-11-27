@@ -269,10 +269,12 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const reporter = step.context.leave?.by ?? null;
     const byDoor = reporting || recording;
     const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}) }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
+    const event = reporting ? 'sick-reported' : recording ? 'recorded' : 'asked';
+    // The person learns from a report's event why each one told was (their manager, or HR), never who.
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: event, by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}), ...(event === 'sick-reported' ? { told: told.map((one) => one.reason) } : {}) }, at });
     const settled = noticeKind === null ? [] : await tellPeople(db, ctx, deps, { kind: noticeKind, requestId, step: judged.step }, told);
     const connectionId = step.target.connectionId;
     return () => {
@@ -316,9 +318,10 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const wanted = moveOfVerb(act.verb, act.data);
     if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
     const done = await handler(call);
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data: done.data ?? null, at });
     const stepNow = done.moved !== undefined ? done.moved.step : row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
-    const told = done.tell === undefined ? [] : core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts);
+    const told = done.tell === undefined ? [] : (done.told ?? core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts));
+    const data = done.saysTold === true ? { ...(done.data ?? {}), told: told.map((one) => one.reason) } : (done.data ?? null);
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data, at });
     const settled = done.tell === undefined ? [] : await tellPeople(db, apply, deps, { kind: done.tell, requestId, step: stepNow }, told);
     const connectionId = step.target.connectionId;
     return () => {

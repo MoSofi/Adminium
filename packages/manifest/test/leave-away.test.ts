@@ -109,6 +109,12 @@ describe('who is told', () => {
     expect(core.whoIsTold('sick-reported', ask({ discreet: true }), deciders(['max'], cover))).toEqual([{ personId: 'hana', reason: 'hr' }]);
   });
 
+  it('tells of a report ending as of the report, though the request is closed by then', () => {
+    const cover = [{ forId: 'max', coverId: 'oli', from: TODAY, to: TODAY }];
+    expect(core.whoIsTold('sick-ended', ask({ discreet: true, status: 'closed' }), deciders())).toEqual([{ personId: 'max', reason: 'manager' }]);
+    expect(core.whoIsTold('sick-ended', ask({ discreet: true, status: 'closed' }), deciders(['max'], cover))).toEqual([{ personId: 'hana', reason: 'hr' }]);
+  });
+
   it('builds one key per person, step and reason, with no type in it', () => {
     expect(core.noticePostKey({ kind: 'asked', requestId: 14, step: 1, personId: 7, reason: 'manager' })).toBe('asked:14:1:7:manager');
     expect(core.noticePostKey({ kind: 'expiry', requestId: null, step: null, personId: 7, reason: 'yearly' })).toBe('expiry:-:-:7:yearly');

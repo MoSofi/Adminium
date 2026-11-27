@@ -44,6 +44,10 @@ export interface VerbDone {
   data?: Readonly<Record<string, unknown>> | undefined;
   /** Who hears of it, by the kind of notice. */
   tell?: core.LeaveNoticeKind | undefined;
+  /** Exactly who hears of it, when it is not whoever the kind would pick now. */
+  told?: readonly core.Told[] | undefined;
+  /** The event says why each one told was: the person reads it, and learns who was told by role alone. */
+  saysTold?: true | undefined;
   /** Where the verb moved the row itself, when the route could not know: a first step of two stays waiting. */
   moved?: { status: string; step: number | null; firstSignerId?: string | null } | undefined;
 }
