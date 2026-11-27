@@ -18,7 +18,7 @@ const person = (over: Partial<PlaceHoldInput> = {}): PlaceHoldInput => {
 };
 
 describe('a held row', () => {
-  const held = { users: new Set<string>(), rows: new Set([heldRowKey('c', 'public.letters', '7')]) };
+  const held = { users: new Set<string>(), rows: new Set([heldRowKey('c', 'public.letters', '7')]), subjects: new Set<string>() };
   it('is found by the spelling it was stored under, or by its bare name when that is the one held', () => {
     expect(isRowHeld(held, 'c', 'public.letters', '7')).toBe(true);
     expect(isRowHeld({ ...held, rows: new Set([heldRowKey('c', 'letters', '7')]) }, 'c', 'public.letters', '7')).toBe(true);
