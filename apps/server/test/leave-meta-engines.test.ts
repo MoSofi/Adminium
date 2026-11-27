@@ -121,7 +121,7 @@ for (const engine of META_ENGINES) {
       expect(await card()).toBe('hr');
     });
 
-    it('proves a notice by its relay stamp read through this store, and audits a run applied and undone, and a fresh notice', async () => {
+    it('proves a notice by its relay stamp read through this store, and audits runs applied and undone, and a fresh notice', async () => {
       await inPersonTransaction(w, 'sqlite', PERSON.bob, async (ctx) => {
         await openYears(ctx, [2026]);
         await applyReplay(ctx, { mode: 'absorb' });
@@ -159,6 +159,14 @@ for (const engine of META_ENGINES) {
         expect(fresh.statusCode, fresh.body).toBe(201);
         expect((JSON.parse(fresh.body) as { data: { at_risk: number } }).data.at_risk).toBeGreaterThan(40_000);
         expect(await audited('leave.expiry.fresh')).toBe(1);
+        // Every kind of run audits the same way: a change of terms here.
+        const terms = await w.send('hana', 'POST', kept('/runs'), { kind: 'terms', year: 2026, scope: { employee_id: String(PERSON.bob) } });
+        expect(terms.statusCode, terms.body).toBe(201);
+        const run = (JSON.parse(terms.body) as { data: { run: { id: string }; lines: unknown[] } }).data;
+        expect(run.lines).toHaveLength(1);
+        const posted = await w.send('hana', 'POST', kept(`/runs/${run.run.id}/apply`), {});
+        expect((JSON.parse(posted.body) as { data: { applied: string[] } }).data.applied).toHaveLength(1);
+        expect(await audited('leave.run.apply')).toBe(2);
       } finally {
         now = LEAVE_NOW;
       }
