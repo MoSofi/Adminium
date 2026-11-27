@@ -19,10 +19,9 @@ import { labelColumnFor } from '../crud/labels.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
 import type { WriterColumn } from '../export/writer.js';
-import { countFactsOf, readSetup, todayOf } from './facts.js';
+import { countFactsOf, readSetup, todayOf, virtualYear } from './facts.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { keptRows } from './rows.js';
-import { virtualYear } from './save.js';
 import type { LeaveDb, LeaveRuntime } from './types.js';
 
 /** Where a download of the report is marked in the read log: its people were logged when the file was made. */
