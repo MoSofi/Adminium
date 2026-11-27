@@ -188,6 +188,8 @@ const PEOPLE_DOOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /apps/:key/people/claim-me',
   'POST /apps/:key/people/:row/suspend',
   'POST /apps/:key/people/:row/sign-in-link',
+  'POST /apps/:key/people/import',
+  'GET /apps/:key/people/import/:id/preview',
 ]);
 
 const ACCOUNT_ROUTES: ReadonlySet<string> = new Set([

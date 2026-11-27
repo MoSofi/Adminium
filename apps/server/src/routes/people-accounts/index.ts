@@ -8,24 +8,20 @@
  * holding one install's grant opens no other. Somebody without it learns
  * nothing of the app. A person's row is read through the caller's own row limits.
  */
-import { manifestsRepo, usersRepo, type InstalledManifest, type MetaDb } from '@adminium/meta';
+import { manifestsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
-import { grantKeyOf, resolveInstall, selectorOf, splitInstallKey } from '../../installs/resolve.js';
-import { peopleDoorOf, type PeopleDoor } from '../../people-accounts/guard.js';
-import { accessStates, invitePeople, issueSignInLink, personTableOf, suspendPerson, type PersonTable } from '../../people-accounts/service.js';
+import { ForbiddenError, NotFoundError } from '../../errors.js';
+import { accessStates, invitePeople, issueSignInLink, suspendPerson } from '../../people-accounts/service.js';
 import { claimOwnRow, confirmPersonLink, type ClaimDeps } from '../../people-accounts/links.js';
 import type { StopAuditEntry } from '../../rbac/stop-account.js';
-import { appPeoplePermission } from '../../rbac/permissions.js';
 import { queueInviteMail, queueIssuedMail, queuePersonLinkMail } from '../users/invite.js';
+import { doorKey, peopleDoorFor } from './door.js';
 
-/** An app's key, with a later install's slug: `hr~kiln`. */
-const doorKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}(~[a-z0-9][a-z0-9-]{0,39})?$/, 'an app key');
 const doorParams = z.object({ key: doorKey });
 
 const accessQuery = z.object({ rows: z.string().min(1).max(8192) }).strict();
@@ -92,26 +88,7 @@ export function peopleAccountsRoutes(deps: ClaimDeps): FastifyPluginAsyncZod {
     const manifests = manifestsRepo(deps.meta, { encrypt: (value) => value, decrypt: (value) => value });
     const actorOf = (request: FastifyRequest): string => (request.user as { id: string }).id;
 
-    /** The install first, then that install's grant. Somebody with no grant learns nothing of the app. */
-    async function doorFor(request: FastifyRequest, key: string): Promise<{ door: PeopleDoor; person: PersonTable }> {
-      const refuse = () => new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_PEOPLE_ACCESS', appKey: key });
-      const may = (grantKey: string): Promise<boolean> => request.can(appPeoplePermission(grantKey));
-      let found: InstalledManifest | null;
-      try {
-        found = await resolveInstall(manifests, splitInstallKey(key).key, selectorOf(request, key), { kind: 'app', reaches: (one) => may(grantKeyOf(one.row)), unreached: refuse });
-      } catch (error) {
-        if (error instanceof ConflictError || error instanceof ForbiddenError) throw error;
-        throw refuse();
-      }
-      if (found === null || !(await may(grantKeyOf(found.row)))) throw refuse();
-      const door = peopleDoorOf(found);
-      if (door === null) throw new NotFoundError('This app keeps no staff accounts.');
-      const person = await personTableOf(deps, door);
-      if (person === null) throw new NotFoundError('This app\'s table of people is not there.');
-      // The grant says what the door does; reading the person's row is the table's own right.
-      if (!(await request.can(`table:${person.connectionId}:${person.table.id}:read`))) throw refuse();
-      return { door, person };
-    }
+    const doorFor = (request: FastifyRequest, key: string) => peopleDoorFor(deps, manifests, request, key);
 
     app.get(
       '/apps/:key/people/access',

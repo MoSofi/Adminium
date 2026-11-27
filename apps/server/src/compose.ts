@@ -453,6 +453,7 @@ import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/ind
 import { leaveRoutes } from './routes/leave/index.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
+import { peopleImportRoutes } from './routes/people-accounts/import.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
@@ -2776,6 +2777,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   await app.register(
     async (api) => {
       await api.register(peopleAccountsRoutes(personLinkDeps));
+      await api.register(peopleImportRoutes({ ...personLinkDeps, storage }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {

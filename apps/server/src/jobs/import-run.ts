@@ -106,6 +106,11 @@ async function executeImportRun(
   const imports = importsRepo(deps.meta);
   const row = await imports.findById(payload.importId);
   if (row === null) throw new Error(`import-run: import not found: ${payload.importId}`);
+  // A file of people is its app's people door's to run, a person at a time: read here, it would be one table's lines.
+  if (row.options.people !== undefined) {
+    ctx.log('import-run: a people import, not run here', { importId: row.id });
+    return;
+  }
   if (!(await imports.markRunning(row.id, now()))) {
     ctx.log('import-run: import not in ready state, skipping', { status: row.status });
     return;

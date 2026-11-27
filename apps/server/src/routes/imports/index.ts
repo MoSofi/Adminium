@@ -207,6 +207,12 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
     return requestReadsWhole(meta, request, row.connectionId, row.tableName);
   }
 
+  /** A file of people is run and previewed at its app's people door alone: read here, it would be one table's lines. */
+  function refusePeople(row: DataImport): void {
+    if (row.options.people === undefined) return;
+    throw new ConflictError('This import brings in people: it is previewed and run from the app\'s people door.', 'CONFLICT', { reason: 'PEOPLE_IMPORT' });
+  }
+
   async function assertVisible(request: FastifyRequest, row: DataImport, userId: string): Promise<void> {
     if (row.requestedBy === userId) return;
     if (await mayOpenAnothers(request, row)) return;
@@ -470,6 +476,7 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
         const row = await imports.findById(request.params.id);
         if (row === null) throw new NotFoundError(`Import ${request.params.id} not found.`);
         await assertVisible(request, row, userId);
+        refusePeople(row);
         if (row.status !== 'ready') {
           throw new ConflictError(`Import is ${row.status}.`, 'CONFLICT', { status: row.status });
         }
@@ -503,6 +510,7 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
         const row = await imports.findById(request.params.id);
         // Its requester's alone: what each line matches is told as that one person reaches the rows, and to nobody else.
         if (row === null || row.requestedBy !== userId) throw new NotFoundError(`Import ${request.params.id} not found.`);
+        refusePeople(row);
         if (row.status !== 'ready') {
           throw new ConflictError(`Import is ${row.status}.`, 'CONFLICT', { status: row.status });
         }

@@ -37,6 +37,8 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/leave/:connectionId/accountant-report/:id/download': logs('Each download is written to the log before a byte leaves.'),
   'GET /api/v1/privacy/records/log': logs('The page is written to the log before a title of a logged row is read.'),
   'POST /api/v1/privacy/records/sweep/retry': readsNone('Deletes or empties rows whose period is over, and answers counts.'),
+  'POST /api/v1/apps/:key/people/import': refused('A read-logged person table or part is refused by name, and its rows are never looked up.'),
+  'GET /api/v1/apps/:key/people/import/:id/preview': refused('A read-logged person table or part is refused by name, and its rows are never looked up.'),
   'POST /api/v1/apps/:key/people/claim-me': readsNone('Answers the key of the caller\'s own row, and no value of any row.'),
   'POST /api/v1/add-ons': readsNone('Installs, updates or removes an app as the system: answers plans and counts, never a row of a logged table.'),
   'DELETE /api/v1/add-ons/:key': readsNone('Installs, updates or removes an app as the system: answers plans and counts, never a row of a logged table.'),

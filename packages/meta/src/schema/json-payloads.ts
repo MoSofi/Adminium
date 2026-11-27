@@ -2915,6 +2915,8 @@ export const importOptionsSchema = z.object({
   mode: z.enum(['insert', 'upsert', 'skip']).optional(),
   matchColumn: z.string().nullish(),
   skipInvalid: z.boolean().optional(),
+  /** A file of people, made at an app's people door and run only from there: the install whose `personImport` it follows. */
+  people: z.object({ installId: z.string().min(1).max(64) }).strict().optional(),
 });
 export const importStatsSchema = z.object({
   total: z.number().int(),
