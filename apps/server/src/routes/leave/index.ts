@@ -26,7 +26,7 @@
  *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
- *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
+ *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -721,7 +721,21 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       return { ...one, door: one.runtime.door };
     }
 
-    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), cover_employee_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), cover_employee_id: z.string(), cover_name: z.string(), from_day: z.string(), to_day: z.string() }) });
+    const coverLine = z.object({ id: z.string(), for_employee_id: z.string(), for_name: z.string(), cover_employee_id: z.string(), cover_name: z.string(), from_day: z.string(), to_day: z.string(), for_user_id: z.string().optional(), cover_user_id: z.string().optional() });
+
+    app.get(
+      '/leave/:connectionId/covers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading who covers for whom: nothing changes') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), response: { 200: z.object({ data: z.array(coverLine) }) } },
+      },
+      async (request) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        return { data: await door.coversList(target, rule, userId) };
+      },
+    );
     /** The cover by account (HR's tools), or by their row of the company (a person's picker): one of the two. */
     const coverBody = z
       .object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64).optional(), cover: z.object({ employee: z.union([z.string().min(1).max(64), z.number().int()]) }).strict().optional(), from_day: dayText, to_day: dayText })

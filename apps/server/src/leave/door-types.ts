@@ -114,6 +114,8 @@ export interface LeaveDoor {
   contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
+  /** The covers that stand today or later, as this person may read them: HR every one, anyone else their own and those naming them. */
+  coversList(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<CoverLine[]>;
   /** End a cover. */
   coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
 }
@@ -127,12 +129,26 @@ export interface CoverInput {
   to_day: string;
 }
 
+/** One cover, by the names colleagues call the two people. Account ids are HR's alone. */
+export interface CoverLine {
+  id: string;
+  for_employee_id: string;
+  for_name: string;
+  cover_employee_id: string;
+  cover_name: string;
+  from_day: string;
+  to_day: string;
+  for_user_id?: string;
+  cover_user_id?: string;
+}
+
 export interface CoverRow {
   id: string;
   for_user_id: string;
   cover_user_id: string;
-  /** The cover's row of the company. */
+  /** The cover's row of the company, and the name a colleague calls them. */
   cover_employee_id: string;
+  cover_name: string;
   from_day: string;
   to_day: string;
 }

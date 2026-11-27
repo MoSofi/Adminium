@@ -116,6 +116,30 @@ for (const [dialect, available] of LEGS) {
       });
     });
 
+    describe('the list', () => {
+      const list = async (who: string) => {
+        const reply = await w.get(who, url());
+        expect(reply.statusCode, reply.body).toBe(200);
+        return (JSON.parse(reply.body) as { data: Record<string, unknown>[] }).data;
+      };
+
+      it('answers each cover by name: HR every one with the accounts, anybody else their own and those naming them, without', async () => {
+        const set1 = await set('max');
+        expect((JSON.parse(set1.body) as { data: { cover_name: string } }).data.cover_name).toBe('Hana');
+        await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['hana']!}', '${w.ids['max']!}', '2026-12-01', '2026-12-04')`);
+        // One that has ended is not listed.
+        await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['hana']!}', '2026-10-01', '2026-10-02')`);
+        const hr = await list('hana');
+        expect(hr.map((one) => [one['for_name'], one['cover_name'], one['from_day'], one['to_day']])).toEqual([['Max', 'Hana', '2026-11-16', '2026-11-20'], ['Hana', 'Max', '2026-12-01', '2026-12-04']]);
+        expect(hr[0]).toMatchObject({ for_employee_id: '1', cover_employee_id: '4', for_user_id: w.ids['max'], cover_user_id: w.ids['hana'] });
+        const max = await list('max');
+        expect(max).toHaveLength(2);
+        expect(Object.keys(max[0]!)).not.toContain('cover_user_id');
+        expect(JSON.stringify(max)).not.toContain(String(w.ids['hana']));
+        expect(await list('ann')).toEqual([]);
+      });
+    });
+
     it('is ended by the person or HR; the cover is told no, and anybody else that it is not there', async () => {
       const id = (JSON.parse((await set('max')).body) as { data: { id: string } }).data.id;
       expect(said(await w.send('ann', 'DELETE', `${url()}/${id}`))).toBe('404 NOT_FOUND');

@@ -12,7 +12,7 @@ import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { cardFor, offerOf } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import type { DoorRole, LeaveDoor } from './door-types.js';
-import type { LeavePerson } from './facts.js';
+import { todayOf, type LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
 import { tellPeople } from './notices.js';
 import { contestedPreview } from './contested.js';
@@ -95,8 +95,22 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         if (clash !== undefined) throw new AppError(409, 'LEAVE_OVERLAP', 'This person already has a cover on some of those days.', { from_day: clash.from, to_day: clash.to });
         const made = await door.kept.insert('covers', kept);
         deps.invalidate?.(target.connectionId, rule.tables.covers);
-        return { id: String(made['id']), ...kept, cover_employee_id: cover.id };
+        return { id: String(made['id']), ...kept, cover_employee_id: cover.id, cover_name: cover.name };
       });
+    },
+    async coversList(target, rule, userId) {
+      const door = await loadDoor(target.db, target, rule, userId, deps);
+      if (!door.isHr && door.me === null) return [];
+      // HR with no row of their own reads from the earliest today anywhere the company is.
+      const today = door.me !== null ? todayOf(door.setup, door.me.id) : ([...door.setup.people.keys()].map((id) => todayOf(door.setup, id)).sort()[0] ?? core.dayInZone(door.setup.now, 'UTC'));
+      const people = [...door.setup.people.values()];
+      const byUser = (id: string): LeavePerson | undefined => people.find((one) => one.userId === id);
+      return (await door.kept.coversBetween(today, '9999-12-31')).flatMap((row) => {
+        if (!door.isHr && row.forUserId !== userId && row.coverUserId !== userId) return [];
+        const [covered, cover] = [byUser(row.forUserId), byUser(row.coverUserId)];
+        if (covered === undefined || cover === undefined) return [];
+        return [{ id: row.id, for_employee_id: covered.id, for_name: covered.name, cover_employee_id: cover.id, cover_name: cover.name, from_day: row.from, to_day: row.to, ...(door.isHr ? { for_user_id: row.forUserId, cover_user_id: row.coverUserId } : {}) }];
+      }).sort((a, b) => (a.from_day === b.from_day ? (a.id < b.id ? -1 : 1) : a.from_day < b.from_day ? -1 : 1));
     },
     async coverDelete(target, rule, userId, id) {
       const look = await loadDoor(target.db, target, rule, userId, deps);
