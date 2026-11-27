@@ -154,6 +154,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/privacy/phone/erase': readsNone('Empties the rows that hold the number in place and answers counts: no value of a logged row leaves.'),
   'POST /api/v1/privacy/staff/erase/preview': readsNone('Answers what would go, as kinds and counts: no value of a logged row.'),
   'POST /api/v1/privacy/staff/erase': readsNone('Empties the rows of their account in place and answers counts: no value of a logged row leaves.'),
+  'POST /api/v1/privacy/staff/exports': logs('The job writes one read-log row per logged row of theirs, before the file exists.'),
   'GET /api/v1/sms/marketing/runs/:id/people': refused('A read-logged table is no audience: opening it is refused by name, so no run holds its people.'),
   'POST /api/v1/project/actions/:id': readsNone('Owner code reads through the view without logged tables, and rows chosen meet the wall.'),
   'GET /api/v1/public-endpoints': readsNone('Public entries read through the view without logged tables; set up here, with no row shown.'),

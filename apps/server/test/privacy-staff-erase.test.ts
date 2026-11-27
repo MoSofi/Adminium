@@ -21,6 +21,7 @@
  */
 import { holdsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
+import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { staffPseudonym } from '../src/privacy/staff-person.js';
@@ -133,6 +134,26 @@ for (const [dialect, available] of LEGS) {
       expect(preview.stays.filter((one) => one.kind === 'app-rows')).toEqual([expect.objectContaining({ reason: 'contract', table: s.t('contracts'), count: 1 })]);
     });
 
+    it('downloads everything of hers by her account, the kept rows and who opened her records among it', async () => {
+      // Bo opened Ann's record.
+      await readLogRepo(s.meta).record([{ actorId: s.ids['bo']!, actorLabel: 'Bo', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '700', subjectKey: '700', door: 'record' }]);
+      expect(said(await s.send('pia', 'POST', '/api/v1/privacy/staff/exports', { userId: s.ids['ann']! }))).toBe('403 STAFF_ADDRESS');
+      const asked = await s.send('owner', 'POST', '/api/v1/privacy/staff/exports', { userId: s.ids['ann']! });
+      expect(asked.statusCode, asked.body).toBe(202);
+      const exportId = (asked.json() as { data: { id: string } }).data.id;
+      await s.jobs();
+      const file = await s.get('owner', `/api/v1/privacy/exports/${exportId}/download`);
+      expect(file.statusCode, file.body).toBe(200);
+      const files = Object.fromEntries(Object.entries(unzipSync(new Uint8Array(file.rawPayload))).map(([name, bytes]) => [name, strFromU8(bytes)]));
+      expect(JSON.parse(files['account.json']!)).toEqual([expect.objectContaining({ id: s.ids['ann'], name: 'Ann', email: 'ann@hr.test', status: 'suspended' })]);
+      expect(JSON.parse(files['staff-hr-employees.json']!)).toEqual([expect.objectContaining({ full_name: 'Ann Lee', work_email: 'ann@hr.test' })]);
+      expect(JSON.parse(files['staff-hr-contracts.json']!)).toEqual([expect.objectContaining({ file: 'ann-contract.pdf' })]);
+      expect(JSON.parse(files['opened-by.json']!)).toEqual([expect.objectContaining({ by: 'Bo', door: 'record', row: '700' })]);
+      // Nobody else's row is in it.
+      expect(Object.values(files).some((text) => text.includes('Bo Park') || text.includes('Bo note'))).toBe(false);
+      expect(await s.meta.db.selectFrom('adminium_privacy_exports').select('id').where('id', '=', exportId).execute()).toHaveLength(1);
+    });
+
     it('erases her rows in place, and leaves every key, number, kept row and other person', async () => {
       const ann = s.ids['ann']!;
       await readLogRepo(s.meta).record([{ actorId: ann, actorLabel: 'Ann', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '701', subjectKey: null, door: 'record' }]);
@@ -167,6 +188,8 @@ for (const [dialect, available] of LEGS) {
       const all = await s.meta.db.selectFrom('adminium_audit_log').select(['changes', 'actorLabel']).execute();
       expect(all.filter((one) => JSON.stringify(json(one.changes) ?? '').includes('ann@hr.test') || one.actorLabel === 'Ann')).toEqual([]);
       expect((await readLogRepo(s.meta).list({ actorId: ann })).map((one) => one.actorLabel)).toEqual([pseudonym]);
+      // Her download went with her.
+      expect(await s.meta.db.selectFrom('adminium_privacy_exports').select('id').execute()).toHaveLength(0);
     });
 
     it('a second run changes nothing, and the account can never be made active again', async () => {
@@ -213,9 +236,17 @@ for (const engine of META_ENGINES) {
       const link = await personLinksRepo(s.meta).open({ installId: (await s.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'hr').executeTakeFirstOrThrow()).id, tableRef: s.t('employees'), rowKey: '700', userId: ann, createdBy: s.ids['owner']! });
       expect(link.ok).toBe(true);
       await suspend(s);
+      // Her download, kept under her account, written and then taken with her.
+      const asked = await s.send('owner', 'POST', '/api/v1/privacy/staff/exports', { userId: ann });
+      expect(asked.statusCode, asked.body).toBe(202);
+      await s.jobs();
+      const download = await s.meta.db.selectFrom('adminium_privacy_exports').select(['status', 'counts']).executeTakeFirstOrThrow();
+      expect(download.status).toBe('ready');
+      expect(json(download.counts)).toMatchObject({ account: 1, 'staff-hr-employees': 1 });
       const res = await erase(s, 'ann@hr.test');
       expect(res.statusCode, res.body).toBe(200);
       const pseudonym = staffPseudonym(TEST_SECRET, ann);
+      expect(await s.meta.db.selectFrom('adminium_privacy_exports').select('id').execute()).toHaveLength(0);
 
       const account = (await usersRepo(s.meta).findById(ann))!;
       expect([account.name, account.status, account.email.endsWith('@erased.invalid')]).toEqual([pseudonym, 'suspended', true]);

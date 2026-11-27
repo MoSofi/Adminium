@@ -23,6 +23,7 @@
  *   GET  /privacy/staff?q=               staff accounts by name or sign-in name: the finder of a person who has one
  *   POST /privacy/staff/erase/preview    what erasing a staff person would do, by their account
  *   POST /privacy/staff/erase            erase them, confirmed by their sign-in name or address typed again
+ *   POST /privacy/staff/exports          "Download everything" for a staff person, by their account
  *   GET  /privacy/reach                  "Can visitors reach your public pages?": the forms door's own answer
  *   GET  /privacy/counting               "Visitor counting": the level, when counting started, the banner's words, the notice
  *   PUT  /privacy/counting               change the level and the banner's words ("Per visitor" needs the notice: 409)
@@ -98,7 +99,7 @@ import { changeCounting, countingState, PerVisitorNeedsNotice } from '../../view
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
-import { eraseStaffPerson, isErasedAccount, previewStaffErasure, staffAccountOf } from '../../privacy/staff-person.js';
+import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPerson, searchAddress, type PersonFound } from '../../privacy/sources.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
 import { whatStays } from '../../privacy/what-stays.js';
@@ -690,6 +691,22 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           changes: { after: { userId: user.id, pseudonym: result.pseudonym, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } },
         });
         return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed, pseudonym: result.pseudonym } };
+      },
+    );
+
+    app.post(
+      '/privacy/staff/exports',
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: staffPersonBody, response: { 202: privacyExportCreateReply } } },
+      async (request, reply) => {
+        const by = await manageScope(request);
+        const user = await staffAccountOf(meta, request.body.userId);
+        // Kept under the account, so an erasure finds and deletes it: the job's payload carries it sealed, as an address is.
+        const subject = `${STAFF_SUBJECT}${user.id}`;
+        const hash = await hashOf(subject);
+        const row = await exports.create({ requestedBy: by, address: hash }, app.rbac.now());
+        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId: by, address: sealAddress(secret, subject), user: user.id }, maxAttempts: 1 });
+        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, userId: user.id } } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
       },
     );
   };

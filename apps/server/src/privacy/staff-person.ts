@@ -4,19 +4,12 @@
  * Record keeping page, under `privacy.manage` alone.
  *
  * A person with no mailbox has no address to be found by, so they are found
- * by what they ARE: every row of an installed app whose `identity` column
- * names their account (`belongs: [{ column, identity: true }]`). A person
- * with a real address is found by it too, so the do-not-email entry, their
- * campaign mail and their consent rows go as anybody's would (`erase.ts`).
- *
- * Their rows are emptied in place as a customer's are: every column the app
- * marks personal, the address the app's staff accounts read, and the name.
- * The column saying which account a row is stays, and so does every number:
- * a balance reads the same after as before. A row is theirs when the table's
- * first `identity` column names them; a row naming them in another one (they
- * cover somebody else's leave) is that other person's, and is left. A table
- * the law keeps (`keep: {law}`, or a record class with `law`) stays whole
- * until its period ends, and is listed under what stays.
+ * by what they ARE (`staff-rows.ts`). A person with a real address is found
+ * by it too, so the do-not-email entry, their campaign mail and their consent
+ * rows go as anybody's would (`erase.ts`). Their rows are emptied in place as
+ * a customer's are; the column saying which account a row is stays, and so
+ * does every number: a balance reads the same after as before. A table the
+ * law keeps stays whole until its period ends, and is listed under what stays.
  *
  * Who they were stays readable as one stable pseudonym, `Person 3F2A-91C4`,
  * keyed by the server's secret from the account's id, so the same person
@@ -44,31 +37,20 @@
  */
 import { createHmac } from 'node:crypto';
 
-import { appTablesRepo, filesRepo, holdsRepo, isRowHeld, manifestsRepo, packJson, readJson, readLogRepo, rolesRepo, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
-import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type RecordClass } from '@adminium/manifest';
+import { filesRepo, holdsRepo, isRowHeld, packJson, readJson, readLogRepo, rolesRepo, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import { deriveKey } from '../config/secrets.js';
 import { tableRulesFor } from '../crud/column-rules.js';
-import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import type { Row } from '../crud/mask.js';
-import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
-import { rowKeyOf } from '../payments/payables.js';
 import { recordKept } from '../retention/holds.js';
-import { linkColumnsOf } from './copy-rows.js';
 import { eraseStaffTarget, previewStaffTarget, type EraseDeps, type ErasePreview, type EraseResult, type StaffTarget } from './erase.js';
-import { blankRow, pkOf, type ErasedSource, type PersonRows } from './erase-rows.js';
-import { ERASED_DOMAIN, isErasedAddress, type ErasedRole } from './erase-values.js';
+import type { PersonRows } from './erase-rows.js';
+import { ERASED_DOMAIN, isErasedAddress } from './erase-values.js';
 import { holdsAny } from './meta-sources.js';
-import { erasedNameOf, keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
-import type { StaysItem } from './what-stays.js';
+import { findPersonRowsByUser, identityTables, STAFF_SUBJECT } from './staff-rows.js';
 
-/** What a download asked for by account carries in place of an address, and what the erasure's hash is kept under. */
-export const STAFF_SUBJECT = 'staff:';
-
-/** The columns a person's name is kept in, when the app says nothing else. */
-const NAME_COLUMNS = new Set(['name', 'full_name', 'display_name', 'preferred_name', 'first_name', 'last_name']);
+export { STAFF_SUBJECT } from './staff-rows.js';
 
 /** The states of a leave request that still wait on something: a decision, the days, the end of a sickness. */
 const OPEN_REQUEST_STATES = ['pending', 'reported'];
@@ -99,112 +81,6 @@ export async function staffAccountOf(meta: MetaDb, userId: string): Promise<User
   const user = await usersRepo(meta).findById(userId);
   if (user === null) throw new NotFoundError('There is no such account.');
   return user;
-}
-
-interface IdentityTable {
-  connectionId: string;
-  appKey: string;
-  ref: string;
-  table: ResolvedTable;
-  /** The column saying whose the row is: the table's first `identity`. */
-  identity: string;
-  view: SnapshotView;
-}
-
-/** Every table of an installed app that says which account a row is, on every database. */
-async function identityTables(meta: MetaDb): Promise<{ tables: IdentityTable[]; kept: Map<string, { reason: KeptByLawReason; app: string }>; staffAddress: Map<string, string> }> {
-  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status));
-  const tables: IdentityTable[] = [];
-  const kept = new Map<string, { reason: KeptByLawReason; app: string }>();
-  /** Per table id: the column the app's staff accounts read an address from. */
-  const staffAddress = new Map<string, string>();
-  for (const connectionId of [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort()) {
-    let view: SnapshotView;
-    try {
-      view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
-    } catch {
-      continue;
-    }
-    const here = installed.filter((entry) => entry.row.connectionId === connectionId);
-    const apps: AppOnDatabase[] = here.map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-    for (const [id, why] of await keptTablesOf(meta, connectionId, apps, view)) kept.set(`${connectionId}\u0000${id}`, why);
-    for (const entry of here) {
-      const names = await appTablesRepo(meta).realNames(connectionId, entry.row.manifestKey);
-      const document = entry.document as { recordClasses?: RecordClass[]; staffAccounts?: { table?: string; address?: string } } | null;
-      // A record class the law keeps holds its tables whole, as a `keep: {law}` table is.
-      for (const one of document?.recordClasses ?? []) {
-        if (one.law === undefined || !(KEPT_BY_LAW_REASONS as readonly string[]).includes(one.law)) continue;
-        for (const ref of one.tables) {
-          const real = names[ref];
-          const table = real === undefined ? null : tableOf(view, real);
-          if (table !== null && !kept.has(`${connectionId}\u0000${table.id}`)) kept.set(`${connectionId}\u0000${table.id}`, { reason: one.law, app: entry.row.manifestKey });
-        }
-      }
-      const accounts = document?.staffAccounts;
-      const accountsReal = accounts?.table === undefined ? undefined : names[accounts.table];
-      if (accounts?.address !== undefined && accountsReal !== undefined) {
-        const table = tableOf(view, accountsReal);
-        if (table !== null) staffAddress.set(`${connectionId}\u0000${table.id}`, accounts.address);
-      }
-      for (const [ref, real] of Object.entries(names)) {
-        const table = tableOf(view, real);
-        const identity = (table?.table.belongs ?? []).find((way) => 'column' in way && way.identity === true);
-        if (table === null || identity === undefined || !('column' in identity) || !table.columns.has(identity.column) || table.primaryKey.length === 0) continue;
-        tables.push({ connectionId, appKey: entry.row.manifestKey, ref, table, identity: identity.column, view });
-      }
-    }
-  }
-  return { tables, kept, staffAddress };
-}
-
-/** Their own fields on a row: what the app marks personal, the address its staff accounts read, and the name. Never a key, a link or an account. */
-function theirColumns(one: IdentityTable, address: string | undefined): Map<string, ErasedRole> {
-  const out = new Map<string, ErasedRole>();
-  const links = linkColumnsOf(one.view, one.table.id);
-  const accounts = new Set((one.table.table.belongs ?? []).flatMap((way) => ('column' in way ? [way.column] : [])));
-  for (const column of one.table.columns.values()) {
-    const effective = one.table.table.columns.find((candidate) => candidate.name === column.name);
-    if (column.isPrimaryKey || column.secret || links.has(column.name) || accounts.has(column.name) || effective?.staff === true) continue;
-    if (column.name === address) out.set(column.name, 'email');
-    else if (column.masked) out.set(column.name, NAME_COLUMNS.has(column.name) ? 'name' : 'other');
-  }
-  return out;
-}
-
-/**
- * Everything of a staff person in the apps' own databases, found by their
- * account: their rows, with what each gets, and the rows the law keeps of
- * theirs (nothing is written).
- */
-export async function findPersonRowsByUser(meta: MetaDb, manager: EraseDeps['manager'], userId: string): Promise<{ rows: PersonRows; kept: StaysItem[] }> {
-  const erasedName = await erasedNameOf(meta);
-  const { tables, kept, staffAddress } = await identityTables(meta);
-  const rows: PersonRows = { address: '', databases: [], left: [] };
-  const stays: StaysItem[] = [];
-  for (const one of tables) {
-    const { db, dialect } = await manager.data(one.connectionId);
-    const found = (await db
-      .selectFrom(one.table.id as never)
-      .selectAll()
-      .where(sql<boolean>`${sql.ref(one.identity)} = ${userId}`)
-      .execute()) as Row[];
-    if (found.length === 0) continue;
-    const law = kept.get(`${one.connectionId}\u0000${one.table.id}`);
-    const label = one.table.table.label ?? one.table.name;
-    if (law !== undefined) {
-      stays.push({ kind: 'app-rows', reason: law.reason, count: found.length, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table.id, app: one.appKey, label });
-      continue;
-    }
-    const columns = theirColumns(one, staffAddress.get(`${one.connectionId}\u0000${one.table.id}`));
-    const left = new Map<string, number>();
-    const source: ErasedSource = { id: `staff-${one.appKey}-${one.ref}`, kind: 'people', connectionId: one.connectionId, table: one.table, app: one.appKey, ref: one.ref, label, rows: [] };
-    for (const row of found) source.rows.push({ key: rowKeyOf(one.table, row), pk: pkOf(one.table, row), before: row, ...blankRow(one.table, row, columns, dialect, erasedName, left) });
-    for (const [column, count] of left) rows.left.push({ connectionId: one.connectionId, table: one.table.id, column, rows: count });
-    let database = rows.databases.find((held) => held.connectionId === one.connectionId);
-    if (database === undefined) rows.databases.push((database = { connectionId: one.connectionId, db, dialect, view: one.view, sources: [] }));
-    database.sources.push(source);
-  }
-  return { rows, kept: stays };
 }
 
 /** Their leave requests still waiting on something, on every app's request table. */
