@@ -9,8 +9,8 @@ import { leaveCore as core } from '@adminium/manifest';
 import { AppError, ValidationFailedError } from '../../errors.js';
 import { applyReplay, postEntry, postLot } from '../apply.js';
 import { policyOn, presetFor, todayOf, type LeaveSetup } from '../facts.js';
-import { replayDays, replayLots } from '../replay-input.js';
 import { applyContextOf } from './context.js';
+import { closeLotsOf } from './lots.js';
 import { noticesFor } from './notice-facts.js';
 import type { PlannedLine, RunKind, RunPerson, RunRequest } from './types.js';
 
@@ -51,19 +51,15 @@ async function closeFor(ctx: RunPerson, year: number): Promise<Closing[]> {
   const discreet = stored.filter((row) => row.live && row.state !== 'pending' && ctx.setup.types.get(row.typeId)?.discreet === true);
   for (const type of ctx.setup.types.values()) {
     if (!type.isBalance) continue;
-    const lots = await ctx.kept.lots(ctx.person.id, type.id);
-    if (lots.length === 0) continue;
-    const entries = await ctx.kept.entries(lots.map((lot) => lot.id));
-    const state = core.leaveState({ lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today: ctx.today });
-    const leftOf = new Map(state.lots.map((lot) => [lot.id, lot.left]));
-    const kinds = new Map(replayLots(lots, entries).map((lot) => [lot.id, lot.kind]));
+    if ((await ctx.kept.lots(ctx.person.id, type.id)).length === 0) continue;
+    const lots = await closeLotsOf(ctx, type, stored);
     const notice = await noticesFor(ctx, type.id, year, policy?.graceDays ?? preset?.graceDays ?? 0);
     const reason = reasonsOf(ctx.request, year).get(ctx.person.id) ?? null;
     const months = preset?.holdLimitMonths ?? null;
     const line = core.closeLine({
       year,
       today: ctx.today,
-      lots: lots.map((lot) => ({ id: lot.id, kind: kinds.get(lot.id) ?? 'grant', tier: lot.tier, from: lot.from, date: lot.date, state: lot.state, sourceYear: lot.sourceYear, amount: lot.amount, left: leftOf.get(lot.id) ?? 0 })),
+      lots,
       carry: preset?.carry ?? null,
       reason,
       notice,

@@ -1074,5 +1074,14 @@
       "alone": "{business}: This number is not read."
     },
     "test": "Test text from Adminium. Your text message connection works."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "You have {left, plural, one {# day} other {# days}} of {year} left. Up to {carry, plural, one {# day carries} other {# days carry}} over to {carryUntil}, and any of those you haven’t taken by then may lapse. The other {atRisk, plural, one {# day} other {# days}} may lapse after {yearEnd}, so please take them by then.",
+      "carryOnly": "You have {left, plural, one {# day} other {# days}} of {year} left. They carry over to {carryUntil}. Any you haven’t taken by then may lapse.",
+      "lapseOnly": "You have {left, plural, one {# day} other {# days}} of {year} left. Please take them by {yearEnd}, or they may lapse."
+    },
+    "fresh": "You still have {left, plural, one {# day} other {# days}} of {year}. Please take them by {takeBy}, or they may lapse.",
+    "keep": "Please keep this e-mail. It is your record of this notice."
   }
 }

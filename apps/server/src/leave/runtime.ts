@@ -4,6 +4,8 @@ import { appTablesRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, ty
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
 import type { MailProofDeps } from '../email/mail-proof.js';
+import { recipientLocale } from '../i18n/server-i18n.js';
+import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
 import { createLeaveDoor } from './door.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
 import { createPeriods } from './periods/run.js';
@@ -61,5 +63,16 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
   const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf };
   const proveNotice = proof === undefined ? undefined : noticeProver({ meta, ...proof, appKeyOf });
-  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, proveNotice }, LEAVE_RUN_KINDS) };
+  // A notice's words are the compiled catalogue's, so each language is made once.
+  const words = new Map<string, Promise<ExpiryWords>>();
+  const wordsIn = (locale: string): Promise<ExpiryWords> => {
+    let made = words.get(locale);
+    if (made === undefined) {
+      made = expiryWordsFor(locale);
+      words.set(locale, made);
+      made.catch(() => words.delete(locale));
+    }
+    return made;
+  };
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS) };
 }

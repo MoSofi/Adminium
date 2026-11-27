@@ -12,14 +12,15 @@ import { leaveCore as core } from '@adminium/manifest';
 import type { TableLeaveRule } from '../../connections/effective-schema.js';
 import { withNamedLocks } from '../../crud/capacity/locks.js';
 import type { Row } from '../../crud/mask.js';
-import { instantOf } from '../../crud/states.js';
+import { dayOf, instantOf } from '../../crud/states.js';
 import type { WriteTarget } from '../../crud/write-context.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { readSetup, todayOf, type LeaveSetup } from '../facts.js';
 import { personLock } from '../locks.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
-import type { LineView, PeriodDeps, Periods, PlannedLine, RunKind, RunPerson, RunRequest, RunView, StoredLine } from './types.js';
+import { freshNotice, yearlyNotice } from './expiry.js';
+import type { ExpiryView, LineView, PeriodDeps, Periods, PlannedLine, RunKind, RunPerson, RunRequest, RunView, StoredLine } from './types.js';
 
 /** Whether a line can still be applied. */
 const OPEN_OUTCOMES: ReadonlySet<string> = new Set(['previewed', 'changed', 'error']);
@@ -54,6 +55,10 @@ const requestOf = (run: Row, figures: Record<string, unknown>): RunRequest => {
   const asked = parsedJson(figures['request']);
   return { kind: String(run['kind']), ...(run['year'] === null || run['year'] === undefined ? {} : { year: Number(run['year']) }), ...(asked['scope'] === undefined ? {} : { scope: asked['scope'] as RunRequest['scope'] }), ...(asked['input'] === undefined ? {} : { input: asked['input'] as Record<string, unknown> }) };
 };
+
+export function expiryView(row: Row): ExpiryView {
+  return { id: String(row['id']), employee_id: String(row['employee_id']), leave_type_id: String(row['leave_type_id']), year: Number(row['source_year']), kind: String(row['kind']), generation: Number(row['generation'] ?? 0), at_risk: Number(row['at_risk'] ?? 0), carry_units: Number(row['carry_units'] ?? 0), carry_until: dayOf(row['carry_until']), sent_at: iso(row['sent_at']) };
+}
 
 export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, RunKind>>): Periods {
   const clock = (): number => deps.now?.() ?? Date.now();
@@ -246,6 +251,56 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       await settleRun(kept, id);
       for (const key of ['runs', 'runLines', 'lots', 'entries', 'charges', 'balances', 'leaveDays', 'notices', 'expiry'] as const) deps.invalidate?.(target.connectionId, rule.tables[key]);
       return { run: await runView(kept, await runRow(kept, id)), ...out };
+    },
+
+    async yearlyNotices(target, rule, employeeId, year) {
+      if (await isSample(target.db, target, rule, employeeId)) return [];
+      let after: (() => void)[] = [];
+      const written = await withNamedLocks(target, [personLock(target.connectionId, employeeId)], async (db: LeaveDb) => {
+        const held = keptRows(db, target.view, rule, target.dialect);
+        const setup = await readSetup(db, rule, clock());
+        const ctx = personCtx(db, target, rule, setup, held, employeeId, { kind: 'notice', year }, 'adminium');
+        if (ctx === null) return [];
+        const out: Row[] = [];
+        for (const type of setup.types.values()) {
+          if (!type.isBalance) continue;
+          const one = await yearlyNotice(ctx, type, year);
+          if (one === null || !one.made) continue;
+          after = [...after, ...one.after];
+          out.push(one.row);
+        }
+        return out;
+      });
+      for (const one of after) one();
+      if (written.length > 0) deps.invalidate?.(target.connectionId, rule.tables.expiry);
+      return written.map(expiryView);
+    },
+
+    async freshNotice(target, rule, userId, lotId) {
+      await assertHr(target, userId);
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const lot = await kept.byId('lots', lotId);
+      if (lot === null) throw new NotFoundError('Record not found.');
+      const employeeId = String(lot['employee_id']);
+      if (await isSample(target.db, target, rule, employeeId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
+      let after: (() => void)[] = [];
+      const out = await withNamedLocks(target, [personLock(target.connectionId, employeeId)], async (db: LeaveDb) => {
+        const held = keptRows(db, target.view, rule, target.dialect);
+        const now = await held.byId('lots', lotId);
+        // Only days the gate held get a fresh notice: an open lot has its yearly one, and a sealed one is over.
+        if (now === null || now['state'] !== 'held') throw new AppError(409, 'LEAVE_NOT_HELD', 'Only days held at a close get a fresh notice.');
+        const setup = await readSetup(db, rule, clock());
+        const type = setup.types.get(String(now['leave_type_id']));
+        const ctx = personCtx(db, target, rule, setup, held, employeeId, { kind: 'notice' }, userId);
+        if (ctx === null || type === undefined) throw new NotFoundError('Record not found.');
+        const fresh = await freshNotice(ctx, type, Number(now['source_year']));
+        if (fresh === null) throw new AppError(409, 'LEAVE_NOT_HELD', 'These days have all been taken.');
+        after = fresh.notice.after;
+        return { ...expiryView(fresh.notice.row), take_by: fresh.takeBy };
+      });
+      for (const one of after) one();
+      deps.invalidate?.(target.connectionId, rule.tables.expiry);
+      return out;
     },
   };
 }

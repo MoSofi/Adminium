@@ -1084,5 +1084,14 @@ export default {
       "alone": "{business}: Diese Nummer wird nicht gelesen."
     },
     "test": "Test-SMS von Adminium. Ihre SMS-Verbindung funktioniert."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bis zu {carry, plural, one {# Tag wird} other {# Tage werden}} bis {carryUntil} übertragen; was du bis dahin davon nicht genommen hast, kann verfallen. {atRisk, plural, one {Der übrige # Tag kann} other {Die übrigen # Tage können}} nach dem {yearEnd} verfallen, bitte nimm sie bis dahin.",
+      "carryOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Sie werden bis {carryUntil} übertragen. Was du bis dahin nicht genommen hast, kann verfallen.",
+      "lapseOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bitte nimm sie bis {yearEnd}, sonst können sie verfallen."
+    },
+    "fresh": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nimm sie bis {takeBy}, sonst können sie verfallen.",
+    "keep": "Bitte bewahre diese E-Mail auf. Sie ist dein Nachweis über diesen Hinweis."
   }
 } as const;

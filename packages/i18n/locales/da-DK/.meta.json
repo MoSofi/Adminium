@@ -19515,6 +19515,26 @@
     "status": "mt",
     "srcHash": "d7fa8cef3416"
   },
+  "email.leaveExpiry.fresh": {
+    "status": "mt",
+    "srcHash": "06e501d842a6"
+  },
+  "email.leaveExpiry.keep": {
+    "status": "mt",
+    "srcHash": "f451d6fd5361"
+  },
+  "email.leaveExpiry.yearly.carryAndLapse": {
+    "status": "mt",
+    "srcHash": "dd89e2065884"
+  },
+  "email.leaveExpiry.yearly.carryOnly": {
+    "status": "mt",
+    "srcHash": "4b3268739e62"
+  },
+  "email.leaveExpiry.yearly.lapseOnly": {
+    "status": "mt",
+    "srcHash": "be4f6c80a230"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"
