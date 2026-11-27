@@ -20,6 +20,10 @@
  *   POST /privacy/phone/erase/preview    the same preview for a person known only by phone
  *   POST /privacy/phone/erase            erase them, confirmed by the number typed again
  *   POST /privacy/phone/exports          "Download everything" for a person known only by phone
+ *   GET  /privacy/staff?q=               staff accounts by name or sign-in name: the finder of a person who has one
+ *   POST /privacy/staff/erase/preview    what erasing a staff person would do, by their account
+ *   POST /privacy/staff/erase            erase them, confirmed by their sign-in name or address typed again
+ *   POST /privacy/staff/exports          "Download everything" for a staff person, by their account
  *   GET  /privacy/reach                  "Can visitors reach your public pages?": the forms door's own answer
  *   GET  /privacy/counting               "Visitor counting": the level, when counting started, the banner's words, the notice
  *   PUT  /privacy/counting               change the level and the banner's words ("Per visitor" needs the notice: 409)
@@ -71,7 +75,7 @@ import { WEBSITES_MAX } from '@adminium/add-on-contracts/forms/websites';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { PRIVACY_EXPORT_REF, logOpens, privacyExportMark } from '../../crud/read-log-door.js';
-import { BANNER_LOCALES, filesRepo, isHttpsPageUrl, privacyExportsRepo, settingsRepo, usersRepo, type EnqueueJobInput, type MetaDb, type PrivacyExport, type SettingKey } from '@adminium/meta';
+import { BANNER_LOCALES, filesRepo, signInNameOf, isHttpsPageUrl, privacyExportsRepo, settingsRepo, usersRepo, type EnqueueJobInput, type MetaDb, type PrivacyExport, type SettingKey } from '@adminium/meta';
 
 import { audited } from '../../audit/coverage.js';
 import { AddressKeysLockedError, type ConsentService } from '../../consent/index.js';
@@ -94,7 +98,8 @@ import type { TrackingLevel } from '../../views/level.js';
 import { changeCounting, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
-import { privacyScopeOf, refuseStaffAddress, type PrivacyScope } from '../../privacy/scope.js';
+import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
+import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPerson, searchAddress, type PersonFound } from '../../privacy/sources.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
 import { whatStays } from '../../privacy/what-stays.js';
@@ -123,6 +128,12 @@ import {
   privacyNoticeBody,
   privacyNoticeReply,
   publicNoticeReply,
+  staffEraseBody,
+  staffErasePreviewReply,
+  staffEraseReply,
+  staffFindQuery,
+  staffFindReply,
+  staffPersonBody,
   reachReply,
   websiteRemoveBody,
   embedsReply,
@@ -615,6 +626,87 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           changes: { after: { phone: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } },
         });
         return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
+      },
+    );
+
+    // ── erasing a person who has a staff account ────────────────────────────
+    // By the account, never a made-up address, and only for whoever manages privacy for the whole server:
+    // a holder of `privacy.people` alone meets the staff-address refusal. Its audit entries keep the account's id alone.
+    const manageScope = async (request: FastifyRequest): Promise<string> => {
+      const userId = personOf(request);
+      const scope = await privacyScopeOf(meta, userId);
+      if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });
+      if (!scope.manage) throw new AppError(403, 'STAFF_ADDRESS', STAFF_ADDRESS_REFUSAL);
+      return userId;
+    };
+
+    app.get(
+      '/privacy/staff',
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { querystring: staffFindQuery, response: { 200: staffFindReply } } },
+      async (request) => {
+        await manageScope(request);
+        const found = (await usersRepo(meta).list({ q: request.query.q })).slice(0, 25);
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.staff.find', changes: { after: { found: found.length } } });
+        return {
+          data: found.map((user) => {
+            const signInName = signInNameOf(user.email);
+            const erased = isErasedAccount(user);
+            return { id: user.id, name: user.name, signInName, email: signInName === null && !erased ? user.email : null, status: user.status, erased };
+          }),
+        };
+      },
+    );
+
+    app.post(
+      '/privacy/staff/erase/preview',
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: staffPersonBody, response: { 200: staffErasePreviewReply } } },
+      async (request) => {
+        const by = await manageScope(request);
+        const preview = await unlocked(() => previewStaffErasure(eraseDeps, request.body.userId, by));
+        await app.rbac.audit(request, {
+          category: 'data',
+          action: 'privacy.erase.preview',
+          changes: { after: { userId: request.body.userId, goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } },
+        });
+        return { data: preview };
+      },
+    );
+
+    app.post(
+      '/privacy/staff/erase',
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-erase' }, schema: { body: staffEraseBody, response: { 200: staffEraseReply } } },
+      async (request) => {
+        const by = await manageScope(request);
+        const user = await staffAccountOf(meta, request.body.userId);
+        // Typed again, as the dialog asks: their sign-in name or their address, never the name shown. The refusal never repeats it.
+        const typed = request.body.confirm.trim().toLowerCase();
+        if (typed !== user.email.toLowerCase() && typed !== signInNameOf(user.email)) {
+          throw new ConflictError('Type their sign-in name or address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
+        }
+        const result = await unlocked(() => eraseStaffPerson(eraseDeps, user.id, by));
+        await app.rbac.audit(request, {
+          category: 'data',
+          action: 'privacy.erase',
+          // The account's id stays, under its pseudonym: never the name, the address or the sign-in name.
+          changes: { after: { userId: user.id, pseudonym: result.pseudonym, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } },
+        });
+        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed, pseudonym: result.pseudonym } };
+      },
+    );
+
+    app.post(
+      '/privacy/staff/exports',
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: staffPersonBody, response: { 202: privacyExportCreateReply } } },
+      async (request, reply) => {
+        const by = await manageScope(request);
+        const user = await staffAccountOf(meta, request.body.userId);
+        // Kept under the account, so an erasure finds and deletes it: the job's payload carries it sealed, as an address is.
+        const subject = `${STAFF_SUBJECT}${user.id}`;
+        const hash = await hashOf(subject);
+        const row = await exports.create({ requestedBy: by, address: hash }, app.rbac.now());
+        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId: by, address: sealAddress(secret, subject), user: user.id }, maxAttempts: 1 });
+        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, userId: user.id } } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
       },
     );
   };

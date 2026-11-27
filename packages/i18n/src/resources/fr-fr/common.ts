@@ -48,7 +48,8 @@ export default {
       "identifierInvalid": "Saisissez votre e-mail ou votre nom de connexion.",
       "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
       "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir.",
-      "haveCode": "Vous avez un code ?"
+      "haveCode": "Vous avez un code ?",
+      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran."
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",

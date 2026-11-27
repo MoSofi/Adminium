@@ -17,7 +17,7 @@ import type { ConnectionManager } from '../connections/manager.js';
 import { unmaskAllows } from '../crud/mask.js';
 import { assertImportReadable, readViewOf } from '../crud/read-view.js';
 import { rowLimitContextOf } from '../crud/row-limit-context.js';
-import { assertNotPrivate, type RowLimitContext } from '../crud/row-limit.js';
+import { assertNotPrivate, writerReaches, type RowLimitContext } from '../crud/row-limit.js';
 import { parseCsv } from '../data-io/csv.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
@@ -36,7 +36,9 @@ import {
   resolvePeopleMapping,
   rowsHoldingOf,
   sameKeyOf,
+  settleWaiting,
   updatableOf,
+  type LineVerdict,
   type PassOneResult,
   type PeopleImportShape,
   type PeopleMapping,
@@ -154,6 +156,7 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
     mayChangeManager: async (asked) => (mayUpdateManager ? updatable(asked) : new Set<string>()),
     above: managersOf(person, shape.root, block.self.column),
   });
+  refuseNobodysRows(result.lines, shape, reach);
   const needsUpdate = result.lines.filter((line) => line.changesManager === true || line.reason === 'MANAGER_NEEDS_UPDATE').map((line) => line.line);
 
   const holding = new Map<string, ReturnType<typeof rowsHoldingOf>>();
@@ -185,4 +188,35 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
   });
   result.counts = countLines(result.lines);
   return { mapping, header, records, result, two, needsUpdate, reach };
+}
+
+/**
+ * A NEW PERSON IS NOBODY'S until their own invitation says who they are: no
+ * file writes which account a row is, nor any staff member's id. So an
+ * importer held to some rows of the person table (their own, their team's),
+ * who does not also reach the rows nobody owns, could never open again a
+ * person they bring in, and the write refuses it. Each new line is refused
+ * here instead, by the preview as by the run; a person already there is
+ * judged as before.
+ */
+function refuseNobodysRows(lines: LineVerdict[], shape: PeopleImportShape, reach: RowLimitContext | null): void {
+  if (reach === null) return;
+  const reaches = writerReaches(reach, shape.root.id);
+  if (reaches === null || reaches.some((one) => one.reach === 'all' || one.unowned === true)) return;
+  const table = shape.root.table;
+  const deciding = (table.belongs ?? []).flatMap((way) => ('column' in way && way.person === undefined ? [way.column] : []));
+  if (deciding.length === 0) return;
+  // …unless a rule of the table puts the writer there itself as the row is made.
+  const stampedByWriter = deciding.some((column) => {
+    const stamp = table.columns.find((one) => one.name === column)?.stamp as { set?: unknown; on?: unknown } | undefined;
+    return stamp?.set === 'user-id' && stamp.on === 'create';
+  });
+  if (stampedByWriter) return;
+  const column = `${shape.block.root}.${deciding[0]!}`;
+  for (const line of lines) {
+    if (line.outcome !== 'new') continue;
+    Object.assign(line, { outcome: 'refused', reason: 'NOBODYS_ROW', column });
+    delete line.manager;
+  }
+  settleWaiting(lines);
 }

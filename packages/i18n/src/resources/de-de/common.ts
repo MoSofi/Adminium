@@ -48,7 +48,8 @@ export default {
       "identifierInvalid": "Geben Sie Ihre E-Mail-Adresse oder Ihren Anmeldenamen ein.",
       "invalidIdentifier": "Anmeldename oder E-Mail und Passwort passen nicht zusammen.",
       "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an.",
-      "haveCode": "Haben Sie einen Code?"
+      "haveCode": "Haben Sie einen Code?",
+      "idle": "Sie wurden abgemeldet, weil eine Weile nichts getan wurde. Auf dem Bildschirm ist nichts geblieben."
     },
     "forgot": {
       "title": "Passwort zurücksetzen",

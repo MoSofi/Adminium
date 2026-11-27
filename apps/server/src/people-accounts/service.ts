@@ -3,6 +3,7 @@
  * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
  * caller may read it, and says where their account stands.
  */
+import { isErasedAddress } from '../privacy/erase-values.js';
 import { appTablesRepo, auditRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
@@ -279,7 +280,7 @@ function accountKeyOf(ctx: InviteContext, row: Row, line: InviteLine): { key: st
   const address = column === undefined ? null : row[column];
   if (typeof address !== 'string' || address.trim() === '') return { refused: 'NO_ADDRESS' };
   const key = address.trim().toLowerCase();
-  if (!key.includes('@') || key.length > 320 || isNoMailbox(key)) return { refused: 'ADDRESS_NOT_USABLE' };
+  if (!key.includes('@') || key.length > 320 || isNoMailbox(key) || isErasedAddress(key)) return { refused: 'ADDRESS_NOT_USABLE' };
   return { key, mailbox: true };
 }
 

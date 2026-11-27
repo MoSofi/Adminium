@@ -4751,6 +4751,10 @@
     "status": "mt",
     "srcHash": "d52205412307"
   },
+  "common.auth.signIn.idle": {
+    "status": "mt",
+    "srcHash": "73c9e60f1096"
+  },
   "common.auth.signIn.invalid": {
     "srcHash": "01126f54afac",
     "status": "mt"

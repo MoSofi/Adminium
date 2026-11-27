@@ -43,6 +43,7 @@ import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { toUserView } from '../auth/handlers.js';
 import { assertNotFollowing } from '../../people-accounts/guard.js';
+import { isErasedAddress } from '../../privacy/erase-values.js';
 import { roleGiving } from '../roles/role-giving.js';
 import { mintInvite, queueInviteMail, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
@@ -96,7 +97,12 @@ function actingUserId(request: FastifyRequest): string | null {
 
 /** The domain sign-in names are kept under: nobody claims one by typing it. */
 function assertNotReservedAddress(email: string): void {
-  if (isNoMailbox(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
+  if (isNoMailbox(email) || isErasedAddress(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
+}
+
+/** An erased account stays as the erasure left it: never renamed, re-roled or made active again. */
+function assertNotErased(user: User): void {
+  if (isErasedAddress(user.email)) throw new ConflictError('This account was erased. It cannot be changed or used again.', 'CONFLICT', { reason: 'ACCOUNT_ERASED', userId: user.id });
 }
 
 export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -361,6 +367,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = await mustFindUser(request.params.id);
       await assertMayActOnAccount(request, user);
       assertNotSample(user);
+      assertNotErased(user);
       const { name, email } = request.body;
       /** `null` when the body omits status or restates the current one. */
       const status =
@@ -519,6 +526,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = await mustFindUser(request.params.id);
       await assertMayActOnAccount(request, user);
       assertNotSample(user);
+      assertNotErased(user);
       const after = await resolveRoles(request.body.roleIds);
       const before = await roles.rolesForUser(user.id);
       // What this changes, in either direction: a role somebody keeps is not handed out again.
