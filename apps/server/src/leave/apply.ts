@@ -85,6 +85,18 @@ export async function openYears(ctx: ApplyContext, years: readonly number[]): Pr
   }
 }
 
+/** Whether a public holiday on this day comes out of this person's allowance of this type, as their holiday rows say. */
+export function holidayInAllowance(setup: LeaveSetup, personId: string, type: LeaveTypeFacts, day: string): boolean {
+  if (type.code !== 'annual') return false;
+  const preset = presetFor(setup, personId);
+  if (preset === null) return false;
+  const facts = countFactsOf(setup, personId);
+  const term = core.termOn(facts.terms, day);
+  if (term === undefined || facts.holidays[day]?.kind !== 'holiday') return false;
+  const share = (setup.terms.get(personId) ?? []).find((one) => one.from === term.from)?.share ?? 1000;
+  return preset.holidaysWithin(share);
+}
+
 /**
  * The person's public-holiday rows for a year, made to say what the calendar
  * and their terms say now. Level-based, so running it again changes nothing. A

@@ -14,11 +14,12 @@ import { asking, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world
 
 interface Quote {
   days: string;
-  skipped: { day: string; why: string; name?: string }[];
+  skipped: { day: string; why: string; name?: string; inAllowance?: true }[];
   balanceBefore: string | null;
   balanceAfter: string | null;
   shortBy: string | null;
   year: number | null;
+  years: { year: number; days: string; before: string | null; after: string | null }[];
   deciders: ({ step: number; userId: string; name: string } | { step: number; role: string })[];
   startsAs: string | null;
   refusal: { code: string; message: string; details?: Record<string, unknown> } | null;
@@ -89,6 +90,35 @@ for (const [dialect, available] of LEGS) {
       }
     });
 
+    it('answers each leave year it touches, the first one\'s as before', async () => {
+      const out = await quote(asking({ first_day: '2026-12-28', last_day: '2027-01-05' }));
+      expect(out).toMatchObject({ days: '7', year: 2026, balanceBefore: '25', balanceAfter: '21' });
+      expect(out.years).toEqual([
+        { year: 2026, days: '4', before: '25', after: '21' },
+        { year: 2027, days: '3', before: '25', after: '22' },
+      ]);
+      expect((await quote(asking({ first_day: '2026-12-07', last_day: '2026-12-08' }))).years).toEqual([{ year: 2026, days: '2', before: '25', after: '23' }]);
+    });
+
+    it('marks a public holiday already inside a part-timer\'s allowance, and nobody else\'s', async () => {
+      await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 600 WHERE employee_id = ${String(PERSON.bob)}`);
+      try {
+        const bob = await quote(asking({ employee_id: PERSON.bob, first_day: '2026-12-24', last_day: '2026-12-28' }), 'bob');
+        expect(bob.skipped.find((one) => one.day === '2026-12-25')).toEqual({ day: '2026-12-25', why: 'holiday', name: 'Christmas Day', inAllowance: true });
+        expect(bob.skipped.filter((one) => one.inAllowance === true)).toHaveLength(1);
+        // Asked alone, nothing is booked, and the form can still say why.
+        const alone = await quote(asking({ employee_id: PERSON.bob, first_day: '2026-12-25', last_day: '2026-12-25' }), 'bob');
+        expect(alone.refusal?.code).toBe('LEAVE_NOTHING_TO_BOOK');
+        expect(alone.skipped).toEqual([{ day: '2026-12-25', why: 'holiday', name: 'Christmas Day', inAllowance: true }]);
+        const ann = await quote(asking({ first_day: '2026-12-24', last_day: '2026-12-28' }));
+        expect(ann.skipped.find((one) => one.day === '2026-12-25')).toEqual({ day: '2026-12-25', why: 'holiday', name: 'Christmas Day' });
+        const unpaid = await quote(asking({ employee_id: PERSON.bob, leave_type_id: TYPE.unpaid, first_day: '2026-12-24', last_day: '2026-12-28' }), 'bob');
+        expect(unpaid.skipped.some((one) => one.inAllowance === true)).toBe(false);
+      } finally {
+        await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 1000 WHERE employee_id = ${String(PERSON.bob)}`);
+      }
+    });
+
     it('answers for a year nobody has opened, and does not open it', async () => {
       const before = await written();
       const out = await quote(asking({ first_day: '2027-02-01', last_day: '2027-02-02' }));
@@ -118,6 +148,66 @@ for (const [dialect, available] of LEGS) {
       expect(out.refusal?.code).toBe('LEAVE_LIMIT');
       expect(out.refusal?.details).toEqual({ day: '2026-12-22' });
       expect(JSON.stringify(out)).not.toContain(w.ids['bob']!);
+    });
+
+    describe('a change of approved leave', () => {
+      const approved = async (first: string, last: string, who: 'ann' | 'bob' = 'ann') => {
+        const reply = await w.ask(who, asking({ employee_id: PERSON[who], first_day: first, last_day: last }));
+        expect(reply.statusCode, reply.body).toBe(201);
+        const id = String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
+        await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
+        return id;
+      };
+      const changing = async (id: string, values: Record<string, unknown>, who = 'ann') => {
+        const reply = await w.send(who, 'POST', url(), { values: asking(values), changing: id });
+        return { status: reply.statusCode, leave: (JSON.parse(reply.body) as { leave?: Quote }).leave };
+      };
+      const gone = async (id: string) => {
+        await w.rows(`UPDATE ${w.real('leave_days')} SET live = NULL, state = 'cancelled' WHERE request_id = '${id}'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'cancelled' WHERE id = ${id}`);
+      };
+
+      it('judges the new days with the request\'s own released, as the change would be', async () => {
+        const id = await approved('2027-03-01', '2027-03-03');
+        const before = await written();
+        // Overlapping its own days: a plain quote is refused, the change is not.
+        expect((await quote(asking({ first_day: '2027-03-02', last_day: '2027-03-05' }))).refusal?.code).toBe('LEAVE_OVERLAP');
+        const { status, leave } = await changing(id, { first_day: '2027-03-02', last_day: '2027-03-05' });
+        expect(status).toBe(200);
+        expect(leave).toMatchObject({ days: '4', balanceBefore: '22', balanceAfter: '21', refusal: null, startsAs: 'pending', deciders: [{ step: 1, userId: w.ids['max'], name: 'Max' }] });
+        expect(leave?.years).toEqual([{ year: 2027, days: '4', before: '22', after: '21' }]);
+        expect(await written()).toEqual(before);
+        await gone(id);
+      });
+
+      it('says when the new days no longer fit, and who would decide', async () => {
+        const id = await approved('2027-04-05', '2027-04-06');
+        const { leave } = await changing(id, { first_day: '2027-04-05', last_day: '2027-06-30' });
+        expect(leave?.refusal?.code).toBe('LEAVE_SHORT');
+        expect(leave?.deciders).toEqual([{ step: 1, userId: w.ids['max'], name: 'Max' }]);
+        await gone(id);
+      });
+
+      it('refuses what change/ask refuses, as data', async () => {
+        const id = await approved('2027-05-03', '2027-05-04');
+        expect((await changing(id, { first_day: '2027-05-03', last_day: '2027-05-04' })).leave?.refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { fields: { first_day: { code: 'unchanged' } } } });
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET proposal_first_day = '2027-05-10', proposal_last_day = '2027-05-10' WHERE id = ${id}`);
+        expect((await changing(id, { first_day: '2027-05-11', last_day: '2027-05-11' })).leave?.refusal?.code).toBe('LEAVE_MOVED');
+        await gone(id);
+        expect((await changing(id, { first_day: '2027-05-11', last_day: '2027-05-11' })).leave?.refusal?.code).toBe('LEAVE_MOVED');
+      });
+
+      it('is the person\'s own request alone; anybody else\'s is not there', async () => {
+        const id = await approved('2027-06-07', '2027-06-08', 'bob');
+        expect((await changing(id, { employee_id: PERSON.ann, first_day: '2027-06-09', last_day: '2027-06-09' })).status).toBe(404);
+        expect((await changing('999999', { first_day: '2027-06-09', last_day: '2027-06-09' })).status).toBe(404);
+        // The request's own person and type stand, whatever was sent.
+        const own = await changing(id, { employee_id: PERSON.bob, leave_type_id: TYPE.unpaid, first_day: '2027-06-09', last_day: '2027-06-09' }, 'bob');
+        expect(own.status).toBe(200);
+        expect(own.leave).toMatchObject({ days: '1', refusal: null, balanceBefore: '23', balanceAfter: '24' });
+        await gone(id);
+      });
     });
 
     it('quotes a person\'s own leave only', async () => {

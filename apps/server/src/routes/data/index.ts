@@ -186,6 +186,7 @@ import {
   recordOneByOneBody,
   recordOneByOneReply,
   recordCreateBody,
+  recordDryRunBody,
   recordDryRunReply,
   recordDeleteBody,
   recordDeleteQuery,
@@ -3900,10 +3901,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       '/data/:connectionId/:table/dry-run',
       {
         config: { audit: auditExempt('a quote writes nothing: its transaction is always rolled back') },
-        schema: { params: dataTableParams, body: recordCreateBody, response: { 200: recordDryRunReply } },
+        schema: { params: dataTableParams, body: recordDryRunBody, response: { 200: recordDryRunReply } },
       },
       async (request) => {
         const ctx = await contextFor(request, 'create');
+        // Only a leave request is quoted as a change of one it names.
+        if (request.body.changing !== undefined && ctx.table.table?.leave === undefined) throw new ValidationFailedError('Only a leave request is quoted as a change.', { fields: { changing: { code: 'not-allowed' } } });
         const sentChildren = await childrenByRelation(ctx, request.body.children);
         // A price check goes with a save: a quote shows the figures and checks none.
         if (request.body.expect !== undefined) throw quoteChecksNoPrice();
@@ -3917,7 +3920,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const leaveRule = ctx.table.table?.leave;
         if (leaveRule !== undefined) {
           if (writes.leave === undefined) throw new RuleNotBuiltError(ctx.table.id, 'leave');
-          return { data: null, children: {}, leave: await writes.leave.quote(ctx.target, context, leaveRule, values) };
+          return { data: null, children: {}, leave: await writes.leave.quote(ctx.target, context, leaveRule, values, request.body.changing === undefined ? undefined : { changing: String(request.body.changing) }) };
         }
         const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
         const tree = await staffTree(request, ctx, context, values, [], children, sentChildren ?? {}, 'dry');

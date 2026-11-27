@@ -292,11 +292,12 @@ export const recordDryRunReply = z.object({
   leave: z
     .object({
       days: z.string(),
-      skipped: z.array(z.object({ day: z.string(), why: z.string(), name: z.string().optional() })),
+      skipped: z.array(z.object({ day: z.string(), why: z.string(), name: z.string().optional(), inAllowance: z.literal(true).optional() })),
       balanceBefore: z.string().nullable(),
       balanceAfter: z.string().nullable(),
       shortBy: z.string().nullable(),
       year: z.number().nullable(),
+      years: z.array(z.object({ year: z.number(), days: z.string(), before: z.string().nullable(), after: z.string().nullable() })),
       deciders: z.array(z.union([z.object({ step: z.number(), userId: z.string(), name: z.string() }), z.object({ step: z.number(), role: z.literal('hr') })])),
       startsAs: z.enum(['pending', 'approved', 'recorded', 'reported', 'undecidable']).nullable(),
       refusal: z.object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() }).nullable(),
@@ -383,6 +384,8 @@ export const recordCreateBody = z.object({
   /** The screen showed the opt-out line: the table's opt-out mark is stamped (a signed-in staff member only). */
   optOut: optOutBody,
 });
+/** A quote of a save, and for a leave request the one it would change: its own days are judged as released. */
+export const recordDryRunBody = recordCreateBody.extend({ changing: z.union([z.string().min(1).max(64), z.number().int()]).optional() });
 export const recordUpdateBody = z.object({
   values: rowValuesSchema,
   links: recordLinksBody,
