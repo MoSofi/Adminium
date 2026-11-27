@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The leave rules, joined to what they read from the meta store. Built once, by `compose.ts`. */
-import { appTablesRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
 import { createLeaveDoor } from './door.js';
@@ -10,19 +10,43 @@ import type { PeriodDeps } from './periods/types.js';
 import { createLeaveSave } from './save.js';
 import type { LeaveAccounts, LeaveDeps, LeaveRuntime } from './types.js';
 
-/** The app whose table this is: its role keys and its outbox are its own. */
-export async function appKeyOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<string | null> {
+/** The app's own record of this table, while it is the app's. */
+async function recordOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<AppTableRecord | null> {
   const name = tableId.slice(tableId.lastIndexOf('.') + 1);
   const records = await appTablesRepo(meta).forConnection(connectionId);
-  return records.find((record) => record.role === 'app' && record.state !== 'dropped' && record.tableName === name)?.appKey ?? null;
+  return records.find((record) => record.role === 'app' && record.state !== 'dropped' && record.tableName === name) ?? null;
 }
 
-/** Who can sign in now, and who holds the app's `hr` role. */
+/** The app whose table this is: its role keys and its outbox are its own. */
+export async function appKeyOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<string | null> {
+  return (await recordOfTable(meta, connectionId, tableId))?.appKey ?? null;
+}
+
+/** The table the leave word keeps its period runs in (`tables.runs`), read from the request table's own leave rule. */
+async function runsTableOf(meta: MetaDb, record: AppTableRecord, tableId: string): Promise<string | null> {
+  const id = record.rules.find((rule) => rule.op === 'table.leave')?.overrideId;
+  const rule = id === undefined ? null : await overridesRepo(meta).findById(id);
+  if (rule === null || rule.op !== 'table.leave' || rule.status !== 'active' || rule.tableName !== tableId) return null;
+  const runs = (rule.value['tables'] as Record<string, unknown> | undefined)?.['runs'];
+  return typeof runs === 'string' && runs !== '' ? runs : null;
+}
+
+/**
+ * Who can sign in now, and who is HR (S15x): whoever holds the install's `hr`
+ * role, only while that role holds a named grant to read the leave word's
+ * period runs (the app gives `table:@period_runs:read`). A role edited down
+ * makes nobody HR, and a wildcard grant never counts, so holding every table
+ * is not being HR: the one definition the door, the card, the verbs and the
+ * runs all read. Anything that cannot be read makes nobody HR.
+ */
 export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId: string): Promise<LeaveAccounts> {
   const active = new Set((await usersRepo(meta).list({ status: 'active' })).map((user) => user.id));
-  const appKey = await appKeyOfTable(meta, connectionId, tableId);
-  const role = appKey === null ? null : await rolesRepo(meta).findBySlug(roleSlugFor(appKey, 'hr'));
-  const hr = new Set(role === null ? [] : await rolesRepo(meta).usersInRole(role.id));
+  const record = await recordOfTable(meta, connectionId, tableId);
+  const role = record === null ? null : await rolesRepo(meta).findBySlug(roleSlugFor(record.appKey, 'hr'));
+  const runs = role === null ? null : await runsTableOf(meta, record!, tableId);
+  // The grant on that one table, by its own name: a wildcard is a row of its own (`<connection>/*`), never this one.
+  const named = runs !== null && (await permissionsRepo(meta).isAllowed(role!.id, 'table', `${connectionId}/${runs}`, 'read'));
+  const hr = new Set(named ? await rolesRepo(meta).usersInRole(role!.id) : []);
   return { active, hr };
 }
 
