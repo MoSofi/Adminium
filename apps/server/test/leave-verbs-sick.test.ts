@@ -199,7 +199,7 @@ for (const [dialect, available] of LEGS) {
         const made = await open();
         const ended = await verb('ann', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) });
         expect(said(ended), ended.body).toBe('ok');
-        expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: seenOf(card(ended)) }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: seenOf(card(ended)) }))).toBe('403 LEAVE_NOT_DECIDER');
       });
     });
 

@@ -17,7 +17,8 @@ import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import { LEAVE_VERBS, LeaveRetried, sampleRefusal, type VerbCall } from './verbs/index.js';
+import { offerOf } from './card.js';
+import { assertSeen, LEAVE_VERBS, LeaveRetried, moveOfVerb, notOffered, sampleRefusal, type VerbCall } from './verbs/index.js';
 import type { LeaveAccounts, LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStandingReply, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
@@ -308,8 +309,13 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const answer = await judgeRequest(db, { ...step, action: 'create', values }, deps, opts);
       return 'refusal' in answer ? { refusal: refusalError(answer.refusal) } : { count: answer.judged.count };
     } };
-    const done = await handler(call);
+    // A look that is out of date hears so, if it is theirs to know; then the move has to be one the card offers them now.
+    assertSeen(call);
     const requestId = String(row['id']);
+    const offer = offerOf({ setup, facts, me: by ?? null, isHr: call.byHr, userId: act.by ?? '' }, before, await kept.firstSigners([requestId]));
+    const wanted = moveOfVerb(act.verb, act.data);
+    if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
+    const done = await handler(call);
     await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data: done.data ?? null, at });
     const stepNow = done.moved !== undefined ? done.moved.step : row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
     const told = done.tell === undefined ? [] : core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts);

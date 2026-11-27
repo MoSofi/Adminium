@@ -85,7 +85,8 @@ for (const [dialect, available] of LEGS) {
         const { id, seen } = await ask();
         await approve(id);
         expect(said(await verb('ann', id, 'cancel', { seen }))).toBe('409 STATE_MOVE_REFUSED');
-        expect(said(await verb('ann', id, 'cancel', { seen: { ...seen, status: 'approved' } }))).toBe('409 LEAVE_MOVED');
+        // Seen as it is, approved leave offers no cancel: refused as not hers to do, never as moved.
+        expect(said(await verb('ann', id, 'cancel', { seen: { ...seen, status: 'approved' } }))).toBe('403 LEAVE_NOT_DECIDER');
       });
 
       it('answers a request that is not there', async () => {
@@ -156,7 +157,7 @@ for (const [dialect, available] of LEGS) {
 
       it('does not apply to a request still waiting', async () => {
         const { id, seen } = await ask();
-        expect(said(await verb('max', id, 'withdraw', { reason: 'Too early', seen }))).toBe('409 STATE_MOVE_REFUSED');
+        expect(said(await verb('max', id, 'withdraw', { reason: 'Too early', seen }))).toBe('403 LEAVE_NOT_DECIDER');
       });
     });
   });

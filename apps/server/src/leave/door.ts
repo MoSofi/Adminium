@@ -9,7 +9,7 @@ import { leaveCore as core } from '@adminium/manifest';
 
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
-import { cardFor } from './card.js';
+import { cardFor, offerOf } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import type { DoorRole, LeaveDoor } from './door-types.js';
 import type { LeavePerson } from './facts.js';
@@ -149,6 +149,10 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
       if (door.me.id === held.person.id || door.me.id === held.person.managerId) return true;
       // Whoever would decide it had it still been waiting: the second of two deciders hears that it moved.
       return core.decidersOf({ ...held.request, status: 'pending', step: held.request.step ?? 1 }, held.facts).who.includes(door.me.id);
+    },
+    async offer(target, rule, userId, row) {
+      const door = await loadDoor(target.db, target, rule, userId, deps);
+      return offerOf(door, row, await door.kept.firstSigners([String(row['id'])]));
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);

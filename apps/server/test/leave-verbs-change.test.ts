@@ -73,7 +73,7 @@ for (const [dialect, available] of LEGS) {
         expect(said(await verb('bob', id, 'change/ask', body))).toBe('404 NOT_FOUND');
         const first = await verb('ann', id, 'change/ask', body);
         expect(said(first), first.body).toBe('ok');
-        expect(said(await verb('ann', id, 'change/ask', { ...body, first_day: '2026-12-11', last_day: '2026-12-11', seen: { status: 'approved', updated_at: card(first).updated_at } }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('ann', id, 'change/ask', { ...body, first_day: '2026-12-11', last_day: '2026-12-11', seen: { status: 'approved', updated_at: card(first).updated_at } }))).toBe('403 LEAVE_NOT_DECIDER');
       });
 
       it('refuses dates that cannot be, and leaves the row as it was', async () => {
@@ -162,7 +162,7 @@ for (const [dialect, available] of LEGS) {
 
       it('needs a change to decide', async () => {
         const { id, seen } = await approved('bob', '2027-02-08', '2027-02-08');
-        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('403 LEAVE_NOT_DECIDER');
       });
     });
 

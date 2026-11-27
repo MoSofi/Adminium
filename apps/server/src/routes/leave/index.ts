@@ -49,7 +49,7 @@ import { requestWriteContext, type RecordWriteService } from '../../crud/write-s
 import { bindWriteValue } from '../../crud/write-values.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
-import { LeaveRetried } from '../../leave/verbs/index.js';
+import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
 import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -303,6 +303,13 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       if (runtime.door !== undefined && !(await runtime.door.mayKnow(target, rule, userId, stored))) throw new NotFoundError('Record not found.');
       // A verb with no `seen` is held to the state it read just now.
       const seen = input.seen ?? { status: String(stored['status']) };
+      // Seen as it is, the move has to be one this person's card offers: a refusal is never that the row moved. The verb judges it again under the lock.
+      const current = seen.status === String(stored['status']) && (seen.updated_at === undefined || seen.updated_at === null || instantOf(seen.updated_at) === instantOf(stored['updated_at']));
+      if (current && runtime.door !== undefined) {
+        const offer = await runtime.door.offer(target, rule, userId, stored);
+        const wanted = moveOfVerb(input.verb, input.data);
+        if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
+      }
       const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
       const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: seen.status, to: input.to } }), leave };
       const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);

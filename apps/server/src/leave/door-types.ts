@@ -91,6 +91,8 @@ export interface ContestedPreview {
 export interface LeaveDoor {
   /** Who decides this request now, by account. */
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
+  /** How this person stands to a request and the moves its card offers them; null is "not there". */
+  offer(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ as: DoorRole; may: string[] } | null>;
   /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
   mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
   /** Whoever decides these people's open requests now is told, once each. */

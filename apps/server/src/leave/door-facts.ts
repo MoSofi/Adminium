@@ -90,7 +90,7 @@ export function deciderRequestOf(door: Pick<DoorFacts, 'setup' | 'facts'>, row: 
 }
 
 /** How the asker stands to a request, or null for somebody it is none of the business of. */
-export function roleOf(door: DoorFacts, person: LeavePerson, answer: core.Deciders): DoorRole | null {
+export function roleOf(door: Pick<DoorFacts, 'me' | 'isHr'>, person: LeavePerson, answer: core.Deciders): DoorRole | null {
   const me = door.me;
   if (me?.id === person.id) return 'person';
   if (door.isHr) return 'hr';
