@@ -186,6 +186,8 @@ export interface ImportJudge {
   parse: (mapped: readonly MappedColumn[], record: readonly string[], rowNumber: number) => { line: ImportLine; issues: null } | { line: null; issues: CellIssue[] };
   /** Each line's verdict, in order. */
   lines: (items: readonly ImportLine[], opts: JudgeOptions) => Promise<LineVerdict[]>;
+  /** What one row names, judged for its requester as a line's row is: the rows it links to, the people it names. Throws its refusal. */
+  vet: (values: Row, before: Row | null) => Promise<void>;
 }
 
 /** Resolve the mapping into (csv column index → resolved target column). */
@@ -736,6 +738,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
       return issues.length > 0 ? { line: null, issues } : { line: { rowNumber, values: normalizeText(rules, values), raw: [...record] }, issues: null };
     },
     lines,
+    vet: judge,
   };
 }
 

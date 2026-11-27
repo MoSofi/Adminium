@@ -454,6 +454,7 @@ import { leaveRoutes } from './routes/leave/index.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
+import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
@@ -2507,6 +2508,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
   });
   jobs.scheduler.registerSchedule(PEOPLE_ACCESS_END_SCHEDULE, PEOPLE_ACCESS_END_CRON, () => jobs.enqueue(accessEndJob()), { jitterMs: 30_000 });
+  // A file of people, written a person at a time, as its requester stands when it runs.
+  registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
   registerCalendarSyncJobs(jobs.registry, calendarSync);
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
@@ -2777,7 +2780,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   await app.register(
     async (api) => {
       await api.register(peopleAccountsRoutes(personLinkDeps));
-      await api.register(peopleImportRoutes({ ...personLinkDeps, storage }));
+      await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {

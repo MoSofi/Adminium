@@ -66,16 +66,16 @@ export function personImportBlock(): Record<string, unknown> {
     root: 'employees',
     keys: ['staff_ref', 'work_email'],
     self: { column: 'manager_id', header: 'manager' },
-    parts: [{ table: 'employment', via: 'employee_id' }],
+    parts: [{ table: 'employment', via: 'employee_id' }, { table: 'terms', via: 'employee_id', firstFrom: 'valid_from' }],
     findOrCreate: [{ column: 'position_id', table: 'positions', by: 'name', within: { column: 'department_id', table: 'departments', by: 'name' } }],
   };
 }
 
 /**
  * {@link peopleApp} with what a file of people needs: a staff number, a unique
- * address, positions in departments, one employment row per person, and HR
- * roles that may add rows. Without the `personImport` block, which installs
- * once A6's run lands: a test writes it onto the installed manifest.
+ * address, positions in departments, one employment row per person, dated
+ * terms, HR roles that may add rows (one may also change people), and the
+ * `personImport` block.
  */
 export function peopleImportApp(key = 'hr'): Record<string, unknown> {
   const app = peopleApp(key);
@@ -84,14 +84,23 @@ export function peopleImportApp(key = 'hr'): Record<string, unknown> {
   employees.columns.find((column) => column['ref'] === 'work_email')!['unique'] = true;
   employees.columns.push({ ref: 'staff_ref', type: 'text', maxLength: 32, nullable: true, unique: true }, { ref: 'position_id', type: 'fk', references: 'positions', nullable: true });
   schema.tables.find((table) => table.ref === 'employment')!.columns.find((column) => column['ref'] === 'employee_id')!['unique'] = true;
+  // A dated series, one row per person per date, with which account it is copied as: never a file's to write.
+  schema.tables.push({
+    ref: 'terms',
+    belongs: [{ column: 'person_user_id', identity: true }],
+    unique: [['employee_id', 'valid_from']],
+    columns: [id, { ref: 'employee_id', type: 'fk', references: 'employees' }, staff('person_user_id'), { ref: 'valid_from', type: 'date' }, { ref: 'hours', type: 'int', nullable: true }],
+  } as never);
   schema.tables.unshift(
     { ref: 'departments', columns: [id, { ref: 'name', type: 'text', maxLength: 80, unique: true }] },
     { ref: 'positions', columns: [id, { ref: 'name', type: 'text', maxLength: 80, unique: true }, { ref: 'department_id', type: 'fk', references: 'departments' }] },
   );
-  const adds = ['table:@employees:create', 'table:@employment:create', 'table:@employment:read', 'table:@positions:read', 'table:@positions:create', 'table:@departments:read', 'table:@departments:create'];
+  const adds = ['table:@employees:create', 'table:@employment:create', 'table:@employment:read', 'table:@terms:create', 'table:@terms:read', 'table:@positions:read', 'table:@positions:create', 'table:@departments:read', 'table:@departments:create'];
   (app['roles'] as unknown[]).push(
     { key: 'hr-import', name: 'HR, bringing people in', screensOnly: true, permissions: ['people:@:manage', ...screens, ...adds] },
     { key: 'hr-import-own', name: 'HR, bringing people in, own rows', screensOnly: true, permissions: ['people:@:manage', ...screens, ...adds], limits: ownRows },
+    { key: 'hr-import-update', name: 'HR, bringing people in and changing them', screensOnly: true, permissions: ['people:@:manage', 'table:@employees:update', ...screens, ...adds] },
   );
+  app['personImport'] = personImportBlock();
   return app;
 }

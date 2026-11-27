@@ -581,6 +581,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'outbox.settings.textName',
   'outbox.recipient.textPhone',
   'outbox.columns.textReason',
+  // A file of people at the app's people door: each person written whole with their parts, then managers set and roles brought in line.
+  'personImport',
 ];
 
 /**
@@ -589,9 +591,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
  * a dry plan), and its install, update or apply is refused before anything is
  * made. Each moves to {@link MANIFEST_WORDS_RUN} in the change that installs it.
  */
-export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {
-  personImport: 'an import of people',
-};
+export const MANIFEST_WORDS_PLANNED: Readonly<Partial<Record<ManifestWordName, string>>> = {};
 
 /** Refuses to install a manifest that uses a word only planned so far: 422, naming each with its place. */
 export function refusePlannedOnly(document: unknown, subject: string, words: Readonly<Record<string, string>> = MANIFEST_WORDS_PLANNED): void {
