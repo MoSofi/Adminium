@@ -872,6 +872,10 @@
         "title": "Eine Rolle kann Mitarbeiterkonten verwalten",
         "body": "{roles} können Mitarbeitende dieser App einladen, sperren und ihnen neue Anmeldelinks ausstellen. Rollen vergeben können sie nicht."
       },
+      "leaveReportGrants": {
+        "title": "Eine Rolle kann den Urlaubsbericht für die Buchhaltung erstellen",
+        "body": "{roles} können die Abwesenheiten aller Mitarbeitenden für einen Zeitraum herunterladen, Krankheitstage eingeschlossen, als Datei für die Lohnabrechnung. Jeder Bericht wird im Leseprotokoll festgehalten."
+      },
       "footerStepVersion": "Schritt {n} von {total} · {app} {version}",
       "refundGrants": {
         "title": "Wer Online-Zahlungen erstatten darf",

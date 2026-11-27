@@ -872,6 +872,10 @@
         "title": "有角色可管理员工账户",
         "body": "{roles} 可以邀请此应用的员工、暂停其账户并为其签发新的登录链接，但不能授予任何角色。"
       },
+      "leaveReportGrants": {
+        "title": "有角色可生成给会计的休假报告",
+        "body": "{roles} 可以下载所有员工在某一期间的休假（含病假），作为用于薪资的文件。每份报告都会记入读取日志。"
+      },
       "footerStepVersion": "第 {n} 步，共 {total} 步 · {app} {version}",
       "refundGrants": {
         "title": "谁可以退还在线付款",

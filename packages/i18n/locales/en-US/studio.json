@@ -872,6 +872,10 @@
         "title": "A role can manage staff accounts",
         "body": "{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role."
       },
+      "leaveReportGrants": {
+        "title": "A role can make the accountant’s leave report",
+        "body": "{roles} can download every staff member’s leave for a period, sick days included, as a file for payroll. Each report is kept in the read log."
+      },
       "footerStepVersion": "Step {n} of {total} · {app} {version}",
       "refundGrants": {
         "title": "Who may refund online payments",

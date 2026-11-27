@@ -882,6 +882,10 @@ export default {
         "title": "有角色可管理員工帳戶",
         "body": "{roles} 可以邀請此應用程式的員工、暫停其帳戶並為其簽發新的登入連結，但不能授予任何角色。"
       },
+      "leaveReportGrants": {
+        "title": "有角色可產生給會計的休假報告",
+        "body": "{roles} 可以下載所有員工在某一期間的休假（含病假），作為用於薪資的檔案。每份報告都會記入讀取紀錄。"
+      },
       "footerStepVersion": "第 {n} 步，共 {total} 步 · {app} {version}",
       "refundGrants": {
         "title": "誰可以退還線上付款",
