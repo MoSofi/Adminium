@@ -129,6 +129,19 @@ for (const [dialect, available] of LEGS) {
       expect(await usedOf(PERSON.bob, 2026)).toBe(used);
     });
 
+    it('writes no holiday rows into a year nobody has opened: opening it writes them', async () => {
+      await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 800 WHERE employee_id = ${String(PERSON.bob)}`);
+      await holiday('2026-11-30');
+      const run = await preview();
+      expect(lineOf(run, 'Bob')).toBeUndefined();
+      await apply(run.id);
+      expect(await daysOf(PERSON.bob)).toEqual([]);
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.bob)}'`)).toEqual([]);
+      // The year's first save opens it, with the holidays the calendar has then.
+      await ask('2026-12-07', '2026-12-07', PERSON.bob, 'bob');
+      expect((await daysOf(PERSON.bob)).filter((one) => one.endsWith(':holiday'))).toEqual(['2026-11-30:am:500:live:approved:holiday', '2026-11-30:pm:500:live:approved:holiday', '2026-12-25:am:500:live:approved:holiday', '2026-12-25:pm:500:live:approved:holiday']);
+    });
+
     it('undo puts the days and the total back, and is refused once the slot has been booked again', async () => {
       const id = await ask('2026-12-11', '2026-12-14');
       await pattern(PERSON.ann, 2, ['tue', 'wed', 'thu', 'fri', 'sat']);

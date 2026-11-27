@@ -100,7 +100,9 @@ async function recountFor(ctx: RunPerson, year: number): Promise<{ typeId: strin
     });
     const holidays: RecountFigures['holidays'] = { add: [], remove: [], units: [] };
     const preset = presetFor(ctx.setup, ctx.person.id);
-    if (type.code === 'annual' && preset !== null) {
+    // A year nobody has opened holds no holiday rows: the save that opens it writes them from the calendar as it is then.
+    const opened = (await ctx.kept.lots(ctx.person.id, type.id)).some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && lot.postKey.startsWith('grant:'));
+    if (type.code === 'annual' && preset !== null && opened) {
       const shares = ctx.setup.terms.get(ctx.person.id) ?? [];
       const wanted = core.holidaysWithin(facts, year, (term) => preset.holidaysWithin(shares.find((one) => one.from === term.from)?.share ?? 1000), ctx.person.leftOn) ?? [];
       const standing = mine.filter((row) => row.kind === 'holiday' && row.live);
