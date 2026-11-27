@@ -34,7 +34,7 @@ import { totpEncryptionKey } from '../../../auth/totp.js';
 import { webhookSecretKey } from '../../../automations/actions/webhook.js';
 import { decryptSecret, deriveKey, encryptSecret, isEncryptedSecret } from '../../../config/secrets.js';
 import { dsnCryptoFromSecret } from '../../../connections/crypto.js';
-import { addressKeysWrapKey, stopListAddressKey } from '../../../consent/keys.js';
+import { addressKeyRing, addressKeysWrapKey, INBOUND_BODY_PURPOSE, stopListAddressKey, TEXT_STOP_PHONE_PURPOSE, TEXT_THREAD_BODY_PURPOSE, TEXT_THREAD_PHONE_PURPOSE } from '../../../consent/keys.js';
 import { FIGMA_TOKEN_SALT } from '../../../designer/figma/tokens.js';
 import { emailSecretKey } from '../../../email/config.js';
 import { NOTICE_KEY_SALT } from '../../../email/notices/endpoints.js';
@@ -42,6 +42,9 @@ import { DKIM_KEY_SALT } from '../../../email/sender/dkim-keys.js';
 import { storageCryptoFromSecret } from '../../../files/crypto.js';
 import { linkSealFromSecret } from '../../../payments/links.js';
 import { SIGN_IN_LINK_JOB_KIND } from '../../../public-api/sign-in-link.js';
+import { openRateHandle } from '../../../shipping/quotes.js';
+import { smsSecretKey } from '../../../sms/credentials.js';
+import { SMS_INBOUND_CHANNEL } from '../../../sms/inbound/payload.js';
 import type { CheckItem } from '../check.js';
 import type { SaveChoices } from '../types.js';
 import { itemTargetOf, targetOf, type GateContent, type Leaf, type PathPart } from './content.js';
@@ -66,11 +69,18 @@ export const SECRET_SOURCES = [
   'adminium_public_keys.tokenEncrypted',
   'adminium_public_challenges.newDestinationEnc',
   'adminium_payment_links.tokenSealed',
+  'adminium_shipping_bookings.handleSealed',
+  'adminium_shipping_quotes.rates#sealed',
   'adminium_address_keys.keyEncrypted',
   'adminium_stop_list.addressEncrypted',
   'adminium_email_notice_endpoints.tokenEncrypted',
   'adminium_email_notice_endpoints.secretEncrypted',
   'adminium_email_dkim_keys.privateKeyEncrypted',
+  'adminium_sms_accounts.sealedCredentials',
+  'adminium_text_stop_list.phoneEncrypted',
+  'adminium_inbound_events.sealedBody',
+  'adminium_text_threads.phoneEncrypted',
+  'adminium_text_thread_messages.sealedBody',
   'adminium_automations.graph#headerValueEncrypted',
   'adminium_jobs.payload#address',
 ] as const;
@@ -109,6 +119,8 @@ export const SECRET_ENV_NAME =
   /SECRET|TOKEN|PASSW|API_?KEY|PRIVATE|CREDENTIAL|DSN|SALT|CONNECTION_STRING|(?:^|_)(?:KEYS?|PASS|PWD|AUTH|SIGNING)(?:_|$)|(?:DATABASE|(?:^|_)DB|REDIS|MONGO(?:DB)?|POSTGRES(?:QL)?|PG|MYSQL|AMQP|RABBITMQ)_UR[LI]$/i;
 
 /** `.env` files that hold examples, not this project's values. */
+/** Stored bodies opened at a time by the scan. */
+const INBOUND_SCAN_PAGE = 50;
 const ENV_EXAMPLE = /\.(?:example|sample|template|dist|defaults?)$/i;
 
 /** Shorter than this, a value means nothing on its own and is not looked for. */
@@ -309,6 +321,27 @@ function openedOrPlain(open: (token: unknown) => string | null, value: unknown):
 }
 
 /**
+ * Opens a value sealed under a key taken from the address keys, trying every
+ * version. Locked keys open nothing, as any other secret that cannot be read.
+ */
+async function ringOpener(meta: MetaDb, masterSecret: string, purpose: string): Promise<(token: unknown) => string | null> {
+  let keys: string[] = [];
+  try {
+    keys = await addressKeyRing(meta, masterSecret).derivedAll(purpose);
+  } catch {
+    keys = [];
+  }
+  const openers = keys.map((key) => opener(withKey(Buffer.from(key, 'hex'))));
+  return (token) => {
+    for (const open of openers) {
+      const opened = open(token);
+      if (opened !== null) return opened;
+    }
+    return null;
+  };
+}
+
+/**
  * Every secret this server keeps, opened. Reads each sealed column with the
  * key its feature derives; a value that does not open (another secret, a
  * sentinel) is skipped, since nothing could put it in a file either.
@@ -329,6 +362,11 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   const addressKeys = opener(withKey(addressKeysWrapKey(masterSecret)));
   const stopList = opener(withKey(stopListAddressKey(masterSecret)));
   const link = opener(linkSealFromSecret(masterSecret).unseal);
+  const smsAccount = opener(withKey(smsSecretKey(masterSecret)));
+  const textStop = await ringOpener(meta, masterSecret, TEXT_STOP_PHONE_PURPOSE);
+  const inboundBody = await ringOpener(meta, masterSecret, INBOUND_BODY_PURPOSE);
+  const threadPhone = await ringOpener(meta, masterSecret, TEXT_THREAD_PHONE_PURPOSE);
+  const threadBody = await ringOpener(meta, masterSecret, TEXT_THREAD_BODY_PURPOSE);
   const llmOpen = opener(llmKeyCryptoFromSecret(masterSecret, { deriveKey, encryptSecret, decryptSecret }).decrypt);
   /** For a column no feature reads: every key there is, first that opens it. */
   const anyKey = (token: unknown): string | null => {
@@ -384,6 +422,20 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   for (const row of await db.selectFrom('adminium_payment_links').select(['tokenSealed']).execute()) {
     list.add('a pay link\'s token', link(row.tokenSealed), 'opaque');
   }
+  // A carrier's handles for one rate: no credential, so a hit in a file is asked about and never refuses on its own.
+  const addRateHandle = (sealed: unknown): void => {
+    if (typeof sealed !== 'string' || sealed === '') return;
+    const handle = openRateHandle(masterSecret, sealed);
+    list.add('a carrier\'s handle for a rate', handle?.ref, 'whole', true);
+    list.add('a carrier\'s token for a parcel', handle?.carrierToken, 'whole', true);
+  };
+  for (const row of await db.selectFrom('adminium_shipping_bookings').select(['handleSealed']).where('handleSealed', 'is not', null).execute()) {
+    addRateHandle(row.handleSealed);
+  }
+  for (const row of await db.selectFrom('adminium_shipping_quotes').select(['rates']).execute()) {
+    const rates = readJsonFrom<unknown>(meta, row.rates);
+    if (Array.isArray(rates)) for (const rate of rates as { sealed?: unknown }[]) addRateHandle(rate?.sealed);
+  }
   for (const row of await db.selectFrom('adminium_address_keys').select(['keyEncrypted']).execute()) {
     list.add('a key email addresses are kept under', addressKeys(row.keyEncrypted), 'opaque');
   }
@@ -396,6 +448,52 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   }
   for (const row of await db.selectFrom('adminium_email_dkim_keys').select(['privateKeyEncrypted']).execute()) {
     list.addAny('a sending domain\'s private key', dkim(row.privateKeyEncrypted) ?? '');
+  }
+  for (const row of await db.selectFrom('adminium_sms_accounts').select(['sealedCredentials']).execute()) {
+    list.addOpened('the text message provider\'s key', smsAccount(row.sealedCredentials));
+  }
+  for (const row of await db.selectFrom('adminium_text_stop_list').select(['phoneEncrypted']).execute()) {
+    list.add('a number on the do-not-text list', textStop(row.phoneEncrypted), 'whole');
+  }
+  // Stored texts only, a page at a time: this runs on every app save, and another channel's bodies can be large.
+  let after = '';
+  let morePages = true;
+  while (morePages) {
+    const rows = await db
+      .selectFrom('adminium_inbound_events')
+      .select(['id', 'sealedBody'])
+      .where('channel', '=', SMS_INBOUND_CHANNEL)
+      .where('sealedBody', 'is not', null)
+      .where('id', '>', after)
+      .orderBy('id', 'asc')
+      .limit(INBOUND_SCAN_PAGE)
+      .execute();
+    for (const row of rows) {
+      const event = parseJsonObject(inboundBody(row.sealedBody) ?? '') as { from?: unknown; to?: unknown; phone?: unknown; text?: unknown } | undefined;
+      list.add('a customer\'s number in a stored message', event?.from, 'whole');
+      list.add('a customer\'s number in a stored message', event?.to, 'whole');
+      list.add('a customer\'s number in a stored message', event?.phone, 'whole');
+      list.add('a customer\'s stored message', event?.text, 'whole');
+    }
+    morePages = rows.length === INBOUND_SCAN_PAGE;
+    after = rows.at(-1)?.id ?? after;
+  }
+  // Conversations, a page at a time for the same reason: a customer's number and every message kept in them.
+  for (const table of ['adminium_text_threads', 'adminium_text_thread_messages'] as const) {
+    let afterId = '';
+    let more = true;
+    while (more) {
+      const rows =
+        table === 'adminium_text_threads'
+          ? (await db.selectFrom(table).select(['id', 'phoneEncrypted']).where('phoneEncrypted', 'is not', null).where('id', '>', afterId).orderBy('id', 'asc').limit(INBOUND_SCAN_PAGE).execute()).map((row) => ({ id: row.id, number: threadPhone(row.phoneEncrypted), words: undefined }))
+          : (await db.selectFrom(table).select(['id', 'sealedBody']).where('sealedBody', 'is not', null).where('id', '>', afterId).orderBy('id', 'asc').limit(INBOUND_SCAN_PAGE).execute()).map((row) => ({ id: row.id, number: undefined, words: threadBody(row.sealedBody) }));
+      for (const row of rows) {
+        list.add('a customer\'s number in a conversation', row.number, 'whole');
+        list.add('a message in a conversation', row.words, 'whole');
+      }
+      more = rows.length === INBOUND_SCAN_PAGE;
+      afterId = rows.at(-1)?.id ?? afterId;
+    }
   }
   for (const row of await db.selectFrom('adminium_automations').select(['graph']).execute()) {
     walkWebhookSteps(readJsonFrom(meta, row.graph), (step) => {

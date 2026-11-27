@@ -23,7 +23,7 @@
  * outside hours (the entries under the reserved key `chat`) through the same
  * scope, compiled the same way (`door: 'chat'`).
  */
-import { chatEntriesOf, formsEntriesOf, validateManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
+import { chatEntriesOf, formsEntriesOf, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
@@ -133,7 +133,8 @@ export function formsResource(entry: FormsEntry, tableId: string, ref: string): 
 export function createFormsScopes(deps: FormsScopesDeps) {
   const stamp = deps.stamp ?? (() => addOnInstallsStamp(deps.meta));
   const door = deps.door ?? 'forms';
-  const entriesOf: (manifest: Manifest) => FormsEntry[] = door === 'chat' ? chatEntriesOf : formsEntriesOf;
+  // A chat's row has no form, so no box for texts is drawn for it.
+  const entriesOf: (manifest: Manifest) => FormsEntry[] = door === 'chat' ? (manifest) => chatEntriesOf(manifest).map((entry) => ({ ...entry, textConsent: [] })) : formsEntriesOf;
   let kept: { stamp: string; scopes: Map<string, Promise<FormsScope>> } | null = null;
 
   /** The tables of one database the apps the add-on serves have opened to forms. */
@@ -149,7 +150,7 @@ export function createFormsScopes(deps: FormsScopesDeps) {
     const on = new Set((self?.attachments ?? []).filter((attachment) => attachment.disabledAt === null).map((attachment) => attachment.attachedTo));
     for (const one of entries) {
       if (one.row.kind !== 'app' || one.row.status !== 'installed' || one.row.connectionId !== connectionId || !on.has(one.row.manifestKey)) continue;
-      const read = validateManifest(one.document, { allowLocalPublisher: true });
+      const read = validateStoredManifest(one.document, { allowLocalPublisher: true });
       if (!read.ok || read.manifest.kind !== 'app') continue;
       const opened = entriesOf(read.manifest);
       if (opened.length === 0) continue;

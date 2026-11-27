@@ -921,6 +921,50 @@ export const SETTINGS_REGISTRY = {
     'Whom a person writes to about their details (a data privacy officer), as one plain e-mail address',
     P,
   ),
+  // The country a local phone number is read in, where nothing narrower says: the SMS account's own
+  // choice comes first. Unset, only numbers written with a `+` can be read, and a text to any other is
+  // refused. Not portable: it describes this business, and a bundle may land at another one's.
+  'phone.defaultCountry': def<string | null>(
+    z.string().regex(/^[A-Z]{2}$/, 'must be a two-letter country code').nullable(),
+    null,
+    'The country a local phone number is read in, as a two-letter code',
+  ),
+  // Texts: the required daily limit and the service hours, on the business's clock (Studio → Texts → Setup).
+  // Null reads as the defaults, 500 a day and 08:00 to 21:00, and the send path falls back to them for any
+  // value it cannot read, so a damaged setting never means "no limit". Not portable: it guards this business's bill.
+  'sms.sendPolicy': def<{ dailyLimit: number; serviceHours: { from: string; to: string } } | null>(
+    z
+      .object({
+        dailyLimit: z.number().int().min(1).max(100_000),
+        serviceHours: z.object({ from: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), to: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/) }).strict(),
+      })
+      .strict()
+      .nullable(),
+    null,
+    'The daily text limit and the service hours for texts',
+  ),
+  // Texts: when a signed reply first reached this server at its reply address, and which address that was (a
+  // digest of it, never the address, which holds a token). Until it is set for the address in use now, nobody
+  // knows the provider was given it, so no text promises "Reply STOP". Instance state: not portable.
+  'sms.replyHeard': def<{ door: string; at: number } | null>(
+    z.object({ door: z.string().regex(/^[0-9a-f]{64}$/), at: z.number().int().nonnegative() }).strict().nullable(),
+    null,
+    'When a signed reply first reached this server for texts',
+  ),
+  // Texts: how far the provider's message list has been read through in whole days, for the catch-up that finds
+  // replies a webhook missed. It moves only past a day read to its end, so it can never hide one. Instance state.
+  'sms.catchUpMark': def<{ account: string; day: string; next: string | null } | null>(
+    z
+      .object({
+        account: z.string().regex(/^[0-9a-f]{1,64}$/),
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        next: z.string().max(2048).nullable(),
+      })
+      .strict()
+      .nullable(),
+    null,
+    'How far the text catch-up has read the provider\'s message list',
+  ),
   // ── "Your websites": the sites that may show a form in a frame ────────────
   //
   // Each an origin (`https://shop.example`: lower case, no path, no default

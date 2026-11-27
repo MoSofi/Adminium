@@ -41,6 +41,34 @@ describe('foldTurns', () => {
     expect(isWorking(turns)).toBe(false);
   });
 
+  it('begins a new paragraph where the model began a new reply, and joins the words of one reply', () => {
+    // Seen 2026-11-26: "…tell me if anything is off.The page is dark…" — two replies of a turn read as one sentence.
+    seq = 0;
+    const [turn] = foldTurns([
+      at(1, { kind: 'turn-started', text: 'A cake shop.' }, 0),
+      at(1, { kind: 'text', delta: 'Tell me if anything ' }),
+      at(1, { kind: 'text', delta: 'is off.' }),
+      at(1, { kind: 'usage', step: 1, tokensIn: 100, tokensOut: 10, estimated: false, turnTokens: 110 }),
+      at(1, { kind: 'step', id: 's1', tool: 'check_app', label: 'Checked', state: 'done', ms: 5, count: 0 }),
+      at(1, { kind: 'usage', step: 2, tokensIn: 100, tokensOut: 10, estimated: false, turnTokens: 220 }),
+      // A reply that begins with blank space keeps its break for its first words.
+      at(1, { kind: 'text', delta: '  ' }),
+      at(1, { kind: 'text', delta: 'The page is dark.' }),
+      at(1, { kind: 'usage', step: 3, tokensIn: 100, tokensOut: 10, estimated: false, turnTokens: 330 }),
+      at(1, { kind: 'text', delta: 'Fixed.' }),
+      at(1, { kind: 'turn-finished', outcome: 'done' }),
+    ]);
+    expect(turn?.reply).toBe('Tell me if anything is off.\n\nThe page is dark.\n\nFixed.');
+    // A turn whose first words come after a step starts with them, not with a break.
+    seq = 0;
+    const [quiet] = foldTurns([
+      at(2, { kind: 'turn-started', text: 'Go.' }, 0),
+      at(2, { kind: 'usage', step: 1, tokensIn: 100, tokensOut: 10, estimated: false, turnTokens: 110 }),
+      at(2, { kind: 'text', delta: 'Done.' }),
+    ]);
+    expect(quiet?.reply).toBe('Done.');
+  });
+
   it('says a good apply once, however many times the turn applied', () => {
     seq = 0;
     const turns = foldTurns([
@@ -275,5 +303,41 @@ describe('the pictures under a reply', () => {
     ]);
     expect(turns[0]?.version).toEqual({ n: 2, name: 'v2' });
     expect(turns[0]?.pictures.at(-1)).toEqual({ kind: 'undone', to: 2 });
+  });
+});
+
+describe('what comes next, under a reply', () => {
+  it('keeps the steps the turn last said, and only the kinds this page draws', () => {
+    seq = 0;
+    const turns = foldTurns([
+      at(1, { kind: 'turn-started', text: 'A shop for what I make.' }),
+      at(1, { kind: 'next-steps', steps: [{ kind: 'ask', text: 'Add a page for orders' }] }),
+      at(1, {
+        kind: 'next-steps',
+        steps: [
+          { kind: 'rows', table: 'products', name: 'Products', path: '/p/shop-products' },
+          { kind: 'add-on', key: 'inventory', name: 'Inventory', text: 'Lower stock when an order is saved', installed: false },
+          // A kind a newer server may send: left out, never drawn as another.
+          { kind: 'elsewhere', text: 'x' } as never,
+        ],
+      }),
+      at(1, { kind: 'turn-finished', outcome: 'done' }),
+      at(2, { kind: 'turn-started', text: 'Thanks.' }),
+      at(2, { kind: 'turn-finished', outcome: 'done' }),
+    ]);
+    expect(turns[0]?.nextSteps).toEqual([
+      { kind: 'rows', table: 'products', name: 'Products', path: '/p/shop-products' },
+      { kind: 'add-on', key: 'inventory', name: 'Inventory', text: 'Lower stock when an order is saved', installed: false },
+    ]);
+    expect(turns[1]?.nextSteps).toEqual([]);
+  });
+
+  it('words the two tools’ steps', () => {
+    const row = (over: Partial<StepRow>): StepRow => ({ id: 's', tool: 'offer_app', label: 'x', state: 'done', ms: 1, detail: null, folded: 1, ...over });
+    expect(stepLine(row({ state: 'running' }))).toBe('Looking at the ready-made apps');
+    expect(stepLine(row({ outcome: 'added', subject: 'Maker Shop' })).replace('\u0001', 'Maker Shop')).toBe('You chose Maker Shop');
+    expect(stepLine(row({ outcome: 'declined' }))).toBe('Building your own');
+    expect(stepLine(row({ tool: 'suggest_next', count: 3 }))).toBe('Suggested what comes next');
+    expect(stepLine(row({ tool: 'suggest_next', count: 0 }))).toBe('Nothing suggested');
   });
 });

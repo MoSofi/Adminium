@@ -196,6 +196,30 @@ export const ID_PREFIXES = {
   cai: 'adminium_chat_ai_addresses',
   // wave 0097 — one counted view of a visitor who said yes to "Per visitor".
   vst: 'adminium_visits',
+  /** One order slot's live quote (wave 0107). */
+  shq: 'adminium_shipping_quotes',
+  /** One attempt to buy a label (wave 0109). */
+  shb: 'adminium_shipping_bookings',
+  /** One webhook event about a parcel (wave 0111). */
+  ste: 'adminium_shipping_track_events',
+  // wave 0125 — the server's SMS account.
+  sms: 'adminium_sms_accounts',
+  // wave 0126 — a stopped number, and a text consent event.
+  tsp: 'adminium_text_stop_list',
+  tcn: 'adminium_text_consent_log',
+  // wave 0127 — one event a provider handed this server.
+  ibe: 'adminium_inbound_events',
+  // wave 0128 — one text's delivery. Also the Telnyx `Idempotency-Key`, so it keeps to `[A-Za-z0-9_-]`.
+  tdl: 'adminium_text_deliveries',
+  // waves 0130–0132 — a marketing text run, one person it reaches, and a marketing yes waiting to be confirmed.
+  txr: 'adminium_text_runs',
+  txp: 'adminium_text_run_recipients',
+  tcf: 'adminium_text_confirmations',
+  // wave 0134 — a conversation with one number, and one message in it.
+  tth: 'adminium_text_threads',
+  ttm: 'adminium_text_thread_messages',
+  // wave 0135 — when a number last got the fixed "this number is not read" answer.
+  taa: 'adminium_text_auto_answers',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

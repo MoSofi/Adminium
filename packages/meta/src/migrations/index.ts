@@ -123,6 +123,25 @@ import { up as up0103 } from './0103_email_changes.js';
 import { up as up0104 } from './0104_connect_link_address.js';
 import { up as up0105 } from './0105_revoke_stopped_keys.js';
 import { up as up0106 } from './0106_owner_row_limits_pending.js';
+import { up as up0107 } from './0107_shipping.js';
+import { up as up0108 } from './0108_shipping_keys.js';
+import { up as up0109 } from './0109_shipping_bookings.js';
+import { up as up0110 } from './0110_shipping_labels.js';
+import { up as up0111 } from './0111_shipping_tracking.js';
+import { up as up0112 } from './0112_shipping_refunds.js';
+import { up as up0113 } from './0113_shipping_customs.js';
+import { up as up0120 } from './0120_text_templates.js';
+import { up as up0125 } from './0125_sms_accounts.js';
+import { up as up0126 } from './0126_text_consent.js';
+import { up as up0127 } from './0127_inbound_events.js';
+import { up as up0128 } from './0128_text_deliveries.js';
+import { up as up0129 } from './0129_inbound_lost_claims.js';
+import { up as up0130 } from './0130_text_runs.js';
+import { up as up0131 } from './0131_text_run_recipients.js';
+import { up as up0132 } from './0132_text_confirmations.js';
+import { up as up0134 } from './0134_text_threads.js';
+import { up as up0135 } from './0135_text_reply_switches.js';
+import { up as up0136 } from './0136_text_delivery_about.js';
 import { up as up0140 } from './0140_person_links.js';
 import { up as up0141 } from './0141_user_access_end.js';
 import { up as up0142 } from './0142_user_credential.js';
@@ -242,6 +261,25 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0104_connect_link_address', up: up0104 },
   { name: '0105_revoke_stopped_keys', up: up0105 },
   { name: '0106_owner_row_limits_pending', up: up0106 },
+  { name: '0107_shipping', up: up0107 },
+  { name: '0108_shipping_keys', up: up0108 },
+  { name: '0109_shipping_bookings', up: up0109 },
+  { name: '0110_shipping_labels', up: up0110 },
+  { name: '0111_shipping_tracking', up: up0111 },
+  { name: '0112_shipping_refunds', up: up0112 },
+  { name: '0113_shipping_customs', up: up0113 },
+  { name: '0120_text_templates', up: up0120 },
+  { name: '0125_sms_accounts', up: up0125 },
+  { name: '0126_text_consent', up: up0126 },
+  { name: '0127_inbound_events', up: up0127 },
+  { name: '0128_text_deliveries', up: up0128 },
+  { name: '0129_inbound_lost_claims', up: up0129 },
+  { name: '0130_text_runs', up: up0130 },
+  { name: '0131_text_run_recipients', up: up0131 },
+  { name: '0132_text_confirmations', up: up0132 },
+  { name: '0134_text_threads', up: up0134 },
+  { name: '0135_text_reply_switches', up: up0135 },
+  { name: '0136_text_delivery_about', up: up0136 },
   { name: '0140_person_links', up: up0140 },
   { name: '0141_user_access_end', up: up0141 },
   { name: '0142_user_credential', up: up0142 },

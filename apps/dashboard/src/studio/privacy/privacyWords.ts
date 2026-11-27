@@ -37,6 +37,17 @@ export function confirmMatches(typed: string, address: string): boolean {
   return want !== '' && typed.trim().toLowerCase() === want;
 }
 
+/**
+ * The number typed again to confirm an erasure by phone: the same digits as
+ * the number they were looked up by, spaces, dashes and brackets aside. The
+ * server compares the two as numbers and refuses a mismatch on its own.
+ */
+export function phoneConfirmMatches(typed: string, phone: string): boolean {
+  const digits = (value: string): string => value.trim().replace(/[\s().-]/gu, '');
+  const want = digits(phone);
+  return /\d{3}/u.test(want) && digits(typed) === want;
+}
+
 /** One "What goes" item, its count first so the number can be set in mono. */
 export function goesWords(item: GoesItem): string {
   const label = item.label ?? item.table ?? '';
@@ -54,6 +65,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.erase.goes.campaignMail', '{count, plural, one {# campaign e-mail} other {# campaign e-mails}}', { count });
     case 'files':
       return t('studio:privacy.erase.goes.files', '{count, plural, one {# file} other {# files}}', { count });
+    case 'shipping-labels':
+      return t('studio:privacy.erase.goes.shippingLabels', '{count, plural, one {# shipping label file} other {# shipping label files}}', { count });
     case 'form-answers':
       return t('studio:privacy.erase.goes.answers', '{count, plural, one {# form answer} other {# form answers}} in {label}', { count, label });
     case 'form-files':
@@ -66,6 +79,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.sources.visitsGoes', '{count, plural, one {# page visit} other {# page visits}}', { count });
     case 'reviews':
       return t('studio:privacy.erase.goes.reviews', '{count, plural, one {# review} other {# reviews}} in {label}, kept without their name', { count, label });
+    case 'text-records':
+      return t('studio:privacy.erase.goes.textRecords', '{count, plural, one {# text message record} other {# text message records}}', { count });
     case 'found-people':
       return t('studio:privacy.erase.goes.foundPeople', '{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them', { count, label });
   }
@@ -105,6 +120,8 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
       return { line: t('studio:privacy.erase.stays.invoices', '{count, plural, one {# invoice, because tax law needs it.} other {# invoices, because tax law needs them.}}', { count }), kept };
     case 'payments':
       return { line: t('studio:privacy.erase.stays.payments', '{count, plural, one {# payment record.} other {# payment records.}}', { count }), kept };
+    case 'shipping-bookings':
+      return { line: t('studio:privacy.erase.stays.shippingBookings', '{count, plural, one {# parcel booking with its tracking number. The carrier and the shipping service keep their own copy.} other {# parcel bookings with their tracking numbers. The carriers and the shipping service keep their own copies.}}', { count }), kept };
     case 'payment-events':
       return { line: t('studio:privacy.erase.stays.paymentEvents', '{count, plural, one {# message from a payment service.} other {# messages from the payment services.}}', { count }), kept };
     case 'automation-runs':

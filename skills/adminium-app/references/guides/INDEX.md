@@ -13,9 +13,9 @@
 | `references/guides/manifest-by-task--a-board-with-its-own-columns.md` | A board with its own columns | 5868 |
 | `references/guides/manifest-by-task--buttons-on-a-record-page.md` | Buttons on a record page | 1587 |
 | `references/guides/manifest-by-task--add-a-role.md` | Add a role | 2153 |
-| `references/guides/manifest-by-task--let-customers-read-or-add.md` | Let customers read or add | 2783 |
+| `references/guides/manifest-by-task--let-customers-read-or-add.md` | Let customers read or add | 3126 |
 | `references/guides/manifest-by-task--let-a-customer-find-their-own-row.md` | Let a customer find their own row | 3013 |
-| `references/guides/manifest-by-task--sample-data.md` | Sample data | 1495 |
+| `references/guides/manifest-by-task--sample-data.md` | Sample data | 1678 |
 | `references/guides/manifest-by-task--settings-the-operator-fills-in.md` | Settings the operator fills in | 1069 |
 | `references/guides/manifest-by-task--emails.md` | Emails | 721 |
 | `references/guides/manifest-by-task--marketing-or-service-mail.md` | Marketing or service mail | 1202 |
@@ -40,7 +40,7 @@
 | `references/guides/roles-and-staff-access--personal-data.md` | Personal data | 1375 |
 | `references/guides/roles-and-staff-access--edits-limited-to-some-columns.md` | Edits limited to some columns | 2384 |
 | `references/guides/roles-and-staff-access--reads-limited-to-some-columns.md` | Reads limited to some columns | 2210 |
-| `references/guides/roles-and-staff-access--people-who-only-use-the-app.md` | People who only use the app | 5283 |
+| `references/guides/roles-and-staff-access--people-who-only-use-the-app.md` | People who only use the app | 5829 |
 | `references/guides/roles-and-staff-access--someone-without-access.md` | Someone without access | 902 |
 | `references/guides/roles-and-staff-access--signing-in-on-the-app-s-own-address.md` | Signing in on the app's own address | 1753 |
 | `references/guides/settings--overview.md` | An app's settings page | 1311 |

@@ -1,5 +1,98 @@
 # @adminium/desktop
 
+## 0.3.79
+
+### Patch Changes
+
+- Updated dependencies [cb8105a]
+- Updated dependencies [adb2599]
+- Updated dependencies [7a7b492]
+- Updated dependencies [e1160cd]
+- Updated dependencies [56ece22]
+- Updated dependencies [befd12d]
+- Updated dependencies [60a447f]
+- Updated dependencies [b18bbad]
+- Updated dependencies [0f7049b]
+  - @adminium/server@0.3.79
+  - @adminium/adapter-mysql@0.3.79
+  - @adminium/adapter-postgres@0.3.79
+  - @adminium/adapter-sqlite@0.3.79
+
+## 0.3.78
+
+### Patch Changes
+
+- Updated dependencies [88002ac]
+  - @adminium/server@0.3.78
+  - @adminium/adapter-mysql@0.3.78
+  - @adminium/adapter-postgres@0.3.78
+  - @adminium/adapter-sqlite@0.3.78
+
+## 0.3.77
+
+### Patch Changes
+
+- Updated dependencies [8a86f35]
+- Updated dependencies [caa559f]
+- Updated dependencies [1a6fe4a]
+  - @adminium/server@0.3.77
+  - @adminium/adapter-mysql@0.3.77
+  - @adminium/adapter-postgres@0.3.77
+  - @adminium/adapter-sqlite@0.3.77
+
+## 0.3.76
+
+### Patch Changes
+
+- Updated dependencies [3298b15]
+  - @adminium/server@0.3.76
+  - @adminium/adapter-mysql@0.3.76
+  - @adminium/adapter-postgres@0.3.76
+  - @adminium/adapter-sqlite@0.3.76
+
+## 0.3.75
+
+### Patch Changes
+
+- Updated dependencies [943c809]
+  - @adminium/server@0.3.75
+  - @adminium/adapter-mysql@0.3.75
+  - @adminium/adapter-postgres@0.3.75
+  - @adminium/adapter-sqlite@0.3.75
+
+## 0.3.74
+
+### Patch Changes
+
+- Updated dependencies [88683b5]
+- Updated dependencies [8dca6ae]
+- Updated dependencies [5b59073]
+- Updated dependencies [33a8f39]
+  - @adminium/server@0.3.74
+  - @adminium/adapter-mysql@0.3.74
+  - @adminium/adapter-postgres@0.3.74
+  - @adminium/adapter-sqlite@0.3.74
+
+## 0.3.73
+
+### Patch Changes
+
+- Updated dependencies [3a9ded6]
+  - @adminium/server@0.3.73
+  - @adminium/adapter-mysql@0.3.73
+  - @adminium/adapter-postgres@0.3.73
+  - @adminium/adapter-sqlite@0.3.73
+
+## 0.3.72
+
+### Patch Changes
+
+- Updated dependencies [33a687c]
+  - @adminium/server@0.3.72
+  - @adminium/adapter-mysql@0.3.72
+  - @adminium/adapter-postgres@0.3.72
+  - @adminium/adapter-sqlite@0.3.72
+
 ## 0.3.71
 
 ### Patch Changes

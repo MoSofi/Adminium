@@ -80,6 +80,7 @@ export type SourceKind =
   | 'automation-runs'
   | 'notifications'
   | 'files'
+  | 'shipping-labels'
   | 'form-answers'
   | 'form-invitations'
   | 'form-files'
@@ -127,6 +128,7 @@ export type StaysKind =
   | 'invoices'
   | 'payments'
   | 'payment-events'
+  | 'shipping-bookings'
   | 'automation-runs'
   | 'notifications'
   | 'campaign-failures'
@@ -136,7 +138,7 @@ export type StaysKind =
 
 export interface StaysItem {
   kind: StaysKind;
-  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'kept-a-while' | 'objection' | 'live-balance';
+  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance';
   /** Null where they are not counted (exports staff made of a table). */
   count: number | null;
   keptDays: number | null;
@@ -147,7 +149,7 @@ export interface StaysItem {
   label?: string | undefined;
 }
 
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -172,6 +174,8 @@ export interface ErasePreview {
   goes: GoesItem[];
   stays: StaysItem[];
   left: LeftColumn[];
+  /** Their numbers another person's row still holds, masked: a shared or reassigned line. */
+  sharedNumbers?: string[] | undefined;
 }
 
 export async function previewErasure(address: string): Promise<ErasePreview> {
@@ -187,6 +191,16 @@ export interface EraseResult {
 /** The erasure, confirmed by the address typed again. */
 export async function erasePerson(address: string, confirm: string): Promise<EraseResult> {
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { address, confirm })).data;
+}
+
+/** What erasing a person known only by phone would do. The reply's `address` is the number's mask. */
+export async function previewPhoneErasure(phone: string): Promise<ErasePreview> {
+  return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/phone/erase/preview', { phone })).data;
+}
+
+/** The erasure by phone, confirmed by the number typed again. Both go in the body, never in an address. */
+export async function erasePhonePerson(phone: string, confirm: string): Promise<EraseResult> {
+  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/phone/erase', { phone, confirm })).data;
 }
 
 // --- "Download everything" ------------------------------------------------------
@@ -215,6 +229,11 @@ export async function requestExport(address: string): Promise<PrivacyExport> {
   return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/exports', { address })).data;
 }
 
+/** "Download everything" for a person known only by phone. The number goes in the body, never in an address or a query key. */
+export async function requestPhoneExport(phone: string): Promise<PrivacyExport> {
+  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/phone/exports', { phone })).data;
+}
+
 /** Where a ready download is fetched: the signed-in person's own, by its id (never the address). */
 export function exportDownloadHref(id: string): string {
   return `/api/v1/privacy/exports/${encodeURIComponent(id)}/download`;
@@ -225,7 +244,7 @@ export function exportDownloadHref(id: string): string {
 export interface KeepingRow {
   key: string;
   fixed: boolean;
-  keptFor: 'forever' | 'until-erased' | 'until-removed' | number;
+  keptFor: 'forever' | 'until-erased' | 'until-removed' | 'ninety-days' | number;
   options: number[];
   /** A row an add-on keeps (its form answers): the add-on, whose own settings say how long. */
   addOn?: { key: string; name: string };

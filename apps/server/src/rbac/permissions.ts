@@ -108,6 +108,15 @@ export const PERMISSIONS = {
   paymentsManage: 'system:payments:manage',
   paymentsRefund: 'system:payments:refund',
   paymentsView: 'system:payments:view',
+  // Shipping: the shop's carrier, its Ship from address and asking for rates.
+  shippingManage: 'system:shipping:manage',
+  // Text messages: connecting the business's own provider account, its sender and a test text. The key spends the
+  // business's money, so only the Super Admin holds it unless it is granted on purpose.
+  smsManage: 'system:sms:manage',
+  // Customers' texts: reading every conversation, and replying or texting a record's number. What a customer writes
+  // can be anything, so only the Super Admin holds these unless they are granted on purpose.
+  textsRead: 'system:texts:read',
+  textsReply: 'system:texts:reply',
   // A person's data, by address: find, download, the privacy notice. Read past
   // every role's table and row limits, so only the Super Admin holds it unless
   // granted on purpose.
@@ -152,6 +161,30 @@ export function appRefundPermission(appKey: string): string {
 }
 const APP_REFUND_REF_PREFIX = 'payments-refund/';
 
+/** What an app's role may do with a carrier: three rights, because a packer who books is promised never to cancel. */
+export const SHIPPING_ACTIONS = ['book', 'cancel', 'customs'] as const;
+export type ShippingAction = (typeof SHIPPING_ACTIONS)[number];
+
+/**
+ * `shipping:<install grant key>:book|cancel|customs` — one app install's
+ * labels, as an app's role is given them (`shipping:@:book`). Keyed by the
+ * install (`grantKeyOf`), because a carrier account is per database: a right
+ * on one shop's labels never reaches another's. Stored as an `app` row whose
+ * ref has a `/` no app key can hold.
+ */
+export function appShippingPermission(grantKey: string, action: ShippingAction): string {
+  return `shipping:${grantKey}:${action}`;
+}
+const APP_SHIPPING_REF_PREFIX = 'shipping-';
+const shippingRefOf = (grantKey: string, action: ShippingAction) => `${APP_SHIPPING_REF_PREFIX}${action}/${grantKey}`;
+function shippingGrantOfRef(ref: string): string | null {
+  for (const action of SHIPPING_ACTIONS) {
+    const prefix = `${APP_SHIPPING_REF_PREFIX}${action}/`;
+    if (ref.startsWith(prefix) && ref.length > prefix.length) return appShippingPermission(ref.slice(prefix.length), action);
+  }
+  return null;
+}
+
 /** What a person may do about a row's connected account, for ONE app: named so an app's role can be given each alone. */
 export const ACCOUNT_ACTIONS = ['connect', 'send-link', 'disconnect'] as const;
 export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
@@ -166,6 +199,20 @@ export function appAccountsPermission(appKey: string, action: AccountAction): st
 }
 const APP_ACCOUNTS_REF = /^accounts-(connect|send-link|disconnect)\/(.+)$/;
 
+/** What an app's role may do with the app's own conversations: read them, or read and answer them. */
+export const TEXT_ACTIONS = ['read', 'reply'] as const;
+export type TextAction = (typeof TEXT_ACTIONS)[number];
+
+/**
+ * `texts:<appKey>:read|reply`: ONE app's conversations, as its role is given
+ * them (`texts:@:reply`). Stored like the refund right, as an `app` row whose
+ * ref holds a `/` no app key can. Concrete only: a conversation that belongs to
+ * no app is read by the console's own keys alone.
+ */
+export function appTextsPermission(appKey: string, action: TextAction): string {
+  return `texts:${appKey}:${action}`;
+}
+const APP_TEXTS_REF = /^texts-(read|reply)\/(.+)$/;
 /**
  * `people:<grantKey>:manage`: invite, suspend and issue a sign-in link for the
  * app's ordinary staff, through the app's own door. Keyed by install (`hr~kiln`
@@ -203,7 +250,9 @@ export type ParsedGrant =
   | { kind: 'payments'; appKey: string; action: 'refund' }
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
-  | { kind: 'leave'; appKey: string; action: 'report' };
+  | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'shipping'; appKey: string; action: ShippingAction }
+  | { kind: 'texts'; appKey: string; action: TextAction };
 
 /** A concrete (wildcard-free) permission, as passed to `can()`/`require()`. */
 export type ParsedPermission =
@@ -215,7 +264,9 @@ export type ParsedPermission =
   | { kind: 'payments'; appKey: string; action: 'refund' }
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
-  | { kind: 'leave'; appKey: string; action: 'report' };
+  | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'shipping'; appKey: string; action: ShippingAction }
+  | { kind: 'texts'; appKey: string; action: TextAction };
 
 const SYSTEM_KEY_SET: ReadonlySet<string> = new Set(SYSTEM_ACTION_KEYS);
 const TABLE_ACTION_SET: ReadonlySet<string> = new Set(TABLE_ACTIONS);
@@ -277,11 +328,23 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'payments', appKey, action: 'refund' };
   }
 
+  if (kind === 'shipping' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one shop's labels, never "every shop's".
+    if (!validSegment(appKey) || appKey === '*' || !(SHIPPING_ACTIONS as readonly string[]).includes(action)) return null;
+    return { kind: 'shipping', appKey, action: action as ShippingAction };
+  }
   if (kind === 'accounts' && segments.length === 3) {
     const [, appKey, action] = segments as [string, string, string];
     // Concrete only: one app's accounts, never "every app's".
     if (!validSegment(appKey) || appKey === '*' || !(ACCOUNT_ACTIONS as readonly string[]).includes(action)) return null;
     return { kind: 'accounts', appKey, action: action as AccountAction };
+  }
+  if (kind === 'texts' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one app's conversations, never "every app's".
+    if (!validSegment(appKey) || appKey === '*' || !(TEXT_ACTIONS as readonly string[]).includes(action)) return null;
+    return { kind: 'texts', appKey, action: action as TextAction };
   }
 
   if (kind === 'people' && segments.length === 3) {
@@ -359,6 +422,10 @@ export function grantMatches(grant: string, required: string): boolean {
       const gp = g as Extract<ParsedGrant, { kind: 'payments' }>;
       return gp.appKey === r.appKey;
     }
+    case 'shipping': {
+      const gs = g as Extract<ParsedGrant, { kind: 'shipping' }>;
+      return gs.appKey === r.appKey && gs.action === r.action;
+    }
     case 'accounts': {
       const ga = g as Extract<ParsedGrant, { kind: 'accounts' }>;
       return ga.appKey === r.appKey && ga.action === r.action;
@@ -370,6 +437,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'leave': {
       const gl = g as Extract<ParsedGrant, { kind: 'leave' }>;
       return gl.appKey === r.appKey && gl.action === r.action;
+    }
+    case 'texts': {
+      const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
+      return gt.appKey === r.appKey && gt.action === r.action;
     }
   }
 }
@@ -447,14 +518,19 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
     if (row.resourceKind === 'app') {
       if ((row.actions as { staff?: boolean }).staff !== true) continue;
       const accounts = APP_ACCOUNTS_REF.exec(row.resourceRef);
+      const texts = APP_TEXTS_REF.exec(row.resourceRef);
       if (accounts !== null) {
         grants.push(appAccountsPermission(accounts[2]!, accounts[1] as AccountAction));
       } else if (row.resourceRef.startsWith(APP_PEOPLE_REF_PREFIX)) {
         grants.push(appPeoplePermission(row.resourceRef.slice(APP_PEOPLE_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_LEAVE_REPORT_REF_PREFIX)) {
         grants.push(appLeaveReportPermission(row.resourceRef.slice(APP_LEAVE_REPORT_REF_PREFIX.length)));
+      } else if (texts !== null) {
+        grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
         grants.push(appRefundPermission(row.resourceRef.slice(APP_REFUND_REF_PREFIX.length)));
+      } else if (shippingGrantOfRef(row.resourceRef) !== null) {
+        grants.push(shippingGrantOfRef(row.resourceRef)!);
       } else if (row.resourceRef.startsWith(ADD_ON_SETTINGS_REF_PREFIX)) {
         grants.push(addOnSettingsPermission(row.resourceRef.slice(ADD_ON_SETTINGS_REF_PREFIX.length)));
       } else {
@@ -520,6 +596,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
       appRefs.add(`${APP_REFUND_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
+    if (parsed.kind === 'shipping') {
+      appRefs.add(shippingRefOf(parsed.appKey, parsed.action));
+      continue;
+    }
     if (parsed.kind === 'accounts') {
       appRefs.add(`accounts-${parsed.action}/${parsed.appKey}`);
       continue;
@@ -530,6 +610,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'leave') {
       appRefs.add(`${APP_LEAVE_REPORT_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'texts') {
+      appRefs.add(`texts-${parsed.action}/${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'table') {

@@ -146,6 +146,7 @@ export { CARRIES_MAX, STATE_ACTIONS_MAX, carrySchema, type Carry, stateActionIss
 
 export {
   validateManifest,
+  validateStoredManifest,
   isManifestOnly,
   hasPhoneSide,
   parseManifest,
@@ -207,7 +208,37 @@ export {
   LINK_PATH,
   type PeopleEntry,
   type PublicConsent,
+  publicTextConsentSchema,
+  publicTextConsentsSchema,
+  textConsentBoxes,
+  TEXT_CONSENT_BOXES_MAX,
+  TEXT_CONSENT_CLASSES,
+  type PublicTextConsent,
+  type PublicTextConsents,
 } from './people.js';
+export { shippingIssues, shippingOrderSchema, shippingSchema, type Shipping, type ShippingAddressColumns, type ShippingOrder } from './shipping.js';
+export {
+  CALENDAR_GOOGLE_VARIABLE,
+  CALENDAR_OUTLOOK_VARIABLE,
+  OBJECT_LINK_VARIABLE,
+  TEXT_REPLIES,
+  TEXT_TEMPLATE_BODY_MAX,
+  TEXT_TEMPLATES_MAX,
+  asksForYes,
+  checkTextTemplate,
+  codeNamesIn,
+  isTextKind,
+  isWaitingKind,
+  outboxTextIssues,
+  publicTextConsentIssues,
+  readsCredential,
+  textTemplateIssues,
+  textTemplateSchema,
+  type TextReplies,
+  type TextTemplate,
+  type TextTemplateRefusal,
+  type TextTemplateVerdict,
+} from './text-messages.js';
 export { EXPIRE_DAYS_MAX, EXPIRE_DAYS_MIN, expireIssues, expireSchema, type Expire } from './expire.js';
 export { holdersIssues, holdersSchema, type Holders } from './holders.js';
 export {
@@ -264,6 +295,7 @@ export {
 export {
   OUTBOX_WRITTEN,
   REPEAT_KEY_LENGTH,
+  TEXT_REASON_LENGTH,
   WAS_MIN_LENGTH,
   NOT_ON_REMOVAL,
   removalTableOf,
@@ -291,6 +323,7 @@ export {
   emailTemplateAttachmentSchema,
   emailTemplateBrandSchema,
   emailRowsDataSchema,
+  OUTBOX_CHANNELS,
   outboxProducerSchema,
   outboxSchema,
   type EmailTemplate,
@@ -686,7 +719,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, SMS_WORDS_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,

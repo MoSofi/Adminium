@@ -133,7 +133,9 @@ export default {
     "stopDesc": "Afslut denne kørsel her",
     "document": "Opret dokument",
     "digest": "Send hver person et overblik",
-    "digestDesc": "Én e-mail til hver, med deres egne rækker"
+    "digestDesc": "Én e-mail til hver, med deres egne rækker",
+    "text": "Send sms",
+    "textDesc": "En kort sms fra en sms-skabelon"
   },
   "node": {
     "email": {
@@ -184,6 +186,10 @@ export default {
     },
     "digest": {
       "summary": "{template} · {count, plural, one {# sektion} other {# sektioner}}"
+    },
+    "text": {
+      "sub": "Skabelon · vælg en",
+      "summary": "Sms · {template} → {to}"
     }
   },
   "event": {
@@ -459,6 +465,30 @@ export default {
       "skipped": "intet bilag tegnet · {reason}",
       "would": "Ville tegne {kind} · {name}",
       "off": "tilknytning er slået fra · {name}"
+    },
+    "text": {
+      "queued": "Sms sat i kø til {to}",
+      "held": "Sms holdt tilbage til {to} indtil {at}: uden for sendetiderne",
+      "would": "Ville sende en sms til {to}",
+      "wouldHold": "Ville holde en sms tilbage til {to} indtil {at}: uden for sendetiderne",
+      "notSent": "Ingen sms sendt: {reason}",
+      "reason": {
+        "number": "nummeret kan ikke læses",
+        "cannotReceive": "dette nummer kan ikke modtage sms",
+        "country": "der sendes ikke sms til dette land",
+        "kind": "denne type sms kan ikke sendes herfra",
+        "stopped": "denne person vil ikke have flere sms",
+        "noConsent": "denne person har ikke sagt ja til sms",
+        "template": "skabelonen eller en værdi i den kan ikke sendes",
+        "unfilled": "en pladsholder har ingen værdi",
+        "optOut": "der kan ikke angives en afmelding for denne afsender",
+        "notConnected": "ingen sms-udbyder er forbundet",
+        "off": "sms er slået fra på denne server",
+        "limit": "dagens sms-grænse er brugt",
+        "hours": "sendetiderne ville holde den tilbage for længe",
+        "sample": "dette er en eksempelrække",
+        "open": "en tidligere afsendelse af dette trin er stadig åben"
+      }
     }
   },
   "dur": {
@@ -550,5 +580,21 @@ export default {
     "budget": "Op til 50 opslag om dagen for regler i hvert register.",
     "pick": "Registre · vælg et",
     "summary": "Tomme oplysninger fra {registers}"
+  },
+  "text": {
+    "characters": "tegn",
+    "checked": "Samtykke, ingen-sms-listen, sendetiderne og dagens grænse tjekkes, når den sendes. En sms, der ikke må sendes, springes over, og kørslen fortsætter.",
+    "estimate": "skøn, for en eksempelpost",
+    "fillWith": "En tekst eller en kolonne fra posten",
+    "noMoment": "Intet tidspunkt: send, når sendetiderne tillader det",
+    "noProvider": "Tilslut først en udbyder under Sms.",
+    "noTemplates": "Ingen app har installeret en sms-skabelon endnu.",
+    "notAfter": "Send aldrig efter",
+    "openTexts": "Åbn Sms",
+    "segments": "segmenter",
+    "standard": "Standard",
+    "template": "Sms-skabelon",
+    "to": "Kolonne med telefonnummer",
+    "unicode": "Unicode"
   }
 } as const;

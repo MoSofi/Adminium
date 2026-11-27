@@ -355,6 +355,8 @@ export const RATE_BUCKETS = {
   // A payment service calling back: few addresses, many events at once (a
   // retry storm after an outage). Generous; the signature is the real gate.
   'payment-webhook': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
+  // A carrier calling back about parcels. The token in the address is the real gate.
+  'shipping-webhook': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A calendar service calling back. An unknown channel costs one read, and a genuine notice only asks for a read.
   'calendar-hook': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // The connect door: whoever holds a connect link, by network address. A person presses it a few times at most.
@@ -398,6 +400,9 @@ export const RATE_BUCKETS = {
   'pages-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A mail service's notices: a few addresses, bursts after a send. The service's own proof is the gate.
   'mail-notice': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
+  // A provider calling back with texts and delivery reports: a few addresses, bursts after a send. Its signature is the gate.
+  // A request with the genuine path token is counted by its account (the route's `rateLimitSubject`), apart from junk.
+  'inbound-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A person's data, by address: each search reads every people table whole,
   // and each download writes a file of it. A person answering access requests
   // looks up a few addresses an hour; these stop a script walking a list.

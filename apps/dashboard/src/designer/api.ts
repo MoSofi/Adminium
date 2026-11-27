@@ -177,8 +177,17 @@ export interface DesignerAttachment {
 /** One change the access card asks about, as the server names it; the page words it. */
 export type AccessChangeView =
   | { kind: 'access'; verb: 'read' | 'add' | 'change' | 'read-columns' | 'write-columns' | 'read-all' | 'no-check' | 'hidden-rows'; table: string; columns?: string[] }
-  | { kind: 'role'; role: string; isNew: boolean }
+  | { kind: 'role'; role: string; isNew: boolean; rights?: RoleRights }
   | { kind: 'call'; screen: string };
+
+/** What a role could newly do, as the server sorted it: tables with their actions, pages counted, other grants as written. */
+export interface RoleRights {
+  tables: { table: string; actions: string[] }[];
+  pages: number;
+  limits: boolean;
+  other: string[];
+  more: number;
+}
 
 /** The project's site templates (`GET /designer/site-templates`): names only, and why a folder was not copied in. */
 export interface SiteTemplates {
@@ -252,6 +261,8 @@ export type DesignerCard =
   | { id: string; type: 'package'; name: string; version: string; why: string; also?: { name: string; version: string }[] }
   /** An add-on the app needs and this server lacks. `listOff`: a yes switches the list of adminium.dev on first. `here`: it is in this server's store, so nothing is fetched. */
   | { id: string; type: 'add-on'; key: string; name: string; version: string | null; line: string; listOff?: true; here?: true; tables?: number }
+  /** A published app that already does what was asked for, offered before one is built. A yes opens the Apps page on it. `copy`: this server can also copy it into the project to be changed. */
+  | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
   | {
       id: string;
       type: 'removal';
@@ -548,6 +559,7 @@ export type DesignerEventBody =
   | { kind: 'style'; skill: string; title: string; fonts?: string[] }
   | { kind: 'limit'; which: LimitKind; value: number }
   | { kind: 'stopped' }
+  /** A status with no provider: a model call on the connection the operator set, whose provider the server does not name. */
   | { kind: 'error'; code: string; message: string; provider?: string; status?: number }
   | { kind: 'turn-finished'; outcome: TurnOutcome }
   /** The app's folder taken, and handed back, by something a person did from a page: no turn runs. */
@@ -564,7 +576,18 @@ export type DesignerEventBody =
   /** A make of pictures with AI: the dialog's progress (by the person), or what the chat's make_pictures made (in its turn). */
   | { kind: 'picture-make'; job: MakeJob }
   /** The fixed card a turn on the operator's AI ends with: the request needs customer-facing screens (`scope`), or the AI included is spent (`used-up`). */
-  | { kind: 'operator-ai'; card: OperatorAiCard };
+  | { kind: 'operator-ai'; card: OperatorAiCard }
+  /** What the person can do next, as buttons under the turn's reply: the last one of a turn stands. */
+  | { kind: 'next-steps'; steps: NextStep[] };
+
+/**
+ * A button under a reply. `ask`: its words are sent as the person's next message. `add-on`: an add-on by the
+ * server's own name, asked for with a press. `rows`: a table the person fills, and its page in the dashboard.
+ */
+export type NextStep =
+  | { kind: 'ask'; text: string }
+  | { kind: 'add-on'; key: string; name: string; text: string; installed: boolean }
+  | { kind: 'rows'; table: string; name: string; path: string };
 
 /** Which fixed card a turn on the operator's AI ended with. */
 export type OperatorAiCard = 'scope' | 'used-up';
@@ -817,7 +840,7 @@ export const designerApi = {
   startTurn: (id: string, text: string, attachments: readonly string[] = [], sees = false, picked: DesignerPicked | null = null) =>
     api.post<{ turn: number }>(`${BASE}/sessions/${id}/turns`, { text, ...(attachments.length === 0 ? {} : { attachments }), ...(sees ? { sees: true } : {}), ...(picked === null ? {} : { picked }) }),
   /** What the preview saw of the app's screen, for the turn that built it. */
-  sendSight: (id: string, sight: { side: 'staff' | 'customer'; width: number; faults: Record<string, string | number>[]; picture?: string; path?: string }) => api.post<{ kept: boolean }>(`${BASE}/sessions/${id}/sight`, sight),
+  sendSight: (id: string, sight: { side: 'staff' | 'customer'; width: number; faults: Record<string, string | number>[]; picture?: string; path?: string; scheme?: 'light' | 'dark'; hidden?: true }) => api.post<{ kept: boolean }>(`${BASE}/sessions/${id}/sight`, sight),
   uploadAttachment,
   uploadSite,
   siteTemplates: () => api.get<SiteTemplates>(`${BASE}/site-templates`),

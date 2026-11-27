@@ -886,6 +886,13 @@ export default {
       "refundGrants": {
         "title": "谁可以退还在线付款",
         "body": "这些角色可以退还客户为此应用的记录在线支付的款项。取消勾选不应拥有此权限的角色。"
+      },
+      "shippingGrants": {
+        "title": "谁可以处理运单标签",
+        "body": "这些角色可以对此应用的运单标签执行以下操作。取消勾选角色不该做的操作。",
+        "book": "在你设定的限额内购买标签",
+        "cancel": "申请退还标签费用",
+        "customs": "申报海关"
       }
     },
     "installed": {
@@ -986,7 +993,10 @@ export default {
       "grantsAdded": {
         "title": "此版本给了它的角色更多权限",
         "addOnSettings": "{roles} 可以更改 {addOn} 的设置，这些设置由它服务的所有应用共享。",
-        "refund": "{roles} 可以退还客户为此应用的记录在线支付的款项。"
+        "refund": "{roles} 可以退还客户为此应用的记录在线支付的款项。",
+        "shippingBook": "{roles} 可以在你设定的限额内购买运单标签。",
+        "shippingCancel": "{roles} 可以申请退还运单标签的费用。",
+        "shippingCustoms": "{roles} 可以为包裹申报海关。"
       },
       "stopped": {
         "pages": "更新到 {to} 时在写入页面期间停止。没有丢失任何内容；{from} 的页面仍在。",
@@ -2955,6 +2965,16 @@ export default {
       "wrongPassword": "这不是你的密码。",
       "lockedRefused": "服务器运营方已锁定此项。",
       "failed": "无法更改此开关，请重试。"
+    },
+    "shippingCard": {
+      "body": "选择每个应用使用的承运商，连接它的密钥，并设置标签尺寸以及谁可以购买标签。",
+      "cta": "打开发货设置",
+      "heading": "发货"
+    },
+    "textsCard": {
+      "body": "使用你自己的 Twilio 或 Telnyx 账户，向顾客发送简短短信。",
+      "cta": "打开短信",
+      "heading": "短信"
     }
   },
   "source": {
@@ -3630,7 +3650,9 @@ export default {
     "phone": "手机应用",
     "phoneLine": "此应用带有面向顾客的手机应用。Adminium 不向任何人提供它：它在手机上运行，并用专属密钥访问访客可以访问的内容。关闭顾客界面也会让它停止。",
     "phoneBuild": "为应用商店构建的手机应用需要这台服务器提供两样东西：手机能够访问到的服务器地址，以及该应用的“手机应用”密钥。",
-    "phoneKeys": "打开 API 密钥"
+    "phoneKeys": "打开 API 密钥",
+    "customerNotAllowed": "这些页面可以打开，但无法读取或保存任何内容：还没有人允许该应用的公开访问。请在本页的“公开访问”下允许它。",
+    "customerConfigDecides": "这些页面可以打开，但无法读取或保存任何内容：此服务器的 adminium.config.ts 不允许该应用的公开访问。请在其中将 apps.{key}.publicAccess 设为 true，然后重启。"
   },
   "uninstall": {
     "files": "应用的文件",
@@ -4727,7 +4749,8 @@ export default {
         "answers": "表单回答",
         "invitations": "调查邀请",
         "answerFiles": "随表单回答发送的文件",
-        "reviews": "评价"
+        "reviews": "评价",
+        "shippingLabels": "包裹和面单"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
@@ -4773,8 +4796,10 @@ export default {
         "invitations": "{label} 中的 {count, plural, other {# 份调查邀请}}，保留但不含地址",
         "answerFiles": "{label} 中随表单回答发送的 {count, plural, other {# 个文件}}",
         "chats": "{label} 中的 {count, plural, other {# 个聊天对话}}，连同其消息",
+        "textRecords": "{count, plural, other {# 条短信记录}}",
         "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
-        "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名"
+        "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
+        "shippingLabels": "{count, plural, other {# 个运单面单文件}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -4793,6 +4818,7 @@ export default {
         "notifications": "{count, plural, other {# 条发给员工的通知。}}",
         "campaignFailures": "{count, plural, other {# 次失败的活动发送，与活动的发送日志一起保留。}}",
         "exports": "员工从表格导出的数据可能包含其内容，直到每个导出到期。",
+        "shippingBookings": "{count, plural, other {# 条包裹预订及其跟踪号。承运商和物流服务会保留各自的副本。}}",
         "heldValues": "{label} 中有 {count, plural, other {# 个套餐、礼品卡或储值}}仍有余额，持有人可继续使用。",
         "heldValuesKept": "用完或过期后，其姓名和地址将被删除。"
       },
@@ -4809,7 +4835,11 @@ export default {
       "leftSub": "这些列无法清空，因此其中的内容会保留：",
       "leftRows": "{count, plural, other {# 行}}",
       "confirm": "输入地址以确认",
-      "eraseForGood": "永久删除"
+      "eraseForGood": "永久删除",
+      "sharedTitle": "其某个号码也在他人的记录中",
+      "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
+      "confirmPhone": "输入号码以确认",
+      "phoneMismatch": "号码不一致。请重新输入。"
     },
     "title": "隐私与公开页面",
     "tab": {
@@ -4848,7 +4878,10 @@ export default {
       "viewsSaveFailed": "保留时长未保存。请重试。",
       "foundPeople": "找到的人 — {addOn}",
       "foundPeopleYears": "{count, plural, other {保留 # 年}}",
-      "foundPeopleWhy": "在 {addOn} 的设置中设定，自找到之时或其最后一次来信时起算。到期前仍未被告知信息来源的人，届时会被删除。"
+      "foundPeopleWhy": "在 {addOn} 的设置中设定，自找到之时或其最后一次来信时起算。到期前仍未被告知信息来源的人，届时会被删除。",
+      "shippingLabels": "运单面单文件",
+      "shippingLabelsKept": "送达 90 天后删除",
+      "shippingLabelsWhy": "从未送达的包裹：在最后一次跟踪事件、退款或购买 90 天后删除。预订记录和跟踪号会保留。"
     },
     "downloads": {
       "processing": "正在生成…",
@@ -5158,6 +5191,15 @@ export default {
       "whatZip": "整个数据库",
       "whoOpened": "打开者",
       "years": "{count, plural, other {# 年}}"
+    },
+    "phone": {
+      "q": "电话号码",
+      "sub": "适用于只知道电话号码的人：下载或删除与该号码一起保存的所有内容、其短信及短信同意记录。请连同国家代码一起填写。",
+      "notNumber": "这不是可识别的电话号码。请连同国家代码一起填写。",
+      "unavailable": "此服务器不支持按电话号码下载。",
+      "eraseUnavailable": "此服务器不支持按电话号码删除。",
+      "downloadLabel": "全部下载与此号码一起保存的内容",
+      "eraseLabel": "删除… 与此号码一起保存的所有内容"
     }
   },
   "marketingMail": {
@@ -5864,6 +5906,7 @@ export default {
       "grantAddOn": "针对此数据库没有的附加组件设置的授权已排除。",
       "appScreens": "针对其他应用界面的授权不会带入。",
       "appScreensAll": "针对所有应用界面的授权不会带入。",
+      "shippingRight": "运单标签权限不会带入。请在安装后授予该角色。",
       "screensOnly": "该应用没有自己的界面，因此该角色会打开仪表板。",
       "builtinEmail": "内置邮件不会保存在应用中。",
       "emailMissing": "这封邮件没有生效的文本，因此已将其排除。",
@@ -6002,6 +6045,7 @@ export default {
       "notFinished": "未完成",
       "on": "它们在 {server} 上。",
       "onDatabase": "在 {database} 上",
+      "shippingWithheld": "未向以下角色授予发货权限：{roles}。你可以在“角色”页面授予。",
       "openWorkspace": "打开工作区",
       "rest": "安装其余应用",
       "stoppedPartWay": "已安装 {done}/{total}。{app} 中途停止。没有删除任何内容，“安装其余应用”会从停止的位置继续。",
@@ -6329,5 +6373,1075 @@ export default {
     "reason": "原因：{reason}",
     "reply": "如有误，请回复运营方的邮件。",
     "chip": "已隐藏"
+  },
+  "shipping": {
+    "back": "返回“发货方式”",
+    "carrier": {
+      "demoName": "{name}（演示）"
+    },
+    "carrierGone": "此承运商已不再关联到这个应用。",
+    "check": {
+      "again": "再次检查",
+      "bad": "{carrier} 不接受这个密钥。",
+      "badBody": "请重新从 Shippo 的 API 设置中复制密钥，前后不要带任何字符。如果密钥已在 Shippo 中删除，请新建一个并粘贴到这里。",
+      "badBodyOther": "请重新复制密钥，前后不要带任何字符，然后粘贴到这里。",
+      "busy": "正在检查…",
+      "button": "检查连接",
+      "goLive": "切换到正式环境",
+      "live": "正式密钥。以下承运商可为 {country} 提供服务：{list}。",
+      "liveActive": "有权购买标签的员工现在可以在订单上获取运费了。",
+      "liveChoose": "密钥可用。要使用它，请在“发货方式”下选择 {carrier}。",
+      "liveNoCountry": "正式密钥。以下承运商有回应：{list}。",
+      "nextStep": "下一步",
+      "noAnswer": "{carrier} 没有回应。请重试。",
+      "noAnswerBody": "这与你的密钥无关。密钥保持原样。",
+      "none": "此账户在 {carrier} 中没有适用于 {country} 的承运商。请在 {carrier} 中连接你自己的承运商账户，然后再次检查。",
+      "noneNoCountry": "此账户在 {carrier} 中没有任何承运商。请在 {carrier} 中连接你自己的承运商账户，然后再次检查。",
+      "pasteNew": "粘贴新密钥",
+      "replaceLive": "替换为正式密钥",
+      "saveFirst": "请先保存密钥。",
+      "testBody": "用它购买的标签只是样张。任何运单号都不会进入订单或到达顾客手中。以下承运商在测试中可为 {country} 提供服务：{list}。",
+      "testBodyNoCountry": "用它购买的标签只是样张。任何运单号都不会进入订单或到达顾客手中。以下承运商在测试中有回应：{list}。",
+      "testTitle": "测试密钥。不会送出任何东西",
+      "useCarrier": "使用 {carrier} 发货"
+    },
+    "close": "关闭",
+    "disclosure": "标签在你的 Shippo 账户上购买，费用向你收取。顾客姓名、地址，以及在承运商需要时的电话号码，会发送给 Shippo 和承运商。",
+    "disclosureCustoms": "对于发往国外的包裹，货物描述和申报价值也会发送给 {carrier} 和承运商。",
+    "disclosureOther": "标签在你的 {carrier} 账户上购买，费用向你收取。顾客姓名、地址，以及在承运商需要时的电话号码，会发送给 {carrier} 和承运商。",
+    "error": {
+      "generic": "没有成功。请重试。",
+      "keyFields": "这个密钥由其他字段组成。请刷新页面后重试。",
+      "keyRefused": "{carrier} 不接受这个密钥。没有保存任何内容。",
+      "locked": "{carrier} 目前以演示方式运行，因此不需要密钥。",
+      "networkOff": "此服务器设置为不联网运行，所以无法询问任何承运商。",
+      "noAnswer": "{carrier} 没有回应。没有任何改动。请重试。",
+      "noKey": "请先保存 {carrier} 密钥。",
+      "noWebhook": "{carrier} 不会通过 webhook 发送物流跟踪更新。",
+      "notChecked": "请先检查与 {carrier} 的连接。",
+      "notInstalled": "{carrier} 已不再关联到这个应用。",
+      "notLoaded": "{carrier} 无法在这台服务器上加载。",
+      "serverWide": "{carrier} 由整个服务器统一管理，因此单个店铺不需要密钥。",
+      "switchedOff": "{carrier} 对此应用已关闭。",
+      "noPublicAddress": "这台服务器需要一个公网 https 地址，{carrier} 才能调用它。现有地址仍然有效。",
+      "appNotUpdated": "请先更新此应用，再连接承运商。"
+    },
+    "gate": {
+      "body": "请让运营这台服务器的人授予你“设置发货”权限。",
+      "title": "你需要权限才能管理发货"
+    },
+    "goLive": {
+      "step1": "在 Shippo 中打开“设置”，然后打开 API。",
+      "step2": "复制正式密钥。它以 shippo_live_ 开头。",
+      "step3": "点击下方的“替换为正式密钥”并粘贴。",
+      "step4": "再次检查连接。"
+    },
+    "guide": {
+      "events": "为 {first}、{second} 和 {third} 这几个事件分别添加一个 webhook，模式与你的密钥相同。",
+      "eventsLive": "为 {first}、{second} 和 {third} 这几个事件分别添加一个 webhook，并选择 Live。",
+      "eventsTest": "为 {first}、{second} 和 {third} 这几个事件分别添加一个 webhook，并选择 Test。",
+      "heading": "粘贴到 {carrier}",
+      "moved": "如果这台服务器的公网地址变了，请生成新地址并重新粘贴。",
+      "open": "在 Shippo 中打开“设置”，然后打开 Webhooks。",
+      "paste": "粘贴上面的地址并保存。"
+    },
+    "intro": "{shop} 订单所用的标签，在店铺自己的 Shippo 账户上购买。Adminium 不持有任何账户，也不收取任何款项。",
+    "introPlain": "你订单所用的标签，在你自己的承运商账户上购买。Adminium 不持有任何账户，也不收取任何款项。",
+    "key": {
+      "empty": "请粘贴你的 {carrier} 密钥。",
+      "hint": "保存后只显示最后四个字符。",
+      "inUse": "在使用此密钥的预约还没有最终结果之前，密钥不能更换。",
+      "inUseMore": "另有 {count} 个",
+      "inUseOrders": "订单：",
+      "inUseUnnamed": "{count, plural, other {有 # 个预约正在占用它，所在订单你无法在此打开。}}",
+      "keep": "保留当前密钥",
+      "label": "{carrier} API 密钥",
+      "replace": "替换",
+      "save": "保存密钥",
+      "saving": "正在向 {carrier} 检查…",
+      "shape": "这看起来不像 Shippo 密钥。它们以 shippo_live_ 或 shippo_test_ 开头。保存时由 Shippo 判定。",
+      "tryAgain": "重试"
+    },
+    "limits": {
+      "aDay": "张，所有打包员合计。",
+      "abroadBody": "开启后，拥有海关权限的打包员可在海关发票上看到申报价值。签署人仍为海关默认设置中指定的人员。",
+      "abroadLabel": "打包员可寄往国外",
+      "abroadNeedsLimit": "在设置打包员限额之前，此项不起作用。",
+      "abroadOff": "打包员不可寄往国外。",
+      "abroadOn": "打包员可寄往国外。",
+      "bought": "所有打包员合计已购买",
+      "cancel": "取消",
+      "count": "{used} / {limit}",
+      "currencyError": "请输入三个字母的货币代码，例如 EUR。",
+      "currencyLabel": "限额所用货币",
+      "daily": "所有打包员合计每天最多可购买的标签数",
+      "dayError": "请输入所有打包员合计每天可购买的标签数，至少为 1。",
+      "each": "，每天最多",
+      "heading": "谁可以购买标签",
+      "meter": "今天所有打包员合计已购买的标签",
+      "none": "打包员目前还不能购买标签。由你来预约。",
+      "open": "允许打包员购买标签",
+      "perError": "请输入打包员单张标签最多可花费的金额，须大于零。",
+      "perLabel": "打包员单张标签最多可花费的金额",
+      "save": "保存限额",
+      "saved": "限额已保存。",
+      "stop": "停止打包员购买标签",
+      "stopped": "打包员现在不能购买标签。由你来预约。",
+      "subtitle": "你随时可以购买标签。打包员只能在这些限额内购买。",
+      "today": "今天：",
+      "upTo": "打包员可购买标签，每张不超过"
+    },
+    "line": {
+      "demo": "不预约任何真实标签。运单号由你自己填写。",
+      "live": "已连接 · 正式密钥",
+      "none": "请先添加 {carrier} 密钥，才能用它发货。",
+      "off": "对此应用已关闭。",
+      "refused": "{carrier} 不接受这个密钥。请粘贴新密钥后才能用它发货。",
+      "test": "已连接 · 测试密钥",
+      "unchecked": "密钥已保存。请先检查连接，才能用它发货。"
+    },
+    "link": {
+      "api": "Shippo API 设置",
+      "billing": "Shippo 账单设置",
+      "carriers": "Shippo 中的承运商账户",
+      "dhlSite": "DHL 官方网站",
+      "newTab": "（在新标签页中打开）",
+      "open": "打开 Shippo",
+      "webhooks": "Shippo webhook 设置"
+    },
+    "loadFailed": "无法加载发货设置",
+    "loadFailedApp": "无法加载 {app}",
+    "locked": {
+      "sentence": "目前还不能进行真实的 DHL 预约。这个插件只是演示。要现在发货，请使用 Shippo，或到 DHL 官方网站预约后填写运单号。",
+      "subtitle": "演示插件。不预约任何真实标签。",
+      "useShippo": "使用 Shippo 发货"
+    },
+    "noApps": "这里还没有应用在发货。请为某个应用关联发货插件，然后在这里设置。",
+    "notAffiliated": "Adminium 与 Shippo 及所显示的任何承运商均无关联。",
+    "other": {
+      "body": "从现在起购买的标签将向新账户收费。已购买的标签仍在旧账户上，这个密钥无法访问它们。",
+      "confirm": "使用新账户",
+      "current": "当前使用的密钥末尾为",
+      "kept": "目前还没有任何改动。在你确认之前，当前密钥继续有效。",
+      "title": "这个密钥属于另一个 {carrier} 账户"
+    },
+    "parcels": {
+      "never": "从未检查",
+      "noCheck": "暂无",
+      "oldest": "最早的检查",
+      "open": "未完成包裹",
+      "quiet": "已 7 天没有动静"
+    },
+    "picker": "应用",
+    "preview": {
+      "addTracking": "添加运单号",
+      "demo": "仅为演示。请到 DHL 官方网站预约，然后在这里填写运单号。",
+      "getRates": "获取运费",
+      "heading": "在 {app} 中的显示效果",
+      "real": "员工从 {carrier} 返回的运费中选择，然后点击“预约这张标签”。"
+    },
+    "shipWith": {
+      "active": "使用 {name} 发货",
+      "connection": "连接",
+      "group": "发货方式",
+      "noneActive": "未选择承运商",
+      "subtitle": "选择这个应用用哪个插件购买标签。同一时间只有一个生效。",
+      "whyDemo": "为什么是演示"
+    },
+    "shippo": {
+      "subtitle": "多家承运商的标签，使用你自己的 Shippo 账户"
+    },
+    "size": {
+      "a4Line": "办公室的喷墨和激光打印机，使用普通 A4 纸。",
+      "a6Line": "桌面标签打印机和 A6 不干胶标签。",
+      "fourBySix": "4×6 英寸",
+      "fourBySixLine": "使用 4 × 6 英寸卷纸或叠纸的热敏标签打印机。",
+      "heading": "标签尺寸",
+      "saved": "标签尺寸已保存。",
+      "subtitle": "Adminium 向承运商请求的尺寸。承运商可能返回其他尺寸，预约中会注明。",
+      "which": "各尺寸适合哪些打印机"
+    },
+    "state": {
+      "demo": "演示",
+      "live": "已连接",
+      "none": "未连接",
+      "off": "已关闭",
+      "refused": "未被接受",
+      "test": "测试密钥",
+      "unchecked": "未检查"
+    },
+    "step": {
+      "account": "创建你的 Shippo 账户",
+      "accountBody": "用店铺自己的邮箱在 Shippo 网站注册。账户属于店铺，而不是 Adminium。",
+      "check": "检查连接",
+      "checkBody": "Adminium 会向 Shippo 询问哪些承运商可为 {country} 提供服务。",
+      "checkBodyNoCountry": "Adminium 会向 Shippo 询问哪些承运商可为这家店铺提供服务。",
+      "done": "完成",
+      "heading": "设置清单",
+      "key": "创建 API 密钥并粘贴到这里",
+      "keyBody": "在 Shippo 中打开“设置”，再打开 API，创建一个正式密钥。复制后粘贴到下方。",
+      "known": "这里已确认 {done} / {total}",
+      "payment": "在 Shippo 中添加付款方式",
+      "paymentBody": "你每购买一张标签，Shippo 都会从这张卡或银行账户扣款。承运商之后可能追加费用，例如包裹更重时。",
+      "word": "第 {n} 步"
+    },
+    "tab": {
+      "labels": "标签尺寸",
+      "people": "谁可以购买标签",
+      "setup": "设置",
+      "tracking": "物流跟踪"
+    },
+    "test": {
+      "apps": "使用测试密钥的应用：{apps}",
+      "body": "标签上印有 SAMPLE。任何单号都不会进入订单或到达顾客手中。",
+      "title": "测试模式：不会送出任何东西"
+    },
+    "title": "发货",
+    "tracking": {
+      "address": "Webhook 地址",
+      "confirmBody": "旧地址会立即失效。在你把新地址粘贴到 {carrier} 之前，更新会停止。",
+      "confirmTitle": "生成新地址吗？",
+      "copied": "已复制",
+      "copy": "复制",
+      "copyFailed": "无法复制。请选中地址后手动复制。",
+      "copyLabel": "复制 webhook 地址",
+      "goTo": "打开物流跟踪",
+      "goneBody": "请生成新地址，然后粘贴到 {carrier}。在此之前，只有有人点击“刷新”时物流跟踪才会变化。",
+      "goneTitle": "密钥更换后，webhook 地址已失效",
+      "heading": "物流跟踪更新",
+      "last": "最近一次收到的更新：",
+      "make": "生成地址",
+      "makeNew": "生成新地址",
+      "never": "还没有收到任何更新。请检查地址是否已保存在 {carrier} 中。",
+      "noCarrier": "演示承运商不会发送更新。运单号由你在订单上填写。",
+      "noCarrierSubtitle": "这里没有任何承运商会发送物流跟踪更新。",
+      "notSet": "未设置",
+      "once": "请现在复制。完整地址只会显示这一次。",
+      "private": "这台服务器无法接收更新。有人点击“刷新”时，物流跟踪才会变化。",
+      "privateSubtitle": "有人点击“刷新”时，物流跟踪才会更新。",
+      "receiving": "正在接收",
+      "refreshOnly": "仅手动刷新",
+      "subtitle": "{carrier} 会把承运商的每次扫描发送到这台服务器。",
+      "waiting": "等待中"
+    }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "请让所有者向 {provider} 核实此事。",
+      "calledAt": "移交时间",
+      "clear": "清除筛选",
+      "code": "{provider} 的回复：",
+      "col": {
+        "about": "相关内容",
+        "number": "号码",
+        "price": "价格",
+        "segments": "段数",
+        "status": "状态",
+        "when": "时间"
+      },
+      "confirmResend": "没有发出。再发一次",
+      "confirmTitle": "再次发送这条短信？",
+      "declare": "我已在 {provider} 中核实，这条短信没有发出。",
+      "emptyBody": "应用或自动化发送短信后，会显示在这里。",
+      "emptyTitle": "还没有短信",
+      "filter": {
+        "about": "相关内容",
+        "all": "全部",
+        "code": "国家代码",
+        "status": "状态"
+      },
+      "kind": "类型",
+      "loading": "正在加载短信",
+      "marketing": "营销",
+      "noBody": "短信正文不会保存，因此无法在此显示。",
+      "noMatch": "没有符合这些筛选条件的短信。",
+      "notSent": "没有发出，再发一次",
+      "openLog": "打开 {provider} 的消息日志",
+      "provider": "服务商",
+      "rechecked": "再次发送前，会重新检查同意情况、短信拒收名单、发送时段和今日上限。它仍可能被跳过。",
+      "reported": "由服务商报告",
+      "rule": "一条自动化",
+      "service": "服务",
+      "story": {
+        "handed": "已交给 {provider}",
+        "queued": "已排队",
+        "retried": "已使用同一标识安全重试"
+      },
+      "text": "短信",
+      "twice": "如果判断错了，对方会收到两次，商家也要付两次费用。",
+      "unknownCount": "{count, plural, other {# 条短信需要核实}}",
+      "viewOnly": "你可以在这里查看短信。如需处理某条短信或更改设置，请联系所有者。",
+      "went": "已发出",
+      "whatHappened": "发生了什么"
+    },
+    "askOwner": {
+      "body": "短信由拥有“设置短信”权限的人设置。",
+      "title": "请让所有者更改此项"
+    },
+    "cancel": "取消",
+    "changed": {
+      "body": "短信费用将改为向 {account} 收取，而不是当前连接的账户。",
+      "bodyNoName": "短信费用将改为向另一个账户收取，而不是当前连接的账户。",
+      "confirm": "向新账户计费",
+      "kept": "目前还没有任何改动。在你确认之前，当前密钥继续有效。发送方会被清除，因为它属于旧账户。",
+      "title": "这是另一个账户"
+    },
+    "check": {
+      "bad": {
+        "line": "请重新从服务商控制台复制密钥。",
+        "title": "服务商不接受这个密钥"
+      },
+      "closed": {
+        "line": "请在服务商控制台中处理，然后再次检查。",
+        "title": "服务商已关闭或暂停此账户"
+      },
+      "networkOff": {
+        "line": "在开启之前，无法连接任何服务商。",
+        "title": "此服务器的联网功能已关闭"
+      },
+      "noSender": {
+        "line": "请在服务商控制台中添加号码或发送方名称，然后在这里填写。",
+        "title": "已连接，但还没有可用的发送方"
+      },
+      "operatorOff": {
+        "line": "运营这台服务器的人已将其关闭。",
+        "title": "此服务器已关闭短信功能"
+      },
+      "profile": {
+        "line": "请重新从 Telnyx 复制消息配置文件 ID。",
+        "title": "找不到这个消息配置文件"
+      },
+      "trial": {
+        "line": "Twilio 试用账户只能向已验证的号码发送 Twilio 自己的模板。请在 Twilio 中将其转为付费账户，然后再次检查。",
+        "title": "这是试用账户"
+      },
+      "unreachable": {
+        "line": "你保存的密钥没有改变。请检查此服务器的网络连接，然后重试。",
+        "title": "无法连接服务商"
+      }
+    },
+    "close": "关闭",
+    "cn": {
+      "sentence": "Adminium 不向中国大陆（+86）发送短信。两家服务商都无法保证在当地的送达、回复或有效退订。台湾和香港不受影响。"
+    },
+    "connect": {
+      "heading": "连接你的服务商",
+      "sub": "一个服务商账户供整台服务器使用。"
+    },
+    "connected": {
+      "badge": "已连接",
+      "badgeProblem": "需要查看",
+      "checkAgain": "再次检查",
+      "checkFirst": "超时后，需要你先核实再重新发送。",
+      "disconnect": "断开连接",
+      "key": "密钥",
+      "lastChecked": "上次检查",
+      "replace": "替换密钥",
+      "sameKey": "超时后可在 24 小时内安全重试。",
+      "saved": "已保存",
+      "title": "已连接到 {account}",
+      "titleNoName": "已连接到 {provider}",
+      "unreadable": "已保存的密钥无法再打开",
+      "unreadableLine": "此服务器的加密密钥已更改。请重新粘贴密钥才能发送短信。"
+    },
+    "counter": {
+      "announce": "{count, plural, other {# 段}}",
+      "characters": "字符",
+      "estimate": "估算",
+      "left": "本段剩余",
+      "segments": "段",
+      "standard": "标准",
+      "tooLong": "太长，无法发送。请缩短。超过 {count} 段的短信一律不会发送。",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "国家/地区",
+        "dial": "国家代码",
+        "marketing": "营销短信",
+        "replies": "回复",
+        "sender": "发送方",
+        "service": "服务短信",
+        "stop": "如何退订"
+      },
+      "heading": "可以发送短信的地区",
+      "no": "否",
+      "search": "搜索国家/地区",
+      "serviceOnly": "仅服务短信",
+      "stopReply": "回复 STOP",
+      "stopThroughYou": "无法回复，因此需通过你退订",
+      "yes": "是"
+    },
+    "country": {
+      "AE": "仅限已注册的发送方名称。短信中不能包含号码或链接。",
+      "AU": "未注册的名称送达时会被标为“Unverified”（未验证）。",
+      "CA": "不支持发送方名称。请使用长号码、已验证的 toll-free 号码或短代码。",
+      "CZ": "T-Mobile 和 O2 会拦截未注册的名称。注册后才能完整覆盖。",
+      "EG": "不支持回复。",
+      "ES": "未注册的发送方名称会被拦截。",
+      "FR": "请注册你的发送方名称。各方说法不一，请视为必需。",
+      "HK": "发送方名称需要注册。支持回复。",
+      "IN": "国内线路需要 DLT 注册。",
+      "SA": "仅限已注册的发送方名称。沙特本地企业需要使用本地服务商。",
+      "TW": "每条短信必须以品牌名称开头。链接需要加入允许列表。",
+      "US": "需要 10DLC 或 toll-free 注册。获批前短信不会发送。可能需要几天到几周。",
+      "nameFree": "发送方名称无需注册。"
+    },
+    "disconnect": {
+      "body": "短信会立即停止，密钥会从此服务器删除。已交给 {provider} 的短信不会被撤回。",
+      "title": "断开与 {provider} 的连接？",
+      "yes": "断开连接并删除密钥"
+    },
+    "editor": {
+      "addedForYou": "已为你添加",
+      "back": "所有模板",
+      "businessContact": "用于退订的电话或邮箱",
+      "businessContactHelp": "仅用于预览。短信使用应用的电话，或你的邮件发件人的回复地址。",
+      "businessName": "商家名称",
+      "country": "国家/地区",
+      "emptyChip": "空",
+      "fallback": "阅读 {language} 的人会收到英文版本。",
+      "insert": "插入",
+      "insertOne": "插入 {name}",
+      "languages": "语言",
+      "noReplies": "此服务器无法接收 STOP 回复，因此每条短信都会附上你的电话或邮箱，供对方退订。",
+      "ownStop": "你的短信本身已写明 STOP，因此不会额外添加。",
+      "plain": "使用简单版本",
+      "preview": "预览",
+      "problem": {
+        "credential": "短信不能包含登录链接、验证码、调查链接或二维码内容：{names}",
+        "empty": "请先编写短信内容。",
+        "missing": "在 {names} 有值之前，这条短信不会发送。",
+        "noContact": "此发送方无法接收 STOP 回复，也没有提供用于退订的电话或邮箱，因此不会发送。",
+        "shortLink": "公共短链接会被运营商过滤。Adminium 没有短链接服务，请不要放链接。",
+        "tooLong": "太长，无法发送。请缩短。",
+        "yes": "不要让人回复 YES。回复 YES 可能会在服务商处解除退订。请改为让人在表单上表示同意。"
+      },
+      "sampleBusiness": "你的商家",
+      "samples": "预览用的示例值",
+      "saveEmpty": "保存为空",
+      "sender": "发自",
+      "table": "计为",
+      "tableCanada": "加拿大，长号码",
+      "tableStandard": "大多数国家/地区",
+      "tableTollFree": "美国和加拿大，toll-free 号码",
+      "taiwan": "每条短信必须以品牌名称开头。",
+      "undo": "撤销更改",
+      "unicode": "此字符按 Unicode 计算：",
+      "whereTo": "发送对象和发送方",
+      "words": "短信内容",
+      "optOutCounts": "它计入长度，且不能编辑。",
+      "notHeard": "此服务器还没有收到任何回复，因此每条短信都会附上你的电话或邮箱，供对方退订。请在“设置”中选择“显示回复地址”，然后发送一条测试回复。"
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "API 密钥",
+      "authToken": "Auth Token",
+      "authTokenHelp": "用于发送短信，并核实更新确实来自 Twilio。",
+      "profile": "消息配置文件 ID",
+      "publicKey": "公钥",
+      "publicKeyHelp": "仅用于核实更新确实来自 Telnyx。"
+    },
+    "intro": "从你自己的服务商账户向顾客发送简短消息。Adminium 不持有任何账户，也不经手任何款项。",
+    "key": {
+      "billed": "短信通过你的 {provider} 账户发送并计费。顾客的电话号码和短信内容会发送给 {provider} 和运营商。",
+      "checking": "正在检查…",
+      "keep": "保留当前密钥",
+      "kept": "在服务商回应之前，已保存的密钥继续使用。"
+    },
+    "limits": {
+      "anyTime": "顾客此刻正在等待的短信，例如“你的房间已准备好”，可以随时发送。每个应用会说明它的哪些短信属于这一类。",
+      "clock": "服务时段按商家所在时区计算。在时段之外到期的短信会等到下一个时段开始；如果那时已过它的时间点，就会被跳过。",
+      "from": "服务短信发送时间，从",
+      "heading": "每日上限和发送时段",
+      "hoursBad": "请填写两个不同的时间，例如 08:00 和 21:00。",
+      "limit": "每天最多发送的短信数",
+      "limitBad": "请填写 1 到 100,000 之间的整数。",
+      "marketing": "营销短信：周一至周六 09:00–20:00。固定不变。",
+      "raise": "提高上限",
+      "reached": "已达到今日上限。短信会等到明天发送，除非它的时间点先过去。",
+      "to": "至",
+      "today": "今日已发送",
+      "warnAt": "达到 {count} 时开始提醒。计数在午夜（{zone}）重新开始。",
+      "why": "这样可以在自动化出错时保护你的服务商账单。"
+    },
+    "loadFailed": "无法加载",
+    "noAccess": "请让运营这台服务器的人授予你“设置短信”权限。",
+    "notAffiliated": "Adminium 与 Twilio、Telnyx 及任何运营商均无关联。",
+    "paste": {
+      "empty": "请在这里粘贴一个值。",
+      "keySid": "这是 API key SID。请在这里粘贴 Account SID，它以 AC 开头。",
+      "notKey": "这看起来不像密钥。请重新复制。",
+      "notSid": "这不是 Account SID。Account SID 以 AC 开头。",
+      "profile": "这不是消息配置文件 ID。请从该配置文件的页面复制。",
+      "publicKey": "这不是公钥。请从 Public key 页面复制。",
+      "sidInToken": "这是 Account SID。请在这里粘贴 Auth Token。",
+      "spaces": "粘贴时前后不要带任何字符。"
+    },
+    "provider": {
+      "legend": "你的服务商",
+      "price": "美国，每段：{price}，另加运营商费用。价格可能变动。",
+      "telnyxLine": "自助开通，可能要求身份核验。超时后可安全重试。",
+      "twilioLine": "自助开通。超时后，需要你先核实再重新发送。"
+    },
+    "reach": {
+      "heading": "回复能到达此服务器吗？",
+      "no": "无法回复",
+      "ok": "回复和送达报告可以到达此服务器。",
+      "problem": "此服务器没有公网 https 地址。它可以发送服务短信，但无法接收 STOP 回复或送达报告。营销短信已关闭。",
+      "yes": "可接收回复",
+      "waiting": "尚未收到回复",
+      "heardAt": "第一条回复于 {date} 送达。",
+      "waitingLine": "已设置，但还没有收到任何回复。请把此服务器的回复地址交给你的服务商，然后发送一条测试回复。",
+      "waitingWhy": "在收到回复之前，短信会提供你的电话或电子邮件用于退订，而不是“回复 STOP”，营销短信也处于关闭状态。",
+      "connectFirst": "请在下方连接你的服务商。之后此卡片会给出要粘贴到服务商处的回复地址。"
+    },
+    "reason": {
+      "badNumber": "未发送。无法将该号码识别为真实的电话号码。",
+      "cannotReceive": "未发送。此号码无法接收短信。",
+      "countryNotEnabled": "未发送。你的服务商账户还不能向此国家/地区发送短信。请在服务商控制台中开启。",
+      "dailyLimit": "未发送。已达到今日上限。",
+      "marketingCountry": "未发送。营销短信不能发往此国家/地区，因为那里的人无法回复 STOP。",
+      "marketingName": "未发送。营销短信不能用发送方名称发送，因为它无法接收 STOP。",
+      "missingValue": "未发送。有一个占位符没有值。",
+      "needsConfirm": "未发送。此国家/地区需要对方先确认。",
+      "noCn": "未发送。Adminium 不向中国大陆（+86）发送短信。",
+      "noConsent": "未发送。此人没有同意接收短信。",
+      "noDoor": "未发送。回复还无法到达此服务器，因此无法接收 STOP，营销短信已关闭。",
+      "noLongerNeeded": "未发送。等待期间，相关事项已被取消。",
+      "noOptOut": "未发送。无法为此发送方提供退订方式。请添加商家的电话或邮箱。",
+      "notConnected": "未发送。没有可用的服务商账户或发送方。请检查“设置”。",
+      "notReached": "未发送。无法连接服务商，没有移交任何内容。",
+      "operatorOff": "未发送。此服务器已关闭短信功能。",
+      "other": "未发送。服务商拒绝了它。",
+      "sender": "未发送。服务商拒绝了该发送方。请在服务商控制台中检查。",
+      "spendLimit": "未发送。已达到你的服务商账户的消费上限。",
+      "stopped": "未发送。此人已要求不再接收短信。",
+      "tooLate": "未发送。下一个发送时段晚于这条短信的时间点。",
+      "waitingRegistration": "未发送。你在此国家/地区的注册仍在等待审核。",
+      "words": "未发送。模板或其中的某个值无法作为短信发送。",
+      "marketingLocked": "未发送。此版本暂不提供营销短信。",
+      "senderChanged": "未发送。等待发送时段期间发送方已更改，其退订行是为原发送方写的。"
+    },
+    "registration": {
+      "between": "注册是你的商家与 {provider} 之间的事。Adminium 无法查看、批准或加快它。",
+      "heading": "注册",
+      "open": "在 {provider} 中打开注册",
+      "sub": "有些国家/地区要求商家先注册，才能向当地发送短信。",
+      "unknown": "{provider} 没有告诉我们你的发送方的这项信息。请到那里查看。",
+      "us": "在你的 10DLC 或 toll-free 注册获批之前，发往美国的短信不会送达。这可能需要几天到几周。"
+    },
+    "save": "保存",
+    "saveFailed": "无法保存",
+    "sender": {
+      "badCountry": "请从列表中选择国家/地区。",
+      "badName": "最多 11 个字母、数字和空格，至少包含一个字母。",
+      "badNumber": "请填写完整号码，以 + 和国家代码开头。",
+      "badPool": "请粘贴 Messaging Service SID（MG…）；如果是 Telnyx，请粘贴此配置文件的 ID。",
+      "contact": "当短信无法接收 STOP 回复时，它会以应用的电话号码或你的邮件发件人的回复地址结尾，以便对方请你停止发送。员工随后将其记录到短信拒收名单。",
+      "country": "本地号码所属国家/地区",
+      "countryHelp": "不带 + 的号码会被视为此处的号码。",
+      "heading": "短信由谁发送",
+      "kind": "发送方类型",
+      "name": "发送方名称",
+      "nameLine": "无法接收回复，因此每条短信都会附上你的电话或邮箱，供对方退订。",
+      "noCountry": "无：只接受带 + 的号码",
+      "number": "号码",
+      "numberLine": "可以接收回复。",
+      "otherProfile": "该号码在另一个消息配置文件中。请在 Telnyx 中把它移到此配置文件。",
+      "pool": "消息服务或号码池",
+      "poolLine": "能否回复取决于其中的发送方，因此短信会附上你的电话或邮箱，供对方退订。",
+      "refused": "无法保存该发送方。",
+      "sub": "使用服务商控制台中的号码或发送方名称。Adminium 不购买号码，也不代为注册。"
+    },
+    "status": {
+      "checkedNotSent": "已核实：没有发出",
+      "checkedWent": "已核实：已发出",
+      "delivered": "已送达",
+      "failed": "失败",
+      "notSent": "未发送",
+      "sent": "已交给服务商",
+      "skipped": "已跳过",
+      "undelivered": "未送达",
+      "unknown": "未知，重新发送前请核实",
+      "waiting": "等待中"
+    },
+    "statusLine": {
+      "checkedNotSent": "有人已向服务商核实：没有发出。应用可能会再次发送，届时会重新进行所有检查。",
+      "checkedWent": "有人已向服务商核实：已发出。",
+      "delivered": "服务商报告已送达手机。",
+      "failed": "没有发出。下方的原因说明了需要修正的地方。",
+      "notSent": "确定没有交给服务商。",
+      "sent": "{provider} 已接收。目前还不知道是否已送达手机。",
+      "skipped": "一条规则在发送前拦下了它。",
+      "undelivered": "运营商无法送达。请先与对方核对号码，再重新发送。",
+      "unknown": "我们没有收到 {provider} 的回应。它可能已经发出了这条短信。Adminium 不会自行重新发送。",
+      "waiting": "已排队。发送时段开始且今日上限仍有余量时发送。"
+    },
+    "steps": {
+      "check": "检查连接",
+      "checkLine": "保存密钥之前，会先向服务商核实。",
+      "openConsole": "打开控制台",
+      "openPortal": "打开门户",
+      "openTelnyx": "打开 Telnyx",
+      "openTwilio": "打开 Twilio",
+      "paste": "粘贴到下方",
+      "pasteLine": "每个值单独粘贴，前后不要带任何字符。",
+      "telnyx": {
+        "account": "开设 Telnyx 账户",
+        "accountLine": "自助开通。Telnyx 可能要求身份核验。",
+        "keys": "创建 API 密钥并复制公钥",
+        "keysLine": "两者都在 Telnyx 门户的 Auth 下。",
+        "profile": "复制你的消息配置文件 ID",
+        "profileLine": "即包含你用来发送的号码的那个配置文件。"
+      },
+      "twilio": {
+        "account": "开设付费 Twilio 账户",
+        "accountLine": "试用账户无法发送这些短信。",
+        "keys": "复制你的 Account SID 和 Auth Token",
+        "keysLine": "两者都在控制台首页的 Account info 下。"
+      }
+    },
+    "stop": {
+      "added": "已停止向此号码发送短信。",
+      "already": "此号码已在名单中。",
+      "badNumber": "这不是短信可以送达的电话号码。请以 + 和国家代码填写。",
+      "col": {
+        "actions": "操作",
+        "from": "来源",
+        "number": "号码",
+        "when": "时间",
+        "why": "原因"
+      },
+      "confirmSent": "已发出一条简单的确认短信，不含任何提问或优惠。",
+      "count": "{count, plural, other {# 条记录}}",
+      "empty": "名单中还没有人。",
+      "erased": "已删除数据的人，保留在名单中，确保不再向其发送短信",
+      "from": {
+        "email": "通过邮件提出。由 {name} 记录",
+        "erased": "应要求删除",
+        "inPerson": "当面提出。由 {name} 记录",
+        "phone": "通过电话提出。由 {name} 记录",
+        "provider": "{provider} 报告了一次退订",
+        "reply": "回复短信 STOP"
+      },
+      "how": "提出方式",
+      "asked": {
+        "email": "通过邮件",
+        "inPerson": "当面",
+        "phone": "通过电话",
+        "paper": "纸质"
+      },
+      "line": "名单中的人不会收到此商家的任何短信，包括服务短信。",
+      "noConfirm": "不发送确认短信，因为此人是直接向商家提出的。",
+      "noMatch": "没有匹配的记录。",
+      "number": "电话号码",
+      "record": "记录退订请求",
+      "recordWhy": "适用于不是通过短信、而是直接向你提出不再接收短信的人。使用发送方名称发出的短信无法接收 STOP 回复，因此他们通过这种方式退订。",
+      "recordedBy": "以你的名义记录。立即生效，适用于此商家的所有短信。",
+      "remove": "移除",
+      "removeBody": "仅在此人再次同意接收短信时才这样做。移出名单不等于记录同意：他们仍然只会收到自己同意接收的短信。",
+      "removeTitle": "将此号码移出名单？",
+      "save": "停止向此号码发送短信",
+      "search": "搜索号码",
+      "start": "回复 START 会解除服务商的拦截，并将号码移出此名单，但这不等于同意。在发送任何短信之前，对方仍需再次同意。",
+      "why": {
+        "erased": "已删除数据的人",
+        "hand": "向商家提出",
+        "provider": "由服务商报告",
+        "reply": "回复了 STOP"
+      },
+      "whyAny": "原因：全部",
+      "deskWhy": "每次查询一个号码。完整名单包含所有应用的客户，因此只有管理短信的人才能看到。",
+      "lookup": "查询",
+      "lookupNone": "此号码不在名单上。",
+      "lookupFound": "自 {date} 起在名单上：{why}。",
+      "liftTitle": "再次向已删除的人发送短信？",
+      "liftWhy": "仅适用于已易主或共用的号码，且其持有人已再次同意接收短信。请输入号码及其同意的文字：它们会以你的名义保存。",
+      "liftFailed": "未能解除。请检查该号码是否就是此条目所记录的号码。",
+      "liftPurpose": "同意接收",
+      "liftService": "服务短信",
+      "liftMarketing": "营销短信",
+      "liftWords": "其同意的文字",
+      "liftVersion": "这些文字的版本",
+      "lift": "记录同意并解除",
+      "liftOpen": "解除"
+    },
+    "tab": {
+      "activity": "动态",
+      "setup": "设置",
+      "stop": "短信拒收名单",
+      "templates": "模板",
+      "conversations": "对话",
+      "marketing": "营销"
+    },
+    "templates": {
+      "col": {
+        "app": "应用",
+        "languages": "语言",
+        "name": "模板",
+        "segments": "最多段数"
+      },
+      "emptyBody": "发送短信的应用会自带模板。在应用页面安装一个应用，它的模板就会出现在这里供你编辑。",
+      "emptyTitle": "还没有应用安装短信模板",
+      "languagesOf": "{count} / {total}",
+      "notConnected": "尚未连接服务商，因此这些模板目前不会发送任何短信。",
+      "openApps": "打开插件和应用",
+      "openSetup": "打开“设置”",
+      "segmentsNote": "段数按占位示例值和退订语句计算。每位顾客的实际值可能会改变段数。"
+    },
+    "test": {
+      "cost": "这会使用你的服务商账户，可能产生少量费用。",
+      "fixed": "测试短信始终是这段文字，因此此按钮不会发送其他内容。",
+      "limited": "测试短信太多。请几分钟后再试。",
+      "message": "测试短信",
+      "notReady": "请先连接服务商并选择发送方。",
+      "notTaken": "未发送",
+      "open": "发送测试短信",
+      "refused": "未发送",
+      "send": "发送测试",
+      "sending": "正在发送…",
+      "sent": "已交给 {provider}",
+      "sentLine": "测试短信在这里不会有送达报告，请查看手机。使用测试密钥时不会送达任何内容。",
+      "sub": "一条固定短信，发往你手中的手机。",
+      "title": "发送测试短信",
+      "to": "电话号码",
+      "toHelp": "以 + 和国家代码开头，或填写上方所设国家/地区的本地号码。",
+      "unknownLine": "我们没有收到 {provider} 的回应。再次发送之前，请先查看它的消息日志。",
+      "own": "请发送到您自己的手机。它会计入今天的短信上限，每天最多可测试两个不同号码。",
+      "ownNumber": "测试短信会发送到您自己的号码。您今天已测试过其他号码，请明天再试。",
+      "dailyLimit": "今天的短信上限已用完，含测试短信。"
+    },
+    "title": "短信",
+    "conv": {
+      "noApp": "无应用",
+      "lastAutomated": "一条自动短信",
+      "unreadCount": "{count, plural, other {# 条未读消息}}",
+      "stoppedBadge": "已要求停止",
+      "stopLine": "回复了 STOP。本商家的任何短信现在都不会发送到此号码。",
+      "stopConfirmed": "已发出一条简单确认，不含提问，也不含优惠。",
+      "stopNotConfirmed": "未发出确认。",
+      "startLine": "回复了 START。服务商的屏蔽已解除，但这不是同意：在发送任何短信之前，此人必须再次同意。",
+      "appText": "来自 {app} 的自动短信，模板 {template}。其内容不会保存。",
+      "helpLine": "发送了 HELP。服务商已回复您的联系方式。",
+      "by": "由 {name} 回复",
+      "held": "您的回复在等待发送时段，将于 {time} 发出。",
+      "queued": "您的回复已排队，正在发送。",
+      "replyLabel": "您的回复",
+      "optOutContact": "末尾会加上一行，提供您用于退订的电话或电子邮件。员工会登记以这种方式收到的退订请求。",
+      "optOutReply": "末尾会加上“{line}”，并计入长度。",
+      "answering": "对方在过去 7 天内发过消息，因此回复无需单独同意。STOP 仍会阻止它。",
+      "send": "发送回复",
+      "markedRead": "已标为已读。",
+      "back": "全部对话",
+      "openRecord": "打开记录",
+      "markRead": "标为已读",
+      "readBy": "{name} 已读",
+      "stopState": "拒收名单",
+      "stoppedYes": "在短信拒收名单上。不会向此号码发送任何内容。",
+      "stoppedNo": "不在短信拒收名单上。",
+      "consentState": "回复",
+      "answeringYes": "对方在过去 7 天内发过消息：回复无需其他同意。",
+      "answeringNo": "与任何短信一样，回复需要对方同意接收短信。",
+      "replyState": "对方回复",
+      "canReplyYes": "对方可以用短信回复。",
+      "canReplyNo": "此人无法用短信回复。",
+      "messages": "消息",
+      "older": "显示更早的消息",
+      "noAccess": "您无法阅读客户的短信。此服务器的管理者可以授予您权限，针对所有应用或某一个应用。",
+      "reach": {
+        "title": "回复无法到达此服务器",
+        "notConnected": "未连接服务商，因此这里不会收到回复。请在“设置”中连接。",
+        "desktop": "桌面应用可以发送短信，但回复和 STOP 无法到达，因此这里不会收到新消息。",
+        "keyUnreadable": "此服务器无法读取服务商密钥，因此这里不会收到回复。请在“设置”中重新粘贴。",
+        "noDoor": "此服务器没有公开的 https 地址。它可以发送短信，但回复和 STOP 无法到达，因此这里不会收到新消息。",
+        "notHeardTitle": "此服务器还没有收到任何回复",
+        "notHeard": "已设置，但还没有收到任何回复。请在“设置”中选择“显示回复地址”，把它交给你的服务商，然后发送一条测试回复。收到回复后，客户的回复会显示在这里。"
+      },
+      "filterApp": "应用",
+      "allApps": "所有应用",
+      "unreadOnly": "仅未读",
+      "unreadTotal": "{count, plural, =0 {没有未读} other {# 条未读}}",
+      "recorded": "阅读和回复都会被记录。",
+      "emptyUnread": "没有未读。",
+      "empty": "还没有对话。",
+      "emptyBody": "客户回复短信后，对话会显示在这里。只有开启了回复的应用才会保存。",
+      "listLabel": "对话",
+      "noMatch": "没有匹配的对话。",
+      "pick": "选择一个对话来阅读。",
+      "block": {
+        "notAllowed": "您可以阅读此对话，但不能回复。请向所有者申请回复权限。",
+        "stopped": "此人已要求不再接收短信。您无法在此回复。",
+        "notConnected": "未连接服务商，无法发送任何内容。请在“设置”中连接。",
+        "noConsent": "此人未向此应用同意接收短信，且过去 7 天内没有发过消息，因此无法回复。",
+        "cannotReceive": "此号码无法接收短信。",
+        "other": "目前无法从这里回复。"
+      },
+      "refused": {
+        "notAllowed": "未发送。您可以阅读此对话，但不能回复。",
+        "earlierOpen": "未发送。相同的回复仍在发送中。请等待其完成后再发送。",
+        "other": "未发送。",
+        "noConsent": "未发送。此人未向此应用同意接收短信。"
+      },
+      "fail": {
+        "forbidden": "您无权回复此对话。",
+        "gone": "此对话已不存在。",
+        "network": "无法连接服务器。未发送任何内容。请重试。"
+      },
+      "maskedForYou": "你的角色无法查看完整的电话号码。",
+      "maskedList": "你的角色只能看到每个号码的一部分。"
+    },
+    "replies": {
+      "title": "按应用设置回复",
+      "on": "保存回复",
+      "off": "回复已关闭",
+      "startsOff": "安装时关闭：此应用的客户可能会发送症状等私密内容。",
+      "changedBy": "由 {name} 更改",
+      "askTitle": "保存 {app} 的回复？",
+      "askBody": "此应用默认关闭回复，因为其客户可能会发送症状等私密内容。开启后，他们写的所有内容都会在此保存一年，凡有权阅读此应用短信的人都能看到。",
+      "askYes": "开启回复",
+      "subtitle": "客户对应用短信的回复是否作为对话保存。",
+      "notRead": "应用的回复关闭时，回复不会保存。发送者最多每月收到一次固定答复：“此号码无人查看”，并附上您的电话或电子邮件。STOP 仍然有效。",
+      "none": "尚未安装任何应用。",
+      "noAppOn": "对非应用发送的短信的回复也会保存。",
+      "noAppOff": "对非应用发送的短信的回复不会保存，因为这里有应用关闭了回复。"
+    },
+    "mkt": {
+      "hours": {
+        "days": "周一至周六",
+        "line": "营销短信在{days} {from}–{to}按每个人的当地时间发送。超出时段的时间会顺延到下一个开放时段。有多个时区的国家/地区，只有在所有时区都开放时才会收到。",
+        "short": "在{days} {from}–{to}按每个人的当地时间发送。"
+      },
+      "refusals": {
+        "title": "此服务器暂时无法发送营销短信",
+        "serviceStill": "服务短信照常发送。"
+      },
+      "locked": {
+        "title": "营销短信暂不可用",
+        "preview": "您仍可查看营销短信会发给谁。发送和定时将在后续版本开放。",
+        "short": "此版本暂不可用",
+        "body": "此版本暂不提供营销短信。服务短信和对话照常运行。"
+      },
+      "yes": {
+        "saved": "其营销同意已以您的名义记录。若其所在国家要求，确认邮件现在会发给对方。",
+        "title": "记录营销同意",
+        "why": "仅限当面以这些文字向您同意接收营销短信的人。电子邮件或简报的同意从不算数。不会要求任何人回复 YES。",
+        "how": "对方如何同意",
+        "paper": "纸质",
+        "wording": "对方同意的文字",
+        "version": "文字版本",
+        "save": "记录同意",
+        "savedLocked": "其营销同意已以您的名义记录。"
+      },
+      "confirm": {
+        "ask": "通过电子邮件请求确认",
+        "inPerson": "已当面确认",
+        "sent": "确认邮件已在路上。对方确认后才会收到营销短信。",
+        "notNeeded": "其所在国家无需确认。",
+        "already": "对方已确认。",
+        "noConsent": "对方没有可确认的营销同意。请先记录其同意。",
+        "noRow": "其记录或手机号码已不存在。",
+        "noEmail": "暂时无法确认：对方没有电子邮件地址。请当面询问。",
+        "noOrigin": "此服务器没有公开地址，邮件中的链接无法打开。请当面询问。",
+        "noMail": "未设置邮件服务器，无法发送邮件。请当面询问。",
+        "notSent": "未发出确认邮件。请当面询问。",
+        "locked": "在此版本提供营销短信之前，不会发送确认邮件。",
+        "held": "今天已向对方或该地址发送过确认邮件。请明天再请求。",
+        "doNotEmail": "其电子邮件地址在拒收邮件名单上，因此不会发送确认邮件。请当面询问。"
+      },
+      "who": {
+        "ok": "会收到的人",
+        "title": "被排除的人",
+        "okLine": "{count, plural, other {# 人可以收到此短信。}}",
+        "confirmWhy": "每个人都在等待通过电子邮件确认。没有电子邮件的人暂时无法确认：请当面询问，然后在这里记录。",
+        "previous": "上一页",
+        "next": "下一页"
+      },
+      "reach": {
+        "line": "{people} 人中有 {canSend} 人可以收到。",
+        "seeWho": "查看是谁"
+      },
+      "unfilled": "此模板中没有内容可填入 {names}。请在“模板”中设置备用值，或将其删除。",
+      "country": {
+        "title": "营销短信无法发往这些国家/地区，因为当地人无法回复 STOP。",
+        "service": "发给他们的服务短信仍可发送，退订通过您进行。"
+      },
+      "countries": {
+        "caption": "按国家/地区",
+        "country": "国家/地区",
+        "people": "人数",
+        "canSend": "可收到",
+        "when": "时间",
+        "noWindow": "两周内没有在其所有时区都开放的发送时段",
+        "now": "在所选时间",
+        "opens": "推迟到 {time}，发送时段开放时"
+      },
+      "daily": {
+        "days": "今天还剩 {limit} 条中的 {left} 条，因此将分 {days} 天发送。",
+        "today": "今天还剩 {limit} 条中的 {left} 条。",
+        "used": "今天：已用 {limit} 条中的 {used} 条，含服务短信。"
+      },
+      "new": {
+        "title": "新建营销短信",
+        "onlyAgreed": "仅限同意接收营销短信的人。",
+        "name": "名称",
+        "nameHelp": "供您和团队使用，客户永远看不到。",
+        "template": "模板",
+        "noTemplate": "还没有短信模板",
+        "table": "人员",
+        "noTable": "没有您可以发短信的人员表",
+        "tableHidden": "{app} · {table}（号码对您隐藏）",
+        "view": "已保存的视图",
+        "everyone": "表中的所有人",
+        "when": "时间",
+        "now": "在时段允许时尽快发送",
+        "later": "指定时间",
+        "at": "发送时间",
+        "check": "查看会发给谁",
+        "schedule": "{count, plural, other {为 # 人定时发送}}",
+        "send": "{count, plural, other {发送给 # 人}}",
+        "look": "查看营销短信会发给谁"
+      },
+      "results": {
+        "people": "人数",
+        "sent": "已交给服务商",
+        "delivered": "已送达",
+        "failed": "失败",
+        "unknown": "未知",
+        "skipped": "已跳过",
+        "waiting": "尚待发送",
+        "optOuts": "之后退订",
+        "sentNote": "“已交给服务商”不等于“已送达”：只有服务商报告后才显示已送达。",
+        "waitingUntil": "今天的上限已用完，将于 {time} 继续。",
+        "skippedBy": "已跳过，按原因",
+        "who": "每个人",
+        "forbidden": "您只能读取其中部分人员，或无法读取其号码，因此不会向您显示列表。",
+        "open": "结果"
+      },
+      "cancel": {
+        "open": "取消此次发送",
+        "title": "取消“{name}”？",
+        "body": "不会再交给服务商任何内容，仍在等待时段的短信也不会发出。已交出的短信无法撤回。",
+        "keep": "保留",
+        "yes": "取消发送",
+        "done": "已取消发送。"
+      },
+      "title": "营销短信",
+      "never": "绝不发给找到的潜在客户或购买的名单，绝不用发送方名称发送，也绝不发往无法回复 STOP 的地方。",
+      "empty": "尚未发送任何营销短信。",
+      "runs": "营销短信",
+      "col": {
+        "name": "名称",
+        "status": "状态",
+        "when": "时间",
+        "reached": "已交出 · 已送达",
+        "of": "共 {count}"
+      },
+      "made": {
+        "scheduled": "已定于 {time}。",
+        "now": "正在发送，在发送时段内进行。"
+      },
+      "refusal": {
+        "operatorOff": "此服务器的管理者已关闭短信。",
+        "marketingOff": "此服务器的管理者已关闭营销。",
+        "notConnected": "未连接服务商，或无法读取其密钥。请在“设置”中连接。",
+        "noSender": "您的服务商账户没有可发送的号码。请在“设置”中添加。",
+        "fromName": "营销短信不能用发送方名称发送，因为它无法接收 STOP。请在您的服务商账户中为该国家/地区添加号码。",
+        "noDoor": "此服务器无法接收 STOP，因此营销短信已关闭。",
+        "templateOff": "此模板没有启用任何语言。",
+        "asksYes": "此模板要求对方回复 YES。回复 YES 可能会解除服务商的屏蔽。请改为通过表单征得同意。",
+        "templateRefused": "此模板不能作为短信发送：其中含有验证码、登录或调查链接，或二维码值。",
+        "other": "此服务器目前无法发送营销短信。",
+        "desktop": "桌面应用无法接收服务商转来的回复。",
+        "networkOff": "此服务器的网络功能已关闭，因此 STOP 回复无法到达。",
+        "noDoorDetail": "它没有公开的 https 地址，因此 STOP 回复无法到达。",
+        "notHeard": "此服务器还没有收到任何回复，因此在收到之前，营销短信保持关闭。",
+        "notHeardDetail": "请在“设置”中选择“显示回复地址”，把它交给你的服务商，然后发送一条测试回复。"
+      },
+      "skip": {
+        "noPhone": "未发送。其记录中没有手机号码。",
+        "sample": "未发送。这是应用示例数据中的一行。",
+        "foundLead": "未发送。此人是潜在客户查找工具找到的。营销短信绝不发给找到的潜在客户。",
+        "sameNumber": "不重复发送。另一行有相同号码，该号码只收到一条短信。",
+        "outOfReach": "未发送。其记录已不存在，或您现在无权访问。",
+        "phoneChanged": "未发送。其记录现在是另一个号码。",
+        "runFailed": "未发送。发送在轮到此人之前已停止。",
+        "noLanguage": "未发送。模板中没有可用于此人的语言。",
+        "needsConfirm": "未发送。其所在国家要求先确认，通过邮件链接或当面确认。绝不会要求任何人回复 YES。",
+        "other": "未发送。"
+      },
+      "state": {
+        "scheduled": "已定时",
+        "running": "发送中",
+        "waiting": "等待明天的上限",
+        "done": "已交出",
+        "cancelled": "已取消",
+        "failed": "已停止"
+      },
+      "audience": {
+        "notPeople": "此表不是应用声明的、带手机号码的人员表。",
+        "cannotSend": "您已无权发送营销内容。",
+        "cannotRead": "您无法读取此表。",
+        "phones": "您的角色无法完整查看此表的手机号码，因此不能给其中的人发短信。",
+        "viewGone": "该已保存视图已不存在，或不属于您。",
+        "viewSearch": "带搜索的已保存视图不能用来选择收件人。请使用仅含筛选条件的视图。",
+        "viewHidden": "该已保存视图按您的角色无法读取的列进行筛选。",
+        "other": "无法向此表发送短信。"
+      },
+      "inPerson": {
+        "confirmed": "已以您的名义记录：对方已确认。",
+        "superseded": "较新的答复已取代该同意。请先重新记录其同意。"
+      }
+    },
+    "address": {
+      "copied": "已复制到剪贴板。",
+      "twilio": {
+        "open": "在 Twilio 中打开 Phone Numbers，再打开 Active numbers，选择你用来发送的号码。",
+        "paste": "在 Messaging 下，把“A message comes in”设为 Webhook，完整粘贴回复地址（包括 # 之后的部分），并保留 HTTP POST。保存。",
+        "service": "如果该号码属于某个 Messaging Service，请改为粘贴到该服务的 Integration 设置中。"
+      },
+      "test": "用你自己的手机给你的号码发送任意一个词。收到后，此卡片会显示“可接收回复”。",
+      "telnyx": {
+        "open": "在 Telnyx 中打开 Messaging，选择你的消息配置文件。",
+        "paste": "在 Inbound 下，把回复地址粘贴为 webhook URL，API 版本选 2。保存。"
+      },
+      "show": "显示回复地址",
+      "none": "暂时没有可提供的地址：外部无法访问此服务器。",
+      "inbound": "回复地址",
+      "copyInbound": "复制回复地址",
+      "status": "送达报告（状态回调）",
+      "copyStatus": "复制送达报告地址",
+      "statusLine": "同一个地址。Adminium 会随每条短信一并提供，因此只在服务商要求填写状态回调的地方粘贴即可。",
+      "secret": "此地址只给你自己和你的服务商。拿到它的人也只能敲门：每条消息仍须由你的服务商签名。"
+    },
+    "failed": {
+      "kind": {
+        "reply": "回复",
+        "delivery": "送达报告",
+        "optOut": "服务商处的退订"
+      },
+      "holds": "暂停发往此号码的短信",
+      "when": "收到于 {date} · {reason}",
+      "until": "这可能是一条停止请求，因此在你重试或关闭它之前，或在 {date} 其内容被删除之前，不会向此号码发送任何短信。",
+      "retry": "重试",
+      "close": "关闭",
+      "heading": "无法读取的回复",
+      "summary": "{failed, plural, other {# 条无法处理}}，{holding, plural, other {# 条正在暂停短信}}。",
+      "retryAll": "全部重试"
+    }
+  },
+  "folderAccess": {
+    "allowed": "已允许公开访问。",
+    "takenBack": "已收回公开访问。",
+    "changed": "自此列表显示以来，应用已发生变化。请重新查看后再允许。",
+    "openIntro": "已允许。该应用的客户界面可以：",
+    "moreIntro": "该应用现在要求更多。在有人允许之前，它的客户界面继续使用已允许的内容。它们还将能够：",
+    "closedIntro": "还没有人允许，因此该应用的客户界面可以打开，但无法读取或保存任何内容。它们需要：",
+    "widerIntro": "在它们已经可以访问的地方，将能看到或做更多：",
+    "failed": "公开访问未更改",
+    "leftOut": "已允许，但以下内容除外：",
+    "takeBack": "收回",
+    "takeBackHelp": "收回后，该应用的客户界面会立即对所有人关闭。您可以在此处重新允许。",
+    "allowHelp": "之后，任何能打开该应用客户界面的人都可以这样做，无需登录。您可以在此处收回。"
   }
 } as const;

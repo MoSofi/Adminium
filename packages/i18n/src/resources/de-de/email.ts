@@ -1063,5 +1063,26 @@ export default {
     "name": "Bestätigen, dass ein Mitarbeiterdatensatz dir gehört",
     "notice": "Öffne diesen Link, während du in diesem Konto angemeldet bist. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn du das nicht bist, ignoriere diese E-Mail. Dann ändert sich nichts.",
     "subject": "Bestätige deinen Mitarbeiterdatensatz bei {appName}"
+  },
+  "textMarketingConfirm": {
+    "name": "Werbe-SMS bestätigen",
+    "subject": "Bestätigen Sie Angebote per SMS von {business}",
+    "preheader": "Ein Klick – ohne ihn geschieht nichts.",
+    "heading": "Bitte bestätigen Sie, dass Sie Angebote per SMS erhalten möchten",
+    "purpose": "Drücken Sie auf Bestätigen, um Angebote von {business} per SMS an {phone} zu erhalten.",
+    "action": "Bestätigen",
+    "notice": "Der Link gilt {days} Tage. Wenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail: Ohne Ihren Klick auf Bestätigen erhalten Sie keine Angebote per SMS."
+  },
+  "texts": {
+    "optOut": {
+      "reply": "Antworten Sie STOP zum Abmelden.",
+      "contact": "Keine SMS mehr? Wenden Sie sich an {contact}."
+    },
+    "stopConfirmed": "Sie sind abgemeldet und erhalten keine weiteren SMS von diesem Unternehmen.",
+    "notRead": {
+      "withContact": "{business}: Diese Nummer wird nicht gelesen. Kontakt: {contact}",
+      "alone": "{business}: Diese Nummer wird nicht gelesen."
+    },
+    "test": "Test-SMS von Adminium. Ihre SMS-Verbindung funktioniert."
   }
 } as const;

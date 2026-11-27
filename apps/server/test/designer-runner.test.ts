@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DesignerEvent } from '../src/designer/events.js';
 import { createEventLog, TEXT_FLUSH_CHARS } from '../src/designer/events.js';
-import { createDesignerRunner, MAX_REPAIRS, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle, pictureBlocks } from '../src/designer/runner.js';
+import { createDesignerRunner, LOST_CALL_ASKS, MAX_REPAIRS, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle, pictureBlocks, whyOf } from '../src/designer/runner.js';
 import { createSessionStore, type DesignerSession, type SessionStore } from '../src/designer/session-store.js';
 import { createAttachments, type Attachments } from '../src/designer/attachments.js';
 import type { PromptOpts } from '../src/designer/prompt.js';
@@ -199,6 +199,8 @@ interface Harness {
   published: DesignerEvent[];
   pipelineRuns: number;
   audits: string[];
+  /** What the runner wrote to the server's log. */
+  logs: string[];
 }
 
 function harness(
@@ -211,9 +213,12 @@ function harness(
     advice?: () => string[];
     sight?: NonNullable<Parameters<typeof createDesignerRunner>[0]['sight']>;
     holdCapMs?: number;
+    appOfferWaitMs?: number;
     onPrompt?: (opts: PromptOpts | undefined) => void;
     attachments?: Attachments;
     windowOf?: (session: DesignerSession) => Promise<number>;
+    /** The session's model runs on the connection the operator set. */
+    operatorConnection?: boolean;
   } = {},
 ): Harness {
   const model = scripted(steps);
@@ -222,6 +227,7 @@ function harness(
     published: [],
     pipelineRuns: 0,
     audits: [],
+    logs: [],
     runner: undefined as unknown as DesignerRunner,
   };
   h.runner = createDesignerRunner({
@@ -243,9 +249,12 @@ function harness(
     ...(opts.advice === undefined ? {} : { advice: opts.advice }),
     ...(opts.sight === undefined ? {} : { sight: opts.sight }),
     ...(opts.holdCapMs === undefined ? {} : { holdCapMs: opts.holdCapMs }),
+    ...(opts.appOfferWaitMs === undefined ? {} : { appOfferWaitMs: opts.appOfferWaitMs }),
     ...(opts.attachments === undefined ? {} : { attachments: opts.attachments }),
     ...(opts.windowOf === undefined ? {} : { windowOf: opts.windowOf }),
+    ...(opts.operatorConnection === undefined ? {} : { operatorConnection: () => opts.operatorConnection === true }),
     retryWaitsMs: [0, 0],
+    log: (line) => h.logs.push(line),
     publish: (event) => h.published.push(event),
     audit: async (action) => {
       h.audits.push(action);
@@ -517,6 +526,16 @@ describe('a Designer turn', () => {
     expect(ended[0]).toMatchObject({ tool: 'read_file', ended: 'miss' });
     expect(ended[0]).not.toHaveProperty('detail');
     expect(ended[1]).toMatchObject({ tool: 'write_file', ended: 'error', detail: 'That is not valid JSON, and nothing was written: line 3.' });
+    // A first line that only opens a list brings the list with it: "The plan does not read:" alone says nothing (seen 2026-11-26).
+    expect(whyOf('The plan does not read:\n- tables.0.table: a ref: lower-case letters, digits and _\n- forms.0.writable: Required\nFix it and call use_site again with the whole plan.')).toBe(
+      'The plan does not read:\n- tables.0.table: a ref: lower-case letters, digits and _\n- forms.0.writable: Required',
+    );
+    expect(whyOf(`The plan does not match the template:\n${['a', 'b', 'c', 'd', 'e'].map((name) => `- There is no form "${name}" in what was found.`).join('\n')}\nFix it.`)).toBe(
+      'The plan does not match the template:\n- There is no form "a" in what was found.\n- There is no form "b" in what was found.\n- There is no form "c" in what was found.\n… and 2 more',
+    );
+    // A colon with no list after it stays one line, and a long line is still cut.
+    expect(whyOf('It could not be read:\nTry again.')).toBe('It could not be read:');
+    expect(whyOf(`${'x'.repeat(300)}\nmore`)).toHaveLength(240);
     // The model is told both in full, as errors: it is the page that draws them apart.
     expect(h.model.requests[1]?.messages.at(-1)?.content[0]).toMatchObject({ isError: true, content: expect.stringContaining('- a.md') });
     expect(finished(h)).toMatchObject({ outcome: 'done' });
@@ -537,6 +556,36 @@ describe('a Designer turn', () => {
     await h.runner.settled();
     expect(h.published.find((event) => event.kind === 'error')).toMatchObject({ code: 'auth', provider: 'anthropic', status: 401 });
     expect(finished(h)).toMatchObject({ outcome: 'failed' });
+  });
+
+  it('on the connection the operator set, a failed model is not named: its status and its own words only', async () => {
+    const refused = (): ProviderError =>
+      new ProviderError({ provider: 'openai-compatible', code: 'rate_limit', status: 429, message: 'openai-compatible: HTTP 429 — {"error":{"message":"The AI included here is used up."}}' });
+    const session = newSession();
+    const h = harness([refused(), refused(), refused()], { operatorConnection: true });
+    await h.runner.start(session.id, { text: 'go', by: { id: null, label: 'x' } });
+    await h.runner.settled();
+    const error = h.published.find((event) => event.kind === 'error');
+    expect(error).toMatchObject({ code: 'rate_limit', status: 429, message: 'HTTP 429 — {"error":{"message":"The AI included here is used up."}}' });
+    expect(error).not.toHaveProperty('provider');
+    expect(JSON.stringify(h.published)).not.toContain('openai-compatible');
+    expect(finished(h)).toMatchObject({ outcome: 'failed' });
+
+    // A failure with no status (the connection could not be reached) is not named either.
+    const second = newSession();
+    const offline = harness([new ProviderError({ provider: 'ollama', code: 'config', message: 'ollama: no model is set' })], { operatorConnection: true });
+    await offline.runner.start(second.id, { text: 'go', by: { id: null, label: 'x' } });
+    await offline.runner.settled();
+    const plain = offline.published.find((event) => event.kind === 'error');
+    expect(plain).toMatchObject({ code: 'config', message: 'no model is set' });
+    expect(plain).not.toHaveProperty('provider');
+
+    // A person's own connection is named, as before.
+    const third = newSession();
+    const own = harness([new ProviderError({ provider: 'ollama', code: 'http', status: 402, message: 'ollama: HTTP 402 — add usage credits' })], { operatorConnection: false });
+    await own.runner.start(third.id, { text: 'go', by: { id: null, label: 'x' } });
+    await own.runner.settled();
+    expect(own.published.find((event) => event.kind === 'error')).toMatchObject({ provider: 'ollama', status: 402, message: 'ollama: HTTP 402 — add usage credits' });
   });
 
   it('asks a provider again after a failure in passing, and gives up after the last wait', async () => {
@@ -773,6 +822,32 @@ describe('a Designer turn', () => {
     await stuck.runner.settled();
     expect(stuck.published.find((event) => event.kind === 'error')).toMatchObject({ code: 'empty', message: expect.stringContaining('without writing or doing anything') });
     expect(finished(stuck)).toMatchObject({ outcome: 'failed' });
+  });
+
+  it('asks again when the provider lost a tool call, and never takes the loss for "finished"', async () => {
+    // Seen 2026-11-26 on claude-sonnet-5-5: 3 replays of 10 of one request came back with stop_reason tool_use and no
+    // content at all. Twice in a row ended a first turn as "empty"; after work, it would have ended the turn half made.
+    const lost: RunResult = { blocks: [], stop: 'tool_calls', malformed: [], usage: { inputTokens: 100, outputTokens: 53 } };
+    const session = newSession();
+    const h = harness([calls('write_file'), lost, lost, calls('read_file'), says('Done.')]);
+    await h.runner.start(session.id, { text: 'go', by: { id: null, label: 'x' } });
+    await h.runner.settled();
+    expect(h.model.requests).toHaveLength(5);
+    // Nothing of a lost reply is stored: the asks after it are the same conversation.
+    expect(h.model.requests[2]?.messages).toEqual(h.model.requests[1]?.messages);
+    expect(h.model.requests[3]?.messages).toEqual(h.model.requests[1]?.messages);
+    expect(h.published.some((event) => event.kind === 'error')).toBe(false);
+    expect(finished(h)).toMatchObject({ outcome: 'done' });
+    expect(h.logs.filter((line) => line.includes('said it called a tool and no call came'))).toHaveLength(2);
+
+    // Lost on every ask: said plainly, after the first ask and LOST_CALL_ASKS more.
+    const other = newSession();
+    const gone = harness(Array.from({ length: LOST_CALL_ASKS + 2 }, () => lost));
+    await gone.runner.start(other.id, { text: 'go', by: { id: null, label: 'x' } });
+    await gone.runner.settled();
+    expect(gone.model.requests).toHaveLength(LOST_CALL_ASKS + 1);
+    expect(gone.published.find((event) => event.kind === 'error')).toMatchObject({ code: 'empty', message: expect.stringContaining(`lost the model's next step ${String(LOST_CALL_ASKS + 1)} times in a row`) });
+    expect(finished(gone)).toMatchObject({ outcome: 'failed' });
   });
 
   it('says so, and stores nothing, when the reply is empty a second time', async () => {
@@ -1100,5 +1175,69 @@ describe('a look at the page', () => {
     await blind.runner.start(newSession().id, { text: 'go', by });
     await blind.runner.settled();
     expect(kinds(blind)).not.toContain('sight');
+  });
+});
+
+// ── a run nobody started by hand ─────────────────────────────────────────────
+
+describe('a run whose cards are answered no (the start prompt’s)', () => {
+  const offering: DesignerTool = {
+    name: 'offer_app',
+    description: 'Offer a published app.',
+    inputSchema: { type: 'object' },
+    running: () => 'Offering',
+    run: async (_input, ctx) => {
+      const answer = await ctx.ask({ type: 'app', key: 'maker-shop', name: 'Maker Shop', version: '1.2.0', line: 'A made-to-order shop.' });
+      return { content: answer.type === 'app' && answer.accept ? 'chosen' : 'declined', label: 'Offered' };
+    },
+  };
+  const answersOf = (h: Harness): unknown[] => h.published.flatMap((event) => (event.kind === 'card-answered' ? [event.value] : []));
+
+  it('answers a question no at once, and waits for the person on the offer of a published app', async () => {
+    const session = newSession();
+    const h = harness([calls('ask_person'), calls('offer_app'), says('Maker Shop it is.')], { tools: [asking, offering] });
+    await h.runner.start(session.id, { text: 'A shop for what I make.', by: { id: 'u1', label: 'Owner' }, defaultNo: true });
+    await vi.waitFor(() => expect(h.runner.waiting(session.id)).toHaveLength(1));
+    // The question was answered by nobody; the offer is the one card that waits.
+    expect(answersOf(h)).toEqual([{ type: 'question', text: 'No.' }]);
+    const card = h.runner.waiting(session.id)[0];
+    expect(card).toMatchObject({ type: 'app', key: 'maker-shop', name: 'Maker Shop' });
+    h.runner.answer(session.id, card?.id ?? '', { accept: true }, { id: 'u1', label: 'Owner' });
+    await h.runner.settled();
+    expect(answersOf(h).at(-1)).toEqual({ type: 'app', accept: true });
+    expect(h.model.requests[2]?.messages.at(-1)?.content[0]).toMatchObject({ type: 'tool_result', content: 'chosen' });
+    expect(finished(h)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('takes no for the offer when nobody comes, shows it answered, and goes on', async () => {
+    const session = newSession();
+    const h = harness([calls('offer_app'), says('Building your own.')], { tools: [offering], appOfferWaitMs: 15 });
+    await h.runner.start(session.id, { text: 'A shop for what I make.', by: { id: 'u1', label: 'Owner' }, defaultNo: true });
+    await h.runner.settled();
+    expect(answersOf(h)).toEqual([{ type: 'app', accept: false }]);
+    expect(h.runner.waiting(session.id)).toEqual([]);
+    expect(h.model.requests[1]?.messages.at(-1)?.content[0]).toMatchObject({ type: 'tool_result', content: 'declined' });
+    expect(finished(h)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('does not wait in a run nobody could answer: one started at boot, by no person', async () => {
+    const session = newSession();
+    const h = harness([calls('offer_app'), says('Building your own.')], { tools: [offering] });
+    await h.runner.start(session.id, { text: 'A shop for what I make.', by: { id: null, label: 'Adminium Designer' }, defaultNo: true });
+    await h.runner.settled();
+    expect(answersOf(h)).toEqual([{ type: 'app', accept: false }]);
+    expect(finished(h)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('a turn a person started waits on the offer for as long as it takes', async () => {
+    const session = newSession();
+    const h = harness([calls('offer_app'), says('Building your own.')], { tools: [offering], appOfferWaitMs: 15 });
+    await h.runner.start(session.id, { text: 'A shop for what I make.', by: { id: 'u1', label: 'Owner' } });
+    await vi.waitFor(() => expect(h.runner.waiting(session.id)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(h.runner.waiting(session.id)).toHaveLength(1);
+    h.runner.answer(session.id, h.runner.waiting(session.id)[0]?.id ?? '', { accept: false }, { id: 'u1', label: 'Owner' });
+    await h.runner.settled();
+    expect(finished(h)).toMatchObject({ outcome: 'done' });
   });
 });

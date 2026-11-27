@@ -436,6 +436,14 @@ const ALLOWED_HOSTS = [
     test: /^$|^\[\^$/,
     why: 'not an address: a bare scheme where a typed address is checked or shown as a hint (the Designer\'s template plan asks for a link that starts with "https://"), and the start of a pattern that tests for one (`https:\\/\\/[^…]`). No host follows, so nothing can be asked for',
   },
+  {
+    test: /^apps\.goshippo\.com$|^www\.dhl\.com$/,
+    why: 'links a person opens from the shipping setup page (`studio/shipping/shippingLinks.ts`, drawn by `OutLink`). The dashboard never fetches them; carrier calls are made by the server',
+  },
+  {
+    test: /^www\.twilio\.com$|^console\.twilio\.com$|^telnyx\.com$|^portal\.telnyx\.com$/,
+    why: 'links a person opens from Studio → Texts to their own text provider\'s sign-up page and console (`studio/texts/`), drawn as anchors and opened outside the app. The dashboard never fetches them; provider calls are made by the server',
+  },
 ];
 
 /**

@@ -15,7 +15,7 @@ is written:
 | `pages/<ref>.json` | One page of `pages`. The file is named after the page's `ref` |
 | `roles.json` | `roles`, as the array |
 | `access.json` | An object with `publicAccess` and, when the app has them, `publicKeys` |
-| `emails.json` | An object with `outbox` and `emailTemplates` |
+| `emails.json` | An object with `outbox` and `emailTemplates`, and, for an app that sends texts, `textTemplates` and `textReplies` |
 | `add-ons.json` | `addOns`, as the object |
 | `sample.json` | An object with `sampleData` and, when used, `seeds` |
 | `settings.json` | `settings`, as the array |
@@ -23,6 +23,7 @@ is written:
 | `documents.json` | `documents`, as the array |
 | `automations.json` | `automations`, as the array |
 | `people.json` | `people`, as the array |
+| `shipping.json` | `shipping`, as the object: where an order's delivery address is kept |
 
 Only `app.json`, one table and one page are required. A part you do not need is simply not there.
 A file that is none of these is an error, so a misspelt name cannot be silently left out, and

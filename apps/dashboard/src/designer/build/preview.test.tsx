@@ -55,6 +55,8 @@ let tickets: string[];
 let sides: { side: string; prefix: string; navAvailable: boolean }[];
 let installed: boolean;
 let live: boolean;
+/** A live server whose operator gave it a preview address. */
+let liveHasPreview: boolean;
 const notices = vi.fn<(text: string) => void>();
 
 beforeEach(() => {
@@ -62,6 +64,7 @@ beforeEach(() => {
   installed = true;
   notices.mockClear();
   live = false;
+  liveHasPreview = false;
   sides = [
     { side: 'staff', prefix: '/apps/repairs/staff', navAvailable: true },
     { side: 'customer', prefix: '/apps/repairs/customer', navAvailable: true },
@@ -72,7 +75,7 @@ beforeEach(() => {
     'fetch',
     vi.fn((input: unknown, init?: RequestInit) => {
       const url = String(input);
-      if (url === '/api/v1/system/info') return Promise.resolve(jsonResponse(200, { designer: { mode: live ? 'live' : 'local', link: false } }));
+      if (url === '/api/v1/system/info') return Promise.resolve(jsonResponse(200, { designer: { mode: live ? 'live' : 'local', link: false, ...(live ? { preview: liveHasPreview } : {}) } }));
       if (url === '/api/v1/apps') return Promise.resolve(jsonResponse(200, { apps: installed ? [{ key: 'repairs', version: '0.1.0', sides }] : [], staged: [] }));
       if (url.endsWith('/preview-ticket')) {
         const { to } = JSON.parse(String(init?.body)) as { to: string };
@@ -134,6 +137,7 @@ function turn(over: Partial<TurnView>): TurnView {
     changedFiles: false,
     pictures: [],
     operatorAi: null,
+    nextSteps: [],
     ...over,
   };
 }
@@ -240,6 +244,18 @@ describe('the preview', () => {
     expect(tickets).toEqual([]);
   });
 
+  it('shows the preview on a live server whose operator gave it a preview address', async () => {
+    live = true;
+    liveHasPreview = true;
+    mount();
+    await waitFor(() => expect(frame()).not.toBeNull());
+    expect(screen.queryByText('The preview is off on a live server. Open the app from the dashboard once it is applied.')).toBeNull();
+    expect(within(screen.getByRole('radiogroup', { name: 'Side' })).getAllByRole('radio').map((button) => button.textContent)).toEqual(['Dashboard', 'Staff', 'Customer']);
+    // The app's own side opens by a ticket, on the preview's address.
+    expect(tickets).toEqual(['/apps/repairs/staff/']);
+    expect(frame().src).toContain('ticket=t1');
+  });
+
   it('says a side is building while the turn builds it', async () => {
     mount([turn({ outcome: null, finishedAt: null, steps: [{ id: 'b', tool: 'build_sides', label: 'Building', state: 'running', ms: null, detail: null, folded: 1 }] })]);
     expect(await screen.findByText('Building the staff side…')).toBeTruthy();
@@ -312,6 +328,10 @@ describe('the preview', () => {
     expect(sightFrom({ ...sight, path: 'menu' }, SESSION.appKey)).not.toHaveProperty('path');
     expect(sightFrom({ ...sight, path: 42 }, SESSION.appKey)).not.toHaveProperty('path');
     expect(sightFrom(sight, SESSION.appKey)).not.toHaveProperty('path');
+    // Which look it was drawn in, and that it was out of sight, go with it as the side said them; anything else is left out.
+    expect(sightFrom({ ...sight, scheme: 'dark', hidden: true }, SESSION.appKey)).toMatchObject({ scheme: 'dark', hidden: true });
+    expect(sightFrom({ ...sight, scheme: 'sepia', hidden: 'yes' }, SESSION.appKey)).not.toHaveProperty('scheme');
+    expect(sightFrom({ ...sight, scheme: 'sepia', hidden: 'yes' }, SESSION.appKey)).not.toHaveProperty('hidden');
     // It is no error of the screen: nothing is shown for it.
     expect(screen.queryByRole('alert')).toBeNull();
 

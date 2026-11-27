@@ -179,7 +179,8 @@ export default {
     "emptyPartsOff": "目前沒有為你開啟的內容。請聯絡管理員。",
     "teams": "團隊",
     "otherDatabases": "其他資料庫",
-    "recordKeeping": "紀錄保管"
+    "recordKeeping": "紀錄保管",
+    "texts": "簡訊"
   },
   "apps": {
     "frame": {
@@ -204,7 +205,8 @@ export default {
     "signOut": "登出",
     "toggleSidebar": "切換側邊欄",
     "payments": "付款",
-    "putOnline": "將其上線…"
+    "putOnline": "將其上線…",
+    "shipping": "寄送"
   },
   "palette": {
     "dialog": "命令面板",
@@ -2258,6 +2260,7 @@ export default {
     "aiProvider": "營運方在此安裝上只允許使用你自己的 Anthropic、OpenAI 或 Google 金鑰。",
     "aiAddress": "營運方不允許在此安裝上使用你自己的 AI 位址。",
     "payments": "營運方已為此安裝關閉付款服務。",
+    "smsProviders": "營運方已為此安裝關閉簡訊。",
     "askOperator": "只有營運此安裝的人才能變更此項。",
     "dataOverCap": "此資料庫已超過試用版的大小上限，因此為唯讀。請刪除一些列以繼續。",
     "storageOverCap": "此安裝的檔案已超過試用版的上限，無法再儲存任何內容。請刪除一些檔案以繼續。",

@@ -30,6 +30,7 @@
  * A card (a question, a package, data that would be lost) pauses the turn
  * until it is answered. Stop answers every waiting card with "stopped".
  */
+import { plainWords } from './untrusted.js';
 import { ATTACHMENT_MAX_PER_MESSAGE, attachmentNote, withSessionLock, type Attachment, type Attachments } from './attachments.js';
 import { FIGMA_LONG_FORM_WINDOW } from './figma/distil.js';
 import { cleanPicked, pickedNote } from './picked.js';
@@ -51,7 +52,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } f
 import { answerFor, noAnswer, type CardAnswer, type DesignerCard } from './cards.js';
 import { isOperatorAiUsedUp } from '../llm/operator-ai.js';
 import type { DesignerEvent, DesignerEventBody, EventLog, HoldKind, LimitKind, SpendMark, TurnOutcome } from './events.js';
-import { createEventLog } from './events.js';
+import { createEventLog, withoutProviderName } from './events.js';
 import type { DesignerSession, SessionStore } from './session-store.js';
 import type { Actor, DesignerTool, ToolContext, TurnHandle } from './tool-types.js';
 import { TurnStoppedError } from './tool-types.js';
@@ -148,9 +149,17 @@ export interface RunnerDeps {
    * way it asks for the card. Once anything was refused (`tripped`), the turn ends with the card.
    */
   operatorScope?(session: DesignerSession): Promise<{ tripped(): boolean; end(): void; tool: DesignerTool } | null>;
+  /**
+   * Whether the session's model runs on a connection the operator set: the AI the installation includes. A failed
+   * call there is told without the provider's name. Which service an operator buys is theirs to say, and the name
+   * is no use to a person who cannot change that connection.
+   */
+  operatorConnection?(session: DesignerSession): boolean;
   now?: () => number;
   /** How long a hold may last before its work is told to stop; `HOLD_CAP_MS` when left out. */
   holdCapMs?: number;
+  /** How long the start prompt's run waits on the offer of a published app; `APP_OFFER_WAIT_MS` when left out. */
+  appOfferWaitMs?: number;
 }
 
 /** What has the folder: a turn, or one of the things a person does from the page. */
@@ -232,14 +241,21 @@ export const MAX_NUDGES = 2;
 export const MAX_DESIGN_ROUNDS = 2;
 /** How often a turn looks at the page it built: once, and then only for a page that stopped (blank, or an error) after what was built since. */
 export const MAX_LOOKS = 3;
+/**
+ * How long a run nobody started by hand (the start prompt's) waits on the offer of a published app before it takes
+ * "no" and builds: the person is on their way to the page as the run begins, and may never arrive.
+ */
+export const APP_OFFER_WAIT_MS = 10 * 60_000;
 /** The longest a hand save, a style change or going back may hold the folder before its work is told to stop. */
 export const HOLD_CAP_MS = 60_000;
 /** A tool an older session called by another name: a transcript that names it still runs. */
 export const TOOL_ALIASES: Readonly<Record<string, string>> = { set_look: 'set_style' };
 /** The waits before a provider that failed in passing (a 5xx, a 429, a dropped line) is asked again. */
 export const RETRY_WAITS_MS: readonly number[] = [2000, 6000];
+/** How many more times a reply whose tool call the provider lost is asked for: at the 3 in 10 seen, 4 asks fail together about once in 120. */
+export const LOST_CALL_ASKS = 3;
 /** The tools that change, check or apply the app. */
-const ACTING: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'check_app', 'build_sides', 'apply_app', 'add_side', 'build_on_shape', 'post_to_ledger', 'set_style', 'add_ui_part', 'add_spots', 'fill_spot', 'use_pictures', 'use_site']);
+const ACTING: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'check_app', 'build_sides', 'apply_app', 'add_side', 'build_on_shape', 'post_to_ledger', 'set_style', 'add_ui_part', 'add_spots', 'remove_spots', 'fill_spot', 'use_pictures', 'use_site']);
 const PASSING: ReadonlySet<string> = new Set(['server', 'rate_limit', 'network', 'timeout']);
 
 /** Wait, unless the turn is stopped first. */
@@ -273,10 +289,26 @@ interface Running {
   defaultNo: boolean;
 }
 
-/** The first line of a refusal, short enough for a step's line on the page. */
-function whyOf(content: string): string {
-  const line = content.split('\n', 1)[0] ?? '';
-  return line.length > 240 ? `${line.slice(0, 239)}…` : line;
+/** How many lines of a refusal's list a step shows under its heading. */
+const WHY_ITEMS = 3;
+
+/**
+ * The first line of a refusal, short enough for a step's line on the page. A first line that only opens a list
+ * ("The plan does not read:") says nothing by itself, so the list's first lines come with it, and how many more there are.
+ */
+export function whyOf(content: string): string {
+  const short = (line: string, max: number): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line);
+  const lines = content.split('\n');
+  const first = short(lines[0] ?? '', 240);
+  if (!first.trimEnd().endsWith(':')) return first;
+  const items: string[] = [];
+  for (const line of lines.slice(1)) {
+    if (!/^\s*-\s+\S/.test(line)) break;
+    // A list's lines may carry words a model or a file wrote: made plain, as every outside word on the page is.
+    items.push(plainWords(line, 160));
+  }
+  if (items.length === 0) return first;
+  return [first, ...items.slice(0, WHY_ITEMS), ...(items.length > WHY_ITEMS ? [`… and ${String(items.length - WHY_ITEMS)} more`] : [])].join('\n');
 }
 
 /** The file or name a call is about, for the page to name: its `path`, else its `name`. */
@@ -405,15 +437,21 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
         // Not guessable: a page that is not the Designer's cannot name the card it would answer.
         const full = { ...card, id: `card_${String(turn)}_${String(cardSeq)}_${randomBytes(8).toString('hex')}` } as DesignerCard;
         // A run nobody watches (the start prompt's): every question is answered no, at once, and shown answered.
+        // All but one: a published app offered in place of the build (`offer-app.ts`) is asked before anything is
+        // written, and waits a while for the person, who is arriving at this page as the run begins.
+        // (A run started by nobody, at boot, has nobody who could answer: it is answered no like the rest.)
+        const offer = full.type === 'app' && run.by.id !== null;
         const no = run.defaultNo ? noAnswer(full) : null;
-        if (no !== null) {
+        if (no !== null && !offer) {
           log.emit(turn, { kind: 'card', card: full });
           log.emit(turn, { kind: 'card-answered', id: full.id, value: no });
           return Promise.resolve(no);
         }
         return new Promise<CardAnswer>((resolve, reject) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
           // Stop answers the card at once: the tool waiting on it must not hold the turn open.
           const onStop = (): void => {
+            if (timer !== undefined) clearTimeout(timer);
             run.cards.delete(full.id);
             reject(new TurnStoppedError());
           };
@@ -421,12 +459,24 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
           run.cards.set(full.id, {
             card: full,
             resolve: (answer) => {
+              if (timer !== undefined) clearTimeout(timer);
               signal.removeEventListener('abort', onStop);
               resolve(answer);
             },
             reject,
           });
           log.emit(turn, { kind: 'card', card: full });
+          if (no !== null) {
+            // Nobody came: the card is answered no, shown answered, and the build goes on.
+            timer = setTimeout(() => {
+              const waiting = run.cards.get(full.id);
+              if (waiting === undefined) return;
+              run.cards.delete(full.id);
+              log.emit(turn, { kind: 'card-answered', id: full.id, value: no });
+              waiting.resolve(no);
+            }, deps.appOfferWaitMs ?? APP_OFFER_WAIT_MS);
+            timer.unref?.();
+          }
         });
       },
     };
@@ -442,6 +492,8 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
     let continued = false;
     /** Whether a reply that came back with nothing in it was already asked for again. */
     let widened = false;
+    /** How many replies in a row said they called a tool and brought no call (the provider lost it): asked again each time. */
+    let lostCalls = 0;
     let nudges = 0;
     let designRounds = 0;
     /** When this turn last built or applied the app, and whether the page was already looked at. */
@@ -581,6 +633,27 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
         // A reply with nothing in it is never stored: a provider refuses a conversation that holds an empty message,
         // and every later request of the session would be refused with it (seen 2026-10-11, anthropic and openai).
         const empty = !result.blocks.some((block) => block.type !== 'text' || block.text.trim() !== '');
+        /*
+         * A reply that ended to call a tool and brought no call: the provider made the call and lost it, not the model
+         * that had nothing to say. Seen 2026-11-26 on claude-sonnet-5-5, 3 replays of 10 of one request (streamed or not):
+         * `stop_reason: tool_use`, ~53 tokens out, and no content at all. It comes and goes from one ask to the next and
+         * costs little to ask again (the prompt is read from the cache), so it is asked again a few times, and it is never
+         * taken for "finished": after work was done, that silence would have ended the turn with the work half made.
+         */
+        if (empty && result.stop === 'tool_calls') {
+          lostCalls += 1;
+          deps.log?.(`the Designer's model said it called a tool and no call came (${String(lostCalls)} in a row)${result.detail === undefined ? '' : `; ${result.detail}`}`);
+          if (lostCalls <= LOST_CALL_ASKS) continue;
+          log.emit(turn, {
+            kind: 'error',
+            code: 'empty',
+            message: `The model's service lost the model's next step ${String(lostCalls)} times in a row. What was made so far is kept: send your message again to go on.`,
+          });
+          outcome = 'failed';
+          failure = 'empty';
+          break;
+        }
+        if (!empty) lostCalls = 0;
         if (empty && result.stop !== 'refused') {
           // All of its room went on thinking, or it thought and then ended without a word or a call (seen 2026-10-11,
           // claude-haiku-5-5 on a first message with pictures): asked once more, with twice the room when room was what ran out.
@@ -709,7 +782,7 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
           const started = now();
           const subject = safeLabel(() => tool.subject?.(call.input, context)?.slice(0, 200) ?? '', '') || stepSubject(call.input);
           const about = subject === undefined ? {} : { subject };
-          log.emit(turn, { kind: 'step', id: stepId, tool: tool.name, label: safeLabel(() => tool.running(call.input), tool.name), state: 'running', ...about });
+          log.emit(turn, { kind: 'step', id: stepId, tool: tool.name, label: safeLabel(() => tool.running(call.input, context), tool.name), state: 'running', ...about });
           try {
             const done = await tool.run(call.input, context);
             log.emit(turn, {
@@ -809,13 +882,16 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
         log.emit(turn, { kind: 'stopped' });
       } else {
         outcome = 'failed';
-        failure = error instanceof ProviderError ? error.code : 'internal';
-        const provider = error instanceof ProviderError ? { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }) } : {};
+        const failed = error instanceof ProviderError ? error : null;
+        failure = failed?.code ?? 'internal';
+        // On the operator's connection the provider is not named: not in the event, and not at the head of its words.
+        const unnamed = failed !== null && deps.operatorConnection?.(session) === true;
         log.emit(turn, {
           kind: 'error',
-          code: error instanceof ProviderError ? error.code : 'internal',
-          message: error instanceof Error ? error.message : String(error),
-          ...provider,
+          code: failed?.code ?? 'internal',
+          message: failed !== null && unnamed ? withoutProviderName(failed.message, failed.provider) : error instanceof Error ? error.message : String(error),
+          ...(failed === null || unnamed ? {} : { provider: failed.provider }),
+          ...(failed?.status === undefined ? {} : { status: failed.status }),
         });
         if (!(error instanceof ProviderError)) deps.log?.('a Designer turn failed', error);
       }
@@ -939,6 +1015,7 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
           ...(card.type === 'package' ? { name: card.name, version: card.version } : {}),
           ...(card.type === 'rows' ? { attachment: card.attachment, table: card.table, rows: card.rows, left: card.left } : {}),
           ...(card.type === 'add-on' ? { key: card.key, version: card.version, ...(card.listOff === true ? { switchesListOn: true } : {}) } : {}),
+          ...(card.type === 'app' ? { key: card.key, version: card.version } : {}),
           ...(card.type === 'question' ? { question: card.question.slice(0, 300) } : {}),
           answer: answer.type === 'question' ? answer.text.slice(0, 300) : answer,
         })

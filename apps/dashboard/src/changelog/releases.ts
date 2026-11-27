@@ -67,6 +67,142 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.79',
+    date: '2026-11-27',
+    title: 'The Designer on a live server, and apps from a site template',
+    summary:
+      'The Designer can show its preview on a server people reach, a person can allow the public access of an app it built there, and building from a site template now follows the plan a person approved.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'An app of your own is checked more strictly the next time it is applied or updated: a public entry that adds or changes rows and names nothing a browser may set, or one that lets a browser write a row\u2019s key, is refused. No such entry ever worked, and an installed app keeps running without it.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'The Designer\u2019s preview on a server people reach: set ADMINIUM_PREVIEW_ORIGIN to a second address on another domain. Nothing that acts for a person is answered there.' },
+      { tag: 'New', text: 'On a server with no config file, such as a trial, a person allows the public access of an app the Designer built on the app\u2019s page under Studio \u2192 Apps, and takes it back in the same place.' },
+      { tag: 'New', text: 'The Designer offers a ready-made app before it builds one of the same kind, and ends a reply with buttons for what to do next.' },
+      { tag: 'Improved', text: 'From a site template, the plan comes before anything is written, lists only what the template has, and is kept for every template an app is built from. A checkout is planned as an order with its lines, and no customer page sends a price or a total.' },
+      { tag: 'Improved', text: '\u201cCheck this before it goes live\u201d names what more a role could do: the tables with their actions, the pages and the limits.' },
+      { tag: 'Improved', text: 'The Designer is told before a person meets it when a screen writes an order without its lines, reads a form after waiting, or leaves a field or a picture link unnamed.' },
+      { tag: 'Fixed', text: 'A page and its stylesheet attached one by one are one template with one plan. Before, the stylesheet\u2019s empty plan replaced the approved one.' },
+      { tag: 'Fixed', text: 'The Designer can add the packages an app\u2019s screens need to a project with no package.json, asks again when the model\u2019s provider loses a tool call, and no longer mistakes a dark page or a background tab for a broken screen.' },
+      { tag: 'Fixed', text: 'Radio groups choose on an arrow key also when the key is pressed and released at once, as a switch device or a remote desktop sends it.' },
+      { tag: 'Fixed', text: 'A zip refused for a file name in an old encoding names the file and says to rename it.' },
+    ],
+  },
+  {
+    version: '0.3.78',
+    date: '2026-11-25',
+    title: 'Add-on pages on an app\u2019s own key',
+    summary: 'An add-on page an app\u2019s public key cannot reach no longer takes the others with it. Point of Sale\u2019s gift-card balance page works again with Offers 1.0.34 and later.',
+    changes: [
+      { tag: 'Fixed', text: 'An add-on entry an app\u2019s public key cannot reach is now left out on its own, named with its reason in the reply and the audit log. Before, it took every other add-on entry off that key with it.' },
+    ],
+  },
+  {
+    version: '0.3.77',
+    date: '2026-11-25',
+    title: 'Fixes for texts and add-ons 1.0.37',
+    summary: 'Updated apps can send their new texts on PostgreSQL and MySQL, a till\u2019s own staff can use texts, and the bundled add-ons move to 1.0.37.',
+    changes: [
+      { tag: 'Fixed', text: 'An app update that adds a value to a list with a single value (such as a new kind of message) now widens it on PostgreSQL and MySQL. Before, a Point of Sale updated from 0.3.0 could not send any of its new texts there.' },
+      { tag: 'Fixed', text: 'A till\u2019s screens-only staff can read whether texts are set up, see and record a customer\u2019s answer, and send, with the rights their app gives them.' },
+      { tag: 'Fixed', text: 'A staff change of a text consent box on a row with no person linked, such as a stay booked for a guest with no account, is now recorded.' },
+      { tag: 'Fixed', text: 'Forms 1.0.37 opens its forms, invitations and answers to the app roles that grant them again.' },
+      { tag: 'Improved', text: 'The bundled add-ons move to 1.0.37.' },
+    ],
+  },
+  {
+    version: '0.3.76',
+    date: '2026-11-24',
+    title: 'Text messages',
+    summary:
+      'Send texts to customers through your own Twilio or Telnyx account. Adminium holds no account and takes no money. Nothing is texted until you connect a provider on Studio → Texts and an app declares a text.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        '"Download everything" about a person now also holds their text records. On a server that never sent a text they are empty.',
+        'The words a text carries (the opt-out line, the STOP confirmation) are no longer listed in the Translations editor: they come only from the shipped words.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Studio → Texts: connect Twilio or Telnyx, choose a sender, set a daily limit and sending hours, see the reply address to give your provider, and see every text and its delivery.' },
+      { tag: 'New', text: 'Text templates with a live counter of characters and segments, in all eight languages, and a "Send text" step for automations.' },
+      { tag: 'New', text: 'Each form can carry its own unticked box for texts, and staff can record a yes given in person. A yes to e-mail never counts for texts.' },
+      { tag: 'New', text: 'STOP, in eight languages, stops every text from the business and gets one plain confirmation. A do-not-text list, and erasure and export by phone number.' },
+      { tag: 'New', text: 'Read and answer customers’ replies on Studio → Texts → Conversations. Every read and reply is audited, and each app can switch its replies off.' },
+      { tag: 'New', text: 'Marketing texts are built but not yet available: every marketing text is refused until their wording has been reviewed.' },
+    ],
+  },
+  {
+    version: '0.3.75',
+    date: '2026-11-24',
+    title: 'Add-ons 1.0.36',
+    summary: 'This release carries add-ons 1.0.36. Shipping labels 1.0.36, added from the marketplace, brings the customs form, the countries a shop delivers to and its customs defaults.',
+    changes: [
+      { tag: 'Improved', text: 'The bundled add-ons move to 1.0.36.' },
+    ],
+  },
+  {
+    version: '0.3.74',
+    date: '2026-11-24',
+    title: 'Shipping abroad with customs',
+    summary:
+      'Maker Shop and Print Shop can now sell to the countries you list and buy customs labels through your own Shippo account. Nothing changes for a shop until its owner lists a country.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'A customs declaration is a legal statement made by your business. Adminium fills it from the order, and a person must read it and tick it before any rates appear.',
+        'Your shop tax rate still applies to an order abroad. Ask your accountant what to charge for each country before you list one.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'A shop lists the countries it delivers to, with a price for each, and checkout offers only those.' },
+      { tag: 'New', text: 'A customs form filled from the order, a stored customs invoice, shop defaults for goods and tariff codes, and optional export numbers.' },
+      { tag: 'New', text: 'A US shop can choose its export filing code, which is checked against the destination and the value and never sent by default.' },
+      { tag: 'Security', text: 'Erasing a person now also takes their phone number off orders kept for tax.' },
+      { tag: 'Security', text: 'A customer who deletes their own details now also has their stored labels and customs invoices deleted, as staff erasure already did.' },
+      { tag: 'Fixed', text: 'A customs form stops and says why when its values cannot be trusted: a refund on the order, a shop currency that changed, or only some lines with a weight. A cancelled line is left off.' },
+      { tag: 'Fixed', text: 'A label can no longer be bought for an order cancelled while its rates were open.' },
+      { tag: 'Fixed', text: 'A replacement label now reaches the order once the first label is refunded.' },
+      { tag: 'Fixed', text: 'A purchase restored from a backup is looked up before anyone can buy that label again.' },
+    ],
+  },
+  {
+    version: '0.3.73',
+    date: '2026-11-23',
+    title: 'Add-ons 1.0.35',
+    summary: 'This release carries add-ons 1.0.35, with the screens for real shipping labels: refunds, the question before an order with a paid label moves back, and DHL named plainly as a demo.',
+    changes: [
+      { tag: 'Improved', text: 'The bundled add-ons move to 1.0.35.' },
+    ],
+  },
+  {
+    version: '0.3.72',
+    date: '2026-11-23',
+    title: 'Real shipping labels',
+    summary:
+      'Maker Shop, Print Shop and Online Shop can now buy real carrier labels through your own Shippo account, inside your own country. Shippo bills you for each label. The DHL add-on stays a demo and books no real parcel.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'An order that holds a live, paid label can no longer be moved back or cancelled without saying what happens to the label: request a refund, keep it, or go back.',
+        'Super Admin gains the right to manage shipping. No other role gains a shipping right from the upgrade or from an app update.',
+        'An app must be updated before it can use a real carrier. Until then its existing screens keep working, and the engine refuses its carrier calls.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'A Shipping page in the Studio connects a Shippo test or live key, checks it, sets the label size and spending limits, and shows the webhook address once.' },
+      { tag: 'New', text: 'Buying a label is safe to repeat. A second press, a reload or a restart makes one shipment, and a purchase with no answer reads unknown and blocks another until someone checks it.' },
+      { tag: 'New', text: 'Each app has book, cancel and customs rights per role. A first install asks which roles get them, and an install with no answer grants none.' },
+      { tag: 'New', text: 'A label can be refunded for 30 days after buying it. The refund is tracked to its end, and a label with a refund requested can no longer be downloaded or printed.' },
+      { tag: 'New', text: 'Tracking arrives by webhook or a Refresh press, never moves an order by itself, and a Needs attention list shows the labels that need a person.' },
+      { tag: 'New', text: 'Online Shop can buy a return label on an approved return, from the customer to the shop.' },
+      { tag: 'Security', text: 'A booking keeps a hash of the address and never the address. Label files are deleted 90 days after their last state, and erasing a person deletes theirs.' },
+    ],
+  },
+  {
     version: '0.3.71',
     date: '2026-11-23',
     title: 'Online bookings, calendars and access rules',

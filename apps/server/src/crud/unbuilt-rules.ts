@@ -56,7 +56,8 @@ export const UNBUILT_ENTRY_RULES: readonly UnbuiltEntryRule[] = [];
  * to {@link MANIFEST_WORDS_RUN}: every word the manifest package can name is
  * in one of the two, and a test says so.
  */
-export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {};
+export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {
+};
 
 /** The newer words of a manifest this server runs: nothing is refused for using one. */
 export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
@@ -412,6 +413,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'roles.privacyPeople',
   // An app role that refunds the app's own online payments (apps/manifest-roles.ts, rbac/permissions.ts payments:<app>:refund).
   'roles.paymentsRefund',
+  // An app role's rights on the app's own labels (apps/manifest-roles.ts, rbac/permissions.ts shipping:<install>:<action>).
+  'roles.shippingGrants',
   // The columns a records page's list opens on, written to the page at install (apps/manifest-page-config.ts).
   'config.columns',
   // A form's reference picker narrowed by another field: kept in the form at install, read by the picker (widgets reference.tsx).
@@ -511,6 +514,15 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Where a found company's details go on a companies table: the lead door adds and fills through those columns only,
   // and decides "already here" by them (routes/leads, leads/).
   'people.lead',
+  // Where an app's orders keep what a carrier needs: the address of a quote is read from those columns (routes/shipping).
+  'shipping',
+  // Where an order's goods are for a customs declaration, the line state that leaves one out, and the refund that
+  // stops one (shipping/customs.ts, routes/shipping/customs.ts).
+  'shipping.customs',
+  'shipping.customs.lineUnless',
+  'shipping.customs.refunded',
+  // A person's copy erased with them even from a row the law keeps, such as a phone on an order (privacy/erase-rows.ts).
+  'people.copyEvenIfKept',
   // A record action the generated record page shows on a kind of declared table, and the notes under the fields a
   // source filled (leads/record-actions.ts, routes/leads/notes.ts).
   'addOn.slots.on',
@@ -546,6 +558,27 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.booking.sync',
   'addOn.reviews',
   'appGrants.appColumn',
+  // Text messages: a kind sent as a text through the outbox sender and the `sms.send` job (outbox/sender.ts, sms/send/),
+  // to a person's number; a kind the customer is waiting for, which may go outside the sending hours.
+  'textTemplates',
+  'outbox.channels',
+  'outbox.recipient.phone',
+  'outbox.waiting',
+  // A person's number, found and erased by it (privacy/erase.ts); a public form's own unticked box for texts (people/consent-writes.ts).
+  'people.phone',
+  'publicAccess.textConsent',
+  // A rule's text step, sent through the same path by the automation runner (automations/actions/text.ts).
+  'automations.text',
+  // An edited copy of the mail that asks a person to confirm marketing texts (sms/marketing/confirm.ts).
+  'instance.textMarketingConfirm',
+  // Whether an app's replies are kept or answered "not read", and an app role's conversations (sms/threads/).
+  'textReplies',
+  'roles.texts',
+  // The name automatic texts give the business by (sms/text-name.ts), a text kind sent to the number typed on the row it
+  // is about (outbox/recipient.ts), and the code beside each text's sentence on its outbox row (outbox/sender.ts).
+  'outbox.settings.textName',
+  'outbox.recipient.textPhone',
+  'outbox.columns.textReason',
 ];
 
 /**

@@ -15,6 +15,12 @@ const addressField = z.string().trim().min(3).max(320);
 
 export const privacyAddressBody = z.object({ address: addressField });
 
+/** A number as typed; read as one exact number by the erasure. */
+const phoneField = z.string().trim().min(3).max(64);
+export const phoneEraseBody = z.object({ phone: phoneField }).strict();
+/** The erasure by phone, confirmed by the number typed again. */
+export const phoneEraseConfirmBody = z.object({ phone: phoneField, confirm: phoneField }).strict();
+
 /** Each field is cleared by null or an empty text; the route checks what is left (an address must be https). */
 export const privacyNoticeBody = z.object({
   businessName: z.string().trim().max(120).nullable(),
@@ -85,8 +91,8 @@ export const privacyFindReply = z.object({
 
 /** One thing an erasure leaves, and why (`privacy/what-stays.ts`). */
 const staysItem = z.object({
-  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values']),
-  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'kept-a-while', 'objection', 'live-balance']),
+  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values']),
+  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance']),
   count: z.number().nullable(),
   keptDays: z.number().nullable(),
   forever: z.boolean(),
@@ -111,7 +117,7 @@ export const erasePreviewReply = z.object({
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
     goes: z.array(
       z.object({
-        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'campaign-mail', 'files', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews']),
+        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records']),
         count: z.number(),
         connectionId: z.string().optional(),
         table: z.string().optional(),
@@ -121,6 +127,8 @@ export const erasePreviewReply = z.object({
     ),
     stays: z.array(staysItem),
     left: z.array(leftColumn),
+    /** Their numbers another person's row still holds, masked: only what links to this person goes from the number's records. */
+    sharedNumbers: z.array(z.string()),
   }),
 });
 
@@ -140,7 +148,7 @@ export const keepingReply = z.object({
       z.object({
         key: z.string(),
         fixed: z.boolean(),
-        keptFor: z.union([z.literal('forever'), z.literal('until-erased'), z.literal('until-removed'), z.number()]),
+        keptFor: z.union([z.literal('forever'), z.literal('until-erased'), z.literal('until-removed'), z.literal('ninety-days'), z.number()]),
         options: z.array(z.number()),
         /** A row an add-on keeps (its form answers, its chat conversations): the add-on, whose own settings say how long. */
         addOn: z.object({ key: z.string(), name: z.string() }).optional(),

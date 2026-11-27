@@ -14,7 +14,10 @@
  * signature and photos, a copy of one for another record), and a record's e-mail consent (the panel, and recording consent,
  * "Replied" and "They said no" on it), the add-ons connected to their apps, and the server's name and logo to head
  * their screens with, and the code of an add-on of their app that fills a place on those screens, and taking a payment
- * at their app's counter (its card readers, a charge, a pay link made or closed, a refund for whoever may give one). Forty-odd routes
+ * at their app's counter (its card readers, a charge, a pay link made or closed, a refund for whoever may give one),
+ * and getting a carrier's services for an order of their app and buying its label, for whoever may book them, and a
+ * record's texts (whether texts can go, its standing, a yes or no recorded, a text sent, and their app's conversations
+ * for a role given them). Forty-odd routes
  * check only that someone is signed in, so this
  * list — not those routes — is the boundary.
  */
@@ -156,6 +159,23 @@ const PAYMENT_ROUTES: ReadonlySet<string> = new Set([
   'POST /payments/refunds',
 ]);
 
+/** A packer's bench. Releasing an unknown purchase, keys and limits stay the dashboard's. */
+const SHIPPING_BENCH_ROUTES: ReadonlySet<string> = new Set([
+  'GET /apps/:key/shipping/access',
+  'GET /apps/:key/shipping/customs',
+  'POST /apps/:key/shipping/quotes',
+  'GET /apps/:key/shipping/bookings',
+  'POST /apps/:key/shipping/bookings',
+  'POST /apps/:key/shipping/bookings/:id/check',
+  'POST /apps/:key/shipping/bookings/:id/refund',
+  'POST /apps/:key/shipping/bookings/:id/refund/check',
+  'GET /apps/:key/shipping/bookings/:id/documents/:kind',
+  'POST /apps/:key/shipping/bookings/:id/documents/:kind',
+  'POST /apps/:key/shipping/bookings/:id/refresh',
+  'POST /apps/:key/shipping/tracking/refresh',
+  'GET /apps/:key/shipping/attention',
+]);
+
 /**
  * A row's connected account, from their app's own screens: a specialist
  * connecting their calendar, a front desk sending a link. Each route asks the
@@ -232,6 +252,26 @@ const LEAVE_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Texts from their app's own screens (a till's box, the guest's standing, a text receipt): whether texts can go
+ * at all, a record's standing, a yes or no recorded on it, and a text sent to its number. Each route asks the
+ * person's own rights on that record: reading it, changing it (or their app's `texts:@:reply`) to record an
+ * answer, and their app's `texts:@:reply` to send (`sms/threads/routes`). The number never comes back.
+ */
+const TEXT_ROUTES: ReadonlySet<string> = new Set(['GET /texts/ready', 'GET /texts/consent', 'POST /texts/consent', 'POST /texts/send']);
+
+/**
+ * Their app's conversations, for a role that holds its `texts:@:read` or `texts:@:reply`: the list, one
+ * conversation, a reply and "read". Each route shows only the conversations of the apps the person's grants
+ * name. Who may answer an app's texts at all stays the dashboard's.
+ */
+const TEXT_THREAD_ROUTES: ReadonlySet<string> = new Set([
+  'GET /texts/threads',
+  'GET /texts/threads/:id',
+  'POST /texts/threads/:id/replies',
+  'POST /texts/threads/:id/read',
+]);
+
+/**
  * Whether a screens-only person may make this API call, judged by the ROUTE
  * it matched (`/api/v1/connections/:id/schema`) and its decoded parameters —
  * never by the request line, which can spell the same route another way
@@ -247,6 +287,8 @@ export function allowedForScreensOnly(
   addOns: ReadonlySet<string> = new Set(),
   /** Their role holds the assistant's own permission (the caller asks; this stays a pure function). */
   assistant = false,
+  /** Their role holds `texts:@:read` or `texts:@:reply` of one of their apps (the caller asks). */
+  textThreads = false,
 ): boolean {
   if (!route.startsWith(`${API}/`)) return true;
   const rest = route.slice(API.length);
@@ -265,6 +307,9 @@ export function allowedForScreensOnly(
   if (method === 'GET' && rest === '/apps/:key/rules' && typeof key === 'string' && appKeys.includes(key)) return true;
   // Their app's people door: HR's invite, suspend and link. Each route asks `people:<key>:manage` of the install it resolves.
   if (PEOPLE_DOOR_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
+  // A packer at their app's bench: what they may do with its labels, and the services for one order. Each route asks the app
+  // install's own `shipping:<install>:book` right, the table and the row, and never tells a price to someone who cannot see money.
+  if (SHIPPING_BENCH_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // What an add-on of their app says of the rows their screen shows. The route still asks that they read the table asked about.
   const addOn = (params as { addOn?: unknown } | null)?.addOn;
   if (method === 'GET' && route === STAFF_WORDS_ROUTE && typeof addOn === 'string' && addOns.has(addOn)) return true;
@@ -297,6 +342,8 @@ export function allowedForScreensOnly(
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
   if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
+  if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
+  if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.
   if (rest.startsWith('/public/')) return true;
   if (rest === '/me' || rest.startsWith('/me/')) return true;

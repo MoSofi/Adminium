@@ -50,7 +50,7 @@ const PAGES_DIR = 'pages';
 const BLOCK_PARTS: ReadonlyArray<{ file: string; fields: readonly string[]; whole: boolean }> = [
   { file: 'roles.json', fields: ['roles'], whole: true },
   { file: 'access.json', fields: ['publicAccess', 'publicKeys'], whole: false },
-  { file: 'emails.json', fields: ['outbox', 'emailTemplates'], whole: false },
+  { file: 'emails.json', fields: ['outbox', 'emailTemplates', 'textTemplates', 'textReplies'], whole: false },
   { file: 'add-ons.json', fields: ['addOns'], whole: true },
   { file: 'sample.json', fields: ['sampleData', 'seeds'], whole: false },
   { file: 'settings.json', fields: ['settings'], whole: true },
@@ -58,6 +58,7 @@ const BLOCK_PARTS: ReadonlyArray<{ file: string; fields: readonly string[]; whol
   { file: 'documents.json', fields: ['documents'], whole: true },
   { file: 'automations.json', fields: ['automations'], whole: true },
   { file: 'people.json', fields: ['people'], whole: true },
+  { file: 'shipping.json', fields: ['shipping'], whole: true },
   { file: 'record-classes.json', fields: ['recordClasses'], whole: true },
   { file: 'staff-accounts.json', fields: ['staffAccounts'], whole: true },
   { file: 'person-import.json', fields: ['personImport'], whole: true },

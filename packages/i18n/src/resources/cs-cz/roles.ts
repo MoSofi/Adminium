@@ -91,6 +91,10 @@ export default {
     "paymentsManage": "Nastavit platby",
     "paymentsRefund": "Vracet peníze",
     "paymentsView": "Zobrazit aktivitu plateb a exportovat ji",
+    "smsManage": "Nastavit textové zprávy",
+    "textsRead": "Číst textové zprávy zákazníků",
+    "textsReply": "Odpovídat na textové zprávy zákazníků",
+    "shippingManage": "Nastavit dopravu",
     "privacyManage": "Najít, stáhnout a spravovat údaje osoby",
     "privacyPeople": "Najít, stáhnout a vymazat údaje osoby",
     "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání"
@@ -118,7 +122,10 @@ export default {
   },
   "apps": {
     "every": "Otevírat obrazovky pro personál všech aplikací",
-    "one": "Otevírat obrazovky pro personál aplikace {app}"
+    "one": "Otevírat obrazovky pro personál aplikace {app}",
+    "shippingBook": "{app}: kupovat štítky v mezích, které nastavíte",
+    "shippingCancel": "{app}: žádat o vrácení peněz za štítek",
+    "shippingCustoms": "{app}: podávat celní prohlášení"
   },
   "rows": {
     "locked": "Super Admin dosáhne na každý řádek.",

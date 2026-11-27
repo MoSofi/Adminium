@@ -632,6 +632,22 @@ export const appInstallPlanDto = z.object({
     )
     .optional(),
   /**
+   * The roles that would hold a right on the app's own labels
+   * (`shipping:@:book`, `:cancel`, `:customs`), one entry per role and right.
+   * Absent when none.
+   */
+  shippingGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        action: z.enum(['book', 'cancel', 'customs']),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
+  /**
    * What each role of the app would hold of the tables of the add-ons it
    * names (`roles[].tables`), for the check step to show: written when that
    * add-on is there for the app, taken back when it is not. Absent when none.
@@ -800,6 +816,19 @@ export const installAppBody = z.object({
    */
   refundsUnticked: z.array(z.string().min(1).max(160)).max(32).optional(),
   /**
+   * The rights on the app's labels the installer unticked on the check, each
+   * by role and right as `shippingGrants` names them, so a role can keep
+   * `book` and lose `cancel`. Remembered, so an update never hands one over
+   * unasked. One naming a role or right the app does not grant changes
+   * nothing. A list is the answer: `[]` grants every listed right. Absent:
+   * nobody was asked, so a first install gives none of them and says which in
+   * `shippingWithheld`; a right a role already holds stays.
+   */
+  shippingUnticked: z
+    .array(z.object({ role: z.string().min(1).max(160), action: z.enum(['book', 'cancel', 'customs']) }).strict())
+    .max(300)
+    .optional(),
+  /**
    * The add-ons to install, connect or update with the app. A required one
    * that needs only installing or connecting is done without being listed; a
    * suggested one only when listed; an update only with `update: true`.
@@ -877,6 +906,41 @@ export const appRemovalsReply = z.object({
   removals: z.array(appRemovalChange).nullable(),
 });
 
+/**
+ * A folder app's public access, as its settings page shows it on a server
+ * where a person allows it: what the app asks for, what of it is open, and
+ * what waits for a yes.
+ */
+const folderAccess = z.object({
+  /** A live key of the app's own serves it now. */
+  open: z.boolean(),
+  /** How many things a yes would add now: 0 when all it asks for is open. */
+  waiting: z.number().int(),
+  /** As an update's check lists it: an entry is `held` when it is open now, and waits otherwise. */
+  access: appInstallPlanDto.shape.publicAccess.unwrap(),
+  /** Entries open now that the app would show or take more through: part of what a yes allows. */
+  wider: appInstallPlanDto.shape.publicWider.unwrap(),
+  /** Names this list. Sent back with the yes, which is refused (409) when the app changed in between. */
+  checksum: z.string(),
+  /** After a yes: what the server still left out, each with why. */
+  skipped: z.array(z.object({ ref: z.string(), reason: z.string() })).optional(),
+});
+
+export const folderAccessReply = z.object({
+  key: appKey,
+  /** Who allows it on this server (see the settings reply's `publicAccess.decides`). */
+  decides: z.enum(['person', 'config', 'dev']),
+  /** Null for an app that asks the public API for nothing. */
+  publicAccess: folderAccess.nullable(),
+});
+
+export const folderAccessBody = z.discriminatedUnion('allow', [
+  /** Allow what the list named by `checksum` asks for. */
+  z.object({ allow: z.literal(true), checksum: z.string().min(1).max(200) }),
+  /** Take it back: the app's keys stop, its customer screens can read and save nothing. */
+  z.object({ allow: z.literal(false) }),
+]);
+
 export const answerRemovalBody = z.object({
   /** True drops the tables and columns asked about, with their data. False keeps them, released from the app. */
   accept: z.boolean(),
@@ -919,6 +983,12 @@ export const installedAppReply = z.object({
   screensFirstOnly: z.literal(true).optional(),
   /** Absent when the app declares no tables and none were touched. */
   schema: appliedSchema.optional(),
+  /**
+   * On an install's own reply: the label rights it did not give because the
+   * request carried no `shippingUnticked` answer. The owner can give them on
+   * the Roles page, or install again with `shippingUnticked: []`.
+   */
+  shippingWithheld: z.array(z.object({ role: z.string(), roleName: z.string(), action: z.enum(['book', 'cancel', 'customs']) })).optional(),
   /** `file` (a package: uploaded, downloaded or bundled) or `folder` (an app this project's folder carries). */
   source: z.string(),
   /**
@@ -1379,7 +1449,20 @@ export const appSettingsReply = z.object({
    * switched on, and whether the install made the app's access. Absent for an
    * app that asks for none.
    */
-  publicAccess: z.object({ apiOn: z.boolean(), granted: z.boolean() }).optional(),
+  publicAccess: z
+    .object({
+      apiOn: z.boolean(),
+      granted: z.boolean(),
+      /**
+       * For an app of the project folder: who allows its public access on
+       * this server. `person`: someone who may manage API keys, on this page
+       * (`/project/apps/{key}/public-access`). `config`: `adminium.config.ts`,
+       * with `apps.<key>.publicAccess`. `dev`: `adminium dev` gives it as the
+       * folder declares it. Absent for an app installed from a package.
+       */
+      decides: z.enum(['person', 'config', 'dev']).optional(),
+    })
+    .optional(),
 });
 
 /**

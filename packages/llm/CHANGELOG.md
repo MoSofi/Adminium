@@ -1,5 +1,61 @@
 # @adminium/llm
 
+## 0.3.79
+
+### Patch Changes
+
+- @adminium/widgets@0.3.79
+  - @adminium/engine@0.3.79
+
+## 0.3.78
+
+### Patch Changes
+
+- @adminium/engine@0.3.78
+  - @adminium/widgets@0.3.78
+
+## 0.3.77
+
+### Patch Changes
+
+- @adminium/engine@0.3.77
+  - @adminium/widgets@0.3.77
+
+## 0.3.76
+
+### Patch Changes
+
+- @adminium/widgets@0.3.76
+  - @adminium/engine@0.3.76
+
+## 0.3.75
+
+### Patch Changes
+
+- @adminium/engine@0.3.75
+  - @adminium/widgets@0.3.75
+
+## 0.3.74
+
+### Patch Changes
+
+- @adminium/engine@0.3.74
+  - @adminium/widgets@0.3.74
+
+## 0.3.73
+
+### Patch Changes
+
+- @adminium/engine@0.3.73
+  - @adminium/widgets@0.3.73
+
+## 0.3.72
+
+### Patch Changes
+
+- @adminium/widgets@0.3.72
+  - @adminium/engine@0.3.72
+
 ## 0.3.71
 
 ### Patch Changes

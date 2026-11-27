@@ -169,7 +169,8 @@
     "emptyPartsOff": "Nothing is switched on for you right now. Ask an administrator.",
     "teams": "Teams",
     "otherDatabases": "Other databases",
-    "recordKeeping": "Record keeping"
+    "recordKeeping": "Record keeping",
+    "texts": "Texts"
   },
   "apps": {
     "frame": {
@@ -194,7 +195,8 @@
     "signOut": "Sign out",
     "toggleSidebar": "Toggle sidebar",
     "payments": "Payments",
-    "putOnline": "Put this online…"
+    "putOnline": "Put this online…",
+    "shipping": "Shipping"
   },
   "palette": {
     "dialog": "Command palette",
@@ -2248,6 +2250,7 @@
     "aiProvider": "The operator allows only your own key to Anthropic, OpenAI or Google on this installation.",
     "aiAddress": "The operator does not allow an AI address of your own on this installation.",
     "payments": "The operator has switched payment services off for this installation.",
+    "smsProviders": "The operator has switched text messages off for this installation.",
     "askOperator": "Only whoever runs this installation can change this.",
     "dataOverCap": "This database is over the trial’s size limit, so it is read-only. Delete some rows to continue.",
     "storageOverCap": "This installation’s files are over the trial’s limit, so nothing more can be stored. Delete some files to continue.",

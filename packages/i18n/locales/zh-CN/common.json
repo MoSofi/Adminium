@@ -169,7 +169,8 @@
     "emptyPartsOff": "目前没有为你开启的内容。请联系管理员。",
     "teams": "团队",
     "otherDatabases": "其他数据库",
-    "recordKeeping": "记录保管"
+    "recordKeeping": "记录保管",
+    "texts": "短信"
   },
   "apps": {
     "frame": {
@@ -194,7 +195,8 @@
     "signOut": "退出登录",
     "toggleSidebar": "切换侧边栏",
     "payments": "付款",
-    "putOnline": "将其上线…"
+    "putOnline": "将其上线…",
+    "shipping": "发货"
   },
   "palette": {
     "dialog": "命令面板",
@@ -2248,6 +2250,7 @@
     "aiProvider": "运营方在此安装上只允许使用你自己的 Anthropic、OpenAI 或 Google 密钥。",
     "aiAddress": "运营方不允许在此安装上使用你自己的 AI 地址。",
     "payments": "运营方已为此安装关闭支付服务。",
+    "smsProviders": "运营方已为此安装关闭短信。",
     "askOperator": "只有运营此安装的人才能更改此项。",
     "dataOverCap": "此数据库已超过试用版的大小上限，因此为只读。请删除一些行以继续。",
     "storageOverCap": "此安装的文件已超过试用版的上限，无法再存储任何内容。请删除一些文件以继续。",

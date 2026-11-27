@@ -886,6 +886,13 @@ export default {
       "refundGrants": {
         "title": "Qui peut rembourser les paiements en ligne",
         "body": "Ces rôles peuvent rendre l’argent payé en ligne par les clients pour les fiches de cette application. Décochez un rôle qui ne doit pas le faire."
+      },
+      "shippingGrants": {
+        "title": "Qui peut gérer les étiquettes d’expédition",
+        "body": "Ces rôles peuvent faire ce qui suit avec les étiquettes d’expédition de cette application. Décochez tout ce qu’un rôle ne doit pas faire.",
+        "book": "Acheter des étiquettes, dans les limites que vous fixez",
+        "cancel": "Demander le remboursement d’une étiquette",
+        "customs": "Faire la déclaration en douane"
       }
     },
     "installed": {
@@ -986,7 +993,10 @@ export default {
       "grantsAdded": {
         "title": "Cette version donne plus à ses rôles",
         "addOnSettings": "{roles} peut modifier les réglages de {addOn}, partagés par toutes les apps qu’il sert.",
-        "refund": "{roles} peuvent rendre l’argent payé en ligne par les clients pour les fiches de cette application."
+        "refund": "{roles} peuvent rendre l’argent payé en ligne par les clients pour les fiches de cette application.",
+        "shippingBook": "{roles} peuvent acheter des étiquettes d’expédition, dans les limites que vous fixez.",
+        "shippingCancel": "{roles} peuvent demander le remboursement d’une étiquette d’expédition.",
+        "shippingCustoms": "{roles} peuvent faire la déclaration en douane d’un colis."
       },
       "stopped": {
         "pages": "La mise à jour vers {to} s’est arrêtée pendant l’écriture des pages. Rien n’a été perdu ; les pages de {from} sont toujours là.",
@@ -2955,6 +2965,16 @@ export default {
       "wrongPassword": "Ce n’est pas votre mot de passe.",
       "lockedRefused": "L’opérateur du serveur a verrouillé ce réglage.",
       "failed": "L’interrupteur n’a pas pu être modifié. Réessayez."
+    },
+    "shippingCard": {
+      "body": "Choisissez le transporteur avec lequel chaque application expédie, connectez sa clé, puis réglez la taille des étiquettes et qui peut en acheter.",
+      "cta": "Ouvrir l’expédition",
+      "heading": "Expédition"
+    },
+    "textsCard": {
+      "body": "Envoyez de courts SMS à vos clients depuis votre propre compte Twilio ou Telnyx.",
+      "cta": "Ouvrir SMS",
+      "heading": "SMS"
     }
   },
   "source": {
@@ -3630,7 +3650,9 @@ export default {
     "phone": "Application mobile",
     "phoneLine": "Cette application a une application mobile pour les clients. Adminium ne la sert à personne : elle s’exécute sur un téléphone et atteint, avec une clé à elle, ce que les invités peuvent atteindre. Désactiver les écrans clients l’arrête aussi.",
     "phoneBuild": "Une application mobile construite pour un store a besoin de deux choses de ce serveur : son adresse telle qu’un téléphone l’atteint, et la clé « application mobile » de l’application.",
-    "phoneKeys": "Ouvrir les clés d’API"
+    "phoneKeys": "Ouvrir les clés d’API",
+    "customerNotAllowed": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : personne n’a encore autorisé l’accès public de l’application. Autorisez-le sur cette page, sous « Accès public ».",
+    "customerConfigDecides": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : le fichier adminium.config.ts de ce serveur n’autorise pas l’accès public de l’application. Mettez-y apps.{key}.publicAccess à true, puis redémarrez."
   },
   "uninstall": {
     "files": "Les fichiers de l’app",
@@ -4727,7 +4749,8 @@ export default {
         "answers": "Réponses aux formulaires",
         "invitations": "Invitations aux enquêtes",
         "answerFiles": "Fichiers envoyés avec les réponses aux formulaires",
-        "reviews": "Avis"
+        "reviews": "Avis",
+        "shippingLabels": "Colis et étiquettes"
       },
       "onList": "oui",
       "rows": "{count, plural, one {# ligne} other {# lignes}}",
@@ -4773,8 +4796,10 @@ export default {
         "invitations": "{count, plural, one {# invitation à une enquête} other {# invitations à des enquêtes}} dans {label}, conservées sans l’adresse",
         "answerFiles": "{count, plural, one {# fichier envoyé} other {# fichiers envoyés}} avec des réponses à des formulaires dans {label}",
         "chats": "{count, plural, one {# conversation de chat} other {# conversations de chat}} dans {label}, avec leurs messages",
+        "textRecords": "{count, plural, one {# enregistrement de SMS} other {# enregistrements de SMS}}",
         "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
-        "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom"
+        "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
+        "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
@@ -4793,6 +4818,7 @@ export default {
         "notifications": "{count, plural, one {# notification à l’équipe.} other {# notifications à l’équipe.}}",
         "campaignFailures": "{count, plural, one {# envoi de campagne échoué, conservé avec le journal d’envoi de la campagne.} other {# envois de campagne échoués, conservés avec le journal d’envoi de la campagne.}}",
         "exports": "Les exports de données que l’équipe a faits d’une table peuvent la contenir, jusqu’à l’expiration de chacun.",
+        "shippingBookings": "{count, plural, one {# réservation de colis avec son numéro de suivi. Le transporteur et le service d’expédition gardent leur propre copie.} other {# réservations de colis avec leurs numéros de suivi. Les transporteurs et le service d’expédition gardent leurs propres copies.}}",
         "heldValues": "{count, plural, one {# forfait, carte cadeau ou avoir} other {# forfaits, cartes cadeaux ou avoirs}} dans {label} avec un solde restant, pour que son titulaire puisse l’utiliser.",
         "heldValuesKept": "Son nom et son adresse sont retirés une fois le solde épuisé ou expiré."
       },
@@ -4809,7 +4835,11 @@ export default {
       "leftSub": "Ces colonnes ne peuvent pas être vidées, leur contenu reste :",
       "leftRows": "{count, plural, one {# ligne} other {# lignes}}",
       "confirm": "Saisissez l’adresse pour confirmer",
-      "eraseForGood": "Effacer définitivement"
+      "eraseForGood": "Effacer définitivement",
+      "sharedTitle": "Un de ses numéros figure aussi sur la ligne de quelqu’un d’autre",
+      "sharedBody": "{numbers} : une ligne partagée ou transmise. Seules ses propres données SMS sont supprimées. Les SMS et conversations du numéro avec l’autre personne restent.",
+      "confirmPhone": "Saisissez le numéro pour confirmer",
+      "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau."
     },
     "title": "Confidentialité et pages publiques",
     "tab": {
@@ -4848,7 +4878,10 @@ export default {
       "viewsSaveFailed": "La durée de conservation n’a pas été enregistrée. Réessayez.",
       "foundPeople": "Personnes trouvées — {addOn}",
       "foundPeopleYears": "{count, plural, one {Conservées # an} other {Conservées # ans}}",
-      "foundPeopleWhy": "Réglé dans les paramètres de {addOn}, à partir du moment où elles ont été trouvées ou de leur dernier message. Une personne qui n’a pas été informée de l’origine de ses coordonnées à sa date limite est alors supprimée."
+      "foundPeopleWhy": "Réglé dans les paramètres de {addOn}, à partir du moment où elles ont été trouvées ou de leur dernier message. Une personne qui n’a pas été informée de l’origine de ses coordonnées à sa date limite est alors supprimée.",
+      "shippingLabels": "Fichiers d’étiquettes d’expédition",
+      "shippingLabelsKept": "Supprimés 90 jours après la livraison",
+      "shippingLabelsWhy": "Un colis jamais livré : 90 jours après son dernier événement de suivi, son remboursement ou son achat. La réservation et le numéro de suivi restent."
     },
     "downloads": {
       "processing": "En préparation…",
@@ -5158,6 +5191,15 @@ export default {
       "whatZip": "Toute la base de données",
       "whoOpened": "Qui a ouvert",
       "years": "{count, plural, one {# an} other {# ans}}"
+    },
+    "phone": {
+      "q": "Numéro de téléphone",
+      "sub": "Pour une personne connue seulement par son téléphone : téléchargez ou effacez tout ce qui est conservé avec son numéro, ses SMS et son consentement aux SMS. Saisissez-le avec l’indicatif du pays.",
+      "notNumber": "Ce n’est pas un numéro de téléphone lisible. Saisissez-le avec l’indicatif du pays.",
+      "unavailable": "Les téléchargements par numéro de téléphone ne sont pas disponibles sur ce serveur.",
+      "eraseUnavailable": "L’effacement par numéro de téléphone n’est pas disponible sur ce serveur.",
+      "downloadLabel": "Tout télécharger ce qui est conservé avec ce numéro",
+      "eraseLabel": "Effacer… tout ce qui est conservé avec ce numéro"
     }
   },
   "marketingMail": {
@@ -5864,6 +5906,7 @@ export default {
       "grantAddOn": "Un droit sur les réglages d’un module que cette base de données n’a pas est exclu.",
       "appScreens": "Un droit sur les écrans d’une autre application n’est pas transmis.",
       "appScreensAll": "Un droit sur les écrans de toutes les applications n’est pas transmis.",
+      "shippingRight": "Un droit sur les étiquettes d’expédition n’est pas repris. Donnez-le au rôle après l’installation.",
       "screensOnly": "L’application n’a pas d’écrans à elle, le rôle ouvre donc le tableau de bord.",
       "builtinEmail": "Un e-mail intégré n’est pas enregistré dans une application.",
       "emailMissing": "Cet e-mail n’a aucun texte actif, il est donc exclu.",
@@ -6002,6 +6045,7 @@ export default {
       "notFinished": "pas terminée",
       "on": "Elles sont sur {server}.",
       "onDatabase": "sur {database}",
+      "shippingWithheld": "Les droits d’expédition n’ont pas été accordés à ces rôles : {roles}. Vous pouvez les accorder sur la page Rôles.",
       "openWorkspace": "Ouvrir l’espace de travail",
       "rest": "Installer le reste",
       "stoppedPartWay": "{done} sur {total} installées. {app} s’est arrêtée en cours de route. Rien n’a été supprimé, et Installer le reste reprend là où cela s’est arrêté.",
@@ -6329,5 +6373,1075 @@ export default {
     "reason": "Motif : {reason}",
     "reply": "Répondez à l’e-mail de l’opérateur s’il s’agit d’une erreur.",
     "chip": "Masquée"
+  },
+  "shipping": {
+    "back": "Retour à Expédier avec",
+    "carrier": {
+      "demoName": "{name} (démo)"
+    },
+    "carrierGone": "Ce transporteur n’est plus rattaché à cette application.",
+    "check": {
+      "again": "Vérifier à nouveau",
+      "bad": "{carrier} n’a pas accepté cette clé.",
+      "badBody": "Copiez de nouveau la clé depuis les réglages d’API de Shippo, sans rien avant ni après. Si la clé a été supprimée dans Shippo, créez-en une nouvelle et collez-la ici.",
+      "badBodyOther": "Copiez de nouveau la clé, sans rien avant ni après, et collez-la ici.",
+      "busy": "Vérification…",
+      "button": "Vérifier la connexion",
+      "goLive": "Passer en réel",
+      "live": "Clé réelle. Ces transporteurs répondent pour {country} : {list}.",
+      "liveActive": "Le personnel autorisé à acheter des étiquettes peut désormais obtenir les tarifs sur les commandes.",
+      "liveChoose": "La clé fonctionne. Choisissez {carrier} sous Expédier avec pour l’utiliser.",
+      "liveNoCountry": "Clé réelle. Ces transporteurs répondent : {list}.",
+      "nextStep": "Étape suivante",
+      "noAnswer": "{carrier} n’a pas répondu. Réessayez.",
+      "noAnswerBody": "Cela ne dit rien sur votre clé. Elle reste comme elle était.",
+      "none": "{carrier} n’a aucun transporteur pour {country} sur ce compte. Connectez votre propre compte de transporteur dans {carrier}, puis vérifiez à nouveau.",
+      "noneNoCountry": "{carrier} n’a aucun transporteur sur ce compte. Connectez votre propre compte de transporteur dans {carrier}, puis vérifiez à nouveau.",
+      "pasteNew": "Coller une nouvelle clé",
+      "replaceLive": "Remplacer par une clé réelle",
+      "saveFirst": "Enregistrez d’abord une clé.",
+      "testBody": "Les étiquettes achetées avec elle sont des échantillons. Aucun numéro de suivi n’atteint une commande ni un client. Ces transporteurs répondent pour {country} en test : {list}.",
+      "testBodyNoCountry": "Les étiquettes achetées avec elle sont des échantillons. Aucun numéro de suivi n’atteint une commande ni un client. Ces transporteurs répondent en test : {list}.",
+      "testTitle": "Clé de test. Rien ne sera livré",
+      "useCarrier": "Expédier avec {carrier}"
+    },
+    "close": "Fermer",
+    "disclosure": "Les étiquettes sont achetées sur votre compte Shippo et vous sont facturées. Les noms, les adresses des clients et, lorsqu’un transporteur l’exige, leurs numéros de téléphone sont transmis à Shippo et au transporteur.",
+    "disclosureCustoms": "Pour les colis vers l'étranger, la description des marchandises et les valeurs déclarées sont aussi envoyées à {carrier} et au transporteur.",
+    "disclosureOther": "Les étiquettes sont achetées sur votre compte {carrier} et vous sont facturées. Les noms, les adresses des clients et, lorsqu’un transporteur l’exige, leurs numéros de téléphone sont transmis à {carrier} et au transporteur.",
+    "error": {
+      "generic": "Cela n’a pas fonctionné. Réessayez.",
+      "keyFields": "Cette clé est composée d’autres champs. Rechargez la page et réessayez.",
+      "keyRefused": "{carrier} n’a pas accepté cette clé. Rien n’a été enregistré.",
+      "locked": "{carrier} fonctionne pour l’instant en démo et n’accepte donc aucune clé.",
+      "networkOff": "Ce serveur est réglé pour fonctionner sans internet : aucun transporteur ne peut donc être interrogé.",
+      "noAnswer": "{carrier} n’a pas répondu. Rien n’a été modifié. Réessayez.",
+      "noKey": "Enregistrez d’abord une clé {carrier}.",
+      "noWebhook": "{carrier} n’envoie pas les mises à jour de suivi à un webhook.",
+      "notChecked": "Vérifiez d’abord la connexion à {carrier}.",
+      "notInstalled": "{carrier} n’est plus rattaché à cette application.",
+      "notLoaded": "{carrier} n’a pas pu être chargé sur ce serveur.",
+      "serverWide": "{carrier} est géré pour tout le serveur : il n’accepte donc aucune clé pour une seule boutique.",
+      "switchedOff": "{carrier} est désactivé pour cette application.",
+      "noPublicAddress": "Ce serveur a besoin d’une adresse https publique avant que {carrier} puisse l’appeler. L’adresse actuelle continue de fonctionner.",
+      "appNotUpdated": "Mettez cette application à jour avant de connecter un transporteur."
+    },
+    "gate": {
+      "body": "Demandez à la personne qui gère ce serveur de vous donner l’autorisation « Configurer l’expédition ».",
+      "title": "Vous avez besoin d’une autorisation pour gérer l’expédition"
+    },
+    "goLive": {
+      "step1": "Dans Shippo, ouvrez Réglages, puis API.",
+      "step2": "Copiez la clé réelle. Elle commence par shippo_live_.",
+      "step3": "Appuyez ci-dessous sur Remplacer par une clé réelle et collez-la.",
+      "step4": "Vérifiez à nouveau la connexion."
+    },
+    "guide": {
+      "events": "Ajoutez un webhook pour chacun des événements {first}, {second} et {third}, dans le même mode que votre clé.",
+      "eventsLive": "Ajoutez un webhook pour chacun des événements {first}, {second} et {third}, puis choisissez Live.",
+      "eventsTest": "Ajoutez un webhook pour chacun des événements {first}, {second} et {third}, puis choisissez Test.",
+      "heading": "À coller dans {carrier}",
+      "moved": "Si l’adresse publique de ce serveur change, créez une nouvelle adresse et collez-la à nouveau.",
+      "open": "Dans Shippo, ouvrez Réglages, puis Webhooks.",
+      "paste": "Collez l’adresse ci-dessus et enregistrez."
+    },
+    "intro": "Étiquettes pour les commandes de {shop}, achetées sur le propre compte Shippo de la boutique. Adminium ne détient aucun compte et ne prend aucun argent.",
+    "introPlain": "Étiquettes pour vos commandes, achetées sur votre propre compte de transporteur. Adminium ne détient aucun compte et ne prend aucun argent.",
+    "key": {
+      "empty": "Collez votre clé {carrier}.",
+      "hint": "Après l’enregistrement, seuls les quatre derniers caractères sont affichés.",
+      "inUse": "Cette clé ne peut pas changer tant qu’une réservation faite avec elle n’a pas de réponse définitive.",
+      "inUseMore": "et {count} autres",
+      "inUseOrders": "Commandes :",
+      "inUseUnnamed": "{count, plural, one {# réservation la retient, sur une commande que vous ne pouvez pas ouvrir ici.} other {# réservations la retiennent, sur des commandes que vous ne pouvez pas ouvrir ici.}}",
+      "keep": "Garder la clé actuelle",
+      "label": "Clé d’API {carrier}",
+      "replace": "Remplacer",
+      "save": "Enregistrer la clé",
+      "saving": "Vérification auprès de {carrier}…",
+      "shape": "Cela ne ressemble pas à une clé Shippo. Elles commencent par shippo_live_ ou shippo_test_. Shippo tranche à l’enregistrement.",
+      "tryAgain": "Réessayer"
+    },
+    "limits": {
+      "aDay": "par jour, tous préparateurs confondus.",
+      "abroadBody": "Une fois activé, les préparateurs ayant le droit douane voient les valeurs déclarées sur la facture douanière. La personne désignée dans Valeurs douanières par défaut reste signataire.",
+      "abroadLabel": "Les préparateurs peuvent expédier à l'étranger",
+      "abroadNeedsLimit": "Sans effet tant qu'aucune limite n'est fixée pour les préparateurs.",
+      "abroadOff": "Les préparateurs ne peuvent pas expédier à l'étranger.",
+      "abroadOn": "Les préparateurs peuvent expédier à l'étranger.",
+      "bought": "achetées par tous les préparateurs ensemble",
+      "cancel": "Annuler",
+      "count": "{used} sur {limit}",
+      "currencyError": "Saisissez le code de devise à trois lettres, par exemple EUR.",
+      "currencyLabel": "Devise de la limite",
+      "daily": "Nombre maximal d’étiquettes que tous les préparateurs ensemble peuvent acheter par jour",
+      "dayError": "Saisissez combien d’étiquettes tous les préparateurs ensemble peuvent acheter par jour, 1 ou plus.",
+      "each": "par étiquette, et",
+      "heading": "Qui peut acheter des étiquettes",
+      "meter": "Étiquettes achetées aujourd’hui par tous les préparateurs ensemble",
+      "none": "Les préparateurs ne peuvent pas encore acheter d’étiquettes. C’est vous qui les réservez.",
+      "open": "Laisser les préparateurs acheter des étiquettes",
+      "perError": "Saisissez le montant maximal qu’un préparateur peut dépenser pour une étiquette, supérieur à zéro.",
+      "perLabel": "Montant maximal qu’un préparateur peut dépenser pour une étiquette",
+      "save": "Enregistrer les limites",
+      "saved": "Limites enregistrées.",
+      "stop": "Empêcher les préparateurs d’acheter des étiquettes",
+      "stopped": "Les préparateurs ne peuvent plus acheter d’étiquettes. C’est vous qui les réservez.",
+      "subtitle": "Vous pouvez toujours acheter des étiquettes. Les préparateurs n’achètent que dans ces limites.",
+      "today": "Aujourd’hui :",
+      "upTo": "Les préparateurs peuvent acheter des étiquettes jusqu’à"
+    },
+    "line": {
+      "demo": "Ne réserve aucune vraie étiquette. Vous saisissez vous-même le numéro de suivi.",
+      "live": "Connecté · Clé réelle",
+      "none": "Ajoutez une clé {carrier} avant de pouvoir expédier avec lui.",
+      "off": "Désactivé pour cette application.",
+      "refused": "{carrier} n’a pas accepté cette clé. Collez-en une nouvelle avant de pouvoir expédier avec lui.",
+      "test": "Connecté · Clé de test",
+      "unchecked": "Clé enregistrée. Vérifiez la connexion avant de pouvoir expédier avec lui."
+    },
+    "link": {
+      "api": "Réglages d’API de Shippo",
+      "billing": "Réglages de facturation de Shippo",
+      "carriers": "Comptes de transporteurs dans Shippo",
+      "dhlSite": "Le site propre de DHL",
+      "newTab": "(s’ouvre dans un nouvel onglet)",
+      "open": "Ouvrir Shippo",
+      "webhooks": "Réglages de webhooks de Shippo"
+    },
+    "loadFailed": "L’expédition n’a pas pu être chargée",
+    "loadFailedApp": "{app} n’a pas pu être chargé",
+    "locked": {
+      "sentence": "La vraie réservation DHL n’est pas encore disponible. Ce module est une démo. Pour expédier maintenant, utilisez Shippo, ou réservez sur le site propre de DHL et saisissez le numéro de suivi.",
+      "subtitle": "Module de démo. Ne réserve aucune vraie étiquette.",
+      "useShippo": "Expédier avec Shippo"
+    },
+    "noApps": "Aucune application n’expédie encore ici. Rattachez un module d’expédition à une application, puis configurez-le ici.",
+    "notAffiliated": "Adminium n’est affilié ni à Shippo ni à aucun transporteur affiché.",
+    "other": {
+      "body": "Les étiquettes achetées à partir de maintenant sont facturées au nouveau compte. Les étiquettes déjà achetées restent sur l’ancien, et cette clé ne peut pas y accéder.",
+      "confirm": "Utiliser le nouveau compte",
+      "current": "La clé actuellement utilisée se termine par",
+      "kept": "Rien n’a encore changé. La clé actuelle reste en vigueur jusqu’à votre confirmation.",
+      "title": "Cette clé ouvre un autre compte {carrier}"
+    },
+    "parcels": {
+      "never": "Jamais vérifié",
+      "noCheck": "Aucune pour l’instant",
+      "oldest": "Vérification la plus ancienne",
+      "open": "Colis ouverts",
+      "quiet": "Sans mouvement depuis 7 jours"
+    },
+    "picker": "Application",
+    "preview": {
+      "addTracking": "Ajouter un numéro de suivi",
+      "demo": "Démo uniquement. Réservez sur le site propre de DHL, puis saisissez ici le numéro de suivi.",
+      "getRates": "Obtenir les tarifs",
+      "heading": "Aperçu dans {app}",
+      "real": "Le personnel choisit parmi les tarifs renvoyés par {carrier}, puis appuie sur Réserver cette étiquette."
+    },
+    "shipWith": {
+      "active": "Expédie avec {name}",
+      "connection": "Connexion",
+      "group": "Expédier avec",
+      "noneActive": "Aucun transporteur choisi",
+      "subtitle": "Choisissez le module avec lequel cette application achète ses étiquettes. Un seul est actif à la fois.",
+      "whyDemo": "Pourquoi c’est une démo"
+    },
+    "shippo": {
+      "subtitle": "Des étiquettes de nombreux transporteurs, sur votre propre compte Shippo"
+    },
+    "size": {
+      "a4Line": "Imprimantes de bureau à jet d’encre et laser, sur papier A4 ordinaire.",
+      "a6Line": "Imprimantes d’étiquettes de bureau et étiquettes adhésives A6.",
+      "fourBySix": "4×6 po",
+      "fourBySixLine": "Imprimantes d’étiquettes thermiques qui prennent des rouleaux ou des piles de 4 × 6 po.",
+      "heading": "Taille des étiquettes",
+      "saved": "Taille des étiquettes enregistrée.",
+      "subtitle": "La taille qu’Adminium demande au transporteur. Un transporteur peut renvoyer une autre taille, et la réservation l’indique.",
+      "which": "Quelles imprimantes conviennent à chaque taille"
+    },
+    "state": {
+      "demo": "Démo",
+      "live": "Connecté",
+      "none": "Non connecté",
+      "off": "Désactivé",
+      "refused": "Non accepté",
+      "test": "Clé de test",
+      "unchecked": "Non vérifié"
+    },
+    "step": {
+      "account": "Créez votre compte Shippo",
+      "accountBody": "Inscrivez-vous sur le site de Shippo avec l’adresse e-mail propre de la boutique. Le compte appartient à la boutique, pas à Adminium.",
+      "check": "Vérifier la connexion",
+      "checkBody": "Adminium demande à Shippo quels transporteurs répondent pour {country}.",
+      "checkBodyNoCountry": "Adminium demande à Shippo quels transporteurs répondent pour cette boutique.",
+      "done": "Terminé",
+      "heading": "Liste de configuration",
+      "key": "Créez une clé d’API et collez-la ici",
+      "keyBody": "Dans Shippo, ouvrez Réglages, puis API, et créez une clé réelle. Copiez-la et collez-la ci-dessous.",
+      "known": "{done} sur {total} confirmés ici",
+      "payment": "Ajoutez un moyen de paiement dans Shippo",
+      "paymentBody": "Shippo débite cette carte ou ce compte bancaire pour chaque étiquette que vous achetez. Les transporteurs peuvent ajouter des frais plus tard, par exemple pour un colis plus lourd.",
+      "word": "Étape {n}"
+    },
+    "tab": {
+      "labels": "Taille des étiquettes",
+      "people": "Qui peut acheter des étiquettes",
+      "setup": "Configuration",
+      "tracking": "Suivi"
+    },
+    "test": {
+      "apps": "Avec une clé de test : {apps}",
+      "body": "Les étiquettes portent la mention SAMPLE. Aucun numéro n’atteint une commande ni un client.",
+      "title": "Mode test : rien ne sera livré"
+    },
+    "title": "Expédition",
+    "tracking": {
+      "address": "Adresse du webhook",
+      "confirmBody": "L’ancienne adresse cesse de fonctionner immédiatement. Les mises à jour s’arrêtent jusqu’à ce que vous colliez la nouvelle dans {carrier}.",
+      "confirmTitle": "Créer une nouvelle adresse ?",
+      "copied": "Copié",
+      "copy": "Copier",
+      "copyFailed": "Copie impossible. Sélectionnez l’adresse et copiez-la.",
+      "copyLabel": "Copier l’adresse du webhook",
+      "goTo": "Ouvrir le suivi",
+      "goneBody": "Créez une nouvelle adresse, puis collez-la dans {carrier}. D’ici là, le suivi ne change que lorsque quelqu’un appuie sur Actualiser.",
+      "goneTitle": "L’adresse du webhook a cessé de fonctionner quand la clé a changé",
+      "heading": "Mises à jour du suivi",
+      "last": "Dernière mise à jour reçue :",
+      "make": "Créer l’adresse",
+      "makeNew": "Créer une nouvelle adresse",
+      "never": "Aucune mise à jour n’est encore arrivée. Vérifiez que l’adresse est enregistrée dans {carrier}.",
+      "noCarrier": "Un transporteur de démo n’envoie aucune mise à jour. Vous saisissez le numéro de suivi sur la commande.",
+      "noCarrierSubtitle": "Aucun transporteur ici n’envoie de mises à jour de suivi.",
+      "notSet": "Non configuré",
+      "once": "Copiez-la maintenant. C’est la seule fois où l’adresse entière est affichée.",
+      "private": "Ce serveur ne peut pas recevoir de mises à jour. Le suivi change lorsque quelqu’un appuie sur Actualiser.",
+      "privateSubtitle": "Le suivi se met à jour lorsque quelqu’un appuie sur Actualiser.",
+      "receiving": "Réception",
+      "refreshOnly": "Actualisation seule",
+      "subtitle": "{carrier} envoie chaque scan de transporteur à ce serveur.",
+      "waiting": "En attente"
+    }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "Demandez au propriétaire de vérifier cela auprès de {provider}.",
+      "calledAt": "Transmis à",
+      "clear": "Effacer les filtres",
+      "code": "Réponse de {provider} :",
+      "col": {
+        "about": "Objet",
+        "number": "Numéro",
+        "price": "Prix",
+        "segments": "Segments",
+        "status": "Statut",
+        "when": "Quand"
+      },
+      "confirmResend": "Il n’a pas été envoyé. Renvoyer",
+      "confirmTitle": "Renvoyer ce SMS ?",
+      "declare": "J’ai vérifié dans {provider} : ce SMS n’a pas été envoyé.",
+      "emptyBody": "Quand une application ou une automatisation envoie un SMS, il apparaît ici.",
+      "emptyTitle": "Aucun SMS pour l’instant",
+      "filter": {
+        "about": "Objet",
+        "all": "Tous",
+        "code": "Indicatif du pays",
+        "status": "Statut"
+      },
+      "kind": "Type",
+      "loading": "Chargement des SMS",
+      "marketing": "Marketing",
+      "noBody": "Le message lui-même n’est pas conservé : il ne peut donc pas être affiché ici.",
+      "noMatch": "Aucun SMS ne correspond à ces filtres.",
+      "notSent": "Il n’a pas été envoyé, renvoyer",
+      "openLog": "Ouvrir le journal des messages de {provider}",
+      "provider": "Fournisseur",
+      "rechecked": "Avant un nouvel envoi, le consentement, la liste « pas de SMS », les heures d’envoi et la limite du jour sont tous vérifiés à nouveau. Il peut encore être ignoré.",
+      "reported": "signalé par le fournisseur",
+      "rule": "Une automatisation",
+      "service": "Service",
+      "story": {
+        "handed": "Transmis à {provider}",
+        "queued": "En file d’attente",
+        "retried": "Réessayé sans risque avec la même clé"
+      },
+      "text": "SMS",
+      "twice": "Si c’est faux, la personne le reçoit deux fois et l’entreprise paie deux fois.",
+      "unknownCount": "{count, plural, one {# SMS à vérifier} other {# SMS à vérifier}}",
+      "viewOnly": "Vous pouvez voir les SMS ici. Demandez au propriétaire de régler un SMS ou de modifier les réglages.",
+      "went": "Il a été envoyé",
+      "whatHappened": "Ce qui s’est passé"
+    },
+    "askOwner": {
+      "body": "Les SMS sont configurés par la personne qui a l’autorisation « Configurer les SMS ».",
+      "title": "Demandez au propriétaire de modifier cela"
+    },
+    "cancel": "Annuler",
+    "changed": {
+      "body": "Les SMS seront désormais facturés à {account} au lieu du compte connecté actuellement.",
+      "bodyNoName": "Les SMS seront désormais facturés à un autre compte que celui connecté actuellement.",
+      "confirm": "Facturer le nouveau compte",
+      "kept": "Rien n’a encore changé. La clé actuelle reste en vigueur jusqu’à votre confirmation. L’expéditeur est effacé, car il appartient à l’ancien compte.",
+      "title": "C’est un autre compte"
+    },
+    "check": {
+      "bad": {
+        "line": "Copiez de nouveau la clé depuis la console de votre fournisseur.",
+        "title": "Le fournisseur n’a pas accepté cette clé"
+      },
+      "closed": {
+        "line": "Réglez le problème dans la console du fournisseur, puis vérifiez à nouveau.",
+        "title": "Le fournisseur a fermé ou suspendu ce compte"
+      },
+      "networkOff": {
+        "line": "Aucun fournisseur ne peut être joint tant qu’elles ne sont pas activées.",
+        "title": "Les fonctions réseau sont désactivées sur ce serveur"
+      },
+      "noSender": {
+        "line": "Ajoutez un numéro ou un nom d’expéditeur dans la console de votre fournisseur, puis saisissez-le ici.",
+        "title": "Connecté, mais rien ne peut encore être envoyé"
+      },
+      "operatorOff": {
+        "line": "La personne qui gère ce serveur les a désactivés.",
+        "title": "Les SMS sont désactivés sur ce serveur"
+      },
+      "profile": {
+        "line": "Copiez de nouveau l’id du profil de messagerie depuis Telnyx.",
+        "title": "Ce profil de messagerie est introuvable"
+      },
+      "trial": {
+        "line": "Un compte d’essai Twilio n’envoie que les modèles de Twilio, et seulement à des numéros vérifiés. Passez-le en compte payant dans Twilio, puis vérifiez à nouveau.",
+        "title": "C’est un compte d’essai"
+      },
+      "unreachable": {
+        "line": "Votre clé enregistrée n’a pas changé. Vérifiez la connexion internet de ce serveur et réessayez.",
+        "title": "Nous n’avons pas pu joindre le fournisseur"
+      }
+    },
+    "close": "Fermer",
+    "cn": {
+      "sentence": "Adminium n’envoie pas de SMS vers la Chine continentale (+86). Aucun des deux fournisseurs ne peut y garantir la remise, les réponses ni une désinscription qui fonctionne. Taïwan et Hong Kong ne sont pas concernés."
+    },
+    "connect": {
+      "heading": "Connectez votre fournisseur",
+      "sub": "Un seul compte fournisseur sert tout ce serveur."
+    },
+    "connected": {
+      "badge": "Connecté",
+      "badgeProblem": "À vérifier",
+      "checkAgain": "Vérifier à nouveau",
+      "checkFirst": "Après un délai dépassé, vous vérifiez avant de renvoyer.",
+      "disconnect": "Déconnecter",
+      "key": "Clé",
+      "lastChecked": "Dernière vérification",
+      "replace": "Remplacer la clé",
+      "sameKey": "Réessaie sans risque après un délai dépassé, pendant 24 heures.",
+      "saved": "Enregistrée",
+      "title": "Connecté à {account}",
+      "titleNoName": "Connecté à {provider}",
+      "unreadable": "La clé enregistrée ne peut plus être ouverte",
+      "unreadableLine": "Le secret de ce serveur a changé. Collez de nouveau la clé pour envoyer des SMS."
+    },
+    "counter": {
+      "announce": "{count, plural, one {# segment} other {# segments}}",
+      "characters": "caractères",
+      "estimate": "estimation",
+      "left": "restants dans ce segment",
+      "segments": "segments",
+      "standard": "Standard",
+      "tooLong": "Trop long pour être envoyé. Raccourcissez-le. Un SMS de plus de {count} segments n’est jamais envoyé.",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "Pays",
+        "dial": "Indicatif",
+        "marketing": "SMS marketing",
+        "replies": "Réponses",
+        "sender": "Expéditeur",
+        "service": "SMS de service",
+        "stop": "Comment une personne se désinscrit"
+      },
+      "heading": "Où vous pouvez envoyer des SMS",
+      "no": "Non",
+      "search": "Rechercher un pays",
+      "serviceOnly": "Service uniquement",
+      "stopReply": "Répond STOP",
+      "stopThroughYou": "Pas de réponses : la désinscription passe donc par vous",
+      "yes": "Oui"
+    },
+    "country": {
+      "AE": "Noms d’expéditeur enregistrés uniquement. Ni numéros ni liens dans le SMS.",
+      "AU": "Les noms non enregistrés arrivent avec la mention « Unverified ».",
+      "CA": "Pas de noms d’expéditeur. Utilisez un numéro long, un numéro sans frais vérifié ou un numéro court.",
+      "CZ": "T-Mobile et O2 bloquent les noms non enregistrés. Enregistrez-vous pour une couverture complète.",
+      "EG": "Les réponses ne sont pas prises en charge.",
+      "ES": "Les noms d’expéditeur non enregistrés sont bloqués.",
+      "FR": "Enregistrez votre nom d’expéditeur. Les sources ne s’accordent pas : considérez-le comme obligatoire.",
+      "HK": "Les noms d’expéditeur doivent être enregistrés. Les réponses fonctionnent.",
+      "IN": "La route nationale exige un enregistrement DLT.",
+      "SA": "Noms d’expéditeur enregistrés uniquement. Une entreprise saoudienne locale a besoin d’un fournisseur local.",
+      "TW": "Le nom de la marque doit ouvrir chaque SMS. Les liens doivent figurer sur une liste d’autorisation.",
+      "US": "Enregistrement 10DLC ou sans frais. Les SMS ne sont pas envoyés tant qu’il n’est pas approuvé. Cela peut prendre de quelques jours à quelques semaines.",
+      "nameFree": "Les noms d’expéditeur n’ont pas besoin d’être enregistrés."
+    },
+    "disconnect": {
+      "body": "Les SMS s’arrêtent immédiatement, et les clés sont supprimées de ce serveur. Les SMS déjà transmis à {provider} ne sont pas rappelés.",
+      "title": "Déconnecter {provider} ?",
+      "yes": "Déconnecter et supprimer les clés"
+    },
+    "editor": {
+      "addedForYou": "Ajouté pour vous",
+      "back": "Tous les modèles",
+      "businessContact": "Téléphone ou e-mail pour se désinscrire",
+      "businessContactHelp": "Pour l’aperçu. Les SMS utilisent le téléphone de l’application, ou l’adresse de réponse de votre expéditeur d’e-mails.",
+      "businessName": "Nom de l’entreprise",
+      "country": "Pays",
+      "emptyChip": "vide",
+      "fallback": "Les lecteurs en {language} le reçoivent en anglais.",
+      "insert": "Insérer",
+      "insertOne": "Insérer {name}",
+      "languages": "Langues",
+      "noReplies": "Ce serveur ne peut pas recevoir les réponses STOP : chaque SMS indique donc votre téléphone ou votre e-mail pour se désinscrire.",
+      "ownStop": "Votre SMS mentionne déjà STOP : rien n’est donc ajouté.",
+      "plain": "En utiliser une simple",
+      "preview": "Aperçu",
+      "problem": {
+        "credential": "Un SMS ne peut pas contenir de lien de connexion, de code, de lien de sondage ni de valeur de QR code : {names}",
+        "empty": "Écrivez d’abord le SMS.",
+        "missing": "Ce SMS ne partira pas tant que {names} n’a pas de valeur.",
+        "noContact": "Cet expéditeur ne peut pas recevoir de réponse STOP, et aucun téléphone ni e-mail n’est indiqué pour se désinscrire : il ne partira donc pas.",
+        "shortLink": "Les opérateurs filtrent les liens courts publics. Adminium n’a pas de raccourcisseur de liens : n’incluez donc pas le lien.",
+        "tooLong": "Trop long pour être envoyé. Raccourcissez-le.",
+        "yes": "Ne demandez pas aux personnes de répondre YES. Une réponse YES peut lever une désinscription chez le fournisseur. Demandez plutôt leur accord dans un formulaire."
+      },
+      "sampleBusiness": "Votre entreprise",
+      "samples": "Valeurs d’exemple pour l’aperçu",
+      "saveEmpty": "Enregistrer vide",
+      "sender": "Envoyé depuis",
+      "table": "Compté comme",
+      "tableCanada": "Canada, numéro long",
+      "tableStandard": "La plupart des pays",
+      "tableTollFree": "États-Unis et Canada, sans frais",
+      "taiwan": "Le nom de la marque doit ouvrir chaque SMS.",
+      "undo": "Annuler les modifications",
+      "unicode": "Ce caractère utilise le tarif Unicode :",
+      "whereTo": "Où il va et de qui il vient",
+      "words": "Le texte",
+      "optOutCounts": "Elle compte dans la longueur et ne peut pas être modifiée.",
+      "notHeard": "Aucune réponse n’a encore atteint ce serveur : chaque SMS indique donc votre téléphone ou votre e-mail pour se désinscrire. Dans Configuration, choisissez « Afficher l’adresse de réponse » et envoyez une réponse de test."
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "Clé d’API",
+      "authToken": "Auth Token",
+      "authTokenHelp": "Envoie les SMS et vérifie que les mises à jour viennent vraiment de Twilio.",
+      "profile": "Id du profil de messagerie",
+      "publicKey": "Clé publique",
+      "publicKeyHelp": "Sert uniquement à vérifier que les mises à jour viennent vraiment de Telnyx."
+    },
+    "intro": "De courts messages à vos clients, envoyés depuis votre propre compte fournisseur. Adminium ne détient jamais le compte ni l’argent.",
+    "key": {
+      "billed": "Les SMS sont envoyés et facturés sur votre compte {provider}. Les numéros de téléphone des clients et le texte des messages sont transmis à {provider} et aux opérateurs.",
+      "checking": "Vérification…",
+      "keep": "Garder la clé actuelle",
+      "kept": "La clé enregistrée reste utilisée jusqu’à la réponse du fournisseur."
+    },
+    "limits": {
+      "anyTime": "Les SMS qu’un client attend tout de suite, comme « Votre chambre est prête », peuvent partir à tout moment. Chaque application indique lesquels de ses SMS en font partie.",
+      "clock": "Les heures de service suivent l’heure de l’entreprise. Un SMS prévu en dehors attend la prochaine ouverture, et il est ignoré si celle-ci tombe après son moment.",
+      "from": "SMS de service à partir de",
+      "heading": "Limite quotidienne et heures d’envoi",
+      "hoursBad": "Deux heures différentes, comme 08:00 et 21:00.",
+      "limit": "SMS par jour, au maximum",
+      "limitBad": "Un nombre entier de 1 à 100 000.",
+      "marketing": "SMS marketing : 09:00–20:00, du lundi au samedi. Non modifiable.",
+      "raise": "Augmenter la limite",
+      "reached": "La limite du jour est atteinte. Les SMS attendent demain, sauf si leur moment passe avant.",
+      "to": "Jusqu’à",
+      "today": "Envoyés aujourd’hui",
+      "warnAt": "L’avertissement commence à {count}. Le compteur repart de zéro à minuit, {zone}.",
+      "why": "Cela protège votre facture chez le fournisseur si une automatisation tourne mal."
+    },
+    "loadFailed": "Impossible de charger ceci",
+    "noAccess": "Demandez à la personne qui gère ce serveur de vous donner l’autorisation « Configurer les SMS ».",
+    "notAffiliated": "Adminium n’est affilié ni à Twilio, ni à Telnyx, ni à aucun opérateur.",
+    "paste": {
+      "empty": "Collez une valeur ici.",
+      "keySid": "Cette valeur est un API key SID. Collez ici l’Account SID. Il commence par AC.",
+      "notKey": "Cela ne ressemble pas à une clé. Copiez-la de nouveau.",
+      "notSid": "Ce n’est pas un Account SID. Il commence par AC.",
+      "profile": "Ce n’est pas un id de profil de messagerie. Copiez-le depuis la page du profil.",
+      "publicKey": "Ce n’est pas une clé publique. Copiez-la depuis la page Public key.",
+      "sidInToken": "Cette valeur est un Account SID. Collez ici l’Auth Token.",
+      "spaces": "Collez-la sans rien avant ni après."
+    },
+    "provider": {
+      "legend": "Votre fournisseur",
+      "price": "États-Unis, par segment : {price}, plus les frais des opérateurs. Les prix peuvent changer.",
+      "telnyxLine": "En libre-service, peut demander des vérifications d’identité. Peut réessayer sans risque après un délai dépassé.",
+      "twilioLine": "En libre-service. Après un délai dépassé, vous vérifiez avant de renvoyer."
+    },
+    "reach": {
+      "heading": "Les réponses peuvent-elles atteindre ce serveur ?",
+      "no": "Pas de réponses",
+      "ok": "Les réponses et les rapports de remise peuvent atteindre ce serveur.",
+      "problem": "Ce serveur n’a pas d’adresse https publique. Il peut envoyer des SMS de service, mais il ne peut pas recevoir les réponses STOP ni les rapports de remise. Les SMS marketing sont désactivés.",
+      "yes": "Les réponses arrivent",
+      "waiting": "Rien reçu pour l’instant",
+      "heardAt": "La première réponse est arrivée le {date}.",
+      "waitingLine": "Configuré, mais aucune réponse n’est encore arrivée. Donnez à votre fournisseur l’adresse de réponse de ce serveur, puis envoyez une réponse de test.",
+      "waitingWhy": "Tant qu’aucune réponse n’arrive, les SMS donnent votre téléphone ou votre e-mail pour se désinscrire au lieu de « Répondez STOP », et les SMS marketing sont désactivés.",
+      "connectFirst": "Connectez votre fournisseur ci-dessous. Cette carte donnera ensuite l’adresse de réponse à y coller."
+    },
+    "reason": {
+      "badNumber": "Non envoyé. Le numéro ne peut pas être lu comme un vrai numéro de téléphone.",
+      "cannotReceive": "Non envoyé. Ce numéro ne peut pas recevoir de SMS.",
+      "countryNotEnabled": "Non envoyé. Votre compte fournisseur ne peut pas encore envoyer de SMS vers ce pays. Activez-le dans la console du fournisseur.",
+      "dailyLimit": "Non envoyé. La limite du jour était atteinte.",
+      "marketingCountry": "Non envoyé. Les SMS marketing ne peuvent pas partir vers ce pays, car les personnes là-bas ne peuvent pas répondre STOP.",
+      "marketingName": "Non envoyé. Le marketing ne peut pas partir d’un nom d’expéditeur, car celui-ci ne peut pas recevoir STOP.",
+      "missingValue": "Non envoyé. Un champ variable n’avait pas de valeur.",
+      "needsConfirm": "Non envoyé. Ce pays exige d’abord la confirmation de la personne.",
+      "noCn": "Non envoyé. Adminium n’envoie pas de SMS vers la Chine continentale (+86).",
+      "noConsent": "Non envoyé. Cette personne n’a pas accepté de recevoir des SMS.",
+      "noDoor": "Non envoyé. Les réponses n’atteignent pas encore ce serveur : STOP ne peut donc pas être reçu et les SMS marketing sont désactivés.",
+      "noLongerNeeded": "Non envoyé. Ce qu’il concernait a été annulé pendant son attente.",
+      "noOptOut": "Non envoyé. Aucun moyen de se désinscrire n’a pu être indiqué pour cet expéditeur. Ajoutez le téléphone ou l’e-mail de l’entreprise.",
+      "notConnected": "Non envoyé. Aucun compte fournisseur ni expéditeur qui fonctionne. Vérifiez la Configuration.",
+      "notReached": "Non envoyé. Le fournisseur n’a pas pu être joint, et rien n’a été transmis.",
+      "operatorOff": "Non envoyé. Les SMS sont désactivés sur ce serveur.",
+      "other": "Non envoyé. Le fournisseur l’a refusé.",
+      "sender": "Non envoyé. Le fournisseur a refusé l’expéditeur. Vérifiez-le dans la console du fournisseur.",
+      "spendLimit": "Non envoyé. La limite de dépenses de votre compte fournisseur est atteinte.",
+      "stopped": "Non envoyé. Cette personne a demandé à ne plus recevoir de SMS.",
+      "tooLate": "Non envoyé. Les prochaines heures d’envoi tombent après le moment prévu pour ce SMS.",
+      "waitingRegistration": "Non envoyé. Votre enregistrement pour ce pays est toujours en attente.",
+      "words": "Non envoyé. Le modèle, ou une valeur qu’il contient, ne peut pas être envoyé par SMS.",
+      "marketingLocked": "Non envoyé. Les SMS marketing ne sont pas encore disponibles dans cette version.",
+      "senderChanged": "Non envoyé. L’expéditeur a changé pendant qu’il attendait ses heures, et sa ligne de désinscription était écrite pour l’ancien."
+    },
+    "registration": {
+      "between": "L’enregistrement se fait entre votre entreprise et {provider}. Adminium ne peut ni le voir, ni l’approuver, ni l’accélérer.",
+      "heading": "Enregistrement",
+      "open": "Ouvrir l’enregistrement dans {provider}",
+      "sub": "Certains pays demandent à une entreprise de s’enregistrer avant de pouvoir y envoyer des SMS.",
+      "unknown": "{provider} ne nous l’indique pas pour votre expéditeur. Vérifiez-le là-bas.",
+      "us": "Les SMS vers les États-Unis ne sont pas remis tant que votre enregistrement 10DLC ou sans frais n’est pas approuvé. Cela peut prendre de quelques jours à quelques semaines."
+    },
+    "save": "Enregistrer",
+    "saveFailed": "Impossible d’enregistrer ceci",
+    "sender": {
+      "badCountry": "Choisissez un pays dans la liste.",
+      "badName": "Jusqu’à 11 lettres, chiffres et espaces, avec au moins une lettre.",
+      "badNumber": "Écrivez le numéro en entier, en commençant par + et l’indicatif du pays.",
+      "badPool": "Collez le Messaging Service SID (MG…), ou l’id de ce profil pour Telnyx.",
+      "contact": "Quand un SMS ne peut pas recevoir de réponse STOP, il se termine par le numéro de téléphone de l’application, ou l’adresse de réponse de votre expéditeur d’e-mails, pour que la personne puisse vous demander d’arrêter. Le personnel l’inscrit alors sur la liste « pas de SMS ».",
+      "country": "Pays des numéros locaux",
+      "countryHelp": "Un numéro écrit sans + est lu comme un numéro de ce pays.",
+      "heading": "D’où viennent les SMS",
+      "kind": "Type d’expéditeur",
+      "name": "Nom d’expéditeur",
+      "nameLine": "Ne peut pas recevoir de réponses : chaque SMS indique donc votre téléphone ou votre e-mail pour se désinscrire.",
+      "noCountry": "Aucun : seulement les numéros avec +",
+      "number": "Numéro",
+      "numberLine": "Peut recevoir des réponses.",
+      "otherProfile": "Ce numéro est sur un autre profil de messagerie. Déplacez-le vers ce profil dans Telnyx.",
+      "pool": "Service de messagerie ou groupe de numéros",
+      "poolLine": "Les réponses dépendent des expéditeurs qu’il contient : les SMS indiquent donc votre téléphone ou votre e-mail pour se désinscrire.",
+      "refused": "Cet expéditeur n’a pas pu être enregistré.",
+      "sub": "Un numéro ou un nom d’expéditeur de la console de votre fournisseur. Adminium n’en achète aucun et n’en enregistre aucun."
+    },
+    "status": {
+      "checkedNotSent": "Vérifié : il n’a pas été envoyé",
+      "checkedWent": "Vérifié : il a été envoyé",
+      "delivered": "Remis",
+      "failed": "Échec",
+      "notSent": "Non envoyé",
+      "sent": "Transmis au fournisseur",
+      "skipped": "Ignoré",
+      "undelivered": "Non remis",
+      "unknown": "Inconnu, vérifiez avant de renvoyer",
+      "waiting": "En attente"
+    },
+    "statusLine": {
+      "checkedNotSent": "Quelqu’un a vérifié auprès du fournisseur : il n’a pas été envoyé. L’application peut le renvoyer, une fois toutes les vérifications refaites.",
+      "checkedWent": "Quelqu’un a vérifié auprès du fournisseur : il a été envoyé.",
+      "delivered": "Le fournisseur indique qu’il a atteint le téléphone.",
+      "failed": "Il n’a pas été envoyé. La raison ci-dessous indique quoi corriger.",
+      "notSent": "Il n’a certainement pas été transmis au fournisseur.",
+      "sent": "{provider} l’a pris en charge. On ne sait pas encore s’il a atteint le téléphone.",
+      "skipped": "Une règle l’a arrêté avant tout envoi.",
+      "undelivered": "L’opérateur n’a pas pu le remettre. Vérifiez le numéro avec la personne avant de renvoyer.",
+      "unknown": "Nous n’avons pas reçu de réponse de {provider}. Il a peut-être envoyé ce SMS. Adminium ne le renverra pas de lui-même.",
+      "waiting": "En file d’attente. Il part quand les heures d’envoi ouvrent et que la limite du jour le permet."
+    },
+    "steps": {
+      "check": "Vérifier la connexion",
+      "checkLine": "Le fournisseur est interrogé sur la clé avant son enregistrement.",
+      "openConsole": "Ouvrir la console",
+      "openPortal": "Ouvrir le portail",
+      "openTelnyx": "Ouvrir Telnyx",
+      "openTwilio": "Ouvrir Twilio",
+      "paste": "Collez-les ci-dessous",
+      "pasteLine": "Chaque valeur seule, sans rien avant ni après.",
+      "telnyx": {
+        "account": "Ouvrez un compte Telnyx",
+        "accountLine": "En libre-service. Telnyx peut demander des vérifications d’identité.",
+        "keys": "Créez une clé d’API et copiez la clé publique",
+        "keysLine": "Les deux se trouvent sous Auth dans le portail Telnyx.",
+        "profile": "Copiez l’id de votre profil de messagerie",
+        "profileLine": "Le profil qui contient les numéros depuis lesquels vous envoyez."
+      },
+      "twilio": {
+        "account": "Ouvrez un compte Twilio payant",
+        "accountLine": "Un compte d’essai ne peut pas envoyer ces SMS.",
+        "keys": "Copiez votre Account SID et votre Auth Token",
+        "keysLine": "Les deux se trouvent sur la page d’accueil de la console, sous Account info."
+      }
+    },
+    "stop": {
+      "added": "Les SMS vers ce numéro sont arrêtés.",
+      "already": "Ce numéro est déjà sur la liste.",
+      "badNumber": "Ce n’est pas un numéro de téléphone qu’un SMS peut atteindre. Écrivez-le avec + et l’indicatif du pays.",
+      "col": {
+        "actions": "Actions",
+        "from": "Provenance",
+        "number": "Numéro",
+        "when": "Quand",
+        "why": "Motif"
+      },
+      "confirmSent": "Une simple confirmation est partie, sans question ni proposition.",
+      "count": "{count, plural, one {# entrée} other {# entrées}}",
+      "empty": "Personne n’est encore sur la liste.",
+      "erased": "Personne effacée, conservée pour ne plus jamais recevoir de SMS",
+      "from": {
+        "email": "Demandé par e-mail. Inscrit par {name}",
+        "erased": "Effacé sur demande",
+        "inPerson": "Demandé en personne. Inscrit par {name}",
+        "phone": "Demandé par téléphone. Inscrit par {name}",
+        "provider": "{provider} a signalé une désinscription",
+        "reply": "A répondu STOP à un SMS"
+      },
+      "how": "Comment la demande a été faite",
+      "asked": {
+        "email": "Par e-mail",
+        "inPerson": "En personne",
+        "phone": "Par téléphone",
+        "paper": "Sur papier"
+      },
+      "line": "Personne sur cette liste ne reçoit de SMS de cette entreprise, y compris les SMS de service.",
+      "noConfirm": "Pas de confirmation par SMS, car cette personne s’est adressée directement à l’entreprise.",
+      "noMatch": "Aucune entrée ne correspond.",
+      "number": "Numéro de téléphone",
+      "record": "Inscrire une demande d’arrêt",
+      "recordWhy": "Pour une personne qui vous a demandé, autrement que par SMS, de ne plus recevoir de SMS. Un SMS envoyé depuis un nom d’expéditeur ne peut pas recevoir de réponse STOP : c’est donc ainsi qu’elle se désinscrit.",
+      "recordedBy": "Inscrit à votre nom. Prend effet immédiatement, pour tous les SMS de cette entreprise.",
+      "remove": "Retirer",
+      "removeBody": "Seulement si cette personne a de nouveau accepté de recevoir des SMS. La retirer n’enregistre pas un oui : elle ne reçoit toujours que les SMS qu’elle a acceptés.",
+      "removeTitle": "Retirer ce numéro de la liste ?",
+      "save": "Arrêter les SMS vers ce numéro",
+      "search": "Rechercher un numéro",
+      "start": "Une réponse START lève le blocage chez le fournisseur et retire le numéro de cette liste, mais ce n’est pas un oui. La personne doit encore donner de nouveau son accord avant tout SMS.",
+      "why": {
+        "erased": "Personne effacée",
+        "hand": "A demandé à l’entreprise",
+        "provider": "Signalé par le fournisseur",
+        "reply": "A répondu STOP"
+      },
+      "whyAny": "Motif : tous",
+      "deskWhy": "Recherchez un numéro à la fois. La liste complète contient les clients de toutes les applications : seule la personne qui gère les SMS la voit.",
+      "lookup": "Rechercher",
+      "lookupNone": "Ce numéro n’est pas sur la liste.",
+      "lookupFound": "Sur la liste depuis le {date} : {why}.",
+      "liftTitle": "Envoyer de nouveau des SMS à une personne effacée ?",
+      "liftWhy": "Uniquement pour un numéro qui a changé de main ou qui est partagé, quand son titulaire a de nouveau accepté les SMS. Saisissez le numéro et les mots qu’il a acceptés : ils sont conservés à votre nom.",
+      "liftFailed": "Rien n’a été levé. Vérifiez qu’il s’agit bien du numéro pour lequel cette entrée a été conservée.",
+      "liftPurpose": "A accepté",
+      "liftService": "SMS de service",
+      "liftMarketing": "SMS marketing",
+      "liftWords": "Les mots acceptés",
+      "liftVersion": "Version de ces mots",
+      "lift": "Enregistrer l’accord et lever",
+      "liftOpen": "Lever"
+    },
+    "tab": {
+      "activity": "Activité",
+      "setup": "Configuration",
+      "stop": "Liste « pas de SMS »",
+      "templates": "Modèles",
+      "conversations": "Conversations",
+      "marketing": "Marketing"
+    },
+    "templates": {
+      "col": {
+        "app": "Application",
+        "languages": "Langues",
+        "name": "Modèle",
+        "segments": "Segments au maximum"
+      },
+      "emptyBody": "Les applications qui envoient des SMS apportent leurs propres modèles. Installez-en une depuis la page des applications, et ses modèles apparaissent ici pour être modifiés.",
+      "emptyTitle": "Aucune application n’a encore installé de modèle de SMS",
+      "languagesOf": "{count} sur {total}",
+      "notConnected": "Aucun fournisseur n’est connecté : ces modèles n’envoient donc encore rien.",
+      "openApps": "Ouvrir les modules et applications",
+      "openSetup": "Ouvrir la Configuration",
+      "segmentsNote": "Les segments sont comptés avec des valeurs d’exemple et la ligne de désinscription. Les valeurs propres à chaque client peuvent changer ce nombre."
+    },
+    "test": {
+      "cost": "Cela utilise votre compte fournisseur et peut coûter une petite somme.",
+      "fixed": "Le SMS de test contient toujours ces mots : ce bouton ne peut donc rien envoyer d’autre.",
+      "limited": "Trop de SMS de test. Réessayez dans quelques minutes.",
+      "message": "Le SMS de test",
+      "notReady": "Connectez d’abord un fournisseur et choisissez un expéditeur.",
+      "notTaken": "Non envoyé",
+      "open": "Envoyer un SMS de test",
+      "refused": "Non envoyé",
+      "send": "Envoyer le test",
+      "sending": "Envoi…",
+      "sent": "Transmis à {provider}",
+      "sentLine": "Un SMS de test ne reçoit pas de rapport de remise ici : regardez donc le téléphone. Avec une clé de test, rien n’est remis.",
+      "sub": "Un SMS fixe, vers un téléphone que vous avez en main.",
+      "title": "Envoyer un SMS de test",
+      "to": "Numéro de téléphone",
+      "toHelp": "Avec + et l’indicatif du pays, ou un numéro local du pays défini ci-dessus.",
+      "unknownLine": "Nous n’avons pas reçu de réponse de {provider}. Consultez son journal des messages avant d’en envoyer un autre.",
+      "own": "Envoyez-le sur votre propre téléphone. Il compte dans la limite de SMS du jour, et vous pouvez tester au plus deux numéros différents par jour.",
+      "ownNumber": "Un SMS de test part vers votre propre numéro. Vous avez déjà testé d’autres numéros aujourd’hui : réessayez demain.",
+      "dailyLimit": "La limite de SMS du jour est atteinte, SMS de test compris."
+    },
+    "title": "SMS",
+    "conv": {
+      "noApp": "Aucune app",
+      "lastAutomated": "Un SMS automatique",
+      "unreadCount": "{count, plural, one {# message non lu} other {# messages non lus}}",
+      "stoppedBadge": "A demandé l’arrêt",
+      "stopLine": "A répondu STOP. Plus aucun SMS de cette entreprise ne part vers ce numéro.",
+      "stopConfirmed": "Une seule confirmation simple est partie, sans question ni offre.",
+      "stopNotConfirmed": "Aucune confirmation n’est partie.",
+      "startLine": "A répondu START. Le blocage chez le fournisseur est levé, mais ce n’est pas un oui : la personne doit de nouveau accepter avant tout SMS.",
+      "appText": "SMS automatique de {app}, modèle {template}. Son texte n’est pas conservé.",
+      "helpLine": "A envoyé HELP. Le fournisseur a répondu avec vos coordonnées.",
+      "by": "Répondu par {name}",
+      "held": "Votre réponse attend les heures d’envoi. Elle part à {time}.",
+      "queued": "Votre réponse est en file pour partir maintenant.",
+      "replyLabel": "Votre réponse",
+      "optOutContact": "Une ligne donnant votre téléphone ou e-mail pour arrêter les SMS est ajoutée à la fin. L’équipe enregistre les demandes reçues ainsi.",
+      "optOutReply": "« {line} » est ajouté à la fin et compte dans la longueur.",
+      "answering": "La personne a écrit ces 7 derniers jours : une réponse n’a pas besoin de son propre oui. Un STOP l’arrête quand même.",
+      "send": "Envoyer la réponse",
+      "markedRead": "Marqué comme lu.",
+      "back": "Toutes les conversations",
+      "openRecord": "Ouvrir la fiche",
+      "markRead": "Marquer comme lu",
+      "readBy": "Lu par {name}",
+      "stopState": "Liste « pas de SMS »",
+      "stoppedYes": "Sur la liste « pas de SMS ». Rien ne part vers ce numéro.",
+      "stoppedNo": "Pas sur la liste « pas de SMS ».",
+      "consentState": "Répondre",
+      "answeringYes": "La personne a écrit ces 7 derniers jours : une réponse n’a pas besoin d’un autre oui.",
+      "answeringNo": "Une réponse a besoin de son oui aux SMS, comme tout SMS.",
+      "replyState": "Ses réponses",
+      "canReplyYes": "La personne peut répondre par SMS.",
+      "canReplyNo": "Cette personne ne peut pas répondre par SMS.",
+      "messages": "Messages",
+      "older": "Afficher les messages précédents",
+      "noAccess": "Vous ne pouvez pas lire les SMS des clients. La personne qui gère ce serveur peut vous en donner le droit, pour toutes les apps ou pour une seule.",
+      "reach": {
+        "title": "Les réponses n’atteignent pas ce serveur",
+        "notConnected": "Aucun fournisseur n’est connecté : aucune réponse ne peut arriver ici. Connectez-en un dans Configuration.",
+        "desktop": "L’app de bureau peut envoyer des SMS, mais les réponses et STOP ne l’atteignent pas : aucun nouveau message n’arrivera ici.",
+        "keyUnreadable": "La clé du fournisseur est illisible sur ce serveur : aucune réponse ne peut arriver ici. Collez-la de nouveau dans Configuration.",
+        "noDoor": "Ce serveur n’a pas d’adresse https publique. Il peut envoyer des SMS, mais les réponses et STOP ne l’atteignent pas : aucun nouveau message n’arrivera ici.",
+        "notHeardTitle": "Aucune réponse n’a encore atteint ce serveur",
+        "notHeard": "Configuré, mais aucune réponse n’est encore arrivée. Dans Configuration, choisissez « Afficher l’adresse de réponse », donnez-la à votre fournisseur, puis envoyez une réponse de test. Les réponses des clients s’affichent ici dès qu’une arrive."
+      },
+      "filterApp": "App",
+      "allApps": "Toutes les apps",
+      "unreadOnly": "Non lus uniquement",
+      "unreadTotal": "{count, plural, =0 {Rien de non lu} one {# non lu} other {# non lus}}",
+      "recorded": "La lecture et les réponses sont enregistrées.",
+      "emptyUnread": "Rien de non lu.",
+      "empty": "Aucune conversation pour l’instant.",
+      "emptyBody": "Quand un client répond à un SMS, la conversation s’affiche ici. Seules les apps dont les réponses sont activées les conservent.",
+      "listLabel": "Conversations",
+      "noMatch": "Aucune conversation ne correspond.",
+      "pick": "Choisissez une conversation pour la lire.",
+      "block": {
+        "notAllowed": "Vous pouvez lire cette conversation, mais pas y répondre. Demandez au propriétaire le droit de répondre.",
+        "stopped": "Cette personne a demandé à ne plus recevoir de SMS. Vous ne pouvez pas répondre ici.",
+        "notConnected": "Aucun fournisseur n’est connecté : rien ne peut partir. Connectez-en un dans Configuration.",
+        "noConsent": "Cette personne n’a pas donné son oui aux SMS à cette app et n’a pas écrit ces 7 derniers jours : aucune réponse ne peut partir.",
+        "cannotReceive": "Ce numéro ne peut pas recevoir de SMS.",
+        "other": "Aucune réponse ne peut partir d’ici pour le moment."
+      },
+      "refused": {
+        "notAllowed": "Non envoyé. Vous pouvez lire cette conversation, mais pas y répondre.",
+        "earlierOpen": "Non envoyé. La même réponse est encore en route. Attendez-la avant de renvoyer.",
+        "other": "Non envoyé.",
+        "noConsent": "Non envoyé. Cette personne n’a pas donné son oui aux SMS à cette app."
+      },
+      "fail": {
+        "forbidden": "Vous ne pouvez pas répondre à cette conversation.",
+        "gone": "Cette conversation n’existe plus.",
+        "network": "Le serveur est injoignable. Rien n’est parti. Réessayez."
+      },
+      "maskedForYou": "Votre rôle n’affiche pas les numéros de téléphone en entier.",
+      "maskedList": "Votre rôle n’affiche qu’une partie de chaque numéro."
+    },
+    "replies": {
+      "title": "Réponses par app",
+      "on": "Réponses conservées",
+      "off": "Réponses désactivées",
+      "startsOff": "Désactivé à l’installation : les clients de cette app peuvent écrire des choses aussi privées que des symptômes.",
+      "changedBy": "Modifié par {name}",
+      "askTitle": "Conserver les réponses à {app} ?",
+      "askBody": "Cette app démarre réponses désactivées, car ses clients peuvent écrire des choses aussi privées que des symptômes. Une fois activées, tout ce qu’ils écrivent est conservé ici un an et lisible par toute personne autorisée à lire les SMS de cette app.",
+      "askYes": "Activer les réponses",
+      "subtitle": "Si la réponse d’un client aux SMS d’une app est conservée comme conversation.",
+      "notRead": "Quand les réponses d’une app sont désactivées, la réponse n’est pas conservée. L’expéditeur reçoit une seule réponse fixe, au plus une fois par mois : « ce numéro n’est pas consulté », avec votre téléphone ou e-mail. Un STOP fonctionne toujours.",
+      "none": "Aucune app n’est encore installée.",
+      "noAppOn": "Une réponse à un SMS qu’aucune app n’a envoyé est aussi conservée.",
+      "noAppOff": "Une réponse à un SMS qu’aucune app n’a envoyé n’est pas conservée, car une app ici a ses réponses désactivées."
+    },
+    "mkt": {
+      "hours": {
+        "days": "du lundi au samedi",
+        "line": "Les SMS marketing partent de {from} à {to}, {days}, à l’heure de chaque personne. Une heure en dehors passe à la prochaine ouverture. Un pays à plusieurs fuseaux horaires ne les reçoit que lorsque les heures sont ouvertes dans tous.",
+        "short": "Ils partent de {from} à {to}, {days}, à l’heure de chaque personne."
+      },
+      "refusals": {
+        "title": "Les SMS marketing ne peuvent pas encore partir de ce serveur",
+        "serviceStill": "Les SMS de service partent comme avant."
+      },
+      "locked": {
+        "title": "Les SMS marketing ne sont pas encore disponibles",
+        "preview": "Vous pouvez quand même voir qui un SMS marketing atteindrait. L’envoi et la programmation arrivent dans une version ultérieure.",
+        "short": "Pas encore disponible dans cette version",
+        "body": "Les SMS marketing ne sont pas encore disponibles dans cette version. Les SMS de service et les conversations fonctionnent normalement."
+      },
+      "yes": {
+        "saved": "Son oui au marketing est enregistré à votre nom. Là où son pays l’exige, un e-mail de confirmation lui part maintenant.",
+        "title": "Enregistrer un oui au marketing",
+        "why": "Uniquement pour une personne qui vous a dit oui aux SMS marketing, avec ces mots. Un oui par e-mail ou à une newsletter ne compte jamais. Personne n’est invité à répondre YES.",
+        "how": "Comment la personne a dit oui",
+        "paper": "Sur papier",
+        "wording": "Les mots qu’elle a acceptés",
+        "version": "Version de ces mots",
+        "save": "Enregistrer son oui",
+        "savedLocked": "Son oui au marketing est enregistré à votre nom."
+      },
+      "confirm": {
+        "ask": "Demander une confirmation par e-mail",
+        "inPerson": "Confirmé en personne",
+        "sent": "Un e-mail de confirmation est en route. La personne reçoit les SMS marketing une fois qu’elle a confirmé.",
+        "notNeeded": "Son pays n’exige pas de confirmation.",
+        "already": "La personne a déjà confirmé.",
+        "noConsent": "La personne n’a pas de oui au marketing à confirmer. Enregistrez d’abord son oui.",
+        "noRow": "Sa ligne ou son numéro de mobile a disparu.",
+        "noEmail": "Pas encore confirmable : la personne n’a pas d’adresse e-mail. Demandez-lui en personne.",
+        "noOrigin": "Ce serveur n’a pas d’adresse publique : le lien de l’e-mail ne pourrait pas s’ouvrir. Demandez-lui en personne.",
+        "noMail": "Aucun serveur de messagerie n’est configuré : aucun e-mail ne peut partir. Demandez-lui en personne.",
+        "notSent": "Aucun e-mail de confirmation n’est parti. Demandez-lui en personne.",
+        "locked": "Aucun e-mail de confirmation ne part tant que les SMS marketing ne sont pas disponibles dans cette version.",
+        "held": "Un e-mail de confirmation est déjà parti aujourd’hui vers cette personne ou cette adresse. Redemandez demain.",
+        "doNotEmail": "Son adresse e-mail est sur la liste « pas d’e-mail » : aucun e-mail de confirmation ne part. Demandez-lui en personne."
+      },
+      "who": {
+        "ok": "Qui le reçoit",
+        "title": "Qui est exclu",
+        "okLine": "{count, plural, one {# personne peut} other {# personnes peuvent}} recevoir ce SMS.",
+        "confirmWhy": "Chacun attend de confirmer par e-mail. Une personne sans e-mail ne peut pas encore être confirmée : demandez-lui en personne, puis enregistrez-le ici.",
+        "previous": "Précédent",
+        "next": "Suivant"
+      },
+      "reach": {
+        "line": "{canSend} sur {people} peuvent le recevoir.",
+        "seeWho": "Voir qui"
+      },
+      "unfilled": "Rien ne remplit {names} dans ce modèle. Donnez-lui une valeur de secours dans Modèles, ou retirez-le.",
+      "country": {
+        "title": "Les SMS marketing ne peuvent pas aller vers ces pays, car on ne peut pas y répondre STOP.",
+        "service": "Les SMS de service vers eux fonctionnent toujours, avec un arrêt passant par vous."
+      },
+      "countries": {
+        "caption": "Par pays",
+        "country": "Pays",
+        "people": "Personnes",
+        "canSend": "Peuvent le recevoir",
+        "when": "Quand",
+        "noWindow": "Aucune heure d’envoi ouverte dans tous ses fuseaux horaires d’ici deux semaines",
+        "now": "À l’heure choisie",
+        "opens": "Déplacé à {time}, à l’ouverture des heures"
+      },
+      "daily": {
+        "days": "Il reste {left} SMS sur {limit} aujourd’hui : l’envoi s’étalera sur {days} jours.",
+        "today": "Il reste {left} SMS sur {limit} aujourd’hui.",
+        "used": "Aujourd’hui : {used} SMS sur {limit} utilisés, SMS de service compris."
+      },
+      "new": {
+        "title": "Nouveau SMS marketing",
+        "onlyAgreed": "Uniquement les personnes qui ont accepté les SMS marketing.",
+        "name": "Nom",
+        "nameHelp": "Pour vous et votre équipe. Les clients ne le voient jamais.",
+        "template": "Modèle",
+        "noTemplate": "Aucun modèle de SMS pour l’instant",
+        "table": "Personnes",
+        "noTable": "Aucune table de personnes à qui vous pouvez écrire",
+        "tableHidden": "{app} · {table} (numéros masqués pour vous)",
+        "view": "Vue enregistrée",
+        "everyone": "Tout le monde dans la table",
+        "when": "Quand",
+        "now": "Dès que les heures le permettent",
+        "later": "À une heure précise",
+        "at": "Envoyer à",
+        "check": "Voir qui il atteint",
+        "schedule": "Programmer pour {count, plural, one {# personne} other {# personnes}}",
+        "send": "Envoyer à {count, plural, one {# personne} other {# personnes}}",
+        "look": "Voir qui un SMS marketing atteindrait"
+      },
+      "results": {
+        "people": "Personnes",
+        "sent": "Transmis au fournisseur",
+        "delivered": "Remis",
+        "failed": "Échec",
+        "unknown": "Inconnu",
+        "skipped": "Ignorés",
+        "waiting": "Encore à envoyer",
+        "optOuts": "Désinscrits ensuite",
+        "sentNote": "« Transmis au fournisseur » n’est pas « remis » : remis ne s’affiche que lorsque le fournisseur le signale.",
+        "waitingUntil": "La limite du jour est atteinte. L’envoi reprend à {time}.",
+        "skippedBy": "Ignorés, par raison",
+        "who": "Chaque personne",
+        "forbidden": "Vous ne pouvez lire que certaines de ces personnes, ou aucun de leurs numéros : la liste ne vous est pas montrée.",
+        "open": "Résultats"
+      },
+      "cancel": {
+        "open": "Annuler cet envoi",
+        "title": "Annuler « {name} » ?",
+        "body": "Plus rien n’est transmis au fournisseur, et les SMS qui attendent encore leurs heures ne partent pas. Les SMS déjà transmis ne peuvent pas être rappelés.",
+        "keep": "Le garder",
+        "yes": "Annuler l’envoi",
+        "done": "L’envoi est annulé."
+      },
+      "title": "SMS marketing",
+      "never": "Jamais vers un prospect trouvé ou une liste achetée, jamais depuis un nom d’expéditeur, et jamais là où l’on ne peut pas répondre STOP.",
+      "empty": "Aucun SMS marketing n’a encore été envoyé.",
+      "runs": "SMS marketing",
+      "col": {
+        "name": "Nom",
+        "status": "Statut",
+        "when": "Quand",
+        "reached": "Transmis · remis",
+        "of": "sur {count}"
+      },
+      "made": {
+        "scheduled": "Programmé pour {time}.",
+        "now": "Il part maintenant, dans les heures d’envoi."
+      },
+      "refusal": {
+        "operatorOff": "Les SMS sont désactivés sur ce serveur par la personne qui le gère.",
+        "marketingOff": "Le marketing est désactivé sur ce serveur par la personne qui le gère.",
+        "notConnected": "Aucun fournisseur n’est connecté, ou sa clé est illisible. Connectez-en un dans Configuration.",
+        "noSender": "Votre compte fournisseur n’a pas de numéro d’envoi. Ajoutez-en un dans Configuration.",
+        "fromName": "Le marketing ne peut pas partir d’un nom d’expéditeur, car celui-ci ne peut pas recevoir STOP. Ajoutez un numéro pour ce pays dans votre compte fournisseur.",
+        "noDoor": "Ce serveur ne peut pas recevoir STOP : les SMS marketing sont désactivés.",
+        "templateOff": "Ce modèle n’a aucune langue activée.",
+        "asksYes": "Ce modèle demande de répondre YES. Une réponse YES peut lever un blocage chez le fournisseur. Faites plutôt accepter sur un formulaire.",
+        "templateRefused": "Ce modèle ne peut pas partir en SMS : il contient un code, un lien de connexion ou de sondage, ou une valeur QR.",
+        "other": "Les SMS marketing ne peuvent pas partir de ce serveur pour le moment.",
+        "desktop": "L’app de bureau ne peut pas recevoir les réponses d’un fournisseur.",
+        "networkOff": "Les fonctions réseau de ce serveur sont désactivées : une réponse STOP ne peut pas l’atteindre.",
+        "noDoorDetail": "Il n’a pas d’adresse https publique : une réponse STOP ne peut pas l’atteindre.",
+        "notHeard": "Aucune réponse n’a encore atteint ce serveur : les SMS marketing sont désactivés jusqu’à ce qu’une arrive.",
+        "notHeardDetail": "Dans Configuration, choisissez « Afficher l’adresse de réponse », donnez-la à votre fournisseur, puis envoyez une réponse de test."
+      },
+      "skip": {
+        "noPhone": "Non envoyé. Sa ligne n’a pas de numéro de mobile.",
+        "sample": "Non envoyé. C’est une ligne des données d’exemple de l’app.",
+        "foundLead": "Non envoyé. Un outil de recherche de prospects a trouvé cette personne. Le marketing ne part jamais vers des prospects trouvés.",
+        "sameNumber": "Pas envoyé deux fois. Une autre ligne a le même numéro, qui reçoit un seul SMS.",
+        "outOfReach": "Non envoyé. Sa ligne a disparu, ou n’est plus à votre portée.",
+        "phoneChanged": "Non envoyé. Sa ligne contient maintenant un autre numéro.",
+        "runFailed": "Non envoyé. L’envoi s’est arrêté avant son tour.",
+        "noLanguage": "Non envoyé. Le modèle n’a aucune langue dans laquelle lui écrire.",
+        "needsConfirm": "Non envoyé. Son pays exige d’abord une confirmation, par le lien de l’e-mail ou en personne. Personne n’est jamais invité à répondre YES.",
+        "other": "Non envoyé."
+      },
+      "state": {
+        "scheduled": "Programmé",
+        "running": "En cours d’envoi",
+        "waiting": "Attend la limite de demain",
+        "done": "Transmis",
+        "cancelled": "Annulé",
+        "failed": "Arrêté"
+      },
+      "audience": {
+        "notPeople": "Cette table n’est pas une table de personnes déclarée par une app avec un numéro de mobile.",
+        "cannotSend": "Vous ne pouvez plus envoyer de marketing.",
+        "cannotRead": "Vous ne pouvez pas lire cette table.",
+        "phones": "Votre rôle n’affiche pas en entier les numéros de mobile de cette table : vous ne pouvez pas écrire à ses personnes.",
+        "viewGone": "Cette vue enregistrée n’existe plus, ou n’est pas à vous.",
+        "viewSearch": "Une vue enregistrée avec une recherche ne peut pas choisir qui reçoit un SMS. Utilisez-en une avec des filtres seulement.",
+        "viewHidden": "Cette vue enregistrée filtre sur une colonne que votre rôle ne peut pas lire.",
+        "other": "Impossible d’envoyer des SMS à cette table."
+      },
+      "inPerson": {
+        "confirmed": "Enregistré à votre nom : la personne a confirmé.",
+        "superseded": "Une réponse plus récente a remplacé ce oui. Enregistrez d’abord de nouveau son oui."
+      }
+    },
+    "address": {
+      "copied": "Copié dans le presse-papiers.",
+      "twilio": {
+        "open": "Dans Twilio, ouvrez « Phone Numbers », puis « Active numbers », et choisissez le numéro depuis lequel vous envoyez.",
+        "paste": "Sous « Messaging », réglez « A message comes in » sur « Webhook », collez l’adresse de réponse en entier, y compris la partie après #, et gardez HTTP POST. Enregistrez.",
+        "service": "Si le numéro fait partie d’un Messaging Service, collez-la plutôt dans les réglages Integration de ce service."
+      },
+      "test": "Depuis votre propre téléphone, envoyez n’importe quel mot à votre numéro. Dès son arrivée, cette carte indique « Les réponses arrivent ».",
+      "telnyx": {
+        "open": "Dans Telnyx, ouvrez « Messaging » et choisissez votre profil de messagerie.",
+        "paste": "Sous « Inbound », collez l’adresse de réponse comme URL de webhook, avec la version 2 de l’API. Enregistrez."
+      },
+      "show": "Afficher l’adresse de réponse",
+      "none": "Il n’y a pas encore d’adresse à donner : ce serveur n’est pas joignable de l’extérieur.",
+      "inbound": "Adresse de réponse",
+      "copyInbound": "Copier l’adresse de réponse",
+      "status": "Rapports de remise (status callback)",
+      "copyStatus": "Copier l’adresse des rapports de remise",
+      "statusLine": "La même adresse. Adminium la transmet avec chaque SMS : collez-la seulement là où votre fournisseur demande un status callback.",
+      "secret": "Gardez cette adresse pour vous et votre fournisseur. Qui l’a ne peut que frapper à la porte : chaque message doit quand même être signé par votre fournisseur."
+    },
+    "failed": {
+      "kind": {
+        "reply": "Réponse",
+        "delivery": "Rapport de remise",
+        "optOut": "Désinscription chez le fournisseur"
+      },
+      "holds": "Retient les SMS vers ce numéro",
+      "when": "Reçu le {date} · {reason}",
+      "until": "Il peut s’agir d’une demande d’arrêt : aucun SMS ne part vers ce numéro tant que vous ne l’avez pas réessayé ou fermé, ou jusqu’au {date}, quand son contenu est supprimé.",
+      "retry": "Réessayer",
+      "close": "Fermer",
+      "heading": "Réponses qui n’ont pas pu être lues",
+      "summary": "{failed, plural, one {# n’a pas pu être traité} other {# n’ont pas pu être traités}}, {holding, plural, one {# retient des SMS} other {# retiennent des SMS}}.",
+      "retryAll": "Tout réessayer"
+    }
+  },
+  "folderAccess": {
+    "allowed": "Accès public autorisé.",
+    "takenBack": "Accès public retiré.",
+    "changed": "L’application a changé depuis l’affichage de cette liste. Vérifiez-la de nouveau, puis autorisez-la.",
+    "openIntro": "Autorisé. Les écrans clients de l’application peuvent :",
+    "moreIntro": "L’application demande maintenant davantage. Tant que personne ne l’autorise, ses écrans clients continuent avec ce qui était autorisé. Ils pourraient aussi :",
+    "closedIntro": "Personne ne l’a encore autorisé : les écrans clients de l’application s’ouvrent, mais ne peuvent rien lire ni enregistrer. Ils doivent pouvoir :",
+    "widerIntro": "Et là où ils le peuvent déjà, ils verraient ou feraient davantage :",
+    "failed": "L’accès public n’a pas été modifié",
+    "leftOut": "Autorisé, sauf ceci :",
+    "takeBack": "Le retirer",
+    "takeBackHelp": "Le retirer ferme aussitôt les écrans clients de l’application à tout le monde. Vous pourrez l’autoriser de nouveau ici.",
+    "allowHelp": "Toute personne qui peut ouvrir les écrans clients de l’application pourra alors le faire, sans se connecter. Vous pourrez le retirer ici."
   }
 } as const;

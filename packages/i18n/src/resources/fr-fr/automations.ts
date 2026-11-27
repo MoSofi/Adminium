@@ -133,7 +133,9 @@ export default {
     "stopDesc": "Interrompre cette exécution ici",
     "document": "Générer un document",
     "digest": "Envoyer un récapitulatif à chacun",
-    "digestDesc": "Un e-mail par personne, avec ses propres lignes"
+    "digestDesc": "Un e-mail par personne, avec ses propres lignes",
+    "text": "Envoyer un SMS",
+    "textDesc": "Un SMS court, depuis un modèle de SMS"
   },
   "node": {
     "email": {
@@ -184,6 +186,10 @@ export default {
     },
     "digest": {
       "summary": "{template} · {count, plural, one {# section} other {# sections}}"
+    },
+    "text": {
+      "sub": "Modèle · à choisir",
+      "summary": "SMS · {template} → {to}"
     }
   },
   "event": {
@@ -459,6 +465,30 @@ export default {
       "skipped": "aucun document établi · {reason}",
       "would": "Établirait {kind} · {name}",
       "off": "correspondance désactivée · {name}"
+    },
+    "text": {
+      "queued": "SMS mis en file pour {to}",
+      "held": "SMS retenu pour {to} jusqu’à {at} : hors des heures d’envoi",
+      "would": "Enverrait un SMS à {to}",
+      "wouldHold": "Retiendrait un SMS pour {to} jusqu’à {at} : hors des heures d’envoi",
+      "notSent": "Aucun SMS envoyé : {reason}",
+      "reason": {
+        "number": "le numéro est illisible",
+        "cannotReceive": "ce numéro ne peut pas recevoir de SMS",
+        "country": "les SMS ne partent pas vers ce pays",
+        "kind": "ce type de SMS ne peut pas partir d’ici",
+        "stopped": "cette personne ne veut plus de SMS",
+        "noConsent": "cette personne n’a pas accepté les SMS",
+        "template": "le modèle ou une valeur qu’il contient ne peut pas être envoyé",
+        "unfilled": "un champ n’a pas de valeur",
+        "optOut": "aucun moyen de désinscription possible pour cet expéditeur",
+        "notConnected": "aucun fournisseur de SMS n’est connecté",
+        "off": "les SMS sont désactivés sur ce serveur",
+        "limit": "la limite de SMS du jour est atteinte",
+        "hours": "les heures d’envoi le retiendraient trop longtemps",
+        "sample": "ceci est une ligne d’exemple",
+        "open": "un envoi précédent de cette étape est encore ouvert"
+      }
     }
   },
   "dur": {
@@ -550,5 +580,21 @@ export default {
     "budget": "Jusqu’à 50 recherches par jour pour les règles, sur chaque registre.",
     "pick": "Registres · en choisir un",
     "summary": "Champs vides depuis {registers}"
+  },
+  "text": {
+    "characters": "caractères",
+    "checked": "Le consentement, la liste « pas de SMS », les heures d’envoi et la limite du jour sont vérifiés au moment de l’envoi. Un SMS qui ne peut pas partir est ignoré, et l’exécution continue.",
+    "estimate": "estimation, pour un enregistrement d’exemple",
+    "fillWith": "Un texte, ou une colonne de l’enregistrement",
+    "noMoment": "Pas de moment précis : envoyer dès que les heures le permettent",
+    "noProvider": "Connectez d’abord un fournisseur dans SMS.",
+    "noTemplates": "Aucune application n’a encore installé de modèle de SMS.",
+    "notAfter": "Ne jamais envoyer après",
+    "openTexts": "Ouvrir SMS",
+    "segments": "segments",
+    "standard": "Standard",
+    "template": "Modèle de SMS",
+    "to": "Colonne du numéro de téléphone",
+    "unicode": "Unicode"
   }
 } as const;

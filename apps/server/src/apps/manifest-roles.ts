@@ -22,10 +22,21 @@
  *                              notice or the websites. Shown on the install check.
  *   `accounts:@:connect|send-link|disconnect`  a row's connected account, for
  *                              the rows this role reaches
+ *   `texts:@:read`             THIS app's text conversations: reading them, or
+ *   `texts:@:reply`            reading and answering them and texting the
+ *                              number on a row this role reaches
+ *                              (`texts:<appKey>:read|reply`)
  *   `payments:@:refund`        give back the money paid online for THIS app's
  *                              records (`payments:<appKey>:refund`, D20); never
  *                              the install's refund right. Shown on the install
  *                              check, ticked; the installer may untick it.
+ *   `shipping:@:book`          buy labels for THIS install's orders, within the
+ *   `shipping:@:cancel`        limits its owner sets; ask for a label's refund;
+ *   `shipping:@:customs`       declare customs. Three rights, because a packer
+ *                              who books is promised never to cancel. Shown on
+ *                              the install check, each ticked; the installer
+ *                              may untick one right of one role. An update
+ *                              that adds one asks first.
  *
  * `read_pii` shows the table's personal columns in clear (crud/mask.ts): a
  * reception that rings patients holds it on the patients table.
@@ -52,7 +63,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appPeoplePermission, appRefundPermission, type AccountAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, type AccountAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -84,12 +95,16 @@ const PRIVACY_PEOPLE = /^privacy:@:people$/;
 const PRIVACY_PEOPLE_GRANT = 'system:privacy:people';
 /** Giving back the money paid online for the app's own records: the one payments right an app's role may carry. */
 const PAYMENTS_REFUND = /^payments:@:refund$/;
+/** The rights on the app's own labels an app's role may carry. */
+const SHIPPING_GRANT = /^shipping:@:(book|cancel|customs)$/;
 /** What a role may do about a row's connected account: connect it, send a link for it, or end it. */
 const ACCOUNTS = /^accounts:@:(connect|send-link|disconnect)$/;
 /** Inviting and stopping the app's ordinary staff through its own door. */
 const PEOPLE_MANAGE = /^people:@:manage$/;
 /** Making the accountant's leave report, which names people and their kinds of leave. */
 const LEAVE_REPORT = /^leave:@:report$/;
+/** What a role may do with the app's own text conversations: read them, or read and answer them. */
+const TEXTS = /^texts:@:(read|reply)$/;
 
 /**
  * An app role's slug: `<key>-<role>` for the install holding the bare
@@ -278,6 +293,10 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (PAYMENTS_REFUND.test(grant)) {
         // The money an app takes is its own business's: an add-on's role is never given it.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+      } else if (SHIPPING_GRANT.test(grant)) {
+        // Labels are bought for an app's own orders, which its `shipping` block names.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+        else if ((manifest as { shipping?: unknown }).shipping === undefined) refuse(`"${grant}" needs the app's "shipping" block, which says where its orders keep an address`);
       } else if (ACCOUNTS.test(grant)) {
         // Whose outside account is connected is the business's to say, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -287,6 +306,9 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (LEAVE_REPORT.test(grant)) {
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
         else if (!(manifest.requiredSchema?.tables ?? []).some((table) => (table as { leave?: unknown }).leave !== undefined)) refuse(`"${grant}" opens the leave report, and this app has no leave table`);
+      } else if (TEXTS.test(grant)) {
+        // What the business's customers write to it is the business's, through its own app's roles.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
       } else if (PRIVACY_PEOPLE.test(grant)) {
         // An add-on's role is never given people's data: it is the business's to give, through its own apps' roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -298,7 +320,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report or accounts:@:connect|send-link|disconnect)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -379,6 +401,18 @@ export function refundGrantsOf(manifest: Manifest): { role: string; roleName: st
   return roles.flatMap((role) => (grantsOf(role, roles).some((grant) => PAYMENTS_REFUND.test(grant)) ? [{ role: roleSlugFor(manifest.key, role.key), roleName: role.name }] : []));
 }
 
+/** The roles that would hold a right on the app's own labels, one entry per role and right. */
+export function shippingGrantsOf(manifest: Manifest): { role: string; roleName: string; action: ShippingAction }[] {
+  if (!ownsBlocks(manifest) || manifest.kind !== 'app') return [];
+  const roles = manifest.roles ?? [];
+  return roles.flatMap((role) =>
+    grantsOf(role, roles).flatMap((grant) => {
+      const action = SHIPPING_GRANT.exec(grant)?.[1] as ShippingAction | undefined;
+      return action === undefined ? [] : [{ role: roleSlugFor(manifest.key, role.key), roleName: role.name, action }];
+    }),
+  );
+}
+
 /**
  * The roles that would invite and stop the app's staff (`people:@:manage`):
  * shown on the install check, and asked about when an update adds one.
@@ -410,19 +444,21 @@ export function leaveReportGrantsOf(manifest: Manifest): { role: string; roleNam
 export function grantsAdded(
   running: Manifest | null,
   next: Manifest,
-): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf> } {
-  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [] };
+): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf>; shippingGrants: ReturnType<typeof shippingGrantsOf> } {
+  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [], shippingGrants: [] };
   const had = new Set(addOnGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.addOn}`));
   const erased = new Set(privacyGrantsOf(running).map((grant) => grant.role));
   const refunding = new Set(refundGrantsOf(running).map((grant) => grant.role));
   const managing = new Set(peopleGrantsOf(running).map((grant) => grant.role));
   const reporting = new Set(leaveReportGrantsOf(running).map((grant) => grant.role));
+  const shipping = new Set(shippingGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.action}`));
   return {
     addOnGrants: addOnGrantsOf(next).filter((grant) => !had.has(`${grant.role}\u0000${grant.addOn}`)),
     privacyGrants: privacyGrantsOf(next).filter((grant) => !erased.has(grant.role)),
     refundGrants: refundGrantsOf(next).filter((grant) => !refunding.has(grant.role)),
     peopleGrants: peopleGrantsOf(next).filter((grant) => !managing.has(grant.role)),
     leaveReportGrants: leaveReportGrantsOf(next).filter((grant) => !reporting.has(grant.role)),
+    shippingGrants: shippingGrantsOf(next).filter((grant) => !shipping.has(`${grant.role}\u0000${grant.action}`)),
   };
 }
 
@@ -433,6 +469,8 @@ export interface RolesResult {
   seeded: number;
   /** What the roles hold of the tables of the add-ons here for the app (the role-table writer's answer), when it asks for any. */
   tables?: RoleTableResult[];
+  /** Label rights a first install did not give because nobody was asked. The owner can give them on the Roles page. */
+  shippingWithheld?: { role: string; roleName: string; action: ShippingAction }[];
 }
 
 /**
@@ -450,6 +488,18 @@ export async function writeManifestRoles(input: {
   names: Readonly<Record<string, string>>;
   /** The roles (by slug) the installer unticked on the check: not given the app's refund right (`payments:@:refund`). */
   refundsUnticked?: readonly string[] | undefined;
+  /**
+   * An install's answer on the app's label rights: the rights the installer unticked, each named as the check's
+   * `shippingGrants` names it (the role by its plain `<key>-<role>` slug, whichever copy this is). Empty: the card was
+   * shown and all were kept, so each is given even if an earlier install left it settled. Undefined when no card was
+   * answered: no role is then given a right the ledger has already settled, even a role made again after a delete.
+   */
+  shippingUnticked?: readonly { role: string; action: ShippingAction }[] | undefined;
+  /**
+   * An install that showed no card and got no answer (a workspace file, the API, the CLI). It gives no label right,
+   * remembers each as settled so an update never hands it over, and leaves alone a right the role already holds.
+   */
+  shippingUnanswered?: boolean | undefined;
 }): Promise<RolesResult> {
   const { meta, manifest, connectionId } = input;
   const result: RolesResult = { created: [], seeded: 0 };
@@ -557,6 +607,10 @@ export async function writeManifestRoles(input: {
     } else if (PAYMENTS_REFUND.test(grant)) {
       const row = matrixRowsFromGrants([appRefundPermission(manifest.key)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (SHIPPING_GRANT.test(grant)) {
+      const action = SHIPPING_GRANT.exec(grant)![1] as ShippingAction;
+      const row = matrixRowsFromGrants([appShippingPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), action)]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (ACCOUNTS.test(grant)) {
       const row = matrixRowsFromGrants([appAccountsPermission(manifest.key, ACCOUNTS.exec(grant)![1] as AccountAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -565,6 +619,9 @@ export async function writeManifestRoles(input: {
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (LEAVE_REPORT.test(grant)) {
       const row = matrixRowsFromGrants([appLeaveReportPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (TEXTS.test(grant)) {
+      const row = matrixRowsFromGrants([appTextsPermission(manifest.key, TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (ADD_ON_SETTINGS.test(grant)) {
       const row = matrixRowsFromGrants([grant]).rows[0];
@@ -620,8 +677,31 @@ export async function writeManifestRoles(input: {
       seeded.delete(pair);
       changed = true;
     }
+    // The check names a role without its copy's slug, so a later copy's untick is matched on that name.
+    const checkSlug = roleSlugFor(manifest.key, declared.key);
     for (const grant of wanted) {
       const pair = `${slug}|${grant}`;
+      const shipping = manifest.kind === 'app' ? (SHIPPING_GRANT.exec(grant)?.[1] as ShippingAction | undefined) : undefined;
+      if (shipping !== undefined) {
+        if (input.shippingUnticked?.some((one) => one.role === checkSlug && one.action === shipping) === true) {
+          // Remembered as settled, so an update never hands it over. A stopped install tried again may have given it already.
+          if (!fresh) await revokeGrant(role.id, grant);
+          seeded.add(pair);
+          continue;
+        }
+        if (input.shippingUnticked === undefined && input.shippingUnanswered === true) {
+          const row = matrixRowsFromGrants([appShippingPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), shipping)]).rows[0];
+          const existing = fresh || row === undefined ? null : await permissions.find(role.id, row.resourceKind, row.resourceRef);
+          const held = row !== undefined && existing !== null && Object.entries(row.actions).every(([name, on]) => !on || (existing.actions as Record<string, boolean>)[name] === true);
+          seeded.add(pair);
+          if (!held) (result.shippingWithheld ??= []).push({ role: checkSlug, roleName: declared.name, action: shipping });
+          continue;
+        }
+        // The card showed this right ticked and the person pressed Install: what the screen said is what happens.
+        if (input.shippingUnticked !== undefined) seeded.delete(pair);
+        // A role deleted and made again by an update: the ledger cannot say whether this right was unticked, so it stays away.
+        else if (fresh && seeded.has(pair)) continue;
+      }
       // A role made a moment ago has been given nothing, whatever the ledger
       // remembers of an earlier install's role of the same name.
       if (!fresh && seeded.has(pair)) continue;
@@ -676,6 +756,12 @@ export async function writeManifestRoles(input: {
           if (row === undefined) continue;
           await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
         }
+      } else if (SHIPPING_GRANT.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const action = SHIPPING_GRANT.exec(grant)![1] as ShippingAction;
+        const row = matrixRowsFromGrants([appShippingPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), action)]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (ACCOUNTS.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appAccountsPermission(manifest.key, ACCOUNTS.exec(grant)![1] as AccountAction)]).rows[0];
@@ -689,6 +775,11 @@ export async function writeManifestRoles(input: {
       } else if (LEAVE_REPORT.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appLeaveReportPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (TEXTS.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appTextsPermission(manifest.key, TEXTS.exec(grant)![1] as TextAction)]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (ADD_ON_SETTINGS.test(grant)) {

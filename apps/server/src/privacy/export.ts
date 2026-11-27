@@ -21,6 +21,13 @@
  *   - the file is downloaded by the person who asked, and nobody else, until
  *     `retention.exportsDays` is over, when it is deleted (`sweepPrivacyExports`);
  *   - the audit log is told the counts and the keyed hash, never the address.
+ *
+ * TEXTS. The person's text records go too (`sms/export.ts`): their yes and no
+ * to texts with the words they were shown, the stop entry, their
+ * conversations in clear and the texts sent to them, found by every number on
+ * their rows. A person known only by phone is asked for by the number
+ * (`POST /privacy/phone/exports`): the job then finds the rows that hold it,
+ * and the same text records.
  */
 import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
 import { strToU8, zipSync, type Zippable } from 'fflate';
@@ -31,8 +38,11 @@ import { PRIVACY_EXPORT_REF } from '../crud/read-log-door.js';
 import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
+import type { TextExport } from '../sms/export.js';
+import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { privacyScopeOf, refuseStaffAddress } from './scope.js';
-import { findPerson, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
+import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
+import { plainValue } from './values.js';
 
 export const PRIVACY_EXPORT_KIND = 'privacy.export';
 
@@ -59,15 +69,48 @@ export function sourceCsv(rows: readonly Record<string, unknown>[]): string {
   return out;
 }
 
+/** A file of the download that is no source of the search: the text records, and the rows found by a number. */
+export interface ExtraFile {
+  id: string;
+  rows: Record<string, unknown>[];
+}
+
 /** The .zip of a person's data: a JSON and a CSV file per source with something in it. */
-export function personZip(found: PersonFound, at: number): Uint8Array {
+export function personZip(found: PersonFound, at: number, extra: readonly ExtraFile[] = []): Uint8Array {
   const files: Zippable = {};
-  for (const source of found.sources) {
+  const all: { id: string; rows: Record<string, unknown>[]; csvRows?: Record<string, unknown>[] | undefined }[] = [...found.sources, ...extra];
+  for (const source of all) {
     if (source.rows.length === 0) continue;
     files[`${source.id}.json`] = strToU8(JSON.stringify(source.rows, null, 2));
     files[`${source.id}.csv`] = strToU8(sourceCsv(source.csvRows ?? source.rows));
   }
   return zipSync(files, { mtime: new Date(at) });
+}
+
+/** What a request by phone carries in place of an address. */
+export const PHONE_SUBJECT = 'tel:';
+
+/** The rows a number was found on, as the download writes them. */
+function rowsFoundBy(rows: PersonRows): ExtraFile[] {
+  return rows.databases.flatMap((database) =>
+    database.sources
+      .filter((source) => source.rows.length > 0)
+      .map((source) => ({ id: source.id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase(), rows: source.rows.map((row) => Object.fromEntries(Object.entries(row.before).map(([column, value]) => [column, plainValue(value)]))) })),
+  );
+}
+
+/** The rows of read-logged tables among those a number was found on: written to the read log before the file exists, as an address's are. */
+function loggedRowsBy(rows: PersonRows): PersonFound['loggedRows'] {
+  return rows.databases.flatMap((database) =>
+    database.sources.flatMap((source) => {
+      const subject = source.table.table.readLog?.subject;
+      if (subject === undefined) return [];
+      return source.rows.map((row) => {
+        const whose = row.before[subject];
+        return { connectionId: source.connectionId, tableRef: source.table.id, rowKey: row.key, subjectKey: whose === null || whose === undefined ? null : String(whose) };
+      });
+    }),
+  );
 }
 
 /** Rows per source, by the source's id: what the request and the audit entry keep. */
@@ -78,6 +121,8 @@ export function countsOf(sources: readonly FoundSource[]): Record<string, number
 export interface PrivacyExportDeps extends PrivacyFindDeps {
   storage: FileStore;
   secret: string;
+  /** A person's text records (`sms/export.ts`); none are written without it. */
+  texts?: TextExport | undefined;
   now?: () => number;
 }
 
@@ -100,10 +145,27 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
   };
   if (scope === null) return refuse();
   try {
-    const address = openAddress(deps.secret, payload.address);
+    const subject = openAddress(deps.secret, payload.address);
+    const phone = subject.startsWith(PHONE_SUBJECT) ? subject.slice(PHONE_SUBJECT.length) : null;
     // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    if (!(await refuseStaffAddress(meta, scope, address).then(() => true, () => false))) return await refuse();
-    const found = await findPerson(deps, address, scope.apps);
+    if (phone === null && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
+    const country = deps.texts === undefined ? null : await deps.texts.country();
+    const extra: ExtraFile[] = [];
+    let found: PersonFound;
+    let rows: PersonRows | null = null;
+    if (phone === null) {
+      found = await findPerson(deps, subject, scope.apps);
+    } else {
+      // By the number: the rows that hold it, as the erasure by phone finds them.
+      rows = await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, '', scope.apps, { e164: phone, country });
+      found = { address: '', person: null, sources: [], lawLinked: [], loggedRows: loggedRowsBy(rows), parcelRows: [] };
+      extra.push(...rowsFoundBy(rows));
+    }
+    if (deps.texts !== undefined) {
+      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      const targets = [...(phone === null ? [] : [{ phone, person: null }]), ...textTargets(rows)];
+      extra.push(...(await deps.texts.recordsFor({ targets, country, apps: scope.apps })));
+    }
     const at = now();
     // Logged before the file exists: a log that cannot be written fails the job, and there is no file.
     if (found.loggedRows.length > 0) {
@@ -114,13 +176,13 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       ];
       for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), at);
     }
-    const bytes = Buffer.from(personZip(found, at));
+    const bytes = Buffer.from(personZip(found, at, extra));
     const fileId = newId('file');
     const filename = `person-data-${new Date(at).toISOString().slice(0, 10)}.zip`;
     const stored = await deps.storage.write({ id: fileId, kind: 'export', filename, mime: 'application/zip', bytes });
     await filesRepo(meta).create({ id: fileId, filename, mime: 'application/zip', sizeBytes: stored.sizeBytes, sha256: stored.sha256, kind: 'export', uploadedBy: payload.userId, storageKey: stored.storageKey, destinationId: stored.destinationId, storage: stored.storage }, at);
     const days = await settingsRepo(meta).get('retention.exportsDays');
-    const counts = countsOf(found.sources);
+    const counts = { ...countsOf(found.sources), ...Object.fromEntries(extra.filter((file) => file.rows.length > 0).map((file) => [file.id, file.rows.length])) };
     await repo.markReady(row.id, { fileId, counts, expiresAt: at + days * DAY_MS }, at);
     await audit('privacy.export.complete', { counts });
     return 'ready';

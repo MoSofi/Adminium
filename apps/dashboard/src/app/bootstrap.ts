@@ -299,6 +299,13 @@ export interface BootstrapData {
    */
   canImport?: boolean | undefined;
   /**
+   * The apps whose customers' texts this person reads, or answers too, by an
+   * app role (`texts:<app>:read|reply`); the console-wide keys are
+   * `texts.read` and `texts.reply` in `systemActions`. Discovery only. Absent
+   * from an older server, which is read as none.
+   */
+  textApps?: { app: string; may: 'read' | 'reply' }[] | undefined;
+  /**
    * Whether this person could export from at least one table, or manages
    * everyone's exports: the menu offers "Data exports" unless this is false.
    * A hint only, read as `canImport` is; absent from an older server.
@@ -457,6 +464,10 @@ export type SystemAction =
   | 'payments.manage'
   | 'payments.refund'
   | 'payments.view'
+  | 'shipping.manage'
+  | 'sms.manage'
+  | 'texts.read'
+  | 'texts.reply'
   | 'privacy.manage'
   | 'privacy.people'
   | 'privacy.records';
@@ -472,8 +483,11 @@ export type SystemAction =
  * is not seeded with them, and a server that sends no list has no payments.
  * Nor does the privacy key: it reads a person's data past every limit, the
  * Admin role is not seeded with it, and a server that sends no list has none.
+ * Nor does `sms.manage`: its key spends the business's money. Nor do the
+ * texts keys: a customer's text can say anything, and only the Super Admin
+ * holds them unless they are granted on purpose.
  */
-const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'privacy.manage', 'privacy.people', 'privacy.records']);
+const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records']);
 
 export function holdsSystemAction(bootstrap: BootstrapData, action: SystemAction): boolean {
   if (bootstrap.systemActions === undefined) {

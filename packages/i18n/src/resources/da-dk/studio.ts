@@ -886,6 +886,13 @@ export default {
       "refundGrants": {
         "title": "Hvem må refundere onlinebetalinger",
         "body": "Disse roller må give penge tilbage, som kunder har betalt online for denne apps poster. Fjern fluebenet ved en rolle, der ikke skal."
+      },
+      "shippingGrants": {
+        "title": "Hvem må håndtere forsendelsesetiketter",
+        "body": "Disse roller må gøre følgende med denne apps forsendelsesetiketter. Fjern fluebenet ved alt, som en rolle ikke skal gøre.",
+        "book": "Købe etiketter inden for de grænser, du sætter",
+        "cancel": "Bede om refusion af en etiket",
+        "customs": "Lave tolddeklaration"
       }
     },
     "installed": {
@@ -986,7 +993,10 @@ export default {
       "grantsAdded": {
         "title": "Denne version giver sine roller mere",
         "addOnSettings": "{roles} kan ændre indstillingerne for {addOn}, som alle de apps, den betjener, deler.",
-        "refund": "{roles} må give penge tilbage, som kunder har betalt online for denne apps poster."
+        "refund": "{roles} må give penge tilbage, som kunder har betalt online for denne apps poster.",
+        "shippingBook": "{roles} må købe forsendelsesetiketter inden for de grænser, du sætter.",
+        "shippingCancel": "{roles} må bede om refusion af en forsendelsesetiket.",
+        "shippingCustoms": "{roles} må lave tolddeklaration for en pakke."
       },
       "stopped": {
         "pages": "Opdateringen til {to} stoppede under skrivning af siderne. Intet gik tabt; siderne fra {from} er her stadig.",
@@ -2955,6 +2965,16 @@ export default {
       "wrongPassword": "Det er ikke din adgangskode.",
       "lockedRefused": "Serverens operatør har låst dette.",
       "failed": "Kontakten kunne ikke ændres. Prøv igen."
+    },
+    "shippingCard": {
+      "body": "Vælg det fragtfirma, hver app sender med, tilslut dets nøgle, og indstil etiketstørrelse og hvem der må købe etiketter.",
+      "cta": "Åbn forsendelse",
+      "heading": "Forsendelse"
+    },
+    "textsCard": {
+      "body": "Send korte sms’er til kunderne fra din egen Twilio- eller Telnyx-konto.",
+      "cta": "Åbn Sms",
+      "heading": "Sms"
     }
   },
   "source": {
@@ -3630,7 +3650,9 @@ export default {
     "phone": "Telefonapp",
     "phoneLine": "Denne app har en telefonapp til kunder. Adminium viser den ikke til nogen: Den kører på en telefon og når det, gæster må nå, med sin egen nøgle. Slår du kundeskærmene fra, stopper den også.",
     "phoneBuild": "En telefonapp, der bygges til en butik, skal bruge to ting fra denne server: dens adresse, som en telefon når den, og appens nøgle “telefonapp”.",
-    "phoneKeys": "Åbn API-nøgler"
+    "phoneKeys": "Åbn API-nøgler",
+    "customerNotAllowed": "Siderne åbner, men de kan hverken læse eller gemme noget: ingen har endnu tilladt appens offentlige adgang. Tillad den under “Offentlig adgang” på denne side.",
+    "customerConfigDecides": "Siderne åbner, men de kan hverken læse eller gemme noget: serverens adminium.config.ts tillader ikke appens offentlige adgang. Sæt apps.{key}.publicAccess til true dér, og genstart."
   },
   "uninstall": {
     "files": "Appens filer",
@@ -4727,7 +4749,8 @@ export default {
         "answers": "Formularsvar",
         "invitations": "Invitationer til undersøgelser",
         "answerFiles": "Filer sendt med formularsvar",
-        "reviews": "Anmeldelser"
+        "reviews": "Anmeldelser",
+        "shippingLabels": "Pakker og labels"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
@@ -4773,8 +4796,10 @@ export default {
         "invitations": "{count, plural, one {# invitation til en undersøgelse} other {# invitationer til undersøgelser}} i {label}, gemt uden adressen",
         "answerFiles": "{count, plural, one {# fil} other {# filer}} sendt med formularsvar i {label}",
         "chats": "{count, plural, one {# chatsamtale} other {# chatsamtaler}} i {label}, med deres beskeder",
+        "textRecords": "{count, plural, one {# sms-registrering} other {# sms-registreringer}}",
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
-        "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn"
+        "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
+        "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",
@@ -4793,6 +4818,7 @@ export default {
         "notifications": "{count, plural, one {# notifikation til personalet.} other {# notifikationer til personalet.}}",
         "campaignFailures": "{count, plural, one {# fejlet kampagneudsendelse, gemt med kampagnens udsendelseslog.} other {# fejlede kampagneudsendelser, gemt med kampagnens udsendelseslog.}}",
         "exports": "Dataeksporter, som personalet har lavet af en tabel, kan indeholde dem, indtil hver af dem udløber.",
+        "shippingBookings": "{count, plural, one {# pakkebooking med sit sporingsnummer. Fragtfirmaet og forsendelsestjenesten beholder deres egen kopi.} other {# pakkebookinger med deres sporingsnumre. Fragtfirmaerne og forsendelsestjenesten beholder deres egne kopier.}}",
         "heldValues": "{count, plural, one {# pakke, gavekort eller tilgodehavende} other {# pakker, gavekort eller tilgodehavender}} i {label} med en saldo, så indehaveren kan bruge det.",
         "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet."
       },
@@ -4809,7 +4835,11 @@ export default {
       "leftSub": "Disse kolonner kan ikke tømmes, så deres indhold bliver:",
       "leftRows": "{count, plural, one {# række} other {# rækker}}",
       "confirm": "Skriv adressen for at bekræfte",
-      "eraseForGood": "Slet for altid"
+      "eraseForGood": "Slet for altid",
+      "sharedTitle": "Et af deres numre står også på en anden persons række",
+      "sharedBody": "{numbers}: et delt eller videregivet nummer. Kun deres egne sms-data slettes. Nummerets sms’er og samtaler med den anden person bliver.",
+      "confirmPhone": "Skriv nummeret for at bekræfte",
+      "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen."
     },
     "title": "Privatliv & offentlige sider",
     "tab": {
@@ -4848,7 +4878,10 @@ export default {
       "viewsSaveFailed": "Hvor længe ting gemmes, blev ikke gemt. Prøv igen.",
       "foundPeople": "Fundne personer — {addOn}",
       "foundPeopleYears": "{count, plural, one {Gemmes i # år} other {Gemmes i # år}}",
-      "foundPeopleWhy": "Indstillet i {addOn}s indstillinger, fra de blev fundet eller sidste gang de skrev. Den, der ikke har fået at vide, hvor oplysningerne kom fra, inden fristen, slettes da."
+      "foundPeopleWhy": "Indstillet i {addOn}s indstillinger, fra de blev fundet eller sidste gang de skrev. Den, der ikke har fået at vide, hvor oplysningerne kom fra, inden fristen, slettes da.",
+      "shippingLabels": "Filer med forsendelseslabels",
+      "shippingLabelsKept": "Slettes 90 dage efter levering",
+      "shippingLabelsWhy": "En pakke, der aldrig blev leveret: 90 dage efter den sidste sporingshændelse, refusionen eller købet. Bookingen og sporingsnummeret bliver."
     },
     "downloads": {
       "processing": "Bliver lavet…",
@@ -5158,6 +5191,15 @@ export default {
       "whatZip": "Hele databasen",
       "whoOpened": "Hvem åbnede",
       "years": "{count, plural, one {# år} other {# år}}"
+    },
+    "phone": {
+      "q": "Telefonnummer",
+      "sub": "For en person, I kun kender via telefonnummeret: download eller slet alt, der er gemt med nummeret, dets sms’er og personens sms-samtykke. Skriv det med landekode.",
+      "notNumber": "Det er ikke et telefonnummer, der kan læses. Skriv det med landekode.",
+      "unavailable": "Download efter telefonnummer er ikke tilgængelig på denne server.",
+      "eraseUnavailable": "Sletning efter telefonnummer er ikke tilgængelig på denne server.",
+      "downloadLabel": "Download alt, der er gemt med dette nummer",
+      "eraseLabel": "Slet… alt, der er gemt med dette nummer"
     }
   },
   "marketingMail": {
@@ -5864,6 +5906,7 @@ export default {
       "grantAddOn": "En rettighed til indstillingerne for en tilføjelse, som denne database ikke har, udelades.",
       "appScreens": "En rettighed til en anden apps skærme tages ikke med.",
       "appScreensAll": "En rettighed til alle apps’ skærme tages ikke med.",
+      "shippingRight": "En ret til forsendelsesetiketter følger ikke med. Giv den til rollen efter installationen.",
       "screensOnly": "Appen har ingen egne skærme, så rollen åbner dashboardet.",
       "builtinEmail": "En indbygget mail gemmes ikke i en app.",
       "emailMissing": "Denne mail har ingen aktiv tekst, så den udelades.",
@@ -6002,6 +6045,7 @@ export default {
       "notFinished": "ikke færdig",
       "on": "De er på {server}.",
       "onDatabase": "på {database}",
+      "shippingWithheld": "Forsendelsesrettigheder blev ikke givet til {roles}. Du kan give dem på siden Roller.",
       "openWorkspace": "Åbn arbejdsområdet",
       "rest": "Installér resten",
       "stoppedPartWay": "{done} af {total} installeret. {app} stoppede halvvejs. Intet blev fjernet, og Installér resten fortsætter, hvor den stoppede.",
@@ -6329,5 +6373,1075 @@ export default {
     "reason": "Årsag: {reason}",
     "reply": "Svar på operatørens e-mail, hvis det er en fejl.",
     "chip": "Skjult"
+  },
+  "shipping": {
+    "back": "Tilbage til Send med",
+    "carrier": {
+      "demoName": "{name} (demonstration)"
+    },
+    "carrierGone": "Dette fragtfirma er ikke længere knyttet til denne app.",
+    "check": {
+      "again": "Tjek igen",
+      "bad": "{carrier} accepterede ikke denne nøgle.",
+      "badBody": "Kopiér nøglen igen fra Shippos API-indstillinger, uden noget før eller efter. Hvis nøglen blev slettet i Shippo, så opret en ny og indsæt den her.",
+      "badBodyOther": "Kopiér nøglen igen, uden noget før eller efter, og indsæt den her.",
+      "busy": "Tjekker…",
+      "button": "Tjek forbindelsen",
+      "goLive": "Gå live",
+      "live": "Live-nøgle. Disse fragtfirmaer svarer for {country}: {list}.",
+      "liveActive": "Medarbejdere, der må købe etiketter, kan nu hente priser på ordrer.",
+      "liveChoose": "Nøglen virker. Vælg {carrier} under Send med for at bruge den.",
+      "liveNoCountry": "Live-nøgle. Disse fragtfirmaer svarer: {list}.",
+      "nextStep": "Næste trin",
+      "noAnswer": "{carrier} svarede ikke. Prøv igen.",
+      "noAnswerBody": "Det siger intet om din nøgle. Den forbliver, som den var.",
+      "none": "{carrier} har intet fragtfirma til {country} på denne konto. Tilslut din egen fragtkonto i {carrier}, og tjek så igen.",
+      "noneNoCountry": "{carrier} har intet fragtfirma på denne konto. Tilslut din egen fragtkonto i {carrier}, og tjek så igen.",
+      "pasteNew": "Indsæt en ny nøgle",
+      "replaceLive": "Erstat med en live-nøgle",
+      "saveFirst": "Gem først en nøgle.",
+      "testBody": "Etiketter købt med den er prøveeksemplarer. Intet sporingsnummer når en ordre eller en kunde. Disse fragtfirmaer svarer for {country} i test: {list}.",
+      "testBodyNoCountry": "Etiketter købt med den er prøveeksemplarer. Intet sporingsnummer når en ordre eller en kunde. Disse fragtfirmaer svarer i test: {list}.",
+      "testTitle": "Testnøgle. Intet bliver leveret",
+      "useCarrier": "Send med {carrier}"
+    },
+    "close": "Luk",
+    "disclosure": "Etiketter købes på din Shippo-konto og faktureres til dig. Kundernes navne, adresser og, når et fragtfirma kræver det, telefonnumre sendes til Shippo og fragtfirmaet.",
+    "disclosureCustoms": "For pakker til udlandet sendes varebeskrivelser og angivne værdier også til {carrier} og transportøren.",
+    "disclosureOther": "Etiketter købes på din {carrier}-konto og faktureres til dig. Kundernes navne, adresser og, når et fragtfirma kræver det, telefonnumre sendes til {carrier} og fragtfirmaet.",
+    "error": {
+      "generic": "Det virkede ikke. Prøv igen.",
+      "keyFields": "Denne nøgle består af andre felter. Genindlæs siden, og prøv igen.",
+      "keyRefused": "{carrier} accepterede ikke denne nøgle. Intet blev gemt.",
+      "locked": "{carrier} kører foreløbig som demo og tager derfor ingen nøgle.",
+      "networkOff": "Denne server er sat til at arbejde uden internet, så intet fragtfirma kan spørges.",
+      "noAnswer": "{carrier} svarede ikke. Intet blev ændret. Prøv igen.",
+      "noKey": "Gem først en {carrier}-nøgle.",
+      "noWebhook": "{carrier} sender ikke sporingsopdateringer til en webhook.",
+      "notChecked": "Tjek først forbindelsen til {carrier}.",
+      "notInstalled": "{carrier} er ikke længere knyttet til denne app.",
+      "notLoaded": "{carrier} kunne ikke indlæses på denne server.",
+      "serverWide": "{carrier} holdes for hele serveren, så det tager ingen nøgle for én butik.",
+      "switchedOff": "{carrier} er slået fra for denne app.",
+      "noPublicAddress": "Denne server skal have en offentlig https-adresse, før {carrier} kan kalde den. Den nuværende adresse virker stadig.",
+      "appNotUpdated": "Opdater denne app, før du tilslutter et fragtfirma."
+    },
+    "gate": {
+      "body": "Bed den, der driver denne server, om at give dig tilladelsen “Indstil forsendelse”.",
+      "title": "Du skal have tilladelse for at styre forsendelse"
+    },
+    "goLive": {
+      "step1": "Åbn Indstillinger i Shippo, og derefter API.",
+      "step2": "Kopiér live-nøglen. Den begynder med shippo_live_.",
+      "step3": "Tryk på Erstat med en live-nøgle nedenfor, og indsæt den.",
+      "step4": "Tjek forbindelsen igen."
+    },
+    "guide": {
+      "events": "Tilføj en webhook for hver af hændelserne {first}, {second} og {third}, i samme tilstand som din nøgle.",
+      "eventsLive": "Tilføj en webhook for hver af hændelserne {first}, {second} og {third}, og vælg Live.",
+      "eventsTest": "Tilføj en webhook for hver af hændelserne {first}, {second} og {third}, og vælg Test.",
+      "heading": "Indsæt dette i {carrier}",
+      "moved": "Hvis denne servers offentlige adresse ændres, så lav en ny adresse og indsæt den igen.",
+      "open": "Åbn Indstillinger i Shippo, og derefter Webhooks.",
+      "paste": "Indsæt adressen ovenfor, og gem."
+    },
+    "intro": "Etiketter til {shop}s ordrer, købt på butikkens egen Shippo-konto. Adminium har ingen konto og tager ingen penge.",
+    "introPlain": "Etiketter til dine ordrer, købt på din egen fragtkonto. Adminium har ingen konto og tager ingen penge.",
+    "key": {
+      "empty": "Indsæt din {carrier}-nøgle.",
+      "hint": "Efter gemning vises kun de sidste fire tegn.",
+      "inUse": "Denne nøgle kan ikke ændres, så længe en booking med den ikke har et endeligt svar.",
+      "inUseMore": "og {count} flere",
+      "inUseOrders": "Ordrer:",
+      "inUseUnnamed": "{count, plural, one {# booking holder den, på en ordre du ikke kan åbne her.} other {# bookinger holder den, på ordrer du ikke kan åbne her.}}",
+      "keep": "Behold den nuværende nøgle",
+      "label": "{carrier}-API-nøgle",
+      "replace": "Erstat",
+      "save": "Gem nøgle",
+      "saving": "Tjekker hos {carrier}…",
+      "shape": "Det ligner ikke en Shippo-nøgle. De begynder med shippo_live_ eller shippo_test_. Shippo afgør det, når du gemmer.",
+      "tryAgain": "Prøv igen"
+    },
+    "limits": {
+      "aDay": "om dagen, alle pakkere tilsammen.",
+      "abroadBody": "Når dette er slået til, ser pakkere med toldrettigheden de angivne værdier på toldfakturaen. Personen under Toldstandarder er fortsat underskriver.",
+      "abroadLabel": "Pakkere kan sende til udlandet",
+      "abroadNeedsLimit": "Dette har ingen virkning, før der er sat en grænse for pakkere.",
+      "abroadOff": "Pakkere kan ikke sende til udlandet.",
+      "abroadOn": "Pakkere kan sende til udlandet.",
+      "bought": "købt af alle pakkere tilsammen",
+      "cancel": "Annuller",
+      "count": "{used} af {limit}",
+      "currencyError": "Skriv valutakoden på tre bogstaver, f.eks. EUR.",
+      "currencyLabel": "Grænsens valuta",
+      "daily": "Flest etiketter, alle pakkere tilsammen må købe på en dag",
+      "dayError": "Skriv, hvor mange etiketter alle pakkere tilsammen må købe på en dag, mindst 1.",
+      "each": "pr. etiket, og",
+      "heading": "Hvem må købe etiketter",
+      "meter": "Etiketter købt i dag af alle pakkere tilsammen",
+      "none": "Pakkere kan endnu ikke købe etiketter. Du booker dem selv.",
+      "open": "Lad pakkere købe etiketter",
+      "perError": "Skriv det højeste beløb, en pakker må bruge på én etiket, over nul.",
+      "perLabel": "Højeste beløb, en pakker må bruge på én etiket",
+      "save": "Gem grænser",
+      "saved": "Grænser gemt.",
+      "stop": "Stop pakkere i at købe etiketter",
+      "stopped": "Pakkere kan ikke købe etiketter nu. Du booker dem selv.",
+      "subtitle": "Du kan altid købe etiketter. Pakkere køber kun inden for disse grænser.",
+      "today": "I dag:",
+      "upTo": "Pakkere må købe etiketter op til"
+    },
+    "line": {
+      "demo": "Booker ingen rigtige etiketter. Du skriver selv sporingsnummeret.",
+      "live": "Tilsluttet · Live-nøgle",
+      "none": "Tilføj en {carrier}-nøgle, før du kan sende med det.",
+      "off": "Slået fra for denne app.",
+      "refused": "{carrier} accepterede ikke denne nøgle. Indsæt en ny, før du kan sende med det.",
+      "test": "Tilsluttet · Testnøgle",
+      "unchecked": "Nøgle gemt. Tjek forbindelsen, før du kan sende med det."
+    },
+    "link": {
+      "api": "Shippos API-indstillinger",
+      "billing": "Shippos faktureringsindstillinger",
+      "carriers": "Fragtkonti i Shippo",
+      "dhlSite": "DHL’s eget websted",
+      "newTab": "(åbner i en ny fane)",
+      "open": "Åbn Shippo",
+      "webhooks": "Shippos webhook-indstillinger"
+    },
+    "loadFailed": "Forsendelse kunne ikke indlæses",
+    "loadFailedApp": "{app} kunne ikke indlæses",
+    "locked": {
+      "sentence": "Rigtig DHL-booking er endnu ikke tilgængelig. Denne tilføjelse er en demo. For at sende nu kan du bruge Shippo, eller booke på DHL’s eget websted og skrive sporingsnummeret.",
+      "subtitle": "Demotilføjelse. Booker ingen rigtige etiketter.",
+      "useShippo": "Send med Shippo"
+    },
+    "noApps": "Ingen app sender endnu herfra. Knyt en forsendelsestilføjelse til en app, og indstil den så her.",
+    "notAffiliated": "Adminium er ikke tilknyttet Shippo eller nogen af de viste fragtfirmaer.",
+    "other": {
+      "body": "Etiketter købt fra nu af faktureres til den nye konto. Allerede købte etiketter bliver på den gamle, og denne nøgle kan ikke nå dem.",
+      "confirm": "Brug den nye konto",
+      "current": "Den nøgle, der bruges nu, ender på",
+      "kept": "Intet er ændret endnu. Den nuværende nøgle gælder, til du bekræfter.",
+      "title": "Denne nøgle åbner en anden {carrier}-konto"
+    },
+    "parcels": {
+      "never": "Aldrig tjekket",
+      "noCheck": "Ingen endnu",
+      "oldest": "Ældste tjek",
+      "open": "Åbne pakker",
+      "quiet": "Intet nyt i 7 dage"
+    },
+    "picker": "Vælg app",
+    "preview": {
+      "addTracking": "Tilføj sporingsnummer",
+      "demo": "Kun demo. Book på DHL’s eget websted, og skriv så sporingsnummeret her.",
+      "getRates": "Hent priser",
+      "heading": "Sådan ser det ud i {app}",
+      "real": "Medarbejdere vælger blandt de priser, {carrier} returnerer, og trykker så på Book denne etiket."
+    },
+    "shipWith": {
+      "active": "Sender med {name}",
+      "connection": "Forbindelse",
+      "group": "Send med",
+      "noneActive": "Intet fragtfirma valgt",
+      "subtitle": "Vælg, hvilken tilføjelse denne app køber etiketter med. Én er aktiv ad gangen.",
+      "whyDemo": "Hvorfor det er en demo"
+    },
+    "shippo": {
+      "subtitle": "Etiketter fra mange fragtfirmaer, på din egen Shippo-konto"
+    },
+    "size": {
+      "a4Line": "Inkjet- og laserprintere på kontoret, på almindeligt A4-papir.",
+      "a6Line": "Etiketprintere til skrivebordet og selvklæbende A6-etiketter.",
+      "fourBySix": "4×6 tommer",
+      "fourBySixLine": "Termiske etiketprintere, der tager ruller eller stakke på 4 × 6 tommer.",
+      "heading": "Etiketstørrelse",
+      "saved": "Etiketstørrelse gemt.",
+      "subtitle": "Den størrelse, Adminium beder fragtfirmaet om. Et fragtfirma kan returnere en anden størrelse, og bookingen siger det.",
+      "which": "Hvilke printere der passer til hver størrelse"
+    },
+    "state": {
+      "demo": "Demotilstand",
+      "live": "Tilsluttet",
+      "none": "Ikke tilsluttet",
+      "off": "Slået fra",
+      "refused": "Ikke accepteret",
+      "test": "Testnøgle",
+      "unchecked": "Ikke tjekket"
+    },
+    "step": {
+      "account": "Opret din Shippo-konto",
+      "accountBody": "Tilmeld dig på Shippos websted med butikkens egen e-mail. Kontoen tilhører butikken, ikke Adminium.",
+      "check": "Tjek forbindelsen",
+      "checkBody": "Adminium spørger Shippo, hvilke fragtfirmaer der svarer for {country}.",
+      "checkBodyNoCountry": "Adminium spørger Shippo, hvilke fragtfirmaer der svarer for denne butik.",
+      "done": "Færdig",
+      "heading": "Tjekliste til opsætning",
+      "key": "Opret en API-nøgle, og indsæt den her",
+      "keyBody": "Åbn Indstillinger i Shippo, derefter API, og opret en live-nøgle. Kopiér den, og indsæt den nedenfor.",
+      "known": "{done} af {total} bekræftet her",
+      "payment": "Tilføj en betalingsmetode i Shippo",
+      "paymentBody": "Shippo trækker på dette kort eller bankkonto for hver etiket, du køber. Fragtfirmaer kan lægge gebyrer til senere, f.eks. for en tungere pakke.",
+      "word": "Trin {n}"
+    },
+    "tab": {
+      "labels": "Etiketstørrelse",
+      "people": "Hvem må købe etiketter",
+      "setup": "Opsætning",
+      "tracking": "Sporing"
+    },
+    "test": {
+      "apps": "På en testnøgle: {apps}",
+      "body": "Etiketter har påskriften SAMPLE. Intet nummer når en ordre eller en kunde.",
+      "title": "Testtilstand: Intet bliver leveret"
+    },
+    "title": "Forsendelse",
+    "tracking": {
+      "address": "Webhook-adresse",
+      "confirmBody": "Den gamle adresse holder op med at virke med det samme. Opdateringer stopper, til du indsætter den nye i {carrier}.",
+      "confirmTitle": "Lave en ny adresse?",
+      "copied": "Kopieret",
+      "copy": "Kopiér",
+      "copyFailed": "Kunne ikke kopiere. Markér adressen, og kopiér den.",
+      "copyLabel": "Kopiér webhook-adresse",
+      "goTo": "Åbn sporing",
+      "goneBody": "Lav en ny adresse, og indsæt den i {carrier}. Indtil da ændres sporing kun, når nogen trykker på Opdater.",
+      "goneTitle": "Webhook-adressen holdt op med at virke, da nøglen blev ændret",
+      "heading": "Sporingsopdateringer",
+      "last": "Seneste opdatering modtaget:",
+      "make": "Lav adressen",
+      "makeNew": "Lav en ny adresse",
+      "never": "Der er endnu ikke kommet nogen opdatering. Tjek, at adressen er gemt i {carrier}.",
+      "noCarrier": "Et demo-fragtfirma sender ingen opdateringer. Du skriver sporingsnummeret på ordren.",
+      "noCarrierSubtitle": "Intet fragtfirma her sender sporingsopdateringer.",
+      "notSet": "Ikke sat op",
+      "once": "Kopiér den nu. Det er den eneste gang, hele adressen vises.",
+      "private": "Denne server kan ikke modtage opdateringer. Sporing ændres, når nogen trykker på Opdater.",
+      "privateSubtitle": "Sporing opdateres, når nogen trykker på Opdater.",
+      "receiving": "Modtager",
+      "refreshOnly": "Kun opdatering",
+      "subtitle": "{carrier} sender hver scanning fra fragtfirmaerne til denne server.",
+      "waiting": "Venter"
+    }
+  },
+  "texts": {
+    "activity": {
+      "askOwner": "Bed ejeren om at tjekke dette hos {provider}.",
+      "calledAt": "Overdraget",
+      "clear": "Ryd filtre",
+      "code": "{provider} sagde:",
+      "col": {
+        "about": "Om",
+        "number": "Nummer",
+        "price": "Pris",
+        "segments": "Segmenter",
+        "status": "Status",
+        "when": "Hvornår"
+      },
+      "confirmResend": "Den blev ikke sendt. Send igen",
+      "confirmTitle": "Send denne sms igen?",
+      "declare": "Jeg har tjekket {provider}, og denne sms blev ikke sendt.",
+      "emptyBody": "Når en app eller en automatisering sender en sms, vises den her.",
+      "emptyTitle": "Ingen sms’er endnu",
+      "filter": {
+        "about": "Om",
+        "all": "Alle",
+        "code": "Landekode",
+        "status": "Status"
+      },
+      "kind": "Type",
+      "loading": "Indlæser sms’er",
+      "marketing": "Markedsføring",
+      "noBody": "Selve beskeden gemmes ikke, så den kan ikke vises her.",
+      "noMatch": "Ingen sms’er passer til disse filtre.",
+      "notSent": "Den blev ikke sendt, send igen",
+      "openLog": "Åbn beskedloggen hos {provider}",
+      "provider": "Udbyder",
+      "rechecked": "Før den sendes igen, tjekkes samtykke, ingen-sms-listen, sendetiderne og dagens grænse igen. Den kan stadig blive sprunget over.",
+      "reported": "meldt af udbyderen",
+      "rule": "En automatisering",
+      "service": "Service",
+      "story": {
+        "handed": "Overdraget til {provider}",
+        "queued": "Sat i kø",
+        "retried": "Prøvet igen sikkert med samme nøgle"
+      },
+      "text": "Sms",
+      "twice": "Hvis det er forkert, får personen den to gange, og virksomheden betaler to gange.",
+      "unknownCount": "{count, plural, one {# sms skal tjekkes} other {# sms’er skal tjekkes}}",
+      "viewOnly": "Du kan se sms’er her. Bed ejeren om at afklare en eller ændre indstillinger.",
+      "went": "Den blev sendt",
+      "whatHappened": "Hvad skete der"
+    },
+    "askOwner": {
+      "body": "Sms’er opsættes af den, der har tilladelsen “Opsæt sms-beskeder”.",
+      "title": "Bed ejeren om at ændre dette"
+    },
+    "cancel": "Annuller",
+    "changed": {
+      "body": "Sms’er faktureres nu til {account} i stedet for den konto, der er tilsluttet nu.",
+      "bodyNoName": "Sms’er faktureres nu til en anden konto end den, der er tilsluttet nu.",
+      "confirm": "Fakturér den nye konto",
+      "kept": "Intet er ændret endnu. Den nuværende nøgle gælder, indtil du bekræfter. Afsenderen ryddes, fordi den hører til den gamle konto.",
+      "title": "Dette er en anden konto"
+    },
+    "check": {
+      "bad": {
+        "line": "Kopiér nøglen igen fra din udbyders konsol.",
+        "title": "Udbyderen accepterede ikke denne nøgle"
+      },
+      "closed": {
+        "line": "Løs det i udbyderens konsol, og tjek så igen.",
+        "title": "Udbyderen har lukket denne konto eller sat den på pause"
+      },
+      "networkOff": {
+        "line": "Ingen udbyder kan nås, før de bliver slået til.",
+        "title": "Netværksfunktioner er slået fra på denne server"
+      },
+      "noSender": {
+        "line": "Tilføj et nummer eller et afsendernavn i din udbyders konsol, og indtast det så her.",
+        "title": "Tilsluttet, men intet kan sende endnu"
+      },
+      "operatorOff": {
+        "line": "Den, der driver denne server, har slået dem fra.",
+        "title": "Sms’er er slået fra på denne server"
+      },
+      "profile": {
+        "line": "Kopiér id’et for beskedprofilen igen fra Telnyx.",
+        "title": "Denne beskedprofil blev ikke fundet"
+      },
+      "trial": {
+        "line": "En Twilio-prøvekonto sender kun Twilios egne skabeloner til bekræftede numre. Gør den til en betalt konto i Twilio, og tjek så igen.",
+        "title": "Dette er en prøvekonto"
+      },
+      "unreachable": {
+        "line": "Din gemte nøgle er ikke ændret. Tjek denne servers internetforbindelse, og prøv igen.",
+        "title": "Vi kunne ikke nå udbyderen"
+      }
+    },
+    "close": "Luk",
+    "cn": {
+      "sentence": "Adminium sender ikke sms’er til det kinesiske fastland (+86). Ingen af udbyderne kan love levering, svar eller en afmelding, der virker, dér. Taiwan og Hongkong er ikke berørt."
+    },
+    "connect": {
+      "heading": "Tilslut din udbyder",
+      "sub": "Én udbyderkonto dækker hele denne server."
+    },
+    "connected": {
+      "badge": "Tilsluttet",
+      "badgeProblem": "Skal tjekkes",
+      "checkAgain": "Tjek igen",
+      "checkFirst": "Efter en timeout tjekker du, før du sender igen.",
+      "disconnect": "Afbryd forbindelsen",
+      "key": "Nøgle",
+      "lastChecked": "Senest tjekket",
+      "replace": "Erstat nøgle",
+      "sameKey": "Prøver sikkert igen efter en timeout, i 24 timer.",
+      "saved": "Gemt",
+      "title": "Tilsluttet {account}",
+      "titleNoName": "Tilsluttet {provider}",
+      "unreadable": "Den gemte nøgle kan ikke længere åbnes",
+      "unreadableLine": "Denne servers hemmelighed er ændret. Indsæt nøglen igen for at sende sms’er."
+    },
+    "counter": {
+      "announce": "{count, plural, one {# segment} other {# segmenter}}",
+      "characters": "tegn",
+      "estimate": "skøn",
+      "left": "tilbage i dette segment",
+      "segments": "segmenter",
+      "standard": "Standard",
+      "tooLong": "For lang til at sende. Gør den kortere. En sms over {count} segmenter sendes aldrig.",
+      "unicode": "Unicode"
+    },
+    "countries": {
+      "col": {
+        "country": "Land",
+        "dial": "Kode",
+        "marketing": "Markedsførings-sms’er",
+        "replies": "Svar",
+        "sender": "Afsender",
+        "service": "Service-sms’er",
+        "stop": "Sådan stopper man"
+      },
+      "heading": "Hvor du kan sende sms’er",
+      "no": "Nej",
+      "search": "Søg i lande",
+      "serviceOnly": "Kun service",
+      "stopReply": "Svarer STOP",
+      "stopThroughYou": "Ingen svar, så afmelding går gennem dig",
+      "yes": "Ja"
+    },
+    "country": {
+      "AE": "Kun registrerede afsendernavne. Ingen numre eller links i beskeden.",
+      "AU": "Uregistrerede navne kommer frem mærket “Unverified”.",
+      "CA": "Ingen afsendernavne. Brug et almindeligt nummer (long code), et bekræftet toll-free-nummer eller et kortnummer (short code).",
+      "CZ": "T-Mobile og O2 blokerer uregistrerede navne. Registrér for fuld dækning.",
+      "EG": "Svar understøttes ikke.",
+      "ES": "Uregistrerede afsendernavne blokeres.",
+      "FR": "Registrér dit afsendernavn. Kilderne er uenige, så regn det som påkrævet.",
+      "HK": "Afsendernavne kræver registrering. Svar virker.",
+      "IN": "Den indenlandske rute kræver DLT-registrering.",
+      "SA": "Kun registrerede afsendernavne. En lokal saudisk virksomhed skal bruge en lokal udbyder.",
+      "TW": "Brandnavnet skal stå først i hver sms. Links skal godkendes på forhånd.",
+      "US": "10DLC- eller toll-free-registrering. Sms’er sendes ikke, før den er godkendt. Det kan tage dage til uger.",
+      "nameFree": "Afsendernavne kræver ingen registrering."
+    },
+    "disconnect": {
+      "body": "Sms’er stopper med det samme, og nøglerne slettes fra denne server. Sms’er, der allerede er overdraget til {provider}, kaldes ikke tilbage.",
+      "title": "Afbryd forbindelsen til {provider}?",
+      "yes": "Afbryd og slet nøglerne"
+    },
+    "editor": {
+      "addedForYou": "Tilføjet for dig",
+      "back": "Alle skabeloner",
+      "businessContact": "Telefon eller e-mail til afmelding",
+      "businessContactHelp": "Til forhåndsvisningen. Sms’er bruger appens telefon eller svaradressen for din e-mailafsender.",
+      "businessName": "Virksomhedens navn",
+      "country": "Land",
+      "emptyChip": "tom",
+      "fallback": "Personer, der læser {language}, får denne på engelsk.",
+      "insert": "Indsæt",
+      "insertOne": "Indsæt {name}",
+      "languages": "Sprog",
+      "noReplies": "Denne server kan ikke modtage STOP-svar, så hver sms angiver din telefon eller e-mail til afmelding.",
+      "ownStop": "Din sms nævner selv STOP, så intet tilføjes.",
+      "plain": "Brug et almindeligt tegn",
+      "preview": "Forhåndsvisning",
+      "problem": {
+        "credential": "En sms kan ikke indeholde et login-link, en kode, et undersøgelseslink eller en QR-værdi: {names}",
+        "empty": "Skriv først teksten.",
+        "missing": "Denne sms sendes ikke, før {names} har en værdi.",
+        "noContact": "Denne afsender kan ikke modtage et STOP-svar, og der er ikke angivet telefon eller e-mail til afmelding, så den sendes ikke.",
+        "shortLink": "Et offentligt kort link filtreres af teleselskaberne. Adminium har ingen linkforkorter, så udelad linket.",
+        "tooLong": "For lang til at sende. Gør den kortere.",
+        "yes": "Bed ikke folk om at svare YES. Et YES-svar kan ophæve en afmelding hos udbyderen. Bed i stedet folk om at give samtykke på en formular."
+      },
+      "sampleBusiness": "Din virksomhed",
+      "samples": "Eksempelværdier til forhåndsvisningen",
+      "saveEmpty": "Gem som tom",
+      "sender": "Sendt fra",
+      "table": "Tælles som",
+      "tableCanada": "Canada, almindeligt nummer",
+      "tableStandard": "De fleste lande",
+      "tableTollFree": "USA og Canada, toll-free",
+      "taiwan": "Brandnavnet skal stå først i hver sms.",
+      "undo": "Fortryd ændringer",
+      "unicode": "Dette tegn bruger Unicode-taksten:",
+      "whereTo": "Hvor den sendes hen, og hvem den er fra",
+      "words": "Teksten",
+      "optOutCounts": "Den tæller med i længden og kan ikke redigeres.",
+      "notHeard": "Intet svar har nået denne server endnu, så hver sms angiver din telefon eller e-mail til afmelding. Vælg “Vis svaradressen” under Opsætning, og send et testsvar."
+    },
+    "field": {
+      "accountSid": "Account SID",
+      "apiKey": "API-nøgle",
+      "authToken": "Auth Token",
+      "authTokenHelp": "Sender sms’erne og tjekker, at opdateringer virkelig kom fra Twilio.",
+      "profile": "Beskedprofil-id",
+      "publicKey": "Offentlig nøgle",
+      "publicKeyHelp": "Bruges kun til at tjekke, at opdateringer virkelig kom fra Telnyx."
+    },
+    "intro": "Korte beskeder til dine kunder, sendt fra din egen udbyderkonto. Adminium har aldrig kontoen eller pengene.",
+    "key": {
+      "billed": "Sms’er sendes og faktureres på din {provider}-konto. Kundernes telefonnumre og beskedtekst sendes til {provider} og teleselskaberne.",
+      "checking": "Tjekker…",
+      "keep": "Behold den nuværende nøgle",
+      "kept": "Den gemte nøgle bruges fortsat, indtil udbyderen svarer."
+    },
+    "limits": {
+      "anyTime": "Sms’er, som en kunde venter på lige nu, f.eks. “Dit værelse er klar”, må sendes når som helst. Hver app angiver, hvilke af dens sms’er det er.",
+      "clock": "Servicetiderne følger virksomhedens ur. En sms, der skal sendes uden for dem, venter til næste åbning og springes over, hvis det er efter dens tidspunkt.",
+      "from": "Service-sms’er fra",
+      "heading": "Daglig grænse og sendetider",
+      "hoursBad": "To forskellige tidspunkter, f.eks. 08:00 og 21:00.",
+      "limit": "Sms’er om dagen, højst",
+      "limitBad": "Et helt tal fra 1 til 100.000.",
+      "marketing": "Markedsførings-sms’er: 09:00–20:00, mandag til lørdag. Fast.",
+      "raise": "Hæv grænsen",
+      "reached": "Dagens grænse er nået. Sms’er venter til i morgen, medmindre deres tidspunkt passerer først.",
+      "to": "Indtil",
+      "today": "Sendt i dag",
+      "warnAt": "Advarslen starter ved {count}. Tællingen starter forfra ved midnat, {zone}.",
+      "why": "Det beskytter din regning hos udbyderen, hvis en automatisering går galt."
+    },
+    "loadFailed": "Dette kunne ikke indlæses",
+    "noAccess": "Bed den, der driver denne server, om at give dig tilladelsen “Opsæt sms-beskeder”.",
+    "notAffiliated": "Adminium er ikke tilknyttet Twilio, Telnyx eller noget teleselskab.",
+    "paste": {
+      "empty": "Indsæt en værdi her.",
+      "keySid": "Denne værdi er et API key SID. Indsæt Account SID her. Det starter med AC.",
+      "notKey": "Det ligner ikke en nøgle. Kopiér den igen.",
+      "notSid": "Dette er ikke et Account SID. Det starter med AC.",
+      "profile": "Dette er ikke et beskedprofil-id. Kopiér det fra profilens side.",
+      "publicKey": "Dette er ikke en offentlig nøgle. Kopiér den fra siden Public key.",
+      "sidInToken": "Denne værdi er et Account SID. Indsæt Auth Token her.",
+      "spaces": "Indsæt den uden noget før eller efter."
+    },
+    "provider": {
+      "legend": "Din udbyder",
+      "price": "USA, pr. segment: {price} plus teleselskabernes gebyrer. Priserne kan ændre sig.",
+      "telnyxLine": "Selvbetjening, kan bede om identitetstjek. Kan prøve sikkert igen efter en timeout.",
+      "twilioLine": "Selvbetjening. Efter en timeout tjekker du, før du sender igen."
+    },
+    "reach": {
+      "heading": "Kan svar nå denne server?",
+      "no": "Ingen svar",
+      "ok": "Svar og leveringsrapporter kan nå denne server.",
+      "problem": "Denne server har ingen offentlig https-adresse. Den kan sende service-sms’er, men den kan ikke modtage STOP-svar eller leveringsrapporter. Markedsførings-sms’er er slået fra.",
+      "yes": "Svar kommer frem",
+      "waiting": "Intet modtaget endnu",
+      "heardAt": "Det første svar kom den {date}.",
+      "waitingLine": "Sat op, men der er endnu ikke kommet noget svar. Giv din udbyder denne servers svaradresse, og send derefter et testsvar.",
+      "waitingWhy": "Indtil et svar kommer frem, giver sms’er din telefon eller e-mail til afmelding i stedet for “Svar STOP”, og markedsførings-sms’er er slået fra.",
+      "connectFirst": "Forbind din udbyder nedenfor. Derefter giver dette kort den svaradresse, du skal indsætte der."
+    },
+    "reason": {
+      "badNumber": "Ikke sendt. Nummeret kan ikke læses som et rigtigt telefonnummer.",
+      "cannotReceive": "Ikke sendt. Dette nummer kan ikke modtage sms’er.",
+      "countryNotEnabled": "Ikke sendt. Din udbyderkonto kan endnu ikke sende sms’er til dette land. Slå det til i udbyderens konsol.",
+      "dailyLimit": "Ikke sendt. Dagens grænse var nået.",
+      "marketingCountry": "Ikke sendt. Markedsførings-sms’er kan ikke sendes til dette land, fordi folk dér ikke kan svare STOP.",
+      "marketingName": "Ikke sendt. Markedsføring kan ikke sendes fra et afsendernavn, fordi det ikke kan modtage STOP.",
+      "missingValue": "Ikke sendt. En pladsholder havde ingen værdi.",
+      "needsConfirm": "Ikke sendt. Dette land kræver, at personen bekræfter først.",
+      "noCn": "Ikke sendt. Adminium sender ikke sms’er til det kinesiske fastland (+86).",
+      "noConsent": "Ikke sendt. Denne person har ikke givet samtykke til sms’er.",
+      "noDoor": "Ikke sendt. Svar kan endnu ikke nå denne server, så STOP kan ikke modtages, og markedsførings-sms’er er slået fra.",
+      "noLongerNeeded": "Ikke sendt. Det, den handlede om, blev aflyst, mens den ventede.",
+      "noOptOut": "Ikke sendt. Der kunne ikke gives en måde at afmelde sig på for denne afsender. Tilføj virksomhedens telefon eller e-mail.",
+      "notConnected": "Ikke sendt. Ingen fungerende udbyderkonto eller afsender. Tjek Opsætning.",
+      "notReached": "Ikke sendt. Udbyderen kunne ikke nås, og intet blev overdraget.",
+      "operatorOff": "Ikke sendt. Sms’er er slået fra på denne server.",
+      "other": "Ikke sendt. Udbyderen afviste den.",
+      "sender": "Ikke sendt. Udbyderen afviste afsenderen. Tjek den i udbyderens konsol.",
+      "spendLimit": "Ikke sendt. Din udbyderkontos forbrugsgrænse er nået.",
+      "stopped": "Ikke sendt. Denne person har bedt om ikke at få flere sms’er.",
+      "tooLate": "Ikke sendt. De næste sendetider ligger efter det tidspunkt, sms’en var tiltænkt.",
+      "waitingRegistration": "Ikke sendt. Din registrering for dette land afventer stadig.",
+      "words": "Ikke sendt. Skabelonen eller en værdi i den kan ikke sendes som sms.",
+      "marketingLocked": "Ikke sendt. Markedsførings-sms’er er endnu ikke tilgængelige i denne version.",
+      "senderChanged": "Ikke sendt. Afsenderen blev ændret, mens den ventede på sine tider, og afmeldingslinjen var skrevet til den gamle."
+    },
+    "registration": {
+      "between": "Registreringen er mellem din virksomhed og {provider}. Adminium kan ikke se den, godkende den eller fremskynde den.",
+      "heading": "Registrering",
+      "open": "Åbn registrering i {provider}",
+      "sub": "Nogle lande kræver, at en virksomhed registrerer sig, før den kan sende sms’er dér.",
+      "unknown": "{provider} oplyser os ikke om dette for din afsender. Tjek det dér.",
+      "us": "Sms’er til USA leveres ikke, før din 10DLC- eller toll-free-registrering er godkendt. Det kan tage dage til uger."
+    },
+    "save": "Gem",
+    "saveFailed": "Dette kunne ikke gemmes",
+    "sender": {
+      "badCountry": "Vælg et land fra listen.",
+      "badName": "Op til 11 bogstaver, cifre og mellemrum, med mindst ét bogstav.",
+      "badNumber": "Skriv hele nummeret, startende med + og landekoden.",
+      "badPool": "Indsæt Messaging Service SID (MG…) eller denne profils id for Telnyx.",
+      "contact": "Hvor en sms ikke kan modtage et STOP-svar, slutter den med appens telefonnummer eller svaradressen for din e-mailafsender, så personen kan bede dig om at stoppe. Medarbejderne registrerer det derefter på ingen-sms-listen.",
+      "country": "Land for lokale numre",
+      "countryHelp": "Et nummer skrevet uden + læses som et nummer herfra.",
+      "heading": "Hvem sms’erne kommer fra",
+      "kind": "Type afsender",
+      "name": "Afsendernavn",
+      "nameLine": "Kan ikke modtage svar, så hver sms angiver din telefon eller e-mail til afmelding.",
+      "noCountry": "Ingen: kun numre med +",
+      "number": "Nummer",
+      "numberLine": "Kan modtage svar.",
+      "otherProfile": "Det nummer ligger på en anden beskedprofil. Flyt det til denne profil i Telnyx.",
+      "pool": "Beskedtjeneste eller nummerpulje",
+      "poolLine": "Svar afhænger af afsenderne i den, så sms’er angiver din telefon eller e-mail til afmelding.",
+      "refused": "Den afsender kunne ikke gemmes.",
+      "sub": "Et nummer eller afsendernavn fra din udbyders konsol. Adminium køber ingen og registrerer ingen."
+    },
+    "status": {
+      "checkedNotSent": "Tjekket: den blev ikke sendt",
+      "checkedWent": "Tjekket: den blev sendt",
+      "delivered": "Leveret",
+      "failed": "Mislykkedes",
+      "notSent": "Ikke sendt",
+      "sent": "Overdraget til udbyderen",
+      "skipped": "Sprunget over",
+      "undelivered": "Ikke leveret",
+      "unknown": "Ukendt, tjek før du sender igen",
+      "waiting": "Venter"
+    },
+    "statusLine": {
+      "checkedNotSent": "Nogen har tjekket hos udbyderen: den blev ikke sendt. Appen kan sende den igen, efter at alle tjek er kørt igen.",
+      "checkedWent": "Nogen har tjekket hos udbyderen: den blev sendt.",
+      "delivered": "Udbyderen melder, at den nåede telefonen.",
+      "failed": "Den blev ikke sendt. Årsagen nedenfor siger, hvad der skal rettes.",
+      "notSent": "Den blev med sikkerhed ikke overdraget til udbyderen.",
+      "sent": "{provider} modtog den. Det vides endnu ikke, om den nåede telefonen.",
+      "skipped": "En regel stoppede den, før noget blev sendt.",
+      "undelivered": "Teleselskabet kunne ikke levere den. Tjek nummeret med personen, før du sender igen.",
+      "unknown": "Vi fik intet svar fra {provider}. Den kan have sendt denne sms. Adminium sender den ikke igen af sig selv.",
+      "waiting": "I kø. Den sendes, når sendetiderne åbner, og dagens grænse har plads."
+    },
+    "steps": {
+      "check": "Tjek forbindelsen",
+      "checkLine": "Udbyderen bliver spurgt om nøglen, før den gemmes.",
+      "openConsole": "Åbn konsollen",
+      "openPortal": "Åbn portalen",
+      "openTelnyx": "Åbn Telnyx",
+      "openTwilio": "Åbn Twilio",
+      "paste": "Indsæt dem nedenfor",
+      "pasteLine": "Hver værdi for sig, uden noget før eller efter.",
+      "telnyx": {
+        "account": "Opret en Telnyx-konto",
+        "accountLine": "Selvbetjening. Telnyx kan bede om identitetstjek.",
+        "keys": "Opret en API-nøgle, og kopiér den offentlige nøgle",
+        "keysLine": "Begge findes under Auth i Telnyx-portalen.",
+        "profile": "Kopiér id’et for din beskedprofil",
+        "profileLine": "Den profil, der har de numre, du sender fra."
+      },
+      "twilio": {
+        "account": "Opret en betalt Twilio-konto",
+        "accountLine": "En prøvekonto kan ikke sende disse sms’er.",
+        "keys": "Kopiér dit Account SID og din Auth Token",
+        "keysLine": "Begge står på konsollens forside under Account info."
+      }
+    },
+    "stop": {
+      "added": "Sms’er til dette nummer er stoppet.",
+      "already": "Dette nummer er allerede på listen.",
+      "badNumber": "Dette er ikke et telefonnummer, en sms kan nå. Skriv det med + og landekoden.",
+      "col": {
+        "actions": "Handlinger",
+        "from": "Hvorfra",
+        "number": "Nummer",
+        "when": "Hvornår",
+        "why": "Hvorfor"
+      },
+      "confirmSent": "Der blev sendt én enkel bekræftelse uden spørgsmål og uden tilbud.",
+      "count": "{count, plural, one {# post} other {# poster}}",
+      "empty": "Ingen er på listen endnu.",
+      "erased": "Slettet person, beholdt så de aldrig får en sms igen",
+      "from": {
+        "email": "Bad om det på e-mail. Registreret af {name}",
+        "erased": "Slettet efter anmodning",
+        "inPerson": "Bad om det personligt. Registreret af {name}",
+        "phone": "Bad om det i telefonen. Registreret af {name}",
+        "provider": "{provider} meldte en afmelding",
+        "reply": "Svarede STOP på en sms"
+      },
+      "how": "Hvordan de bad om det",
+      "asked": {
+        "email": "På e-mail",
+        "inPerson": "Personligt",
+        "phone": "I telefonen",
+        "paper": "På papir"
+      },
+      "line": "Ingen her får nogen sms fra denne virksomhed, heller ikke service-sms’er.",
+      "noConfirm": "Ingen bekræftelse på sms, fordi personen bad virksomheden direkte.",
+      "noMatch": "Ingen poster passer.",
+      "number": "Telefonnummer",
+      "record": "Registrér en anmodning om stop",
+      "recordWhy": "Til en, der har bedt dig, ikke via sms, om ikke at få flere sms’er. En sms fra et afsendernavn kan ikke modtage et STOP-svar, så det er sådan, de stopper.",
+      "recordedBy": "Registreret under dit navn. Det gælder med det samme for alle sms’er fra denne virksomhed.",
+      "remove": "Fjern",
+      "removeBody": "Kun hvis denne person igen har givet samtykke til at få sms’er. At fjerne nummeret registrerer ikke et ja: de får stadig kun de sms’er, de har givet samtykke til.",
+      "removeTitle": "Fjern dette nummer fra listen?",
+      "save": "Stop sms’er til dette nummer",
+      "search": "Søg i numre",
+      "start": "Et START-svar ophæver udbyderens blokering og fjerner nummeret fra denne liste, men det er ikke et ja. Personen skal stadig give samtykke igen før nogen sms.",
+      "why": {
+        "erased": "Slettet person",
+        "hand": "Bad virksomheden",
+        "provider": "Meldt af udbyderen",
+        "reply": "Svarede STOP"
+      },
+      "whyAny": "Hvorfor: alle",
+      "deskWhy": "Slå ét nummer op ad gangen. Hele listen rummer alle apps’ kunder, så kun den, der administrerer sms’er, kan se den.",
+      "lookup": "Slå op",
+      "lookupNone": "Dette nummer er ikke på listen.",
+      "lookupFound": "På listen siden {date}: {why}.",
+      "liftTitle": "Sende sms’er til en slettet person igen?",
+      "liftWhy": "Kun for et nummer, der har skiftet ejer eller deles, når indehaveren igen har sagt ja til sms’er. Skriv nummeret og de ord, vedkommende sagde ja til: De gemmes under dit navn.",
+      "liftFailed": "Dette blev ikke ophævet. Tjek, at det er det nummer, denne post blev gemt for.",
+      "liftPurpose": "Har sagt ja til",
+      "liftService": "Service-sms’er",
+      "liftMarketing": "Markedsførings-sms’er",
+      "liftWords": "De ord, de sagde ja til",
+      "liftVersion": "Version af disse ord",
+      "lift": "Gem ja’et og ophæv",
+      "liftOpen": "Ophæv"
+    },
+    "tab": {
+      "activity": "Aktivitet",
+      "setup": "Opsætning",
+      "stop": "Ingen-sms-liste",
+      "templates": "Skabeloner",
+      "conversations": "Samtaler",
+      "marketing": "Markedsføring"
+    },
+    "templates": {
+      "col": {
+        "app": "App",
+        "languages": "Sprog",
+        "name": "Skabelon",
+        "segments": "Flest segmenter"
+      },
+      "emptyBody": "Apps, der sender sms’er, har deres egne skabeloner med. Installér en fra siden med apps, så vises dens skabeloner her, klar til at redigere.",
+      "emptyTitle": "Ingen app har installeret en sms-skabelon endnu",
+      "languagesOf": "{count} af {total}",
+      "notConnected": "Der er ingen udbyder tilsluttet, så disse skabeloner sender intet endnu.",
+      "openApps": "Åbn tilføjelser og apps",
+      "openSetup": "Åbn Opsætning",
+      "segmentsNote": "Segmenter tælles med eksempelværdier og afmeldingslinjen. Hver kundes egne værdier kan ændre det."
+    },
+    "test": {
+      "cost": "Dette bruger din udbyderkonto og kan koste et lille beløb.",
+      "fixed": "Test-sms’en har altid disse ord, så denne knap kan ikke sende andet.",
+      "limited": "For mange test-sms’er. Prøv igen om et par minutter.",
+      "message": "Test-sms’en",
+      "notReady": "Tilslut først en udbyder, og vælg en afsender.",
+      "notTaken": "Ikke sendt",
+      "open": "Send en test-sms",
+      "refused": "Ikke sendt",
+      "send": "Send test",
+      "sending": "Sender…",
+      "sent": "Overdraget til {provider}",
+      "sentLine": "En test-sms får ingen leveringsrapport her, så se på telefonen. Med en testnøgle leveres intet.",
+      "sub": "Én fast sms til en telefon, du har ved hånden.",
+      "title": "Send en test-sms",
+      "to": "Telefonnummer",
+      "toHelp": "Med + og landekoden, eller et lokalt nummer fra det land, der er valgt ovenfor.",
+      "unknownLine": "Vi fik intet svar fra {provider}. Se i dens beskedlog, før du sender en til.",
+      "own": "Send den til din egen telefon. Den tæller med i dagens sms-grænse, og du kan højst teste to forskellige numre om dagen.",
+      "ownNumber": "En test-sms går til dit eget nummer. Du har testet andre numre i dag: prøv igen i morgen.",
+      "dailyLimit": "Dagens sms-grænse er brugt, test-sms’er medregnet."
+    },
+    "title": "Sms",
+    "conv": {
+      "noApp": "Ingen app",
+      "lastAutomated": "En automatisk sms",
+      "unreadCount": "{count, plural, one {# ulæst besked} other {# ulæste beskeder}}",
+      "stoppedBadge": "Har bedt om stop",
+      "stopLine": "Svarede STOP. Ingen sms fra denne virksomhed går nu til nummeret.",
+      "stopConfirmed": "Én enkel bekræftelse blev sendt, uden spørgsmål og uden tilbud.",
+      "stopNotConfirmed": "Der blev ikke sendt nogen bekræftelse.",
+      "startLine": "Svarede START. Udbyderens blokering er ophævet, men det er ikke et ja: personen skal sige ja igen før enhver sms.",
+      "appText": "Automatisk sms fra {app}, skabelon {template}. Ordlyden gemmes ikke.",
+      "helpLine": "Sendte HELP. Udbyderen svarede med jeres kontaktoplysninger.",
+      "by": "Besvaret af {name}",
+      "held": "Dit svar venter på sendetiderne. Det sendes {time}.",
+      "queued": "Dit svar står i kø og sendes nu.",
+      "replyLabel": "Dit svar",
+      "optOutContact": "En linje med jeres telefon eller e-mail til afmelding tilføjes til sidst. Personalet registrerer de stopanmodninger, de får på den måde.",
+      "optOutReply": "“{line}” tilføjes til sidst og tæller med i længden.",
+      "answering": "Personen skrev inden for de sidste 7 dage, så et svar kræver ikke sit eget ja. Et STOP stopper det stadig.",
+      "send": "Send svar",
+      "markedRead": "Markeret som læst.",
+      "back": "Alle samtaler",
+      "openRecord": "Åbn posten",
+      "markRead": "Markér som læst",
+      "readBy": "Læst af {name}",
+      "stopState": "Ingen-sms-liste",
+      "stoppedYes": "På ingen-sms-listen. Intet sendes til nummeret.",
+      "stoppedNo": "Ikke på ingen-sms-listen.",
+      "consentState": "Svar",
+      "answeringYes": "Personen skrev inden for de sidste 7 dage: et svar kræver ikke andet ja.",
+      "answeringNo": "Et svar kræver personens ja til sms, som enhver sms.",
+      "replyState": "Personens svar",
+      "canReplyYes": "Personen kan svare med sms.",
+      "canReplyNo": "Denne person kan ikke svare med sms.",
+      "messages": "Beskeder",
+      "older": "Vis tidligere beskeder",
+      "noAccess": "Du kan ikke læse kunders sms’er. Den, der driver serveren, kan give dig retten, for alle apps eller for én.",
+      "reach": {
+        "title": "Svar kan ikke nå denne server",
+        "notConnected": "Ingen udbyder er forbundet, så intet svar kan nå frem her. Forbind en under Opsætning.",
+        "desktop": "Skrivebordsappen kan sende sms’er, men svar og STOP kan ikke nå den, så ingen ny besked kommer her.",
+        "keyUnreadable": "Udbyderens nøgle kan ikke læses på serveren, så intet svar kan nå frem her. Indsæt den igen under Opsætning.",
+        "noDoor": "Denne server har ingen offentlig https-adresse. Den kan sende sms’er, men svar og STOP kan ikke nå den, så ingen ny besked kommer her.",
+        "notHeardTitle": "Intet svar har nået denne server endnu",
+        "notHeard": "Sat op, men der er endnu ikke kommet noget svar. Vælg “Vis svaradressen” under Opsætning, giv den til din udbyder, og send derefter et testsvar. Kundernes svar vises her, så snart et kommer frem."
+      },
+      "filterApp": "App",
+      "allApps": "Alle apps",
+      "unreadOnly": "Kun ulæste",
+      "unreadTotal": "{count, plural, =0 {Intet ulæst} one {# ulæst} other {# ulæste}}",
+      "recorded": "Læsning og svar registreres.",
+      "emptyUnread": "Intet ulæst.",
+      "empty": "Ingen samtaler endnu.",
+      "emptyBody": "Når en kunde svarer på en sms, vises samtalen her. Kun apps med svar slået til gemmer dem.",
+      "listLabel": "Samtaler",
+      "noMatch": "Ingen samtale passer.",
+      "pick": "Vælg en samtale for at læse den.",
+      "block": {
+        "notAllowed": "Du kan læse samtalen, men ikke svare. Bed ejeren om retten til at svare.",
+        "stopped": "Denne person har bedt om ikke at få flere sms’er. Du kan ikke svare her.",
+        "notConnected": "Ingen udbyder er forbundet, så intet kan sendes. Forbind en under Opsætning.",
+        "noConsent": "Denne person har ikke givet denne app et ja til sms og har ikke skrevet de sidste 7 dage, så et svar kan ikke sendes.",
+        "cannotReceive": "Dette nummer kan ikke modtage sms’er.",
+        "other": "Et svar kan ikke sendes herfra lige nu."
+      },
+      "refused": {
+        "notAllowed": "Ikke sendt. Du må læse samtalen, men ikke svare.",
+        "earlierOpen": "Ikke sendt. Det samme svar er stadig på vej. Vent på det, før du sender igen.",
+        "other": "Ikke sendt.",
+        "noConsent": "Ikke sendt. Denne person har ikke givet denne app et ja til sms."
+      },
+      "fail": {
+        "forbidden": "Du må ikke svare i denne samtale.",
+        "gone": "Denne samtale findes ikke længere.",
+        "network": "Serveren kunne ikke nås. Intet blev sendt. Prøv igen."
+      },
+      "maskedForYou": "Din rolle viser ikke fulde telefonnumre.",
+      "maskedList": "Din rolle viser kun en del af hvert nummer."
+    },
+    "replies": {
+      "title": "Svar pr. app",
+      "on": "Svar gemmes",
+      "off": "Svar slået fra",
+      "startsOff": "Slået fra ved installation: kunder i denne app kan skrive noget så privat som symptomer.",
+      "changedBy": "Ændret af {name}",
+      "askTitle": "Gem svar til {app}?",
+      "askBody": "Denne app starter med svar slået fra, fordi kunderne kan skrive noget så privat som symptomer. Når de er slået til, gemmes alt, de skriver, her i et år og kan læses af alle, der må læse appens sms’er.",
+      "askYes": "Slå svar til",
+      "subtitle": "Om en kundes svar på en apps sms’er gemmes som en samtale.",
+      "notRead": "Når en apps svar er slået fra, gemmes svaret ikke. Afsenderen får ét fast svar, højst én gang om måneden: “Dette nummer læses ikke” med jeres telefon eller e-mail. STOP virker stadig.",
+      "none": "Ingen app er installeret endnu.",
+      "noAppOn": "Et svar på en sms, som ingen app sendte, gemmes også.",
+      "noAppOff": "Et svar på en sms, som ingen app sendte, gemmes ikke, fordi en app her har svar slået fra."
+    },
+    "mkt": {
+      "hours": {
+        "days": "mandag til lørdag",
+        "line": "Markedsførings-sms’er sendes {from}–{to}, {days}, efter hver persons ur. Et tidspunkt udenfor flyttes til næste åbning. Et land med flere tidszoner får dem kun, når tiderne er åbne i dem alle.",
+        "short": "De sendes {from}–{to}, {days}, efter hver persons ur."
+      },
+      "refusals": {
+        "title": "Markedsførings-sms’er kan endnu ikke sendes fra denne server",
+        "serviceStill": "Service-sms’er sendes stadig som før."
+      },
+      "locked": {
+        "title": "Markedsførings-sms’er er endnu ikke tilgængelige",
+        "preview": "Du kan stadig se, hvem en markedsførings-sms ville nå. Afsendelse og planlægning kommer i en senere version.",
+        "short": "Endnu ikke tilgængelig i denne version",
+        "body": "Markedsførings-sms’er er endnu ikke tilgængelige i denne version. Service-sms’er og samtaler virker som normalt."
+      },
+      "yes": {
+        "saved": "Personens ja til markedsføring er registreret i dit navn. Hvor landet forventer det, sendes der nu en bekræftelsesmail.",
+        "title": "Registrér et ja til markedsføring",
+        "why": "Kun for en person, der har sagt ja til markedsførings-sms’er til dig med disse ord. Et ja til e-mail eller nyhedsbrev tæller aldrig. Ingen bliver bedt om at svare YES.",
+        "how": "Hvordan personen sagde ja",
+        "paper": "På papir",
+        "wording": "Ordlyden, personen sagde ja til",
+        "version": "Version af ordlyden",
+        "save": "Registrér ja",
+        "savedLocked": "Personens ja til markedsføring er registreret i dit navn."
+      },
+      "confirm": {
+        "ask": "Bed om bekræftelse pr. e-mail",
+        "inPerson": "Bekræftet personligt",
+        "sent": "En bekræftelsesmail er på vej. Personen får markedsførings-sms’er, når de har bekræftet.",
+        "notNeeded": "Landet kræver ingen bekræftelse.",
+        "already": "Personen har allerede bekræftet.",
+        "noConsent": "Personen har intet ja til markedsføring at bekræfte. Registrér først deres ja.",
+        "noRow": "Rækken eller dens mobilnummer er væk.",
+        "noEmail": "Kan ikke bekræftes endnu: personen har ingen e-mailadresse. Spørg personligt.",
+        "noOrigin": "Serveren har ingen offentlig adresse, så linket i e-mailen kunne ikke åbnes. Spørg personligt.",
+        "noMail": "Der er ingen mailserver sat op, så ingen e-mail kan sendes. Spørg personligt.",
+        "notSent": "Der blev ikke sendt nogen bekræftelsesmail. Spørg personligt.",
+        "locked": "Der sendes ingen bekræftelsesmail, så længe markedsførings-sms’er ikke er tilgængelige i denne version.",
+        "held": "En bekræftelsesmail er allerede sendt til personen eller adressen i dag. Spørg igen i morgen.",
+        "doNotEmail": "E-mailadressen er på ingen-e-mail-listen, så der sendes ingen bekræftelsesmail. Spørg personligt."
+      },
+      "who": {
+        "ok": "Hvem der får den",
+        "title": "Hvem der udelades",
+        "okLine": "{count, plural, one {# person kan} other {# personer kan}} få denne sms.",
+        "confirmWhy": "Hver venter på at bekræfte pr. e-mail. En person uden e-mail kan ikke bekræftes endnu: spørg personligt, og registrér det så her.",
+        "previous": "Forrige",
+        "next": "Næste"
+      },
+      "reach": {
+        "line": "{canSend} af {people} kan få den.",
+        "seeWho": "Se hvem"
+      },
+      "unfilled": "Intet udfylder {names} i skabelonen. Giv en reserve under Skabeloner, eller fjern den.",
+      "country": {
+        "title": "Markedsførings-sms’er kan ikke sendes til disse lande, fordi folk dér ikke kan svare STOP.",
+        "service": "Service-sms’er til dem virker stadig, med afmelding gennem jer."
+      },
+      "countries": {
+        "caption": "Efter land",
+        "country": "Land",
+        "people": "Personer",
+        "canSend": "Kan få den",
+        "when": "Hvornår",
+        "noWindow": "Ingen sendetider åbne i alle landets tidszoner inden for to uger",
+        "now": "På det valgte tidspunkt",
+        "opens": "Flyttes til {time}, når tiderne åbner"
+      },
+      "daily": {
+        "days": "I dag er der {left} af {limit} sms’er tilbage, så det fordeles over {days} dage.",
+        "today": "I dag er der {left} af {limit} sms’er tilbage.",
+        "used": "I dag: {used} af {limit} sms’er brugt, service-sms’er medregnet."
+      },
+      "new": {
+        "title": "Ny markedsførings-sms",
+        "onlyAgreed": "Kun personer, der har sagt ja til markedsførings-sms’er.",
+        "name": "Navn",
+        "nameHelp": "Til dig og dit team. Kunder ser det aldrig.",
+        "template": "Skabelon",
+        "noTemplate": "Ingen sms-skabelon endnu",
+        "table": "Personer",
+        "noTable": "Ingen persontabel, du kan sende sms til",
+        "tableHidden": "{app} · {table} (numre skjult for dig)",
+        "view": "Gemt visning",
+        "everyone": "Alle i tabellen",
+        "when": "Hvornår",
+        "now": "Så snart tiderne tillader det",
+        "later": "På et tidspunkt",
+        "at": "Send kl.",
+        "check": "Se, hvem den når",
+        "schedule": "Planlæg til {count, plural, one {# person} other {# personer}}",
+        "send": "Send til {count, plural, one {# person} other {# personer}}",
+        "look": "Se, hvem en markedsførings-sms ville nå"
+      },
+      "results": {
+        "people": "Personer",
+        "sent": "Overdraget til udbyderen",
+        "delivered": "Leveret",
+        "failed": "Mislykkedes",
+        "unknown": "Ukendt",
+        "skipped": "Sprunget over",
+        "waiting": "Mangler endnu",
+        "optOuts": "Afmeldt bagefter",
+        "sentNote": "“Overdraget til udbyderen” er ikke “leveret”: leveret vises kun, når udbyderen melder det.",
+        "waitingUntil": "Dagens grænse er brugt. Det fortsætter {time}.",
+        "skippedBy": "Sprunget over, efter årsag",
+        "who": "Hver person",
+        "forbidden": "Du kan kun læse nogle af disse personer eller ingen af deres numre, så listen vises ikke for dig.",
+        "open": "Resultater"
+      },
+      "cancel": {
+        "open": "Annullér denne udsendelse",
+        "title": "Annullér “{name}”?",
+        "body": "Intet mere overdrages til udbyderen, og sms’er, der stadig venter på deres tider, sendes ikke. Allerede overdragne sms’er kan ikke kaldes tilbage.",
+        "keep": "Behold den",
+        "yes": "Annullér udsendelsen",
+        "done": "Udsendelsen er annulleret."
+      },
+      "title": "Markedsførings-sms’er",
+      "never": "Aldrig til fundne leads eller købte lister, aldrig fra et afsendernavn og aldrig dér, hvor folk ikke kan svare STOP.",
+      "empty": "Der er endnu ikke sendt nogen markedsførings-sms.",
+      "runs": "Markedsførings-sms’er",
+      "col": {
+        "name": "Navn",
+        "status": "Status",
+        "when": "Hvornår",
+        "reached": "Overdraget · leveret",
+        "of": "af {count}"
+      },
+      "made": {
+        "scheduled": "Planlagt til {time}.",
+        "now": "Den sendes nu, inden for sendetiderne."
+      },
+      "refusal": {
+        "operatorOff": "Sms er slået fra på denne server af den, der driver den.",
+        "marketingOff": "Markedsføring er slået fra på denne server af den, der driver den.",
+        "notConnected": "Ingen udbyder er forbundet, eller dens nøgle kan ikke læses. Forbind en under Opsætning.",
+        "noSender": "Jeres udbyderkonto har intet nummer at sende fra. Tilføj et under Opsætning.",
+        "fromName": "Markedsføring kan ikke sendes fra et afsendernavn, fordi det ikke kan modtage STOP. Tilføj et nummer for landet i jeres udbyderkonto.",
+        "noDoor": "Denne server kan ikke modtage STOP, så markedsførings-sms’er er slået fra.",
+        "templateOff": "Skabelonen har intet sprog slået til.",
+        "asksYes": "Skabelonen beder folk svare YES. Et YES-svar kan ophæve en blokering hos udbyderen. Lad folk sige ja på en formular i stedet.",
+        "templateRefused": "Skabelonen kan ikke sendes som sms: den indeholder en kode, et login- eller undersøgelseslink eller en QR-værdi.",
+        "other": "Markedsførings-sms’er kan ikke sendes fra denne server lige nu.",
+        "desktop": "Skrivebordsappen kan ikke modtage svar fra en udbyder.",
+        "networkOff": "Serverens netværksfunktioner er slået fra, så et STOP-svar kan ikke nå den.",
+        "noDoorDetail": "Den har ingen offentlig https-adresse, så et STOP-svar kan ikke nå den.",
+        "notHeard": "Intet svar har nået denne server endnu, så markedsførings-sms’er er slået fra, indtil et gør.",
+        "notHeardDetail": "Vælg “Vis svaradressen” under Opsætning, giv den til din udbyder, og send derefter et testsvar."
+      },
+      "skip": {
+        "noPhone": "Ikke sendt. Rækken har intet mobilnummer.",
+        "sample": "Ikke sendt. Det er en række fra appens eksempeldata.",
+        "foundLead": "Ikke sendt. En leadfinder fandt denne person. Markedsføring sendes aldrig til fundne leads.",
+        "sameNumber": "Ikke sendt igen. En anden række har samme nummer, og det får én sms.",
+        "outOfReach": "Ikke sendt. Rækken er væk eller uden for din rækkevidde nu.",
+        "phoneChanged": "Ikke sendt. Rækken har et andet nummer nu.",
+        "runFailed": "Ikke sendt. Udsendelsen stoppede før personens tur.",
+        "noLanguage": "Ikke sendt. Skabelonen har intet sprog, personen kan skrives til på.",
+        "needsConfirm": "Ikke sendt. Landet forventer først en bekræftelse, via linket i e-mailen eller personligt. Ingen bliver nogensinde bedt om at svare YES.",
+        "other": "Ikke sendt."
+      },
+      "state": {
+        "scheduled": "Planlagt",
+        "running": "Sendes",
+        "waiting": "Venter på morgendagens grænse",
+        "done": "Overdraget",
+        "cancelled": "Annulleret",
+        "failed": "Stoppet"
+      },
+      "audience": {
+        "notPeople": "Tabellen er ikke en persontabel, som en app angiver med et mobilnummer.",
+        "cannotSend": "Du må ikke længere sende markedsføring.",
+        "cannotRead": "Du kan ikke læse denne tabel.",
+        "phones": "Din rolle viser ikke tabellens mobilnumre fuldt ud, så du kan ikke sende sms til dens personer.",
+        "viewGone": "Den gemte visning er væk eller ikke din at bruge.",
+        "viewSearch": "En gemt visning med en søgning kan ikke vælge, hvem der får en sms. Brug en med kun filtre.",
+        "viewHidden": "Den gemte visning filtrerer på en kolonne, din rolle ikke kan læse.",
+        "other": "Der kan ikke sendes sms til denne tabel."
+      },
+      "inPerson": {
+        "confirmed": "Registreret i dit navn: personen har bekræftet.",
+        "superseded": "Et nyere svar har erstattet det ja. Registrér først deres ja igen."
+      }
+    },
+    "address": {
+      "copied": "Kopieret til udklipsholderen.",
+      "twilio": {
+        "open": "Åbn Phone Numbers og derefter Active numbers i Twilio, og vælg det nummer, du sender fra.",
+        "paste": "Under Messaging skal du sætte “A message comes in” til Webhook, indsætte hele svaradressen, også delen efter #, og beholde HTTP POST. Gem.",
+        "service": "Hvis nummeret hører til en Messaging Service, skal du i stedet indsætte den i tjenestens Integration-indstillinger."
+      },
+      "test": "Send et vilkårligt ord til dit nummer fra din egen telefon. Når det kommer frem, står der “Svar kommer frem” på dette kort.",
+      "telnyx": {
+        "open": "Åbn Messaging i Telnyx, og vælg din beskedprofil.",
+        "paste": "Under Inbound skal du indsætte svaradressen som webhook-URL med API-version 2. Gem."
+      },
+      "show": "Vis svaradressen",
+      "none": "Der er endnu ingen adresse at give: Denne server kan ikke nås udefra.",
+      "inbound": "Svaradresse",
+      "copyInbound": "Kopiér svaradressen",
+      "status": "Leveringsrapporter (status callback)",
+      "copyStatus": "Kopiér adressen til leveringsrapporter",
+      "statusLine": "Den samme adresse. Adminium sender den med hver sms, så du indsætter den kun, hvor din udbyder beder om en status callback.",
+      "secret": "Hold denne adresse mellem dig og din udbyder. Den, der har den, kan kun banke på: Hver besked skal stadig være signeret af din udbyder."
+    },
+    "failed": {
+      "kind": {
+        "reply": "Svar",
+        "delivery": "Leveringsrapport",
+        "optOut": "Afmelding hos udbyderen"
+      },
+      "holds": "Holder sms’er til dette nummer tilbage",
+      "when": "Modtaget {date} · {reason}",
+      "until": "Det kan være en anmodning om at stoppe, så ingen sms går til dette nummer, før du prøver det igen eller lukker det, eller indtil {date}, hvor indholdet slettes.",
+      "retry": "Prøv igen",
+      "close": "Luk",
+      "heading": "Svar, der ikke kunne læses",
+      "summary": "{failed, plural, one {# kunne ikke behandles} other {# kunne ikke behandles}}, {holding, plural, one {# holder sms’er tilbage} other {# holder sms’er tilbage}}.",
+      "retryAll": "Prøv alle igen"
+    }
+  },
+  "folderAccess": {
+    "allowed": "Offentlig adgang tilladt.",
+    "takenBack": "Offentlig adgang taget tilbage.",
+    "changed": "Appen er ændret, siden listen blev vist. Se den igen, og tillad den så.",
+    "openIntro": "Tilladt. Appens kundeskærme kan:",
+    "moreIntro": "Appen beder nu om mere. Indtil nogen tillader det, fortsætter dens kundeskærme med det, der var tilladt. De ville også kunne:",
+    "closedIntro": "Ingen har tilladt dette endnu, så appens kundeskærme åbner, men kan hverken læse eller gemme noget. De skal kunne:",
+    "widerIntro": "Og hvor de allerede kan, ville de se eller gøre mere:",
+    "failed": "Den offentlige adgang blev ikke ændret",
+    "leftOut": "Tilladt, bortset fra dette:",
+    "takeBack": "Tag den tilbage",
+    "takeBackHelp": "Tager du den tilbage, lukkes appens kundeskærme straks for alle. Du kan tillade den igen her.",
+    "allowHelp": "Alle, der kan åbne appens kundeskærme, kan derefter gøre dette uden at logge ind. Du kan tage det tilbage her."
   }
 } as const;
