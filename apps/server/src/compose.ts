@@ -253,7 +253,7 @@ import { hasCodePage, type ClientBuild } from './project/client-build.js';
 import { PAGES_DIR } from './project/paths.js';
 import { createProjectClientHost } from './project/client-host.js';
 import { applyProjectPages } from './project/project-pages.js';
-import { NO_RECORD_HOOKS, createWriteService } from './crud/write-service.js';
+import { NO_RECORD_HOOKS, createWriteService, NO_CURRENCY, settleChain } from './crud/write-service.js';
 import { createDestinationResolver } from './files/destinations.js';
 import { storageRootPolicyFor } from './files/root-guard.js';
 import { createNamedUploads } from './files/named-uploads.js';
@@ -1487,6 +1487,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       return (await ledgersListing(meta, db, connectionId, people, { [key]: whole ? Number(employeeId) : employeeId })).length > 0;
     },
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
+    // A leave run posts on its own transaction, and adds the totals up the way a save does.
+    settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
     // A notice's mail, in the save's own transaction.
     queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),

@@ -6,6 +6,17 @@
  */
 import type { MetaDb } from '@adminium/meta';
 
+import type { TableLeaveRule } from '../src/connections/effective-schema.js';
+import type { WriteTarget } from '../src/crud/write-context.js';
+import { withNamedLocks } from '../src/crud/capacity/locks.js';
+import { NO_CURRENCY, settleChain } from '../src/crud/write-service.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import type { ApplyContext } from '../src/leave/apply.js';
+import { policyOn, readSetup, todayOf } from '../src/leave/facts.js';
+import { personLock } from '../src/leave/locks.js';
+import { keptRows } from '../src/leave/rows.js';
+import type { LeaveDb } from '../src/leave/types.js';
+
 import { leaveManifest, leaveTables, refOf, type Doc } from '../../../packages/manifest/test/leave-fixture.js';
 import type { Dialect, WholeServer } from './whole-server.helpers.js';
 import { wholeServer } from './whole-server.helpers.js';
@@ -97,8 +108,8 @@ export interface ExtraPerson {
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
 /** The company, on this engine. */
-export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
-  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: () => LEAVE_NOW }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
+export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = [], clock: () => number = () => LEAVE_NOW): Promise<LeaveWorld> {
+  const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: clock }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const yes = dialect === 'postgres' ? 'true' : '1';
   const at = "'2026-01-01 00:00:00'";
@@ -135,9 +146,28 @@ export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppM
   return w;
 }
 
+/** The write target the leave code runs on, as a route builds it. */
+export async function leaveTarget(w: LeaveWorld, dialect: Dialect): Promise<{ target: WriteTarget; rule: TableLeaveRule }> {
+  const view = await loadSnapshotView(w.meta, w.connectionId);
+  const table = view.table(w.t('leave_requests'));
+  const { db } = await w.manager.data(w.connectionId);
+  return { target: { connectionId: w.connectionId, view, table, db, dialect } as unknown as WriteTarget, rule: table.table!.leave! };
+}
+
+/** One person's write context, on a transaction a test holds, with the service's own settle. */
+export async function inPersonTransaction<T>(w: LeaveWorld, dialect: Dialect, personId: number, run: (ctx: ApplyContext) => Promise<T>, typeId: number = TYPE.annual, now: number = LEAVE_NOW): Promise<T> {
+  const { target, rule } = await leaveTarget(w, dialect);
+  return withNamedLocks(target, [personLock(w.connectionId, String(personId))], async (db) => {
+    const setup = await readSetup(db as LeaveDb, rule, now);
+    const id = String(personId);
+    const today = todayOf(setup, id);
+    return run({ target: { ...target, db: db as LeaveDb }, rule, kept: keptRows(db as LeaveDb, target.view, rule, dialect), setup, personId: id, userId: setup.people.get(id)!.userId, type: setup.types.get(String(typeId))!, policy: policyOn(setup, id, today), today, at: new Date(now).toISOString(), settle: (starts) => settleChain(db as LeaveDb, dialect, starts, NO_CURRENCY, { cap: 'strict' }) });
+  });
+}
+
 /** Every request and what it wrote, gone: the people and the setup stay. */
 export async function clearLeave(w: LeaveWorld): Promise<void> {
-  for (const ref of ['request_notes', 'sick_records', 'leave_day_lots', 'leave_entries', 'request_events', 'notices', 'leave_days', 'leave_balances', 'leave_lots', 'leave_requests', 'covers']) await w.rows(`DELETE FROM ${w.real(ref)}`);
+  for (const ref of ['period_run_lines', 'period_runs', 'expiry_notices', 'request_notes', 'sick_records', 'leave_day_lots', 'leave_entries', 'request_events', 'notices', 'leave_days', 'leave_balances', 'leave_lots', 'leave_requests', 'covers']) await w.rows(`DELETE FROM ${w.real(ref)}`);
 }
 
 /** Puts somebody away today, on approved leave with no request of its own to count against. */

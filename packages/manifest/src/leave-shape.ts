@@ -118,7 +118,7 @@ export const LEAVE_COLUMNS = {
  * these it must have, under these names. A key is whatever the app's key is.
  */
 export const LEAVE_SETUP_COLUMNS = {
-  people: { id: 'key', name: 'text', preferred_name: 'text', user_id: 'staff', manager_id: 'key', manager_since: 'day', position_id: 'key', location_id: 'key', listed: 'flag' },
+  people: { id: 'key', name: 'text', preferred_name: 'text', user_id: 'staff', manager_id: 'key', manager_since: 'day', left_on: 'day', position_id: 'key', location_id: 'key', listed: 'flag' },
   employment: { employee_id: 'key', start_date: 'day', status: 'word' },
   terms: { employee_id: 'key', valid_from: 'day', valid_to: 'day', pattern_id: 'key', share: 'int' },
   patterns: { id: 'key', weeks: 'int' },

@@ -4,6 +4,9 @@ import { appTablesRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
 import { createLeaveDoor } from './door.js';
+import { LEAVE_RUN_KINDS } from './periods/kinds.js';
+import { createPeriods } from './periods/run.js';
+import type { PeriodDeps } from './periods/types.js';
 import { createLeaveSave } from './save.js';
 import type { LeaveAccounts, LeaveDeps, LeaveRuntime } from './types.js';
 
@@ -23,8 +26,8 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
   return { active, hr };
 }
 
-export function createLeaveRuntime(input: { meta: MetaDb } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'>): LeaveRuntime {
-  const { meta, ...rest } = input;
+export function createLeaveRuntime(input: { meta: MetaDb } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
+  const { meta, settleOn, ...rest } = input;
   const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId) };
-  return { ...createLeaveSave(deps), door: createLeaveDoor(deps) };
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn }, LEAVE_RUN_KINDS) };
 }

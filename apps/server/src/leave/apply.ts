@@ -11,7 +11,7 @@ import { AppError } from '../errors.js';
 import type { ClimbStart } from '../crud/climb.js';
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { WriteTarget } from '../crud/write-context.js';
-import { lotsToOpen, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
+import { countFactsOf, lotsToOpen, presetFor, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts } from './facts.js';
 import type { KeptRows } from './rows.js';
 import { replayDays, replayLots } from './replay-input.js';
 import type { LeaveSettle } from './types.js';
@@ -41,10 +41,10 @@ async function balanceOf(ctx: ApplyContext, year: number): Promise<string> {
   return String(made['id']);
 }
 
-async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string }): Promise<string> {
+export async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string | null; year: number; from: string; date: string | null; amount: number; earn?: unknown; reason: string; balanceYear?: number | undefined; runLineId?: string | undefined }): Promise<string> {
   const held = await ctx.kept.byPostKey('lots', lot.postKey);
   if (held !== null) return String(held['id']);
-  const balanceId = await balanceOf(ctx, lot.year);
+  const balanceId = await balanceOf(ctx, lot.balanceYear ?? lot.year);
   const made = await ctx.kept.insert('lots', {
     employee_id: ctx.personId,
     person_user_id: ctx.userId,
@@ -63,13 +63,13 @@ async function postLot(ctx: ApplyContext, lot: { postKey: string; tier: string |
     post_key: lot.postKey,
   });
   const id = String(made['id']);
-  await postEntry(ctx, { lotId: id, kind: lot.postKey.split(':')[0] ?? 'grant', inUnits: lot.amount, outUnits: 0, reason: lot.reason, postKey: `in:${lot.postKey}` });
+  await postEntry(ctx, { lotId: id, kind: lot.postKey.split(':')[0] ?? 'grant', inUnits: lot.amount, outUnits: 0, reason: lot.reason, postKey: `in:${lot.postKey}`, runLineId: lot.runLineId });
   return id;
 }
 
-async function postEntry(ctx: ApplyContext, entry: { lotId: string; kind: string; inUnits: number; outUnits: number; reason: string; postKey: string }): Promise<void> {
+export async function postEntry(ctx: ApplyContext, entry: { lotId: string; kind: string; inUnits: number; outUnits: number; reason: string; postKey: string; runLineId?: string | undefined }): Promise<void> {
   if ((await ctx.kept.byPostKey('entries', entry.postKey)) !== null) return;
-  await ctx.kept.insert('entries', { lot_id: entry.lotId, employee_id: ctx.personId, person_user_id: ctx.userId, kind: entry.kind, in_units: entry.inUnits, out_units: entry.outUnits, reason: entry.reason, post_key: entry.postKey, at: ctx.at });
+  await ctx.kept.insert('entries', { lot_id: entry.lotId, employee_id: ctx.personId, person_user_id: ctx.userId, kind: entry.kind, in_units: entry.inUnits, out_units: entry.outUnits, reason: entry.reason, post_key: entry.postKey, ...(entry.runLineId === undefined ? {} : { run_line_id: entry.runLineId }), at: ctx.at });
 }
 
 /** A year's lots, posted the first time a save needs them. Only a save opens a year. */
@@ -77,11 +77,64 @@ export async function openYears(ctx: ApplyContext, years: readonly number[]): Pr
   if (!ctx.type.isBalance) return;
   const held = await ctx.kept.lots(ctx.personId, ctx.type.id);
   for (const year of years) {
-    if (held.some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && !lot.postKey.startsWith('overdraft:'))) continue;
+    if (held.some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && lot.postKey.startsWith('grant:'))) continue;
     for (const lot of lotsToOpen(ctx.setup, ctx.personId, ctx.type, year)) {
       await postLot(ctx, { postKey: lot.postKey, tier: lot.tier, year, from: lot.usableFrom, date: lot.expiresOn, amount: lot.amount, earn: lot.earn ?? null, reason: lot.rule });
     }
+    await writeHolidayRows(ctx, year);
   }
+}
+
+/**
+ * The person's public-holiday rows for a year, made to say what the calendar
+ * and their terms say now. Level-based, so running it again changes nothing. A
+ * holiday landing on booked leave takes the slot and hands that day back; it
+ * never lands on a sick day, which stays what it is. Answers whether anything
+ * changed; the caller replays.
+ */
+async function writeHolidayRows(ctx: ApplyContext, year: number, lastDay: string | null = null): Promise<boolean> {
+  if (ctx.type.code !== 'annual') return false;
+  const preset = presetFor(ctx.setup, ctx.personId);
+  if (preset === null) return false;
+  const shares = ctx.setup.terms.get(ctx.personId) ?? [];
+  const wanted = core.holidaysWithin(countFactsOf(ctx.setup, ctx.personId), year, (term) => preset.holidaysWithin(shares.find((one) => one.from === term.from)?.share ?? 1000), lastDay);
+  if (wanted === null) return false;
+  const slot = (day: string, part: string): string => `${day}\u0000${part}`;
+  const stored = await ctx.kept.days(ctx.personId);
+  const standing = stored.filter((row) => row.kind === 'holiday' && row.live && core.yearOf(row.day) === year);
+  const want = new Map(wanted.map((one) => [slot(one.day, one.part), one]));
+  let changed = false;
+  for (const row of standing) {
+    const next = want.get(slot(row.day, row.part));
+    if (next === undefined) {
+      await ctx.kept.update('leaveDays', row.id, { live: null, state: 'released' });
+      changed = true;
+    } else if (next.units !== row.units) {
+      await ctx.kept.update('leaveDays', row.id, { units: next.units });
+      changed = true;
+    }
+  }
+  const have = new Set(standing.map((row) => slot(row.day, row.part)));
+  const live = ctx.kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1;
+  for (const one of wanted) {
+    if (have.has(slot(one.day, one.part))) continue;
+    const held = stored.find((row) => row.live && row.kind !== 'holiday' && row.day === one.day && row.part === one.part);
+    if (held !== undefined) {
+      if (ctx.setup.types.get(held.typeId)?.code === 'sick') continue;
+      // The slot goes first, in its own statement: Postgres checks the key per statement.
+      await ctx.kept.update('leaveDays', held.id, { live: null, state: 'displaced', returned_at: ctx.at });
+    }
+    await ctx.kept.insert('leaveDays', { request_id: null, employee_id: ctx.personId, person_user_id: ctx.userId, leave_type_id: ctx.type.id, day: one.day, part: one.part, units: one.units, live, state: 'approved', returned_at: null, kind: 'holiday' });
+    changed = true;
+  }
+  return changed;
+}
+
+/** The holiday rows of a year brought up to date, and what they charge with them. */
+export async function syncHolidayRows(ctx: ApplyContext, year: number, lastDay: string | null = null): Promise<boolean> {
+  const changed = await writeHolidayRows(ctx, year, lastDay);
+  if (changed) await applyReplay(ctx, { mode: 'absorb' });
+  return changed;
 }
 
 /** Where days handed back after their date go: the end of this leave year, or the next if that leaves too little time to take them. */
@@ -91,7 +144,7 @@ function restoredUntil(ctx: ApplyContext): string {
 }
 
 /** Replay the person's days against their lots, and write what differs. */
-export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMode; fresh?: ReadonlySet<string> | undefined }): Promise<core.ReplayResult> {
+export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMode; fresh?: ReadonlySet<string> | undefined; touched?: Iterable<string> | undefined }): Promise<core.ReplayResult> {
   const { kept } = ctx;
   const lotRows = await kept.lots(ctx.personId, ctx.type.id);
   const entries = await kept.entries(lotRows.map((lot) => lot.id));
@@ -122,7 +175,8 @@ export async function applyReplay(ctx: ApplyContext, opts: { mode: core.ReplayMo
   for (const add of diff.add) await kept.insert('charges', { day_id: add.dayId, lot_id: add.lotId, person_user_id: ctx.userId, units: add.units });
 
   // What a sealed lot gives back or takes back, once each.
-  const touched = new Set([...stored.map((one) => one.lotId), ...next.map((one) => one.lotId)]);
+  // Lots a run posted to before this replay have totals to add up too.
+  const touched = new Set([...stored.map((one) => one.lotId), ...next.map((one) => one.lotId), ...(opts.touched ?? [])]);
   for (const post of result.corrections) {
     await postEntry(ctx, { lotId: post.lotId, kind: 'lapse-fix', inUnits: 0, outUnits: -post.units, reason: 'A day recorded late took back what had lapsed', postKey: post.postKey });
     touched.add(post.lotId);
