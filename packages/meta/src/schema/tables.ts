@@ -619,6 +619,8 @@ export interface AdminiumNotificationsTable {
   userId: Id;
   kind: string;
   actorLabel: string;
+  /** The account `actorLabel` names, when a person did it (0144): what an erasure finds their name by. */
+  actorId: ColumnType<Id | null, Id | null | undefined, Id | null>;
   title: string;
   body: string | null;
   entity: JsonColumn | null;

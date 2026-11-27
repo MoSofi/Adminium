@@ -11,7 +11,10 @@
  *    stays. A table a record class keeps by law stays whole, and is listed.
  *  - Every audit entry they wrote, every entry naming their account, and
  *    every read-log row they wrote now say one stable pseudonym; their own
- *    entries lose the network address and the browser.
+ *    entries lose the network address and the browser. So does every notice
+ *    another person was sent naming them as who did it (by the account; one
+ *    written before notices kept it, by the name, unless a namesake makes
+ *    that unsure), in its label and its words.
  *  - The account stays, suspended for good, with every way in gone; nobody
  *    can make it active again. A second run changes nothing.
  *
@@ -19,7 +22,7 @@
  * engine with a SQLite source (`META_ENGINES`): the erasure writes the audit
  * log, the read log and the account.
  */
-import { holdsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { holdsRepo, notificationsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -75,6 +78,18 @@ async function suspend(s: WholeServer): Promise<void> {
   const res = await s.send('owner', 'PATCH', `/api/v1/users/${s.ids['ann']!}`, { status: 'suspended' });
   expect(res.statusCode, res.body).toBe(200);
 }
+
+/** Notices Bo was sent naming Ann (by her account, and one written before notices kept it), one naming Hana, and one of Ann's own. */
+async function notices(s: WholeServer): Promise<Record<'byId' | 'legacy' | 'hana' | 'own', string>> {
+  const repo = notificationsRepo(s.meta);
+  const [ann, bo, hana] = [s.ids['ann']!, s.ids['bo']!, s.ids['hana']!];
+  const byId = await repo.create({ userId: bo, kind: 'mention', actorLabel: 'Ann', actorId: ann, title: 'Ann mentioned you', body: "Annual plan: Ann's note" });
+  const legacy = await repo.create({ userId: bo, kind: 'mention', actorLabel: 'Ann', title: 'Ann mentioned you', body: 'Contracts' });
+  const other = await repo.create({ userId: bo, kind: 'mention', actorLabel: 'Hana', actorId: hana, title: 'Hana mentioned you', body: 'Ann is away' });
+  const own = await repo.create({ userId: ann, kind: 'mention', actorLabel: 'Bo', actorId: bo, title: 'Bo mentioned you', body: null });
+  return { byId: byId.id, legacy: legacy.id, hana: other.id, own: own.id };
+}
+const notice = (s: WholeServer, key: string) => s.meta.db.selectFrom('adminium_notifications').select(['actorLabel', 'actorId', 'title', 'body']).where('id', '=', key).executeTakeFirst();
 
 const erase = (s: WholeServer, confirm: string, who = 'owner') => s.send(who, 'POST', '/api/v1/privacy/staff/erase', { userId: s.ids['ann']!, confirm });
 
@@ -157,10 +172,18 @@ for (const [dialect, available] of LEGS) {
     it('erases her rows in place, and leaves every key, number, kept row and other person', async () => {
       const ann = s.ids['ann']!;
       await readLogRepo(s.meta).record([{ actorId: ann, actorLabel: 'Ann', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '701', subjectKey: null, door: 'record' }]);
+      const told = await notices(s);
       const res = await erase(s, 'ANN@hr.test');
       expect(res.statusCode, res.body).toBe(200);
       const pseudonym = staffPseudonym(TEST_SECRET, ann);
       expect((res.json() as { data: { pseudonym: string } }).data.pseudonym).toBe(pseudonym);
+      expect((res.json() as { data: { counts: Record<string, number> } }).data.counts['notices-naming']).toBe(2);
+
+      // What Bo was told about her reads the pseudonym, as a word on its own ("Annual" is no name); Hana's notice is Hana's; Ann's own went with her.
+      expect(await notice(s, told.byId)).toEqual({ actorLabel: pseudonym, actorId: ann, title: `${pseudonym} mentioned you`, body: `Annual plan: ${pseudonym}'s note` });
+      expect(await notice(s, told.legacy)).toEqual({ actorLabel: pseudonym, actorId: ann, title: `${pseudonym} mentioned you`, body: 'Contracts' });
+      expect(await notice(s, told.hana)).toEqual({ actorLabel: 'Hana', actorId: s.ids['hana'], title: 'Hana mentioned you', body: 'Ann is away' });
+      expect(await notice(s, told.own)).toBeUndefined();
 
       expect(await row(s, 'employees', 700)).toMatchObject({ user_id: ann, full_name: null, work_email: null });
       expect(await row(s, 'employees', 701)).toMatchObject({ full_name: 'Bo Park', work_email: 'bo@hr.test' });
@@ -232,6 +255,9 @@ for (const engine of META_ENGINES) {
     it('writes the pseudonym into the logs and leaves the account with no way in', async () => {
       const ann = s.ids['ann']!;
       await userPrefsRepo(s.meta).set(ann, { theme: 'dark' });
+      const told = await notices(s);
+      // Hana bears her name too: a notice that names "Ann" without an account could be either's, and stays as it is.
+      await s.meta.db.updateTable('adminium_users').set({ name: 'Ann' }).where('id', '=', s.ids['hana']!).execute();
       await readLogRepo(s.meta).record([{ actorId: ann, actorLabel: 'Ann', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '701', subjectKey: null, door: 'record' }]);
       const link = await personLinksRepo(s.meta).open({ installId: (await s.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'hr').executeTakeFirstOrThrow()).id, tableRef: s.t('employees'), rowKey: '700', userId: ann, createdBy: s.ids['owner']! });
       expect(link.ok).toBe(true);
@@ -262,6 +288,10 @@ for (const engine of META_ENGINES) {
       expect(json(entry.changes)).toMatchObject({ after: { userId: ann, pseudonym } });
       expect(JSON.stringify(json(entry.changes))).not.toContain('ann@hr.test');
       expect((await row(s, 'employees', 700))['full_name']).toBeNull();
+      expect(await notice(s, told.byId)).toEqual({ actorLabel: pseudonym, actorId: ann, title: `${pseudonym} mentioned you`, body: `Annual plan: ${pseudonym}'s note` });
+      expect(await notice(s, told.legacy)).toEqual({ actorLabel: 'Ann', actorId: null, title: 'Ann mentioned you', body: 'Contracts' });
+      expect(await notice(s, told.hana)).toMatchObject({ actorLabel: 'Hana', title: 'Hana mentioned you' });
+      expect(await notice(s, told.own)).toBeUndefined();
     }, 120_000);
   });
 }
