@@ -138,7 +138,7 @@ export function serializeRequest(request: FastifyRequest): Record<string, unknow
     url: scrubUrlForLog(request.url),
     version: request.headers['accept-version'],
     host: request.host,
-    // Not for a signed-in caller (Q17): the log would keep where each person works from. A sign-in and an anonymous request keep it.
+    // Not for a signed-in caller: the log would keep where each person works from. A sign-in and an anonymous request keep it.
     ...(carriesCredential(request) ? {} : { remoteAddress: request.ip, remotePort: request.socket.remotePort }),
   };
 }

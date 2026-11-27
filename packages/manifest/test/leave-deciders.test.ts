@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/** `decidersOf`: the ladder of §4.2, with DC-5's rules for a cover and DC-6's repairs. */
+/** `decidersOf`: who decides a request, step by step up the ladder, with the rules for a cover and for a ladder with a gap in it. */
 import { describe, expect, it } from 'vitest';
 
 import { leaveCore as core } from '../src/index.js';

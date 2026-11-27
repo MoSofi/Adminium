@@ -3,7 +3,7 @@
  * A date a followed copy moves (`stamp.follows`): an `addDays` stamp counted
  * from a copy that follows its row, worked out again when the follow rewrites
  * that copy, except on a row whose `unless` column is filled. A word of the
- * leave floor (S15), refused on any other stamp.
+ * leave floor (the version that first runs leave), refused on any other stamp.
  */
 import { describe, expect, it } from 'vitest';
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The replay in judge mode: the worked cases of the critique's LV §1, then random histories. */
+/** The replay in judge mode: worked cases where one figure per year goes wrong, then random histories. */
 import { describe, expect, it } from 'vitest';
 
 import { leaveCore as core } from '../src/index.js';

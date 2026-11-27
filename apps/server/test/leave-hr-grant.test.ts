@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHO IS HR (S15x), on SQLite, Postgres and MySQL. The door, the card, the
+ * WHO IS HR, on SQLite, Postgres and MySQL. The door, the card, the
  * verbs and the period runs read one definition: whoever holds the install's
  * `hr` role, only while that role holds a named grant to read the leave
  * word's period runs. The role edited down makes nobody HR, a wildcard grant

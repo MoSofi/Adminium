@@ -8,7 +8,7 @@
  * arriving here, because a bounce nobody can hear of proves nothing.
  *
  * A "seen" soon after somebody else was issued a sign-in link for this person
- * is not proof (D30): whoever holds the link could have done the seeing.
+ * is not proof: whoever holds the link could have done the seeing.
  */
 import type { MetaDb } from '@adminium/meta';
 

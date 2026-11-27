@@ -3,7 +3,7 @@
  * Germany (BUrlG): a starting point, to check with your adviser.
  *
  * 20 statutory days and 8 extra at full time, each times the share, kept as
- * two lots. A joiner or leaver gets §5's rounding on the statutory days; a
+ * two lots. A joiner or leaver gets the statute's part-year rounding on the statutory days; a
  * change of terms inside a year is shared by `termFractions`. Nothing carries
  * without a reason, and a held lot goes to HR 15 months after the leave year.
  */
@@ -14,7 +14,7 @@ import { ceilDiv, floorDiv } from './units.js';
 const STATUTORY = 20;
 const EXTRA = 8;
 
-/** §5 BUrlG: a part of a day of at least a half rounds up to a whole day; anything less stays as it is, in thousandths. */
+/** BUrlG, section 5: a part of a day of at least a half rounds up to a whole day; anything less stays as it is, in thousandths. */
 function statutoryPartial(base: number, months: number): number {
   const whole = floorDiv(base * months, 12_000);
   const rest = base * months - whole * 12_000;

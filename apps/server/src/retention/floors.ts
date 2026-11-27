@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE LOG FLOORS (D35, R9): how long the activity log and the read log are
+ * THE LOG FLOORS: how long the activity log and the read log are
  * really kept. Enforced here, in the sweep, from the log's own state, and not
  * where the setting is edited: a bundle import can write the setting directly,
  * and "while an app has a read-logged table" would lift the moment someone

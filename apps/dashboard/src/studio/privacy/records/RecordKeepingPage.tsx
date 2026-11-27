@@ -6,7 +6,7 @@
  *
  * It opens to `privacy.records` or `privacy.manage`. Changing a period and
  * retrying the sweep take `privacy.manage`: someone without it sees those
- * controls explained, not hidden (P6-F1).
+ * controls explained, not hidden, so nobody wonders where they went.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';

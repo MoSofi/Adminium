@@ -32,7 +32,7 @@ async function runsTableOf(meta: MetaDb, record: AppTableRecord, tableId: string
 }
 
 /**
- * Who can sign in now, and who is HR (S15x): whoever holds the install's `hr`
+ * Who can sign in now, and who is HR: whoever holds the install's `hr`
  * role, only while that role holds a named grant to read the leave word's
  * period runs (the app gives `table:@period_runs:read`). A role edited down
  * makes nobody HR, and a wildcard grant never counts, so holding every table

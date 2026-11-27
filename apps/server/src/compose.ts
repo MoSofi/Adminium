@@ -5297,7 +5297,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // exists yet; honouring the delete half alone would destroy exactly the rows
     // the operator asked to keep. Skipping instead means the table grows — a
     // problem you can still fix — and says so in the log.
-    // After the floors (D35, R9): never under a year while the read log has anything to answer for.
+    // After the floors the owner ruled for the logs: never under a year while the read log has anything to answer for.
     const { auditLogDays, readLogDays } = await effectiveDays(meta, at);
     const auditArchive = await settings.get('retention.auditArchive');
     const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays, held);
@@ -5373,7 +5373,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: notification purge failed');
     }
-    // Sign-in events of people who only use an app's screens: 30 days, reading no setting (Q17).
+    // Sign-in events of people who only use an app's screens: 30 days, reading no setting, so where staff sign in from is not kept for long.
     let shortKept: number | null = null;
     try {
       shortKept = await auditRepo(meta).gcShortKeep(at, held);

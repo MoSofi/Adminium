@@ -120,7 +120,7 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       // A write confirmed in a conversation with the assistant says so: the request came through
       // the assistant's door, which set this only after its ticket was found and matched.
       const via = request.assistantVia;
-      // Somebody who only uses an app's screens: the entry says what they did, not from where (Q17).
+      // Somebody who only uses an app's screens: the entry says what they did, not from where, so their places of work are not kept.
       const screensOnly = principal !== null && principal.kind === 'user' && (await resolve(request).then((set) => set.screensOnly !== null, () => false));
       await (on === undefined ? audit : auditRepo(on)).append(
         {
