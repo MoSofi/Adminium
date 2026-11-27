@@ -225,7 +225,7 @@ const keyOf = (value: unknown): string => (value instanceof Date ? value.toISOSt
  * compare the other way (`COLLATE NOCASE`, a `_bin` collation) is judged by
  * its engine's habit here, and by the database itself when the import runs.
  */
-function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string | undefined): (value: unknown) => string {
+export function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string | undefined): (value: unknown) => string {
   const type = (dbType ?? '').toLowerCase();
   const loose = column !== null && column.textish && (dialect === 'mysql' ? !/binary|blob/.test(type) : dialect === 'postgres' ? type.includes('citext') : false);
   if (!loose) return keyOf;
