@@ -132,6 +132,29 @@ export const erasePreviewReply = z.object({
   }),
 });
 
+/** A staff person, by their account: never a made-up address. */
+const userIdField = z.string().trim().min(1).max(64);
+export const staffPersonBody = z.object({ userId: userIdField }).strict();
+/** The erasure of a staff person, confirmed by their sign-in name or address typed again (never the display name). */
+export const staffEraseBody = z.object({ userId: userIdField, confirm: z.string().trim().min(1).max(320) }).strict();
+export const staffFindQuery = z.object({ q: z.string().trim().min(1).max(120) }).strict();
+
+/** The staff accounts a search finds: who they are, and whether they could still sign in. */
+export const staffFindReply = z.object({
+  data: z.array(z.object({ id: z.string(), name: z.string(), signInName: z.string().nullable(), email: z.string().nullable(), status: z.string(), erased: z.boolean() })),
+});
+
+export const staffErasePreviewReply = z.object({
+  data: erasePreviewReply.shape.data.extend({
+    /** Who they will read as in the logs. */
+    pseudonym: z.string(),
+  }),
+});
+
+export const staffEraseReply = z.object({
+  data: z.object({ counts: z.record(z.string(), z.number()), left: z.array(leftColumn), filesFailed: z.number(), pseudonym: z.string() }),
+});
+
 export const eraseReply = z.object({
   data: z.object({
     /** Rows or entries changed, by source (`people-crm-contacts`, `consent`, `audit`, …). */

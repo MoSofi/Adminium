@@ -191,6 +191,37 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
   return out;
 }
 
+/**
+ * A staff person's way in (`staff-person.ts`): the rows that say they ARE an
+ * account, found by its id, joined to whatever their address finds; the
+ * subject their downloads and the erasure's hash are kept under; and the rows
+ * the law keeps of theirs, which stay.
+ */
+export interface StaffTarget {
+  rows: PersonRows;
+  subject: string;
+  kept: StaysItem[];
+}
+
+/** The rows found by address (or number), with a staff person's own: one row once, as its address found it. */
+function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows {
+  if (staff === undefined) return found;
+  const out: PersonRows = { ...found, databases: found.databases.map((database) => ({ ...database, sources: [...database.sources] })), left: [...found.left, ...staff.rows.left] };
+  for (const database of staff.rows.databases) {
+    const held = out.databases.find((one) => one.connectionId === database.connectionId);
+    if (held === undefined) {
+      out.databases.push({ ...database, sources: [...database.sources] });
+      continue;
+    }
+    for (const source of database.sources) {
+      const seen = new Set(held.sources.filter((one) => one.table.id === source.table.id).flatMap((one) => one.rows.map((row) => row.key)));
+      const rows = source.rows.filter((row) => !seen.has(row.key));
+      if (rows.length > 0) held.sources.push({ ...source, rows });
+    }
+  }
+  return out;
+}
+
 /** What goes, as the erase dialog counts it. */
 export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
 
@@ -398,13 +429,18 @@ export async function previewPhoneErasure(deps: EraseDeps, rawPhone: string, sco
   return previewTarget(deps, '', await phoneTargetOf(deps, rawPhone), scope);
 }
 
-async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope): Promise<ErasePreview> {
+/** {@link previewErasure} for a staff person, their account's rows joined (`staff-person.ts`); `address` is theirs, or empty. */
+export async function previewStaffTarget(deps: EraseDeps, address: string, staff: StaffTarget): Promise<ErasePreview> {
+  return previewTarget(deps, address, undefined, undefined, staff);
+}
+
+async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget): Promise<ErasePreview> {
   const now = deps.now ?? Date.now;
   const apps = scope?.apps ?? null;
   const whole = apps === null;
   // The stores found by the address alone: never asked about an empty one.
   const byAddress = whole && address !== '';
-  const rows = await findPersonRows({ meta: deps.meta, manager: deps.manager, erasedName: await erasedNameOf(deps.meta), now }, address, apps, phone);
+  const rows = joinRows(await findPersonRows({ meta: deps.meta, manager: deps.manager, erasedName: await erasedNameOf(deps.meta), now }, address, apps, phone), staff);
   const people = peopleRefs(rows);
   const goes: GoesItem[] = [];
   for (const database of rows.databases) {
@@ -452,6 +488,7 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
     address === ''
       ? (rows.keptByPhone ?? []).map((one) => ({ kind: 'app-rows', reason: one.reason, count: one.count, keptDays: null, forever: true, connectionId: one.connectionId, table: one.table, app: one.app, label: one.label }))
       : await whatStays(deps.meta, await findPerson(deps, address, apps));
+  if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
   if (byAddress) for (const one of await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address)) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
   const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await deps.consent.stop.entryFor(address)) !== null);
@@ -464,12 +501,17 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   return eraseTarget(deps, searchAddress(rawAddress), undefined, scope);
 }
 
+/** Erases a staff person: their address's rows (when they have a real one) and their account's (`staff-person.ts`). */
+export async function eraseStaffTarget(deps: EraseDeps, address: string, staff: StaffTarget): Promise<EraseResult> {
+  return eraseTarget(deps, address, undefined, undefined, staff);
+}
+
 /** Erases the person known by this phone number (see the header). */
 export async function erasePhonePerson(deps: EraseDeps, rawPhone: string, scope?: EraseScope): Promise<EraseResult> {
   return eraseTarget(deps, '', await phoneTargetOf(deps, rawPhone), scope);
 }
 
-async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope): Promise<EraseResult> {
+async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget): Promise<EraseResult> {
   const { meta, consent } = deps;
   const now = deps.now ?? Date.now;
   const apps = scope?.apps ?? null;
@@ -479,11 +521,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const whole = workspace && address !== '';
   const started = now();
   // The keys first: while they cannot be read, nothing is touched (the caller answers 503).
-  const subject = phone === undefined ? address : textSubject(phone.e164);
+  const subject = staff?.subject ?? (phone === undefined ? address : textSubject(phone.e164));
   const hash = await personHash(meta, deps.secret, subject);
-  const hashes = await personHashes(meta, deps.secret, subject);
+  // A staff person's downloads are kept under their account, and under their address when asked for by it.
+  const hashes = [...(await personHashes(meta, deps.secret, subject)), ...(staff === undefined || address === '' ? [] : await personHashes(meta, deps.secret, address))];
   const erasedName = await erasedNameOf(meta);
-  const all = await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps, phone);
+  const all = joinRows(await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps, phone), staff);
   const narrowed = only === undefined ? all : onlyTheseRows(all, only.rows);
   // Before anything is touched: a person on hold is not erased.
   const held = await holdsRepo(meta).heldKeys();

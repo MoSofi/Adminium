@@ -34,6 +34,7 @@ import { auditAuth } from '../../auth/audit.js';
 import { verifyPassword } from '../../auth/passwords.js';
 import { hashToken, mintToken } from '../../auth/sessions.js';
 import type { AuthContext } from '../../plugins/auth.js';
+import { isErasedAddress } from '../../privacy/erase-values.js';
 import { toUserView } from '../auth/handlers.js';
 import type { MeEmailConfirmBody, MePatchBody, MePatchReply, MePrefsPatchBody, MePrefsReply, MeReply } from './schema.js';
 
@@ -66,7 +67,7 @@ export async function patchMeHandler(
   if (body.email !== undefined) {
     const email = body.email.trim().toLowerCase();
     if (email !== user.email) {
-      if (isNoMailbox(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
+      if (isNoMailbox(email) || isErasedAddress(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
       // Email is a credential — re-authenticate before changing it.
       const passwordOk =
         body.password !== undefined &&
