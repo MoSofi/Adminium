@@ -3,9 +3,11 @@
 import { appTablesRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
+import type { MailProofDeps } from '../email/mail-proof.js';
 import { createLeaveDoor } from './door.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
 import { createPeriods } from './periods/run.js';
+import { noticeProver } from './periods/proof.js';
 import type { PeriodDeps } from './periods/types.js';
 import { createLeaveSave } from './save.js';
 import type { LeaveAccounts, LeaveDeps, LeaveRuntime } from './types.js';
@@ -50,8 +52,14 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
   return { active, hr };
 }
 
-export function createLeaveRuntime(input: { meta: MetaDb } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
-  const { meta, settleOn, ...rest } = input;
-  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId) };
-  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn }, LEAVE_RUN_KINDS) };
+/**
+ * `proof` is what the gate asks whether a notice reached its person. Left out,
+ * only their having seen it proves it.
+ */
+export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
+  const { meta, settleOn, proof, ...rest } = input;
+  const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
+  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf };
+  const proveNotice = proof === undefined ? undefined : noticeProver({ meta, ...proof, appKeyOf });
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, proveNotice }, LEAVE_RUN_KINDS) };
 }

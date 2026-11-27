@@ -82,11 +82,12 @@ export function leaveMailManifest(): Doc {
       fk('employee_id', 'employees'),
       { ref: 'error', type: 'text', maxLength: 200, nullable: true },
       { ref: 'sent_at', type: 'timestamptz', nullable: true },
+      { ref: 'relay_accepted_at', type: 'timestamptz', nullable: true },
     ],
   });
   manifest['outbox'] = {
     table: 'outbox_messages',
-    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at', bodyOverride: 'body_override' },
+    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at', bodyOverride: 'body_override', relayAcceptedAt: 'relay_accepted_at' },
     links: { notice: 'notice_id', expiry: 'expiry_id', person: 'employee_id' },
     recipient: { via: 'employee_id', table: 'employees', email: 'work_email', name: 'work_email' },
     kinds: Object.fromEntries(kinds.map((kind) => [kind, `people-${kind}`])),

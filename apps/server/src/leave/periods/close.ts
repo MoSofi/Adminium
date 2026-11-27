@@ -35,8 +35,16 @@ function reasonsOf(request: RunRequest, year: number): Map<string, { until: stri
 
 const termVersionOf = (ctx: RunPerson): string => (ctx.setup.terms.get(ctx.person.id) ?? []).map((term) => `${term.from}/${term.to ?? ''}/${term.patternId}/${String(term.share)}`).join(',');
 
-async function closeFor(ctx: RunPerson, year: number): Promise<{ typeId: string; line: core.CloseLine; policyVersion: number | null }[]> {
-  const out: { typeId: string; line: core.CloseLine; policyVersion: number | null }[] = [];
+interface Closing {
+  typeId: string;
+  line: core.CloseLine;
+  policyVersion: number | null;
+  /** Why a notice that went is not proved, for HR's screen: never part of the hash. */
+  noticeMissing: string | null;
+}
+
+async function closeFor(ctx: RunPerson, year: number): Promise<Closing[]> {
+  const out: Closing[] = [];
   const preset = presetFor(ctx.setup, ctx.person.id);
   const policy = policyOn(ctx.setup, ctx.person.id, core.yearEnd(year));
   const stored = await ctx.kept.days(ctx.person.id);
@@ -63,7 +71,7 @@ async function closeFor(ctx: RunPerson, year: number): Promise<{ typeId: string;
       awayBetween: (from, to) => discreet.some((row) => from <= row.day && row.day <= to),
       holdLimit: months === null ? null : core.holdLimitDay(year, months),
     });
-    if (line.stage !== 'none') out.push({ typeId: type.id, line, policyVersion: policy?.version ?? null });
+    if (line.stage !== 'none') out.push({ typeId: type.id, line, policyVersion: policy?.version ?? null, noticeMissing: line.why === 'not-proved' ? (notice(line.stage)?.missing ?? null) : null });
   }
   return out;
 }
@@ -83,11 +91,11 @@ export const closeRun: RunKind = {
   async plan(ctx) {
     const year = yearOf(ctx.request);
     const lines = await closeFor(ctx, year);
-    return lines.map(({ typeId, line, policyVersion }): PlannedLine => ({
+    return lines.map(({ typeId, line, policyVersion, noticeMissing }): PlannedLine => ({
       personId: ctx.person.id,
       typeId,
       hash: { kind: 'close', person: ctx.person.id, type: typeId, year, policyVersion, termVersion: termVersionOf(ctx), noticeId: line.noticeId, carry: line.carry, lapse: line.lapse, held: line.held, sources: line.sources.map((one) => ({ id: one.id, left: one.left })), extra: [line.stage, line.until] },
-      figures: { ...line },
+      figures: { ...line, noticeMissing },
     }));
   },
   async post(ctx, planned, lineId) {

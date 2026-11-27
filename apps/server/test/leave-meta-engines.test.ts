@@ -5,18 +5,22 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { permissionsRepo, rolesRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { roleSlugFor } from '../src/apps/manifest-roles.js';
+import { createNoticeEndpoints } from '../src/email/notices/endpoints.js';
+import { applyReplay, openYears } from '../src/leave/apply.js';
+import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
-import { asking, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
 
 for (const engine of META_ENGINES) {
   describe.skipIf(!engine.available)(`the leave door, meta on ${engine.name}`, () => {
     let handle: MetaHandle;
     let w: LeaveWorld;
+    let now = LEAVE_NOW;
     const door = (rest: string) => `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}${rest}`;
     const kept = (rest: string) => `/api/v1/leave/${w.connectionId}${rest}`;
     const audited = async (action: string): Promise<number> => (await handle.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', action).execute()).length;
@@ -24,7 +28,7 @@ for (const engine of META_ENGINES) {
 
     beforeAll(async () => {
       handle = await engine.make();
-      w = await leaveWorld('sqlite', leaveMailManifest(), undefined, handle.meta);
+      w = await leaveWorld('sqlite', leaveMailManifest(), undefined, handle.meta, [], () => now);
       for (const [id, who] of [[PERSON.max, 'max'], [PERSON.ann, 'ann'], [PERSON.hana, 'hana']] as const) await w.rows(`UPDATE ${w.real('employees')} SET work_email = '${who}@foundry.test' WHERE id = ${String(id)}`);
     }, 120_000);
     afterAll(async () => {
@@ -115,6 +119,37 @@ for (const engine of META_ENGINES) {
         await permissionsRepo(handle.meta).grant(role.id, 'table', ref, held.actions);
       }
       expect(await card()).toBe('hr');
+    });
+
+    it('proves a notice by its relay stamp read through this store, and audits a run applied', async () => {
+      await inPersonTransaction(w, 'sqlite', PERSON.bob, async (ctx) => {
+        await openYears(ctx, [2026]);
+        await applyReplay(ctx, { mode: 'absorb' });
+      });
+      await w.rows(`UPDATE ${w.real('leave_lots')} SET amount = used + 7000, "left" = 7000 WHERE employee_id = '${String(PERSON.bob)}' AND source_year = 2026`);
+      await w.rows(`INSERT INTO ${w.real('outbox_messages')} (kind, status, to_address, employee_id, sent_at, relay_accepted_at) VALUES ('leave-expiry', 'sent', 'bob@foundry.test', ${String(PERSON.bob)}, '2026-09-01 08:30:00', '2026-09-01 08:31:00')`);
+      const [mail] = await w.rows(`SELECT MAX(id) AS id FROM ${w.real('outbox_messages')}`);
+      await w.rows(`INSERT INTO ${w.real('expiry_notices')} (employee_id, person_user_id, leave_type_id, source_year, kind, generation, at_risk, carry_units, carry_until, text, outbox_id, sent_at, post_key) VALUES ('${String(PERSON.bob)}', '${w.ids['bob']!}', '${String(TYPE.annual)}', 2026, 'yearly', 1, 2000, 5000, '2027-03-31', 'You have days left.', ${String(mail!['id'])}, '2026-09-01 08:30:00', 'meta-engine-relay')`);
+      const bob = async () => {
+        const reply = await w.send('hana', 'POST', kept('/runs'), { kind: 'close', year: 2026 });
+        expect(reply.statusCode, reply.body).toBe(201);
+        const data = (JSON.parse(reply.body) as { data: { run: { id: string }; lines: { name: string; figures: Record<string, unknown> }[] } }).data;
+        return { run: data.run.id, figures: data.lines.find((line) => line.name === 'Bob')!.figures };
+      };
+      expect((await bob()).figures).toMatchObject({ why: 'not-proved', noticeMissing: 'no-provider', lapse: 0 });
+      const endpoints = createNoticeEndpoints({ meta: handle.meta, secret: TEST_SECRET, now: () => Date.UTC(2026, 7, 1) });
+      const opened = (await endpoints.open('postmark'))!;
+      await endpoints.noticed((await emailNoticeEndpointsRepo(handle.meta, { encrypt: (x) => x, decrypt: (x) => x }).byService(opened.status.service))!.id);
+      const proved = await bob();
+      expect(proved.figures).toMatchObject({ why: 'ok', lapse: 2000 });
+      now = Date.UTC(2027, 0, 5, 9, 0);
+      try {
+        const applied = await w.send('hana', 'POST', kept(`/runs/${proved.run}/apply`), {});
+        expect(said(applied), applied.body).toBe('ok');
+        expect(await audited('leave.run.apply')).toBe(1);
+      } finally {
+        now = LEAVE_NOW;
+      }
     });
 
     it('audits nothing for a refusal', async () => {

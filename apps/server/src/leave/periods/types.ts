@@ -71,6 +71,8 @@ export interface ProofInput {
   graceEndsAt: number;
   now: number;
   employeeId: string;
+  /** Their account, whose last sign-in link handed to somebody else makes a "seen" soon after it prove nothing. */
+  userId: string | null;
 }
 
 export type PeriodDeps = LeaveDeps & {
