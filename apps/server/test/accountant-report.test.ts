@@ -3,12 +3,12 @@
  * THE ACCOUNTANT'S REPORT, on SQLite, Postgres and MySQL: fixed columns, figures
  * from `leaveState`, one reader, 24 hours, and every download logged first.
  */
-import { exportsRepo, readLogRepo, rolesRepo } from '@adminium/meta';
+import { exportsRepo, readLogRepo, rolesRepo, userPrefsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { allowedForScreensOnly } from '../src/apps/screens-only.js';
 import { amountText, LEAVE_REPORT_MS, LEAVE_REPORT_REF } from '../src/leave/report.js';
-import { asking, leaveAppManifest, leaveWorld, PERSON, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, leaveAppManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { LEGS, said, type Reply } from './whole-server.helpers.js';
 
 const manifest = () => {
@@ -212,6 +212,103 @@ for (const [dialect, available] of LEGS) {
         expect(said(await w.get('hana', url(`/${id}/download`)))).toBe('403 FORBIDDEN');
       } finally {
         await rolesRepo(w.meta).assignToUser(w.ids['hana']!, hr.id);
+      }
+    });
+  });
+}
+
+/** One sample person with two approved days, 1 and 2 December: four half-day rows, two lines of the report. */
+const SAM = 50;
+const samplePerson = { '@person': 'pat' };
+const SAMPLE = {
+  format: 'adminium.sample/1',
+  app: 'people',
+  tables: [
+    { ref: 'employees', rows: [{ id: SAM, user_id: samplePerson, position_id: 1, location_id: 1, listed: true }] },
+    { ref: 'employment', rows: [{ id: SAM, employee_id: SAM, start_date: '2020-01-01', status: 'active' }] },
+    { ref: 'employment_terms', rows: [{ id: SAM, employee_id: SAM, valid_from: '2020-01-01', pattern_id: 1, share: 1000 }] },
+    {
+      ref: 'leave_requests',
+      rows: [{ id: 601, employee_id: SAM, person_user_id: samplePerson, leave_type_id: TYPE.annual, first_day: '2026-12-01', last_day: '2026-12-02', first_part: 'full', last_part: 'full', status: 'approved', step: 1, units: 2000 }],
+    },
+    {
+      ref: 'leave_days',
+      rows: (['2026-12-01', '2026-12-02'] as const).flatMap((day, at) =>
+        (['am', 'pm'] as const).map((part, half) => ({ id: 911 + at * 2 + half, request_id: '601', employee_id: String(SAM), person_user_id: samplePerson, leave_type_id: String(TYPE.annual), day, part, units: 500, live: 1, state: 'approved', kind: 'leave' })),
+      ),
+    },
+  ],
+};
+const SKIPPED_TWO = '2 lines about sample people were left out. Only real staff are in this file.';
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`the accountant's report leaves sample people out [${dialect}]`, () => {
+    let w: LeaveWorld;
+    const url = (rest = '') => `/api/v1/leave/${w.connectionId}/accountant-report${rest}`;
+    const lines = (reply: Reply): string[] => reply.body.replace(/^\uFEFF/, '').split('\r\n').filter((line) => line !== '');
+    const fileOf = async (from: string, to: string): Promise<{ id: string; lines: string[] }> => {
+      const reply = await w.send('hana', 'POST', url(), { from, to });
+      expect(reply.statusCode, reply.body).toBe(202);
+      await w.jobs();
+      const id = (reply.json() as { data: { id: string } }).data.id;
+      const file = await w.get('hana', url(`/${id}/download`));
+      expect(file.statusCode, file.body).toBe(200);
+      return { id, lines: lines(file) };
+    };
+    const rowCount = async (id: string) => ((await w.get('hana', url(`/${id}`))).json() as { data: { rowCount: number } }).data.rowCount;
+    const logged = async () => (await readLogRepo(w.meta).list({ tableRef: w.t('employees'), limit: 50 })).map((row) => row.subjectKey);
+
+    beforeAll(async () => {
+      const doc = { ...manifest(), sampleData: { file: 'seeds/people.json', people: [{ key: 'pat', name: 'Pat Sample', role: 'staff' }] } };
+      w = await leaveWorld(dialect, doc, { 'seeds/people.json': JSON.stringify(SAMPLE) });
+      const queued = await w.send('owner', 'POST', '/api/v1/apps/people/sample-data', {});
+      expect(said(queued), queued.body).toBe('ok');
+      await w.jobs();
+    }, 180_000);
+    afterAll(async () => {
+      await w?.close();
+    });
+    beforeEach(async () => {
+      await w.meta.db.deleteFrom('adminium_read_log').execute();
+    });
+
+    it('holds nothing but the sentence when every line is a sample person', async () => {
+      const { id, lines: got } = await fileOf('2026-12-01', '2026-12-05');
+      expect(got).toEqual([SKIPPED_TWO]);
+      expect(await rowCount(id)).toBe(0);
+      expect(await logged()).toEqual([]);
+    });
+
+    it('keeps real staff, drops the sample, and says how many lines it dropped', async () => {
+      const asked = await w.ask('ann', asking({ employee_id: PERSON.ann, first_day: '2026-12-03', last_day: '2026-12-03' }));
+      expect(asked.statusCode, asked.body).toBe(201);
+      const request = String((asked.json() as { data: { id: unknown } }).data.id);
+      await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${request}`);
+      await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${request}'`);
+
+      const { id, lines: got } = await fileOf('2026-12-01', '2026-12-05');
+      expect(got).toHaveLength(3);
+      expect(got[0]).toBe(HEADER);
+      expect(got[1]).toMatch(/2026-12-03,.*,Full day,1,days$/);
+      expect(got[2]).toBe(SKIPPED_TWO);
+      expect(got.join('\n')).not.toMatch(/2026-12-0[12]|Pat Sample/);
+      expect(await rowCount(id)).toBe(1);
+      expect(await logged()).toEqual([String(PERSON.ann)]);
+
+      // A period with no sample line in it says nothing about the sample.
+      const none = await fileOf('2026-12-03', '2026-12-05');
+      expect(none.lines).toHaveLength(2);
+      expect(none.lines[0]).toBe(HEADER);
+      expect(none.lines[1]).toContain('2026-12-03');
+    });
+
+    it('says it in the language of the person who asked', async () => {
+      await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: 'de_DE' });
+      try {
+        const { lines: got } = await fileOf('2026-12-01', '2026-12-02');
+        expect(got).toEqual(['2 Zeilen zu Beispielpersonen wurden weggelassen. In dieser Datei stehen nur echte Mitarbeitende.']);
+      } finally {
+        await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: null });
       }
     });
   });

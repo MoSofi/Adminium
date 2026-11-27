@@ -96,7 +96,10 @@ export default {
     "statusExpired": "已過期",
     "emptyTitle": "尚未有匯出",
     "emptyBody": "在上方發起匯出——產出的檔案會連同狀態顯示在這裡。",
-    "new": "新增匯出"
+    "new": "新增匯出",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, other {已略過 # 列範例人員的資料。此檔案只包含真實員工。}}"
+    }
   },
   "builder": {
     "title": "新增匯出",
