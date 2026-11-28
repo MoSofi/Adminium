@@ -20,6 +20,7 @@ import { BulletChart } from './BulletChart.js';
 import { Funnel } from './Funnel.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
+import { Treemap } from './Treemap.js';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -112,5 +113,16 @@ describe('Funnel under rtl', () => {
       { label: 'Paid', value: 96 },
     ];
     expectPinnedOnlyUnderRtl((dir) => <Funnel data={data} labels={{ label: 'Conversion' }} dir={dir} />);
+  });
+});
+
+describe('Treemap under rtl', () => {
+  it('pins its tile labels and values to physical anchors only under rtl', () => {
+    const data = [
+      { label: 'Design', value: 40 },
+      { label: 'Workshop', value: 30 },
+      { label: 'Operations', value: 20 },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => <Treemap data={data} labels={{ label: 'Teams' }} dir={dir} />);
   });
 });
