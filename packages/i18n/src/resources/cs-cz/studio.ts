@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "Zadejte lhůtu.",
       "erasePerson": "Vymazat osobu…",
       "everyone": "Všichni v exportu",
+      "nobodyNamed": "Nikdo nejmenován",
       "export": "Exportovat",
       "exportBody": "{count, plural, one {Dostanete # záznam odpovídající těmto filtrům.} few {Dostanete # záznamy odpovídající těmto filtrům.} other {Dostanete # záznamů odpovídajících těmto filtrům.}} Samotný export se zaznamená: kdo, kdy a s jakými filtry.",
       "exportFailed": "Export se nezdařil.",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "Soubor",
       "kindList": "Seznam",
       "kindLog": "Tento protokol",
+      "kindCount": "Počet",
       "kindPrivacy": "Údaje osoby",
       "kindRecord": "Záznam",
       "liftAria": "Zrušit blokaci: {name}",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "Export tohoto protokolu",
       "whatLogPage": "Stránka tohoto protokolu",
       "whatZip": "Celá databáze",
+      "whatCount": "{count, plural, one {Spočítán # řádek pro upozornění na vypršení} few {Spočítány # řádky pro upozornění na vypršení} many {Spočítáno # řádku pro upozornění na vypršení} other {Spočítáno # řádků pro upozornění na vypršení}}",
       "whoOpened": "Kdo otevřel",
       "years": "{count, plural, one {# rok} few {# roky} other {# let}}"
     },

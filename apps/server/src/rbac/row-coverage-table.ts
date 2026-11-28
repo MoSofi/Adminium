@@ -906,6 +906,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'report-run': rows(['list', 'own'], 'Runs as its creator and is delivered to the creator alone where the creator is limited on the table.'),
   'files.migrate': noRows('Moves stored bytes between destinations.'),
   'leave.daily': rows('system', 'A leave word\'s morning, as the system: reads each person\'s requests, covers and figures to write the notices that time passing calls for, and brings their roles in line; it changes no leave.'),
+  'records.expiring': rows('system', 'Counts, as the system, a read-logged table\'s rows running out within its days, writes the count to the read log first, and tells each holder of its named read the number and the first date alone: no row leaves.'),
   'people.access-end': rows('system', 'Ends the access of accounts whose date has passed, as the system: it empties the identity column of that person\'s own row.'),
   'introspect': noRows('Reads a database\'s schema, never its rows.'),
   'digest.send': rows(['list', 'own'], 'One person\'s summary, read as that person when it is sent: their rows (a team section: also those of the people they lead then), among those they reach, with the columns their roles show; every sum, line and target through the same test.'),

@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "Enter a period.",
       "erasePerson": "Erase a person…",
       "everyone": "Everyone in the export",
+      "nobodyNamed": "No one named",
       "export": "Export",
       "exportBody": "{count, plural, one {You’ll get the # entry that matches these filters.} other {You’ll get the # entries that match these filters.}} The export is itself logged: who, when and which filters.",
       "exportFailed": "The export didn’t go through.",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "File",
       "kindList": "List",
       "kindLog": "This log",
+      "kindCount": "Count",
       "kindPrivacy": "A person’s data",
       "kindRecord": "Record",
       "liftAria": "Lift the hold on {name}",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "An export of this log",
       "whatLogPage": "A page of this log",
       "whatZip": "The whole database",
+      "whatCount": "{count, plural, one {Counted # row for an expiry notice} other {Counted # rows for an expiry notice}}",
       "whoOpened": "Who opened",
       "years": "{count, plural, one {# year} other {# years}}"
     },

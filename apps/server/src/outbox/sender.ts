@@ -148,6 +148,7 @@ import {
   SURVEY_LINK_VARIABLE,
   REVIEW_LINK_VARIABLE,
   STOP_LINK_VARIABLE,
+  RECORDS_EXPIRING_KIND,
   type AppManifest,
   type Outbox,
   type OutboxProducer,
@@ -909,6 +910,30 @@ function keptBefore(box: LiveOutbox, view: SnapshotView, row: Row): { table: Res
 }
 
 /**
+ * What an expiry notice reads: `{{expiring.count}}`, `{{expiring.first}}` (and
+ * its `.day_month` and `.days_since` forms), and `{{expiring.one}}` /
+ * `{{expiring.many}}`, filled for one row or for more, for a block shown only
+ * with one of them. Every name is there, empty when the figures cannot be
+ * read, so the message fails on an unfilled placeholder rather than guess.
+ */
+export function expiringVars(box: LiveOutbox, forms: ReturnType<typeof valueForms>, row: Row): Record<string, string> {
+  const out: Record<string, string> = { 'expiring.count': '', 'expiring.first': '', 'expiring.one': '', 'expiring.many': '' };
+  const column = box.definition.columns.was;
+  let kept: unknown;
+  try {
+    kept = column === undefined ? null : JSON.parse(String(row[column] ?? ''));
+  } catch {
+    return out;
+  }
+  const count = (kept as { count?: unknown } | null)?.count;
+  const first = (kept as { first?: unknown } | null)?.first;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || typeof first !== 'string') return out;
+  const day = forms.day('expiring.first', first);
+  if (day['expiring.first'] === undefined) return out;
+  return { ...day, 'expiring.count': forms.number(count), 'expiring.one': count === 1 ? '1' : '', 'expiring.many': count > 1 ? '1' : '' };
+}
+
+/**
  * The address a reply to the app's messages goes to: the settings row's
  * `replyTo` column, when the outbox names one and it holds one plain
  * address. Empty, missing or not an address: none, and no header.
@@ -1095,6 +1120,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         if (kept.columns.some((column) => name === `was.${column}` || name.startsWith(`was.${column}.`))) vars[name] = text;
       }
     }
+
+    // An expiry notice's two figures, kept on it when it was queued: a count and a day, never a row (`privacy/records-expiring.ts`).
+    if (row[box.definition.columns.kind] === RECORDS_EXPIRING_KIND) Object.assign(vars, expiringVars(box, ctx.forms, row));
 
     // Who it is for: the person on file, else the name a first visit carries.
     // A notice sent to a setting's address is the studio's own: no person's name.

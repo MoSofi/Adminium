@@ -77,6 +77,7 @@ import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
+import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { holdersIssues, holdersSchema } from './holders.js';
@@ -1354,6 +1355,8 @@ export const requiredTableSchema = z
     readLog: z.object({ subject: refSchema }).strict().optional(),
     /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
     fromTemplate: fromTemplateSchema.optional(),
+    /** Each morning its holders are told how many rows run out within `days`, and the first date: a read-logged table only (see `expiry-notice.ts`). */
+    expiryNotice: expiryNoticeSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
@@ -3421,6 +3424,8 @@ export function appReferenceIssues(
   out.push(...namedAccessIssues(m.requiredSchema.tables));
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
+  // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
+  if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
   // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
   if (m.kind === 'add-on') {
     m.requiredSchema.tables.forEach((table, t) => {
@@ -4034,6 +4039,7 @@ export interface RequiredTableShape {
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
   fromTemplate?: FromTemplate | undefined;
+  expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
 }
 

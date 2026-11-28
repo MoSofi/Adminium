@@ -325,6 +325,17 @@ describe('who opened what', () => {
     expect(screen.getByText(/never the value/)).toBeTruthy();
   });
 
+  it('shows an expiry notice\'s count as Adminium\'s, naming no row and nobody', async () => {
+    actions = ['privacy.records'];
+    log = { data: [logRow({ id: 'rlog_3', actorId: 'system', actorLabel: 'Adminium', row: 'expiry-notice:3', subject: null, door: 'count', title: null, whose: null })], next: null, total: 1, all: 1, options: { who: [], whose: [] } };
+    await renderPage('/studio/privacy/records?tab=log');
+    const table = await screen.findByRole('table', { name: 'Who opened what' });
+    expect(within(table).getByText('Counted 3 rows for an expiry notice')).toBeTruthy();
+    expect(within(table).getByText('No one named')).toBeTruthy();
+    expect(within(table).getByText('Adminium')).toBeTruthy();
+    expect(within(table).queryByText('A confidential document')).toBeNull();
+  });
+
   it('filters on the server, and clears', async () => {
     actions = ['privacy.records'];
     log = { data: [logRow()], next: null, total: 1, all: 1, options: { who: [{ id: 'usr_1', label: 'Priya Nair' }], whose: [{ key: '12', label: 'Hamid Sadeghi' }] } };

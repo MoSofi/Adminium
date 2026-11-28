@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "請輸入期限。",
       "erasePerson": "清除某人…",
       "everyone": "匯出中的所有人",
+      "nobodyNamed": "未提及任何人",
       "export": "匯出",
       "exportBody": "{count, plural, other {您將取得符合這些篩選條件的 # 筆紀錄。}}匯出本身也會被記錄:誰、何時、使用了哪些篩選條件。",
       "exportFailed": "匯出未成功。",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "檔案",
       "kindList": "清單",
       "kindLog": "此日誌",
+      "kindCount": "計數",
       "kindPrivacy": "某人的資料",
       "kindRecord": "紀錄",
       "liftAria": "解除 {name} 的保留",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "此日誌的一次匯出",
       "whatLogPage": "此日誌的一頁",
       "whatZip": "整個資料庫",
+      "whatCount": "{count, plural, other {為到期提醒統計了 # 列}}",
       "whoOpened": "開啟者",
       "years": "{count, plural, other {# 年}}"
     },

@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "Angiv en periode.",
       "erasePerson": "Slet en person…",
       "everyone": "Alle i eksporten",
+      "nobodyNamed": "Ingen nævnt",
       "export": "Eksportér",
       "exportBody": "{count, plural, one {Du får den # post, der matcher filtrene.} other {Du får de # poster, der matcher filtrene.}} Selve eksporten logges: hvem, hvornår og med hvilke filtre.",
       "exportFailed": "Eksporten gik ikke igennem.",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "Fil",
       "kindList": "Liste",
       "kindLog": "Denne log",
+      "kindCount": "Optælling",
       "kindPrivacy": "En persons data",
       "kindRecord": "Post",
       "liftAria": "Ophæv tilbageholdelsen for {name}",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "En eksport af denne log",
       "whatLogPage": "En side af denne log",
       "whatZip": "Hele databasen",
+      "whatCount": "{count, plural, one {# række talt til en udløbsbesked} other {# rækker talt til en udløbsbesked}}",
       "whoOpened": "Hvem åbnede",
       "years": "{count, plural, one {# år} other {# år}}"
     },

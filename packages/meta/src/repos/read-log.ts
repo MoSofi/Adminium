@@ -16,7 +16,8 @@ import { holdsNothing, sweepKeeping } from './held-sweep.js';
 import { heldSubjectKey, isRowHeld, type HeldKeys } from './holds.js';
 import { affected } from './util.js';
 
-export const READ_LOG_DOORS = ['list', 'record', 'file', 'export', 'privacy', 'zip', 'read-log'] as const;
+/** `count`: Adminium counted a table's rows and told a number, never a row (an expiry notice). */
+export const READ_LOG_DOORS = ['list', 'record', 'file', 'export', 'privacy', 'zip', 'read-log', 'count'] as const;
 export type ReadLogDoor = (typeof READ_LOG_DOORS)[number];
 
 /** The most rows one `record` writes. */
