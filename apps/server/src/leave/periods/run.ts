@@ -114,7 +114,10 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const setup = await readSetup(target.db, rule, clock());
       kind.check?.(request, setup);
       const kept = keptRows(target.db, target.view, rule, target.dialect);
-      const wanted = kind.people?.(request, setup) ?? [...setup.people.keys()];
+      const scoped = request.scope?.employee_id;
+      if (scoped !== undefined && !setup.people.has(scoped)) throw new NotFoundError('That person is not here.');
+      // A run about one person touches that person alone, whatever its kind would look at.
+      const wanted = (kind.people?.(request, setup) ?? [...setup.people.keys()]).filter((id) => scoped === undefined || id === scoped);
       const planned: { personId: string; line: PlannedLine | null; error: string | null }[] = [];
       let sampleSkipped = 0;
       for (const personId of wanted) {

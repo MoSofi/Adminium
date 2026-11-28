@@ -68,6 +68,22 @@ for (const [dialect, available] of LEGS) {
       await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 1000, valid_to = NULL`);
     });
 
+    it('touches only the person a run is scoped to', async () => {
+      await openBob();
+      await inPersonTransaction(w, dialect, PERSON.ann, async (ctx) => {
+        await openYears(ctx, [2026]);
+        await applyReplay(ctx, { mode: 'absorb' });
+      }, TYPE.annual, LEAVE_NOW);
+      await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 800`);
+      const anns = async () => (await w.rows(`SELECT amount FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.ann)}'`)).map((row) => Number(row['amount']));
+      const before = await anns();
+      const run = await terms('Fewer days');
+      expect(run.lines.map((line) => line.name)).toEqual(['Bob']);
+      expect((await apply(run.id)).applied).toHaveLength(1);
+      expect(await anns()).toEqual(before);
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_entries')} WHERE employee_id = '${String(PERSON.ann)}' AND kind = 'terms'`)).toEqual([]);
+    });
+
     it('gives an open year the days a higher share brings, lot by lot, and tells the person', async () => {
       await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'germany'`);
       await share(800);

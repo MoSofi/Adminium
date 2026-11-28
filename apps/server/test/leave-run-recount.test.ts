@@ -91,6 +91,18 @@ for (const [dialect, available] of LEGS) {
       expect((await preview()).lines).toEqual([]);
     });
 
+    it('touches only the person a run is scoped to', async () => {
+      await ask('2026-12-07', '2026-12-09');
+      await ask('2026-12-07', '2026-12-09', PERSON.bob, 'bob');
+      await holiday('2026-12-08');
+      const run = await preview({ kind: 'recount', year: 2026, scope: { employee_id: String(PERSON.bob) }, input: { reason: 'Extra bank holiday' } });
+      expect(run.lines.map((line) => line.name)).toEqual(['Bob']);
+      expect((await apply(run.id)).applied).toHaveLength(1);
+      expect((await daysOf(PERSON.ann)).filter((one) => one.startsWith('2026-12-08'))).toEqual(['2026-12-08:am:500:live:pending:leave', '2026-12-08:pm:500:live:pending:leave']);
+      expect((await daysOf(PERSON.bob)).filter((one) => one.startsWith('2026-12-08'))).toEqual(['2026-12-08:am:500:-:released:leave', '2026-12-08:pm:500:-:released:leave']);
+      expect(said(await w.send('hana', 'POST', runs(), { kind: 'recount', year: 2026, scope: { employee_id: '999' } }))).toBe('404 NOT_FOUND');
+    });
+
     it('counts a changed pattern, and lists a day now worked in the leave for HR without booking it', async () => {
       const id = await ask('2026-12-11', '2026-12-14');
       await pattern(PERSON.ann, 2, ['tue', 'wed', 'thu', 'fri', 'sat']);
