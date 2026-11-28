@@ -9213,54 +9213,91 @@
                               "type": "string"
                             }
                           },
-                          "proposal": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "first_day": {
-                                    "type": "string"
-                                  },
-                                  "last_day": {
-                                    "type": "string"
-                                  },
-                                  "first_part": {
-                                    "type": "string"
-                                  },
-                                  "last_part": {
-                                    "type": "string"
-                                  },
-                                  "reason": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "first_day",
-                                  "last_day",
-                                  "first_part",
-                                  "last_part"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "cancel": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
-                                  },
-                                  "reason": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "cancel"
-                                ],
-                                "additionalProperties": false
-                              }
+                          "askedAt": {
+                            "type": [
+                              "string",
+                              "null"
                             ]
+                          },
+                          "why": {
+                            "type": "string",
+                            "enum": [
+                              "decider",
+                              "cover",
+                              "next-up",
+                              "hr"
+                            ]
+                          },
+                          "secondStep": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "proposal": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "change",
+                                  "back-early",
+                                  "cancel"
+                                ]
+                              },
+                              "first_day": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "last_day": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "first_part": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "last_part": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "askedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "cancel": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "first_day",
+                              "last_day",
+                              "first_part",
+                              "last_part",
+                              "reason",
+                              "askedAt"
+                            ],
+                            "additionalProperties": false
                           },
                           "type": {
                             "type": "object",
@@ -9297,7 +9334,9 @@
                           "last_part",
                           "units",
                           "updated_at",
-                          "may"
+                          "may",
+                          "askedAt",
+                          "why"
                         ],
                         "additionalProperties": false
                       }
@@ -9392,6 +9431,12 @@
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "sample": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
                           },
                           "days": {
                             "type": "array",
@@ -9533,6 +9578,12 @@
                                 "type": "string",
                                 "enum": [
                                   "Away"
+                                ]
+                              },
+                              "sample": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
                                 ]
                               },
                               "days": {
@@ -10092,54 +10143,91 @@
                             "type": "string"
                           }
                         },
-                        "proposal": {
-                          "anyOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "first_day": {
-                                  "type": "string"
-                                },
-                                "last_day": {
-                                  "type": "string"
-                                },
-                                "first_part": {
-                                  "type": "string"
-                                },
-                                "last_part": {
-                                  "type": "string"
-                                },
-                                "reason": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "first_day",
-                                "last_day",
-                                "first_part",
-                                "last_part"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "cancel": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
-                                },
-                                "reason": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "cancel"
-                              ],
-                              "additionalProperties": false
-                            }
+                        "askedAt": {
+                          "type": [
+                            "string",
+                            "null"
                           ]
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "decider",
+                            "cover",
+                            "next-up",
+                            "hr"
+                          ]
+                        },
+                        "secondStep": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "proposal": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "change",
+                                "back-early",
+                                "cancel"
+                              ]
+                            },
+                            "first_day": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "last_day": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "first_part": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "last_part": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "askedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "cancel": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "first_day",
+                            "last_day",
+                            "first_part",
+                            "last_part",
+                            "reason",
+                            "askedAt"
+                          ],
+                          "additionalProperties": false
                         },
                         "note": {
                           "type": "string"
@@ -10208,6 +10296,12 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "mine": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -10289,7 +10383,8 @@
                         "units",
                         "updated_at",
                         "fits",
-                        "may"
+                        "may",
+                        "askedAt"
                       ],
                       "additionalProperties": false
                     }
