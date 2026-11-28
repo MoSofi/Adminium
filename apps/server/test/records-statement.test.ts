@@ -11,7 +11,7 @@
  */
 import { createServerI18n } from '@adminium/i18n/server';
 import { LOCALES } from '@adminium/i18n';
-import { rolesRepo } from '@adminium/meta';
+import { overridesRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { allowedForScreensOnly } from '../src/apps/screens-only.js';
@@ -41,7 +41,13 @@ const manifest = (): Record<string, unknown> => ({
   requiredSchema: {
     prefixed: true,
     tables: [
-      { ref: 'people', keyField: 'name', label: { 'en-US': 'Person' }, labelPlural: { 'en-US': 'People', 'de-DE': 'Personen' }, columns: [id, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] },
+      {
+        ref: 'people',
+        keyField: 'name',
+        label: { 'en-US': 'Person' },
+        labelPlural: { 'en-US': 'People', 'de-DE': 'Personen' },
+        columns: [id, { ref: 'name', type: 'text', maxLength: 80, nullable: true }, { ref: 'left_on', type: 'date', nullable: true, label: { 'en-US': 'Leaving day', 'de-DE': 'Austrittstag', 'ar-EG': 'يوم المغادرة' } }],
+      },
       {
         ref: 'letters',
         keyField: 'title',
@@ -56,6 +62,18 @@ const manifest = (): Record<string, unknown> => ({
           { ref: 'on_day', type: 'date', nullable: true, label: { 'en-US': 'the letter\'s date', 'de-DE': 'dem Briefdatum' } },
         ],
       },
+      {
+        // German and Arabic for one label and not the other, the plural in English only.
+        ref: 'slips',
+        label: { 'en-US': 'Slip', 'de-DE': 'Zettel', 'ar-EG': 'قسيمة' },
+        labelPlural: { 'en-US': 'Slips' },
+        columns: [
+          id,
+          { ref: 'person_id', type: 'fk', references: 'people', nullable: false },
+          { ref: 'memo', type: 'text', maxLength: 80, nullable: true, label: { 'en-US': 'Memo' } },
+          { ref: 'scribble', type: 'text', maxLength: 80, nullable: true, label: { 'en-US': 'Scribble', 'de-DE': 'Notiz', 'ar-EG': 'ملاحظة' } },
+        ],
+      },
     ],
   },
   recordClasses: [
@@ -68,6 +86,15 @@ const manifest = (): Record<string, unknown> => ({
       keep: { n: 2, unit: 'years', from: ['on_day'] },
       then: 'delete',
       law: 'contract',
+    },
+    {
+      key: 'slips',
+      label: { 'en-US': 'Slips' },
+      tables: ['slips'],
+      person: { slips: 'person_id' },
+      keep: { n: 1, unit: 'years', from: ['person_id', 'left_on'] },
+      then: 'empty',
+      empties: ['memo', 'scribble'],
     },
   ],
   roles: [
@@ -151,7 +178,8 @@ for (const [dialect, reachable] of LEGS) {
     it('says each class with its period, what then, and the law', async () => {
       const data = statementOf(await s.get('rita', URL));
       expect(data).toMatchObject({ app: 'staffapp', name: 'Staff', locale: 'en-US' });
-      expect(data.classes).toEqual([
+      expect(data.classes.map((one) => one.key)).toEqual(['letters', 'slips']);
+      expect(data.classes[0]).toEqual(
         {
           key: 'letters',
           label: 'Letters',
@@ -163,7 +191,8 @@ for (const [dialect, reachable] of LEGS) {
           law: 'contract',
           words: { keep: '2 years from the letter\'s date', then: 'Then deleted', law: 'Contract law keeps these: erasing someone leaves them until the period ends.' },
         },
-      ]);
+      );
+      expect(data.classes[1]!.words).toEqual({ keep: '1 year from Leaving day', then: 'Then Memo and Scribble are emptied, and the rest stays', law: null });
     });
 
     it('names who reads each table now: a named table only by the role naming it, and each open logged', async () => {
@@ -243,6 +272,39 @@ for (const [dialect, reachable] of LEGS) {
       expect(arabic.server.find((one) => one.key === 'notifications')!.words.keep).toContain('٩٠ يومًا');
     });
 
+    it('says each label in the language asked for wherever it has one, and in English only where it has none', async () => {
+      const german = statementOf(await s.get('rita', `${URL}?locale=de-DE`));
+      // Through a link to another table, and the columns it empties: the German where there is one, the English where not.
+      expect(german.classes[1]!.words).toEqual({ keep: '1 Jahr ab Austrittstag', then: 'Danach werden Memo und Notiz geleert, der Rest bleibt', law: null });
+      // A German label beats an English-only plural.
+      expect(german.tables.find((one) => one.ref === 'slips')!.label).toBe('Zettel');
+      // A label with no German says its English, and the grammar round it stays German.
+      expect(german.tables.find((one) => one.ref === 'letters')!.label).toBe('Briefe');
+      const arabic = statementOf(await s.get('rita', `${URL}?locale=ar-EG`));
+      const { t } = await createServerI18n({ locale: 'ar_EG' });
+      expect(arabic.classes[1]!.words.keep).toBe(`${t('dataio:recordsStatement.period.years', { count: 1 })} من يوم المغادرة`);
+      expect(arabic.classes[1]!.words.then).toBe('ثم تُفرَّغ Memo وملاحظة ويبقى الباقي');
+      expect(arabic.tables.find((one) => one.ref === 'slips')!.label).toBe('قسيمة');
+      // Letters has no Arabic: its English plural, inside the Arabic sentence.
+      expect(arabic.tables.find((one) => one.ref === 'letters')!.label).toBe('Letters');
+      expect(arabic.classes[0]!.words.keep).toContain('the letter\'s date');
+    });
+
+    it('says the owner\'s rename in the reader\'s language, as every screen does, and the app\'s where the rename has none', async () => {
+      const made = await overridesRepo(s.meta).create({ connectionId: s.connectionId, op: 'column.label', tableName: s.t('slips'), columnName: 'memo', value: { label: { en_US: 'Remark', de_DE: 'Bemerkung' } }, origin: 'user' });
+      const plain = await overridesRepo(s.meta).create({ connectionId: s.connectionId, op: 'column.label', tableName: s.t('slips'), columnName: 'scribble', value: { label: 'Jotting' }, origin: 'user' });
+      try {
+        expect(statementOf(await s.get('rita', URL)).classes[1]!.words.then).toBe('Then Remark and Jotting are emptied, and the rest stays');
+        // The owner's German rename; their one-language rename has no German, so the app's German stands.
+        expect(statementOf(await s.get('rita', `${URL}?locale=de-DE`)).classes[1]!.words.then).toBe('Danach werden Bemerkung und Notiz geleert, der Rest bleibt');
+        // No Arabic in the owner's rename either: its English, as the reader's screens show it.
+        expect(statementOf(await s.get('rita', `${URL}?locale=ar-EG`)).classes[1]!.words.then).toBe('ثم تُفرَّغ Remark وملاحظة ويبقى الباقي');
+      } finally {
+        await overridesRepo(s.meta).delete(made.id);
+        await overridesRepo(s.meta).delete(plain.id);
+      }
+    });
+
     it('lets Record keeping count rows in the reader\'s words, and count its log before the page it writes', async () => {
       const counted = async (): Promise<string | undefined> =>
         dataOf<{ apps: { classes: { counts: { ref: string; label: string }[] }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes')).apps[0]!.classes[0]!.counts.find((one) => one.ref === 'letters')?.label;
@@ -262,6 +324,40 @@ for (const [dialect, reachable] of LEGS) {
       const log = (await s.get('kim', '/api/v1/privacy/records/log')).json() as { data: unknown[]; total: number; all: number };
       expect(log.data).toHaveLength(1);
       expect({ total: log.total, all: log.all }).toEqual({ total: 1, all: 1 });
+    });
+  });
+}
+
+/** The same app with every label in US English only. */
+const englishOnly = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(englishOnly);
+  if (value === null || typeof value !== 'object') return value;
+  const doc = value as Record<string, unknown>;
+  if (typeof doc['en-US'] === 'string') return { 'en-US': doc['en-US'] };
+  return Object.fromEntries(Object.entries(doc).map(([key, inner]) => [key, englishOnly(inner)]));
+};
+
+for (const [dialect, reachable] of LEGS) {
+  describe.skipIf(!reachable)(`What an app with English labels only records [${dialect}]`, () => {
+    let s: WholeServer;
+    beforeAll(async () => {
+      s = await wholeServer(dialect, englishOnly(manifest()) as Record<string, unknown>, { people: { rita: ['clerk'] } });
+    }, 180_000);
+    afterAll(async () => {
+      await s?.close();
+    });
+
+    it('says the English labels inside the German and Arabic words', async () => {
+      const german = statementOf(await s.get('rita', `${URL}?locale=de-DE`));
+      expect(german.classes.map((one) => one.label)).toEqual(['Letters', 'Slips']);
+      expect(german.classes.map((one) => one.words.keep)).toEqual(['2 Jahre ab the letter\'s date', '1 Jahr ab Leaving day']);
+      expect(german.classes[1]!.words.then).toBe('Danach werden Memo und Scribble geleert, der Rest bleibt');
+      expect(german.tables.map((one) => one.label)).toEqual(['People', 'Letters', 'Slips']);
+      const arabic = statementOf(await s.get('rita', `${URL}?locale=ar`));
+      const { t } = await createServerI18n({ locale: 'ar_EG' });
+      expect(arabic.classes[1]!.words.keep).toBe(`${t('dataio:recordsStatement.period.years', { count: 1 })} من Leaving day`);
+      expect(arabic.classes[1]!.words.then).toBe('ثم تُفرَّغ Memo وScribble ويبقى الباقي');
+      expect(arabic.tables.map((one) => one.label)).toEqual(['People', 'Letters', 'Slips']);
     });
   });
 }

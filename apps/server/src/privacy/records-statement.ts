@@ -24,7 +24,10 @@
  * app's database: no count, no date, no name of anyone, and nothing that says
  * whether anyone is on hold. The words are the manifest's where it has them
  * (class, table and column labels, role names) and the engine's own otherwise,
- * in the reader's language.
+ * in the reader's language. A table's or column's label is the one every other
+ * screen shows that reader (the owner's rename, else the app's), in their
+ * language wherever the manifest or the owner gave one, and US English only
+ * when nobody did: never an English label beside one the reader's language has.
  */
 import type { RecordClass } from '@adminium/manifest';
 import { LOCALES } from '@adminium/i18n';
@@ -34,7 +37,7 @@ import { appTablesRepo, recordPeriodsRepo, roleNameFor, rolesRepo, settingsRepo,
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { NotFoundError } from '../errors.js';
-import { pickLabel, sameLanguage } from '../i18n/bcp47.js';
+import { pickLabel, readerWords, sameLanguage } from '../i18n/bcp47.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
 import { readLimitOf } from '../rbac/read-limits.js';
@@ -191,6 +194,38 @@ function wordsOf(value: unknown, locale: string): string | undefined {
   return undefined;
 }
 
+/** What one source says of a label: in the reader's own language, and at all (its US English when it has no other). */
+interface Said {
+  theirs: string | undefined;
+  any: string | undefined;
+}
+
+/** The first source's words in the reader's language, else the first source's words at all. */
+function firstSaid(sources: readonly Said[]): string | undefined {
+  return sources.find((one) => one.theirs !== undefined)?.theirs ?? sources.find((one) => one.any !== undefined)?.any;
+}
+
+/**
+ * A manifest's label as a source. One plain string is the app's only language,
+ * taken as its English; a map is in the reader's language when it carries
+ * their tag or another region of their language.
+ */
+function manifestSaid(value: unknown, locale: string, english: boolean): Said {
+  if (typeof value === 'string') return { theirs: english ? value : undefined, any: value };
+  if (value === null || typeof value !== 'object') return { theirs: undefined, any: undefined };
+  const labels = value as Record<string, string>;
+  return { theirs: readerWords(labels, locale), any: pickLabel(labels, locale) };
+}
+
+/**
+ * The store's label as a source: as the reader's screens show it, and as an
+ * English reader's do. The store falls back to US English where a label has
+ * no word in the reader's language, so the two being the same says it has none.
+ */
+function storeSaid(theirs: string | undefined, inEnglish: string | undefined, english: boolean): Said {
+  return { theirs: english || theirs !== inEnglish ? theirs : undefined, any: theirs };
+}
+
 /** The locale the words are in: one Adminium speaks, asked for or the reader's own. */
 export async function statementLocale(meta: MetaDb, userId: string, asked: string | undefined): Promise<string> {
   if (asked !== undefined) {
@@ -209,21 +244,6 @@ function rowsOf(set: PermissionSet, connectionId: string, tableId: string): Read
   if (!plain) return 'some';
   if (reaches.some((reach) => reach.reach === 'all')) return 'all';
   return reaches.some((reach) => reach.reach === 'team') ? 'team' : 'own';
-}
-
-/** The label of the column a class's period runs from: the last step of `from`, on the table it leads to. */
-function fromColumnLabel(view: SnapshotView | null, start: ResolvedTable | null, manifestTables: ReadonlyMap<string, ManifestTable>, startRef: string, from: readonly string[], locale: string): string {
-  const last = from[from.length - 1] ?? '';
-  let ref = startRef;
-  let table = start;
-  for (const step of from.slice(0, -1)) {
-    const relation = table === null || view === null ? undefined : view.model.relations.find((one) => one.from.tableId === table!.id && one.from.columns.length === 1 && one.from.columns[0] === step);
-    const column = manifestTables.get(ref)?.columns?.find((one) => one.ref === step) as { references?: string } | undefined;
-    ref = column?.references ?? ref;
-    table = relation === undefined || view === null ? null : view.linkTable(relation.to.tableId);
-  }
-  const declared = manifestTables.get(ref)?.columns?.find((one) => one.ref === last);
-  return wordsOf(declared?.label, locale) ?? table?.table.columns.find((one) => one.name === last)?.label ?? last;
 }
 
 export interface StatementDeps {
@@ -253,18 +273,51 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
   }
   const holding = (...permissions: string[]) => roles.filter((one) => permissions.some((permission) => permissionSetAllows(one.set, permission))).map((one) => ({ role: one.role.slug, name: one.name }));
 
+  // The labels as the reader's screens show them, and as an English reader's do: the same word in both is one with none in theirs.
+  const english = tag.split('-')[0]!.toLowerCase() === 'en';
   let view: SnapshotView | null = null;
+  let inEnglish: SnapshotView | null = null;
   try {
-    view = await loadSnapshotView(meta, connectionId);
+    view = await loadSnapshotView(meta, connectionId, { locale });
+    inEnglish = english ? view : await loadSnapshotView(meta, connectionId);
   } catch (error) {
     if (!(error instanceof NotFoundError)) throw error;
   }
   const real = await appTablesRepo(meta).realNames(connectionId, appKey);
   const manifestTables = new Map((document.requiredSchema?.tables ?? []).map((table) => [table.ref, table]));
-  const resolved = (ref: string): ResolvedTable | null => (view === null || real[ref] === undefined ? null : view.linkTable(real[ref]!));
+  const linked = (from: SnapshotView | null, id: string | null): ResolvedTable | null => (from === null || id === null ? null : from.linkTable(id));
+  const resolved = (ref: string): ResolvedTable | null => linked(view, real[ref] ?? null);
   const tableLabel = (ref: string): string => {
     const declared = manifestTables.get(ref);
-    return wordsOf(declared?.labelPlural, locale) ?? wordsOf(declared?.label, locale) ?? resolved(ref)?.table.label ?? ref;
+    const theirs = resolved(ref)?.table;
+    const theirsInEnglish = linked(inEnglish, real[ref] ?? null)?.table;
+    return (
+      firstSaid([
+        storeSaid(theirs?.labelPlural, theirsInEnglish?.labelPlural, english),
+        storeSaid(theirs?.label, theirsInEnglish?.label, english),
+        manifestSaid(declared?.labelPlural, locale, english),
+        manifestSaid(declared?.label, locale, english),
+      ]) ?? ref
+    );
+  };
+  /** One column's label: of the manifest's table `ref`, on the database table `id`. */
+  const columnLabel = (ref: string, id: string | null, column: string): string => {
+    const declared = manifestTables.get(ref)?.columns?.find((one) => one.ref === column);
+    const theirs = linked(view, id)?.table.columns.find((one) => one.name === column)?.label;
+    const theirsInEnglish = linked(inEnglish, id)?.table.columns.find((one) => one.name === column)?.label;
+    return firstSaid([storeSaid(theirs, theirsInEnglish, english), manifestSaid(declared?.label, locale, english)]) ?? column;
+  };
+  /** The label of the column a class's period runs from: the last step of `from`, on the table it leads to. */
+  const fromColumnLabel = (startRef: string, from: readonly string[]): string => {
+    let ref = startRef;
+    let id = real[startRef] ?? null;
+    for (const step of from.slice(0, -1)) {
+      const relation = id === null || view === null ? undefined : view.model.relations.find((one) => one.from.tableId === id && one.from.columns.length === 1 && one.from.columns[0] === step);
+      const column = manifestTables.get(ref)?.columns?.find((one) => one.ref === step) as { references?: string } | undefined;
+      ref = column?.references ?? ref;
+      id = relation?.to.tableId ?? null;
+    }
+    return columnLabel(ref, id, from[from.length - 1] ?? '');
   };
 
   // ── the classes, with the period in force ───────────────────────────
@@ -276,8 +329,8 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
     const keep: Period = changed === null ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
     for (const ref of entry.tables) if (!classOf.has(ref)) classOf.set(ref, entry.key);
     const first = entry.tables[0] ?? '';
-    const column = fromColumnLabel(view, resolved(first), manifestTables, first, entry.keep.from, locale);
-    const empties = (entry.empties ?? []).map((ref) => wordsOf(manifestTables.get(first)?.columns?.find((one) => one.ref === ref)?.label, locale) ?? ref);
+    const column = fromColumnLabel(first, entry.keep.from);
+    const empties = (entry.empties ?? []).map((ref) => columnLabel(first, real[first] ?? null, ref));
     classes.push({
       key: entry.key,
       label: pickLabel(entry.label, locale) ?? entry.key,
