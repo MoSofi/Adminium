@@ -13,6 +13,7 @@ export { englandWales, englandWalesWith, ENGLAND_WALES_DEFAULT_DAYS } from './pr
 export { germany, germanyWith, germanEntitlement, GERMANY_DEFAULT_DAYS, holdLimitDay } from './preset-germany.js';
 export * from './floors.js';
 export { france, franceWith, FRANCE_DEFAULT_DAYS, FRANCE_LIMITS } from './preset-france.js';
+export { denmark, denmarkWith, DENMARK_DEFAULT_DAYS, DENMARK_LIMITS } from './preset-denmark.js';
 export { earningYear, earningYearLots, type EarningYearRule } from './earning-year.js';
 export { unitedStates, US_DEFAULT_DAYS } from './preset-us.js';
 export * from './replay.js';

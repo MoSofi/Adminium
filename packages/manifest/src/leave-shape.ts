@@ -126,7 +126,7 @@ export const LEAVE_SETUP_COLUMNS = {
   locations: { id: 'key', time_zone: 'text', policy_group_id: 'key' },
   days: { location_id: 'key', day: 'day', name: 'text', kind: 'word' },
   years: { location_id: 'key', year: 'int', confirmed_at: 'time' },
-  /** `preset`: `england-wales`, `germany`, `us` or `france`. `days_per_year`: the policy's figure on five days a week; empty means HR has not confirmed the default. */
+  /** `preset`: `england-wales`, `germany`, `us`, `france` or `denmark`. `days_per_year`: the policy's figure on five days a week; empty means HR has not confirmed the default. */
   groups: { id: 'key', preset: 'word', days_per_year: 'int' },
   /** `code`: `annual`, `sick`, `parental`, `unpaid`, `toil`. `kind`: `balance` or `tracked`. `visibility`: `as booked` or `discreet`. */
   types: { id: 'key', code: 'word', kind: 'word', visibility: 'word', needs_approval: 'flag' },

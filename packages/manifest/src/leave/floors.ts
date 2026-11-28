@@ -14,6 +14,8 @@
  *    statutory and 8 extra.
  *  - France (Code du travail, L3141-3): 2.5 working days a month counted
  *    Monday to Saturday, at most 30 a year, which is 25 on five days.
+ *  - Denmark (the Holiday Act, Ferieloven): 2.08 days for each month
+ *    employed, 25 a holiday year.
  *
  * The United States has no federal minimum.
  */
@@ -37,6 +39,10 @@ const FLOORS: Readonly<Record<string, StatutoryFloor>> = {
   france: {
     days: 25,
     reason: 'France gives 30 working days a year counted Monday to Saturday (2.5 a month, Code du travail), which is 25 on five days a week. Count the figure on five days a week.',
+  },
+  denmark: {
+    days: 25,
+    reason: 'Denmark gives 25 days of holiday a year, 2.08 for each month employed (the Holiday Act). Days an agreement adds on top count in the figure.',
   },
 };
 
