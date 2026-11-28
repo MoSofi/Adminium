@@ -35,11 +35,11 @@ const SAMPLE = {
       rows: [
         { id: 901, request_id: '501', ...owned, day: '2026-12-01', part: 'am', units: 500, live: 1, state: 'pending', kind: 'leave' },
         { id: 902, request_id: '502', ...owned, day: '2026-11-16', part: 'am', units: 500, state: 'displaced', kind: 'leave' },
-        // Ids as text: a number sent to a text column of SQLite is kept as `50.0`.
-        { id: 903, request_id: '502', ...owned, employee_id: String(SAM), leave_type_id: String(TYPE.annual), day: '2026-11-18', part: 'am', units: 500, live: 1, state: 'approved', kind: 'leave' },
+        // Ids as the file's numbers, into text columns: the fill writes them as a save would ("50", never SQLite's "50.0").
+        { id: 903, request_id: '502', ...owned, day: '2026-11-18', part: 'am', units: 500, live: 1, state: 'approved', kind: 'leave' },
       ],
     },
-    { ref: 'notices', rows: [{ id: 801, employee_id: String(SAM), person_user_id: person, kind: 'asked', reason: 'yours', post_key: 'sample-notice-1' }] },
+    { ref: 'notices', rows: [{ id: 801, employee_id: SAM, person_user_id: person, kind: 'asked', reason: 'yours', post_key: 'sample-notice-1' }] },
     { ref: 'expiry_notices', rows: [{ id: 701, ...owned, source_year: 2026, kind: 'yearly', generation: 1, at_risk: 1000, text: 'You have a day left.', post_key: 'sample-expiry-1', sent_at: '2026-09-01T08:30:00.000Z' }] },
   ],
 };
@@ -116,6 +116,14 @@ for (const [dialect, available] of LEGS) {
       expect(team.data.filter((line) => line.person !== String(SAM)).every((line) => line.sample === undefined)).toBe(true);
       const away = JSON.parse((await w.get('ann', door('/away?from=2026-11-16&to=2026-11-20'))).body) as { data: { rows: { person: string; sample?: true; days: { day: string }[] }[] } };
       expect(away.data.rows.find((row) => row.person === String(SAM))).toMatchObject({ sample: true, days: [{ day: '2026-11-18' }] });
+    });
+
+    it('stores a whole number from the file into a text column as a save would, so a leave read finds the row', async () => {
+      const ids = await w.rows(`SELECT id, employee_id, leave_type_id FROM ${w.real('leave_days')} ORDER BY id`);
+      expect(ids.map((row) => [String(row['employee_id']), String(row['leave_type_id'])])).toEqual(ids.map(() => [String(SAM), String(TYPE.annual)]));
+      expect(String((await w.rows(`SELECT employee_id FROM ${w.real('notices')} WHERE id = 801`))[0]!['employee_id'])).toBe(String(SAM));
+      const away = JSON.parse((await w.get('hana', door('/away?from=2026-11-18&to=2026-11-18'))).body) as { data: { rows: { person: string; days: { day: string }[] }[] } };
+      expect(away.data.rows.find((row) => row.person === String(SAM))?.days.map((day) => day.day)).toEqual(['2026-11-18']);
     });
 
     it('says so on a quote, as data', async () => {

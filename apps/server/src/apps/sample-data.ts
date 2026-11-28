@@ -804,17 +804,19 @@ function spellInstants(values: Row, table: ResolvedTable): Row {
 const TEXT_TYPES = new Set(['text', 'varchar']);
 
 /**
- * A row's key named into a TEXT column — a receipt's source row — goes in as
- * the text a save writes there ("12"). Left a number, an engine spells it its
- * own way (SQLite: "12.0"), and the receipt would name no row: nothing posted
- * for it could be found again or given back.
+ * A number into a TEXT column goes in as the text a save writes there ("12"):
+ * a row's key named there (a receipt's source row), and any whole number the
+ * file itself gives (a leave row's `employee_id: 50`). Left a number, an
+ * engine spells it its own way (SQLite: "12.0"), and the row would name no
+ * row: nothing posted for it could be found again or given back, and a read
+ * by that key would find nobody.
  */
 function keysAsText(values: Row, given: Row, table: ResolvedTable): Row {
   const out: Row = { ...values };
   for (const [column, value] of Object.entries(values)) {
     if (typeof value !== 'number' && typeof value !== 'bigint') continue;
-    if (sampleDirective(given[column])?.kind !== 'ref') continue;
-    if (TEXT_TYPES.has(table.columns.get(column)?.logicalType ?? '')) out[column] = String(value);
+    if (!TEXT_TYPES.has(table.columns.get(column)?.logicalType ?? '')) continue;
+    if (typeof value === 'bigint' || Number.isInteger(value) || sampleDirective(given[column])?.kind === 'ref') out[column] = String(value);
   }
   return out;
 }
