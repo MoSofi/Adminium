@@ -1048,11 +1048,11 @@
   },
   "personLinkConfirm": {
     "action": "Ja, das bin ich",
-    "heading": "Bist du das?",
-    "intro": "Hallo {name}, {appName} führt einen Mitarbeiterdatensatz zu dir und möchte ihn mit dem Konto verknüpfen, mit dem du dich als {email} anmeldest.",
-    "name": "Bestätigen, dass ein Mitarbeiterdatensatz dir gehört",
-    "notice": "Öffne diesen Link, während du in diesem Konto angemeldet bist. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn du das nicht bist, ignoriere diese E-Mail. Dann ändert sich nichts.",
-    "subject": "Bestätige deinen Mitarbeiterdatensatz bei {appName}"
+    "heading": "Sind Sie das?",
+    "intro": "Hallo {name}, {appName} führt einen Mitarbeiterdatensatz zu Ihnen und möchte ihn mit dem Konto verknüpfen, mit dem Sie sich als {email} anmelden.",
+    "name": "Bestätigen, dass ein Mitarbeiterdatensatz Ihnen gehört",
+    "notice": "Öffnen Sie diesen Link, während Sie in diesem Konto angemeldet sind. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn Sie das nicht sind, ignorieren Sie diese E-Mail. Dann ändert sich nichts.",
+    "subject": "Bestätigen Sie Ihren Mitarbeiterdatensatz bei {appName}"
   },
   "textMarketingConfirm": {
     "name": "Werbe-SMS bestätigen",
@@ -1077,11 +1077,11 @@
   },
   "leaveExpiry": {
     "yearly": {
-      "carryAndLapse": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bis zu {carry, plural, one {# Tag wird} other {# Tage werden}} bis {carryUntil} übertragen; was du bis dahin davon nicht genommen hast, kann verfallen. {atRisk, plural, one {Der übrige # Tag kann} other {Die übrigen # Tage können}} nach dem {yearEnd} verfallen, bitte nimm sie bis dahin.",
-      "carryOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Sie werden bis {carryUntil} übertragen. Was du bis dahin nicht genommen hast, kann verfallen.",
-      "lapseOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bitte nimm sie bis {yearEnd}, sonst können sie verfallen."
+      "carryAndLapse": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bis zu {carry, plural, one {# Tag wird} other {# Tage werden}} bis {carryUntil} übertragen; was Sie bis dahin davon nicht genommen haben, kann verfallen. {atRisk, plural, one {Der übrige # Tag kann} other {Die übrigen # Tage können}} nach dem {yearEnd} verfallen, bitte nehmen Sie sie bis dahin.",
+      "carryOnly": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Diese Tage werden bis {carryUntil} übertragen. Was Sie bis dahin nicht genommen haben, kann verfallen.",
+      "lapseOnly": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bitte nehmen Sie sie bis {yearEnd}, sonst können sie verfallen."
     },
-    "fresh": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nimm sie bis {takeBy}, sonst können sie verfallen.",
-    "keep": "Bitte bewahre diese E-Mail auf. Sie ist dein Nachweis über diesen Hinweis."
+    "fresh": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nehmen Sie sie bis {takeBy}, sonst können sie verfallen.",
+    "keep": "Bitte bewahren Sie diese E-Mail auf. Sie ist Ihr Nachweis über diesen Hinweis."
   }
 }

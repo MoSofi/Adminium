@@ -302,7 +302,7 @@
       "from": "{period} ab {column}",
       "untilDeleted": "Bis jemand es löscht",
       "untilRead": "Bis zum Lesen, danach noch {period}",
-      "session": "Bis du dich abmeldest, höchstens {period}",
+      "session": "Bis Sie sich abmelden, höchstens {period}",
       "floor": "{period}, und nie weniger als ein Jahr, solange Einträge protokolliert werden"
     },
     "then": {
@@ -320,7 +320,7 @@
       "qualified": "{role} ({limits})",
       "none": "Keine Rolle liest es",
       "private": "Nur die Person, um die es geht",
-      "you": "Du",
+      "you": "Sie",
       "maker": "Wer die Datei erstellt hat"
     },
     "limits": {
@@ -337,17 +337,17 @@
       "activity-log": "Das Aktivitätsprotokoll: wer einen Eintrag geändert hat, und wann",
       "read-log": "Das Leseprotokoll: wer einen protokollierten Eintrag geöffnet hat, und wann",
       "sign-ins": "Anmeldungen an den Bildschirmen der App: wann, ohne Adresse oder Gerät",
-      "notifications": "Hinweise an dich, und wann du sie gelesen hast",
-      "sessions": "Deine angemeldeten Sitzungen",
+      "notifications": "Hinweise an Sie, und wann Sie sie gelesen haben",
+      "sessions": "Ihre angemeldeten Sitzungen",
       "exports": "Dateien, die Mitarbeitende aus einer Tabelle exportieren"
     },
     "always": {
       "top-administrator": "Die Person, die diesen Server betreibt, kann technisch alles öffnen. Jedes Mal, wenn sie über Adminium einen protokollierten Eintrag öffnet, wird das im Leseprotokoll vermerkt.",
       "outside-the-log": "Wer direkten Zugriff auf die Datenbank oder die Festplatte des Servers hat, liegt außerhalb dessen, was eine App protokollieren kann.",
       "holds": "Ein Eintrag, der zurückgehalten wird, bleibt über seine Frist hinaus bestehen, bis die Zurückhaltung aufgehoben wird.",
-      "away-colleagues": "Während du abwesend bist, sehen Kolleginnen und Kollegen nur, dass du abwesend bist, und nur bis heute. Den Grund sehen sie nie.",
+      "away-colleagues": "Während Sie abwesend sind, sehen Kolleginnen und Kollegen nur, dass Sie abwesend sind, und nur bis heute. Den Grund sehen sie nie.",
       "away-planned": "Freie Tage, die noch nicht begonnen haben, sehen Kolleginnen und Kollegen als „Abwesend“.",
-      "away-managers": "Deine Führungskraft und die Personalabteilung sehen die vollständigen Daten und die Art.",
+      "away-managers": "Ihre Führungskraft und die Personalabteilung sehen die vollständigen Daten und die Art.",
       "account-number": "Führungskräfte sehen auf den Einträgen ihrer Mitarbeitenden eine interne Kontonummer. Sie nennt niemanden und öffnet nichts.",
       "exports-name-no-row": "Ein Export nennt keinen Eintrag, daher wird er bei einer Löschung nicht durchsucht. Er wird gelöscht, wenn seine Frist endet."
     }
