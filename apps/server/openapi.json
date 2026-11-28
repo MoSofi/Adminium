@@ -5750,7 +5750,8 @@
                               "invited",
                               "active",
                               "suspended",
-                              "sample"
+                              "sample",
+                              "ended"
                             ]
                           },
                           "signInName": {
@@ -6080,7 +6081,8 @@
                         "invited",
                         "active",
                         "suspended",
-                        "sample"
+                        "sample",
+                        "ended"
                       ]
                     }
                   },
@@ -10667,6 +10669,295 @@
                       },
                       "required": [
                         "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leave/{connectionId}/setup": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "asOf": {
+                          "type": "string"
+                        },
+                        "people": {
+                          "type": "number"
+                        },
+                        "sample": {
+                          "type": "number"
+                        },
+                        "gaps": {
+                          "type": "object",
+                          "properties": {
+                            "noManager": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "people": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "people"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "noPattern": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "people": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "people"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "noLocation": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "people": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "people"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "noSignIn": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "people": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "people"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "noManager",
+                            "noPattern",
+                            "noLocation",
+                            "noSignIn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "zone": {
+                                "type": "string"
+                              },
+                              "policyGroup": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "years": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "year": {
+                                      "type": "number"
+                                    },
+                                    "confirmed": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "year",
+                                    "confirmed"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "zone",
+                              "policyGroup",
+                              "years"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "policyGroups": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "preset": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "policies": {
+                                "type": "number"
+                              },
+                              "defaultUnconfirmed": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "preset",
+                              "policies",
+                              "defaultUnconfirmed"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "patterns": {
+                          "type": "number"
+                        },
+                        "types": {
+                          "type": "number"
+                        },
+                        "linked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "asOf",
+                        "people",
+                        "sample",
+                        "gaps",
+                        "places",
+                        "policyGroups",
+                        "patterns",
+                        "types",
+                        "linked"
                       ],
                       "additionalProperties": false
                     }
@@ -116793,7 +117084,8 @@
                           "capacity-counts",
                           "team-figures",
                           "booking-occupancy",
-                          "calendar-connections"
+                          "calendar-connections",
+                          "leave-figures"
                         ]
                       },
                       "connectionId": {
@@ -117528,6 +117820,76 @@
                         },
                         "additionalProperties": false
                       },
+                      "leave": {
+                        "type": "object",
+                        "properties": {
+                          "figure": {
+                            "type": "string",
+                            "enum": [
+                              "tiles",
+                              "away-today",
+                              "weeks",
+                              "months",
+                              "by-team",
+                              "closing",
+                              "needs-you",
+                              "setup"
+                            ]
+                          },
+                          "year": {
+                            "type": "integer",
+                            "minimum": 1970,
+                            "maximum": 9999
+                          },
+                          "metric": {
+                            "type": "string",
+                            "enum": [
+                              "people",
+                              "active",
+                              "joining",
+                              "leaving",
+                              "awayToday",
+                              "waiting",
+                              "waitingManager",
+                              "waitingHr",
+                              "waitingChange",
+                              "taken",
+                              "booked",
+                              "pending"
+                            ]
+                          },
+                          "confidential": {
+                            "type": "object",
+                            "properties": {
+                              "table": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "days": {
+                                "default": 90,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 366
+                              }
+                            },
+                            "required": [
+                              "table",
+                              "column"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "figure"
+                        ],
+                        "additionalProperties": false
+                      },
                       "team": {
                         "type": "object",
                         "propertyNames": {
@@ -117753,7 +118115,8 @@
                                 "capacity-counts",
                                 "team-figures",
                                 "booking-occupancy",
-                                "calendar-connections"
+                                "calendar-connections",
+                                "leave-figures"
                               ]
                             },
                             "connectionId": {
@@ -118486,6 +118849,76 @@
                                   ]
                                 }
                               },
+                              "additionalProperties": false
+                            },
+                            "leave": {
+                              "type": "object",
+                              "properties": {
+                                "figure": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tiles",
+                                    "away-today",
+                                    "weeks",
+                                    "months",
+                                    "by-team",
+                                    "closing",
+                                    "needs-you",
+                                    "setup"
+                                  ]
+                                },
+                                "year": {
+                                  "type": "integer",
+                                  "minimum": 1970,
+                                  "maximum": 9999
+                                },
+                                "metric": {
+                                  "type": "string",
+                                  "enum": [
+                                    "people",
+                                    "active",
+                                    "joining",
+                                    "leaving",
+                                    "awayToday",
+                                    "waiting",
+                                    "waitingManager",
+                                    "waitingHr",
+                                    "waitingChange",
+                                    "taken",
+                                    "booked",
+                                    "pending"
+                                  ]
+                                },
+                                "confidential": {
+                                  "type": "object",
+                                  "properties": {
+                                    "table": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 128
+                                    },
+                                    "days": {
+                                      "default": 90,
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 366
+                                    }
+                                  },
+                                  "required": [
+                                    "table",
+                                    "column"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "figure"
+                              ],
                               "additionalProperties": false
                             },
                             "team": {
@@ -202215,6 +202648,12 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "accessEndsAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -202227,7 +202666,8 @@
                     "lastLoginAt",
                     "createdAt",
                     "updatedAt",
-                    "roles"
+                    "roles",
+                    "accessEndsAt"
                   ],
                   "additionalProperties": false
                 }
