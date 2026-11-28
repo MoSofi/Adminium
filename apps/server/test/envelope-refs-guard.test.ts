@@ -264,7 +264,8 @@ describe('the walk over the places a page names a table', () => {
   });
 
   it('spells out a query\'s own places beside each place a query sits', () => {
-    expect(QUERY_TABLE_PATHS).toEqual(['source.name', 'counts.table', 'team.target.table']);
+    expect(QUERY_TABLE_PATHS).toEqual(['source.name', 'counts.table', 'team.target.table', 'leave.confidential.table']);
     expect(listed).toContain('config.layout.items[].config.statBindings[].team.target.table');
+    expect(listed).toContain('config.layout.items[].config.binding.leave.confidential.table');
   });
 });

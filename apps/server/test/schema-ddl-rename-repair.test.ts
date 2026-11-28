@@ -78,6 +78,35 @@ describe('dashboard cards after a rename', () => {
       [{ name: 'venues', schema: 'public' }, { table: 'public.ticketsx', as: 'sold' }],
     ]);
   });
+
+  it('follow the table a leave figure\'s confidential count names, as a binding and as a stat', async () => {
+    const needsYou = (table: string) => ({ shape: 'record-list', kind: 'leave-figures', connectionId, source: { name: 'leave_requests', schema: 'public' }, leave: { figure: 'needs-you', confidential: { table, column: 'starts_on', days: 90 } } });
+    const page = await pagesRepo(meta).create({
+      connectionId,
+      slug: 'people-overview',
+      type: 'page-dashboard',
+      title: 'Overview',
+      config: {
+        source: { table: null },
+        config: {
+          layout: {
+            version: 1,
+            items: [
+              { i: 'a', widget: 'record-list', config: { binding: needsYou('public.reviews') } },
+              { i: 'b', widget: 'stat-row', config: { statBindings: [needsYou('reviews'), needsYou('public.reviewsx')] } },
+            ],
+          },
+        },
+      },
+      origin: 'manifest',
+    } as never);
+    const result = await repairAfterRename({ meta, connectionId, renames: [{ from: 'public.reviews', to: 'public.appraisals' }], crypto });
+    expect(result.pages).toBe(1);
+    type Leave = { leave: { figure: string; confidential: { table: string; column: string; days: number } } };
+    const items = ((await pagesRepo(meta).findById(page.id))?.config as { config: { layout: { items: { config: { binding?: Leave; statBindings?: Leave[] } }[] } } }).config.layout.items;
+    expect(items[0]!.config.binding!.leave).toEqual({ figure: 'needs-you', confidential: { table: 'public.appraisals', column: 'starts_on', days: 90 } });
+    expect(items[1]!.config.statBindings!.map((stat) => stat.leave.confidential.table)).toEqual(['appraisals', 'public.reviewsx']);
+  });
 });
 
 describe('what a rename repairs', () => {
