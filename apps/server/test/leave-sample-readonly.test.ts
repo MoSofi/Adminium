@@ -120,6 +120,18 @@ for (const [dialect, available] of LEGS) {
       await w.rows(`DELETE FROM ${w.real('leave_requests')} WHERE id = ${String(row.id)}`);
     });
 
+    it('says on every run\'s preview how many sample people it left out', async () => {
+      for (const body of [{ kind: 'recount', year: 2026, input: { reason: 'Check' } }, { kind: 'close', year: 2026 }]) {
+        const reply = await post('hana', kept('/runs'), body);
+        expect(reply.statusCode, reply.body).toBe(201);
+        const data = (JSON.parse(reply.body) as { data: { sampleSkipped: number; lines: { employee_id: string }[] } }).data;
+        expect(data.sampleSkipped, body.kind).toBe(1);
+        expect(data.lines.map((line) => line.employee_id)).not.toContain(String(SAM));
+      }
+      await w.rows(`DELETE FROM ${w.real('period_run_lines')}`);
+      await w.rows(`DELETE FROM ${w.real('period_runs')}`);
+    });
+
     it('comes out whole: every table holds only what it held before', async () => {
       const removed = await w.send('owner', 'POST', '/api/v1/apps/people/sample-data/remove', { keepChanged: false });
       expect(said(removed), removed.body).toBe('ok');

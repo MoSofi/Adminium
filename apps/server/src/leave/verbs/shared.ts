@@ -11,6 +11,7 @@ import type { Row } from '../../crud/mask.js';
 import { instantOf } from '../../crud/states.js';
 import type { LeaveAct } from '../../crud/write-context.js';
 import { applyReplay, type ApplyContext } from '../apply.js';
+import { stampAfter } from '../stamp.js';
 import type { LeavePerson, LeavePolicy, LeaveSetup, LeaveTypeFacts } from '../facts.js';
 import type { DayRow, KeptRows } from '../rows.js';
 import type { LeaveDb, LeaveStep } from '../types.js';
@@ -44,6 +45,10 @@ export interface VerbDone {
   data?: Readonly<Record<string, unknown>> | undefined;
   /** Who hears of it, by the kind of notice. */
   tell?: core.LeaveNoticeKind | undefined;
+  /** Exactly who hears of it, when it is not whoever the kind would pick now. */
+  told?: readonly core.Told[] | undefined;
+  /** The event says why each one told was: the person reads it, and learns who was told by role alone. */
+  saysTold?: true | undefined;
   /** Where the verb moved the row itself, when the route could not know: a first step of two stays waiting. */
   moved?: { status: string; step: number | null; firstSignerId?: string | null } | undefined;
 }
@@ -68,6 +73,17 @@ export const canSee = (call: VerbCall, who: readonly string[] = []): boolean => 
 /** Not theirs to do: 403 to somebody who can see the request, and "not there" to anyone else. */
 export function notAllowed(call: VerbCall, who: readonly string[] = []): AppError {
   return canSee(call, who) ? new AppError(403, 'LEAVE_NOT_DECIDER', 'This is not yours to decide.') : new NotFoundError('Record not found.');
+}
+
+/** A stamp later than the one seen, so whoever read the row before this move is held to it even within one second. */
+export function nextStamp(call: VerbCall): string {
+  return stampAfter(call.before['updated_at'], Date.parse(call.at));
+}
+
+/** A note somebody may give, kept as said: blank is none. */
+export function optional(value: string | null | undefined): string | null {
+  const said = value?.trim() ?? '';
+  return said === '' ? null : said;
 }
 
 /** A note somebody must give. */

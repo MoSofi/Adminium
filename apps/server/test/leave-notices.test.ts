@@ -81,6 +81,17 @@ for (const [dialect, available] of LEGS) {
       expect(told.map((row) => [row['person_user_id'], row['reason']])).toEqual([[w.ids['hana'], 'hr']]);
     });
 
+    it('tells whoever heard of the report that it ended, by the kind the app declares', async () => {
+      const [reported] = (await rows('notices')).filter((row) => row['kind'] === 'sick-reported');
+      const id = String(reported!['request_id']);
+      const ended = await w.send('ann', 'POST', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/sick/end`, { day: '2026-11-17', seen: { status: 'reported' } });
+      expect(said(ended), ended.body).toBe('ok');
+      const told = (await rows('notices')).filter((row) => row['kind'] === 'sick-ended');
+      expect(told.map((row) => [row['person_user_id'], row['reason']])).toEqual([[w.ids['hana'], 'hr']]);
+      const mail = (await rows('outbox_messages')).filter((row) => String(row['id']) === String(told[0]!['outbox_id']));
+      expect(mail).toMatchObject([{ kind: 'leave-sick-ended', status: 'queued', to_address: 'hana@foundry.test' }]);
+    });
+
     it('says nothing of a sickness in a notice or its mail', async () => {
       const text = JSON.stringify([await rows('notices'), await rows('outbox_messages')]).toLowerCase();
       for (const word of ['certificate', 'follow_up', 'influenza', 'diagnos']) expect(text, word).not.toContain(word);

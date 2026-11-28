@@ -106,7 +106,6 @@ export const LEAVE_COLUMNS = {
     text: 'text',
     language: 'word',
     outbox_id: 'key',
-    relay_accepted_at: 'time',
     seen_at: 'time',
     sent_at: 'time',
     post_key: 'text',

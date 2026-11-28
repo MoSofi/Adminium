@@ -11,13 +11,16 @@ import { RuleNotBuiltError } from '../crud/unbuilt-rules.js';
 import { withNamedLocks, type NamedLock } from '../crud/capacity/locks.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
-import { applyReplay, openYears, type ApplyContext } from './apply.js';
+import type { Row } from '../crud/mask.js';
+import { fetchByPk, parseRecordId } from '../crud/records.js';
+import { applyReplay, holidayInAllowance, openYears, type ApplyContext } from './apply.js';
 import { countFactsOf, deciderFacts, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts, virtualYear } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
 import { tellPeople } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
-import { LEAVE_VERBS, LeaveRetried, sampleRefusal, type VerbCall } from './verbs/index.js';
+import { offerOf } from './card.js';
+import { assertSeen, LEAVE_VERBS, LeaveRetried, moveOfVerb, notOffered, sampleRefusal, type VerbCall } from './verbs/index.js';
 import type { LeaveAccounts, LeaveDb, LeaveDeps, LeaveQuote, LeaveRuntime, LeaveSettle, LeaveStandingReply, LeaveStep } from './types.js';
 
 /** A request that cannot be: answered as an error by a save, and as data by a quote. */
@@ -67,10 +70,19 @@ export async function deciderFactsFor(kept: KeptRows, setup: LeaveSetup, target:
   return { facts: deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`), waitDays), accounts };
 }
 
-export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean } = {}): Promise<{ judged: LeaveJudged } | { refusal: LeaveRefusal; count?: core.DayCount; before?: core.LeaveStanding | null }> {
+/** What is known by the time of a refusal: a quote still shows the days it counted, and who would have decided. */
+export interface LeaveRefusalSeen {
+  count?: core.DayCount;
+  before?: core.LeaveStanding | null;
+  /** The figures with these days, where a refusal came after they were worked out. */
+  state?: core.LeaveStanding | null;
+  whose?: { setup: LeaveSetup; person: LeavePerson; type: LeaveTypeFacts };
+  judged?: Pick<LeaveJudged, 'setup' | 'deciders' | 'status' | 'twoSteps'>;
+}
+
+export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps, opts: { quote?: boolean; replaces?: string; asStatus?: core.LeaveState; keepsDisplaced?: boolean } = {}): Promise<{ judged: LeaveJudged } | ({ refusal: LeaveRefusal } & LeaveRefusalSeen)> {
   const { target, context, rule, values } = step;
-  /** What is known by the time of a refusal: a quote still shows the days it counted. */
-  let seen: { count?: core.DayCount; before?: core.LeaveStanding | null } = {};
+  let seen: LeaveRefusalSeen = {};
   const refuse = (status: number, code: string, message: string, details?: Record<string, unknown>) => ({ refusal: { status, code, message, ...(details === undefined ? {} : { details }) }, ...seen });
   const setup = await readSetup(db, rule, deps.now?.() ?? Date.now());
   const employeeId = text(values['employee_id']);
@@ -117,7 +129,7 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
   // A report never waits for a calendar somebody has yet to confirm.
   const countFacts = reporting ? { ...counting, confirmedYears: new Set([...counting.confirmedYears, core.yearOf(from), core.yearOf(to)]) } : counting;
   const count = core.countDays(countFacts, from, to, partOf(values['first_part']), partOf(values['last_part']));
-  seen = { count };
+  seen = { count, whose: { setup, person, type } };
   if (count.unconfirmed !== undefined) return refuse(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(count.unconfirmed)} calendar for this location has not been confirmed yet.`, { year: count.unconfirmed });
   if (count.days.length === 0 && !reporting) return refuse(422, 'LEAVE_NOTHING_TO_BOOK', "There's nothing to book on those days.", { skipped: count.skipped });
 
@@ -140,6 +152,11 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
 
   const today = todayOf(setup, person.id);
   const policy = policyOn(setup, person.id, from);
+  // Who would decide it, on what is true now: a quote refused for being short still says who.
+  const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
+  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
+  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
+  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : recording ? 'recorded' : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
   let state: core.LeaveStanding | null = null;
   let before: core.LeaveStanding | null = null;
   if (type.isBalance) {
@@ -147,16 +164,12 @@ export async function judgeRequest(db: LeaveDb, step: LeaveStep, deps: LeaveDeps
     const entries = await kept.entries(lots.map((lot) => lot.id));
     const input = { lots: replayLots(lots, entries), days: replayDays(stored.filter((row) => row.typeId === type.id)), today, openYear: virtualYear(setup, person.id, type), alsoYears: [...new Set(days.map((one) => core.yearOf(one)))] };
     before = core.leaveState(input);
-    seen = { count, before };
+    seen = { count, before, whose: { setup, person, type }, judged: { setup, deciders, status, twoSteps } };
     state = core.leaveState({ ...input, draft: { days: asked, replaces: stored.filter((row) => row.requestId === opts.replaces).map((row) => row.id) } });
+    seen = { ...seen, state };
     if (!state.fits && !recording) return refuse(422, 'LEAVE_SHORT', 'You do not have enough days left for this.', { shortBy: state.shortBy });
   }
 
-  // Who would decide it, on what is true now.
-  const { facts } = await deciderFactsFor(kept, setup, target, deps, today, policy?.waitDays);
-  const twoSteps = policy?.thresholdDays !== null && policy?.thresholdDays !== undefined && count.units > policy.thresholdDays * core.UNITS_PER_DAY;
-  const deciders = core.decidersOf({ personId: person.id, status: 'pending', step: 1, discreet: type.discreet, twoSteps, waitFrom: today }, facts);
-  const status: core.LeaveState = opts.asStatus !== undefined ? opts.asStatus : recording ? 'recorded' : type.code === 'sick' ? 'reported' : deciders.recordable === true ? 'recorded' : !type.needsApproval ? 'approved' : 'pending';
 
   // A limit is on approved leave: a request waits for a place until requests close, and past that needs one.
   if (type.limited && !recording) {
@@ -188,29 +201,97 @@ const leftIn = (state: core.LeaveStanding | null | undefined, year: number): str
 };
 
 /** The save's answer as data: it opens no transaction, takes no lock and writes nothing. */
-export async function quoteRequest(deps: LeaveDeps, step: LeaveStep): Promise<LeaveQuote> {
+export async function quoteRequest(deps: LeaveDeps, step: LeaveStep, opts: { replaces?: string; asStatus?: core.LeaveState; change?: true } = {}): Promise<LeaveQuote> {
+  const { change, ...judging } = opts;
   const firstDay = dayOf(step.values['first_day']);
   const year = firstDay === null ? null : core.yearOf(firstDay);
-  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, deciders: [], refusal: null };
+  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year, years: [], deciders: [], startsAs: null, refusal: null };
   let answer: Awaited<ReturnType<typeof judgeRequest>>;
   try {
-    answer = await judgeRequest(step.target.db, step, deps, { quote: true });
+    answer = await judgeRequest(step.target.db, step, deps, { quote: true, ...judging });
   } catch (error) {
     // A form half filled in is told what is missing, as any other refusal.
     if (error instanceof ValidationFailedError) return { ...blank, refusal: { code: error.code, message: error.message, details: error.details as Record<string, unknown> | undefined } };
     throw error;
   }
-  const shown = (count: core.DayCount | undefined) => ({ days: inDays(count?.units ?? 0), skipped: (count?.skipped ?? []).map((one) => ({ day: one.day, why: one.why, ...(one.name === undefined ? {} : { name: one.name }) })) });
+  const shown = (count: core.DayCount | undefined, whose: LeaveRefusalSeen['whose'], before: core.LeaveStanding | null | undefined, after: core.LeaveStanding | null | undefined) => ({
+    days: inDays(count?.units ?? 0),
+    skipped: (count?.skipped ?? []).map((one) => ({
+      day: one.day,
+      why: one.why,
+      ...(one.name === undefined ? {} : { name: one.name }),
+      // A public holiday a part-timer's allowance already holds: not counted here because it is counted there.
+      ...(one.why === 'holiday' && whose !== undefined && holidayInAllowance(whose.setup, whose.person.id, whose.type, one.day) ? { inAllowance: true as const } : {}),
+    })),
+    years: yearsOf(count, firstDay, before, after),
+  });
   if ('refusal' in answer) {
     const { refusal } = answer;
     const short = refusal.code === 'LEAVE_SHORT' ? Number(refusal.details?.['shortBy'] ?? 0) : null;
-    return { ...blank, ...shown(answer.count), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
+    // Short of days, it still says who would decide, had it fitted.
+    const deciders = refusal.code === 'LEAVE_SHORT' && answer.judged !== undefined ? decidersShown(change === true ? { ...answer.judged, status: 'pending', twoSteps: false } : answer.judged) : [];
+    return { ...blank, ...shown(answer.count, answer.whose, answer.before, null), balanceBefore: year === null ? null : leftIn(answer.before, year), shortBy: short === null ? null : inDays(short), deciders, refusal: { code: refusal.code, message: refusal.message, ...(refusal.details === undefined ? {} : { details: refusal.details }) } };
   }
   const { judged } = answer;
-  const userOf = (id: string): string | null => judged.setup.people.get(id)?.userId ?? null;
-  const first = judged.status === 'pending' ? judged.deciders.who.flatMap((id) => { const userId = userOf(id); return userId === null ? [] : [{ step: 1, userId }]; }) : [];
-  const second = judged.status === 'pending' && judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
-  return { ...blank, ...shown(judged.count), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders: [...first, ...second] };
+  // A change waits for whoever decides the request now, once: never a second step.
+  const waits = change === true ? { ...judged, status: 'pending' as const, twoSteps: false } : judged;
+  const deciders = decidersShown(waits);
+  // Waiting for somebody nobody can be is said as it is.
+  const startsAs: LeaveQuote['startsAs'] = waits.status === 'pending' && waits.deciders.who.length === 0 ? 'undecidable' : STARTS.has(waits.status) ? (waits.status as LeaveQuote['startsAs']) : null;
+  return { ...blank, ...shown(judged.count, { setup: judged.setup, person: judged.person, type: judged.type }, judged.before, judged.state), balanceBefore: year === null ? null : leftIn(judged.before, year), balanceAfter: year === null ? null : leftIn(judged.state, year), deciders, startsAs };
+}
+
+/** One line per leave year the request touches, from its first day's: the days in it and that year's balance either side. */
+function yearsOf(count: core.DayCount | undefined, firstDay: string | null, before: core.LeaveStanding | null | undefined, after: core.LeaveStanding | null | undefined): LeaveQuote['years'] {
+  const years = [...new Set([...(firstDay === null || !core.isCivilDay(firstDay) ? [] : [core.yearOf(firstDay)]), ...(count?.days ?? []).map((one) => core.yearOf(one.day))])].sort((a, b) => a - b);
+  return years.map((year) => ({
+    year,
+    days: inDays((count?.days ?? []).filter((one) => core.yearOf(one.day) === year).reduce((sum, one) => sum + one.units, 0)),
+    before: leftIn(before, year),
+    after: leftIn(after, year),
+  }));
+}
+
+const STARTS: ReadonlySet<string> = new Set(['pending', 'approved', 'recorded', 'reported']);
+
+/** Who would decide, by account and by the name a colleague calls them: never why it is them. */
+function decidersShown(judged: Pick<LeaveJudged, 'setup' | 'deciders' | 'status' | 'twoSteps'>): LeaveQuote['deciders'] {
+  if (judged.status !== 'pending') return [];
+  const first = judged.deciders.who.flatMap((id) => {
+    const one = judged.setup.people.get(id);
+    return one?.userId === null || one?.userId === undefined ? [] : [{ step: 1, userId: one.userId, name: one.name }];
+  });
+  const second = judged.twoSteps && judged.deciders.asBoth !== true ? [{ step: 2, role: 'hr' as const }] : [];
+  return [...first, ...second];
+}
+
+/**
+ * New days for approved leave, judged as a change of it is: the request's own
+ * days released, the new ones approved. Only the person's own request, and only
+ * one a change can still be asked of; anybody else's is not there.
+ */
+export async function quoteChange(deps: LeaveDeps, step: LeaveStep, changing: string): Promise<LeaveQuote> {
+  const { target, context } = step;
+  let pk: Row;
+  try {
+    pk = parseRecordId(target.table, changing);
+  } catch {
+    throw new NotFoundError('Record not found.');
+  }
+  const stored = await fetchByPk(target.db, target.table, pk);
+  if (stored === undefined) throw new NotFoundError('Record not found.');
+  const setup = await readSetup(target.db, step.rule, deps.now?.() ?? Date.now());
+  const person = setup.people.get(text(stored['employee_id']) ?? '');
+  if (person === undefined || person.userId === null || context.actor?.id !== person.userId) throw new NotFoundError('Record not found.');
+  const id = String(stored['id']);
+  const values: Row = { ...step.values, employee_id: stored['employee_id'], leave_type_id: stored['leave_type_id'] };
+  const firstDay = dayOf(values['first_day']);
+  const blank: LeaveQuote = { days: '0', skipped: [], balanceBefore: null, balanceAfter: null, shortBy: null, year: firstDay === null ? null : core.yearOf(firstDay), years: [], deciders: [], startsAs: null, refusal: null };
+  // What `change/ask` refuses, refused here as data.
+  if (stored['status'] !== 'approved' || dayOf(stored['proposal_first_day']) !== null) return { ...blank, refusal: { code: 'LEAVE_MOVED', message: 'This request can no longer be changed. Look again.' } };
+  const same = firstDay === dayOf(stored['first_day']) && dayOf(values['last_day']) === dayOf(stored['last_day']) && partOf(values['first_part']) === partOf(stored['first_part']) && partOf(values['last_part']) === partOf(stored['last_part']);
+  if (same) return { ...blank, refusal: { code: 'VALIDATION_FAILED', message: 'Those are the dates you already have.', details: { fields: { first_day: { code: 'unchanged' } } } } };
+  return quoteRequest(deps, { ...step, values }, { replaces: id, asStatus: 'approved', change: true });
 }
 
 /** The leave save: what the write service calls, inside its own steps. */
@@ -268,10 +349,12 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const reporter = step.context.leave?.by ?? null;
     const byDoor = reporting || recording;
     const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: reporting ? 'sick-reported' : recording ? 'recorded' : 'asked', by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}) }, at });
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
     const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
+    const event = reporting ? 'sick-reported' : recording ? 'recorded' : 'asked';
+    // The person learns from a report's event why each one told was (their manager, or HR), never who.
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: event, by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}), ...(event === 'sick-reported' ? { told: told.map((one) => one.reason) } : {}) }, at });
     const settled = noticeKind === null ? [] : await tellPeople(db, ctx, deps, { kind: noticeKind, requestId, step: judged.step }, told);
     const connectionId = step.target.connectionId;
     return () => {
@@ -308,11 +391,17 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
       const answer = await judgeRequest(db, { ...step, action: 'create', values }, deps, opts);
       return 'refusal' in answer ? { refusal: refusalError(answer.refusal) } : { count: answer.judged.count };
     } };
-    const done = await handler(call);
+    // A look that is out of date hears so, if it is theirs to know; then the move has to be one the card offers them now.
+    assertSeen(call);
     const requestId = String(row['id']);
-    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data: done.data ?? null, at });
+    const offer = offerOf({ setup, facts, me: by ?? null, isHr: call.byHr, userId: act.by ?? '' }, before, await kept.firstSigners([requestId]));
+    const wanted = moveOfVerb(act.verb, act.data);
+    if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
+    const done = await handler(call);
     const stepNow = done.moved !== undefined ? done.moved.step : row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
-    const told = done.tell === undefined ? [] : core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts);
+    const told = done.tell === undefined ? [] : (done.told ?? core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts));
+    const data = done.saysTold === true ? { ...(done.data ?? {}), told: told.map((one) => one.reason) } : (done.data ?? null);
+    await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data, at });
     const settled = done.tell === undefined ? [] : await tellPeople(db, apply, deps, { kind: done.tell, requestId, step: stepNow }, told);
     const connectionId = step.target.connectionId;
     return () => {
@@ -424,8 +513,9 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     async isSample(target, rule, employeeId) {
       return deps.isSamplePerson(target.db, target.connectionId, target.view.table(rule.tables.people), employeeId);
     },
-    quote(target, context, rule, values) {
-      return quoteRequest(deps, { target, context, action: 'create', values, rule });
+    async quote(target, context, rule, values, opts) {
+      if (opts?.changing === undefined) return quoteRequest(deps, { target, context, action: 'create', values, rule });
+      return quoteChange(deps, { target, context, action: 'create', values, rule }, opts.changing);
     },
     async standing(target, rule, userId) {
       const db = target.db;

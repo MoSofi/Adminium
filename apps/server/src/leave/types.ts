@@ -45,13 +45,17 @@ export type LeaveSettle = (starts: readonly ClimbStart[]) => Promise<void>;
 /** What a form shows while a person picks days. A refusal is data, with its reason. */
 export interface LeaveQuote {
   days: string;
-  skipped: { day: string; why: string; name?: string | undefined }[];
+  skipped: { day: string; why: string; name?: string | undefined; inAllowance?: true }[];
   balanceBefore: string | null;
   balanceAfter: string | null;
   shortBy: string | null;
   year: number | null;
-  /** Who would decide, by name alone: never why it is them. */
-  deciders: ({ step: number; userId: string } | { step: number; role: 'hr' })[];
+  /** Each leave year the request touches, first day's first: `year`, `balanceBefore` and `balanceAfter` are the first line's. */
+  years: { year: number; days: string; before: string | null; after: string | null }[];
+  /** Who would decide, by account and name alone: never why it is them. */
+  deciders: ({ step: number; userId: string; name: string } | { step: number; role: 'hr' })[];
+  /** The state a save would start it in; `undecidable` is waiting with nobody who can decide. Null when refused. */
+  startsAs: 'pending' | 'approved' | 'recorded' | 'reported' | 'undecidable' | null;
   refusal: { code: string; message: string; details?: Record<string, unknown> | undefined } | null;
 }
 
@@ -74,7 +78,7 @@ export interface LeaveRuntime {
   /** Under the locks, after the INSERT or UPDATE: days, charges, entries, events, notices, replay, settle. Answers what to run after commit. */
   write(db: LeaveDb, step: LeaveStep, row: Row, before: Row | null, settle: LeaveSettle): Promise<() => void>;
   /** The save's answer with nothing written and no lock taken. */
-  quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row): Promise<LeaveQuote>;
+  quote(target: WriteTarget, context: WriteContext, rule: TableLeaveRule, values: Row, opts?: { changing?: string | undefined }): Promise<LeaveQuote>;
   /** Whose sick report this is (the asker's own when none is named), its type, and that person's today. */
   sickFor(target: WriteTarget, rule: TableLeaveRule, userId: string, employeeId: string | undefined): Promise<{ employeeId: string; typeId: string; today: string }>;
   /** A person marks their own notice read. Answers when. */

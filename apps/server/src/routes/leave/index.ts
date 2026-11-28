@@ -26,7 +26,7 @@
  *   POST /leave/:connectionId/:table/contested/apply     approvals first, then declines
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
- *   POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when
+ *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -49,7 +49,8 @@ import { requestWriteContext, type RecordWriteService } from '../../crud/write-s
 import { bindWriteValue } from '../../crud/write-values.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
-import { LeaveRetried } from '../../leave/verbs/index.js';
+import { stampAfter } from '../../leave/stamp.js';
+import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
 import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -101,6 +102,12 @@ const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.str
 const dayText = z.string().refine(leaveCore.isCivilDay, 'a day, written YYYY-MM-DD');
 const partChoice = z.enum(['full', 'am', 'pm']);
 
+/** A change waiting: new dates, or the request given up; with the person's reason on the card. */
+const proposalShape = z.union([
+  z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string(), reason: z.string().optional() }),
+  z.object({ cancel: z.literal(true), reason: z.string().optional() }),
+]);
+
 /** The one shape a move answers, whoever asks. It holds no type. */
 const cardReply = z.object({
   data: z.object({
@@ -137,7 +144,7 @@ const doorCardReply = z.object({
     updated_at: z.string().nullable(),
     fits: z.boolean(),
     may: z.array(z.string()),
-    proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+    proposal: proposalShape.optional(),
     note: z.string().optional(),
     noteNeeded: z.literal(true).optional(),
     type: z.object({ id: z.string(), code: z.string() }).optional(),
@@ -163,7 +170,7 @@ const queueReply = z.object({
       units: z.number(),
       updated_at: z.string().nullable(),
       may: z.array(z.string()),
-      proposal: z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string() }).optional(),
+      proposal: proposalShape.optional(),
       type: z.object({ id: z.string(), code: z.string() }).optional(),
       label: z.literal('Time off').optional(),
     }),
@@ -303,9 +310,17 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       if (runtime.door !== undefined && !(await runtime.door.mayKnow(target, rule, userId, stored))) throw new NotFoundError('Record not found.');
       // A verb with no `seen` is held to the state it read just now.
       const seen = input.seen ?? { status: String(stored['status']) };
+      // Seen as it is, the move has to be one this person's card offers: a refusal is never that the row moved. The verb judges it again under the lock.
+      const current = seen.status === String(stored['status']) && (seen.updated_at === undefined || seen.updated_at === null || instantOf(seen.updated_at) === instantOf(stored['updated_at']));
+      if (current && runtime.door !== undefined) {
+        const offer = await runtime.door.offer(target, rule, userId, stored);
+        const wanted = moveOfVerb(input.verb, input.data);
+        if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
+      }
       const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
       const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: seen.status, to: input.to } }), leave };
-      const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);
+      // Past the stamp read, so a look from before this move is out of date even within one second.
+      const stamp = bindWriteValue(table.columns.get('updated_at')!, stampAfter(stored['updated_at'], runtime.clock()), target.dialect);
       const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : seen.status);
       const outcome = await deps.writes.update({
         target,
@@ -346,11 +361,21 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: rowParams, body: z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), seen: seenBody }).strict(), response: { 200: cardReply } },
+        schema: {
+          params: rowParams,
+          // New dates, or the whole request given up before it starts; either with the person's reason for the deciders.
+          body: z.union([
+            z.object({ first_day: dayText, last_day: dayText, first_part: partChoice.optional(), last_part: partChoice.optional(), reason: z.string().max(500).optional(), seen: seenBody }).strict(),
+            z.object({ cancel: z.literal(true), reason: z.string().max(500).optional(), seen: seenBody }).strict(),
+          ]),
+          response: { 200: cardReply },
+        },
       },
       (request) => {
-        const { first_day, last_day, first_part, last_part, seen } = request.body;
-        return move(request, request.params, { verb: 'change/ask', seen, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
+        const body = request.body;
+        if ('cancel' in body) return move(request, request.params, { verb: 'change/ask', seen: body.seen, note: body.reason, data: { cancel: true } });
+        const { first_day, last_day, first_part, last_part, reason, seen } = body;
+        return move(request, request.params, { verb: 'change/ask', seen, note: reason, values: { proposal_first_day: first_day, proposal_last_day: last_day, proposal_first_part: first_part ?? 'full', proposal_last_part: last_part ?? 'full' } });
       },
     );
 
@@ -698,18 +723,40 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       return { ...one, door: one.runtime.door };
     }
 
-    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), from_day: z.string(), to_day: z.string() }) });
+    const coverReply = z.object({ data: z.object({ id: z.string(), for_user_id: z.string(), cover_user_id: z.string(), cover_employee_id: z.string(), cover_name: z.string(), from_day: z.string(), to_day: z.string() }) });
+    const coverLine = z.object({ id: z.string(), for_employee_id: z.string(), for_name: z.string(), cover_employee_id: z.string(), cover_name: z.string(), from_day: z.string(), to_day: z.string(), for_user_id: z.string().optional(), cover_user_id: z.string().optional() });
+
+    app.get(
+      '/leave/:connectionId/covers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading who covers for whom: nothing changes') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), response: { 200: z.object({ data: z.array(coverLine) }) } },
+      },
+      async (request) => {
+        const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        return { data: await door.coversList(target, rule, userId) };
+      },
+    );
+    /** The cover by account (HR's tools), or by their row of the company (a person's picker): one of the two. */
+    const coverBody = z
+      .object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64).optional(), cover: z.object({ employee: z.union([z.string().min(1).max(64), z.number().int()]) }).strict().optional(), from_day: dayText, to_day: dayText })
+      .strict()
+      .superRefine((body, ctx) => {
+        if ((body.cover_user_id === undefined) === (body.cover === undefined)) ctx.addIssue({ code: 'custom', path: ['cover'], message: 'Name the cover once: by cover_user_id or by cover.employee.' });
+      });
 
     app.post(
       '/leave/:connectionId/covers',
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: z.object({ for_user_id: z.string().min(1).max(64), cover_user_id: z.string().min(1).max(64), from_day: dayText, to_day: dayText }).strict(), response: { 201: coverReply } },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), body: coverBody, response: { 201: coverReply } },
       },
       async (request, reply) => {
         const { door, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
-        const data = await door.coverSet(target, rule, userId, request.body);
+        const { cover, ...rest } = request.body;
+        const data = await door.coverSet(target, rule, userId, { ...rest, ...(cover === undefined ? {} : { cover: { employee: String(cover.employee) } }) });
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.set', changes: { after: { ...data } } });
         // The cover stands whether or not a notice could be written.
         await door.retellReports(target, rule, data.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
@@ -748,7 +795,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: {
           params: z.object({ connectionId: z.string().min(1).max(64) }),
           body: z.object({ kind: z.string().min(1).max(32), year: z.number().int().min(1970).max(9999).optional(), scope: z.object({ employee_id: z.string().min(1).max(64).optional() }).strict().optional(), input: z.record(z.string(), z.unknown()).optional() }).strict(),
-          response: { 201: runPage },
+          response: { 201: z.object({ data: runPage.shape.data.extend({ sampleSkipped: z.number() }) }) },
         },
       },
       async (request, reply) => {

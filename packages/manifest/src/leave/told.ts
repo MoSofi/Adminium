@@ -7,7 +7,7 @@
  */
 import { decidersOf, type DeciderFacts, type DeciderRequest } from './deciders.js';
 
-export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'recorded' | 'returned' | 'adjusted';
+export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'sick-ended' | 'recorded' | 'returned' | 'adjusted';
 
 /** Why this person is the one told. */
 export type ToldReason = 'yours' | 'manager' | 'cover' | 'next-up' | 'hr';
@@ -23,7 +23,8 @@ const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'with
 /** Who is told of this event on this request, each once. */
 export function whoIsTold(kind: LeaveNoticeKind, request: DeciderRequest, facts: DeciderFacts): Told[] {
   if (TELLS_THE_PERSON.has(kind)) return [{ personId: request.personId, reason: 'yours' }];
-  const asked: DeciderRequest = kind === 'sick-reported' ? { ...request, status: 'reported' } : kind === 'cancelled' ? { ...request, status: 'pending' } : request;
+  // A report's end is told as the report was: to the manager if they are here, otherwise HR.
+  const asked: DeciderRequest = kind === 'sick-reported' || kind === 'sick-ended' ? { ...request, status: 'reported' } : kind === 'cancelled' ? { ...request, status: 'pending' } : request;
   const out = decidersOf(asked, facts);
   const managerId = facts.people.get(request.personId)?.managerId ?? null;
   return out.who.map((personId) => {

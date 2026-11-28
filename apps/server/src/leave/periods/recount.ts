@@ -17,6 +17,7 @@ import { countFactsOf, presetFor, type LeaveSetup } from '../facts.js';
 import { tellPeople } from '../notices.js';
 import { replayDays, replayLots } from '../replay-input.js';
 import type { DayRow } from '../rows.js';
+import { stampAfter } from '../stamp.js';
 import { applyContextOf } from './context.js';
 import type { PlannedLine, RunKind, RunPerson, RunRequest, StoredLine } from './types.js';
 
@@ -100,7 +101,9 @@ async function recountFor(ctx: RunPerson, year: number): Promise<{ typeId: strin
     });
     const holidays: RecountFigures['holidays'] = { add: [], remove: [], units: [] };
     const preset = presetFor(ctx.setup, ctx.person.id);
-    if (type.code === 'annual' && preset !== null) {
+    // A year nobody has opened holds no holiday rows: the save that opens it writes them from the calendar as it is then.
+    const opened = (await ctx.kept.lots(ctx.person.id, type.id)).some((lot) => (lot.sourceYear || core.yearOf(lot.from)) === year && lot.postKey.startsWith('grant:'));
+    if (type.code === 'annual' && preset !== null && opened) {
       const shares = ctx.setup.terms.get(ctx.person.id) ?? [];
       const wanted = core.holidaysWithin(facts, year, (term) => preset.holidaysWithin(shares.find((one) => one.from === term.from)?.share ?? 1000), ctx.person.leftOn) ?? [];
       const standing = mine.filter((row) => row.kind === 'holiday' && row.live);
@@ -199,7 +202,7 @@ export const recountRun: RunKind = {
       const units = days.filter((day) => day.requestId === id && day.live).reduce((sum, day) => sum + day.units, 0);
       const frozen = row['units_frozen'] === null || row['units_frozen'] === undefined ? null : Number(row['units_frozen']);
       applied.requests.push({ id, units: row['units'] === null || row['units'] === undefined ? null : Number(row['units']), frozen });
-      await ctx.kept.updateRequest(table, id, { units, ...(frozen === null ? {} : { units_frozen: units }), updated_at: ctx.at });
+      await ctx.kept.updateRequest(table, id, { units, ...(frozen === null ? {} : { units_frozen: units }), updated_at: stampAfter(row['updated_at'], Date.parse(ctx.at)) });
       await ctx.kept.insert('events', { request_id: id, person_user_id: ctx.person.userId, kind: 'recounted', by_user_id: ctx.by, as_role: 'hr', from_state: row['status'] ?? null, to_state: row['status'] ?? null, data: { from: Number(row['units'] ?? 0), to: units, reason: figures.reason, line: lineId }, at: ctx.at });
     }
     await applyReplay(apply, { mode: 'absorb' });
@@ -245,8 +248,9 @@ async function undoDays(ctx: RunPerson, stored: StoredLine): Promise<(() => void
   const live = ctx.kept.table('leaveDays').columns.get('live')?.logicalType === 'boolean' ? true : 1;
   // What goes back to holding nothing first, then what holds a slot again.
   for (const was of [...applied.days].sort((a, b) => Number(a.live) - Number(b.live))) await ctx.kept.update('leaveDays', was.id, { units: was.units, live: was.live ? live : null, state: was.state, returned_at: was.returnedAt });
+  const stamps = new Map((await ctx.kept.requestRows(ctx.target.table, applied.requests.map((one) => one.id))).map((row) => [String(row['id']), row['updated_at']]));
   for (const one of applied.requests) {
-    await ctx.kept.updateRequest(ctx.target.table, one.id, { units: one.units, ...(one.frozen === null ? {} : { units_frozen: one.frozen }), updated_at: ctx.at });
+    await ctx.kept.updateRequest(ctx.target.table, one.id, { units: one.units, ...(one.frozen === null ? {} : { units_frozen: one.frozen }), updated_at: stampAfter(stamps.get(one.id), Date.parse(ctx.at)) });
     await ctx.kept.insert('events', { request_id: one.id, person_user_id: ctx.person.userId, kind: 'recount-undone', by_user_id: ctx.by, as_role: 'hr', from_state: null, to_state: null, data: { to: one.units, line: stored.id }, at: ctx.at });
   }
   await applyReplay(applyContextOf(ctx, typeId), { mode: 'absorb' });

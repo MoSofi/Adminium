@@ -1633,7 +1633,8 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
 // --- text no engine keeps alike ----------------------------------------------
 
 /**
- * The columns whose value holds U+0000, each refused `invalid-character`, or
+ * The columns whose value holds U+0000, each refused `invalid-character`, and
+ * those holding blank text where a day or a time goes, refused `invalid`; or
  * `null` when none does.
  *
  * Postgres refuses the character in any text it is sent (and its escape in a
@@ -1647,10 +1648,16 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
 export function unstorableText(values: Row, columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }>): FieldIssues | null {
   let issues: FieldIssues | null = null;
   for (const [column, value] of Object.entries(values)) {
-    if (holdsNul(value, columns?.get(column)?.logicalType === 'json')) (issues ??= {})[column] = { code: 'invalid-character' };
+    const type = columns?.get(column)?.logicalType;
+    if (holdsNul(value, type === 'json')) (issues ??= {})[column] = { code: 'invalid-character' };
+    // Blank text is no date or time: Postgres and MySQL refuse it, and SQLite would keep it as one.
+    else if (type !== undefined && WHEN_TYPES.has(type) && typeof value === 'string' && value.trim() === '') (issues ??= {})[column] = { code: 'invalid' };
   }
   return issues;
 }
+
+/** The column types that hold a day or a time. */
+const WHEN_TYPES: ReadonlySet<LogicalType> = new Set<LogicalType>(['date', 'time', 'timestamp', 'timestamptz']);
 
 /** Whether a column holds no answer: nothing, or only spaces. */
 const blank = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');

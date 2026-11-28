@@ -73,7 +73,7 @@ for (const [dialect, available] of LEGS) {
         expect(said(await verb('bob', id, 'change/ask', body))).toBe('404 NOT_FOUND');
         const first = await verb('ann', id, 'change/ask', body);
         expect(said(first), first.body).toBe('ok');
-        expect(said(await verb('ann', id, 'change/ask', { ...body, first_day: '2026-12-11', last_day: '2026-12-11', seen: { status: 'approved', updated_at: card(first).updated_at } }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('ann', id, 'change/ask', { ...body, first_day: '2026-12-11', last_day: '2026-12-11', seen: { status: 'approved', updated_at: card(first).updated_at } }))).toBe('403 LEAVE_NOT_DECIDER');
       });
 
       it('refuses dates that cannot be, and leaves the row as it was', async () => {
@@ -162,7 +162,72 @@ for (const [dialect, available] of LEGS) {
 
       it('needs a change to decide', async () => {
         const { id, seen } = await approved('bob', '2027-02-08', '2027-02-08');
-        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('max', id, 'change/decide', { to: 'approved', seen }))).toBe('403 LEAVE_NOT_DECIDER');
+      });
+    });
+
+    describe('a reason', () => {
+      it('is kept on the event and shown to whoever decides, on the card', async () => {
+        const { id, seen } = await approved('ann', '2027-01-11', '2027-01-11');
+        const asked = await verb('ann', id, 'change/ask', { first_day: '2027-01-12', last_day: '2027-01-12', reason: 'The school moved its holiday', seen });
+        expect(said(asked), asked.body).toBe('ok');
+        const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${id}' AND kind = 'change-asked'`);
+        expect(JSON.stringify(typeof event!['data'] === 'string' ? JSON.parse(event!['data']) : event!['data'])).toContain('The school moved its holiday');
+        const max = JSON.parse((await w.get('max', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/card`)).body) as { data: { proposal: Record<string, unknown> } };
+        expect(max.data.proposal).toEqual({ first_day: '2027-01-12', last_day: '2027-01-12', first_part: 'full', last_part: 'full', reason: 'The school moved its holiday' });
+        expect(said(await verb('ann', id, 'change/ask', { first_day: '2027-01-12', last_day: '2027-01-12', reason: 'x'.repeat(501), seen }))).toBe('422 VALIDATION_FAILED');
+      });
+    });
+
+    describe('giving approved leave up', () => {
+      const cardOf = async (who: string, id: string) => JSON.parse((await w.get(who, `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/card`)).body) as { data: { status: string; may: string[]; proposal?: Record<string, unknown>; updated_at: string } };
+
+      it('is asked by the person before it starts, holds and releases nothing, and the card offers it, never withdraw', async () => {
+        const { id, seen } = await approved('ann', '2027-01-18', '2027-01-19');
+        expect((await cardOf('ann', id)).data.may).toEqual(['change', 'back-early', 'ask-cancel']);
+        const used0 = await used(PERSON.ann);
+        const asked = await verb('ann', id, 'change/ask', { cancel: true, reason: 'Trip called off', seen });
+        expect(said(asked), asked.body).toBe('ok');
+        expect(card(asked)).toMatchObject({ status: 'approved', proposal_first_day: '2027-01-18', proposal_last_day: null });
+        expect(await used(PERSON.ann)).toBe(used0);
+        expect(await liveDays(id)).toBe(4);
+        const max = await cardOf('max', id);
+        expect(max.data).toMatchObject({ may: ['approve-change', 'decline-change', 'withdraw'], proposal: { cancel: true, reason: 'Trip called off' } });
+        expect((await cardOf('ann', id)).data.may).toEqual([]);
+        const told = await w.rows(`SELECT person_user_id, reason FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'change-asked'`);
+        expect(told).toEqual([{ person_user_id: w.ids['max'], reason: 'manager' }]);
+        // Approved, the request is cancelled, its days return, and the person is told.
+        const done = await verb('max', id, 'change/decide', { to: 'approved', seen: { status: 'approved', updated_at: max.data.updated_at } });
+        expect(said(done), done.body).toBe('ok');
+        expect(card(done)).toMatchObject({ status: 'cancelled', proposal_first_day: null });
+        expect(await liveDays(id)).toBe(0);
+        expect(await used(PERSON.ann)).toBe(used0 - 2000);
+        const events = await w.rows(`SELECT kind, to_state FROM ${w.real('request_events')} WHERE request_id = '${id}' ORDER BY id`);
+        expect(events.slice(-2)).toEqual([{ kind: 'cancel-asked', to_state: 'approved' }, { kind: 'cancel-approved', to_state: 'cancelled' }]);
+        expect(await w.rows(`SELECT person_user_id FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'decided'`)).toEqual([{ person_user_id: w.ids['ann'] }]);
+      });
+
+      it('declined, leaves the leave as it was', async () => {
+        const { id, seen } = await approved('ann', '2027-01-25', '2027-01-25');
+        const asked = await verb('ann', id, 'change/ask', { cancel: true, seen });
+        expect(said(asked), asked.body).toBe('ok');
+        const done = await verb('max', id, 'change/decide', { to: 'declined', seen: { status: 'approved', updated_at: card(asked).updated_at } });
+        expect(said(done), done.body).toBe('ok');
+        expect(card(done)).toMatchObject({ status: 'approved', proposal_first_day: null });
+        expect(await liveDays(id)).toBe(2);
+        expect((await cardOf('ann', id)).data.may).toEqual(['change', 'back-early', 'ask-cancel']);
+      });
+
+      it('is not offered once the leave has started, nor to anybody but the person', async () => {
+        const { id, seen } = await approved('ann', '2026-11-16', '2026-11-18');
+        expect((await cardOf('ann', id)).data.may).toEqual(['change', 'back-early']);
+        expect(said(await verb('ann', id, 'change/ask', { cancel: true, seen }))).toBe('403 LEAVE_NOT_DECIDER');
+        await w.rows(`UPDATE ${w.real('leave_days')} SET live = NULL, state = 'cancelled' WHERE request_id = '${id}'`);
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'cancelled' WHERE id = ${id}`);
+        const later = await approved('ann', '2027-02-01', '2027-02-01');
+        expect(said(await verb('max', later.id, 'change/ask', { cancel: true, seen: later.seen }))).toBe('403 LEAVE_NOT_DECIDER');
+        expect(said(await verb('bob', later.id, 'change/ask', { cancel: true, seen: later.seen }))).toBe('404 NOT_FOUND');
+        expect(said(await verb('ann', later.id, 'change/ask', { cancel: false, seen: later.seen }))).toBe('422 VALIDATION_FAILED');
       });
     });
 

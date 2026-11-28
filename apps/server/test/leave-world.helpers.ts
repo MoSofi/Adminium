@@ -67,7 +67,7 @@ export function leaveAppManifest(): Doc {
 export function leaveMailManifest(): Doc {
   const manifest = leaveAppManifest();
   const required = manifest['requiredSchema'] as { tables: Doc[] };
-  const kinds = ['leave-asked', 'leave-sick-reported', 'leave-expiry'];
+  const kinds = ['leave-asked', 'leave-sick-reported', 'leave-sick-ended', 'leave-expiry'];
   required.tables = required.tables.map((table) => (table['ref'] === 'employees' ? { ...table, columns: [...columnsOf(table), { ref: 'work_email', type: 'text', maxLength: 254, nullable: true }] } : table));
   required.tables.push({
     ref: 'outbox_messages',

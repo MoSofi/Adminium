@@ -10,21 +10,14 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import type { Row } from '../../crud/mask.js';
-import { dayOf, instantOf } from '../../crud/states.js';
+import { dayOf } from '../../crud/states.js';
 import { NotFoundError } from '../../errors.js';
 import { openYears } from '../apply.js';
 import { deciderRequestOf } from '../door-facts.js';
 import { countFactsOf } from '../facts.js';
-import { assertSeen, canSee, decidersNow, daysOfRequest, movedRefusal, notAllowed, releaseDays, replayTypes, required, writeDays, type VerbCall, type VerbHandler } from './shared.js';
+import { assertSeen, canSee, decidersNow, daysOfRequest, movedRefusal, nextStamp, notAllowed, releaseDays, replayTypes, required, writeDays, type VerbCall, type VerbHandler } from './shared.js';
 
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
-
-/** A stamp later than the one seen, so whoever read the row before this move is held to it even within one second. */
-function nextStamp(call: VerbCall): string {
-  const was = instantOf(call.before['updated_at']);
-  const now = Date.parse(call.at);
-  return new Date(was !== null && was >= now ? was + 1000 : now).toISOString();
-}
 
 /** The request's rows brought to what was counted now. Answers the rows new to it. */
 async function followCount(call: VerbCall, count: core.DayCount, state: 'pending' | 'approved'): Promise<Set<string>> {

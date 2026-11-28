@@ -9,6 +9,9 @@ import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
 
+/** A change waiting on approved leave: new dates, or giving the whole request up. Its reason is the person's, said when they asked. */
+export type LeaveProposal = { first_day: string; last_day: string; first_part: string; last_part: string; reason?: string } | { cancel: true; reason?: string };
+
 /** How somebody stands to one request. */
 export type DoorRole = 'person' | 'manager' | 'cover' | 'next-up' | 'hr';
 
@@ -26,7 +29,7 @@ export interface LeaveCard {
   updated_at: string | null;
   fits: boolean;
   may: string[];
-  proposal?: { first_day: string; last_day: string; first_part: string; last_part: string };
+  proposal?: LeaveProposal;
   note?: string;
   noteNeeded?: true;
   type?: { id: string; code: string };
@@ -91,6 +94,8 @@ export interface ContestedPreview {
 export interface LeaveDoor {
   /** Who decides this request now, by account. */
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
+  /** How this person stands to a request and the moves its card offers them; null is "not there". */
+  offer(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ as: DoorRole; may: string[] } | null>;
   /** Whether this person has any part in a request. Anyone else is told it is not there, whatever state it is in. */
   mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
   /** Whoever decides these people's open requests now is told, once each. */
@@ -109,17 +114,41 @@ export interface LeaveDoor {
   contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
   /** Name somebody to decide for a person, between two days. */
   coverSet(target: WriteTarget, rule: TableLeaveRule, userId: string, input: CoverInput): Promise<CoverRow>;
+  /** The covers that stand today or later, as this person may read them: HR every one, anyone else their own and those naming them. */
+  coversList(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<CoverLine[]>;
   /** End a cover. */
   coverDelete(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string): Promise<{ for_user_id: string }>;
 }
 
+/** Who covers is named by their account, or by their row of the company, which the server reads the account from. */
 export interface CoverInput {
   for_user_id: string;
-  cover_user_id: string;
+  cover_user_id?: string | undefined;
+  cover?: { employee: string } | undefined;
   from_day: string;
   to_day: string;
 }
 
-export interface CoverRow extends CoverInput {
+/** One cover, by the names colleagues call the two people. Account ids are HR's alone. */
+export interface CoverLine {
   id: string;
+  for_employee_id: string;
+  for_name: string;
+  cover_employee_id: string;
+  cover_name: string;
+  from_day: string;
+  to_day: string;
+  for_user_id?: string;
+  cover_user_id?: string;
+}
+
+export interface CoverRow {
+  id: string;
+  for_user_id: string;
+  cover_user_id: string;
+  /** The cover's row of the company, and the name a colleague calls them. */
+  cover_employee_id: string;
+  cover_name: string;
+  from_day: string;
+  to_day: string;
 }

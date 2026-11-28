@@ -27,10 +27,27 @@ export function showsType(as: DoorRole, type: LeaveTypeFacts, person: LeavePerso
   return first !== null && person.managerSince !== null && first >= person.managerSince;
 }
 
+/** A proposal to give the request up is kept as a first day with no last: no days at all. */
+export const isCancelAsked = (row: Row): boolean => dayOf(row['proposal_first_day']) !== null && dayOf(row['proposal_last_day']) === null;
+
 /** The change waiting on this request, if one is. */
 export function proposalOf(row: Row): LeaveCard['proposal'] | undefined {
   const [first, last] = [dayOf(row['proposal_first_day']), dayOf(row['proposal_last_day'])];
-  return first === null || last === null ? undefined : { first_day: first, last_day: last, first_part: partOf(row['proposal_first_part']), last_part: partOf(row['proposal_last_part']) };
+  if (first === null) return undefined;
+  if (last === null) return { cancel: true };
+  return { first_day: first, last_day: last, first_part: partOf(row['proposal_first_part']), last_part: partOf(row['proposal_last_part']) };
+}
+
+/** The events a change is asked with: the newest holds the person's reason. */
+const ASKED_EVENTS: ReadonlySet<string> = new Set(['change-asked', 'cancel-asked', 'back-early-asked']);
+
+/** The change waiting, with the reason the person gave for it. */
+async function proposalWithReason(door: DoorFacts, row: Row): Promise<LeaveCard['proposal'] | undefined> {
+  const proposal = proposalOf(row);
+  if (proposal === undefined) return undefined;
+  const asked = (await door.kept.eventsOf(String(row['id']))).filter((one) => ASKED_EVENTS.has(String(one['kind']))).at(-1);
+  const reason = asked === undefined ? undefined : eventOf(asked).data?.['reason'];
+  return typeof reason === 'string' && reason.trim() !== '' ? { ...proposal, reason } : proposal;
 }
 
 /** Whether what it asks for fits, and the balance either side of it. A type with no balance always fits. */
@@ -42,7 +59,8 @@ export async function figuresOf(door: DoorFacts, row: Row, person: LeavePerson, 
   const proposal = proposalOf(row);
   let asks = own.map((one) => ({ day: one.day, part: one.part, units: one.units }));
   let readable = true;
-  if (proposal !== undefined) {
+  if (proposal !== undefined && 'cancel' in proposal) asks = [];
+  else if (proposal !== undefined) {
     const count = core.countDays(countFactsOf(door.setup, person.id), proposal.first_day, proposal.last_day, partOf(proposal.first_part), partOf(proposal.last_part));
     readable = count.unconfirmed === undefined;
     asks = count.days.flatMap((one) => one.parts.map((part) => ({ day: one.day, part: part.part, units: part.units })));
@@ -73,8 +91,11 @@ async function alsoAwayOf(door: DoorFacts, row: Row, person: LeavePerson): Promi
   return answer.rows.filter((one) => one.person !== person.id).map((one) => ({ name: one.name, days: one.days.map((day) => day.day) }));
 }
 
-/** The moves this person can make now. */
-export function mayOf(door: DoorFacts, as: DoorRole, row: Row, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
+/** Who the card is worked out for: the asker, as a person of the company if they are one. */
+export type CardAsker = Pick<DoorFacts, 'me' | 'isHr' | 'userId'>;
+
+/** The decisions this person can make now: what a queue line or a contested row offers. */
+export function mayOf(door: CardAsker, as: DoorRole, row: Row, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
   const status = String(row['status']);
   const changing = proposalOf(row) !== undefined;
   if (as === 'person') return { may: status === 'pending' ? ['cancel'] : status === 'approved' ? (changing ? ['withdraw'] : ['withdraw', 'change']) : [] };
@@ -83,6 +104,48 @@ export function mayOf(door: DoorFacts, as: DoorRole, row: Row, answer: core.Deci
   if (door.me !== null && answer.who.includes(door.me.id)) return { may: moves };
   // HR outside those named may step in, with a reason, unless they already signed the first step.
   return door.isHr && signer !== door.userId ? { may: moves, noteNeeded: true } : { may: [] };
+}
+
+/** The states approval or a report can be taken back from. */
+const WITHDRAWABLE: ReadonlySet<string> = new Set(['approved', 'reported', 'recorded']);
+/** The states a sickness's displaced days can be handed back in. */
+const RETURNABLE: ReadonlySet<string> = new Set(['reported', 'closed', 'recorded']);
+
+/**
+ * Every move this person can make now: the decisions, and the rest of what the
+ * card offers. Each verb is refused unless the card it answers to names it.
+ */
+export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request: core.DeciderRequest; type: LeaveTypeFacts; facts: core.DeciderFacts; today: string }, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
+  const status = String(row['status']);
+  if (as === 'person') {
+    if (status === 'pending') return { may: ['cancel'] };
+    // Approved leave is given up by asking, until it starts: never withdrawn by the person.
+    const first = dayOf(row['first_day']);
+    if (status === 'approved') return { may: proposalOf(row) !== undefined ? [] : first !== null && first > held.today ? ['change', 'back-early', 'ask-cancel'] : ['change', 'back-early'] };
+    return { may: status === 'reported' ? ['sick-extend', 'sick-end'] : [] };
+  }
+  const decisions = mayOf(door, as, row, answer, signer);
+  const more: string[] = [];
+  // A report is the person's, their manager's or HR's to move on: never a cover's.
+  if (status === 'reported' && (as === 'manager' || as === 'hr')) more.push('sick-extend', 'sick-end');
+  // Taken back by whoever would decide it, were it waiting, or by HR.
+  const deciding = door.me !== null && core.decidersOf({ ...held.request, status: 'pending', step: 1, hasProposal: false }, held.facts).who.includes(door.me.id);
+  if (WITHDRAWABLE.has(status) && (door.isHr || deciding)) more.push('withdraw');
+  if (door.isHr && held.type.code === 'sick' && RETURNABLE.has(status)) more.push('confirm-return');
+  return { ...decisions, may: [...decisions.may, ...more] };
+}
+
+/**
+ * How this person stands to a request and what its card offers them, or null
+ * for somebody it is none of the business of. The card and every verb read this.
+ */
+export function offerOf(door: CardAsker & Pick<DoorFacts, 'setup' | 'facts'>, row: Row, signers: ReadonlyMap<string, string>): ({ as: DoorRole } & Pick<LeaveCard, 'may' | 'noteNeeded'>) | null {
+  const held = deciderRequestOf(door, row, signers);
+  if (held === null) return null;
+  const answer = core.decidersOf(held.request, held.facts);
+  const as = roleOf(door, held.person, answer);
+  if (as === null) return null;
+  return { as, ...movesOf(door, as, row, { ...held, today: todayOf(door.setup, held.person.id) }, answer, signers.get(String(row['id']))) };
 }
 
 function eventOf(row: Row): NonNullable<LeaveCard['events']>[number] {
@@ -112,7 +175,7 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
   const { fits, balance } = await figuresOf(door, row, person, type);
   const at = instantOf(row['updated_at']);
   const note = await door.kept.noteOf(id);
-  const proposal = proposalOf(row);
+  const proposal = await proposalWithReason(door, row);
   return {
     id,
     as,
@@ -126,7 +189,7 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
     units: Number(row['units'] ?? 0),
     updated_at: at === null ? null : new Date(at).toISOString(),
     fits,
-    ...mayOf(door, as, row, answer, signers.get(id)),
+    ...movesOf(door, as, row, { ...held, today: todayOf(door.setup, person.id) }, answer, signers.get(id)),
     ...(proposal === undefined ? {} : { proposal }),
     ...(note === null ? {} : { note }),
     // A hidden type hides its balance too: having none would say which kind of leave it is.

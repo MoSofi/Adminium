@@ -116,9 +116,13 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const kept = keptRows(target.db, target.view, rule, target.dialect);
       const wanted = kind.people?.(request, setup) ?? [...setup.people.keys()];
       const planned: { personId: string; line: PlannedLine | null; error: string | null }[] = [];
+      let sampleSkipped = 0;
       for (const personId of wanted) {
-        // A sample person's figures are as the sample wrote them, for ever.
-        if (await isSample(target.db, target, rule, personId)) continue;
+        // A sample person's figures are as the sample wrote them, for ever. HR is told how many were left out.
+        if (await isSample(target.db, target, rule, personId)) {
+          sampleSkipped += 1;
+          continue;
+        }
         const ctx = personCtx(target.db, target, rule, setup, kept, personId, request, userId);
         if (ctx === null) continue;
         try {
@@ -141,7 +145,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       deps.invalidate?.(target.connectionId, rule.tables.runs);
       deps.invalidate?.(target.connectionId, rule.tables.runLines);
       const row = await runRow(kept, runId);
-      return { run: await runView(kept, row), ...(await pageOf(kept, setup, runId, undefined, LINES_PAGE)) };
+      return { run: await runView(kept, row), ...(await pageOf(kept, setup, runId, undefined, LINES_PAGE)), sampleSkipped };
     },
 
     async read(target, rule, userId, id, page) {

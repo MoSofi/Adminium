@@ -57,7 +57,10 @@ export const sickEnd: VerbHandler = async (call) => {
   const units = days.filter((row) => row.day <= day).reduce((sum, row) => sum + row.units, 0);
   await call.kept.updateRequest(call.step.target.table, String(call.row['id']), { last_day: day, last_part: 'full', units, units_frozen: units });
   await replayTypes(call, moved);
-  return { event: 'sick-ended', asRole, data: { day } };
+  // Whoever was told of the report hears it ended, but not of their own move; a report nobody was told of is told as one would be now.
+  const reported = await call.kept.noticesOf(String(call.row['id']), 'sick-reported');
+  const told = reported.length === 0 ? undefined : reported.filter((one) => one.personId !== call.byId).map((one) => ({ personId: one.personId, reason: one.reason as core.ToldReason }));
+  return { event: 'sick-ended', asRole, data: { day }, tell: 'sick-ended', ...(told === undefined ? {} : { told }), saysTold: true };
 };
 
 /**

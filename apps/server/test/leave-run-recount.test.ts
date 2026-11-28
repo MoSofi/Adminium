@@ -43,7 +43,7 @@ for (const [dialect, available] of LEGS) {
     let dayId = 100;
     // The world wrote its own ids, so Postgres's sequence never moved: these take theirs too.
     const holiday = (day: string, name = 'Extra day') => w.rows(`INSERT INTO ${w.real('days')} (id, location_id, day, name, kind) VALUES (${String((dayId += 1))}, '1', '${day}', '${name}', 'holiday')`);
-    const ask = async (first: string, last: string, person = PERSON.ann, who = 'ann'): Promise<string> => {
+    const ask = async (first: string, last: string, person: number = PERSON.ann, who = 'ann'): Promise<string> => {
       const reply: Reply = await w.ask(who, asking({ employee_id: person, first_day: first, last_day: last }));
       expect(reply.statusCode, reply.body).toBe(201);
       return String((JSON.parse(reply.body) as { data: { id: unknown } }).data.id);
@@ -127,6 +127,19 @@ for (const [dialect, available] of LEGS) {
       expect((await undo(run.id, [line.id])).undone).toEqual([line.id]);
       expect((await daysOf(PERSON.bob)).filter((one) => one.startsWith('2026-11-30') && one.includes(':live:'))).toEqual([]);
       expect(await usedOf(PERSON.bob, 2026)).toBe(used);
+    });
+
+    it('writes no holiday rows into a year nobody has opened: opening it writes them', async () => {
+      await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 800 WHERE employee_id = ${String(PERSON.bob)}`);
+      await holiday('2026-11-30');
+      const run = await preview();
+      expect(lineOf(run, 'Bob')).toBeUndefined();
+      await apply(run.id);
+      expect(await daysOf(PERSON.bob)).toEqual([]);
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.bob)}'`)).toEqual([]);
+      // The year's first save opens it, with the holidays the calendar has then.
+      await ask('2026-12-07', '2026-12-07', PERSON.bob, 'bob');
+      expect((await daysOf(PERSON.bob)).filter((one) => one.endsWith(':holiday'))).toEqual(['2026-11-30:am:500:live:approved:holiday', '2026-11-30:pm:500:live:approved:holiday', '2026-12-25:am:500:live:approved:holiday', '2026-12-25:pm:500:live:approved:holiday']);
     });
 
     it('undo puts the days and the total back, and is refused once the slot has been booked again', async () => {
