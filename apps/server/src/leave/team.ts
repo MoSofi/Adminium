@@ -6,6 +6,9 @@
  * Each day is judged alone. A discreet type reaches a manager only for days
  * since they became this person's manager; an earlier day reads "Away", with no
  * type and no state, because a state of `reported` would say sick.
+ *
+ * A sample person is listed like anyone, marked as sample: nothing can be
+ * decided on them, so they are never in a queue.
  */
 import { leaveCore as core } from '@adminium/manifest';
 
@@ -34,6 +37,7 @@ export async function teamFor(door: DoorFacts, query: { person?: string | undefi
   const wanted = new Set(people.map((one) => one.id));
   const live = (await door.kept.liveBetween(from, to)).filter((row) => wanted.has(row.employeeId) && row.requestId !== null);
   const lines: LeaveTeamLine[] = [];
+  const isSample = await door.samples();
   for (const person of people) {
     const days = new Map<string, LeaveTeamDay>();
     for (const row of live.filter((one) => one.employeeId === person.id)) {
@@ -48,7 +52,7 @@ export async function teamFor(door: DoorFacts, query: { person?: string | undefi
       days.set(key, held);
     }
     if (days.size === 0 && query.person === undefined) continue;
-    lines.push({ person: person.id, name: person.name, days: [...days.values()].map((one) => ({ ...one, parts: [...one.parts].sort() })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) });
+    lines.push({ person: person.id, name: person.name, ...(isSample(person.id) ? { sample: true as const } : {}), days: [...days.values()].map((one) => ({ ...one, parts: [...one.parts].sort() })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) });
   }
   return lines;
 }

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LEGS } from './whole-server.helpers.js';
 import { asking, awayToday, clearLeave, leaveDoorWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 
-const ALWAYS = ['as', 'first_day', 'first_part', 'fits', 'id', 'last_day', 'last_part', 'may', 'name', 'status', 'step', 'units', 'updated_at'];
+const ALWAYS = ['as', 'askedAt', 'first_day', 'first_part', 'fits', 'id', 'last_day', 'last_part', 'may', 'name', 'status', 'step', 'units', 'updated_at'];
 const keysOf = (...more: string[]) => [...ALWAYS, ...more].sort();
 const NAMES_A_TYPE = /annual|sick|parental|unpaid|toil|leave_type|balance|lot|event/i;
 
@@ -52,8 +52,9 @@ for (const [dialect, available] of LEGS) {
     it('gives the manager the type and balance, who else is away, and no events', async () => {
       const id = await make();
       const { data } = await card('max', id);
-      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'balance', 'type'));
-      expect(data).toMatchObject({ as: 'manager', may: ['approve', 'decline'], type: { code: 'annual' } });
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'balance', 'type', 'why'));
+      expect(data).toMatchObject({ as: 'manager', why: 'decider', may: ['approve', 'decline'], type: { code: 'annual' } });
+      expect(data['askedAt']).toMatch(/^2026-11-17T09:4/);
     });
 
     it('gives HR everything, and a step-in needs a reason', async () => {
@@ -68,8 +69,8 @@ for (const [dialect, available] of LEGS) {
       expect((await coverFor('max', 'nia')).statusCode).toBe(201);
       await awayToday(w, PERSON.max, 'max');
       const { data, raw } = await card('nia', id);
-      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
-      expect(data).toMatchObject({ as: 'cover', label: 'Time off', fits: true, may: ['approve', 'decline'], units: 3000 });
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label', 'why'));
+      expect(data).toMatchObject({ as: 'cover', why: 'cover', label: 'Time off', fits: true, may: ['approve', 'decline'], units: 3000 });
       expect(raw).not.toMatch(NAMES_A_TYPE);
     });
 
@@ -77,8 +78,8 @@ for (const [dialect, available] of LEGS) {
       const id = await make();
       await awayToday(w, PERSON.max, 'max');
       const { data, raw } = await card('cora', id);
-      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
-      expect(data).toMatchObject({ as: 'next-up', label: 'Time off', fits: true, may: ['approve', 'decline'] });
+      expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label', 'why'));
+      expect(data).toMatchObject({ as: 'next-up', why: 'next-up', label: 'Time off', fits: true, may: ['approve', 'decline'] });
       expect(raw).not.toMatch(NAMES_A_TYPE);
     });
 
@@ -110,7 +111,7 @@ for (const [dialect, available] of LEGS) {
       await w.rows(`UPDATE ${w.real('employees')} SET manager_since = '2026-12-08' WHERE id = ${String(PERSON.ann)}`);
       try {
         const { data, raw } = await card('max', id);
-        expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label'));
+        expect(Object.keys(data).sort()).toEqual(keysOf('alsoAway', 'label', 'why'));
         expect(raw).not.toMatch(NAMES_A_TYPE);
       } finally {
         await w.rows(`UPDATE ${w.real('employees')} SET manager_since = '2020-01-01' WHERE id = ${String(PERSON.ann)}`);
@@ -123,6 +124,28 @@ for (const [dialect, available] of LEGS) {
       await awayToday(w, PERSON.max, 'max');
       expect((await read('nia', id)).statusCode).toBe(404);
       expect((await read('cora', id)).statusCode).toBe(404);
+    });
+
+    it('marks who else is away as the asker\'s own report, and nobody else', async () => {
+      const id = await make();
+      const away = (person: number, who: string) => w.rows(`INSERT INTO ${w.real('leave_days')} (request_id, employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(9000 + person)}', '${String(person)}', '${w.ids[who]!}', '${String(TYPE.annual)}', '2026-12-08', 'am', 500, 1, 'approved', 'leave')`);
+      await away(PERSON.bob, 'bob');
+      await away(7, 'ned');
+      expect((await card('max', id)).data['alsoAway']).toEqual([{ name: 'Bob', days: ['2026-12-08'], mine: true }, { name: 'Ned', days: ['2026-12-08'] }]);
+      // HR manages nobody here: neither is theirs.
+      expect((await card('hana', id)).data['alsoAway']).toEqual([{ name: 'Bob', days: ['2026-12-08'] }, { name: 'Ned', days: ['2026-12-08'] }]);
+    });
+
+    it('says when a second step follows the asker\'s approval, and not on the second step', async () => {
+      const id = await make({ first_day: '2026-12-14', last_day: '2026-12-21' });
+      const max = (await card('max', id)).data;
+      expect(max).toMatchObject({ why: 'decider', secondStep: true });
+      const first = await w.send('max', 'POST', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/decide`, { to: 'approved', seen: { status: 'pending', updated_at: max['updated_at'] } });
+      expect(first.statusCode, first.body).toBe(200);
+      const hana = (await card('hana', id)).data;
+      expect(hana).toMatchObject({ step: 2, why: 'hr' });
+      expect(hana['secondStep']).toBeUndefined();
+      expect((await card('max', await make())).data['secondStep']).toBeUndefined();
     });
 
     it('carries the note to everyone who holds the card', async () => {

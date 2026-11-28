@@ -174,7 +174,7 @@ for (const [dialect, available] of LEGS) {
         const [event] = await w.rows(`SELECT data FROM ${w.real('request_events')} WHERE request_id = '${id}' AND kind = 'change-asked'`);
         expect(JSON.stringify(typeof event!['data'] === 'string' ? JSON.parse(event!['data']) : event!['data'])).toContain('The school moved its holiday');
         const max = JSON.parse((await w.get('max', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/card`)).body) as { data: { proposal: Record<string, unknown> } };
-        expect(max.data.proposal).toEqual({ first_day: '2027-01-12', last_day: '2027-01-12', first_part: 'full', last_part: 'full', reason: 'The school moved its holiday' });
+        expect(max.data.proposal).toEqual({ kind: 'change', first_day: '2027-01-12', last_day: '2027-01-12', first_part: 'full', last_part: 'full', reason: 'The school moved its holiday', askedAt: expect.stringMatching(/^2026-11-17T09:4/) as unknown });
         expect(said(await verb('ann', id, 'change/ask', { first_day: '2027-01-12', last_day: '2027-01-12', reason: 'x'.repeat(501), seen }))).toBe('422 VALIDATION_FAILED');
       });
     });
@@ -192,7 +192,7 @@ for (const [dialect, available] of LEGS) {
         expect(await used(PERSON.ann)).toBe(used0);
         expect(await liveDays(id)).toBe(4);
         const max = await cardOf('max', id);
-        expect(max.data).toMatchObject({ may: ['approve-change', 'decline-change', 'withdraw'], proposal: { cancel: true, reason: 'Trip called off' } });
+        expect(max.data).toMatchObject({ may: ['approve-change', 'decline-change', 'withdraw'], proposal: { kind: 'cancel', cancel: true, first_day: null, last_day: null, reason: 'Trip called off', askedAt: expect.stringMatching(/^2026-11-17T09:4/) as unknown } });
         expect((await cardOf('ann', id)).data.may).toEqual([]);
         const told = await w.rows(`SELECT person_user_id, reason FROM ${w.real('notices')} WHERE request_id = '${id}' AND kind = 'change-asked'`);
         expect(told).toEqual([{ person_user_id: w.ids['max'], reason: 'manager' }]);
@@ -246,6 +246,9 @@ for (const [dialect, available] of LEGS) {
         expect(said(asked), asked.body).toBe('ok');
         expect(card(asked)).toMatchObject({ last_day: '2026-11-20', proposal_last_day: '2026-11-17' });
         expect(await used(PERSON.ann)).toBe(before);
+        // Said as coming back early, not as a change of dates: whoever decides reads `kind`.
+        const shown = JSON.parse((await w.get('max', `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}/${id}/card`)).body) as { data: { proposal: Record<string, unknown> } };
+        expect(shown.data.proposal).toEqual({ kind: 'back-early', first_day: '2026-11-16', last_day: '2026-11-17', first_part: 'full', last_part: 'full', reason: null, askedAt: expect.stringMatching(/^2026-11-17T09:4/) as unknown });
         const done = await verb('max', id, 'back-early/confirm', { last_day: '2026-11-17', seen: { status: 'approved', updated_at: card(asked).updated_at } });
         expect(said(done), done.body).toBe('ok');
         expect(card(done)).toMatchObject({ last_day: '2026-11-17', units: 2000, proposal_last_day: null });

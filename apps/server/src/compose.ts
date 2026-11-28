@@ -272,7 +272,7 @@ import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
-import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
@@ -1538,6 +1538,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       const key = people.primaryKey[0]!;
       const whole = ['integer', 'bigint'].includes(people.columns.get(key)?.logicalType ?? '');
       return (await ledgersListing(meta, db, connectionId, people, { [key]: whole ? Number(employeeId) : employeeId })).length > 0;
+    },
+    samplePeople: async (db, connectionId, people) => {
+      const key = people.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(people.columns.get(key)?.logicalType ?? '');
+      const keys = await sampleKeysOf(meta, db, connectionId, people);
+      return (employeeId) => keys.size > 0 && keys.has(sampleKeyOf(people, { [key]: whole ? Number(employeeId) : employeeId }) ?? '');
     },
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
     // A leave run posts on its own transaction, and adds the totals up the way a save does.

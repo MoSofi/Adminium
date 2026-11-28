@@ -58,7 +58,7 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
  * `proof` is what the gate asks whether a notice reached its person. Left out,
  * only their having seen it proves it.
  */
-export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
+export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
   const { meta, settleOn, proof, ...rest } = input;
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
   const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf };

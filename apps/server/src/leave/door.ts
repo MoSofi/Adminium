@@ -149,7 +149,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
       if (door.me === null) throw new NotFoundError('You have no leave here.');
       const answer = core.awayFor(door.me.id, from, to, await awayFactsFor(door, from, to));
       if (answer.refused === true) throw new ValidationFailedError('That window is further out or longer than this shows.', { fields: { to: { code: 'window' } } });
-      return answer;
+      // The sample's people show like anyone, marked as sample.
+      const isSample = await door.samples();
+      return { ...answer, rows: answer.rows.map((one) => (isSample(one.person) ? { ...one, sample: true as const } : one)) };
     },
     async contested(target, rule, userId, query) {
       return contestedPreview(await loadDoor(target.db, target, rule, userId, deps), query);

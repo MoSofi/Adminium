@@ -102,11 +102,22 @@ const seenBody = z.object({ status: z.string().min(1).max(64), updated_at: z.str
 const dayText = z.string().refine(leaveCore.isCivilDay, 'a day, written YYYY-MM-DD');
 const partChoice = z.enum(['full', 'am', 'pm']);
 
-/** A change waiting: new dates, or the request given up; with the person's reason on the card. */
-const proposalShape = z.union([
-  z.object({ first_day: z.string(), last_day: z.string(), first_part: z.string(), last_part: z.string(), reason: z.string().optional() }),
-  z.object({ cancel: z.literal(true), reason: z.string().optional() }),
-]);
+/**
+ * A change waiting: new dates, back early, or the request given up (no days).
+ * Read `kind`. `reason` and `askedAt` are the person's, from when they asked.
+ */
+const proposalShape = z.object({
+  kind: z.enum(['change', 'back-early', 'cancel']),
+  first_day: z.string().nullable(),
+  last_day: z.string().nullable(),
+  first_part: z.string().nullable(),
+  last_part: z.string().nullable(),
+  reason: z.string().nullable(),
+  askedAt: z.string().nullable(),
+  cancel: z.literal(true).optional(),
+});
+/** Why a request waits for the asker. */
+const queueWhy = z.enum(['decider', 'cover', 'next-up', 'hr']);
 
 /** The one shape a move answers, whoever asks. It holds no type. */
 const cardReply = z.object({
@@ -144,13 +155,16 @@ const doorCardReply = z.object({
     updated_at: z.string().nullable(),
     fits: z.boolean(),
     may: z.array(z.string()),
+    askedAt: z.string().nullable(),
+    why: queueWhy.optional(),
+    secondStep: z.literal(true).optional(),
     proposal: proposalShape.optional(),
     note: z.string().optional(),
     noteNeeded: z.literal(true).optional(),
     type: z.object({ id: z.string(), code: z.string() }).optional(),
     label: z.literal('Time off').optional(),
     balance: z.array(z.object({ year: z.number(), before: z.number(), after: z.number() })).optional(),
-    alsoAway: z.array(z.object({ name: z.string(), days: z.array(z.string()) })).optional(),
+    alsoAway: z.array(z.object({ name: z.string(), days: z.array(z.string()), mine: z.literal(true).optional() })).optional(),
     events: z.array(z.object({ kind: z.string(), at: z.string().nullable(), as_role: z.string().nullable(), from_state: z.string().nullable(), to_state: z.string().nullable(), data: z.record(z.string(), z.unknown()).nullable() })).optional(),
   }),
 });
@@ -170,6 +184,9 @@ const queueReply = z.object({
       units: z.number(),
       updated_at: z.string().nullable(),
       may: z.array(z.string()),
+      askedAt: z.string().nullable(),
+      why: queueWhy,
+      secondStep: z.literal(true).optional(),
       proposal: proposalShape.optional(),
       type: z.object({ id: z.string(), code: z.string() }).optional(),
       label: z.literal('Time off').optional(),
@@ -184,6 +201,7 @@ const teamReply = z.object({
     z.object({
       person: z.string(),
       name: z.string(),
+      sample: z.literal(true).optional(),
       days: z.array(z.object({ day: z.string(), parts: z.array(z.string()), state: z.string().optional(), type: z.object({ id: z.string(), code: z.string() }).optional(), label: z.literal('Away').optional() })),
     }),
   ),
@@ -193,7 +211,7 @@ const awayReply = z.object({
   data: z.object({
     from: z.string(),
     to: z.string(),
-    rows: z.array(z.object({ person: z.string(), name: z.string(), label: z.literal('Away'), days: z.array(z.object({ day: z.string(), parts: z.array(z.string()) })) })),
+    rows: z.array(z.object({ person: z.string(), name: z.string(), label: z.literal('Away'), sample: z.literal(true).optional(), days: z.array(z.object({ day: z.string(), parts: z.array(z.string()) })) })),
   }),
 });
 

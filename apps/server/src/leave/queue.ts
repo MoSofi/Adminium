@@ -3,6 +3,9 @@
  * WHAT WAITS FOR ME. There is no second copy of who decides: an over-wide page
  * of open requests, then `decidersOf` on each, until the page is full or 1,000
  * rows were looked at. The first page also counts for the badge.
+ *
+ * A sample person's request is never in it, for anyone: nothing can be decided
+ * on the sample, so it would wait for ever.
  */
 import { leaveCore as core } from '@adminium/manifest';
 import { z } from 'zod';
@@ -10,7 +13,7 @@ import { z } from 'zod';
 import type { Row } from '../crud/mask.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { ValidationFailedError } from '../errors.js';
-import { mayOf, proposalOf, showsType } from './card.js';
+import { askedAtOf, mayOf, proposalAsked, secondStepOf, showsType, whyOf } from './card.js';
 import { deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
 import type { LeaveQueue, LeaveQueueLine } from './door-types.js';
 import type { QueuePlace } from './rows.js';
@@ -42,16 +45,16 @@ const placeOf = (row: Row): QueuePlace => {
 };
 
 /** One request as a line, in the card's rules for who reads a type. Null: it is not this person's to decide now. */
-function lineOf(door: DoorFacts, row: Row, signers: ReadonlyMap<string, string>): LeaveQueueLine | null {
+function lineOf(door: DoorFacts, row: Row, signers: ReadonlyMap<string, string>, isSample: (employeeId: string) => boolean): Omit<LeaveQueueLine, 'proposal'> | null {
   if (door.me === null) return null;
   const held = deciderRequestOf(door, row, signers);
-  if (held === null) return null;
+  if (held === null || isSample(held.person.id)) return null;
   const answer = core.decidersOf(held.request, held.facts);
-  if (!answer.decision || !answer.who.includes(door.me.id)) return null;
+  const why = whyOf(door, held.person, answer);
+  if (why === null) return null;
   const as = roleOf(door, held.person, answer);
   if (as === null || as === 'person') return null;
   const at = instantOf(row['updated_at']);
-  const proposal = proposalOf(row);
   return {
     id: String(row['id']),
     as,
@@ -65,7 +68,9 @@ function lineOf(door: DoorFacts, row: Row, signers: ReadonlyMap<string, string>)
     units: Number(row['units'] ?? 0),
     updated_at: at === null ? null : new Date(at).toISOString(),
     may: mayOf(door, as, row, answer, signers.get(String(row['id']))).may,
-    ...(proposal === undefined ? {} : { proposal }),
+    askedAt: askedAtOf(row),
+    why,
+    ...(secondStepOf(door, row, held, why) ? { secondStep: true as const } : {}),
     ...(showsType(as, held.type, held.person, row) ? { type: { id: held.type.id, code: held.type.code } } : { label: 'Time off' as const }),
   };
 }
@@ -73,7 +78,8 @@ function lineOf(door: DoorFacts, row: Row, signers: ReadonlyMap<string, string>)
 export async function queueFor(door: DoorFacts, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue> {
   const counting = page.cursor === undefined;
   let after = readCursor(page.cursor);
-  const data: LeaveQueueLine[] = [];
+  const isSample = await door.samples();
+  const data: { line: Omit<LeaveQueueLine, 'proposal'>; row: Row }[] = [];
   let lastShown: QueuePlace | null = null;
   let more = false;
   let matched = 0;
@@ -90,11 +96,11 @@ export async function queueFor(door: DoorFacts, page: { cursor?: string | undefi
     for (const row of rows) {
       scanned += 1;
       after = placeOf(row);
-      const line = lineOf(door, row, signers);
+      const line = lineOf(door, row, signers, isSample);
       if (line !== null) {
         matched += 1;
         if (data.length < page.limit) {
-          data.push(line);
+          data.push({ line, row });
           lastShown = after;
         } else {
           more = true;
@@ -105,5 +111,11 @@ export async function queueFor(door: DoorFacts, page: { cursor?: string | undefi
   }
   // Stopped by the scan with the page not full: the next call goes on from the last row looked at.
   const resume = more ? lastShown : !ended && scanned >= QUEUE_SCAN ? after : null;
-  return { data, nextCursor: resume === null ? null : writeCursor(resume), ...(counting ? { badge: matched >= QUEUE_BADGE_CAP ? '99+' : String(matched) } : {}) };
+  // A change waiting is said with its reason, read for the lines shown alone.
+  const shown: LeaveQueueLine[] = [];
+  for (const { line, row } of data) {
+    const proposal = await proposalAsked(door, row);
+    shown.push({ ...line, ...(proposal === undefined ? {} : { proposal }) });
+  }
+  return { data: shown, nextCursor: resume === null ? null : writeCursor(resume), ...(counting ? { badge: matched >= QUEUE_BADGE_CAP ? '99+' : String(matched) } : {}) };
 }
