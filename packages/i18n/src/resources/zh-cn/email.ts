@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "打开队列：{address}",
     "queueClear": "队列已清空。没有等你处理的事项。",
     "fullHouse": "全员到齐。下周你的团队无人缺勤。"
+  },
+  "leaveFeed": {
+    "away": "不在"
   }
 } as const;

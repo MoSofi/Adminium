@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "Warteschlange öffnen: {address}",
     "queueClear": "Nichts offen. Keine Entscheidung wartet auf Sie.",
     "fullHouse": "Alle da. Niemand aus Ihrem Team ist nächste Woche abwesend."
+  },
+  "leaveFeed": {
+    "away": "Abwesend"
   }
 } as const;

@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "Open the queue: {address}",
     "queueClear": "Queue clear. Nothing waits for you.",
     "fullHouse": "Full house. Nobody in your team is away next week."
+  },
+  "leaveFeed": {
+    "away": "Away"
   }
 } as const;

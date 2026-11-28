@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "Otevřít frontu: {address}",
     "queueClear": "Fronta je prázdná. Nic na vás nečeká.",
     "fullHouse": "Všichni na místě. Nikdo z vašeho týmu nebude příští týden pryč."
+  },
+  "leaveFeed": {
+    "away": "Nepřítomnost"
   }
 } as const;

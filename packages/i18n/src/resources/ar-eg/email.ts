@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "افتح قائمة الانتظار: {address}",
     "queueClear": "القائمة فارغة. لا شيء ينتظرك.",
     "fullHouse": "الفريق مكتمل. لا أحد من فريقك غائب الأسبوع القادم."
+  },
+  "leaveFeed": {
+    "away": "غياب"
   }
 } as const;

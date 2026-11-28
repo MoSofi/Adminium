@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "開啟佇列：{address}",
     "queueClear": "佇列已清空。沒有等你處理的事項。",
     "fullHouse": "全員到齊。下週你的團隊無人缺勤。"
+  },
+  "leaveFeed": {
+    "away": "不在"
   }
 } as const;

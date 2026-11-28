@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "Ouvrir la file : {address}",
     "queueClear": "File vide. Rien ne vous attend.",
     "fullHouse": "Équipe au complet. Personne de votre équipe n’est absent la semaine prochaine."
+  },
+  "leaveFeed": {
+    "away": "Absence"
   }
 } as const;

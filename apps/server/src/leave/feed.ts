@@ -15,10 +15,12 @@
  *    not yet signed in, an account that may no longer read the app's leave, an
  *    app switched off or removed, and a made-up link all get the same answer;
  *  - an entry is "Away" and its days: no type, no reason, no state, no return
- *    date and no link that opens the request.
+ *    date and no link that opens the request. "Away", and the calendar's
+ *    name, are in the holder's language: their account's, else the install's.
  */
 import { createHash } from 'node:crypto';
 
+import { createServerI18n } from '@adminium/i18n/server';
 import { calendarFeedsRepo, LEAVE_FEED_TABLE, manifestsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import type { TableLeaveRule } from '../connections/effective-schema.js';
@@ -30,14 +32,15 @@ import { feedFile, type CalendarEvent } from '../calendar/ics.js';
 import { mailLinkKeys } from '../email/link-keys.js';
 import { openLink, sealLink } from '../email/sealed-link.js';
 import { storedPublicOrigin } from '../email/door-reach.js';
+import { recipientLocale } from '../i18n/server-i18n.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import type { LeaveFeedLine } from './door-types.js';
 import { appKeyOfTable } from './runtime.js';
 import type { LeaveRuntime } from './types.js';
 
 const KIND = 'leave-feed';
-/** What the calendar is called in the reader's list. */
-const FEED_NAME = 'Away';
+/** An entry's one title, which is also what the calendar is called in the reader's list. */
+const AWAY_KEY = 'email:leaveFeed.away';
 const DAY_MS = 86_400_000;
 
 export interface LeaveFeedClaim {
@@ -99,7 +102,7 @@ const NO_SECRETS = {
 };
 
 /** One entry, as whole days. Its UID is a digest of who, which days and what kind, so it says nothing and stays put. */
-function eventOf(claim: LeaveFeedClaim, line: LeaveFeedLine): CalendarEvent {
+function eventOf(claim: LeaveFeedClaim, line: LeaveFeedLine, title: string): CalendarEvent {
   const after = new Date(Date.parse(`${line.last}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
   const uid = createHash('sha256').update(JSON.stringify([claim.app, claim.connection, line.person, line.first, line.last, line.part, line.key])).digest('base64url').slice(0, 32);
   return {
@@ -108,7 +111,7 @@ function eventOf(claim: LeaveFeedClaim, line: LeaveFeedLine): CalendarEvent {
     start: new Date(`${line.first}T00:00:00Z`),
     end: new Date(`${after}T00:00:00Z`),
     allDay: { from: line.first, toExclusive: after },
-    summary: line.title,
+    summary: title,
     description: '',
   };
 }
@@ -125,6 +128,18 @@ export interface LeaveFeed {
 }
 
 export function createLeaveFeed(deps: LeaveFeedDeps): LeaveFeed {
+  // "Away" in each language, from the compiled catalogue, made once.
+  const away = new Map<string, Promise<string>>();
+  const awayIn = async (userId: string): Promise<string> => {
+    const locale = await recipientLocale(deps.meta, userId);
+    let made = away.get(locale);
+    if (made === undefined) {
+      made = createServerI18n({ locale }).then((i18n) => i18n.t(AWAY_KEY));
+      away.set(locale, made);
+      made.catch(() => away.delete(locale));
+    }
+    return made;
+  };
   const install = async (): Promise<string | null> => {
     const id = await settingsRepo(deps.meta).get('system.instanceId');
     return typeof id === 'string' && id !== '' ? id : null;
@@ -170,7 +185,8 @@ export function createLeaveFeed(deps: LeaveFeedDeps): LeaveFeed {
       const answer = await open.door.feed(open.target, open.rule, claim.user);
       if (answer === null) return null;
       const stamp = new Date(deps.now?.() ?? Date.now());
-      const body = feedFile({ name: FEED_NAME, uid: `leave-feed.${createHash('sha256').update(JSON.stringify([claim.app, claim.connection, claim.user])).digest('base64url').slice(0, 32)}@${claim.install}`, events: answer.lines.map((line) => eventOf(claim, line)), stamp });
+      const title = await awayIn(claim.user);
+      const body = feedFile({ name: title, uid: `leave-feed.${createHash('sha256').update(JSON.stringify([claim.app, claim.connection, claim.user])).digest('base64url').slice(0, 32)}@${claim.install}`, events: answer.lines.map((line) => eventOf(claim, line, title)), stamp });
       // The moment it was made changes on every fetch and says nothing about the days.
       const etag = `"${createHash('sha256').update(body.replace(/^DTSTAMP:.*\r\n/gm, '')).digest('base64url')}"`;
       return { body, etag };

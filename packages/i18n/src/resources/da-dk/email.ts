@@ -1197,5 +1197,8 @@ export default {
     "openQueue": "Åbn køen: {address}",
     "queueClear": "Køen er tom. Intet venter på dig.",
     "fullHouse": "Fuldt hus. Ingen i dit team er væk i næste uge."
+  },
+  "leaveFeed": {
+    "away": "Fraværende"
   }
 } as const;

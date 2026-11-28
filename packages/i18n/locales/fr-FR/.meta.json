@@ -19707,6 +19707,10 @@
     "status": "mt",
     "srcHash": "be4f6c80a230"
   },
+  "email.leaveFeed.away": {
+    "status": "mt",
+    "srcHash": "4fae89296662"
+  },
   "email.leaveFigures.closing.away": {
     "status": "mt",
     "srcHash": "f6781cd5902d"

@@ -6,7 +6,7 @@
  * location's zone. Run it once more with `TZ=Pacific/Kiritimati`.
  */
 import { leaveCore } from '@adminium/manifest';
-import { calendarFeedsRepo, LEAVE_FEED_TABLE, rolesRepo, usersRepo } from '@adminium/meta';
+import { calendarFeedsRepo, LEAVE_FEED_TABLE, rolesRepo, settingsRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { dayOff, entriesOf, feedCalls, feedWorld, icsLines, ORIGIN, withTypeNames } from './leave-feed.helpers.js';
@@ -119,6 +119,38 @@ for (const [dialect, available] of LEGS) {
       expect(uids(first.body)).toEqual(uids(second.body));
       expect(uids(first.body)[0]).toMatch(/^UID:leave-[A-Za-z0-9_-]{32}@\S+$/);
       expect(first.body).not.toContain(w.ids['ann']!);
+    });
+
+    it('says "Away" in the holder\'s language: their account\'s, else the install\'s, and stays a valid calendar', async () => {
+      await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day: '2026-12-07' });
+      await dayOff(w, { person: PERSON.bob, who: 'bob', type: TYPE.sick, day: '2026-11-17', state: 'reported' });
+      const [ann, bob] = [await calls.link('ann'), await calls.link('bob')];
+      const titled = (body: string) => icsLines(body).filter((line) => /^(SUMMARY|X-WR-CALNAME):/.test(line));
+      const valid = (body: string) => {
+        expect(body.endsWith('\r\n')).toBe(true);
+        expect(body.split('\r\n').every((line) => Buffer.byteLength(line, 'utf8') <= 75)).toBe(true);
+        expect([icsLines(body)[0], icsLines(body).at(-1)]).toEqual(['BEGIN:VCALENDAR', 'END:VCALENDAR']);
+      };
+      try {
+        // Ann reads German; the install reads Arabic, so Bob, who chose nothing, does too.
+        await userPrefsRepo(w.meta).set(w.ids['ann']!, { locale: 'de_DE' });
+        await settingsRepo(w.meta).set('locale.default', 'ar_EG');
+        const [german, arabic] = [await calls.body(ann), await calls.body(bob)];
+        expect(titled(german)).toEqual(['X-WR-CALNAME:Abwesend', 'SUMMARY:Abwesend']);
+        expect(entriesOf(german)).toEqual([{ title: 'Abwesend', from: '20261207', until: '20261208' }]);
+        expect(titled(arabic)).toEqual(['X-WR-CALNAME:غياب', 'SUMMARY:غياب']);
+        expect(entriesOf(arabic)).toEqual([{ title: 'غياب', from: '20261117', until: '20261118' }]);
+        for (const body of [german, arabic]) valid(body);
+        expect(said(german)).not.toMatch(/annual|urlaub|away/i);
+        expect(said(arabic)).not.toMatch(/sick|reported|away/i);
+        // Ann's own choice gone, she reads the install's language too.
+        await userPrefsRepo(w.meta).set(w.ids['ann']!, { locale: null });
+        expect(titled(await calls.body(ann))).toEqual(['X-WR-CALNAME:غياب', 'SUMMARY:غياب']);
+      } finally {
+        await userPrefsRepo(w.meta).set(w.ids['ann']!, { locale: null });
+        await settingsRepo(w.meta).set('locale.default', 'en_US');
+      }
+      expect(titled(await calls.body(ann))).toEqual(['X-WR-CALNAME:Away', 'SUMMARY:Away']);
     });
 
     it('a renew ends the old link at once, with the answer a made-up link gets', async () => {

@@ -21,7 +21,7 @@ import { awayFactsFor, type DoorFacts } from './door-facts.js';
 import type { LeaveFeedAnswer, LeaveFeedLine, LeaveFeedPart } from './door-types.js';
 import { todayOf } from './facts.js';
 
-/** The one title an entry has. */
+/** The one title an entry has, in English: the feed writes it in the holder's language (`feed.ts`). */
 export const AWAY = 'Away';
 /** The colleague who is asking: no person of the company has this id. */
 const COLLEAGUE = '\u0000feed-colleague';
