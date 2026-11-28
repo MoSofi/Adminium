@@ -140,7 +140,7 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
     absenceByTeamOn: (target, rule) => absenceByTeamOn(target, rule),
     absenceByTeam: async (target, rule, input) => {
       const report = await made.absenceByTeam(target, rule, input);
-      const none = (await createServerI18n({ locale: await recipientLocale(meta, input.reader) })).t('email:leaveFigures.teams.none');
+      const none = (await createServerI18n({ locale: await recipientLocale(meta, input.reader) })).t('email:leaveFigures.teams.none', { defaultValue: 'No team' });
       const named = <T extends { key: string; label: string }>(team: T): T => (team.key === '' ? { ...team, label: none } : team);
       return { ...report, teams: report.teams.map(named), withheld: report.withheld.map(named) };
     },
