@@ -1125,5 +1125,43 @@ export default {
   "signInIssued": {
     "body": "Les RH ont créé un nouvel accès à votre compte, et il a servi à définir votre mot de passe. Si ce n’était pas vous, prévenez les RH ou la personne qui gère les comptes ici.",
     "title": "Les RH ont émis une connexion pour vous le {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Approuvée",
+      "waiting": "En attente"
+    },
+    "closing": {
+      "carries": "Report",
+      "wouldLapse": "Expireraient",
+      "noNotice": "Sans expiration (pas d’avis)",
+      "away": "Sans expiration (absence)"
+    },
+    "teams": {
+      "none": "Sans équipe"
+    },
+    "tiles": {
+      "people": "Personnes",
+      "active": "En poste",
+      "joining": "Arrivée",
+      "leaving": "Départ",
+      "awayToday": "Absences du jour",
+      "waiting": "En attente de décision",
+      "waitingManager": "Chez un·e responsable",
+      "waitingHr": "Chez les RH",
+      "waitingChange": "Modifications demandées",
+      "taken": "Pris, jours",
+      "booked": "Posés, jours",
+      "pending": "En attente, jours"
+    },
+    "needsYou": {
+      "what": "Quoi",
+      "contested": "Jours disputés",
+      "atHr": "En attente chez les RH",
+      "notices": "Avis de fin d’année",
+      "starts": "Arrivées",
+      "lastDay": "Dernier jour",
+      "confidential": "Documents confidentiels arrivant à échéance"
+    }
   }
 } as const;

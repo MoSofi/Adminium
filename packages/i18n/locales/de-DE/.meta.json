@@ -19707,6 +19707,110 @@
     "status": "mt",
     "srcHash": "be4f6c80a230"
   },
+  "email.leaveFigures.closing.away": {
+    "status": "mt",
+    "srcHash": "f6781cd5902d"
+  },
+  "email.leaveFigures.closing.carries": {
+    "status": "mt",
+    "srcHash": "23ba2da67b89"
+  },
+  "email.leaveFigures.closing.noNotice": {
+    "status": "mt",
+    "srcHash": "925eee59a2e7"
+  },
+  "email.leaveFigures.closing.wouldLapse": {
+    "status": "mt",
+    "srcHash": "e366ca156073"
+  },
+  "email.leaveFigures.needsYou.atHr": {
+    "status": "mt",
+    "srcHash": "66d9fd577435"
+  },
+  "email.leaveFigures.needsYou.confidential": {
+    "status": "mt",
+    "srcHash": "7294ce05de8a"
+  },
+  "email.leaveFigures.needsYou.contested": {
+    "status": "mt",
+    "srcHash": "9cd513231a2c"
+  },
+  "email.leaveFigures.needsYou.lastDay": {
+    "status": "mt",
+    "srcHash": "2a177256a408"
+  },
+  "email.leaveFigures.needsYou.notices": {
+    "status": "mt",
+    "srcHash": "bbf3dc7bdcf9"
+  },
+  "email.leaveFigures.needsYou.starts": {
+    "status": "mt",
+    "srcHash": "fc612a2fcc72"
+  },
+  "email.leaveFigures.needsYou.what": {
+    "status": "mt",
+    "srcHash": "97211a888812"
+  },
+  "email.leaveFigures.teams.none": {
+    "status": "mt",
+    "srcHash": "02f11f2e80fa"
+  },
+  "email.leaveFigures.tiles.active": {
+    "status": "mt",
+    "srcHash": "a733b809d2f1"
+  },
+  "email.leaveFigures.tiles.awayToday": {
+    "status": "mt",
+    "srcHash": "cda748e251a2"
+  },
+  "email.leaveFigures.tiles.booked": {
+    "status": "mt",
+    "srcHash": "4cd41ec3407b"
+  },
+  "email.leaveFigures.tiles.joining": {
+    "status": "mt",
+    "srcHash": "0bffd159bba8"
+  },
+  "email.leaveFigures.tiles.leaving": {
+    "status": "mt",
+    "srcHash": "fbc78d99d6ea"
+  },
+  "email.leaveFigures.tiles.pending": {
+    "status": "mt",
+    "srcHash": "2140205d286c"
+  },
+  "email.leaveFigures.tiles.people": {
+    "status": "mt",
+    "srcHash": "b37554f695b1"
+  },
+  "email.leaveFigures.tiles.taken": {
+    "status": "mt",
+    "srcHash": "77a2e7627798"
+  },
+  "email.leaveFigures.tiles.waiting": {
+    "status": "mt",
+    "srcHash": "aa2ee9de43c0"
+  },
+  "email.leaveFigures.tiles.waitingChange": {
+    "status": "mt",
+    "srcHash": "251d0f19440a"
+  },
+  "email.leaveFigures.tiles.waitingHr": {
+    "status": "mt",
+    "srcHash": "05b430d4daef"
+  },
+  "email.leaveFigures.tiles.waitingManager": {
+    "status": "mt",
+    "srcHash": "4f7a43d676e2"
+  },
+  "email.leaveFigures.weeks.approved": {
+    "status": "mt",
+    "srcHash": "41b81eb8db1b"
+  },
+  "email.leaveFigures.weeks.waiting": {
+    "status": "mt",
+    "srcHash": "33d30632848d"
+  },
   "email.leaveLimits.englandWales.carry": {
     "status": "mt",
     "srcHash": "fe6edee1c6b5"

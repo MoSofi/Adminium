@@ -9,9 +9,10 @@
  * Ann has spent days in March and November and is booked for the 24th and 7
  * December, which she has asked to move; Bob waits on two requests and his
  * last day is the 27th; Nia, who reports to nobody, waits at HR; Ned starts on
- * Monday. Bob's public holidays charged to his allowance are spent leave, and
- * nobody's absence.
+ * Monday, in no team yet. Bob's public holidays charged to his allowance are
+ * spent leave, and nobody's absence.
  */
+import { userPrefsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
@@ -20,6 +21,20 @@ import { LEGS, said } from './whole-server.helpers.js';
 
 const NIA = 6;
 const NED = 7;
+
+/** Every label an answer carries, wherever it sits: a series', a bar's, a team's, a column's, and a choice's words. */
+function labelsIn(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(labelsIn);
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, inner]) => {
+    if (key === 'label') return [String(inner)];
+    if (key === 'enumLabels') return Object.values(inner as Record<string, string>);
+    return labelsIn(inner);
+  });
+}
+/** A key as code writes it: `wouldLapse`, `at-hr`, `last_day`. */
+const KEY = /^[a-z]+(?:[A-Z][a-z0-9]*|[-_][a-z0-9]+)+$/;
+const WORDED = [['record', { figure: 'tiles' }], ['multi-timeseries', { figure: 'weeks' }], ['categorical', { figure: 'by-team' }], ['categorical', { figure: 'closing' }], ['record-list', { figure: 'needs-you' }]] as const;
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`the leave figures [${dialect}]`, () => {
@@ -69,6 +84,7 @@ for (const [dialect, available] of LEGS) {
       // Seven December takes one person from the first team: two ask, and requests close at the month's end.
       await w.rows(`INSERT INTO ${w.real(refOf('limits'))} (id, department_id, first_day, last_day, places, requests_close_on) VALUES (1, '10', '2026-12-07', '2026-12-09', 1, '2026-11-30')`);
       await w.rows(`UPDATE ${w.real(refOf('employment'))} SET start_date = '2026-11-23' WHERE employee_id = ${String(NED)}`);
+      await w.rows(`UPDATE ${w.real('employees')} SET position_id = NULL WHERE id = ${String(NED)}`);
       await w.rows(`UPDATE ${w.real('employees')} SET left_on = '2026-11-27' WHERE id = ${String(PERSON.bob)}`);
     }, 180_000);
     afterAll(async () => {
@@ -114,7 +130,7 @@ for (const [dialect, available] of LEGS) {
     it('gives no team of fewer than five people a figure', async () => {
       const reply = await figure('hana', 'categorical', { figure: 'by-team' });
       expect(reply.statusCode, reply.body).toBe(200);
-      expect(result(reply)).toMatchObject({ items: [], total: 0, withheld: [{ key: '10', label: '10', people: 3 }, { key: '20', label: '20', people: 4 }] });
+      expect(result(reply)).toMatchObject({ items: [], total: 0, withheld: [{ key: '', label: 'No team', people: 1 }, { key: '10', label: '10', people: 3 }, { key: '20', label: '20', people: 3 }] });
     });
 
     it('works out the year close in its four groups and writes no run', async () => {
@@ -140,6 +156,44 @@ for (const [dialect, available] of LEGS) {
         { kind: 'starts', employee: String(NED), name: 'Ned', day: '2026-11-23', sample: false },
       ]);
       expect(answer.badge).toBe(answer.total);
+    });
+
+    it('labels every series, bar, team, tile and line in words, never by its key', async () => {
+      const weeks = result<{ series: { key: string; label: string }[] }>(await figure('hana', 'multi-timeseries', { figure: 'weeks' }));
+      expect(weeks.series.map((one) => [one.key, one.label])).toEqual([['approved', 'Approved'], ['waiting', 'Waiting']]);
+      const closing = result<{ items: { label: string }[] }>(await figure('hana', 'categorical', { figure: 'closing' }));
+      expect(closing.items.map((one) => one.label)).toEqual(['Carry over', 'Would lapse', 'Can’t lapse (no notice)', 'Can’t lapse (away)']);
+      const tiles = result<{ columns: { name: string; label: string }[] }>(await figure('hana', 'record', { figure: 'tiles' }));
+      expect(Object.fromEntries(tiles.columns.map((one) => [one.name, one.label]))).toMatchObject({ awayToday: 'Away today', waitingManager: 'At a manager', waitingHr: 'At HR', taken: 'Taken, days' });
+      const needs = result<{ columns: { name: string; label: string; enumLabels: Record<string, string> }[] }>(await figure('hana', 'record-list', { figure: 'needs-you' }));
+      expect(needs.columns).toEqual([expect.objectContaining({ name: 'kind', label: 'What', enumLabels: { contested: 'Contested days', 'at-hr': 'Waiting at HR', notices: 'Year-end notices', starts: 'Starts', 'last-day': 'Last day', confidential: 'Confidential documents falling due' } })]);
+      for (const [shape, leave] of WORDED) {
+        const labels = labelsIn(result(await figure('hana', shape, leave)));
+        expect(labels.length, leave.figure).toBeGreaterThan(0);
+        for (const label of labels) expect(label, `${leave.figure}: ${label}`).not.toMatch(KEY);
+        expect(labels, leave.figure).not.toContain('');
+      }
+    });
+
+    it('words them in the reader\'s language', async () => {
+      await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: 'de_DE' });
+      try {
+        const weeks = result<{ series: { label: string }[] }>(await figure('hana', 'multi-timeseries', { figure: 'weeks' }));
+        expect(weeks.series.map((one) => one.label)).toEqual(['Genehmigt', 'Wartet']);
+        const closing = result<{ items: { label: string }[] }>(await figure('hana', 'categorical', { figure: 'closing' }));
+        expect(closing.items.map((one) => one.label)).toEqual(['Wird übertragen', 'Würde verfallen', 'Kann nicht verfallen (kein Hinweis)', 'Kann nicht verfallen (abwesend)']);
+        const teams = result<{ withheld: { key: string; label: string }[] }>(await figure('hana', 'categorical', { figure: 'by-team' }));
+        expect(teams.withheld[0]).toMatchObject({ key: '', label: 'Kein Team' });
+        const tiles = result<{ columns: { name: string; label: string }[] }>(await figure('hana', 'record', { figure: 'tiles' }));
+        expect(tiles.columns.find((one) => one.name === 'awayToday')?.label).toBe('Heute abwesend');
+        const needs = result<{ columns: { label: string; enumLabels: Record<string, string> }[] }>(await figure('hana', 'record-list', { figure: 'needs-you' }));
+        expect(needs.columns[0]).toMatchObject({ label: 'Was', enumLabels: { 'at-hr': 'Wartet bei der Personalabteilung', 'last-day': 'Letzter Tag' } });
+        for (const [shape, leave] of WORDED) {
+          for (const label of labelsIn(result(await figure('hana', shape, leave)))) expect(label, `${leave.figure}: ${label}`).not.toMatch(KEY);
+        }
+      } finally {
+        await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: null });
+      }
     });
 
     it('counts a table\'s rows falling due, as a bare number, for a holder of its read', async () => {
