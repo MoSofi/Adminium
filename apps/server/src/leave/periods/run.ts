@@ -131,6 +131,9 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const kind = kindOf(request.kind);
       const setup = await readSetup(target.db, rule, clock());
       kind.check?.(request, setup);
+      // The run's year is the engine's to write: a leaver's, the year of their last day; an opening's, of its go-live day.
+      const year = kind.runYear?.(request) ?? request.year ?? null;
+      if (request.year !== undefined && year !== request.year) throw new ValidationFailedError(`This run is about ${String(year)}, the year of the day it was asked for.`, { fields: { year: { code: 'mismatch' } } });
       const kept = keptRows(target.db, target.view, rule, target.dialect);
       const scoped = request.scope?.employee_id;
       if (scoped !== undefined && !setup.people.has(scoped)) throw new NotFoundError('That person is not here.');
@@ -156,7 +159,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const asked = { ...(request.scope === undefined ? {} : { scope: request.scope }), ...(request.input === undefined ? {} : { input: request.input }) };
       const runId = await withNamedLocks(target, [], async (db: LeaveDb) => {
         const held = keptRows(db, target.view, rule, target.dialect);
-        const run = await held.insert('runs', { kind: request.kind, year: request.year ?? null, state: 'previewed', policy_version: null, made_by: userId, at });
+        const run = await held.insert('runs', { kind: request.kind, year, state: 'previewed', policy_version: null, made_by: userId, at });
         const id = String(run['id']);
         for (const { personId, line, error } of planned) {
           await held.insert('runLines', { run_id: id, employee_id: personId, leave_type_id: line?.typeId ?? null, hash: line === null ? '' : hashLine(line.hash), outcome: error !== null ? 'error' : line?.empty === true ? EMPTY : 'previewed', figures: { ...(line?.figures ?? {}), request: asked }, error });

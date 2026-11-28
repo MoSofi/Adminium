@@ -116,6 +116,17 @@ for (const [dialect, available] of LEGS) {
       expect(lineOf(run, PERSON.ann).error).toContain('already kept here');
     });
 
+    it('writes the year of the go-live day on the run, and refuses a year that is not it', async () => {
+      const input = { go_live: GO_LIVE, balances: [{ employee_id: String(PERSON.bob), left: 1000 }] };
+      const reply = await w.send('hana', 'POST', runs(), { kind: 'opening', input });
+      expect(reply.statusCode, reply.body).toBe(201);
+      const run = (JSON.parse(reply.body) as { data: { run: { id: string; year: number | null } } }).data.run;
+      const year = Number(GO_LIVE.slice(0, 4));
+      expect(run.year).toBe(year);
+      expect((await w.rows(`SELECT year FROM ${w.real('period_runs')} WHERE id = ${run.id}`)).map((row) => Number(row['year']))).toEqual([year]);
+      expect(said(await w.send('hana', 'POST', runs(), { kind: 'opening', year: year - 1, input }))).toBe('422 VALIDATION_FAILED');
+    });
+
     it('refuses what is not an opening', async () => {
       const bad = async (input: Record<string, unknown>) => said(await w.send('hana', 'POST', runs(), { kind: 'opening', input }));
       expect(await bad({ balances: [{ employee_id: String(PERSON.bob), left: 1000 }] })).toBe('422 VALIDATION_FAILED');

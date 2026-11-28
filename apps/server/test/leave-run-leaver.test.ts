@@ -167,6 +167,16 @@ for (const [dialect, available] of LEGS) {
       expect(await accessEnd('hana')).toBeNull();
     });
 
+    it('writes the year of the last day on the run, and refuses a year that is not it', async () => {
+      const reply = await w.send('hana', 'POST', runs(), { kind: 'leaver', scope: { employee_id: String(PERSON.bob) }, input: { last_day: '2027-01-15' } });
+      expect(reply.statusCode, reply.body).toBe(201);
+      const run = (JSON.parse(reply.body) as { data: { run: { id: string; year: number | null } } }).data.run;
+      expect(run.year).toBe(2027);
+      expect((await w.rows(`SELECT year FROM ${w.real('period_runs')} WHERE id = ${run.id}`)).map((row) => Number(row['year']))).toEqual([2027]);
+      expect(said(await w.send('hana', 'POST', runs(), { kind: 'leaver', year: 2027, scope: { employee_id: String(PERSON.bob) }, input: { last_day: '2027-01-15' } }))).toBe('ok');
+      expect(said(await w.send('hana', 'POST', runs(), { kind: 'leaver', year: 2026, scope: { employee_id: String(PERSON.bob) }, input: { last_day: '2027-01-15' } }))).toBe('422 VALIDATION_FAILED');
+    });
+
     it('refuses what is not a leaving', async () => {
       const bad = async (body: Record<string, unknown>) => said(await w.send('hana', 'POST', runs(), { kind: 'leaver', ...body }));
       expect(await bad({ scope: { employee_id: String(PERSON.bob) } })).toBe('422 VALIDATION_FAILED');

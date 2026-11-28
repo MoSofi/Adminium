@@ -41,6 +41,12 @@ export interface PlannedLine {
 export interface RunKind {
   /** Refuses what cannot be run at all, before anything is read per person. */
   check?(request: RunRequest, setup: LeaveSetup): void;
+  /**
+   * The year the run is about, worked out from what it was asked (a leaver's
+   * last day, a go-live day), when it is not the year HR names: written on the
+   * run, never taken from the caller.
+   */
+  runYear?(request: RunRequest): number;
   /** Refuses applying now, though the preview stands (a year not over everywhere). */
   checkApply?(request: RunRequest, setup: LeaveSetup): void;
   /** Whose lines to work out. All the company's real people when left out. */
