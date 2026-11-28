@@ -166,8 +166,8 @@ export const asking = (over: Record<string, unknown> = {}): Record<string, unkno
 /** The company with who a door has to tell apart: Cora is Max's manager, Nia manages Ned and can cover for Max. */
 export const DOOR_PEOPLE: readonly ExtraPerson[] = [{ id: 5, who: 'cora', manager: null }, { id: 6, who: 'nia', manager: null }, { id: 7, who: 'ned', manager: 6 }];
 
-export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), more: readonly ExtraPerson[] = []): Promise<LeaveWorld> {
-  const w = await leaveWorld(dialect, manifest, undefined, undefined, [...DOOR_PEOPLE, ...more]);
+export async function leaveDoorWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), more: readonly ExtraPerson[] = [], clock: () => number = () => LEAVE_NOW): Promise<LeaveWorld> {
+  const w = await leaveWorld(dialect, manifest, undefined, undefined, [...DOOR_PEOPLE, ...more], clock);
   await w.rows(`UPDATE ${w.real('employees')} SET manager_id = 5 WHERE id = 1`);
   return w;
 }

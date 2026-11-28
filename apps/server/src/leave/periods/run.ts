@@ -19,7 +19,8 @@ import { readSetup, todayOf, type LeaveSetup } from '../facts.js';
 import { personLock } from '../locks.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
-import { freshNotice, yearlyNotice } from './expiry.js';
+import { tellPeopleCounted } from '../notices.js';
+import { freshNotice, yearlyNotice, yearlyNoticeDue } from './expiry.js';
 import type { ExpiryView, LineView, PeriodDeps, Periods, PlannedLine, RunKind, RunPerson, RunRequest, RunView, StoredLine } from './types.js';
 
 /** Whether a line can still be applied. */
@@ -55,6 +56,23 @@ const requestOf = (run: Row, figures: Record<string, unknown>): RunRequest => {
   const asked = parsedJson(figures['request']);
   return { kind: String(run['kind']), ...(run['year'] === null || run['year'] === undefined ? {} : { year: Number(run['year']) }), ...(asked['scope'] === undefined ? {} : { scope: asked['scope'] as RunRequest['scope'] }), ...(asked['input'] === undefined ? {} : { input: asked['input'] as Record<string, unknown> }) };
 };
+
+/** How many days after a leaver's last day the daily job still sends what they are owed, if it could not on the day. */
+export const DAYS_OWED_CATCH_UP_DAYS = 6;
+
+/** On a leaver's last day: one notice of what they are owed, for the leaving run that set it. A quiet leaving tells nobody. */
+async function tellDaysOwed(ctx: RunPerson): Promise<{ after: (() => void)[]; written: number }> {
+  const none = { after: [], written: 0 };
+  const left = ctx.person.leftOn;
+  if (left === null || ctx.today < left || ctx.today > core.addDays(left, DAYS_OWED_CATCH_UP_DAYS)) return none;
+  const lines = (await ctx.kept.doneLinesOf(ctx.person.id)).map(storedLine).reverse();
+  for (const line of lines) {
+    if (String((await ctx.kept.byId('runs', line.runId))?.['kind'] ?? '') !== 'leaver' || line.figures['lastDay'] !== left) continue;
+    if (line.figures['quiet'] === true) return none;
+    return tellPeopleCounted(ctx.db, { target: ctx.target, kept: ctx.kept, setup: ctx.setup, at: ctx.at }, ctx.deps, { kind: 'days-owed', requestId: null, step: null, key: `leaving-${line.id}` }, [{ personId: ctx.person.id, reason: 'yours' }]);
+  }
+  return none;
+}
 
 export function expiryView(row: Row): ExpiryView {
   return { id: String(row['id']), employee_id: String(row['employee_id']), leave_type_id: String(row['leave_type_id']), year: Number(row['source_year']), kind: String(row['kind']), generation: Number(row['generation'] ?? 0), at_risk: Number(row['at_risk'] ?? 0), carry_units: Number(row['carry_units'] ?? 0), carry_until: dayOf(row['carry_until']), sent_at: iso(row['sent_at']) };
@@ -281,6 +299,36 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       for (const one of after) one();
       if (written.length > 0) deps.invalidate?.(target.connectionId, rule.tables.expiry);
       return written.map(expiryView);
+    },
+
+    async daily(target, rule, employeeId) {
+      if (await isSample(target.db, target, rule, employeeId)) return 0;
+      const done = await withNamedLocks(target, [personLock(target.connectionId, employeeId)], async (db: LeaveDb) => {
+        const held = keptRows(db, target.view, rule, target.dialect);
+        const setup = await readSetup(db, rule, clock());
+        const out = { after: [] as (() => void)[], expiry: 0, owed: 0 };
+        const ctx = personCtx(db, target, rule, setup, held, employeeId, { kind: 'notice' }, 'adminium');
+        if (ctx === null) return out;
+        const year = core.yearOf(ctx.today);
+        // Somebody whose last day has gone by is sent no yearly notice: their year was cut when they left.
+        if ((ctx.person.leftOn === null || ctx.person.leftOn >= ctx.today) && yearlyNoticeDue(ctx, year)) {
+          for (const type of setup.types.values()) {
+            if (!type.isBalance) continue;
+            const one = await yearlyNotice(ctx, type, year);
+            if (one === null || !one.made) continue;
+            out.after.push(...one.after);
+            out.expiry += 1;
+          }
+        }
+        const owed = await tellDaysOwed(ctx);
+        out.after.push(...owed.after);
+        out.owed = owed.written;
+        return out;
+      });
+      for (const one of done.after) one();
+      if (done.expiry > 0) deps.invalidate?.(target.connectionId, rule.tables.expiry);
+      if (done.owed > 0) deps.invalidate?.(target.connectionId, rule.tables.notices);
+      return done.expiry + done.owed;
     },
 
     async freshNotice(target, rule, userId, lotId) {

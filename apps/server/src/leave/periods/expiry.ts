@@ -65,6 +65,15 @@ export async function writeExpiryNotice(ctx: NoticeCtx, notice: { typeId: string
 }
 
 const minNoticeOf = (ctx: RunPerson, day: string): number => policyOn(ctx.setup, ctx.person.id, day)?.minNoticeDays ?? presetFor(ctx.setup, ctx.person.id)?.minNoticeDays ?? 90;
+
+/** How long before the last day a timely notice could go that the daily job sends the yearly one: time to send a second while it is still timely. */
+export const YEARLY_NOTICE_LEAD_DAYS = 30;
+
+/** Whether the daily job sends this year's yearly notice today: from the lead before the notice period, to the year's end. */
+export function yearlyNoticeDue(ctx: RunPerson, year: number): boolean {
+  const end = core.yearEnd(year);
+  return ctx.today <= end && ctx.today >= core.addDays(end, -(minNoticeOf(ctx, end) + YEARLY_NOTICE_LEAD_DAYS));
+}
 const nextGeneration = (rows: readonly Row[]): number => rows.reduce((top, row) => Math.max(top, Number(row['generation'] ?? 0)), 0) + 1;
 
 /**

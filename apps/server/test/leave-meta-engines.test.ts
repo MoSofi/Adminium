@@ -5,15 +5,17 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { emailNoticeEndpointsRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, jobsRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
 import { roleSlugFor } from '../src/apps/manifest-roles.js';
 import { createNoticeEndpoints } from '../src/email/notices/endpoints.js';
 import { applyReplay, openYears } from '../src/leave/apply.js';
+import { leaveDailyJob } from '../src/leave/daily.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { adminPasswordHash } from './auth-helpers.js';
 import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
 
@@ -248,6 +250,56 @@ for (const engine of META_ENGINES) {
       const undone = await w.send('hana', 'POST', runs(`/${data.run.id}/undo`), { lines: data.lines.map((line) => line.id) });
       expect((JSON.parse(undone.body) as { data: { undone: string[] } }).data.undone, undone.body).toHaveLength(data.lines.length);
       expect(await audited('leave.run.undo')).toBe(3);
+    });
+  });
+
+  describe.skipIf(!engine.available)(`the leave morning, meta on ${engine.name}`, () => {
+    let handle: MetaHandle;
+    let w: LeaveWorld;
+    let now = LEAVE_NOW;
+    const morning = async (at: number): Promise<void> => {
+      now = at;
+      await jobsRepo(handle.meta).enqueue(leaveDailyJob(w.connectionId, at));
+      await w.jobs();
+    };
+    const slugs = async (id: string): Promise<string[]> => (await rolesRepo(handle.meta).rolesForUser(id)).map((role) => role.slug).sort();
+
+    beforeAll(async () => {
+      handle = await engine.make();
+      // The company with a Starter role beside its Employee one: a starter becomes an employee on their first day.
+      const manifest = leavePeopleDoorManifest();
+      const roles = manifest['roles'] as Record<string, unknown>[];
+      const employee = roles.find((role) => role['key'] === 'employee')!;
+      manifest['roles'] = [...roles, { ...employee, key: 'starter', name: 'Starter', invitedByApp: 'before-start' }];
+      w = await leaveWorld('sqlite', manifest, undefined, handle.meta, [], () => now);
+    }, 120_000);
+    afterAll(async () => {
+      await w?.close();
+      await handle?.destroy();
+    });
+
+    it("moves a starter to employee on the morning of their first day, audited in this store, once; and tells the next person up", async () => {
+      const noa = await usersRepo(handle.meta).create({ email: 'noa@foundry.test', name: 'Noa', passwordHash: await adminPasswordHash(), status: 'active' });
+      await rolesRepo(handle.meta).assignToUser(noa.id, (await rolesRepo(handle.meta).findBySlug(roleSlugFor('people', 'starter')))!.id);
+      await w.rows(`INSERT INTO ${w.real('employees')} (id, name, user_id, manager_id, position_id, location_id, listed, work_email) VALUES (20, 'Noa', '${noa.id}', 1, 1, 1, 1, 'noa@foundry.test')`);
+      await w.rows(`INSERT INTO ${w.real(refOf('employment'))} (id, employee_id, start_date, status) VALUES (20, 20, '2026-11-19', 'active')`);
+      await w.rows(`INSERT INTO ${w.real(refOf('terms'))} (id, employee_id, valid_from, pattern_id, share) VALUES (20, 20, '2026-11-19', 1, 1000)`);
+      const started = async () => (await handle.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', 'user.role.follow').execute()).filter((row) => JSON.stringify(row.changes).includes(noa.id)).length;
+      const asked = await w.ask('ann', asking());
+      expect(asked.statusCode, asked.body).toBe(201);
+      // Wednesday at 06:10 in Sheffield: not her day yet.
+      await morning(Date.UTC(2026, 10, 18, 6, 10));
+      expect(await slugs(noa.id)).toEqual([roleSlugFor('people', 'starter')]);
+      // Thursday at 05:10 there: her day, but not yet her morning.
+      await morning(Date.UTC(2026, 10, 19, 5, 10));
+      expect(await slugs(noa.id)).toEqual([roleSlugFor('people', 'starter')]);
+      await morning(Date.UTC(2026, 10, 19, 6, 10));
+      expect(await slugs(noa.id)).toEqual([roleSlugFor('people', 'employee')]);
+      expect(await started()).toBe(1);
+      await morning(Date.UTC(2026, 10, 19, 6, 40));
+      expect(await started()).toBe(1);
+      // Max manages Ann and reports to nobody: once his wait has run out, HR may decide it too.
+      expect((await w.rows(`SELECT employee_id, reason FROM ${w.real('notices')} WHERE kind = 'waited'`)).map((row) => [String(row['employee_id']), row['reason']])).toEqual([[String(PERSON.hana), 'hr']]);
     });
   });
 }

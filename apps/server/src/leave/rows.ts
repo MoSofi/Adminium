@@ -112,6 +112,8 @@ export interface KeptRows {
   runOutcomes(runId: string): Promise<string[]>;
   /** A later run still applied for this person and type: an earlier one cannot be undone under it. */
   laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
+  /** A person's run lines that stand applied, oldest first. */
+  doneLinesOf(employeeId: string): Promise<Row[]>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
   /** A request brought over whole, as an opening run writes it; and taken away again by its undo. */
@@ -344,6 +346,9 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       const rows = (await eq(eq(db.selectFrom(table('runLines').id as never).select(['run_id', 'leave_type_id'] as never), 'employee_id', employeeId), 'outcome', 'done').execute()) as Row[];
       const later = rows.filter((row) => core.compareIds(String(row['run_id']), runId) > 0 && (typeId === null || row['leave_type_id'] === null || String(row['leave_type_id']) === typeId));
       return later.length === 0 ? null : String(later.sort((a, b) => core.compareIds(String(b['run_id']), String(a['run_id'])))[0]!['run_id']);
+    },
+    async doneLinesOf(employeeId) {
+      return (await eq(eq(db.selectFrom(table('runLines').id as never).selectAll(), 'employee_id', employeeId), 'outcome', 'done').orderBy('id' as never).execute()) as Row[];
     },
     async openRequestsOf(of, employeeId) {
       return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];

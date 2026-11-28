@@ -7,6 +7,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { jobsRepo } from '@adminium/meta';
+
+import { leaveDailyJob } from '../src/leave/daily.js';
 import { leaveAppManifest, leaveWorld, LEAVE_NOW, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { LEGS, said, type Reply } from './whole-server.helpers.js';
 
@@ -47,6 +50,7 @@ const SAMPLE = {
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`a sample person [${dialect}]`, () => {
     let w: LeaveWorld;
+    let now = LEAVE_NOW;
     let before: Record<string, number>;
     const refs = (leaveAppManifest()['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
     const counts = async () => Object.fromEntries(await Promise.all(refs.map(async (ref) => [ref, Number((await w.rows(`SELECT COUNT(*) AS n FROM ${w.real(ref)}`))[0]!['n'])] as const)));
@@ -85,7 +89,7 @@ for (const [dialect, available] of LEGS) {
 
     beforeAll(async () => {
       const manifest = { ...leaveAppManifest(), sampleData: { file: 'seeds/people.json', people: [{ key: 'pat', name: 'Pat Sample', role: 'staff' }] } };
-      w = await leaveWorld(dialect, manifest, { 'seeds/people.json': JSON.stringify(SAMPLE) });
+      w = await leaveWorld(dialect, manifest, { 'seeds/people.json': JSON.stringify(SAMPLE) }, undefined, [], () => now);
       before = await counts();
       const queued = await w.send('owner', 'POST', '/api/v1/apps/people/sample-data', {});
       expect(said(queued), queued.body).toBe('ok');
@@ -155,6 +159,25 @@ for (const [dialect, available] of LEGS) {
       }
       await w.rows(`DELETE FROM ${w.real('period_run_lines')}`);
       await w.rows(`DELETE FROM ${w.real('period_runs')}`);
+    });
+
+    it("is left out of the morning job: nothing is written for them, and nobody is told of their requests", async () => {
+      const held = await image();
+      const told = async () => (await w.rows(`SELECT kind FROM ${w.real('notices')} WHERE employee_id = '${String(SAM)}' OR post_key LIKE '%:${String(SAM)}:%' OR request_id IN ('501', '502', '503', '504')`)).length;
+      const was = await told();
+      // Wednesday 18 November, 06:10 in Sheffield: their report of the 13th would ask whether they are still off, and 501 has waited.
+      now = Date.UTC(2026, 10, 18, 6, 10);
+      try {
+        await jobsRepo(w.meta).enqueue(leaveDailyJob(w.connectionId, now));
+        await w.jobs();
+      } finally {
+        now = LEAVE_NOW;
+      }
+      expect(await told()).toBe(was);
+      expect(await w.rows(`SELECT id FROM ${w.real('expiry_notices')} WHERE employee_id = '${String(SAM)}' AND id <> 701`)).toEqual([]);
+      // What the morning wrote for the real people goes, so the sample comes out whole below.
+      await w.rows(`DELETE FROM ${w.real('expiry_notices')} WHERE id <> 701`);
+      expect(await image()).toBe(held);
     });
 
     it('comes out whole: every table holds only what it held before', async () => {
