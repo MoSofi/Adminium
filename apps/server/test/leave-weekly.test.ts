@@ -81,6 +81,23 @@ describe('the weekly note\'s words', () => {
     expect(german.split('\n\n')[0]!.split('\n').slice(0, 2)).toEqual(['Offene Entscheidungen · 3', 'Abwesenheit · Mo., 7. Dez. bis Di., 8. Dez. 2026 · 1,5 Tage']);
     expect(german).toContain('Alle da. Niemand aus Ihrem Team ist nächste Woche abwesend.');
   });
+
+  it('addresses the manager as 您 in both Chinese locales, never 你', async () => {
+    const lines = [{ name: 'Ann', days: [{ day: '2026-11-23', parts: ['am', 'pm'] as const }] }];
+    for (const [locale, clear, full] of [
+      ['zh_CN', '队列已清空。没有等您处理的事项。', '全员到齐。下周您的团队无人缺勤。'],
+      ['zh_TW', '佇列已清空。沒有等您處理的事項。', '全員到齊。下週您的團隊無人缺勤。'],
+    ] as const) {
+      const words = await weeklyWordsFor(locale);
+      const empty = words.note({ from: '2026-11-23', to: '2026-11-29', lines: [], queue: NOTHING_WAITS });
+      const busy = words.note({ from: '2026-11-23', to: '2026-11-29', lines, queue: { count: '1', lines: [{ first: '2026-12-07', last: '2026-12-07', units: 1000 }], address: 'https://people.foundry.test/apps/people/staff/approvals' } });
+      expect(empty.split('\n\n').slice(0, 2), locale).toEqual([clear, full]);
+      for (const note of [empty, busy]) {
+        expect(note, locale).toContain('您');
+        expect(note, locale).not.toContain('你');
+      }
+    }
+  });
 });
 
 for (const [dialect, available] of LEGS) {
