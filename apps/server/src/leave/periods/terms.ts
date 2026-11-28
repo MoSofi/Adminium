@@ -13,7 +13,7 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import { AppError, ValidationFailedError } from '../../errors.js';
-import { applyReplay, openYears, postEntry, postLot } from '../apply.js';
+import { applyReplay, openYears, postEntry, postLot, syncHolidayRows } from '../apply.js';
 import { lotsToOpen, policyOn, type LeaveSetup } from '../facts.js';
 import { tellPeople } from '../notices.js';
 import { replayDays, replayLots } from '../replay-input.js';
@@ -199,6 +199,8 @@ export const termsRun: RunKind = {
         touched.add(one.lotId);
       }
     }
+    // A share under full time takes the public holidays on its days from the allowance (England): the rows follow the new terms, in a year still open.
+    if (!figures.closed) await syncHolidayRows(apply, figures.year, ctx.person.leftOn);
     await applyReplay(apply, { mode: 'absorb', touched: [...applied.made, ...touched] });
     await ctx.kept.update('runLines', lineId, { figures: { ...planned.figures, request: { ...(ctx.request.scope === undefined ? {} : { scope: ctx.request.scope }), ...(ctx.request.input === undefined ? {} : { input: ctx.request.input }) }, applied } });
     return tellPeople(ctx.db, { target: ctx.target, kept: ctx.kept, setup: ctx.setup, at: ctx.at }, ctx.deps, { kind: 'adjusted', requestId: null, step: null, key: `terms-${lineId}` }, [{ personId: ctx.person.id, reason: 'yours' }]);
