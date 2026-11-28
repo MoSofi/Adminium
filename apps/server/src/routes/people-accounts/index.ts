@@ -29,7 +29,7 @@ const accessReply = z.object({
   people: z.array(
     z.object({
       row: z.string(),
-      state: z.enum(['none', 'invited', 'active', 'suspended']),
+      state: z.enum(['none', 'invited', 'active', 'suspended', 'sample']),
       signInName: z.string().nullable(),
       linkLive: z.boolean(),
       linkExpiresAt: z.number().nullable(),
@@ -63,7 +63,7 @@ const claimBody = z.object({ name: z.string().trim().min(1).max(200).optional() 
 const confirmBody = z.object({ token: z.string().min(1).max(256) }).strict();
 const confirmReply = z.object({ row: z.string() });
 const rowParams = z.object({ key: doorKey, row: z.string().min(1).max(200) });
-const suspendReply = z.object({ state: z.enum(['none', 'invited', 'active', 'suspended']) });
+const suspendReply = z.object({ state: z.enum(['none', 'invited', 'active', 'suspended', 'sample']) });
 const linkBody = z.object({ deliver: z.enum(['mail', 'slip']) }).strict();
 const linkReply = z.object({
   emailSent: z.boolean(),

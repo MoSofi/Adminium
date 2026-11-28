@@ -19,6 +19,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
 import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
+import { sampleListsNaming } from '../apps/sample-data.js';
 import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
@@ -61,7 +62,22 @@ export async function readPerson(person: PersonTable, rows: RowLimitContext | nu
   return found ?? null;
 }
 
-export type AccessState = 'none' | 'invited' | 'active' | 'suspended';
+export type AccessState = 'none' | 'invited' | 'active' | 'suspended' | 'sample';
+
+/** A person of the app's sample data: never invited, given a link or stopped, and never said to have no account. */
+export const SAMPLE_PERSON = 'SAMPLE_PERSON';
+
+/**
+ * Whether a row is one of the app's sample people: their account is a sample
+ * one, or, with no account, the row is one the sample data wrote.
+ */
+async function isSamplePerson(deps: PeopleDeps, person: PersonTable, row: Row, user: User | null): Promise<boolean> {
+  if (user !== null) return user.status === 'sample';
+  const pk = pkOfRowKey(person.table, rowKeyOf(person.table, row));
+  return pk !== null && (await sampleListsNaming(deps.meta, person.db, person.connectionId, person.table, pk)).length > 0;
+}
+
+const samplePerson = (): ConflictError => new ConflictError('This is a sample person. Sample people never get an account.', 'CONFLICT', { reason: SAMPLE_PERSON });
 
 export interface PersonAccess {
   row: string;
@@ -82,7 +98,8 @@ const accountOfRow = (door: PeopleDoor, row: Row, link: PersonLink | undefined):
   return typeof held === 'string' && held !== '' ? held : null;
 };
 
-function stateOf(user: User | null): AccessState {
+function stateOf(user: User | null, sample: boolean): AccessState {
+  if (sample) return 'sample';
   if (user === null || user.status === 'sample') return 'none';
   return user.status;
 }
@@ -101,10 +118,10 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
   const users = usersRepo(deps.meta);
   const roles = rolesRepo(deps.meta);
   const out: PersonAccess[] = [];
-  for (const { key } of found) {
+  for (const { key, row } of found) {
     const userId = accounts.get(key) ?? null;
     const user = userId === null ? null : await users.findById(userId);
-    const state = stateOf(user);
+    const state = stateOf(user, await isSamplePerson(deps, person, row, user));
     const live = user === null ? [] : held.filter((one) => one.userId === user.id);
     const entry: PersonAccess = {
       row: key,
@@ -114,7 +131,8 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
       linkExpiresAt: live.length === 0 ? null : Math.max(...live.map((one) => one.expiresAt)),
       mayIssue: false,
     };
-    if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
+    if (state === 'sample') entry.why = SAMPLE_PERSON;
+    else if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
     else if (state === 'suspended') entry.why = 'SUSPENDED';
     else {
       try {
@@ -420,7 +438,9 @@ async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine
   if (row === null) return { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' };
   const rowKey = rowKeyOf(person.table, row);
   const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey });
-  if (accountOfRow(door, row, link ?? undefined) !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
+  const held = accountOfRow(door, row, link ?? undefined);
+  if (await isSamplePerson(deps, person, row, held === null ? null : await usersRepo(deps.meta).findById(held))) return { row: rowKey, outcome: 'refused', reason: SAMPLE_PERSON };
+  if (held !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
   const account = accountKeyOf(ctx, row, line);
   if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
   const holder = await usersRepo(deps.meta).findByEmail(account.key);
@@ -464,6 +484,8 @@ async function targetOf(deps: PeopleDeps, ctx: Pick<DoorActContext, 'door' | 'pe
   const link = await personLinksRepo(deps.meta).findForRow({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: key });
   const userId = accountOfRow(ctx.door, row, link ?? undefined);
   const user = userId === null ? null : await usersRepo(deps.meta).findById(userId);
+  // A sample person is said to be one, before anything about an account.
+  if (await isSamplePerson(deps, ctx.person, row, user)) throw samplePerson();
   if (user === null) throw new ConflictError('This person has no account yet.', 'CONFLICT', { reason: 'NO_ACCOUNT' });
   return { rowKey: key, user, held: await rolesRepo(deps.meta).rolesForUser(user.id), row };
 }
