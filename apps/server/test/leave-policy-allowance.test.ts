@@ -7,6 +7,7 @@
  * on top of the rest); a figure below 28 (England and Wales, 5.6 weeks) or 20
  * (Germany, BUrlG's 24 on six days) is refused, the column named, the reason
  * said; an empty one is the preset's default, marked for HR to confirm.
+ * France's floor is 25 on five days (the law's 30 counted Monday to Saturday).
  *
  * The door's company: Ann works full time in England (group 1); what her
  * 2026 annual leave grants is read off the person's state.
@@ -86,6 +87,15 @@ for (const [dialect, available] of LEGS) {
       expect(reply.statusCode, reply.body).toBe(200);
       const groups = (JSON.parse(reply.body) as { data: { policyGroups: { id: string; defaultUnconfirmed: boolean }[] } }).data.policyGroups;
       expect(groups.map((one) => [one.id, one.defaultUnconfirmed])).toEqual([['1', false], ['2', true]]);
+    });
+
+    it('France: 25 on five days is the floor (30 counted Monday to Saturday); a reference year from June still grants the year its figure', async () => {
+      refused(await setGroup(1, { preset: 'france', days_per_year: 24 }), 25, /France gives 30 working days a year counted Monday to Saturday/);
+      expect((await setGroup(1, { preset: 'france', days_per_year: 26 })).statusCode).toBe(200);
+      // 2026 holds January to May of the year begun June 2025 and June to December of this one's: 26 − 15.167 and 15.167.
+      expect(await annGranted()).toBe(26000);
+      expect((await setGroup(1, { days_per_year: null })).statusCode).toBe(200);
+      expect(await annGranted()).toBe(25000);
     });
   });
 }

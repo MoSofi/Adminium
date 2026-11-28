@@ -94,6 +94,7 @@ export function presetOf(key: string | null, daysPerYear: number | null): core.L
   if (key === 'england-wales') return core.englandWalesWith(daysPerYear);
   if (key === 'germany') return core.germanyWith(daysPerYear);
   if (key === 'us') return core.unitedStates(daysPerYear);
+  if (key === 'france') return core.franceWith(daysPerYear);
   return null;
 }
 
