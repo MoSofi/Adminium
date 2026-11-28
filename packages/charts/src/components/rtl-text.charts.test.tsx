@@ -19,6 +19,7 @@ import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
 import { Funnel } from './Funnel.js';
 import { HeatCalendarChart } from './HeatCalendarChart.js';
+import { HeatMonthChart } from './HeatMonthChart.js';
 import { LineAreaChart } from './LineAreaChart.js';
 import { MultiLineChart } from './MultiLineChart.js';
 import { RankingBars } from './RankingBars.js';
@@ -229,5 +230,14 @@ describe('HeatCalendarChart under rtl', () => {
       v: (i * 7) % 11,
     }));
     expectPinnedOnlyUnderRtl((dir) => <HeatCalendarChart points={points} labels={{ label: 'Activity' }} dir={dir} />);
+  });
+});
+
+describe('HeatMonthChart under rtl', () => {
+  it('pins its day numbers to physical anchors only under rtl', () => {
+    const points = Array.from({ length: 30 }, (_, i) => ({ t: new Date(Date.UTC(2026, 10, 1 + i)), v: i % 5 }));
+    expectPinnedOnlyUnderRtl((dir) => (
+      <HeatMonthChart year={2026} month={10} points={points} labels={{ label: 'November' }} dir={dir} />
+    ));
   });
 });
