@@ -51,7 +51,7 @@
 | `references/manifest/parts.md` | Parts | 6422 |
 | `references/manifest/maps.md` | Maps | 4830 |
 | `references/manifest/option-lists.md` | Option lists | 960 |
-| `references/manifest/pages.md` | Pages | 6950 |
+| `references/manifest/pages.md` | Pages | 7310 |
 | `references/manifest/pages-2.md` | Pages (part 2) | 6752 |
 | `references/manifest/pages-3.md` | Pages (part 3) | 3800 |
 | `references/manifest/pages--tab-words-filters-and-bulk-actions.md` | Pages — Tab words, filters and bulk actions | 5603 |
