@@ -135,5 +135,27 @@ for (const [dialect, available] of LEGS) {
       expect(needs.find((row) => row['kind'] === 'notices')).toEqual({ kind: 'notices', due: 3, due_by: '2026-10-02', bounced: 2 });
     });
 
+    it('binds the installed page\'s confidential table, so the owner gets the count, written to the read log as theirs', async () => {
+      const page = await pagesRepo(w.meta).findBySlug(w.connectionId, 'hr-overview');
+      const binding = (page?.config as { config: { layout: { items: { config: { binding: Doc & { leave: { confidential: { table: string } } } } }[] } } }).config.layout.items[0]!.config.binding;
+      // It kept the short name, which names no table of the connection.
+      expect([w.real(CONFIDENTIAL.table), w.t(CONFIDENTIAL.table)]).toContain(binding.leave.confidential.table);
+      const table = w.t(CONFIDENTIAL.table);
+      const logged = () => readLogRepo(w.meta).list({ connectionId: w.connectionId, door: 'count', tableRef: table });
+      expect(await logged()).toEqual([]);
+      const asked = { ...binding, connectionId: w.connectionId };
+      const reply = await ask('owner', asked);
+      expect(reply.statusCode, reply.body).toBe(200);
+      // The passport, 22 January 2027, is 66 days away; the visa is 104, the contract has no date.
+      expect(result<{ rows: Doc[] }>(reply).rows.find((row) => row['kind'] === 'confidential')).toEqual({ kind: 'confidential', count: 1, within: 90 });
+      expect((await logged()).map((one) => [one.actorId, one.rowKey, one.subjectKey])).toEqual([[w.ids['owner']!, 'expiry-notice:1', null]]);
+      // Never kept: the next read counts, and logs, again.
+      expect((JSON.parse((await ask('owner', asked)).body) as { cached: boolean }).cached).toBe(false);
+      // Rex holds no read of the table: no line, and nothing logged as his.
+      const his = await ask('rex', asked);
+      expect(his.statusCode, his.body).toBe(200);
+      expect(result<{ rows: Doc[] }>(his).rows.map((row) => row['kind'])).not.toContain('confidential');
+      expect((await logged()).filter((one) => one.actorId === w.ids['rex'])).toEqual([]);
+    });
   });
 }

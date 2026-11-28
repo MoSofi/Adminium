@@ -302,6 +302,15 @@ export function bindLayout(
         if (goals === undefined) problem ??= `"${named}" is not a table of this connection`;
         else node['team'] = { ...(team as object), target: { ...(target as object), table: model.dialect === 'postgres' && goals.schema !== null ? `${goals.schema}.${goals.name}` : goals.name } };
       }
+      // The leave figures' confidential count names its table too (`leave.confidential.table`): bound the same way.
+      const leave = node['leave'];
+      const confidential = typeof leave === 'object' && leave !== null ? (leave as { confidential?: unknown }).confidential : undefined;
+      if (typeof confidential === 'object' && confidential !== null && typeof (confidential as { table?: unknown }).table === 'string') {
+        const named = (confidential as { table: string }).table;
+        const counted = tableOfReal(model, names[named] ?? named);
+        if (counted === undefined) problem ??= `"${named}" is not a table of this connection`;
+        else node['leave'] = { ...(leave as object), confidential: { ...(confidential as object), table: model.dialect === 'postgres' && counted.schema !== null ? `${counted.schema}.${counted.name}` : counted.name } };
+      }
     }
     for (const child of Object.values(node)) visit(child);
   };
@@ -323,6 +332,8 @@ export function layoutTables(layout: PageLayout): string[] {
       if (typeof counts?.table === 'string') out.add(counts.table);
       const goals = (node['team'] as { target?: { table?: unknown } } | undefined)?.target;
       if (typeof goals?.table === 'string') out.add(goals.table);
+      const counted = (node['leave'] as { confidential?: { table?: unknown } } | undefined)?.confidential;
+      if (typeof counted?.table === 'string') out.add(counted.table);
     }
     for (const child of Object.values(node)) visit(child);
   };
