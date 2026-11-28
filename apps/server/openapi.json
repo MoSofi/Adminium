@@ -149406,7 +149406,8 @@
                 "export",
                 "privacy",
                 "zip",
-                "read-log"
+                "read-log",
+                "count"
               ]
             },
             "in": "query",
@@ -149668,7 +149669,8 @@
                       "export",
                       "privacy",
                       "zip",
-                      "read-log"
+                      "read-log",
+                      "count"
                     ]
                   },
                   "from": {
