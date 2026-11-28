@@ -6435,6 +6435,28 @@
                             "enum": [
                               true
                             ]
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "table": {
+                                  "type": "string"
+                                },
+                                "filled": {
+                                  "type": "boolean"
+                                },
+                                "from": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "table",
+                                "filled"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
