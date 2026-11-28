@@ -21,7 +21,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import { labelColumnFor } from '../crud/labels.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
-import { deciderRequestOf, loadDoor } from './door-facts.js';
+import { deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import { todayOf, type LeavePerson } from './facts.js';
 import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
 import type { Periods } from './periods/api.js';
@@ -57,6 +57,24 @@ async function labelsOf(target: WriteTarget, from: ResolvedTable, column: string
   if (linked === null || label === null) return new Map();
   const rows = (await target.db.selectFrom(linked.id as never).select([link.column, label] as never).execute()) as Row[];
   return new Map(rows.filter((row) => row[label] !== null && row[label] !== undefined && String(row[label]) !== '').map((row) => [String(row[link.column]), String(row[label])]));
+}
+
+/**
+ * Who decides, for the figures: the people rows, not who can sign in. A person
+ * on the books who has started is here to decide (a sample person holds no
+ * account that signs in, and still manages whom the employee links say), and
+ * is HR when their linked user holds the app's HR role. The door, the card and
+ * the verbs keep the accounts: there a decision is somebody's to make now.
+ */
+function peopleRowsFacts(door: Pick<DoorFacts, 'setup' | 'facts' | 'accounts'>): core.DeciderFacts {
+  const people = new Map<string, core.DeciderPerson>(
+    [...door.setup.people.values()].map((person) => {
+      const today = todayOf(door.setup, person.id);
+      const active = onBooks(person, today) && (person.started === null || person.started <= today);
+      return [person.id, { id: person.id, active, managerId: person.managerId, isHr: person.userId !== null && door.accounts.hr.has(person.userId) }];
+    }),
+  );
+  return { ...door.facts, people };
 }
 
 /** Teams in a fixed order, never by their figures; the small ones, and the next smallest when one alone is small, hold theirs back. */
@@ -154,10 +172,11 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
         after = { at: at === null || at === undefined ? null : new Date(at instanceof Date ? at : String(at)).toISOString(), id: String(last['id']) };
       }
       const marks = await kept.deciderMarks(open.map((row) => String(row['id'])));
+      const byPeople = { setup, facts: peopleRowsFacts(door) };
       const needsYou: NeedsYouLine[] = [];
       let [waitingManager, waitingHr, waitingChange] = [0, 0, 0];
       for (const row of open) {
-        const held = deciderRequestOf(door, row, marks);
+        const held = deciderRequestOf(byPeople, row, marks);
         if (held === null || !here.has(held.person.id)) continue;
         const answer = core.decidersOf(held.request, held.facts);
         if (!answer.decision) continue;
