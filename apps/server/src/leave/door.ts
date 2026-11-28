@@ -163,12 +163,15 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
       if (door.isHr) return true;
       if (door.me === null) return false;
       if (door.me.id === held.person.id || door.me.id === held.person.managerId) return true;
+      // Whoever signed the approval keeps it, to take it back, until it starts.
+      if (offerOf(door, row, new Map(), await door.kept.approvers([String(row['id'])])) !== null) return true;
       // Whoever would decide it had it still been waiting: the second of two deciders hears that it moved.
       return core.decidersOf({ ...held.request, status: 'pending', step: held.request.step ?? 1 }, held.facts).who.includes(door.me.id);
     },
     async offer(target, rule, userId, row) {
       const door = await loadDoor(target.db, target, rule, userId, deps);
-      return offerOf(door, row, await door.kept.firstSigners([String(row['id'])]));
+      const id = String(row['id']);
+      return offerOf(door, row, await door.kept.firstSigners([id]), await door.kept.approvers([id]));
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);

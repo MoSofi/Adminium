@@ -13,7 +13,7 @@ import { LEGS, said, type Reply } from './whole-server.helpers.js';
 import { asking, awayToday, clearLeave, leaveDoorWorld, PERSON, type LeaveWorld } from './leave-world.helpers.js';
 
 type Role = 'person' | 'manager' | 'cover' | 'next-up' | 'hr' | 'stranger';
-type State = 'pending' | 'approved' | 'changing' | 'reported';
+type State = 'pending' | 'approved' | 'signed' | 'changing' | 'reported';
 
 /** Who plays each role, and who decides while they are asked: a cover and the next person up only while Max is away. */
 const PLAYED: Record<Role, { who: string; manager: 'here' | 'cover' | 'next-up' }> = {
@@ -30,14 +30,17 @@ const MOVES = ['cancel', 'withdraw', 'change', 'back-early', 'approve', 'decline
 type Move = (typeof MOVES)[number];
 
 /** What each card offers: null is no card at all. Back early's confirm is the card's `approve-change`. */
-const OFFERED: Record<State, Record<Role, Move[] | null>> = {
+const OFFERED: Record<State, Record<Role, string[] | null>> = {
   pending: { person: ['cancel'], manager: ['approve', 'decline'], cover: ['approve', 'decline'], 'next-up': ['approve', 'decline'], hr: ['approve', 'decline'], stranger: null },
-  approved: { person: ['change', 'back-early'], manager: ['withdraw'], cover: null, 'next-up': null, hr: ['withdraw'], stranger: null },
+  // Approved with nobody's signature on it (written straight in), and started: only HR takes it back.
+  approved: { person: ['change', 'back-early'], manager: [], cover: null, 'next-up': null, hr: ['withdraw'], stranger: null },
+  // Approved through the door by whoever decides in that company, and not started: the one who signed keeps it.
+  signed: { person: ['change', 'back-early', 'ask-cancel'], manager: ['withdraw'], cover: ['withdraw'], 'next-up': ['withdraw'], hr: ['withdraw'], stranger: null },
   changing: {
     person: [],
-    manager: ['approve-change', 'decline-change', 'withdraw'],
-    cover: ['approve-change', 'decline-change', 'withdraw'],
-    'next-up': ['approve-change', 'decline-change', 'withdraw'],
+    manager: ['approve-change', 'decline-change'],
+    cover: ['approve-change', 'decline-change'],
+    'next-up': ['approve-change', 'decline-change'],
     hr: ['approve-change', 'decline-change', 'withdraw'],
     stranger: null,
   },
@@ -46,6 +49,10 @@ const OFFERED: Record<State, Record<Role, Move[] | null>> = {
 
 /** What an offered move answers once the verb has judged it. A report runs to today, so it cannot be extended past it. */
 const THROUGH: Partial<Record<Move, string>> = { 'sick-extend': '422 VALIDATION_FAILED' };
+/** Back early from leave that has not started is a change of dates instead. */
+const THROUGH_SIGNED: Partial<Record<Move, string>> = { 'back-early': '422 VALIDATION_FAILED' };
+/** Who decides in each company: Max, Nia covering for him, or Cora above him. */
+const DECIDER: Record<'here' | 'cover' | 'next-up', string> = { here: 'max', cover: 'nia', 'next-up': 'cora' };
 
 interface Made {
   id: string;
@@ -70,7 +77,7 @@ for (const [dialect, available] of LEGS) {
     };
 
     /** Ann's request in this state, with what anybody would see of it now. */
-    const make = async (state: State): Promise<Made> => {
+    const make = async (state: State, signer: 'here' | 'cover' | 'next-up' = 'here'): Promise<Made> => {
       if (state === 'reported') {
         // Approved leave first, so the report displaces days HR can hand back.
         const leave = await w.ask('ann', asking({ first_day: '2026-11-16', last_day: '2026-11-17' }));
@@ -85,11 +92,16 @@ for (const [dialect, available] of LEGS) {
         expect(displaced.length).toBeGreaterThan(0);
         return { id: String(row.id), seen: { status: row.status, updated_at: row.updated_at }, displaced };
       }
-      const asked = await w.ask('ann', asking(state === 'pending' ? {} : { first_day: '2026-11-16', last_day: '2026-11-18' }));
+      const asked = await w.ask('ann', asking(state === 'pending' || state === 'signed' ? {} : { first_day: '2026-11-16', last_day: '2026-11-18' }));
       expect(asked.statusCode, asked.body).toBe(201);
       const row = dataOf(asked);
       const id = String(row.id);
       if (state === 'pending') return { id, seen: { status: row.status, updated_at: row.updated_at }, displaced: [] };
+      if (state === 'signed') {
+        const decided = await w.send(DECIDER[signer], 'POST', door(`/${id}/decide`), { to: 'approved', seen: { status: 'pending', updated_at: row.updated_at } });
+        expect(said(decided), decided.body).toBe('ok');
+        return { id, seen: { status: 'approved', updated_at: dataOf(decided).updated_at }, displaced: [] };
+      }
       await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
       await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
       const seen = { status: 'approved', updated_at: row.updated_at };
@@ -139,14 +151,14 @@ for (const [dialect, available] of LEGS) {
       await w?.close();
     });
 
-    for (const state of ['pending', 'approved', 'changing', 'reported'] as const) {
+    for (const state of ['pending', 'approved', 'signed', 'changing', 'reported'] as const) {
       for (const role of Object.keys(PLAYED) as Role[]) {
         const { who, manager } = PLAYED[role];
         const offered = OFFERED[state][role];
 
         it(`${state}, as ${role}: the card names what it offers, and every other verb is refused`, async () => {
           await world(manager);
-          const made = await make(state);
+          const made = await make(state, manager);
           const card = await w.get(who, door(`/${made.id}/card`));
           if (offered === null) {
             expect(card.statusCode, card.body).toBe(404);
@@ -155,20 +167,20 @@ for (const [dialect, available] of LEGS) {
             expect((JSON.parse(card.body) as { data: { may: string[] } }).data.may).toEqual(offered);
           }
           const before = await stored(made.id);
-          const refused = MOVES.filter((move) => offered === null || !offered.includes(cardMove(move) as Move));
+          const refused = MOVES.filter((move) => offered === null || !offered.includes(cardMove(move)));
           for (const move of refused) expect(said(await send(who, made, move)), move).toBe(offered === null ? '404 NOT_FOUND' : '403 LEAVE_NOT_DECIDER');
           // Nothing a refusal touched: the row is as it was.
           expect(await stored(made.id)).toEqual(before);
         });
 
         // A change waiting here is a return from leave early, so its confirm is offered with the change's.
-        const through = MOVES.filter((move) => offered?.includes(cardMove(move) as Move) === true);
+        const through = MOVES.filter((move) => offered?.includes(cardMove(move)) === true);
         for (const move of through) {
           it(`${state}, as ${role}: ${move} goes through to the verb`, async () => {
             await world(manager);
-            const made = await make(state);
+            const made = await make(state, manager);
             const reply = await send(who, made, move);
-            expect(said(reply), reply.body).toBe(THROUGH[move] ?? 'ok');
+            expect(said(reply), reply.body).toBe((state === 'signed' ? THROUGH_SIGNED[move] : undefined) ?? THROUGH[move] ?? 'ok');
           });
         }
       }
@@ -182,6 +194,28 @@ for (const [dialect, available] of LEGS) {
       expect(said(await send('bob', made, 'withdraw'))).toBe('404 NOT_FOUND');
       expect((await stored(made.id))['status']).toBe('approved');
       expect((await w.rows(`SELECT kind FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'withdrawn'`)).length).toBe(0);
+    });
+
+    it('lets nobody but HR take an approval back once the leave has started, whoever signed it', async () => {
+      for (const [company, signer] of [['cover', 'nia'], ['here', 'max']] as const) {
+        await world(company);
+        const asked = await w.ask('ann', asking({ first_day: '2026-11-16', last_day: '2026-11-18' }));
+        const row = dataOf(asked);
+        const decided = await w.send(signer, 'POST', door(`/${String(row.id)}/decide`), { to: 'approved', seen: { status: 'pending', updated_at: row.updated_at } });
+        expect(said(decided), decided.body).toBe('ok');
+        const made = { id: String(row.id), seen: { status: 'approved', updated_at: dataOf(decided).updated_at }, displaced: [] };
+        // A cover's card ends with the decision; a manager's stays, without the move.
+        expect(said(await send(signer, made, 'withdraw')), signer).toBe(signer === 'nia' ? '404 NOT_FOUND' : '403 LEAVE_NOT_DECIDER');
+        expect(said(await send('hana', made, 'withdraw'))).toBe('ok');
+      }
+    });
+
+    it('takes the signer\'s withdrawal with its reason, as the one who decided', async () => {
+      await world('cover');
+      const made = await make('signed', 'cover');
+      expect(said(await w.send('nia', 'POST', door(`/${made.id}/withdraw`), { seen: made.seen }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await send('nia', made, 'withdraw'))).toBe('ok');
+      expect(await w.rows(`SELECT kind, as_role FROM ${w.real('request_events')} WHERE request_id = '${made.id}' AND kind = 'withdrawn'`)).toEqual([{ kind: 'withdrawn', as_role: 'decider' }]);
     });
 
     it('still tells somebody with a part in it that a look is out of date', async () => {

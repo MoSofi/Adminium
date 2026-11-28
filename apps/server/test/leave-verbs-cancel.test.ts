@@ -40,6 +40,8 @@ for (const [dialect, available] of LEGS) {
     const approve = async (id: string) => {
       await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
       await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
+      // Signed by Max, their manager, as the door would have it.
+      await w.rows(`INSERT INTO ${w.real('request_events')} (request_id, kind, by_user_id, as_role, from_state, to_state) VALUES ('${id}', 'approved', '${w.ids['max']!}', 'manager', 'pending', 'approved')`);
     };
 
     beforeAll(async () => {

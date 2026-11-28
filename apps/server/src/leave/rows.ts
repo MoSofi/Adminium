@@ -97,6 +97,8 @@ export interface KeptRows {
   sickRecord(requestId: string): Promise<Row | null>;
   /** Who signed a first step, by request: the newest signature of each. */
   firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
+  /** Who approved each request as it stands, and as whom: the newest approval or approved change of each. */
+  approvers(requestIds: readonly string[]): Promise<Map<string, { userId: string; asRole: string | null }>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
@@ -112,6 +114,7 @@ export interface KeptRows {
   laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
+
   /** Some requests, whole, by id. */
   requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
@@ -279,6 +282,20 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
           .orderBy('id' as never)
           .execute()) as Row[];
         for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
+      }
+      return out;
+    },
+    async approvers(requestIds) {
+      const out = new Map<string, { userId: string; asRole: string | null }>();
+      for (let at = 0; at < requestIds.length; at += BATCH) {
+        const rows = (await db
+          .selectFrom(table('events').id as never)
+          .select(['id', 'request_id', 'by_user_id', 'as_role'] as never)
+          .where(db.dynamic.ref('kind'), 'in', ['approved', 'change-approved'] as never)
+          .where(db.dynamic.ref('request_id'), 'in', requestIds.slice(at, at + BATCH) as never)
+          .orderBy('id' as never)
+          .execute()) as Row[];
+        for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), { userId: String(row['by_user_id']), asRole: text(row['as_role']) });
       }
       return out;
     },

@@ -141,6 +141,25 @@ export function mayOf(door: CardAsker, as: DoorRole, row: Row, answer: core.Deci
   return door.isHr && signer !== door.userId ? { may: moves, noteNeeded: true } : { may: [] };
 }
 
+/** Who approved a request as it stands, and as whom. */
+export type Approver = { userId: string; asRole: string | null } | undefined;
+
+/**
+ * Whether the asker signed the approval this request stands on, and it has
+ * not started: they keep its card, to take the approval back with a reason.
+ */
+function signedApproval(door: CardAsker, row: Row, approver: Approver, today: string): boolean {
+  const first = dayOf(row['first_day']);
+  return row['status'] === 'approved' && approver !== undefined && approver.userId === door.userId && first !== null && first > today;
+}
+
+/** How the one who signed an approval stands to it once it is nobody's to decide: as they decided it. */
+function roleAs(door: CardAsker, person: LeavePerson, answer: core.Deciders, row: Row, approver: Approver, today: string): DoorRole | null {
+  const as = roleOf(door, person, answer);
+  if (as !== null || !signedApproval(door, row, approver, today)) return as;
+  return approver?.asRole === 'cover' ? 'cover' : 'next-up';
+}
+
 /** The states approval or a report can be taken back from. */
 const WITHDRAWABLE: ReadonlySet<string> = new Set(['approved', 'reported', 'recorded']);
 /** The states a sickness's displaced days can be handed back in. */
@@ -150,7 +169,7 @@ const RETURNABLE: ReadonlySet<string> = new Set(['reported', 'closed', 'recorded
  * Every move this person can make now: the decisions, and the rest of what the
  * card offers. Each verb is refused unless the card it answers to names it.
  */
-export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request: core.DeciderRequest; type: LeaveTypeFacts; facts: core.DeciderFacts; today: string }, answer: core.Deciders, signer: string | undefined): Pick<LeaveCard, 'may' | 'noteNeeded'> {
+export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request: core.DeciderRequest; type: LeaveTypeFacts; facts: core.DeciderFacts; today: string }, answer: core.Deciders, signer: string | undefined, approver: Approver): Pick<LeaveCard, 'may' | 'noteNeeded'> {
   const status = String(row['status']);
   if (as === 'person') {
     if (status === 'pending') return { may: ['cancel'] };
@@ -163,9 +182,11 @@ export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request
   const more: string[] = [];
   // A report is the person's, their manager's or HR's to move on: never a cover's.
   if (status === 'reported' && (as === 'manager' || as === 'hr')) more.push('sick-extend', 'sick-end');
-  // Taken back by whoever would decide it, were it waiting, or by HR.
-  const deciding = door.me !== null && core.decidersOf({ ...held.request, status: 'pending', step: 1, hasProposal: false }, held.facts).who.includes(door.me.id);
-  if (WITHDRAWABLE.has(status) && (door.isHr || deciding)) more.push('withdraw');
+  // An approval is taken back by whoever signed it, until the leave starts, or by HR.
+  // A report or a recorded absence by whoever would decide it, were it waiting, or by HR.
+  const deciding = (): boolean => door.me !== null && core.decidersOf({ ...held.request, status: 'pending', step: 1, hasProposal: false }, held.facts).who.includes(door.me.id);
+  const withdraws = status === 'approved' ? door.isHr || signedApproval(door, row, approver, held.today) : WITHDRAWABLE.has(status) && (door.isHr || deciding());
+  if (withdraws) more.push('withdraw');
   if (door.isHr && held.type.code === 'sick' && RETURNABLE.has(status)) more.push('confirm-return');
   return { ...decisions, may: [...decisions.may, ...more] };
 }
@@ -174,13 +195,15 @@ export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request
  * How this person stands to a request and what its card offers them, or null
  * for somebody it is none of the business of. The card and every verb read this.
  */
-export function offerOf(door: CardAsker & Pick<DoorFacts, 'setup' | 'facts'>, row: Row, signers: ReadonlyMap<string, string>): ({ as: DoorRole } & Pick<LeaveCard, 'may' | 'noteNeeded'>) | null {
+export function offerOf(door: CardAsker & Pick<DoorFacts, 'setup' | 'facts'>, row: Row, signers: ReadonlyMap<string, string>, approvers: ReadonlyMap<string, NonNullable<Approver>>): ({ as: DoorRole } & Pick<LeaveCard, 'may' | 'noteNeeded'>) | null {
   const held = deciderRequestOf(door, row, signers);
   if (held === null) return null;
   const answer = core.decidersOf(held.request, held.facts);
-  const as = roleOf(door, held.person, answer);
+  const today = todayOf(door.setup, held.person.id);
+  const approver = approvers.get(String(row['id']));
+  const as = roleAs(door, held.person, answer, row, approver, today);
   if (as === null) return null;
-  return { as, ...movesOf(door, as, row, { ...held, today: todayOf(door.setup, held.person.id) }, answer, signers.get(String(row['id']))) };
+  return { as, ...movesOf(door, as, row, { ...held, today }, answer, signers.get(String(row['id'])), approver) };
 }
 
 function eventOf(row: Row): NonNullable<LeaveCard['events']>[number] {
@@ -203,7 +226,9 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
   const held = deciderRequestOf(door, row, signers);
   if (held === null) return null;
   const answer = core.decidersOf(held.request, held.facts);
-  const as = roleOf(door, held.person, answer);
+  const today = todayOf(door.setup, held.person.id);
+  const approver = (await door.kept.approvers([id])).get(id);
+  const as = roleAs(door, held.person, answer, row, approver, today);
   if (as === null) return null;
   const { person, type } = held;
   const shown = showsType(as, type, person, row);
@@ -225,7 +250,7 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
     units: Number(row['units'] ?? 0),
     updated_at: at === null ? null : new Date(at).toISOString(),
     fits,
-    ...movesOf(door, as, row, { ...held, today: todayOf(door.setup, person.id) }, answer, signers.get(id)),
+    ...movesOf(door, as, row, { ...held, today }, answer, signers.get(id), approver),
     askedAt: askedAtOf(row),
     ...(why === null ? {} : { why }),
     ...(secondStepOf(door, row, held, why) ? { secondStep: true as const } : {}),
