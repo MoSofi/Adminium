@@ -347,7 +347,7 @@ export interface OutboxProducers {
    * was queued to go. Nothing when the app has no outbox, its kind or a link
    * to the row's table.
    */
-  queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean }): Promise<boolean>;
+  queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean } & Pick<KindInput, 'about' | 'kept'>): Promise<boolean>;
   /**
    * Where a message of `kind` about a row would go now: its address, or null
    * (none on file, sample data, no such kind). `resend`: addressed as the
@@ -376,6 +376,14 @@ export interface KindInput {
   again?: true | undefined;
   /** The message's own words, stored on it and sent in place of its template's. */
   override?: { subject?: string | undefined; body?: string | undefined } | undefined;
+  /**
+   * `recipient`: the row is the recipient's own (their row of the people
+   * table), linked through the recipient column, and the message fills no
+   * other link: it names nothing but its recipient (an expiry notice).
+   */
+  about?: 'recipient' | undefined;
+  /** Figures of the caller's own, kept on the message in the outbox's `was` column: none kept there, none sent. */
+  kept?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -490,6 +498,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       override?: KindInput['override'];
       /** The row was removed: the message names no row, and is one of its own for each removal. */
       removed?: boolean | undefined;
+      /** The message is about its recipient's own row and fills no other link. */
+      alone?: boolean | undefined;
+      /** Figures kept in the `was` column (`KindInput.kept`). */
+      kept?: KindInput['kept'];
     },
   ): Promise<boolean> {
     const view = await deps.viewFor(box.connectionId);
@@ -567,7 +579,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       const recipient = box.definition.recipient;
       const values: Row = opts.removed === true ? { [cols.kind]: producer.kind } : { [cols.kind]: producer.kind, [producer.link]: about.row[aboutKey] };
       if (repeat !== undefined) values[repeat.column] = repeat.key;
-      await fillLinks(db, view, box.definition, outbox, about, values, producer.link);
+      if (opts.alone !== true) await fillLinks(db, view, box.definition, outbox, about, values, producer.link);
       // The person the caller names, never one the row happens to point at.
       if (opts.person !== undefined) values[recipient.via] = opts.person;
       if (cols.due !== undefined) {
@@ -618,6 +630,11 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         } else values[cols.was] = kept;
       }
 
+      // A message whose figures have nowhere to be kept is not one to send.
+      if (opts.kept !== undefined) {
+        if (cols.was === undefined) return null;
+        values[cols.was] = JSON.stringify(opts.kept);
+      }
       if (opts.override?.subject !== undefined && cols.subjectOverride !== undefined) values[cols.subjectOverride] = opts.override.subject;
       if (opts.override?.body !== undefined && cols.bodyOverride !== undefined) values[cols.bodyOverride] = opts.override.body;
       return await deps.writes.create({
@@ -955,8 +972,14 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const view = await deps.viewFor(box.connectionId);
     if (view === null) return null;
     const outbox = view.table(box.definition.table);
-    // The outbox's own link to the row's table: the column its message is about.
-    const link = Object.values(box.definition.links ?? {}).find((column) => referenced(view, outbox.id, column) === input.table.id);
+    // The outbox's own link to the row's table: the column its message is about. A message about its recipient: the recipient column.
+    const via = box.definition.recipient.via;
+    const link =
+      input.about === 'recipient'
+        ? referenced(view, outbox.id, via) === input.table.id
+          ? via
+          : undefined
+        : Object.values(box.definition.links ?? {}).find((column) => referenced(view, outbox.id, column) === input.table.id);
     if (link === undefined) return null;
     let recipient: OutboxProducer['recipient'];
     if (input.resend === true) {
@@ -988,10 +1011,16 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     return { box, producer };
   }
 
-  async function queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean }): Promise<boolean> {
+  async function queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean } & Pick<KindInput, 'about' | 'kept'>): Promise<boolean> {
     const found = await kindProducer(input);
     if (found === null) return false;
-    const queued = await queue(found.box, found.producer, input.table, input.row, { now: Date.now(), ...(input.person === undefined ? {} : { person: input.person }), ...(input.dry === true ? { dry: true } : {}) });
+    const queued = await queue(found.box, found.producer, input.table, input.row, {
+      now: Date.now(),
+      ...(input.person === undefined ? {} : { person: input.person }),
+      ...(input.dry === true ? { dry: true } : {}),
+      ...(input.about === 'recipient' ? { alone: true } : {}),
+      ...(input.kept === undefined ? {} : { kept: input.kept }),
+    });
     if (queued && input.dry !== true) deps.onQueued?.(found.box.appKey);
     return queued;
   }

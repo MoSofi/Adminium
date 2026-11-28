@@ -144,7 +144,7 @@ export async function liftHold(id: string): Promise<void> {
 
 // --- who opened what --------------------------------------------------------------
 
-export type LogKind = 'list' | 'record' | 'file' | 'export' | 'privacy' | 'zip' | 'read-log';
+export type LogKind = 'list' | 'record' | 'file' | 'export' | 'privacy' | 'zip' | 'read-log' | 'count';
 
 export interface LogFilters {
   who?: string | undefined;

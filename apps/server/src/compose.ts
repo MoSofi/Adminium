@@ -274,6 +274,7 @@ import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './ap
 import type { InstallCore } from './add-ons/install-core.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
+import { enqueueRecordsExpiring, RECORDS_EXPIRING_CRON, RECORDS_EXPIRING_SCHEDULE, registerRecordsExpiringJob, type RecordsExpiringDeps } from './privacy/records-expiring.js';
 import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
 import { appKeyOfTable, createLeaveRuntime } from './leave/runtime.js';
 import {
@@ -2541,6 +2542,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerLeaveDailyJob(jobs.registry, leaveDaily);
   jobs.scheduler.registerSchedule(LEAVE_DAILY_SCHEDULE, LEAVE_DAILY_CRON, async () => {
     await enqueueLeaveDaily(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
+  // Rows of a read-logged table running out: counted on the install's morning, logged, and told as a number (`privacy/records-expiring.ts`).
+  const recordsExpiring: RecordsExpiringDeps = {
+    meta,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    data: (connectionId) => manager.data(connectionId) as never,
+    connectionIds: async () => (await manager.connections.list()).map((connection) => connection.id),
+    outbox: outboxProducers,
+    clock: () => leaveRuntime.clock(),
+    log: app.log,
+  };
+  registerRecordsExpiringJob(jobs.registry, recordsExpiring);
+  jobs.scheduler.registerSchedule(RECORDS_EXPIRING_SCHEDULE, RECORDS_EXPIRING_CRON, async () => {
+    await enqueueRecordsExpiring(recordsExpiring, (input) => jobs.enqueue(input), leaveRuntime.clock());
   }, { jitterMs: 60_000 });
   // A file of people, written a person at a time, as its requester stands when it runs.
   registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId) });

@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "Geben Sie eine Frist ein.",
       "erasePerson": "Person löschen…",
       "everyone": "Alle im Export",
+      "nobodyNamed": "Niemand genannt",
       "export": "Exportieren",
       "exportBody": "{count, plural, one {Sie erhalten den # Eintrag, der zu diesen Filtern passt.} other {Sie erhalten die # Einträge, die zu diesen Filtern passen.}} Der Export wird selbst protokolliert: wer, wann und mit welchen Filtern.",
       "exportFailed": "Der Export ist fehlgeschlagen.",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "Datei",
       "kindList": "Liste",
       "kindLog": "Dieses Protokoll",
+      "kindCount": "Zählung",
       "kindPrivacy": "Daten einer Person",
       "kindRecord": "Datensatz",
       "liftAria": "Sperre aufheben: {name}",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "Ein Export dieses Protokolls",
       "whatLogPage": "Eine Seite dieses Protokolls",
       "whatZip": "Die gesamte Datenbank",
+      "whatCount": "{count, plural, one {# Zeile für einen Ablaufhinweis gezählt} other {# Zeilen für einen Ablaufhinweis gezählt}}",
       "whoOpened": "Wer geöffnet hat",
       "years": "{count, plural, one {# Jahr} other {# Jahre}}"
     },

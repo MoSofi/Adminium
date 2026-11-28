@@ -39555,6 +39555,10 @@
     "status": "mt",
     "srcHash": "e00ac23f2ac2"
   },
+  "studio.privacy.records.kindCount": {
+    "status": "mt",
+    "srcHash": "66e12969c225"
+  },
   "studio.privacy.records.kindExport": {
     "status": "src",
     "srcHash": "f3e4fadb9e37"
@@ -39666,6 +39670,10 @@
   "studio.privacy.records.noMatch": {
     "status": "mt",
     "srcHash": "81af5a337e33"
+  },
+  "studio.privacy.records.nobodyNamed": {
+    "status": "mt",
+    "srcHash": "6608d5151494"
   },
   "studio.privacy.records.notDeleted": {
     "status": "mt",
@@ -39922,6 +39930,10 @@
   "studio.privacy.records.useDefault": {
     "status": "mt",
     "srcHash": "bd8b05c3fac2"
+  },
+  "studio.privacy.records.whatCount": {
+    "status": "mt",
+    "srcHash": "b94e5e78f7be"
   },
   "studio.privacy.records.whatLogExport": {
     "status": "mt",

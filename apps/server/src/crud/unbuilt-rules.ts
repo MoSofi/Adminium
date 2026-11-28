@@ -216,6 +216,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'stamp.follows',
   // A row made from a template gets the template's tasks in the same write (`crud/from-template.ts`).
   'table.fromTemplate',
+  // A read-logged table's rows counted each morning, the count logged and told to its holders (`privacy/records-expiring.ts`).
+  'table.expiryNotice',
   // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
   'staffAccounts',
   'roles.invitedByApp',

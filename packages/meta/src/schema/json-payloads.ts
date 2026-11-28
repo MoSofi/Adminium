@@ -1906,6 +1906,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.fromTemplate'),
     value: z.object({ column: z.string().min(1).max(128), tasks: z.string().min(1).max(300), children: z.string().min(1).max(300), copy: z.array(z.string().min(1).max(128)).min(1).max(16) }).strict(),
   }),
+  /* Each morning the holders of a read-logged table are told how many rows' `column` falls within `days`, and the first date. */
+  z.object({ op: z.literal('table.expiryNotice'), value: z.object({ column: z.string().min(1).max(128), days: z.number().int().min(1).max(366) }).strict() }),
   /* What a removal of a row takes (a reason, asked or required) and keeps (the removed row's history, read through a row it linked to). */
   z.object({
     op: z.literal('table.removal'),

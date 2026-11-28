@@ -96,7 +96,7 @@ const holdParams = z.object({ id: z.string().min(1).max(64) });
 const logQuery = z.object({
   who: z.string().min(1).max(64).optional(),
   whose: z.string().min(1).max(200).optional(),
-  kind: z.enum(['list', 'record', 'file', 'export', 'privacy', 'zip', 'read-log']).optional(),
+  kind: z.enum(['list', 'record', 'file', 'export', 'privacy', 'zip', 'read-log', 'count']).optional(),
   from: z.coerce.number().int().min(0).optional(),
   to: z.coerce.number().int().min(0).optional(),
   beforeAt: z.coerce.number().int().min(0).optional(),
@@ -521,7 +521,8 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const views = new Map<string, Awaited<ReturnType<typeof loadSnapshotView>> | null>();
       for (const row of rows) {
         const key = `${row.connectionId}\u0000${row.tableRef}\u0000${row.rowKey}`;
-        if (titles.has(key) || row.tableRef === '*') continue;
+        // A count names no row: there is no title to look up.
+        if (titles.has(key) || row.tableRef === '*' || row.door === 'count') continue;
         titles.set(key, CONFIDENTIAL);
         if (!set.superAdmin && !set.grants.has(`table:${row.connectionId}:${row.tableRef}:read`)) continue;
         if (!permissionSetAllows(set, `table:${row.connectionId}:${row.tableRef}:read`)) continue;

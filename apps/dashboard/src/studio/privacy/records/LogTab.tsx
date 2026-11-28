@@ -6,7 +6,7 @@
  * the server decides. Reading this page is itself logged.
  */
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { Database, Download, EyeOff, File, FileText, FilterX, ScrollText, Search, ShieldAlert } from 'lucide-react';
+import { Database, Download, EyeOff, File, FileText, FilterX, Hash, ScrollText, Search, ShieldAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, DateInput, Modal, ModalBody, ModalFooter, ModalHeader, Select, Skeleton } from '@adminium/ui';
 
@@ -27,22 +27,26 @@ function kindWords(door: LogKind): string {
   if (door === 'list') return t('studio:privacy.records.kindList', 'List');
   if (door === 'privacy') return t('studio:privacy.records.kindPrivacy', 'A person’s data');
   if (door === 'read-log') return t('studio:privacy.records.kindLog', 'This log');
+  if (door === 'count') return t('studio:privacy.records.kindCount', 'Count');
   return t('studio:privacy.records.kindRecord', 'Record');
 }
 
 function KindIcon({ door }: { door: LogKind }): ReactNode {
-  const Icon = door === 'file' ? File : door === 'export' || door === 'zip' ? Download : door === 'list' ? Database : door === 'read-log' ? ScrollText : FileText;
+  const Icon = door === 'file' ? File : door === 'export' || door === 'zip' ? Download : door === 'list' ? Database : door === 'read-log' ? ScrollText : door === 'count' ? Hash : FileText;
   return <Icon aria-hidden className="size-3.5" />;
 }
 
 function whatWords(row: LogRow): string {
   if (row.door === 'zip') return t('studio:privacy.records.whatZip', 'The whole database');
+  // Adminium counted a table's rows for an expiry notice: how many, and no row.
+  if (row.door === 'count') return t('studio:privacy.records.whatCount', '{count, plural, one {Counted # row for an expiry notice} other {Counted # rows for an expiry notice}}', { count: Number(/^expiry-notice:(\d+)$/.exec(row.row)?.[1] ?? 0) });
   if (row.door === 'read-log') return row.row === 'export' ? t('studio:privacy.records.whatLogExport', 'An export of this log') : t('studio:privacy.records.whatLogPage', 'A page of this log');
   return row.title ?? t('studio:privacy.records.confidential', 'A confidential document');
 }
 
 function whoseWords(row: LogRow): string {
   if (row.door === 'zip' || row.door === 'read-log') return t('studio:privacy.records.everyone', 'Everyone in the export');
+  if (row.door === 'count') return t('studio:privacy.records.nobodyNamed', 'No one named');
   return row.whose ?? (row.subject === null ? '—' : t('studio:privacy.records.personUnnamed', 'Person {key}', { key: row.subject }));
 }
 
@@ -67,7 +71,7 @@ function LogLine({ row }: { row: LogRow }): ReactNode {
       </div>
       <div role="cell" className="min-w-0">
         <span className={CELL_LABEL}>{t('studio:privacy.records.colWhose', 'Whose record')}</span>
-        <div className={`text-[12.5px] ${row.door === 'zip' || row.door === 'read-log' ? 'text-fg-muted' : 'text-fg'}`}>{whoseWords(row)}</div>
+        <div className={`text-[12.5px] ${row.door === 'zip' || row.door === 'read-log' || row.door === 'count' ? 'text-fg-muted' : 'text-fg'}`}>{whoseWords(row)}</div>
       </div>
       <div role="cell" className="min-w-0 max-md:col-span-2">
         <span className={CELL_LABEL}>{t('studio:privacy.records.colWhat', 'What was opened')}</span>
@@ -176,7 +180,7 @@ export function LogTab(): ReactNode {
           <span className={FIELD_LABEL}>{t('studio:privacy.records.kind', 'Kind')}</span>
           <Select className="text-[12.5px] max-sm:h-11" value={filters.kind ?? ''} onChange={(event) => set('kind', event.target.value)}>
             <option value="">{t('studio:privacy.records.anyKind', 'Any kind')}</option>
-            {(['record', 'list', 'file', 'export', 'privacy', 'read-log'] as const).map((one) => (
+            {(['record', 'list', 'file', 'export', 'privacy', 'read-log', 'count'] as const).map((one) => (
               <option key={one} value={one}>
                 {kindWords(one)}
               </option>

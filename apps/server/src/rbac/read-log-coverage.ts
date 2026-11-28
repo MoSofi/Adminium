@@ -14,6 +14,10 @@
  *                              count, a view without logged tables);
  *  - `writes-the-log`          hands logged rows over, and logs them first.
  *
+ * A job that counts a logged table (`records.expiring`, `privacy/records-expiring.ts`)
+ * reads it as the system, writes the count to the log first (door `count`), and
+ * sends the number and the first date alone; its line is in `JOB_ROW_COVERAGE`.
+ *
  * `read-log-coverage.test.ts` fails on a route with no line here, and if
  * `throughLoggedDoor` is called from any file but {@link READ_LOG_DOOR_FILES}.
  * A mark is a claim; the doors' own suites prove what each does.

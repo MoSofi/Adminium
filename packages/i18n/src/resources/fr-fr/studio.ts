@@ -5070,6 +5070,7 @@ export default {
       "enterPeriod": "Saisissez une durée.",
       "erasePerson": "Effacer une personne…",
       "everyone": "Toutes les personnes de l’export",
+      "nobodyNamed": "Personne n’est nommé",
       "export": "Exporter",
       "exportBody": "{count, plural, one {Vous obtiendrez la # entrée correspondant à ces filtres.} other {Vous obtiendrez les # entrées correspondant à ces filtres.}} L’export est lui-même journalisé : qui, quand et avec quels filtres.",
       "exportFailed": "L’export n’a pas abouti.",
@@ -5102,6 +5103,7 @@ export default {
       "kindFile": "Fichier",
       "kindList": "Liste",
       "kindLog": "Ce journal",
+      "kindCount": "Décompte",
       "kindPrivacy": "Données d’une personne",
       "kindRecord": "Fiche",
       "liftAria": "Lever le gel pour {name}",
@@ -5193,6 +5195,7 @@ export default {
       "whatLogExport": "Un export de ce journal",
       "whatLogPage": "Une page de ce journal",
       "whatZip": "Toute la base de données",
+      "whatCount": "{count, plural, one {# ligne comptée pour un avis d’échéance} other {# lignes comptées pour un avis d’échéance}}",
       "whoOpened": "Qui a ouvert",
       "years": "{count, plural, one {# an} other {# ans}}"
     },

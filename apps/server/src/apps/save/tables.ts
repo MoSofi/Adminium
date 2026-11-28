@@ -828,6 +828,7 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.access', 'access', (value) => (value['access'] === 'named' ? 'named' : undefined)],
   ['table.readLog', 'readLog', (value) => (typeof value['subject'] === 'string' ? { subject: value['subject'] } : undefined)],
   ['table.fromTemplate', 'fromTemplate', (value) => value],
+  ['table.expiryNotice', 'expiryNotice', (value) => (typeof value['column'] === 'string' && typeof value['days'] === 'number' ? { column: value['column'], days: value['days'] } : undefined)],
   ['table.removal', 'removal', (value) => value],
 ];
 

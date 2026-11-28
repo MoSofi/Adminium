@@ -540,6 +540,15 @@ export interface TableFromTemplateRule {
   copy: string[];
 }
 
+/**
+ * `table.expiryNotice`: each morning the holders of this read-logged table are
+ * told how many rows' `column` falls within `days` of today, and the first date.
+ */
+export interface TableExpiryNoticeRule {
+  column: string;
+  days: number;
+}
+
 export interface TableLeaveRule {
   version: 1;
   tables: Record<LeaveTableKey, string>;
@@ -809,6 +818,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   leave?: TableLeaveRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
   fromTemplate?: TableFromTemplateRule;
+  /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
+  expiryNotice?: TableExpiryNoticeRule;
   /**
    * A document's life (`table.states`). Carried in the model the dashboard
    * reads, so a record page draws a locked row's fields read-only: a field is
@@ -1696,6 +1707,10 @@ export function applyOverrides(
       }
       case 'table.leave': {
         if (table !== undefined) table.leave = value as unknown as TableLeaveRule;
+        break;
+      }
+      case 'table.expiryNotice': {
+        if (table !== undefined) table.expiryNotice = value as unknown as TableExpiryNoticeRule;
         break;
       }
       case 'table.fromTemplate': {
