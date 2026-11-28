@@ -17,7 +17,7 @@ import { applyReplay, holidayInAllowance, openYears, type ApplyContext } from '.
 import { countFactsOf, deciderFacts, policyOn, readSetup, todayOf, windowsTouching, type LeavePerson, type LeavePolicy, type LeaveSetup, type LeaveTypeFacts, virtualYear } from './facts.js';
 import { assertLimitsHeld, limitLock, personLock } from './locks.js';
 import { replayDays, replayLots } from './replay-input.js';
-import { tellPeople } from './notices.js';
+import { tellPeople, toldOf } from './notices.js';
 import { keptRows, type DayRow, type KeptRows } from './rows.js';
 import { offerOf } from './card.js';
 import { assertSeen, LEAVE_VERBS, LeaveRetried, moveOfVerb, notOffered, sampleRefusal, type VerbCall } from './verbs/index.js';
@@ -351,7 +351,7 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     const asRole = !byDoor || reporter === person.userId ? 'person' : person.managerId !== null && setup.people.get(person.managerId)?.userId === reporter ? 'manager' : 'hr';
     // Who is told, each one notice, in this transaction. A request that needs nobody's decision tells nobody.
     const noticeKind: core.LeaveNoticeKind | null = recording ? 'recorded' : status === 'pending' ? 'asked' : status === 'reported' ? 'sick-reported' : null;
-    const told = noticeKind === null ? [] : core.whoIsTold(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts);
+    const told = noticeKind === null ? [] : toldOf(noticeKind, { personId: person.id, status, step: judged.step, discreet: type.discreet, twoSteps: judged.twoSteps, waitFrom: today }, judged.facts, { person, type, row });
     const event = reporting ? 'sick-reported' : recording ? 'recorded' : 'asked';
     // The person learns from a report's event why each one told was (their manager, or HR), never who.
     await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: event, by_user_id: byDoor ? reporter : (step.context.actor?.id ?? null), as_role: asRole, from_state: null, to_state: status, data: { units: count.units, ...(recording && type.code !== 'sick' ? { reason: step.context.leave?.note ?? null } : {}), ...(event === 'sick-reported' ? { told: told.map((one) => one.reason) } : {}) }, at });
@@ -399,7 +399,7 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
     const done = await handler(call);
     const stepNow = done.moved !== undefined ? done.moved.step : row['step'] === null || row['step'] === undefined ? null : Number(row['step']);
-    const told = done.tell === undefined ? [] : (done.told ?? core.whoIsTold(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts));
+    const told = done.tell === undefined ? [] : (done.told ?? toldOf(done.tell, { personId: person.id, status: done.moved?.status ?? String(row['status']), step: stepNow, discreet: type.discreet, waitFrom: today, hasProposal: done.tell === 'change-asked', firstSignerId: done.moved?.firstSignerId }, facts, { person, type, row }));
     const data = done.saysTold === true ? { ...(done.data ?? {}), told: told.map((one) => one.reason) } : (done.data ?? null);
     await kept.insert('events', { request_id: requestId, person_user_id: person.userId, kind: done.event, by_user_id: act.by, as_role: done.asRole, from_state: before['status'] ?? null, to_state: done.moved?.status ?? row['status'] ?? null, data, at });
     const settled = done.tell === undefined ? [] : await tellPeople(db, apply, deps, { kind: done.tell, requestId, step: stepNow }, told);

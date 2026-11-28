@@ -4,7 +4,9 @@
  * name, the dates, the days and the note. A cover or the next person up gets
  * `fits`, the same for every type, and never a type, a balance or an event:
  * an absence that moves no balance is not annual leave, so even a balance
- * line would say what kind of leave it is.
+ * line would say what kind of leave it is. Nor may its state or its moves say
+ * it: to anybody the type is hidden from, a sick report reads `away`, exactly
+ * as approved leave of a hidden discreet type does.
  */
 import { leaveCore as core } from '@adminium/manifest';
 
@@ -27,6 +29,26 @@ export function showsType(as: DoorRole, type: LeaveTypeFacts, person: LeavePerso
   const first = dayOf(row['first_day']);
   return first !== null && person.managerSince !== null && first >= person.managerSince;
 }
+
+/**
+ * The states a sickness or a recording makes: they would say sick to somebody
+ * the type is hidden from. An ended report is `closed`, which a leaving run
+ * makes too, of any request.
+ */
+const SAYS_SICK: ReadonlySet<string> = new Set(['reported', 'recorded', 'closed']);
+
+/**
+ * Whether a request reads `away` to this person: the type is hidden from them,
+ * and its state would tell a sickness from leave. A discreet type's approval
+ * reads the same, so a sick report and approved leave of a hidden type are one.
+ */
+export const readsAway = (shown: boolean, type: LeaveTypeFacts, status: string): boolean => !shown && (SAYS_SICK.has(status) || (status === 'approved' && type.discreet));
+
+/** The states a card that reads `away` stands for: a move sent with `away` seen is held to the one stored. */
+const AWAY_STANDS_FOR: ReadonlySet<string> = new Set(['approved', ...SAYS_SICK]);
+
+/** The state a move was seen in, as stored: `away` is whichever of its states the request is in. */
+export const seenStatusOf = (seen: string, stored: unknown): string => (seen === 'away' && AWAY_STANDS_FOR.has(String(stored)) ? String(stored) : seen);
 
 /** A proposal to give the request up is kept as a first day with no last: no days at all. */
 export const isCancelAsked = (row: Row): boolean => dayOf(row['proposal_first_day']) !== null && dayOf(row['proposal_last_day']) === null;
@@ -170,8 +192,10 @@ const RETURNABLE: ReadonlySet<string> = new Set(['reported', 'closed', 'recorded
  * Every move this person can make now: the decisions, and the rest of what the
  * card offers. Each verb is refused unless the card it answers to names it.
  */
-export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request: core.DeciderRequest; type: LeaveTypeFacts; facts: core.DeciderFacts; today: string }, answer: core.Deciders, signer: string | undefined, approver: Approver): Pick<LeaveCard, 'may' | 'noteNeeded'> {
+export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request: core.DeciderRequest; person: LeavePerson; type: LeaveTypeFacts; facts: core.DeciderFacts; today: string }, answer: core.Deciders, signer: string | undefined, approver: Approver): Pick<LeaveCard, 'may' | 'noteNeeded'> {
   const status = String(row['status']);
+  // Somebody the type is hidden from is offered nothing a sickness alone has.
+  const hidden = !showsType(as, held.type, held.person, row);
   if (as === 'person') {
     if (status === 'pending') return { may: ['cancel'] };
     // Approved leave is given up by asking, until it starts: never withdrawn by the person.
@@ -182,10 +206,10 @@ export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request
   const decisions = mayOf(door, as, row, answer, signer);
   const more: string[] = [];
   // A report is the person's, their manager's or HR's to move on: never a cover's.
-  if (status === 'reported' && (as === 'manager' || as === 'hr')) more.push('sick-extend', 'sick-end');
+  if (status === 'reported' && !hidden && (as === 'manager' || as === 'hr')) more.push('sick-extend', 'sick-end');
   // An approval is taken back by whoever signed it, until the leave starts, or by HR.
-  // A report or a recorded absence by whoever would decide it, were it waiting, or by HR.
-  const deciding = (): boolean => door.me !== null && core.decidersOf({ ...held.request, status: 'pending', step: 1, hasProposal: false }, held.facts).who.includes(door.me.id);
+  // A report or a recorded absence by whoever would decide it, were it waiting, and may see its type, or by HR.
+  const deciding = (): boolean => door.me !== null && !hidden && core.decidersOf({ ...held.request, status: 'pending', step: 1, hasProposal: false }, held.facts).who.includes(door.me.id);
   const withdraws = status === 'approved' ? door.isHr || signedApproval(door, row, approver, held.today) : WITHDRAWABLE.has(status) && (door.isHr || deciding());
   if (withdraws) more.push('withdraw');
   if (door.isHr && held.type.code === 'sick' && RETURNABLE.has(status)) more.push('confirm-return');
@@ -238,10 +262,14 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
   const note = await door.kept.noteOf(id);
   const proposal = await proposalAsked(door, row);
   const why = as === 'person' ? null : whyOf(door, person, answer);
+  const moves = movesOf(door, as, row, { ...held, today }, answer, signers.get(id), approver);
+  // Away, and nothing to do on it: when it was asked or last moved would say reported or booked ahead.
+  const away = readsAway(shown, type, String(row['status']));
+  const stamps = !away || moves.may.length > 0;
   return {
     id,
     as,
-    status: String(row['status']),
+    status: away ? 'away' : String(row['status']),
     step: row['step'] === null || row['step'] === undefined ? null : Number(row['step']),
     name: person.name,
     first_day: dayOf(row['first_day']),
@@ -249,10 +277,10 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
     first_part: word(row['first_part']),
     last_part: word(row['last_part']),
     units: Number(row['units'] ?? 0),
-    updated_at: at === null ? null : new Date(at).toISOString(),
-    fits,
-    ...movesOf(door, as, row, { ...held, today }, answer, signers.get(id), approver),
-    askedAt: askedAtOf(row),
+    updated_at: at === null || !stamps ? null : new Date(at).toISOString(),
+    fits: away || fits,
+    ...moves,
+    askedAt: stamps ? askedAtOf(row) : null,
     ...(why === null ? {} : { why }),
     ...(secondStepOf(door, row, held, why) ? { secondStep: true as const } : {}),
     ...(proposal === undefined ? {} : { proposal }),
