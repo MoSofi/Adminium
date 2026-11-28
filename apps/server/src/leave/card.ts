@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * THE CARD: one request, as the person asking may read it. Everyone gets the
- * name, the dates, the days and the note. A cover or the next person up gets
+ * name, the dates and the days. What the person wrote in their own words (the
+ * note, a change's reason) goes only to those who may see the type: the
+ * person, a manager on days since they became it, and HR. Free text can say
+ * what a hidden type hides. A cover or the next person up gets
  * `fits`, the same for every type, and never a type, a balance or an event:
  * an absence that moves no balance is not annual leave, so even a balance
  * line would say what kind of leave it is. Nor may its state or its moves say
@@ -52,6 +55,9 @@ export const seenStatusOf = (seen: string, stored: unknown): string => (seen ===
 
 /** A proposal to give the request up is kept as a first day with no last: no days at all. */
 export const isCancelAsked = (row: Row): boolean => dayOf(row['proposal_first_day']) !== null && dayOf(row['proposal_last_day']) === null;
+
+/** A change waiting, as somebody the type is hidden from reads it: never in the person's own words. */
+export const proposalFor = (proposal: LeaveCard['proposal'], shown: boolean): LeaveCard['proposal'] => (proposal === undefined || shown ? proposal : { ...proposal, reason: null });
 
 /** The change waiting on this request, if one is, from the request alone: its reason and when it was asked are on its events. */
 export function proposalOf(row: Row): LeaveCard['proposal'] | undefined {
@@ -259,8 +265,8 @@ export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | nu
   const shown = showsType(as, type, person, row);
   const { fits, balance } = await figuresOf(door, row, person, type);
   const at = instantOf(row['updated_at']);
-  const note = await door.kept.noteOf(id);
-  const proposal = await proposalAsked(door, row);
+  const note = shown ? await door.kept.noteOf(id) : null;
+  const proposal = proposalFor(await proposalAsked(door, row), shown);
   const why = as === 'person' ? null : whyOf(door, person, answer);
   const moves = movesOf(door, as, row, { ...held, today }, answer, signers.get(id), approver);
   // Away, and nothing to do on it: when it was asked or last moved would say reported or booked ahead.
