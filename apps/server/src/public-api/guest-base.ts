@@ -53,6 +53,19 @@ export async function guestBase(deps: GuestBaseDeps, appKey: string, slug = ''):
 }
 
 /**
+ * The base every link into an install's staff side (the desk) starts with,
+ * ending in `/` so a route follows: the app's own staff host when the operator
+ * mapped one to the bare install, else the server's public address with
+ * `/apps/<key>/staff/`, else null. Never the request's host, as above.
+ */
+export async function staffBase(deps: { meta: MetaDb; staffHostFor?: ((appKey: string) => Promise<string | undefined>) | undefined }, appKey: string, slug = ''): Promise<string | null> {
+  const host = slug === '' ? await deps.staffHostFor?.(appKey) : undefined;
+  if (host !== undefined) return `https://${host}/`;
+  const origin = await settingsRepo(deps.meta).get('system.publicOrigin');
+  return typeof origin === 'string' && origin !== '' ? `${origin.replace(/\/+$/, '')}/apps/${appKey}/${slug === '' ? '' : `${slug}/`}staff/` : null;
+}
+
+/**
  * The address slug of an app's install on one database: `''` for the install
  * that owns the bare addresses, its own slug for a later one, null when the
  * app is not installed there.

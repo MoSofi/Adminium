@@ -1191,6 +1191,11 @@ export default {
     "line": "{name} : {days}",
     "morning": "{day} (matin)",
     "afternoon": "{day} (après-midi)",
-    "why": "Vous recevez cette note une fois par semaine parce que des personnes de votre équipe vous sont rattachées. Elle dit qui est absent, jamais pourquoi."
+    "why": "Vous recevez cette note une fois par semaine parce que des personnes de votre équipe vous sont rattachées. Elle dit qui est absent, jamais pourquoi.",
+    "decisions": "Décisions en attente · {count}",
+    "decision": "Absence · {dates} · {days, plural, one {# jour} other {# jours}}",
+    "openQueue": "Ouvrir la file : {address}",
+    "queueClear": "File vide. Rien ne vous attend.",
+    "fullHouse": "Équipe au complet. Personne de votre équipe n’est absent la semaine prochaine."
   }
 } as const;

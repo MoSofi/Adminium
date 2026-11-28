@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * THE WEEKLY TEAM NOTE, on SQLite, Postgres and MySQL. On a manager's own
- * Friday at 06:xx they are told once who of their direct reports is away next
- * week, Monday to Sunday: each by name with their days, every one "Away" with
- * no type, whatever it is (a sickness, parental leave, a holiday). A request
- * still waiting is not shown; a manager with nobody away is told nothing; a
- * sample person is in no note and a sample manager gets none. Run again, or on
- * a clock put back, it writes nothing more.
+ * Friday at 06:xx they are told once what waits for their decision ("Time
+ * off", its dates and days, and the desk's queue) and who of their direct
+ * reports is away next week, Monday to Sunday: each by name with their days,
+ * every one "Away" with no type, whatever it is (a sickness, parental leave, a
+ * holiday). A request still waiting is not shown as away; an empty half says
+ * so in one line; a manager with nothing waiting and nobody away is told
+ * nothing; a sample person is in no note and a sample manager gets none. Run
+ * again, or on a clock put back, it writes nothing more.
  *
  * The company is the door's: Max manages Ann and Bob and reports to Cora; Nia
  * leads Ned; Hana is HR. Sheffield (Europe/London) is UTC in November, so
  * Friday 20 November 06:10 UTC is Sheffield's Friday morning, and next week is
  * 23 to 29 November. Max moves to Kiritimati (UTC+14) to cross the day line.
  */
-import { jobsRepo } from '@adminium/meta';
+import { jobsRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
@@ -28,6 +30,10 @@ import { LEGS } from './whole-server.helpers.js';
 const nov = (day: number, hour: number, minute = 10): number => Date.UTC(2026, 10, day, hour, minute);
 const NED = 7;
 const NIA = 6;
+const CLEAR = 'Queue clear. Nothing waits for you.';
+const FULL = 'Full house. Nobody in your team is away next week.';
+const WHY = 'You get this note once a week because people in your team report to you. It says who is away, never why.';
+const NOTHING_WAITS = { count: '0', lines: [], address: null };
 
 describe('the weekly note\'s words', () => {
   it('joins whole days in a row, and keeps a half day and a gap apart', () => {
@@ -43,13 +49,37 @@ describe('the weekly note\'s words', () => {
 
   it('says it in the manager\'s language, with no type', async () => {
     const lines = [{ name: 'Ann', days: [{ day: '2026-11-23', parts: ['am', 'pm'] as const }, { day: '2026-11-24', parts: ['am', 'pm'] as const }] }, { name: 'Bob', days: [{ day: '2026-11-26', parts: ['am', 'pm'] as const }, { day: '2026-11-27', parts: ['am'] as const }] }];
-    const english = (await weeklyWordsFor('en_US')).note({ from: '2026-11-23', to: '2026-11-29', lines });
-    expect(english).toBe(
-      'Away next week · Mon, Nov 23 to Sun, Nov 29, 2026\n\nAnn: Mon, Nov 23 to Tue, Nov 24\nBob: Thu, Nov 26 and Fri, Nov 27 (morning)\n\nYou get this note once a week because people in your team report to you. It says who is away, never why.',
-    );
+    const english = (await weeklyWordsFor('en_US')).note({ from: '2026-11-23', to: '2026-11-29', lines, queue: NOTHING_WAITS });
+    expect(english).toBe(`${CLEAR}\n\nAway next week · Mon, Nov 23 to Sun, Nov 29, 2026\n\nAnn: Mon, Nov 23 to Tue, Nov 24\nBob: Thu, Nov 26 and Fri, Nov 27 (morning)\n\n${WHY}`);
     const german = await weeklyWordsFor('de_DE');
     expect(german.language).toBe('de-DE');
-    expect(german.note({ from: '2026-11-23', to: '2026-11-29', lines })).toContain('Bob: Do., 26. Nov. und Fr., 27. Nov. (vormittags)');
+    expect(german.note({ from: '2026-11-23', to: '2026-11-29', lines, queue: NOTHING_WAITS })).toContain('Bob: Do., 26. Nov. und Fr., 27. Nov. (vormittags)');
+  });
+
+  it('says what waits, each "Time off" with its days, and each empty half in one line', async () => {
+    const queue = {
+      count: '3',
+      lines: [
+        { first: '2026-12-07', last: '2026-12-08', units: 1500 },
+        { first: '2026-12-30', last: '2027-01-04', units: 3000 },
+        { first: '2027-02-01', last: '2027-02-01', units: 1000 },
+      ],
+      address: 'https://people.foundry.test/apps/people/staff/approvals',
+    };
+    const english = await weeklyWordsFor('en_US');
+    expect(english.note({ from: '2026-11-23', to: '2026-11-29', lines: [], queue })).toBe(
+      [
+        'Decisions waiting · 3\nTime off · Mon, Dec 7 to Tue, Dec 8, 2026 · 1.5 days\nTime off · Wed, Dec 30, 2026 to Mon, Jan 4, 2027 · 3 days\nTime off · Mon, Feb 1, 2027 · 1 day',
+        'Open the queue: https://people.foundry.test/apps/people/staff/approvals',
+        FULL,
+        WHY,
+      ].join('\n\n'),
+    );
+    // No address known: the queue's line is left out, never sent dead.
+    expect(english.note({ from: '2026-11-23', to: '2026-11-29', lines: [], queue: { ...queue, address: null } })).not.toContain('Open the queue');
+    const german = (await weeklyWordsFor('de_DE')).note({ from: '2026-11-23', to: '2026-11-29', lines: [], queue });
+    expect(german.split('\n\n')[0]!.split('\n').slice(0, 2)).toEqual(['Offene Entscheidungen · 3', 'Abwesenheit · Mo., 7. Dez. bis Di., 8. Dez. 2026 · 1,5 Tage']);
+    expect(german).toContain('Alle da. Niemand aus Ihrem Team ist nächste Woche abwesend.');
   });
 });
 
@@ -84,8 +114,18 @@ for (const [dialect, available] of LEGS) {
       }
     };
 
+    /** A request waiting for its first step, straight in the table, as somebody asked it on 10 November. */
+    const waiting = async (person: number, type: number, first: string, last: string, units: number, lastPart = 'full'): Promise<void> => {
+      const stamp = "'2026-11-10 08:00:00'";
+      await w.rows(
+        `INSERT INTO ${w.real('leave_requests')} (employee_id, person_user_id, leave_type_id, first_day, last_day, first_part, last_part, status, step, units, asked_at, updated_at) VALUES (${String(person)}, '${w.ids[who[person]!]!}', ${String(type)}, '${first}', '${last}', 'full', '${lastPart}', 'pending', 1, ${String(units)}, ${stamp}, ${stamp})`,
+      );
+    };
+    const QUEUE = `Open the queue: https://people.foundry.test/apps/people/staff/approvals`;
+
     beforeAll(async () => {
       w = await leaveDoorWorld(dialect, withWeeklyMail(leavePeopleDoorManifest()), [], () => now);
+      await settingsRepo(w.meta).set('system.publicOrigin', 'https://people.foundry.test', { updatedBy: null });
       await w.rows(`UPDATE ${w.real('employees')} SET work_email = 'max@foundry.test' WHERE id = ${String(PERSON.max)}`);
     }, 180_000);
     afterAll(async () => {
@@ -134,10 +174,9 @@ for (const [dialect, available] of LEGS) {
       // Cora leads Max, who is not away: nothing for her. Nia has no address: her note is kept, and her mail goes nowhere.
       const [sent, nowhere] = await mail();
       expect([sent!.to, sent!.address]).toEqual([String(PERSON.max), 'max@foundry.test']);
-      expect([nowhere!.to, nowhere!.address, nowhere!.body.split('\n\n')[1]]).toEqual([String(NIA), null, 'Ned: Tue, Nov 24']);
-      expect(sent!.body).toBe(
-        'Away next week · Mon, Nov 23 to Sun, Nov 29, 2026\n\nAnn: Mon, Nov 23 to Wed, Nov 25\nBob: Thu, Nov 26 and Fri, Nov 27 (morning)\n\nYou get this note once a week because people in your team report to you. It says who is away, never why.',
-      );
+      expect([nowhere!.to, nowhere!.address, nowhere!.body.split('\n\n')[2]]).toEqual([String(NIA), null, 'Ned: Tue, Nov 24']);
+      // Nothing waits for Max: that half says so in one line.
+      expect(sent!.body).toBe(`${CLEAR}\n\nAway next week · Mon, Nov 23 to Sun, Nov 29, 2026\n\nAnn: Mon, Nov 23 to Wed, Nov 25\nBob: Thu, Nov 26 and Fri, Nov 27 (morning)\n\n${WHY}`);
       for (const word of ['sick', 'parental', 'annual', 'Sick', 'Parental']) expect(sent!.body).not.toContain(word);
 
       // Again in the same hour, and on a clock put back: nothing more.
@@ -152,14 +191,43 @@ for (const [dialect, available] of LEGS) {
       await away(PERSON.bob, TYPE.sick, '2026-11-24', 'reported');
       await weekly(nov(20, 6));
       const [sent] = await mail();
-      expect(sent!.body.split('\n\n')[1]).toBe('Bob: Tue, Nov 24');
+      expect(sent!.body.split('\n\n')[2]).toBe('Bob: Tue, Nov 24');
     });
 
-    it('tells nobody whose team is all in next week', async () => {
+    it('tells nobody whose team is all in next week and who has nothing waiting', async () => {
       await away(PERSON.ann, TYPE.annual, '2026-11-26', 'pending');
       await away(PERSON.hana, TYPE.annual, '2026-11-26');
       await weekly(nov(20, 6));
       expect(await notices()).toEqual([]);
+    });
+
+    it('tells a manager what waits for them, from their own queue, with the desk\'s address', async () => {
+      // Ann asks Monday 7 and Tuesday morning 8 December; Ann is away Monday next week too.
+      await waiting(PERSON.ann, TYPE.annual, '2026-12-07', '2026-12-08', 1500, 'am');
+      await away(PERSON.ann, TYPE.annual, '2026-11-23');
+      // Ned's request waits for Nia, not for Max; a request already decided waits for nobody.
+      await waiting(NED, TYPE.annual, '2026-12-14', '2026-12-14', 1000);
+      await waiting(PERSON.bob, TYPE.annual, '2026-12-21', '2026-12-21', 1000);
+      await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved', step = NULL WHERE employee_id = ${String(PERSON.bob)}`);
+      await weekly(nov(20, 6));
+      const sent = new Map((await mail()).map((one) => [one.to, one.body]));
+      // Ann's request has waited past Max's days: Cora, his manager, may decide it too, so it is in her queue as well.
+      expect([...sent.keys()].sort()).toEqual([String(PERSON.max), '5', String(NIA)].sort());
+      expect(sent.get('5')).toBe(['Decisions waiting · 1\nTime off · Mon, Dec 7 to Tue, Dec 8, 2026 · 1.5 days', QUEUE, FULL, WHY].join('\n\n'));
+      expect(sent.get(String(PERSON.max))).toBe(
+        ['Decisions waiting · 1\nTime off · Mon, Dec 7 to Tue, Dec 8, 2026 · 1.5 days', QUEUE, 'Away next week · Mon, Nov 23 to Sun, Nov 29, 2026', 'Ann: Mon, Nov 23', WHY].join('\n\n'),
+      );
+      // Nobody of Nia's team is away, and Ned's request waits for her: told, with a full house.
+      expect(sent.get(String(NIA))).toBe(['Decisions waiting · 1\nTime off · Mon, Dec 14, 2026 · 1 day', QUEUE, FULL, WHY].join('\n\n'));
+    });
+
+    it('says a discreet request waiting is "Time off", with no type', async () => {
+      await waiting(PERSON.bob, TYPE.parental, '2026-12-07', '2026-12-11', 5000);
+      await weekly(nov(20, 6));
+      const [sent] = await mail();
+      expect(sent!.to).toBe(String(PERSON.max));
+      expect(sent!.body.split('\n\n')[0]).toBe('Decisions waiting · 1\nTime off · Mon, Dec 7 to Fri, Dec 11, 2026 · 5 days');
+      for (const word of ['parental', 'Parental', 'Bob']) expect(sent!.body).not.toContain(word);
     });
 
     it('counts the Friday where the manager is: Thursday afternoon in UTC is Friday morning in Kiritimati', async () => {
@@ -173,7 +241,7 @@ for (const [dialect, available] of LEGS) {
       // Sheffield's Friday morning is Friday evening in Kiritimati: only Nia's note now.
       await weekly(nov(20, 6));
       expect((await notices()).map((one) => one.to)).toEqual([String(PERSON.max), String(NIA)]);
-      expect((await mail())[0]!.body.split('\n\n')[1]).toBe('Ann: Mon, Nov 23');
+      expect((await mail())[0]!.body.split('\n\n')[2]).toBe('Ann: Mon, Nov 23');
     });
 
     it('leaves a sample person out of every note, gives a sample manager none, and stops nobody when one fails', async () => {
@@ -181,11 +249,20 @@ for (const [dialect, available] of LEGS) {
       await away(PERSON.bob, TYPE.annual, '2026-11-24');
       await away(NED, TYPE.annual, '2026-11-25');
       await away(PERSON.max, TYPE.annual, '2026-11-26');
+      // Bob's request waits too, and a sample person's is in no queue.
+      await waiting(PERSON.bob, TYPE.annual, '2026-12-07', '2026-12-07', 1000);
       now = nov(20, 6);
       const view = (await factsViewFor(w.meta, w.connectionId))!;
       // Bob and Ned stand for sample people here.
       const sample = new Set([String(PERSON.bob), String(NED)]);
-      const door = createLeaveDoor({ accounts: async () => ({ active: new Set(), hr: new Set() }), isSamplePerson: async (_db, _connection, _people, id) => sample.has(id), now: () => now });
+      const bodies: (string | null | undefined)[] = [];
+      const door = createLeaveDoor({
+        accounts: async () => ({ active: new Set(Object.values(w.ids)), hr: new Set([w.ids['hana']!]) }),
+        isSamplePerson: async (_db, _connection, _people, id) => sample.has(id),
+        now: () => now,
+        appKeyOf: async () => 'people',
+        queueIn: async (_db, input) => (bodies.push(input.override?.body), null),
+      });
       const reached: string[] = [];
       const tally = await runLeaveWeekly(
         {
@@ -206,8 +283,9 @@ for (const [dialect, available] of LEGS) {
       expect(tally).toEqual({ managers: 2, notices: 1, sampleSkipped: 1, failed: 1 });
       const lines = await w.rows(`SELECT employee_id FROM ${w.real('notices')} WHERE kind = 'weekly'`);
       expect(lines.map((row) => String(row['employee_id']))).toEqual([String(PERSON.max)]);
-      // Written by this door, with no mail: the line holds Ann alone.
+      // Written by this door, with no mail: nothing waits (Bob's request is a sample person's), and the line holds Ann alone.
       expect(await mail()).toEqual([]);
+      expect(bodies.map((body) => body?.split('\n\n').slice(0, 3))).toEqual([[CLEAR, 'Away next week · Mon, Nov 23 to Sun, Nov 29, 2026', 'Ann: Mon, Nov 23']]);
     });
   });
 }

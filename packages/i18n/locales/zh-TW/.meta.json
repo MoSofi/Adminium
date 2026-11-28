@@ -19955,6 +19955,18 @@
     "status": "mt",
     "srcHash": "738c9b2cbce0"
   },
+  "email.leaveWeekly.decision": {
+    "status": "mt",
+    "srcHash": "edc2ba5de2e6"
+  },
+  "email.leaveWeekly.decisions": {
+    "status": "mt",
+    "srcHash": "549778873e26"
+  },
+  "email.leaveWeekly.fullHouse": {
+    "status": "mt",
+    "srcHash": "0f834e5be83d"
+  },
   "email.leaveWeekly.heading": {
     "status": "mt",
     "srcHash": "53d40a0d6d1b"
@@ -19966,6 +19978,14 @@
   "email.leaveWeekly.morning": {
     "status": "mt",
     "srcHash": "8bafc8cec0a0"
+  },
+  "email.leaveWeekly.openQueue": {
+    "status": "mt",
+    "srcHash": "1d0997a30185"
+  },
+  "email.leaveWeekly.queueClear": {
+    "status": "mt",
+    "srcHash": "fede6c9389cf"
   },
   "email.leaveWeekly.range": {
     "status": "mt",

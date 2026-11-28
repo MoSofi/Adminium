@@ -6,14 +6,17 @@
  * person's manager read as everything else does, so a sick report, parental
  * leave and a holiday are told alike and none is left out: the note never says
  * "nobody is away" while somebody is. A request still waiting is not that yet,
- * and a public holiday is nobody's absence. Sample people are left out. Reads
- * only.
+ * and a public holiday is nobody's absence. Sample people are left out.
+ *
+ * And WHAT WAITS FOR THEM: their own queue, as they see it on the desk (no
+ * second copy of who decides), each request by its days alone. Reads only.
  */
 import { leaveCore as core } from '@adminium/manifest';
 
 import type { DoorFacts } from './door-facts.js';
 import { todayOf, type LeavePerson } from './facts.js';
-import type { WeeklyLine } from './weekly-words.js';
+import { QUEUE_BADGE_CAP, queueFor } from './queue.js';
+import type { WeeklyDecision, WeeklyLine } from './weekly-words.js';
 
 /** The Monday and Sunday of the week after the one this day is in. */
 export function nextWeekOf(day: string): { from: string; to: string } {
@@ -46,4 +49,17 @@ export async function awayNextWeek(door: DoorFacts, manager: LeavePerson, window
     .map(([id, theirs]) => ({ id, name: reports.get(id)!.name, days: [...theirs.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, parts]) => ({ day, parts: [...parts].sort() })) }))
     .sort((a, b) => a.name.localeCompare(b.name) || core.compareIds(a.id, b.id))
     .map(({ name, days: list }) => ({ name, days: list }));
+}
+
+/**
+ * The requests waiting for this manager's decision, from the queue they see
+ * (`queueFor`, read as them: a sample person's request is never in it), and
+ * how many as their badge counts them. Each by its days alone: no type, no
+ * name. Nobody's account, nothing waits.
+ */
+export async function waitingFor(door: DoorFacts, manager: LeavePerson): Promise<{ count: string; lines: WeeklyDecision[] }> {
+  if (manager.userId === null) return { count: '0', lines: [] };
+  const theirs: DoorFacts = { ...door, me: manager, userId: manager.userId, isHr: door.accounts.hr.has(manager.userId) };
+  const queue = await queueFor(theirs, { limit: QUEUE_BADGE_CAP });
+  return { count: queue.badge ?? String(queue.data.length), lines: queue.data.map((line) => ({ first: line.first_day, last: line.last_day, units: line.units })) };
 }

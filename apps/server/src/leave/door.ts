@@ -22,7 +22,7 @@ import { contestedPreview } from './contested.js';
 import { queueFor } from './queue.js';
 import { keptRows, noMarks } from './rows.js';
 import { teamFor } from './team.js';
-import { awayNextWeek, managesAnybody, nextWeekOf } from './weekly-note.js';
+import { awayNextWeek, managesAnybody, nextWeekOf, waitingFor } from './weekly-note.js';
 import { weeklyWordsFor } from './weekly-words.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
@@ -228,9 +228,12 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         if (manager === undefined || today === null || (manager.leftOn !== null && manager.leftOn < today) || !managesAnybody(door, manager)) return out;
         const week = nextWeekOf(today);
         const lines = await awayNextWeek(door, manager, week);
-        if (lines.length === 0) return out;
+        const waiting = await waitingFor(door, manager);
+        // Told unless both halves are empty: nothing waits and nobody is away.
+        if (lines.length === 0 && waiting.lines.length === 0) return out;
+        const address = waiting.lines.length === 0 ? null : ((await deps.queueAddressOf?.(target.connectionId, target.table.id)) ?? null);
         const words = await (deps.weeklyWordsFor ?? (() => weeklyWordsFor('en_US')))(manager.userId);
-        await tell({ kind: 'weekly', requestId: null, step: null, key: `week-${week.from}`, body: words.note({ ...week, lines }) }, [{ personId: manager.id, reason: 'manager' }]);
+        await tell({ kind: 'weekly', requestId: null, step: null, key: `week-${week.from}`, body: words.note({ ...week, lines, queue: { ...waiting, address } }) }, [{ personId: manager.id, reason: 'manager' }]);
         return out;
       });
       for (const one of done.settled) one();

@@ -122,6 +122,8 @@ export interface LeaveDeps {
   now?: (() => number) | undefined;
   /** The weekly team note's words in this account's language; US English when left out or for nobody's account. */
   weeklyWordsFor?: ((userId: string | null) => Promise<WeeklyWords>) | undefined;
+  /** The desk's address of the approvals queue for the app that holds a table (`…/staff/approvals`); null when it has none. */
+  queueAddressOf?: ((connectionId: string, tableId: string) => Promise<string | null>) | undefined;
   /** Kept rows announce nothing, so what is cached of a table they changed is dropped after the commit. */
   invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
 }

@@ -1181,6 +1181,11 @@
     "line": "{name}: {days}",
     "morning": "{day} (vormittags)",
     "afternoon": "{day} (nachmittags)",
-    "why": "Sie erhalten diese Notiz einmal pro Woche, weil Personen in Ihrem Team an Sie berichten. Sie sagt, wer abwesend ist, nie warum."
+    "why": "Sie erhalten diese Notiz einmal pro Woche, weil Personen in Ihrem Team an Sie berichten. Sie sagt, wer abwesend ist, nie warum.",
+    "decisions": "Offene Entscheidungen · {count}",
+    "decision": "Abwesenheit · {dates} · {days, plural, one {# Tag} other {# Tage}}",
+    "openQueue": "Warteschlange öffnen: {address}",
+    "queueClear": "Nichts offen. Keine Entscheidung wartet auf Sie.",
+    "fullHouse": "Alle da. Niemand aus Ihrem Team ist nächste Woche abwesend."
   }
 }

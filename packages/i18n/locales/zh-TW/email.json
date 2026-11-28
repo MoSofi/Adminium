@@ -1181,6 +1181,11 @@
     "line": "{name}：{days}",
     "morning": "{day}（上午）",
     "afternoon": "{day}（下午）",
-    "why": "你團隊中有人向你匯報，所以你每週會收到一次這份通知。它只說明誰不在，從不說明原因。"
+    "why": "你團隊中有人向你匯報，所以你每週會收到一次這份通知。它只說明誰不在，從不說明原因。",
+    "decisions": "待決定 · {count}",
+    "decision": "休假 · {dates} · {days, plural, other {# 天}}",
+    "openQueue": "開啟佇列：{address}",
+    "queueClear": "佇列已清空。沒有等你處理的事項。",
+    "fullHouse": "全員到齊。下週你的團隊無人缺勤。"
   }
 }

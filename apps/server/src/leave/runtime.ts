@@ -7,6 +7,7 @@ import { roleSlugFor } from '../apps/manifest-roles.js';
 import type { WriteTarget } from '../crud/write-context.js';
 import type { MailProofDeps } from '../email/mail-proof.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
+import { installSlugOn, staffBase } from '../public-api/guest-base.js';
 import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
 import { limitWordsCache } from './limit-words.js';
 import { weeklyWordsFor, type WeeklyWords } from './weekly-words.js';
@@ -89,8 +90,11 @@ export async function inviteAddressOf(meta: MetaDb, target: Pick<WriteTarget, 'c
  * `proof` is what the gate asks whether a notice reached its person. Left out,
  * only their having seen it proves it.
  */
-export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess'>): LeaveRuntime {
-  const { meta, settleOn, leaverAccess, proof, ...rest } = input;
+/** Where the desk keeps what waits for a decider: the weekly note's "Open the queue". */
+export const LEAVE_QUEUE_PATH = 'approvals';
+
+export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined; staffHostFor?: ((appKey: string) => Promise<string | undefined>) | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess'>): LeaveRuntime {
+  const { meta, settleOn, leaverAccess, proof, staffHostFor, ...rest } = input;
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
   // The weekly note's words are the compiled catalogue's too, each language made once.
   const weekly = new Map<string, Promise<WeeklyWords>>();
@@ -103,7 +107,14 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
     }
     return made;
   };
-  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf, weeklyWordsFor: async (userId) => weeklyIn(await recipientLocale(meta, userId)) };
+  // The queue on the desk of the install that holds the table: its own staff host, else the public address, else none.
+  const queueAddressOf = async (connectionId: string, tableId: string): Promise<string | null> => {
+    const appKey = await appKeyOf(connectionId, tableId);
+    const slug = appKey === null ? null : await installSlugOn(meta, appKey, connectionId);
+    const base = appKey === null || slug === null ? null : await staffBase({ meta, staffHostFor }, appKey, slug);
+    return base === null ? null : `${base}${LEAVE_QUEUE_PATH}`;
+  };
+  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf, queueAddressOf, weeklyWordsFor: async (userId) => weeklyIn(await recipientLocale(meta, userId)) };
   const proveNotice = proof === undefined ? undefined : noticeProver({ meta, ...proof, appKeyOf });
   // A notice's words are the compiled catalogue's, so each language is made once.
   const words = new Map<string, Promise<ExpiryWords>>();

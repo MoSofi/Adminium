@@ -1191,6 +1191,11 @@ export default {
     "line": "{name}：{days}",
     "morning": "{day}（上午）",
     "afternoon": "{day}（下午）",
-    "why": "你团队中有人向你汇报，所以你每周会收到一次这份通知。它只说明谁不在，从不说明原因。"
+    "why": "你团队中有人向你汇报，所以你每周会收到一次这份通知。它只说明谁不在，从不说明原因。",
+    "decisions": "待决定 · {count}",
+    "decision": "休假 · {dates} · {days, plural, other {# 天}}",
+    "openQueue": "打开队列：{address}",
+    "queueClear": "队列已清空。没有等你处理的事项。",
+    "fullHouse": "全员到齐。下周你的团队无人缺勤。"
   }
 } as const;

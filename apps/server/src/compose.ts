@@ -1556,6 +1556,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
     // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
     leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
+    // The weekly note's "Open the queue": the app's staff side on its own host, as the outbox's links.
+    staffHostFor: async (appKey) => {
+      const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
+      return Object.entries(settings.domains).find(([, target]) => target.appKey === appKey && target.side === 'staff' && target.instance === undefined)?.[0];
+    },
     // A notice's mail, in the save's own transaction.
     queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
     // Whether an expiry notice reached its person: the relay's stamp on its outbox row, read live (the stop list is made below).

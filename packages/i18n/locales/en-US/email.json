@@ -1181,6 +1181,11 @@
     "line": "{name}: {days}",
     "morning": "{day} (morning)",
     "afternoon": "{day} (afternoon)",
-    "why": "You get this note once a week because people in your team report to you. It says who is away, never why."
+    "why": "You get this note once a week because people in your team report to you. It says who is away, never why.",
+    "decisions": "Decisions waiting · {count}",
+    "decision": "Time off · {dates} · {days, plural, one {# day} other {# days}}",
+    "openQueue": "Open the queue: {address}",
+    "queueClear": "Queue clear. Nothing waits for you.",
+    "fullHouse": "Full house. Nobody in your team is away next week."
   }
 }

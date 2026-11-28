@@ -5,7 +5,7 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { emailNoticeEndpointsRepo, jobsRepo, overridesRepo, permissionsRepo, rolesRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, jobsRepo, overridesRepo, permissionsRepo, rolesRepo, settingsRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
@@ -345,6 +345,8 @@ for (const engine of META_ENGINES) {
 
     it("writes the weekly team note through this store's job queue, in the manager's language as this store keeps it", async () => {
       await w.rows(`UPDATE ${w.real('employees')} SET work_email = 'max@foundry.test' WHERE id = ${String(PERSON.max)}`);
+      // The desk's address is read from this store: the server's public address and the install's slug.
+      await settingsRepo(handle.meta).set('system.publicOrigin', 'https://people.foundry.test', { updatedBy: null });
       await userPrefsRepo(handle.meta).set(w.ids['max']!, { locale: 'de_DE' });
       for (const part of ['am', 'pm']) await w.rows(`INSERT INTO ${w.real('leave_days')} (request_id, employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('9901', '${String(PERSON.ann)}', '${w.ids['ann']!}', '${String(TYPE.sick)}', '2026-11-23', '${part}', 500, 1, 'reported', 'leave')`);
       // Friday 20 November at 06:10 in Sheffield.
@@ -359,7 +361,13 @@ for (const engine of META_ENGINES) {
       expect((await w.rows(`SELECT employee_id, reason FROM ${w.real('notices')} WHERE kind = 'weekly'`)).map((row) => [String(row['employee_id']), row['reason']])).toEqual([[String(PERSON.max), 'manager']]);
       const [mail] = await w.rows(`SELECT body_override, to_address FROM ${w.real('outbox_messages')} WHERE kind = 'leave-weekly'`);
       expect(mail!['to_address']).toBe('max@foundry.test');
-      expect(String(mail!['body_override']).split('\n\n').slice(0, 2)).toEqual(['Nächste Woche abwesend · Mo., 23. Nov. bis So., 29. Nov. 2026', 'Ann: Mo., 23. Nov.']);
+      // Ann's request of the first case still waits for Max, from this store's accounts.
+      expect(String(mail!['body_override']).split('\n\n').slice(0, 4)).toEqual([
+        'Offene Entscheidungen · 1\nAbwesenheit · Mo., 7. Dez. bis Mi., 9. Dez. 2026 · 3 Tage',
+        'Warteschlange öffnen: https://people.foundry.test/apps/people/staff/approvals',
+        'Nächste Woche abwesend · Mo., 23. Nov. bis So., 29. Nov. 2026',
+        'Ann: Mo., 23. Nov.',
+      ]);
     });
   });
 }

@@ -1181,6 +1181,11 @@
     "line": "{name}: {days}",
     "morning": "{day} (dopoledne)",
     "afternoon": "{day} (odpoledne)",
-    "why": "Tuto zprávu dostáváte jednou týdně, protože vám podléhají lidé z vašeho týmu. Říká, kdo bude nepřítomen, nikdy proč."
+    "why": "Tuto zprávu dostáváte jednou týdně, protože vám podléhají lidé z vašeho týmu. Říká, kdo bude nepřítomen, nikdy proč.",
+    "decisions": "Čekající rozhodnutí · {count}",
+    "decision": "Volno · {dates} · {days, plural, one {# den} few {# dny} many {# dne} other {# dní}}",
+    "openQueue": "Otevřít frontu: {address}",
+    "queueClear": "Fronta je prázdná. Nic na vás nečeká.",
+    "fullHouse": "Všichni na místě. Nikdo z vašeho týmu nebude příští týden pryč."
   }
 }

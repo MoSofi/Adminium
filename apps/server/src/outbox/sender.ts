@@ -121,7 +121,7 @@
  */
 import { installOnConnection, installsOf } from '../installs/resolve.js';
 import { recordIsTable } from '../installs/table-id.js';
-import { guestBase as guestBaseOf } from '../public-api/guest-base.js';
+import { guestBase as guestBaseOf, staffBase as staffBaseOf } from '../public-api/guest-base.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
 import { linkedRowsOf, withheldColumns, withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
@@ -970,10 +970,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
 
   /** Where an install's staff side lives, ending in `/` so a route follows: its own host, else the server's public address, else nowhere. */
   async function staffBase(appKey: string, slug = ''): Promise<string | null> {
-    const host = slug === '' ? await deps.staffHostFor?.(appKey) : undefined;
-    if (host !== undefined) return `https://${host}/`;
-    const origin = await settingsRepo(deps.meta).get('system.publicOrigin');
-    return typeof origin === 'string' && origin !== '' ? `${origin.replace(/\/+$/, '')}/apps/${appKey}/${slug === '' ? '' : `${slug}/`}staff/` : null;
+    return staffBaseOf({ meta: deps.meta, staffHostFor: deps.staffHostFor }, appKey, slug);
   }
 
   /**

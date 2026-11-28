@@ -1191,6 +1191,11 @@ export default {
     "line": "{name}: {days}",
     "morning": "{day} (formiddag)",
     "afternoon": "{day} (eftermiddag)",
-    "why": "Du får denne note en gang om ugen, fordi personer i dit team refererer til dig. Den siger, hvem der er fraværende, aldrig hvorfor."
+    "why": "Du får denne note en gang om ugen, fordi personer i dit team refererer til dig. Den siger, hvem der er fraværende, aldrig hvorfor.",
+    "decisions": "Afgørelser der venter · {count}",
+    "decision": "Fravær · {dates} · {days, plural, one {# dag} other {# dage}}",
+    "openQueue": "Åbn køen: {address}",
+    "queueClear": "Køen er tom. Intet venter på dig.",
+    "fullHouse": "Fuldt hus. Ingen i dit team er væk i næste uge."
   }
 } as const;
