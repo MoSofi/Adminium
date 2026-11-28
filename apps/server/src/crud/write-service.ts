@@ -140,6 +140,7 @@ import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, g
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
 import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
+import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
@@ -2957,15 +2958,17 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // A place and an area are made alike before anything judges or stores them, whoever wrote them.
     const geo = action === 'delete' ? null : await geoValues(target, values);
     if (geo !== null) values = geo.values;
+    // A leave policy's days a year below its country's floor, said in plain words.
+    const allowance = allowanceRefusal(target, action, values, stored);
     const issues = mergeIssues(
-      mergeIssues(mergeIssues(geo?.issues ?? null, checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, stored)),
+      mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, stored)),
       mergeIssues(
         mergeIssues(await linkIssues(rules, action, target, context, values, mapError, stored), action === 'delete' ? null : reservedIssue(rules, values)),
         mergeIssues(await linkableIssues(rules, action, target, context, values, stored), await fileIssues(action, target, context, values, stored)),
       ),
     );
     if (issues !== null) {
-      const error = refusal(issues);
+      const error = allowance === null ? refusal(issues) : new ValidationFailedError(allowance.reason, { fields: issues });
       if (mapError !== undefined) mapError(error);
       throw error;
     }
@@ -4586,7 +4589,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           continue;
         }
         const issue = mergeIssues(
-          mergeIssues(mergeIssues(geo?.issues ?? null, checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, null)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, null)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, values), action === 'delete' ? null : reservedIssue(rules, values)),
             // A change judged here (an import's preview of a hooked table) is judged against the row it matched.
@@ -6011,7 +6014,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         const judged = judgedBy(rules, target, context);
         const issues = mergeIssues(
-          mergeIssues(mergeIssues(geo?.issues ?? null, checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns })), await boundIssues(rules, action, target, context, worked, record)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, worked, record)?.fields ?? null), checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns })), await boundIssues(rules, action, target, context, worked, record)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, worked, undefined, record), action === 'delete' ? null : reservedIssue(rules, worked)),
             mergeIssues(await linkableIssues(rules, action, target, context, worked, record ?? null), await fileIssues(action, target, context, worked, record ?? null)),

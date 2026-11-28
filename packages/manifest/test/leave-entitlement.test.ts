@@ -105,11 +105,66 @@ describe('the US, earned as you go', () => {
     expect(core.unitedStates(null).defaults).toHaveLength(1);
     expect(core.unitedStates(20).defaults).toEqual([]);
     expect(core.unitedStates().lotsFor(whole('2019-01-01'), 2026)[0]!.amount).toBe(15000);
-    expect(core.englandWales.defaults).toEqual([]);
-    expect(core.germany.defaults).toEqual([]);
+    // Every country's figure is HR's to confirm until a policy names one.
+    expect(core.englandWales.defaults).toEqual([{ field: 'days_per_year', value: 33, isDefault: true, legalFigure: false, confirmBy: 'hr' }]);
+    expect(core.germany.defaults).toEqual([{ field: 'days_per_year', value: 28, isDefault: true, legalFigure: false, confirmBy: 'hr' }]);
+    expect(core.englandWalesWith(30).defaults).toEqual([]);
+    expect(core.germanyWith(30).defaults).toEqual([]);
   });
 
   it('treats a lot with no rule as earned in full', () => {
     expect(core.earnedBy({ amount: 5000 }, '2020-01-01')).toBe(5000);
+  });
+});
+
+describe("a policy's own days a year, never below the statutory floor", () => {
+  it('England and Wales: the figure counts the bank holidays, and full timers have the 8 on top of the rest', () => {
+    // 28, the floor (5.6 weeks of five days): 20 days plus the bank holidays.
+    expect(core.englandWalesWith(28).lotsFor(whole('2019-01-01'), 2026)).toMatchObject([{ amount: 20000, rule: 'England 2026: 20 days plus public holidays' }]);
+    // A part-timer on three days of five: 28 × 3/5 = 16.8, the 5.6 weeks of three days, bank holidays within.
+    expect(core.englandWalesWith(28).lotsFor(whole('2019-01-01', 600), 2026)).toMatchObject([{ amount: 16800, holidaysWithin: true, rule: 'England 2026: (20 + 8) × 3/5, public holidays within' }]);
+    // 30 a year: 22 plus bank holidays; four days of five, 24.
+    expect(core.englandWalesWith(30).lotsFor(whole('2019-01-01'), 2026)[0]!.amount).toBe(22000);
+    expect(core.englandWalesWith(30).lotsFor(whole('2019-01-01', 800), 2026)[0]!.amount).toBe(24000);
+    // A joiner on 1 July, by calendar days, rounded up once.
+    expect(core.englandWalesWith(30).lotsFor(whole('2026-07-01'), 2026)[0]!.amount).toBe(Math.ceil((22000 * 184) / 365));
+    // No figure: today's 25 plus bank holidays, and (25 + 8) × 3/5.
+    expect(core.englandWalesWith(null).lotsFor(whole('2019-01-01'), 2026)[0]).toMatchObject({ amount: 25000, rule: 'England 2026: 25 days plus public holidays' });
+    expect(core.englandWalesWith(33).lotsFor(whole('2019-01-01', 600), 2026)[0]).toMatchObject({ amount: 19800, rule: 'England 2026: (25 + 8) × 3/5, public holidays within' });
+  });
+
+  it('England and Wales: refuses fewer than 28, saying why; a stored lower figure counts as the floor', () => {
+    expect(core.belowStatutoryFloor('england-wales', 28)).toBeNull();
+    expect(core.belowStatutoryFloor('england-wales', 25)).toMatch(/^England and Wales give at least 5\.6 weeks a year: 28 days on five days a week, bank holidays included\. .*33/);
+    expect(core.englandWalesWith(25).lotsFor(whole('2019-01-01'), 2026)[0]!.amount).toBe(20000);
+    expect(core.englandWalesWith(25).lotsFor(whole('2019-01-01', 600), 2026)[0]!.amount).toBe(16800);
+  });
+
+  it('Germany: 20 statutory and the rest extra, two lots; at the floor, one', () => {
+    expect(tiers(core.germanyWith(30).lotsFor(whole('2019-01-01'), 2026))).toEqual([20000, 10000]);
+    expect(tiers(core.germanyWith(30).lotsFor(whole('2019-01-01', 600), 2026))).toEqual([12000, 6000]);
+    // A joiner on 1 June: the statutory 20 whole (BUrlG section 5), the extra 7 of 12 months, rounded up.
+    expect(tiers(core.germanyWith(30).lotsFor(whole('2026-06-01'), 2026))).toEqual([20000, Math.ceil((10000 * 7) / 12)]);
+    // 20 a year, the floor: the statutory lot alone.
+    const floor = core.germanyWith(20).lotsFor(whole('2019-01-01'), 2026);
+    expect(floor.map((lot) => [lot.tier, lot.amount])).toEqual([['statutory', 20000]]);
+    // A change of terms inside the year keeps the extra days' share too.
+    const person = { started: '2019-01-01', terms: [{ from: '2019-01-01', to: '2026-06-30', share: 1000 }, { from: '2026-07-01', to: null, share: 600 }] };
+    expect(core.totalOf(core.germanyWith(30).lotsFor(person, 2026))).toBe(15000 + 9000);
+    // No figure: today's 20 and 8.
+    expect(tiers(core.germanyWith(null).lotsFor(whole('2019-01-01'), 2026))).toEqual([20000, 8000]);
+  });
+
+  it('Germany: refuses fewer than 20 on five days (24 on six), saying why; a stored lower figure counts as the floor', () => {
+    expect(core.belowStatutoryFloor('germany', 20)).toBeNull();
+    expect(core.belowStatutoryFloor('germany', 18)).toMatch(/24 working days a year on a six-day week \(BUrlG\), which is 20 on five/);
+    expect(tiers(core.germanyWith(18).lotsFor(whole('2019-01-01'), 2026))).toEqual([20000]);
+  });
+
+  it('the US has no floor; a blank or unknown preset has none either', () => {
+    expect(core.statutoryFloorOf('us')).toBeNull();
+    expect(core.belowStatutoryFloor('us', 1)).toBeNull();
+    expect(core.belowStatutoryFloor(null, 1)).toBeNull();
+    expect(core.belowStatutoryFloor('germany', null)).toBeNull();
   });
 });

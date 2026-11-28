@@ -9,7 +9,7 @@
  * The company is the door's, with its people door: invitations go to
  * `work_email`. Ned has no account and no address; Nia has an address only;
  * Bob's work pattern was taken away and Ann's place; a second policy group, on
- * the US preset, has no rules and its default days are not confirmed.
+ * the US preset, has no rules; neither group's default days are confirmed.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -53,7 +53,8 @@ for (const [dialect, available] of LEGS) {
         },
         places: [{ id: '1', zone: 'Europe/London', policyGroup: '1', years: [{ year: 2026, confirmed: true }, { year: 2027, confirmed: true }] }],
         policyGroups: [
-          { id: '1', preset: 'england-wales', policies: 1, defaultUnconfirmed: false },
+          // No policy names its days a year: every country's default is HR's to confirm.
+          { id: '1', preset: 'england-wales', policies: 1, defaultUnconfirmed: true },
           { id: '2', preset: 'us', policies: 0, defaultUnconfirmed: true },
         ],
         patterns: 1,
