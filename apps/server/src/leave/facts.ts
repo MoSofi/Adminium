@@ -250,14 +250,15 @@ export function presetFor(setup: LeaveSetup, personId: string): core.LeavePreset
 }
 
 /** The lots a year would open with, for a type that is granted: annual leave. */
-export function lotsToOpen(setup: LeaveSetup, personId: string, type: LeaveTypeFacts, year: number): (core.LotPlan & { postKey: string })[] {
+export function lotsToOpen(setup: LeaveSetup, personId: string, type: LeaveTypeFacts, year: number, lastDay?: string | null): (core.LotPlan & { postKey: string })[] {
   if (type.code !== 'annual') return [];
   const person = setup.people.get(personId);
   const preset = presetFor(setup, personId);
   const terms = setup.terms.get(personId) ?? [];
   if (person === undefined || preset === null || terms.length === 0) return [];
   const started = person.started ?? terms[0]!.from;
-  return preset.lotsFor({ started, lastDay: null, terms: terms.map((term) => ({ from: term.from, to: term.to, share: term.share })) }, year).map((lot) => ({
+  // Nothing is earned after somebody's last day.
+  return preset.lotsFor({ started, lastDay: lastDay === undefined ? person.leftOn : lastDay, terms: terms.map((term) => ({ from: term.from, to: term.to, share: term.share })) }, year).map((lot) => ({
     ...lot,
     postKey: `grant:${personId}:${type.id}:${String(year)}:${lot.usableFrom}:${lot.tier ?? 'none'}`,
   }));

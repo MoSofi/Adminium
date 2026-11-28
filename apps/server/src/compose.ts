@@ -285,6 +285,7 @@ import { PEOPLE_ACCESS_END_CRON, PEOPLE_ACCESS_END_SCHEDULE, accessEndJob, regis
 import { relinkPersonRows } from './leave/rows.js';
 import { createLeavePeopleWatch } from './leave/watch.js';
 import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
+import { leaverAccess } from './people-accounts/leaving.js';
 import { createAccountRoleWatch } from './people-accounts/reconcile.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
@@ -1548,6 +1549,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
     // A leave run posts on its own transaction, and adds the totals up the way a save does.
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
+    // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
+    leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
     // A notice's mail, in the save's own transaction.
     queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
     // Whether an expiry notice reached its person: the relay's stamp on its outbox row, read live (the stop list is made below).

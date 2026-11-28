@@ -108,6 +108,31 @@ export interface ExtraPerson {
 
 export type LeaveWorld = WholeServer & { real: (ref: string) => string; ask: (who: string, values: Record<string, unknown>) => ReturnType<WholeServer['make']> };
 
+/** The company with its people door, as the app declares it: invitations, links, and when access ends. */
+export function leavePeopleDoorManifest(): Doc {
+  const doc = leaveMailManifest();
+  const required = doc['requiredSchema'] as { tables: Doc[] };
+  required.tables = required.tables.map((table) => {
+    if (table['ref'] !== 'employees') return table;
+    const others = ((table['belongs'] as Doc[] | undefined) ?? []).filter((way) => way['column'] !== 'user_id');
+    return { ...table, belongs: [...others, { column: 'user_id', identity: true }], columns: (table['columns'] as Doc[]).map((column) => (column['ref'] === 'user_id' ? { ...column, unique: true } : column)) };
+  });
+  doc['staffAccounts'] = {
+    table: 'employees',
+    identity: 'user_id',
+    address: 'work_email',
+    start: { table: refOf('employment'), via: 'employee_id', column: 'start_date' },
+    zone: { via: 'location_id', table: refOf('locations'), column: 'time_zone' },
+  };
+  const roles = doc['roles'] as Doc[];
+  const staff = roles.find((role) => role['key'] === 'staff')!;
+  doc['roles'] = [
+    ...roles.map((role) => (role['key'] === 'hr' ? { ...role, permissions: [...(role['permissions'] as string[]), 'people:@:manage'] } : role)),
+    { key: 'employee', name: 'Employee', screensOnly: true, invitedByApp: 'from-start', permissions: (staff['permissions'] as string[]).filter((grant) => grant.endsWith(':read') || grant.startsWith('page:')) },
+  ];
+  return doc;
+}
+
 /** The company, on this engine. */
 export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = [], clock: () => number = () => LEAVE_NOW): Promise<LeaveWorld> {
   const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: clock }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });

@@ -58,8 +58,8 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
  * `proof` is what the gate asks whether a notice reached its person. Left out,
  * only their having seen it proves it.
  */
-export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn'>): LeaveRuntime {
-  const { meta, settleOn, proof, ...rest } = input;
+export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess'>): LeaveRuntime {
+  const { meta, settleOn, leaverAccess, proof, ...rest } = input;
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
   const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf };
   const proveNotice = proof === undefined ? undefined : noticeProver({ meta, ...proof, appKeyOf });
@@ -74,5 +74,5 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
     }
     return made;
   };
-  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS) };
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, leaverAccess, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS) };
 }

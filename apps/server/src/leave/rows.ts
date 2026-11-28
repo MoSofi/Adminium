@@ -114,7 +114,10 @@ export interface KeptRows {
   laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
-
+  /** One person's requests in these states, oldest first. */
+  requestsIn(of: ResolvedTable, employeeId: string, states: readonly string[]): Promise<Row[]>;
+  /** The day a person left, on their row of the company: the date records kept after somebody leaves count from. */
+  setLeftOn(employeeId: string, day: string | null): Promise<void>;
   /** Some requests, whole, by id. */
   requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
@@ -341,6 +344,18 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async openRequestsOf(of, employeeId) {
       return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async requestsIn(of, employeeId, states) {
+      if (states.length === 0) return [];
+      return (await eq(db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('status'), 'in', [...states] as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async setLeftOn(employeeId, day) {
+      const of = view.table(rule.tables.people);
+      const column = of.columns.get('left_on');
+      if (column === undefined) return;
+      const key = of.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(of.columns.get(key)?.logicalType ?? '');
+      await eq(db.updateTable(of.id as never).set({ left_on: day === null ? null : bindWriteValue(column, day, dialect) } as never), key, whole ? Number(employeeId) : employeeId).execute();
     },
     async requestRows(of, ids) {
       const out: Row[] = [];

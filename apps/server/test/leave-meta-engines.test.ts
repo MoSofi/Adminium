@@ -5,7 +5,7 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { emailNoticeEndpointsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { roleSlugFor } from '../src/apps/manifest-roles.js';
@@ -13,7 +13,7 @@ import { createNoticeEndpoints } from '../src/email/notices/endpoints.js';
 import { applyReplay, openYears } from '../src/leave/apply.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
-import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
 
 for (const engine of META_ENGINES) {
@@ -184,6 +184,40 @@ for (const engine of META_ENGINES) {
       const before = await audited('leave.notice.read');
       expect(said(await w.send('ann', 'POST', kept('/notices/999999/read')))).toBe('404 NOT_FOUND');
       expect(await audited('leave.notice.read')).toBe(before);
+    });
+  });
+
+  describe.skipIf(!engine.available)(`a leaving, meta on ${engine.name}`, () => {
+    let handle: MetaHandle;
+    let w: LeaveWorld;
+    const runs = (rest = '') => `/api/v1/leave/${w.connectionId}/runs${rest}`;
+    const audited = async (action: string): Promise<number> => (await handle.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', action).execute()).length;
+
+    beforeAll(async () => {
+      handle = await engine.make();
+      w = await leaveWorld('sqlite', leavePeopleDoorManifest(), undefined, handle.meta);
+    }, 120_000);
+    afterAll(async () => {
+      await w?.close();
+      await handle?.destroy();
+    });
+
+    it('ends access in this store, audits it with the run, and gives it back on undo', async () => {
+      const asked = await w.ask('bob', asking({ employee_id: PERSON.bob, first_day: '2026-12-14', last_day: '2026-12-14' }));
+      expect(asked.statusCode, asked.body).toBe(201);
+      const preview = await w.send('hana', 'POST', runs(), { kind: 'leaver', scope: { employee_id: String(PERSON.bob) }, input: { last_day: '2026-11-30', announced: true } });
+      expect(preview.statusCode, preview.body).toBe(201);
+      const data = (JSON.parse(preview.body) as { data: { run: { id: string }; lines: { id: string }[] } }).data;
+      const applied = await w.send('hana', 'POST', runs(`/${data.run.id}/apply`), {});
+      expect((JSON.parse(applied.body) as { data: { applied: string[] } }).data.applied, applied.body).toHaveLength(1);
+      expect((await usersRepo(handle.meta).findById(w.ids['bob']!))!.accessEndsAt).toBe(Date.UTC(2026, 11, 1));
+      expect(await audited('leave.run.apply')).toBe(1);
+      expect(await audited('user.access_end.set')).toBe(1);
+      const undone = await w.send('hana', 'POST', runs(`/${data.run.id}/undo`), { lines: [data.lines[0]!.id] });
+      expect((JSON.parse(undone.body) as { data: { undone: string[] } }).data.undone, undone.body).toHaveLength(1);
+      expect((await usersRepo(handle.meta).findById(w.ids['bob']!))!.accessEndsAt).toBeNull();
+      expect(await audited('user.access_end.set')).toBe(2);
+      expect(await audited('leave.run.undo')).toBe(1);
     });
   });
 }
