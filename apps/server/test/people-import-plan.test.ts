@@ -292,7 +292,7 @@ describe('pass 2', () => {
     positions: { chef: { row: '20', reached: true, values: { department_id: 10 } }, secret: { row: '21', reached: false, values: { department_id: 10 } } },
   };
 
-  async function plan(lines: string[][], may: string[] = ['positions', 'departments']) {
+  async function plan(lines: string[][], may: string[] = ['positions', 'departments'], needs?: Record<string, string[]>) {
     const mapping = resolvePeopleMapping(shape, header, mapped);
     const one = await passOne({ shape, mapping, records: lines, sameKey: () => (value) => value.toLowerCase(), lookup: () => Promise.resolve(new Map()) });
     const two = await passTwo({
@@ -304,11 +304,13 @@ describe('pass 2', () => {
       sameName: () => (value) => value.toLowerCase(),
       findNames: (ref, _column, names) => Promise.resolve(new Map(names.flatMap((name) => (stored[ref]?.[name.toLowerCase()] === undefined ? [] : [[name.toLowerCase(), stored[ref][name.toLowerCase()]!] as const])))),
       mayCreate: (ref) => may.includes(ref),
+      ...(needs === undefined ? {} : { needs: (ref: string) => needs[ref] ?? [] }),
     });
     return { two, by: (line: number) => one.lines[line - 1]! };
   }
+  /** A line; its first day is 5 January unless it says otherwise (every new person gets their dated terms). */
   const line = (ref: string, cells: Partial<Record<'manager' | 'start' | 'where' | 'job' | 'team' | 'from' | 'hours', string>>): string[] =>
-    [ref, `${ref.toLowerCase()}@x.test`, cells.manager ?? '', cells.start ?? '', cells.where ?? '', cells.job ?? '', cells.team ?? '', cells.from ?? '', cells.hours ?? ''];
+    [ref, `${ref.toLowerCase()}@x.test`, cells.manager ?? '', cells.start ?? '2026-01-05', cells.where ?? '', cells.job ?? '', cells.team ?? '', cells.from ?? '', cells.hours ?? ''];
 
   it('finds what must be there, and plans what is made: a department before its position', async () => {
     const { two, by } = await plan([
@@ -363,14 +365,33 @@ describe('pass 2', () => {
     const { two, by } = await plan([
       line('A', { from: '2026-02-01', hours: '30', start: '2026-01-05' }),
       line('B', { hours: '30', start: '2026-01-05' }),
-      line('C', { hours: '30' }),
+      line('C', { hours: '30', start: '' }),
       line('D', { start: '2026-01-05' }),
+      line('E', { start: '' }),
     ]);
     expect(two.plans.get(1)!.firstFrom.get('terms')).toBe('2026-02-01');
     expect(two.plans.get(2)!.firstFrom.get('terms')).toBe('2026-01-05');
     expect(by(3)).toMatchObject({ outcome: 'refused', reason: 'NO_FIRST_DATE', column: 'terms.valid_from' });
-    // A line that fills no cell of a part writes no row of it.
-    expect(two.plans.get(4)!.parts).toEqual(['employment']);
+    // Every part, filled or empty, is written for every new person a dated one starts on their first day.
+    expect(two.plans.get(4)!).toMatchObject({ parts: ['employment', 'terms'], filled: ['employment'] });
+    expect(two.plans.get(4)!.firstFrom.get('terms')).toBe('2026-01-05');
+    expect(two.plans.get(1)!).toMatchObject({ parts: ['employment', 'terms'], filled: ['employment', 'terms'] });
+    // A line with no cell of any part, and no first day, still owes its dated part a date.
+    expect(by(5)).toMatchObject({ outcome: 'refused', reason: 'NO_FIRST_DATE', column: 'terms.valid_from' });
+  });
+
+  it('refuses a new line leaving empty a column a row of theirs cannot be made without, as the write would', async () => {
+    const needs = { employees: ['work_email'], employment: ['employee_id', 'start_date'], terms: ['employee_id', 'valid_from', 'hours'] };
+    const { two, by } = await plan(
+      [line('A', { hours: '30' }), line('B', {}), line('C', { hours: '30', start: '' }), ['D', '', '', '2026-01-05', '', '', '', '', '30']],
+      ['positions', 'departments'],
+      needs,
+    );
+    // The link to the person and a dated part's first date are the import's to fill.
+    expect(by(1)).toMatchObject({ outcome: 'new' });
     expect(two.plans.get(1)!.parts).toEqual(['employment', 'terms']);
+    expect(by(2)).toMatchObject({ outcome: 'refused', reason: 'INVALID_CELL', column: 'terms.hours', detail: 'REQUIRED' });
+    expect(by(3)).toMatchObject({ outcome: 'refused', reason: 'INVALID_CELL', column: 'employment.start_date', detail: 'REQUIRED' });
+    expect(by(4)).toMatchObject({ outcome: 'refused', reason: 'INVALID_CELL', column: 'employees.work_email', detail: 'REQUIRED' });
   });
 });

@@ -8,9 +8,11 @@
  *   import is kept in `adminium_imports`, its `tableName` the person table and
  *   the install it follows in `options.people`.
  * - `GET /apps/:key/people/import/:id/preview`: what running it would do with
- *   each line, judged again as the importer's roles stand now: the rows each
- *   new person needs made (`willCreate`), and the lines that change a person
- *   already there (`needsUpdate`). It writes nothing.
+ *   each line, judged again as the importer's roles stand now: the parts each
+ *   new person gets a row of (`parts`: every part, filled or empty, and a
+ *   dated part's first date), the rows each new person needs made
+ *   (`willCreate`), and the lines that change a person already there
+ *   (`needsUpdate`). It writes nothing.
  * - `POST /apps/:key/people/import/:id/run`: judged again, then the
  *   `people-import-run` job (`people-accounts/import-run.ts`) writes it, as its
  *   requester stands when it runs.
@@ -74,6 +76,8 @@ const previewReply = z.object({
       row: z.string().optional(),
       manager: z.union([z.object({ line: z.number() }), z.object({ row: z.string() })]).optional(),
       changesManager: z.literal(true).optional(),
+      /** A new line's rows below the person: every part, `filled` when the line gives a cell of it, and a dated part's first date (`from`). */
+      parts: z.array(z.object({ table: z.string(), filled: z.boolean(), from: z.string().optional() })).optional(),
     }),
   ),
   /** The rows the run would make in each table a cell looks a row up in, by name: every department and position, with the department a new position joins. */
@@ -147,7 +151,16 @@ export function peopleImportRoutes(deps: PeopleImportDeps): FastifyPluginAsyncZo
         const { door, person } = await peopleDoorFor(deps, manifests, request, request.params.key);
         const row = await readyImport(request, door, request.params.id);
         const opened = await judge(request, door, person, row.fileId, storedMappingOf(row));
-        return { ...reportOf(opened), lines: opened.result.lines.map(({ message: _message, ...line }) => line), willCreate: opened.two.willCreate, needsUpdate: opened.needsUpdate };
+        const partsOf = (line: number) => {
+          const plan = opened.two.plans.get(line);
+          if (plan === undefined) return undefined;
+          return plan.parts.map((table) => ({ table, filled: plan.filled.includes(table), ...(plan.firstFrom.has(table) ? { from: plan.firstFrom.get(table)! } : {}) }));
+        };
+        const lines = opened.result.lines.map(({ message: _message, ...line }) => {
+          const parts = line.outcome === 'new' ? partsOf(line.line) : undefined;
+          return parts === undefined ? line : { ...line, parts };
+        });
+        return { ...reportOf(opened), lines, willCreate: opened.two.willCreate, needsUpdate: opened.needsUpdate };
       },
     );
 

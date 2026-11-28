@@ -60,22 +60,23 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
   };
 }
 
-/** The `personImport` block of {@link peopleImportApp}: people by their staff number or address, each with an employment row and a position. */
+/** The `personImport` block of {@link peopleImportApp}: people by their staff number or address, each with an employment row, private details, dated terms and a position. */
 export function personImportBlock(): Record<string, unknown> {
   return {
     root: 'employees',
     keys: ['staff_ref', 'work_email'],
     self: { column: 'manager_id', header: 'manager' },
-    parts: [{ table: 'employment', via: 'employee_id' }, { table: 'terms', via: 'employee_id', firstFrom: 'valid_from' }],
+    parts: [{ table: 'employment', via: 'employee_id' }, { table: 'employee_private', via: 'employee_id' }, { table: 'terms', via: 'employee_id', firstFrom: 'valid_from' }],
     findOrCreate: [{ column: 'position_id', table: 'positions', by: 'name', within: { column: 'department_id', table: 'departments', by: 'name' } }],
   };
 }
 
 /**
  * {@link peopleApp} with what a file of people needs: a staff number, a unique
- * address, positions in departments, one employment row per person, dated
- * terms, HR roles that may add rows (one may also change people), and the
- * `personImport` block.
+ * address, positions in departments, one employment row per person, one row
+ * of private details per person as the real HR app has it (theirs to read and
+ * fill in, `access: named`), dated terms, HR roles that may add rows (one may
+ * also change people), and the `personImport` block.
  */
 export function peopleImportApp(key = 'hr'): Record<string, unknown> {
   const app = peopleApp(key);
@@ -91,11 +92,30 @@ export function peopleImportApp(key = 'hr'): Record<string, unknown> {
     unique: [['employee_id', 'valid_from']],
     columns: [id, { ref: 'employee_id', type: 'fk', references: 'employees' }, staff('person_user_id'), { ref: 'valid_from', type: 'date' }, { ref: 'hours', type: 'int', nullable: true }],
   } as never);
+  // What is only the person's: one row each, named as theirs by a copy of their account, every column theirs to fill in later.
+  schema.tables.push({
+    ref: 'employee_private',
+    access: 'named',
+    belongs: [{ column: 'person_user_id', identity: true }],
+    columns: [
+      id,
+      { ref: 'employee_id', type: 'fk', references: 'employees', unique: true },
+      staff('person_user_id', { rules: { staff: true, copy: { via: 'employee_id', from: 'user_id', mode: 'always', follow: true } } }),
+      { ref: 'phone', type: 'text', maxLength: 40, nullable: true, rules: { personal: true } },
+      { ref: 'home_address', type: 'text', maxLength: 300, nullable: true, rules: { personal: true } },
+    ],
+  } as never);
+  const theirOwn = ['table:@employee_private:read', 'table:@employee_private:read_pii', 'table:@employee_private:update'];
+  for (const role of app['roles'] as { key: string; permissions: string[]; limits?: Record<string, unknown> }[]) {
+    if (role.key !== 'starter' && role.key !== 'employee') continue;
+    role.permissions = [...role.permissions, ...theirOwn];
+    role.limits = { ...role.limits, employee_private: { rows: { read: { reach: 'own' }, update: { reach: 'own' } }, writable: ['phone', 'home_address'] } };
+  }
   schema.tables.unshift(
     { ref: 'departments', columns: [id, { ref: 'name', type: 'text', maxLength: 80, unique: true }] },
     { ref: 'positions', columns: [id, { ref: 'name', type: 'text', maxLength: 80, unique: true }, { ref: 'department_id', type: 'fk', references: 'departments' }] },
   );
-  const adds = ['table:@employees:create', 'table:@employment:create', 'table:@employment:read', 'table:@terms:create', 'table:@terms:read', 'table:@positions:read', 'table:@positions:create', 'table:@departments:read', 'table:@departments:create'];
+  const adds = ['table:@employees:create', 'table:@employment:create', 'table:@employment:read', 'table:@terms:create', 'table:@terms:read', 'table:@employee_private:create', 'table:@employee_private:read', 'table:@employee_private:read_pii', 'table:@positions:read', 'table:@positions:create', 'table:@departments:read', 'table:@departments:create'];
   (app['roles'] as unknown[]).push(
     { key: 'hr-import', name: 'HR, bringing people in', screensOnly: true, permissions: ['people:@:manage', ...screens, ...adds] },
     { key: 'hr-import-own', name: 'HR, bringing people in, own rows', screensOnly: true, permissions: ['people:@:manage', ...screens, ...adds], limits: ownRows },

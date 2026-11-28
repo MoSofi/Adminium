@@ -6,10 +6,10 @@
  *
  * Refused whole (403) for an importer who does not hold, now: the read of
  * every table a cell looks a row up in (a line called found or new says
- * whether a name is there), and the `create` of the person table and of each
- * part the file fills, within each create's column limit (the manager's
- * column and a dated part's first date among the columns written). Then
- * passes 1 and 2, line by line.
+ * whether a name is there), and the `create` of the person table and of
+ * every part, filled or empty (each new person gets a row of each),
+ * within each create's column limit (the manager's column and a dated part's
+ * first date among the columns written). Then passes 1 and 2, line by line.
  */
 import { appTablesRepo, filesRepo, type MetaDb } from '@adminium/meta';
 
@@ -19,6 +19,7 @@ import { assertImportReadable, readViewOf } from '../crud/read-view.js';
 import { rowLimitContextOf } from '../crud/row-limit-context.js';
 import { assertNotPrivate, writerReaches, type RowLimitContext } from '../crud/row-limit.js';
 import { parseCsv } from '../data-io/csv.js';
+import { defaultedColumns } from '../data-io/import-judge.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
 import { permissionSetAllows, type PermissionSet } from '../rbac/resolver.js';
@@ -127,9 +128,9 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
     if (!allows(permission)) throw new ForbiddenError('A cell of this file names rows of a table you may not read.', 'TABLE_FORBIDDEN', { permission });
   }
 
-  // Every table a line writes: the person's, and each part the file fills, with each column it writes.
+  // Every table a new person is written to: the person's, and every part (filled or empty), with each column the file writes.
   const readView = readViewOf(person.view, permissions);
-  const written = new Set([block.root, ...mapping.cells.filter((cell) => cell.kind !== 'within').map((cell) => cell.table)]);
+  const written = new Set([block.root, ...(block.parts ?? []).map((part) => part.table)]);
   for (const ref of written) {
     const table = tableOf(ref);
     const permission = `table:${connectionId}:${table.id}:create`;
@@ -175,6 +176,7 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
       }
       return find(column, names, also);
     },
+    needs: neededColumns(person, shape),
     mayCreate: (ref, columns) => {
       const table = tableOf(ref);
       if (!allows(`table:${connectionId}:${table.id}:create`)) return false;
@@ -188,6 +190,37 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
   });
   result.counts = countLines(result.lines);
   return { mapping, header, records, result, two, needsUpdate, reach };
+}
+
+/** Column rules that fill a column on a create, so a line need not. */
+const FILLED_BY_A_RULE = ['fill', 'copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'perNight', 'lookup', 'addOnLookup'] as const;
+
+/**
+ * The columns a new row of the root or a part cannot be made without, and
+ * nothing fills: NOT NULL, no default, no rule that writes it, not its key,
+ * and never one saying which account a row is or naming a staff member (only
+ * an invitation writes those). Asked once per table.
+ */
+function neededColumns(person: PersonTable, shape: PeopleImportShape): (ref: string) => readonly string[] {
+  const memo = new Map<string, readonly string[]>();
+  return (ref) => {
+    let held = memo.get(ref);
+    if (held === undefined) {
+      const table = shape.tables.get(ref)!;
+      const defaulted = defaultedColumns(person.view, table);
+      const identity = new Set((table.table.belongs ?? []).flatMap((way) => ('column' in way ? [way.column] : [])));
+      held = table.table.columns
+        .filter((column) => {
+          const resolved = table.columns.get(column.name);
+          if (resolved === undefined || resolved.nullable || resolved.isPrimaryKey || defaulted.has(column.name) || identity.has(column.name)) return false;
+          const loose = column as unknown as Record<string, unknown>;
+          return loose['isGenerated'] !== true && column.staff !== true && FILLED_BY_A_RULE.every((rule) => loose[rule] === undefined);
+        })
+        .map((column) => column.name);
+      memo.set(ref, held);
+    }
+    return held;
+  };
 }
 
 /**

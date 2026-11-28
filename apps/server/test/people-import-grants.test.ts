@@ -4,7 +4,8 @@
  * what a run does to the people already there.
  *
  *  - HR with every create writes the whole file; a role without the create of
- *    one part may not map it, and runs a file that leaves the part out.
+ *    one part brings nobody in, whether or not the file fills it: every new
+ *    person gets a row of every part.
  *  - A person held to their own rows runs a file as they reach the people:
  *    a key outside their reach is "taken", and a new person, nobody's until
  *    invited, is refused line by line, since they could not open it again.
@@ -109,24 +110,21 @@ for (const [dialect, available] of LEGS) {
       expect(result.ok, result.ok ? '' : JSON.stringify(result.issues)).toBe(true);
     });
 
-    it('a role without the create of one part may not map it, and runs a file that leaves it out', async () => {
+    it('a role without the create of one part brings nobody in, whether or not the file fills it', async () => {
       const csv = ['staff number,start,hours', 'T1,2026-03-02,30', ''].join('\n');
       const withTerms = { ...STAFF, start: 'employment.start_date', hours: 'terms.hours' };
-      const up = await s.app.inject({ method: 'POST', url: '/api/v1/imports/upload?filename=people.csv', headers: { cookie: s.cookie['nora']!, 'content-type': 'text/csv' }, payload: csv });
-      const refused = await s.send('nora', 'POST', base, { fileId: (up.json() as { data: { fileId: string } }).data.fileId, mapping: withTerms });
-      expect(said(refused), refused.body).toBe('403 TABLE_FORBIDDEN');
+      for (const mapping of [withTerms, { ...STAFF, start: 'employment.start_date', hours: null }]) {
+        const up = await s.app.inject({ method: 'POST', url: '/api/v1/imports/upload?filename=people.csv', headers: { cookie: s.cookie['nora']!, 'content-type': 'text/csv' }, payload: csv });
+        const refused = await s.send('nora', 'POST', base, { fileId: (up.json() as { data: { fileId: string } }).data.fileId, mapping });
+        // Every new person gets a row of every part, so the terms are written whether the file gives any or not.
+        expect([said(refused), (refused.json() as { error: { details: { permission: string } } }).error.details.permission], refused.body).toEqual(['403 TABLE_FORBIDDEN', `table:${s.connectionId}:${s.t('terms')}:create`]);
+      }
+      expect(await person('T1')).toBeUndefined();
 
-      const theirs = await made('nora', csv, { ...STAFF, start: 'employment.start_date', hours: null });
-      expect(await run('nora', theirs), (await s.get('nora', `/api/v1/imports/${theirs}/error-report`)).body).toMatchObject({ status: 'succeeded', stats: { inserted: 1 } });
-      const t1 = await person('T1');
-      expect(await count('employment', `employee_id = ${String(t1!['id'])}`)).toBe(1);
-      expect(await count('terms', `employee_id = ${String(t1!['id'])}`)).toBe(0);
-
-      // HR with every create writes the part too.
-      const all = await made('hana', ['staff number,start,hours', 'T2,2026-03-02,30', ''].join('\n'), withTerms);
-      expect(await run('hana', all)).toMatchObject({ status: 'succeeded', stats: { inserted: 1 } });
-      const t2 = await person('T2');
-      expect(await count('terms', `employee_id = ${String(t2!['id'])}`)).toBe(1);
+      // HR with every create writes the part, filled or empty.
+      const all = await made('hana', ['staff number,start,hours', 'T2,2026-03-02,30', 'T3,2026-03-02,', ''].join('\n'), withTerms);
+      expect(await run('hana', all)).toMatchObject({ status: 'succeeded', stats: { inserted: 2 } });
+      for (const ref of ['T2', 'T3']) expect(await count('terms', `employee_id = ${String((await person(ref))!['id'])}`)).toBe(1);
     });
 
     it('a person held to their own rows runs a file as they reach the people, and brings in nobody they could not open again', async () => {

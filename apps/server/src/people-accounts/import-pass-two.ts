@@ -17,10 +17,15 @@
  *   one, is refused (`WITHIN_NEEDED`).
  * - A new row of a table the importer may not add that row to refuses the
  *   lines that need it (`CANNOT_CREATE`).
- * - A part is written for a line that fills any of its cells. A dated part
- *   (`firstFrom`) starts on the date the file gives it, else on the person's
- *   start date, NEVER on the day of the import: a line with neither is
- *   refused (`NO_FIRST_DATE`).
+ * - Every part is written for every new person, filled or empty, as the
+ *   desk's own create of a new person writes it: nobody is left without
+ *   a row of theirs they are meant to fill in later (their private details).
+ *   A dated part (`firstFrom`) gets its one row, starting on the date the file
+ *   gives it, else on the person's start date, NEVER on the day of the
+ *   import: a line with neither is refused (`NO_FIRST_DATE`).
+ * - A row the person needs and the line leaves a column empty that the row
+ *   cannot be made without, and nothing fills, refuses the line here as the
+ *   write would (`INVALID_CELL`, `REQUIRED`): the preview and the run agree.
  *
  * Then the lines waiting on a refused line are settled again, and what would
  * be made is what the lines still open need: the preview lists every one.
@@ -53,8 +58,10 @@ export interface PlannedRow {
 export interface LinePlan {
   /** Each lookup cell's row, by `<table>.<column>`. */
   links: Map<string, Linked>;
-  /** The parts the line writes a row of, by ref. */
+  /** The parts the line writes a row of, by ref: every part of the block. */
   parts: string[];
+  /** The parts the line gives a cell of; every other part is written empty (but for a dated part's first date). */
+  filled: string[];
   /** A dated part's first date, by the part's ref, as the file's text. */
   firstFrom: Map<string, string>;
 }
@@ -73,6 +80,8 @@ export interface PassTwoInput {
   findNames: (table: string, column: string, names: readonly string[], also: readonly string[]) => Promise<ReadonlyMap<string, RowHit>>;
   /** Whether the importer may add a row to this table holding these columns. */
   mayCreate: (table: string, columns: readonly string[]) => boolean;
+  /** The columns of a table (the root's or a part's) that a new row cannot be made without and nothing fills. Absent: none. */
+  needs?: ((table: string) => readonly string[]) | undefined;
 }
 
 export interface PassTwoResult {
@@ -163,7 +172,7 @@ export async function passTwo(input: PassTwoInput): Promise<PassTwoResult> {
   const plans = new Map<number, LinePlan>();
   for (const verdict of open) {
     const record = records[verdict.line - 1]!;
-    const plan: LinePlan = { links: new Map(), parts: [], firstFrom: new Map() };
+    const plan: LinePlan = { links: new Map(), parts: [], filled: [], firstFrom: new Map() };
     plans.set(verdict.line, plan);
     for (const { cell: one, lookup, makes } of lookups) {
       if (verdict.outcome !== 'new') break;
@@ -209,11 +218,25 @@ export async function passTwo(input: PassTwoInput): Promise<PassTwoResult> {
     }
     if (verdict.outcome !== 'new') continue;
 
-    // The parts the line fills, and a dated part's first date: the file's, else the person's first day.
+    /** The first column of a row the line writes that the row cannot be made without, and the line leaves empty. */
+    const missing = (ref: string, filledByRun: readonly string[]): string | undefined =>
+      input.needs?.(ref).find((column) => !filledByRun.includes(column) && !mapping.cells.some((one) => one.kind !== 'within' && one.table === ref && one.column === column && cell(record, one.index) !== ''));
+    const rootMissing = missing(block.root, verdict.manager === undefined ? [] : [block.self.column]);
+    if (rootMissing !== undefined) {
+      refuse(verdict, 'INVALID_CELL', { column: `${block.root}.${rootMissing}`, detail: 'REQUIRED' });
+      continue;
+    }
+
+    // Every part, filled or empty, and a dated part's first date: the file's, else the person's first day.
     for (const part of block.parts ?? []) {
       const cells = mapping.cells.filter((one) => one.table === part.table && one.kind !== 'within');
-      if (!cells.some((one) => cell(record, one.index) !== '')) continue;
       plan.parts.push(part.table);
+      if (cells.some((one) => cell(record, one.index) !== '')) plan.filled.push(part.table);
+      const gap = missing(part.table, [part.via, ...(part.firstFrom === undefined ? [] : [part.firstFrom])]);
+      if (gap !== undefined) {
+        refuse(verdict, 'INVALID_CELL', { column: `${part.table}.${gap}`, detail: 'REQUIRED' });
+        break;
+      }
       if (part.firstFrom === undefined) continue;
       const own = cells.find((one) => one.kind === 'value' && one.column === part.firstFrom);
       const startCell = input.start === undefined ? undefined : mapping.cells.find((one) => one.kind === 'value' && one.table === input.start!.table && one.column === input.start!.column);

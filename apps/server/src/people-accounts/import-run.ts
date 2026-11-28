@@ -14,10 +14,14 @@
  *     department before its position), each a create by the importer. One
  *     that cannot be made refuses the lines that need it.
  *  2. Each new person as ONE tree (`createTree`): their row, with their
- *     manager when the file names one, and a row of each part they fill. All
- *     of a person or none of them. People are written managers first, so a
- *     manager named by line is there when their people are; a line whose
- *     manager could not be written waits on it, and is not written.
+ *     manager when the file names one, and a row of every part, filled or
+ *     empty, as the desk's own create of a new person writes them: a
+ *     person brought in with no private detail still has the row of it they
+ *     fill in themselves. A dated part's one row starts on the file's date or
+ *     their first day. All of a person or none of them. People are written
+ *     managers first, so a manager named by line is there when their people
+ *     are; a line whose manager could not be written waits on it, and is
+ *     not written.
  *
  * Every row is a create by the importer (`origin: 'import'`, stamps on the
  * columns a line leaves out), judged as a line of any import is: the rows it
@@ -185,7 +189,8 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
     }
     return judge;
   };
-  const written = new Set([block.root, ...(block.parts ?? []).map((part) => part.table)].filter((ref) => ref === block.root || mapping.cells.some((cell) => cell.table === ref && cell.kind !== 'within')));
+  // The person's table and every part: each new person gets a row of each, filled or empty.
+  const written = new Set([block.root, ...(block.parts ?? []).map((part) => part.table)]);
   for (const ref of written) await judgeOf(ref, []);
   const rootJudge = judges.get(block.root)!;
   const parsers = new Map([...written].map((ref) => [ref, mapping.cells.some((cell) => cell.table === ref && cell.kind === 'value') ? judges.get(ref)!.mapping(header) : []]));
