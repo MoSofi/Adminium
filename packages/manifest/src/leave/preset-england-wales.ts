@@ -9,7 +9,7 @@
  * holidays on top (25 days plus them by default). Part time is the whole
  * figure × the share ((25 + 8) × the share), with the public holidays on their
  * days taken from it. A change of terms keeps each term's own rule. Up to 5
- * days carry to 31 March.
+ * days carry to 31 March. What it does not model is `ENGLAND_WALES_LIMITS`.
  */
 import { daysBetween, daysInYear, yearEnd } from './civil.js';
 import { shareOf, termsInYear, type EntitlementPerson, type LeavePreset, type LotPlan } from './entitlement.js';
@@ -41,6 +41,17 @@ function lotsWith(days: number, person: EntitlementPerson, year: number): LotPla
   });
 }
 
+/** What this preset does not do, for the setup screen and the adviser. */
+export const ENGLAND_WALES_LIMITS: readonly string[] = [
+  'Not for irregular-hours or part-year workers: their holiday builds up at 12.07% of the hours they work, which this preset does not count.',
+  'Gives a joiner their days for the year at once, pro rata. The rule that a worker in their first year builds up a twelfth a month is left to the policy.',
+  'Runs the leave year from January to December. A leave year that starts on another day (often 1 April) is not modelled.',
+  'Carries up to 5 days to 31 March by itself. Days a person could not take because of sickness or family leave carry only when HR records a reason.',
+  'Records sickness but works out no statutory sick pay.',
+  'Time off in lieu has no rule in law: any TOIL is the policy\'s own.',
+  'Works out no holiday pay: not the 52-week average for pay that varies, nor what is paid for untaken days on leaving. The leaver\'s statement gives the days.',
+];
+
 /** The preset with a policy's own days a year; a figure below the floor counts as the floor, and none as the default, marked for HR to confirm. */
 export const englandWalesWith = (confirmed?: number | null): LeavePreset => {
   const days = confirmed === undefined || confirmed === null ? ENGLAND_WALES_DEFAULT_DAYS : Math.max(confirmed, statutoryFloorOf('england-wales')!.days);
@@ -53,6 +64,7 @@ export const englandWalesWith = (confirmed?: number | null): LeavePreset => {
     holdLimitMonths: null,
     holidaysWithin: (share) => share < 1000,
     lotsFor: (person, year) => lotsWith(days, person, year),
+    limits: ENGLAND_WALES_LIMITS,
   };
 };
 

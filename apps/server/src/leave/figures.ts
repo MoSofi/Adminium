@@ -233,7 +233,7 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
      * years; each policy group's rules. `address` is the column an invitation
      * goes to, when the app keeps one.
      */
-    async setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string; address: string | null }): Promise<LeaveSetupFigures> {
+    async setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string; address: string | null; limitsOf?: ((preset: core.LeavePreset | null) => string[]) | undefined }): Promise<LeaveSetupFigures> {
       const { today } = input;
       const door = await loadDoor(target.db, target, rule, '', deps);
       const { setup } = door;
@@ -278,7 +278,8 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
           .map((row) => {
             const id = String(row['id']);
             const preset = word(row['preset']);
-            return { id, preset, policies: (setup.policies.get(id) ?? []).length, defaultUnconfirmed: (preset === 'us' || core.statutoryFloorOf(preset) !== null) && (row['days_per_year'] === null || row['days_per_year'] === undefined) };
+            const limits = (input.limitsOf ?? ((one) => [...(one?.limits ?? [])]))(setup.presets.get(id) ?? null);
+            return { id, preset, policies: (setup.policies.get(id) ?? []).length, defaultUnconfirmed: (preset === 'us' || core.statutoryFloorOf(preset) !== null) && (row['days_per_year'] === null || row['days_per_year'] === undefined), limits };
           })
           .sort((a, b) => core.compareIds(a.id, b.id)),
         patterns: setup.patternDays.size,

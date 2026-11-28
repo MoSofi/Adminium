@@ -120,6 +120,8 @@ export interface LeavePreset {
   /** Whether public holidays on this share of full time come out of the allowance. */
   holidaysWithin: (share: number) => boolean;
   lotsFor: (person: EntitlementPerson, year: number) => LotPlan[];
+  /** What the preset does not model, in plain words, for the setup screen and the adviser. */
+  limits?: readonly string[];
 }
 
 export const totalOf = (lots: readonly LotPlan[]): number => lots.reduce((sum, lot) => sum + lot.amount, 0);
