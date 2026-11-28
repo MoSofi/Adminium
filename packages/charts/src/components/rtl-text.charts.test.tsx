@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment happy-dom
+/**
+ * Text direction under rtl. The charts mirror their geometry themselves and
+ * pick PHYSICAL text anchors ('end' = the right edge on x); SVG reads start/end
+ * against the text's `direction`, which a `dir="rtl"` page passes down, so
+ * without a pinned direction every flipped anchor flipped again and the labels
+ * drew off the card. Each case renders a chart inside a `dir="rtl"` element
+ * (as the app does) and checks that, under rtl, its start/end-anchored texts
+ * pin `direction: ltr` with their own bidi paragraph, and that the LTR markup
+ * carries neither attribute (it is unchanged).
+ */
+import { cleanup, render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { demoRanking } from '../demo/barsRanking.js';
+import type { ChartDir } from '../hooks/useRtl.js';
+import { RankingBars } from './RankingBars.js';
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    })),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function texts(chart: ReactElement, dir: ChartDir): SVGTextElement[] {
+  const { container } = render(<div dir={dir}>{chart}</div>);
+  return [...container.querySelectorAll('text')].filter((t) => (t.textContent ?? '').trim() !== '');
+}
+
+function anchored(list: readonly SVGTextElement[]): SVGTextElement[] {
+  return list.filter((t) => t.getAttribute('text-anchor') !== 'middle');
+}
+
+/** Every start/end-anchored text pins ltr under rtl; LTR markup has neither attribute. */
+function expectPinnedOnlyUnderRtl(make: (dir: ChartDir) => ReactElement): void {
+  const ltr = texts(make('ltr'), 'ltr');
+  expect(ltr.length).toBeGreaterThan(0);
+  for (const t of ltr) {
+    expect(t.hasAttribute('direction')).toBe(false);
+    expect(t.hasAttribute('unicode-bidi')).toBe(false);
+  }
+  cleanup();
+  const rtl = anchored(texts(make('rtl'), 'rtl'));
+  expect(rtl.length).toBeGreaterThan(0);
+  for (const t of rtl) {
+    expect(t.getAttribute('direction')).toBe('ltr');
+    expect(t.getAttribute('unicode-bidi')).toBe('plaintext');
+  }
+}
+
+describe('RankingBars under rtl', () => {
+  const data = demoRanking(7);
+  const chart = (dir: ChartDir) => <RankingBars data={data} labels={{ label: 'Top regions' }} dir={dir} />;
+
+  it('pins its labels and values to physical anchors only under rtl', () => {
+    expectPinnedOnlyUnderRtl(chart);
+  });
+
+  it('draws the label on the right edge and the value on the left under rtl, as before under ltr', () => {
+    // 600 wide surface, 2px side padding: the plot spans 0..596.
+    const [ltrLabel, ltrValue] = texts(chart('ltr'), 'ltr');
+    expect([ltrLabel?.getAttribute('x'), ltrLabel?.getAttribute('text-anchor')]).toEqual(['0', 'start']);
+    expect([ltrValue?.getAttribute('x'), ltrValue?.getAttribute('text-anchor')]).toEqual(['596', 'end']);
+    cleanup();
+    const [rtlLabel, rtlValue] = texts(chart('rtl'), 'rtl');
+    expect([rtlLabel?.getAttribute('x'), rtlLabel?.getAttribute('text-anchor')]).toEqual(['596', 'end']);
+    expect([rtlValue?.getAttribute('x'), rtlValue?.getAttribute('text-anchor')]).toEqual(['0', 'start']);
+  });
+});
