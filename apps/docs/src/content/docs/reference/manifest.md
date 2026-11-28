@@ -1059,9 +1059,13 @@ rather than taking a made-up value. An update never refills it.
 A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
 condition, a moment's time), names a table that holds **one row**: the outbox's
 [`settings.table`](#outbox), or a table that stands alone, with no foreign key of its own, none
-pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs. A
-moment, a state condition or a stamp's amount that finds two rows there reads nothing rather than
-guess which one is meant.
+pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs.
+Adminium keeps such a table to its one row: a create there is refused while it holds a row
+(`409 ONE_ROW_TABLE`), whether it comes from a records page, a file brought in, a rule, the
+Designer or an API key, and a second shop is a second install on another database. A table
+that holds more rows anyway (rows made before Adminium 0.3.80, or written straight in the
+database) is read by its row with the lowest primary key, by every rule, email, text and switch,
+and that is the row a Settings page edits.
 
 #### Copies that follow
 
@@ -2849,9 +2853,12 @@ and appears in the app's own sidebar section.
 
 **Templates.** A table-bound template reads one table: `page-crud`, `page-board`,
 `page-calendar`, `page-scheduler`, `page-directory`, `page-master-detail`, `page-queue-inbox`,
-`page-log-viewer`, `page-files` and `page-chat`. Give it `bindings`. A single entry names its table
+`page-log-viewer`, `page-files`, `page-chat` and `page-settings`. Give it `bindings`. A single entry names its table
 whatever its key (`{ "items": "menu_items" }`); with several entries, the one keyed `rows` is the
-page's own table. `page-dashboard` reads from several tables and takes its widgets from
+page's own table. `page-settings` draws its table as one record: the row's form, laid out by
+`config.form` as a `page-crud` form is, with Save and no list. With no row yet the form makes the
+first one. It is meant for the app's settings table (`outbox.settings.table`). Needs Adminium 0.3.80;
+an older one shows the person's notification settings on that page. `page-dashboard` reads from several tables and takes its widgets from
 `config.layout`.
 
 **Config.** `config.form` and `config.layout` name the app's tables and columns by their short
