@@ -236,9 +236,9 @@ for (const engine of META_ENGINES) {
         for (const body of [{ rows: [{ row: refusedKey, role: 'hr-hr' }] }, { rows: [{ row: refusedKey, roleId: 'x' }] }, { rows: [{ row: refusedKey }], roleIds: ['x'] }]) {
           expect(said(await s.send('hana', 'POST', '/api/v1/apps/hr/people/invite', body))).toBe('422 VALIDATION_FAILED');
         }
-        const later = await invite({ row: await emptyRow('later@example.test', inDays(5)), deliver: 'slip' });
+        const later = await invite({ row: await emptyRow('later@example.test', inDays(5)) });
         expect(await slugs(later.userId!)).toEqual(['hr-starter']);
-        const started = await invite({ row: await emptyRow('started@example.test', inDays(-5)), deliver: 'slip' });
+        const started = await invite({ row: await emptyRow('started@example.test', inDays(-5)) });
         expect(await slugs(started.userId!)).toEqual(['hr-employee']);
       });
     });
@@ -291,7 +291,7 @@ for (const engine of META_ENGINES) {
 
       it('keeps working from Starter to Employee', async () => {
         const key = await emptyRow('first-day@example.test', inDays(2));
-        const got = await invite({ row: key, deliver: 'slip' });
+        const got = await s.mailOff(() => invite({ row: key, deliver: 'slip' }));
         expect(await slugs(got.userId!)).toEqual(['hr-starter']);
         await s.rows(`UPDATE ${real('employees')} SET user_id = '${got.userId!}' WHERE id = ${key}`);
         await s.rows(`UPDATE ${real('employment')} SET start_date = '${inDays(-1)}' WHERE id = ${key}`);
@@ -369,7 +369,7 @@ for (const engine of META_ENGINES) {
         if (opened.ok) await personLinksRepo(s.meta).markLinked(opened.link.id);
         await usersRepo(s.meta).setAccessEnd(user.id, Date.now() - 1);
         await runLeaving();
-        const back = await invite({ row: await emptyRow(user.email), rehireOf: key, deliver: 'slip' });
+        const back = await s.mailOff(async () => invite({ row: await emptyRow(user.email), rehireOf: key, deliver: 'slip' }));
         expect(back).toMatchObject({ outcome: 'invited', userId: user.id });
         expect(await usersRepo(s.meta).findById(user.id)).toMatchObject({ status: 'invited', passwordHash: null });
         expect((await redeem(back.slip!.token)).statusCode).toBe(200);
@@ -428,7 +428,7 @@ for (const engine of META_ENGINES) {
     describe('7. a link that could not be written', () => {
       it('leaves them active and unlinked, and the next sign-in repairs it', async () => {
         const key = await emptyRow('repair@example.test');
-        const got = await invite({ row: key, deliver: 'slip' });
+        const got = await s.mailOff(() => invite({ row: key, deliver: 'slip' }));
         const decorated = s.app as unknown as { settlePersonLinks: (id: string) => Promise<unknown> };
         const live = decorated.settlePersonLinks;
         decorated.settlePersonLinks = (id) => settlePersonLinks({ meta: s.meta, manager: s.manager, viewFor: (one) => factsViewFor(s.meta, one), writes: { update: () => Promise.reject(new Error('the source is down')) }, log: { warn: () => undefined } }, id);
@@ -468,7 +468,8 @@ for (const engine of META_ENGINES) {
         for (const email of [viewer.email, owner.email]) {
           const key = await emptyRow(email);
           await s.emails();
-          expect(await invite({ row: key, deliver: 'slip' })).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+          expect(await invite({ row: key })).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+          expect(await s.mailOff(() => invite({ row: key, deliver: 'slip' }))).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
           expect((await s.emails()).filter((one) => one.to === email)).toEqual([]);
           expect(await holder(key)).toBeNull();
         }
@@ -528,6 +529,45 @@ for (const engine of META_ENGINES) {
         expect(await told()).toBeNull();
         const again = sessionCookie((await signIn(target.user.email, NEW_PASSWORD)).headers['set-cookie']);
         expect(((await me(again)).json() as { data: { signInIssued: unknown } }).data.signInIssued).toBeNull();
+      });
+    });
+
+    describe('11. a first invite to an address goes by mail', () => {
+      it('a slip for somebody with an address is 409 HAS_MAILBOX, and no line of the request is made', async () => {
+        const good = await emptyRow('s52-mail@example.test');
+        const slipped = await emptyRow('s52-slip@example.test');
+        const links = async () => (await s.meta.db.selectFrom('adminium_person_links').select('id').execute()).length;
+        const before = await links();
+        await s.emails();
+        const res = await s.send('hana', 'POST', '/api/v1/apps/hr/people/invite', { rows: [{ row: good }, { row: slipped, deliver: 'slip' }] });
+        expect([said(res), reasonOf(res.body)], res.body).toEqual(['409 CONFLICT', 'HAS_MAILBOX']);
+        expect(res.body).not.toMatch(/"token"/);
+        for (const email of ['s52-mail@example.test', 's52-slip@example.test']) expect(await usersRepo(s.meta).findByEmail(email)).toBeNull();
+        expect(await links()).toBe(before);
+        expect(await s.emails()).toEqual([]);
+        const mailed = await invite({ row: slipped });
+        expect(mailed).toMatchObject({ outcome: 'invited', emailSent: true });
+        expect(mailed.slip).toBeUndefined();
+        expect((await s.emails()).map((one) => one.to)).toContain('s52-slip@example.test');
+      });
+
+      it('while the install has no mail (MAIL_OFF) a slip is allowed, and the person is told on first use', async () => {
+        const key = await emptyRow('s52-off@example.test');
+        const got = await s.mailOff(() => invite({ row: key, deliver: 'slip' }));
+        expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
+        const issuedAt = (await usersRepo(s.meta).findById(got.userId!))!.credentialIssuedAt;
+        expect(issuedAt).not.toBeNull();
+        expect((await redeem(got.slip!.token)).statusCode).toBe(200);
+        const cookie = sessionCookie((await signIn('s52-off@example.test', NEW_PASSWORD)).headers['set-cookie']);
+        expect(((await me(cookie)).json() as { data: { signInIssued: unknown } }).data.signInIssued).toEqual({ at: issuedAt });
+      });
+
+      it('somebody with no mailbox keeps the slip, mail on or not', async () => {
+        const key = await emptyRow(null);
+        made += 1;
+        const got = await invite({ row: key, signInName: `s52.nomail${String(made)}`, deliver: 'slip' });
+        expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
+        expect(got.slip?.token).toBeTruthy();
       });
     });
 

@@ -74,7 +74,7 @@ for (const [dialect, available] of LEGS) {
     it('takes the address from the row they left to the new one, and invites them on it', async () => {
       const { user, key } = await leaver();
       const back = await blankRow();
-      const got = await invite({ row: back, rehireOf: key, deliver: 'slip' });
+      const got = await s.mailOff(() => invite({ row: back, rehireOf: key, deliver: 'slip' }));
       expect(got).toMatchObject({ outcome: 'invited', userId: user.id });
       expect(await rowOf(key)).toMatchObject({ work_email: null });
       expect(await rowOf(back)).toMatchObject({ work_email: user.email });
@@ -91,7 +91,7 @@ for (const [dialect, available] of LEGS) {
       const { user, key } = await leaver();
       await rolesRepo(s.meta).assignToUser(user.id, (await rolesRepo(s.meta).findBySlug('viewer'))!.id);
       const back = await blankRow();
-      expect(await invite({ row: back, rehireOf: key, deliver: 'slip' })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+      expect(await invite({ row: back, rehireOf: key })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
       expect(await rowOf(key)).toMatchObject({ work_email: user.email });
       expect(await rowOf(back)).toMatchObject({ work_email: null, user_id: null });
       expect((await usersRepo(s.meta).findById(user.id))!.status).toBe('suspended');

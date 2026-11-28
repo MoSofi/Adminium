@@ -131,6 +131,8 @@ export interface WholeServer {
   tick: () => Promise<number>;
   /** Every email queued and not yet looked at by this call, oldest first. */
   emails: () => Promise<QueuedEmail[]>;
+  /** Runs `fn` with no outgoing mail set up (`MAIL_OFF`), then puts back what was. */
+  mailOff: <T>(fn: () => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 }
 
@@ -301,6 +303,15 @@ export async function wholeServer(
         out.push({ ...envelope, runAt: queuedFor.get(row.id) ?? 0, templateKey: payload.templateKey });
       }
       return out;
+    },
+    mailOff: async (fn) => {
+      const smtp = await settingsRepo(meta).get('email.smtp');
+      await meta.db.deleteFrom('adminium_settings').where('key', '=', 'email.smtp').execute();
+      try {
+        return await fn();
+      } finally {
+        if (smtp !== null && smtp !== undefined) await settingsRepo(meta).set('email.smtp', smtp as never, { updatedBy: null });
+      }
     },
     close: async () => {
       await app.close();
