@@ -125,8 +125,12 @@ export interface LeaveDeps {
 
 export interface LeaveFiguresRuntime {
   figureSet(target: WriteTarget, rule: TableLeaveRule, input: { today: string; year: number }): Promise<LeaveFigureSet>;
-  /** Get started's checks. The address an invitation goes to is the app's people door's, when it keeps one. */
-  setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string }): Promise<LeaveSetupFigures>;
+  /**
+   * Get started's checks. The address an invitation goes to is the app's people
+   * door's, when it keeps one. Words are in the language of `reader`: US English
+   * when left out.
+   */
+  setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string; reader?: string | null | undefined }): Promise<LeaveSetupFigures>;
   /** The one definition of HR the door uses (`leaveAccounts`). */
   isHr(target: WriteTarget, userId: string): Promise<boolean>;
 }

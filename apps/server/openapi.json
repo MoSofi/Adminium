@@ -10927,13 +10927,20 @@
                               },
                               "defaultUnconfirmed": {
                                 "type": "boolean"
+                              },
+                              "limits": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             },
                             "required": [
                               "id",
                               "preset",
                               "policies",
-                              "defaultUnconfirmed"
+                              "defaultUnconfirmed",
+                              "limits"
                             ],
                             "additionalProperties": false
                           }

@@ -19707,6 +19707,86 @@
     "status": "mt",
     "srcHash": "be4f6c80a230"
   },
+  "email.leaveLimits.englandWales.carry": {
+    "status": "mt",
+    "srcHash": "fe6edee1c6b5"
+  },
+  "email.leaveLimits.englandWales.firstYear": {
+    "status": "mt",
+    "srcHash": "d0b75fd360a0"
+  },
+  "email.leaveLimits.englandWales.holidayPay": {
+    "status": "mt",
+    "srcHash": "fe79eb332a21"
+  },
+  "email.leaveLimits.englandWales.irregularHours": {
+    "status": "mt",
+    "srcHash": "b128b1c885c9"
+  },
+  "email.leaveLimits.englandWales.leaveYear": {
+    "status": "mt",
+    "srcHash": "5a7570399897"
+  },
+  "email.leaveLimits.englandWales.sickPay": {
+    "status": "mt",
+    "srcHash": "d91e4fde5fbb"
+  },
+  "email.leaveLimits.englandWales.toil": {
+    "status": "mt",
+    "srcHash": "5dc21761a56a"
+  },
+  "email.leaveLimits.germany.carry": {
+    "status": "mt",
+    "srcHash": "75d4d726de57"
+  },
+  "email.leaveLimits.germany.extraByLaw": {
+    "status": "mt",
+    "srcHash": "82c25afaad05"
+  },
+  "email.leaveLimits.germany.extraLikeStatutory": {
+    "status": "mt",
+    "srcHash": "8a0d7455c876"
+  },
+  "email.leaveLimits.germany.holidays": {
+    "status": "mt",
+    "srcHash": "904eec704324"
+  },
+  "email.leaveLimits.germany.pay": {
+    "status": "mt",
+    "srcHash": "24f0e9fb21a9"
+  },
+  "email.leaveLimits.germany.sixDays": {
+    "status": "mt",
+    "srcHash": "7f61abf96947"
+  },
+  "email.leaveLimits.germany.waiting": {
+    "status": "mt",
+    "srcHash": "bb4501069e2b"
+  },
+  "email.leaveLimits.us.earning": {
+    "status": "mt",
+    "srcHash": "3510de8d5559"
+  },
+  "email.leaveLimits.us.family": {
+    "status": "mt",
+    "srcHash": "3cf519418da9"
+  },
+  "email.leaveLimits.us.noCap": {
+    "status": "mt",
+    "srcHash": "0e7626712000"
+  },
+  "email.leaveLimits.us.noFloor": {
+    "status": "mt",
+    "srcHash": "7fbe70edc35a"
+  },
+  "email.leaveLimits.us.payout": {
+    "status": "mt",
+    "srcHash": "06e04d74973b"
+  },
+  "email.leaveLimits.us.sickLeave": {
+    "status": "mt",
+    "srcHash": "b627ffa369bb"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"

@@ -1083,5 +1083,33 @@
     },
     "fresh": "Du har stadig {left, plural, one {# dag} other {# dage}} fra {year}. Hold dem gerne senest {takeBy}, ellers kan de bortfalde.",
     "keep": "Gem venligst denne e-mail. Den er din dokumentation for denne meddelelse."
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Ikke til ansatte med uregelmæssig arbejdstid eller kun en del af året: deres ferie optjenes med 12,07 % af de arbejdede timer, hvilket denne skabelon ikke tæller.",
+      "firstYear": "Giver en nyansat årets dage med det samme, forholdsmæssigt. Reglen om, at man i det første år optjener en tolvtedel om måneden, er overladt til politikken.",
+      "leaveYear": "Ferieåret løber fra januar til december. Et ferieår, der begynder en anden dag (ofte 1. april), understøttes ikke.",
+      "carry": "Overfører selv op til 5 dage til 31. marts. Dage, som en person ikke kunne holde på grund af sygdom eller orlov, overføres kun, når HR registrerer en grund.",
+      "sickPay": "Registrerer sygdom, men beregner ingen lovpligtig sygedagpenge (Statutory Sick Pay).",
+      "toil": "Afspadsering har ingen regel i loven: al afspadsering (TOIL) følger alene politikken.",
+      "holidayPay": "Beregner ingen feriebetaling: hverken gennemsnittet over 52 uger ved svingende løn eller betalingen for ikke-holdte dage ved fratræden. Opgørelsen ved fratræden viser dagene."
+    },
+    "germany": {
+      "sixDays": "Tæller i femdagesuger: 20 lovpligtige dage. Den, der arbejder seks dage om ugen, har ifølge loven ret til 24, hvilket denne skabelon ikke beregner.",
+      "waiting": "Holder ikke en nyansats dage tilbage i den seks måneder lange ventetid (Wartezeit): de kan holdes fra første dag.",
+      "extraByLaw": "Lægger ikke dage til, som andre love eller aftaler giver: 5 mere for en svært handicappet person (SGB IX § 208), flere for unge (JArbSchG) eller en overenskomsts (Tarifvertrag). Angiv dem i politikken.",
+      "extraLikeStatutory": "Behandler de ekstra dage som de lovpligtige: de bortfalder kun efter et varsel og holdes tilbage under sygdom. En kontrakt kan fastsætte andre vilkår for dem.",
+      "carry": "Overfører intet af sig selv. Dage, der overføres til 31. marts af tvingende driftsmæssige eller personlige grunde (BUrlG § 7), kræver en grund, som HR registrerer.",
+      "holidays": "Henter hvert steds helligdage, der varierer fra delstat til delstat, fra helligdagstilføjelsen: den fører ingen kalender selv.",
+      "pay": "Beregner hverken feriebetaling (gennemsnittet over 13 uger), feriepenge (Urlaubsgeld) eller betaling for ikke-holdte dage ved fratræden (Urlaubsabgeltung). Opgørelsen ved fratræden viser dagene."
+    },
+    "us": {
+      "noFloor": "Der findes intet føderalt minimum: dagene om året er politikkens egne, 15, indtil HR bekræfter et tal.",
+      "sickLeave": "Registrerer sygefravær, men ikke de enkelte staters eller byers love om betalt sygefravær: hvor meget der optjenes, loftet, og hvad der overføres.",
+      "noCap": "Har intet loft over det, der opspares, og lader intet udløbe. En politik med et loft eller med dage, der bortfalder ved årets udgang (nogle stater forbyder det), understøttes ikke.",
+      "payout": "Beregner ingen betaling for ikke-holdte dage ved fratræden, som nogle stater kræver. Opgørelsen ved fratræden viser dagene.",
+      "earning": "Optjener dage måned for måned, ikke efter arbejdede timer.",
+      "family": "Tæller ikke de 12 ugers ulønnede, beskyttede orlov efter FMLA eller staternes familieorlov."
+    }
   }
 }

@@ -1083,5 +1083,33 @@
     },
     "fresh": "Z roku {year} vám stále zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Vyčerpejte je prosím do {takeBy}, jinak mohou propadnout.",
     "keep": "Tento e-mail si prosím uschovejte. Je to váš záznam o tomto oznámení."
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Není pro zaměstnance s nepravidelnou pracovní dobou nebo jen na část roku: jejich dovolená vzniká ve výši 12,07 % odpracovaných hodin, což tato předvolba nepočítá.",
+      "firstYear": "Dává nově nastupujícímu jeho dny za rok hned, poměrně. Pravidlo, že v prvním roce vzniká každý měsíc jedna dvanáctina, je ponecháno na pravidlech firmy.",
+      "leaveYear": "Rok dovolené běží od ledna do prosince. Rok dovolené, který začíná jiným dnem (často 1. dubna), není podporován.",
+      "carry": "Sama převádí až 5 dní do 31. března. Dny, které člověk nemohl vyčerpat kvůli nemoci nebo rodičovské dovolené, se převádějí, jen když HR zaznamená důvod.",
+      "sickPay": "Zaznamenává nemoc, ale nepočítá zákonnou nemocenskou (Statutory Sick Pay).",
+      "toil": "Náhradní volno za přesčas nemá zákonné pravidlo: každé náhradní volno (TOIL) se řídí jen pravidly firmy.",
+      "holidayPay": "Nepočítá náhradu mzdy za dovolenou: ani průměr za 52 týdnů u proměnlivé mzdy, ani proplacení nevyčerpaných dní při odchodu. Vyúčtování při odchodu uvádí dny."
+    },
+    "germany": {
+      "sixDays": "Počítá v pětidenních týdnech: 20 zákonných dní. Kdo pracuje šest dní v týdnu, má ze zákona nárok na 24, což tato předvolba nepočítá.",
+      "waiting": "Nezadržuje dny nově nastupujícího po šestiměsíční čekací dobu (Wartezeit): lze je čerpat od prvního dne.",
+      "extraByLaw": "Nepřidává dny, které dávají jiné zákony nebo dohody: 5 navíc pro osobu s těžkým zdravotním postižením (SGB IX, § 208), více pro mladistvé (JArbSchG) nebo dny kolektivní smlouvy (Tarifvertrag). Nastavte je v pravidlech.",
+      "extraLikeStatutory": "Zachází s dny navíc jako se zákonnými: propadají jen po upozornění a během nemoci se drží. Smlouva pro ně může stanovit jiné podmínky.",
+      "carry": "Sama nic nepřevádí. Dny převedené do 31. března z naléhavých provozních nebo osobních důvodů (BUrlG, § 7) potřebují důvod, který zaznamená HR.",
+      "holidays": "Svátky každého místa, které se liší podle spolkové země, přebírá z doplňku svátků: vlastní kalendář nevede.",
+      "pay": "Nepočítá náhradu mzdy za dovolenou (průměr za 13 týdnů), příspěvek na dovolenou (Urlaubsgeld) ani proplacení nevyčerpaných dní při odchodu (Urlaubsabgeltung). Vyúčtování při odchodu uvádí dny."
+    },
+    "us": {
+      "noFloor": "Federální minimum neexistuje: dny za rok určují pravidla firmy, 15, dokud HR nepotvrdí číslo.",
+      "sickLeave": "Zaznamenává nemocenské volno, ale ne zákony jednotlivých států nebo měst o placeném nemocenském volnu: kolik vzniká, jaký je strop a co se převádí.",
+      "noCap": "Neomezuje, co se nastřádá, a nic nenechává propadnout. Pravidla se stropem nebo s dny, které na konci roku propadají (některé státy to zakazují), nejsou podporována.",
+      "payout": "Nepočítá proplacení nevyčerpaných dní při odchodu, které některé státy vyžadují. Vyúčtování při odchodu uvádí dny.",
+      "earning": "Dny vznikají měsíc po měsíci, ne podle odpracovaných hodin.",
+      "family": "Nepočítá 12 týdnů neplaceného chráněného volna podle FMLA ani rodinné volno jednotlivých států."
+    }
   }
 }

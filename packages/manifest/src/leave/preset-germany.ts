@@ -7,7 +7,7 @@
  * each times the share, kept as two lots (one when there is nothing extra). A joiner or leaver gets the rounding of BUrlG section 5 on the
  * statutory days; a change of terms inside a year is shared by `termFractions`.
  * Nothing carries without a reason, and a held lot goes to HR 15 months after
- * the leave year.
+ * the leave year. What it does not model is `GERMANY_LIMITS`.
  */
 import { addDays, addMonths, fullMonths, laterDay, earlierDay, yearEnd, yearStart, type CivilDay } from './civil.js';
 import { shareOf, termFractions, termsInYear, type EntitlementPerson, type LeavePreset, type LotPlan } from './entitlement.js';
@@ -66,6 +66,17 @@ function lotsWith(days: number, person: EntitlementPerson, year: number): LotPla
   return termFractions(parts, year).flatMap((part) => lots(lot('statutory', part.from, shareOf(STATUTORY * part.share, part)), lot('extra', part.from, shareOf(extraDays * part.share, part))));
 }
 
+/** What this preset does not do, for the setup screen and the adviser. */
+export const GERMANY_LIMITS: readonly string[] = [
+  'Counts in five-day weeks: 20 statutory days. Somebody who works six days a week is owed 24 by law, which this preset does not work out.',
+  'Does not hold back a joiner\'s days for the six-month waiting period (Wartezeit): they can be taken from the first day.',
+  'Adds no days that other laws or agreements give: 5 more for a severely disabled person (SGB IX section 208), more for young people (JArbSchG), or a collective agreement\'s (Tarifvertrag). Set them in the policy.',
+  'Treats the extra days like the statutory ones: they lapse only after a notice and are held through sickness. A contract may set other terms for them.',
+  'Carries nothing by itself. Days carried to 31 March for urgent business or personal reasons (BUrlG section 7) need a reason HR records.',
+  'Takes each place\'s public holidays, which differ by state, from the holiday add-on: it keeps no calendar of its own.',
+  'Works out no holiday pay (the 13-week average), no holiday bonus (Urlaubsgeld), and no payment for untaken days on leaving (Urlaubsabgeltung). The leaver\'s statement gives the days.',
+];
+
 /** The preset with a policy's own days a year; a figure below the floor counts as the floor, and none as the default, marked for HR to confirm. */
 export const germanyWith = (confirmed?: number | null): LeavePreset => {
   const days = confirmed === undefined || confirmed === null ? GERMANY_DEFAULT_DAYS : Math.max(confirmed, statutoryFloorOf('germany')!.days);
@@ -78,6 +89,7 @@ export const germanyWith = (confirmed?: number | null): LeavePreset => {
     holdLimitMonths: 15,
     holidaysWithin: () => false,
     lotsFor: (person, year) => lotsWith(days, person, year),
+    limits: GERMANY_LIMITS,
   };
 };
 

@@ -64,7 +64,8 @@ export interface LeaveSetupFigures {
   sample: number;
   gaps: { noManager: SetupGap; noPattern: SetupGap; noLocation: SetupGap; noSignIn: SetupGap };
   places: { id: string; name: string; zone: string; policyGroup: string | null; years: { year: number; confirmed: boolean }[] }[];
-  policyGroups: { id: string; preset: string | null; policies: number; defaultUnconfirmed: boolean }[];
+  /** Each group's rules; `limits` is what its preset does not model, in the reader's language, for where HR picks a country. */
+  policyGroups: { id: string; preset: string | null; policies: number; defaultUnconfirmed: boolean; limits: string[] }[];
   patterns: number;
   types: number;
   /** People whose row is linked to an account. */
