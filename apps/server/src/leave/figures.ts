@@ -27,7 +27,7 @@ import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveWeek, NeedsYouL
 import type { Periods } from './periods/api.js';
 import type { LeaveDeps } from './types.js';
 
-/** A group of fewer people than this gets no figure (D18). */
+/** A group of fewer people than this gets no figure: nobody is singled out by a figure of a group that small. */
 export const SMALL_GROUP = 5;
 /** How many whole weeks "Coming up" shows, from next Monday. */
 export const COMING_WEEKS = 6;

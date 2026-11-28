@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * NO TEAM OF FEWER THAN FIVE GETS A FIGURE, decided on the server (D18). When
+ * NO TEAM OF FEWER THAN FIVE GETS A FIGURE, decided on the server. When
  * exactly one team is that small, the next smallest is held back too, or the
  * company's total less the others would give it away. Teams keep one order,
  * never sorted by their figures. The rule first, then on SQLite, Postgres and
