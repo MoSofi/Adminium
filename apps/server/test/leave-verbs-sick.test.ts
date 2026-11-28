@@ -234,6 +234,17 @@ for (const [dialect, available] of LEGS) {
         expect(said(await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: { ...seen, updated_at: '2020-01-01T00:00:00.000Z' } }))).toBe('409 LEAVE_MOVED');
       });
 
+      it('refuses a look from before a move made in the same second, whole seconds and all', async () => {
+        const made = await open();
+        const before = seenOf(made);
+        // The clock stands still: both moves land in the same second, as two taps would on MySQL.
+        const extended = await verb('ann', made.id, 'sick/extend', { day: '2026-11-17', seen: before });
+        expect(said(extended), extended.body).toBe('ok');
+        expect(Date.parse(card(extended).updated_at!)).toBeGreaterThan(Date.parse(before.updated_at!));
+        expect(said(await verb('max', made.id, 'sick/end', { day: '2026-11-16', seen: before }))).toBe('409 LEAVE_MOVED');
+        expect(said(await verb('max', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(card(extended)) }))).toBe('ok');
+      });
+
       it('does not extend a report that has ended', async () => {
         const made = await open();
         const ended = await verb('ann', made.id, 'sick/end', { day: '2026-11-16', seen: seenOf(made) });

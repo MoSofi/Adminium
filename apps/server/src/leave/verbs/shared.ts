@@ -11,6 +11,7 @@ import type { Row } from '../../crud/mask.js';
 import { instantOf } from '../../crud/states.js';
 import type { LeaveAct } from '../../crud/write-context.js';
 import { applyReplay, type ApplyContext } from '../apply.js';
+import { stampAfter } from '../stamp.js';
 import type { LeavePerson, LeavePolicy, LeaveSetup, LeaveTypeFacts } from '../facts.js';
 import type { DayRow, KeptRows } from '../rows.js';
 import type { LeaveDb, LeaveStep } from '../types.js';
@@ -76,9 +77,7 @@ export function notAllowed(call: VerbCall, who: readonly string[] = []): AppErro
 
 /** A stamp later than the one seen, so whoever read the row before this move is held to it even within one second. */
 export function nextStamp(call: VerbCall): string {
-  const was = instantOf(call.before['updated_at']);
-  const now = Date.parse(call.at);
-  return new Date(was !== null && was >= now ? was + 1000 : now).toISOString();
+  return stampAfter(call.before['updated_at'], Date.parse(call.at));
 }
 
 /** A note somebody may give, kept as said: blank is none. */

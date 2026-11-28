@@ -49,6 +49,7 @@ import { requestWriteContext, type RecordWriteService } from '../../crud/write-s
 import { bindWriteValue } from '../../crud/write-values.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
+import { stampAfter } from '../../leave/stamp.js';
 import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
 import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
@@ -318,7 +319,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       }
       const leave: LeaveAct = { verb: input.verb, by: userId, seen: { status: seen.status, ...(seen.updated_at === undefined || seen.updated_at === null ? {} : { updated_at: seen.updated_at }) }, ...(input.note === undefined ? {} : { note: input.note }), ...(input.data === undefined ? {} : { data: input.data }) };
       const context: WriteContext = { ...requestWriteContext(request, 'leave'), ...(input.to === undefined ? {} : { declared: { from: seen.status, to: input.to } }), leave };
-      const stamp = bindWriteValue(table.columns.get('updated_at')!, new Date(runtime.clock()).toISOString(), target.dialect);
+      // Past the stamp read, so a look from before this move is out of date even within one second.
+      const stamp = bindWriteValue(table.columns.get('updated_at')!, stampAfter(stored['updated_at'], runtime.clock()), target.dialect);
       const values = withSeenState(table, { ...(input.values ?? {}), ...(input.to === undefined ? {} : { status: input.to }), updated_at: stamp }, input.to === undefined ? undefined : seen.status);
       const outcome = await deps.writes.update({
         target,
