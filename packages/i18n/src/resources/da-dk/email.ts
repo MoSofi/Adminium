@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "Sidste dag",
       "confidential": "Fortrolige dokumenter, der forfalder"
     }
+  },
+  "leaveWeekly": {
+    "heading": "Fraværende i næste uge · {range}",
+    "range": "{first} til {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (formiddag)",
+    "afternoon": "{day} (eftermiddag)",
+    "why": "Du får denne note en gang om ugen, fordi personer i dit team refererer til dig. Den siger, hvem der er fraværende, aldrig hvorfor."
   }
 } as const;

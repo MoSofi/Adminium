@@ -8,6 +8,7 @@ import type { MailProofDeps } from '../email/mail-proof.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
 import { limitWordsCache } from './limit-words.js';
+import { weeklyWordsFor, type WeeklyWords } from './weekly-words.js';
 import { createLeaveDoor } from './door.js';
 import { createLeaveFigures } from './figures.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
@@ -90,7 +91,18 @@ export async function inviteAddressOf(meta: MetaDb, target: Pick<WriteTarget, 'c
 export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess'>): LeaveRuntime {
   const { meta, settleOn, leaverAccess, proof, ...rest } = input;
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
-  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf };
+  // The weekly note's words are the compiled catalogue's too, each language made once.
+  const weekly = new Map<string, Promise<WeeklyWords>>();
+  const weeklyIn = (locale: string): Promise<WeeklyWords> => {
+    let made = weekly.get(locale);
+    if (made === undefined) {
+      made = weeklyWordsFor(locale);
+      weekly.set(locale, made);
+      made.catch(() => weekly.delete(locale));
+    }
+    return made;
+  };
+  const deps: LeaveDeps = { ...rest, accounts: (connectionId, tableId) => leaveAccounts(meta, connectionId, tableId), appKeyOf, weeklyWordsFor: async (userId) => weeklyIn(await recipientLocale(meta, userId)) };
   const proveNotice = proof === undefined ? undefined : noticeProver({ meta, ...proof, appKeyOf });
   // A notice's words are the compiled catalogue's, so each language is made once.
   const words = new Map<string, Promise<ExpiryWords>>();

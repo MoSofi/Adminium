@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "Dernier jour",
       "confidential": "Documents confidentiels arrivant à échéance"
     }
+  },
+  "leaveWeekly": {
+    "heading": "Absents la semaine prochaine · {range}",
+    "range": "du {first} au {last}",
+    "line": "{name} : {days}",
+    "morning": "{day} (matin)",
+    "afternoon": "{day} (après-midi)",
+    "why": "Vous recevez cette note une fois par semaine parce que des personnes de votre équipe vous sont rattachées. Elle dit qui est absent, jamais pourquoi."
   }
 } as const;

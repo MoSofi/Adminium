@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "最后一天",
       "confidential": "即将到期的保密文件"
     }
+  },
+  "leaveWeekly": {
+    "heading": "下周不在 · {range}",
+    "range": "{first}至{last}",
+    "line": "{name}：{days}",
+    "morning": "{day}（上午）",
+    "afternoon": "{day}（下午）",
+    "why": "你团队中有人向你汇报，所以你每周会收到一次这份通知。它只说明谁不在，从不说明原因。"
   }
 } as const;

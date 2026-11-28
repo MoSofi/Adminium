@@ -70,13 +70,13 @@ export function hourInZone(instant: number, timeZone: string): number {
 }
 
 /** The zone a person's day is counted in: their location's, else UTC (as `todayOf`). */
-const zoneOf = (setup: LeaveSetup, personId: string): string => {
+export const zoneOf = (setup: LeaveSetup, personId: string): string => {
   const location = setup.people.get(personId)?.locationId ?? null;
   return (location === null ? undefined : setup.zones.get(location)) ?? 'UTC';
 };
 
 /** The tables of a connection that hold a leave word. */
-function leaveTablesOf(view: SnapshotView): { id: string; rule: TableLeaveRule }[] {
+export function leaveTablesOf(view: SnapshotView): { id: string; rule: TableLeaveRule }[] {
   return view.model.tables.flatMap((table) => (table.leave === undefined ? [] : [{ id: table.id, rule: table.leave }]));
 }
 

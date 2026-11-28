@@ -274,6 +274,7 @@ import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './ap
 import type { InstallCore } from './add-ons/install-core.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
+import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
 import { enqueueRecordsExpiring, RECORDS_EXPIRING_CRON, RECORDS_EXPIRING_SCHEDULE, registerRecordsExpiringJob, type RecordsExpiringDeps } from './privacy/records-expiring.js';
 import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
 import { createLeaveFeed } from './leave/feed.js';
@@ -2547,6 +2548,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerLeaveDailyJob(jobs.registry, leaveDaily);
   jobs.scheduler.registerSchedule(LEAVE_DAILY_SCHEDULE, LEAVE_DAILY_CRON, async () => {
     await enqueueLeaveDaily(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
+  // The weekly team note: each hour of the two UTC days some place's Friday morning falls on, the managers whose clock reads Friday 06:xx (`leave/weekly.ts`).
+  registerLeaveWeeklyJob(jobs.registry, leaveDaily);
+  jobs.scheduler.registerSchedule(LEAVE_WEEKLY_SCHEDULE, LEAVE_WEEKLY_CRON, async () => {
+    await enqueueLeaveWeekly(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
   }, { jitterMs: 60_000 });
   // Rows of a read-logged table running out: counted on the install's morning, logged, and told as a number (`privacy/records-expiring.ts`).
   const recordsExpiring: RecordsExpiringDeps = {

@@ -908,6 +908,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'people-import-run': rows(['sub', 'link'], 'Writes a file of people as its requester, resolved when it runs: keys, managers and names looked up with their row test, a row outside it told only as taken; each row\'s links and people judged as a write.'),
   'report-run': rows(['list', 'own'], 'Runs as its creator and is delivered to the creator alone where the creator is limited on the table.'),
   'files.migrate': noRows('Moves stored bytes between destinations.'),
+  'leave.weekly': rows('system', 'A leave word\'s weekly team note, as the system: reads each manager\'s direct reports\' booked days next week, and tells the manager their names and days, each "Away", with no type; it changes no leave.'),
   'leave.daily': rows('system', 'A leave word\'s morning, as the system: reads each person\'s requests, covers and figures to write the notices that time passing calls for, and brings their roles in line; it changes no leave.'),
   'records.expiring': rows('system', 'Counts, as the system, a read-logged table\'s rows running out within its days, writes the count to the read log first, and tells each holder of its named read the number and the first date alone: no row leaves.'),
   'people.access-end': rows('system', 'Ends the access of accounts whose date has passed, as the system: it empties the identity column of that person\'s own row.'),

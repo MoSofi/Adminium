@@ -1174,5 +1174,13 @@
       "lastDay": "最後一天",
       "confidential": "即將到期的機密文件"
     }
+  },
+  "leaveWeekly": {
+    "heading": "下週不在 · {range}",
+    "range": "{first}至{last}",
+    "line": "{name}：{days}",
+    "morning": "{day}（上午）",
+    "afternoon": "{day}（下午）",
+    "why": "你團隊中有人向你匯報，所以你每週會收到一次這份通知。它只說明誰不在，從不說明原因。"
   }
 }

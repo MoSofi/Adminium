@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "اليوم الأخير",
       "confidential": "مستندات سرية يحين موعدها"
     }
+  },
+  "leaveWeekly": {
+    "heading": "الغائبون الأسبوع القادم · {range}",
+    "range": "من {first} إلى {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (صباحًا)",
+    "afternoon": "{day} (بعد الظهر)",
+    "why": "تصلك هذه الرسالة مرة كل أسبوع لأن أشخاصًا في فريقك يتبعونك. إنها تذكر من سيغيب، ولا تذكر السبب أبدًا."
   }
 } as const;

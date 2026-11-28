@@ -5,7 +5,7 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { emailNoticeEndpointsRepo, jobsRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, jobsRepo, permissionsRepo, rolesRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
@@ -13,10 +13,11 @@ import { roleSlugFor } from '../src/apps/manifest-roles.js';
 import { createNoticeEndpoints } from '../src/email/notices/endpoints.js';
 import { applyReplay, openYears } from '../src/leave/apply.js';
 import { leaveDailyJob } from '../src/leave/daily.js';
+import { LEAVE_WEEKLY_JOB, leaveWeeklyJob } from '../src/leave/weekly.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { adminPasswordHash } from './auth-helpers.js';
-import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, withWeeklyMail, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
 
 for (const engine of META_ENGINES) {
@@ -295,7 +296,7 @@ for (const engine of META_ENGINES) {
       const roles = manifest['roles'] as Record<string, unknown>[];
       const employee = roles.find((role) => role['key'] === 'employee')!;
       manifest['roles'] = [...roles, { ...employee, key: 'starter', name: 'Starter', invitedByApp: 'before-start' }];
-      w = await leaveWorld('sqlite', manifest, undefined, handle.meta, [], () => now);
+      w = await leaveWorld('sqlite', withWeeklyMail(manifest), undefined, handle.meta, [], () => now);
     }, 120_000);
     afterAll(async () => {
       await w?.close();
@@ -324,6 +325,25 @@ for (const engine of META_ENGINES) {
       expect(await started()).toBe(1);
       // Max manages Ann and reports to nobody: once his wait has run out, HR may decide it too.
       expect((await w.rows(`SELECT employee_id, reason FROM ${w.real('notices')} WHERE kind = 'waited'`)).map((row) => [String(row['employee_id']), row['reason']])).toEqual([[String(PERSON.hana), 'hr']]);
+    });
+
+    it("writes the weekly team note through this store's job queue, in the manager's language as this store keeps it", async () => {
+      await w.rows(`UPDATE ${w.real('employees')} SET work_email = 'max@foundry.test' WHERE id = ${String(PERSON.max)}`);
+      await userPrefsRepo(handle.meta).set(w.ids['max']!, { locale: 'de_DE' });
+      for (const part of ['am', 'pm']) await w.rows(`INSERT INTO ${w.real('leave_days')} (request_id, employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('9901', '${String(PERSON.ann)}', '${w.ids['ann']!}', '${String(TYPE.sick)}', '2026-11-23', '${part}', 500, 1, 'reported', 'leave')`);
+      // Friday 20 November at 06:10 in Sheffield.
+      now = Date.UTC(2026, 10, 20, 6, 10);
+      for (const at of [now, now + 20 * 60_000]) {
+        await jobsRepo(handle.meta).enqueue(leaveWeeklyJob(w.connectionId, at));
+        await w.jobs();
+      }
+      const jobs = await handle.meta.db.selectFrom('adminium_jobs').select(['status']).where('kind', '=', LEAVE_WEEKLY_JOB).execute();
+      // Run twice in the hour, it is written once.
+      expect(jobs.map((job) => job.status)).toEqual(['succeeded', 'succeeded']);
+      expect((await w.rows(`SELECT employee_id, reason FROM ${w.real('notices')} WHERE kind = 'weekly'`)).map((row) => [String(row['employee_id']), row['reason']])).toEqual([[String(PERSON.max), 'manager']]);
+      const [mail] = await w.rows(`SELECT body_override, to_address FROM ${w.real('outbox_messages')} WHERE kind = 'leave-weekly'`);
+      expect(mail!['to_address']).toBe('max@foundry.test');
+      expect(String(mail!['body_override']).split('\n\n').slice(0, 2)).toEqual(['Nächste Woche abwesend · Mo., 23. Nov. bis So., 29. Nov. 2026', 'Ann: Mo., 23. Nov.']);
     });
   });
 }

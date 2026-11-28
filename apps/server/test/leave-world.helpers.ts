@@ -133,6 +133,18 @@ export function leavePeopleDoorManifest(): Doc {
   return doc;
 }
 
+/** A company with mail that also declares the weekly team note's (`leave-weekly`): its words come with it. */
+export function withWeeklyMail(doc: Doc): Doc {
+  const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
+  const outbox = tables.find((table) => table['ref'] === 'outbox_messages')!;
+  outbox['columns'] = (outbox['columns'] as Doc[]).map((column) => (column['ref'] === 'kind' ? { ...column, enum: [...(column['enum'] as string[]), 'leave-weekly'] } : column));
+  const box = doc['outbox'] as Doc;
+  box['kinds'] = { ...(box['kinds'] as Doc), 'leave-weekly': 'people-leave-weekly' };
+  box['classes'] = { ...(box['classes'] as Doc), 'leave-weekly': 'service' };
+  (doc['emailTemplates'] as Doc[]).push({ key: 'people-leave-weekly', name: 'leave-weekly', locales: { 'en-US': { subject: 'Your weekly team note', blocks: [{ block: 'email.text', data: { text: 'Who is away next week.' } }] } } });
+  return doc;
+}
+
 /** HR sees the requests' personal columns, as the app gives it: without that, the leave figures are refused to HR too. */
 export function withHrReadPii(doc: Doc): Doc {
   doc['roles'] = (doc['roles'] as { key: string; permissions: string[] }[]).map((role) => (role.key === 'hr' ? { ...role, permissions: [...role.permissions, 'table:@leave_requests:read_pii'] } : role));

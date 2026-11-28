@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "Poslední den",
       "confidential": "Důvěrné dokumenty s blížícím se termínem"
     }
+  },
+  "leaveWeekly": {
+    "heading": "Příští týden nepřítomni · {range}",
+    "range": "{first} až {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (dopoledne)",
+    "afternoon": "{day} (odpoledne)",
+    "why": "Tuto zprávu dostáváte jednou týdně, protože vám podléhají lidé z vašeho týmu. Říká, kdo bude nepřítomen, nikdy proč."
   }
 } as const;

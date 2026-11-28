@@ -16,6 +16,7 @@ import type { WriteContext, WriteTarget } from '../crud/write-context.js';
 import type { LeaveDoor } from './door-types.js';
 import type { LeaveFigureSet, LeaveSetupFigures } from './figure-types.js';
 import type { Periods } from './periods/api.js';
+import type { WeeklyWords } from './weekly-words.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
 
@@ -119,6 +120,8 @@ export interface LeaveDeps {
   /** The app that holds a table, for its outbox. */
   appKeyOf?: ((connectionId: string, tableId: string) => Promise<string | null>) | undefined;
   now?: (() => number) | undefined;
+  /** The weekly team note's words in this account's language; US English when left out or for nobody's account. */
+  weeklyWordsFor?: ((userId: string | null) => Promise<WeeklyWords>) | undefined;
   /** Kept rows announce nothing, so what is cached of a table they changed is dropped after the commit. */
   invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
 }

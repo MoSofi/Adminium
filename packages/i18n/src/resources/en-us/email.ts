@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "Last day",
       "confidential": "Confidential documents falling due"
     }
+  },
+  "leaveWeekly": {
+    "heading": "Away next week · {range}",
+    "range": "{first} to {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (morning)",
+    "afternoon": "{day} (afternoon)",
+    "why": "You get this note once a week because people in your team report to you. It says who is away, never why."
   }
 } as const;

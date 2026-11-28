@@ -7,7 +7,7 @@
  */
 import { decidersOf, type DeciderFacts, type DeciderRequest } from './deciders.js';
 
-export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'sick-ended' | 'recorded' | 'returned' | 'adjusted' | LeaveDailyNoticeKind;
+export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'sick-ended' | 'recorded' | 'returned' | 'adjusted' | LeaveDailyNoticeKind | LeaveWeeklyNoticeKind;
 
 /**
  * What the daily job tells, as time passes: a request has waited long enough
@@ -16,6 +16,12 @@ export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'c
  * (`covering`, to the cover), and a leaver's last day has come (`days-owed`).
  */
 export type LeaveDailyNoticeKind = 'waited' | 'still-off' | 'covering' | 'days-owed';
+
+/**
+ * What the weekly job tells: a manager, who of their direct reports is away
+ * next week (`weekly`). It names people and days, each "Away", never a type.
+ */
+export type LeaveWeeklyNoticeKind = 'weekly';
 
 /** Why this person is the one told. */
 export type ToldReason = 'yours' | 'manager' | 'cover' | 'next-up' | 'hr';

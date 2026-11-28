@@ -29,7 +29,8 @@ export function toldOf(kind: core.LeaveNoticeKind, request: core.DeciderRequest,
   return core.whoIsTold(kind, request, { ...facts, isAway: (id, day) => id === managerId || facts.isAway(id, day) });
 }
 
-type NoticeEvent = { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null; key?: string | undefined };
+/** `body`: the words its mail is sent in, in place of the template's own (the weekly note's names and days). */
+type NoticeEvent = { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null; key?: string | undefined; body?: string | undefined };
 type NoticeCtx = Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>;
 
 /** Write a notice for each person told. Answers what to run once the transaction commits. */
@@ -60,7 +61,7 @@ export async function tellPeopleCounted(db: LeaveDb, ctx: NoticeCtx, deps: Leave
     });
     written += 1;
     if (appKey === null || deps.queueIn === undefined) continue;
-    const queued = await deps.queueIn(db, { connectionId, appKey, kind: noticeOutboxKind(event.kind), table: notices, row, repeatBy: 'id', person: /^\d+$/.test(one.personId) ? Number(one.personId) : one.personId });
+    const queued = await deps.queueIn(db, { connectionId, appKey, kind: noticeOutboxKind(event.kind), table: notices, row, repeatBy: 'id', person: /^\d+$/.test(one.personId) ? Number(one.personId) : one.personId, ...(event.body === undefined ? {} : { override: { body: event.body } }) });
     if (queued === null) continue;
     await ctx.kept.update('notices', String(row['id']), { outbox_id: queued.id });
     after.push(queued.settle);

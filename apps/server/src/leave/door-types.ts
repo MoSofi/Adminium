@@ -162,6 +162,13 @@ export interface LeaveDoor {
    * notices it wrote.
    */
   daily(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<number>;
+  /**
+   * The weekly job's part for one manager, under their lock: who of their
+   * direct reports is away next week (in the manager's own zone), told once as
+   * `weekly`, its mail in their words. Nobody away, nothing written. Answers
+   * how many notices it wrote.
+   */
+  weekly(target: WriteTarget, rule: TableLeaveRule, managerId: string): Promise<number>;
   /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
   /** What waits for this person to decide, a page at a time. */

@@ -22,6 +22,8 @@ import { contestedPreview } from './contested.js';
 import { queueFor } from './queue.js';
 import { keptRows, noMarks } from './rows.js';
 import { teamFor } from './team.js';
+import { awayNextWeek, managesAnybody, nextWeekOf } from './weekly-note.js';
+import { weeklyWordsFor } from './weekly-words.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
 
@@ -210,6 +212,25 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
         await tellDeciders(door, person.id, tell);
         await tellCovering(door, person, tell);
         await tellStillOff(door, person, tell);
+        return out;
+      });
+      for (const one of done.settled) one();
+      if (done.written > 0) deps.invalidate?.(target.connectionId, rule.tables.notices);
+      return done.written;
+    },
+    async weekly(target, rule, managerId) {
+      const done = await withNamedLocks(target, [personLock(target.connectionId, managerId)], async (db: LeaveDb) => {
+        const door = await loadDoor(db, target, rule, '', deps);
+        const { out, tell } = teller(db, target, door);
+        const manager = door.setup.people.get(managerId);
+        const today = manager === undefined ? null : todayOf(door.setup, manager.id);
+        // Somebody who has left, or leads nobody, is told nothing.
+        if (manager === undefined || today === null || (manager.leftOn !== null && manager.leftOn < today) || !managesAnybody(door, manager)) return out;
+        const week = nextWeekOf(today);
+        const lines = await awayNextWeek(door, manager, week);
+        if (lines.length === 0) return out;
+        const words = await (deps.weeklyWordsFor ?? (() => weeklyWordsFor('en_US')))(manager.userId);
+        await tell({ kind: 'weekly', requestId: null, step: null, key: `week-${week.from}`, body: words.note({ ...week, lines }) }, [{ personId: manager.id, reason: 'manager' }]);
         return out;
       });
       for (const one of done.settled) one();

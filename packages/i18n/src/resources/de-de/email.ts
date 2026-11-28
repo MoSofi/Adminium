@@ -1184,5 +1184,13 @@ export default {
       "lastDay": "Letzter Tag",
       "confidential": "Vertrauliche Dokumente, die fällig werden"
     }
+  },
+  "leaveWeekly": {
+    "heading": "Nächste Woche abwesend · {range}",
+    "range": "{first} bis {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (vormittags)",
+    "afternoon": "{day} (nachmittags)",
+    "why": "Sie erhalten diese Notiz einmal pro Woche, weil Personen in Ihrem Team an Sie berichten. Sie sagt, wer abwesend ist, nie warum."
   }
 } as const;

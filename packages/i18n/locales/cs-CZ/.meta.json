@@ -19951,6 +19951,30 @@
     "status": "mt",
     "srcHash": "b627ffa369bb"
   },
+  "email.leaveWeekly.afternoon": {
+    "status": "mt",
+    "srcHash": "738c9b2cbce0"
+  },
+  "email.leaveWeekly.heading": {
+    "status": "mt",
+    "srcHash": "53d40a0d6d1b"
+  },
+  "email.leaveWeekly.line": {
+    "status": "src",
+    "srcHash": "e8ddebf3ab34"
+  },
+  "email.leaveWeekly.morning": {
+    "status": "mt",
+    "srcHash": "8bafc8cec0a0"
+  },
+  "email.leaveWeekly.range": {
+    "status": "mt",
+    "srcHash": "e733130464ee"
+  },
+  "email.leaveWeekly.why": {
+    "status": "mt",
+    "srcHash": "e98b328eb93b"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"
