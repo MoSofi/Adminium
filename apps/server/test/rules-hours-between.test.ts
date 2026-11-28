@@ -268,8 +268,7 @@ describe('hours from what SQLite keeps', () => {
     // A zone after a space, as a text a tool wrote.
     const spaced = await w.create('clocks', { clock_in: '2026-09-25 09:15:00 +02:00', clock_out: '2026-09-25 11:45:00 +02:00' });
     expect(at((await row(spaced['id']))['clock_hours'])).toBe('250');
-    // 30 February is no time: no hours, rather than the hours to 2 March.
-    const impossible = await w.create('clocks', { clock_in: '2026-02-28 10:00:00', clock_out: '2026-02-30 10:00:00' });
-    expect((await row(impossible['id']))['clock_hours']).toBeNull();
+    // 30 February is no time: refused before it is kept, as Postgres and MySQL refuse it, rather than the hours to 2 March.
+    await expect(w.create('clocks', { clock_in: '2026-02-28 10:00:00', clock_out: '2026-02-30 10:00:00' })).rejects.toMatchObject({ details: { fields: { clock_out: { code: 'invalid' } } } });
   });
 });

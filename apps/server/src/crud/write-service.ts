@@ -2190,7 +2190,7 @@ function refusal(fields: FieldIssues): ValidationFailedError {
  * as a 500, before CHECK ever saw it. CHECK judges it again after the hooks.
  */
 function earlyIssues(target: WriteTarget, values: Row): FieldIssues | null {
-  return unstorableText(values, target.table.columns);
+  return unstorableText(values, target.table.columns, target.dialect);
 }
 
 /** A time of day as minutes since midnight: `09:30`, `9:30`, a database's `09:30:00`; null for anything else. */
