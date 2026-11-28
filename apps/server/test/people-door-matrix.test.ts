@@ -460,6 +460,20 @@ for (const engine of META_ENGINES) {
         expect(await slugs(account.id)).toEqual(['hr-employee']);
       });
 
+      it('an account holding a console role or another app\'s is never mailed to confirm a row', async () => {
+        made += 1;
+        const viewer = await usersRepo(s.meta).create({ email: `viewer${String(made)}@example.test`, name: 'Viewer', passwordHash: hash });
+        await rolesRepo(s.meta).assignToUser(viewer.id, await roleId('viewer'));
+        const owner = (await usersRepo(s.meta).findById(s.ids['owner']!))!;
+        for (const email of [viewer.email, owner.email]) {
+          const key = await emptyRow(email);
+          await s.emails();
+          expect(await invite({ row: key, deliver: 'slip' })).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+          expect((await s.emails()).filter((one) => one.to === email)).toEqual([]);
+          expect(await holder(key)).toBeNull();
+        }
+      });
+
       it('a Super Admin claims their own row once', async () => {
         const claimed = await s.send('owner', 'POST', '/api/v1/apps/hr/people/claim-me', { name: 'The Owner' });
         expect(claimed.statusCode, claimed.body).toBe(200);

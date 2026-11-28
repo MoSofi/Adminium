@@ -20,7 +20,7 @@ import { fetchByPk } from '../crud/records.js';
 import type { createWriteService } from '../crud/write-service.js';
 import { AppError, ConflictError } from '../errors.js';
 import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
-import { peopleDoorOf, type PeopleDoor } from './guard.js';
+import { holdsOtherRoles, peopleDoorOf, type PeopleDoor } from './guard.js';
 import { personTableOf, roleForRow, type PeopleDeps, type PersonTable } from './service.js';
 
 export interface LinkDeps extends PeopleDeps {
@@ -121,9 +121,11 @@ export async function confirmPersonLink(deps: LinkDeps, user: User, token: strin
   if (row === undefined) throw dead();
   const held = row[place.door.block.identity];
   if (held !== null && held !== undefined && held !== '' && String(held) !== user.id) throw dead();
+  const roles = rolesRepo(deps.meta);
+  // Asked before the account held a console role or another app's: it is not this door's to link now either.
+  if (holdsOtherRoles(await roles.rolesForUser(user.id), place.door)) throw dead();
   const role = await roleForRow(deps, place.door, place.person, row, at);
   if (!(await links.spendConfirm(link.id, tokenHash))) throw dead();
-  const roles = rolesRepo(deps.meta);
   if (!(await roles.rolesForUser(user.id)).some((one) => one.id === role.id)) await roles.assignToUser(user.id, role.id, link.createdBy, at);
   await settlePersonLinks(deps, user.id, at);
   return { row: link.rowKey };

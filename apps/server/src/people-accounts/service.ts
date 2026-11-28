@@ -21,7 +21,7 @@ import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
 import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
 import { sampleListsNaming } from '../apps/sample-data.js';
-import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
+import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, holdsOtherRoles, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
   meta: MetaDb;
@@ -389,6 +389,8 @@ async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
 /** Asks an account that already exists whether this row is theirs. The token opens nothing for anybody else. */
 async function askToConfirm(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, holder: User, at: number): Promise<InviteResult> {
   const { door, person, actorId } = ctx;
+  // Never to whoever runs the server, or to somebody another app gave a role: no mail goes, and nothing is asked.
+  if (holdsOtherRoles(await rolesRepo(deps.meta).rolesForUser(holder.id), door)) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
   // The role is judged now, so a request that could never finish is refused before anyone is mailed.
   const { start, zone } = await startAndZone(deps, ctx, row);
   await roleForStart(deps, door, start, zone, at);
