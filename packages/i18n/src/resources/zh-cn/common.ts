@@ -49,7 +49,7 @@ export default {
       "invalidIdentifier": "登录名或邮箱与密码不匹配。",
       "passwordSetSubtitleName": "请使用您的邮箱或登录名以及刚设置的密码登录。",
       "haveCode": "有代码？",
-      "idle": "由于一段时间未使用，你已被退出登录。屏幕上没有留下任何内容。"
+      "idle": "由于一段时间未使用，您已被退出登录。屏幕上没有留下任何内容。"
     },
     "forgot": {
       "title": "重置密码",
