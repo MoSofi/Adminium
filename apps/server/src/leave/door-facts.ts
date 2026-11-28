@@ -27,6 +27,8 @@ export interface DoorFacts {
   me: LeavePerson | null;
   userId: string;
   isHr: boolean;
+  /** Whether a person is one of the app's sample people: read once, when first asked. */
+  samples(): Promise<(employeeId: string) => boolean>;
 }
 
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
@@ -48,7 +50,27 @@ export async function loadDoor(db: LeaveDb, target: WriteTarget, rule: TableLeav
   const accounts = await deps.accounts(target.connectionId, target.table.id);
   const facts = deciderFacts(setup, accounts, covers, (id, day) => away.has(`${id}\u0000${day}`));
   const myId = byUser.get(userId);
-  return { db, target, rule, setup, kept, accounts, facts, me: myId === undefined ? null : (setup.people.get(myId) ?? null), userId, isHr: accounts.hr.has(userId) };
+  let samples: Promise<(employeeId: string) => boolean> | null = null;
+  const readSamples = async (): Promise<(employeeId: string) => boolean> => {
+    const people = target.view.table(rule.tables.people);
+    if (deps.samplePeople !== undefined) return deps.samplePeople(db, target.connectionId, people);
+    const found = new Set<string>();
+    for (const id of setup.people.keys()) if (await deps.isSamplePerson(db, target.connectionId, people, id)) found.add(id);
+    return (id) => found.has(id);
+  };
+  return {
+    db,
+    target,
+    rule,
+    setup,
+    kept,
+    accounts,
+    facts,
+    me: myId === undefined ? null : (setup.people.get(myId) ?? null),
+    userId,
+    isHr: accounts.hr.has(userId),
+    samples: () => (samples ??= readSamples()),
+  };
 }
 
 /** The day a wait is counted from: when it was asked, or when requests for its days closed. */

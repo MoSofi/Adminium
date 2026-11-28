@@ -22,8 +22,8 @@ export function replayLots(lots: readonly LotRow[], entries: readonly EntryRow[]
       state: lot.state,
       amount: lot.amount,
       carriedOut: sum('carry-out'),
-      // Days a change of terms took away leave the lot as days handed back do: they can no longer be spent from it.
-      restored: sum('restore-out', 'terms'),
+      // Days a change of terms took away, lent to an earlier year, or taken before go-live leave the lot as days handed back do: they can no longer be spent from it.
+      restored: sum('restore-out', 'terms', 'advance', 'opening'),
       lapsed: sum('lapse', 'lapse-fix'),
       restores: own.filter((entry) => entry.kind === 'restore-out').length,
       corrections: own.filter((entry) => entry.kind === 'lapse-fix').length,

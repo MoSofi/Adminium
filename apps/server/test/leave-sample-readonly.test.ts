@@ -35,6 +35,8 @@ const SAMPLE = {
       rows: [
         { id: 901, request_id: '501', ...owned, day: '2026-12-01', part: 'am', units: 500, live: 1, state: 'pending', kind: 'leave' },
         { id: 902, request_id: '502', ...owned, day: '2026-11-16', part: 'am', units: 500, state: 'displaced', kind: 'leave' },
+        // Ids as text: a number sent to a text column of SQLite is kept as `50.0`.
+        { id: 903, request_id: '502', ...owned, employee_id: String(SAM), leave_type_id: String(TYPE.annual), day: '2026-11-18', part: 'am', units: 500, live: 1, state: 'approved', kind: 'leave' },
       ],
     },
     { ref: 'notices', rows: [{ id: 801, employee_id: String(SAM), person_user_id: person, kind: 'asked', reason: 'yours', post_key: 'sample-notice-1' }] },
@@ -101,6 +103,21 @@ for (const [dialect, available] of LEGS) {
       expect(await image()).toBe(held);
     });
 
+    it('never puts their requests in a queue or the badge, and shows them in team and calendar marked as sample', async () => {
+      const queue = JSON.parse((await w.get('hana', door('/queue'))).body) as { data: { id: string }[]; badge: string };
+      // HR would decide both of the sample's waiting requests (501, and the change on 503): neither is here.
+      expect(queue.data).toEqual([]);
+      expect(queue.badge).toBe('0');
+      // The card still opens for HR: the sample is there to be looked at.
+      expect((await w.get('hana', door('/501/card'))).statusCode).toBe(200);
+      const teamReply = await w.get('hana', door('/team?from=2026-11-16&to=2026-11-20'));
+      const team = JSON.parse(teamReply.body) as { data: { person: string; sample?: true }[] };
+      expect(team.data.find((line) => line.person === String(SAM))).toMatchObject({ sample: true });
+      expect(team.data.filter((line) => line.person !== String(SAM)).every((line) => line.sample === undefined)).toBe(true);
+      const away = JSON.parse((await w.get('ann', door('/away?from=2026-11-16&to=2026-11-20'))).body) as { data: { rows: { person: string; sample?: true; days: { day: string }[] }[] } };
+      expect(away.data.rows.find((row) => row.person === String(SAM))).toMatchObject({ sample: true, days: [{ day: '2026-11-18' }] });
+    });
+
     it('says so on a quote, as data', async () => {
       const reply = await w.send('ann', 'POST', `/api/v1/data/${w.connectionId}/${w.t('leave_requests')}/dry-run`, { values: { employee_id: SAM, leave_type_id: TYPE.annual, first_day: '2026-12-15', last_day: '2026-12-15' } });
       expect(reply.statusCode, reply.body).toBe(200);
@@ -121,7 +138,7 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('says on every run\'s preview how many sample people it left out', async () => {
-      for (const body of [{ kind: 'recount', year: 2026, input: { reason: 'Check' } }, { kind: 'close', year: 2026 }]) {
+      for (const body of [{ kind: 'recount', year: 2026, input: { reason: 'Check' } }, { kind: 'close', year: 2026 }, { kind: 'leaver', scope: { employee_id: String(SAM) }, input: { last_day: '2026-12-31' } }, { kind: 'closure', year: 2026 }, { kind: 'opening', input: { go_live: '2026-12-01', balances: [{ employee_id: String(SAM), left: 1000 }] } }]) {
         const reply = await post('hana', kept('/runs'), body);
         expect(reply.statusCode, reply.body).toBe(201);
         const data = (JSON.parse(reply.body) as { data: { sampleSkipped: number; lines: { employee_id: string }[] } }).data;

@@ -13,7 +13,7 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import { AppError, ValidationFailedError } from '../../errors.js';
-import { applyReplay, openYears, postEntry, postLot } from '../apply.js';
+import { applyReplay, openYears, postEntry, postLot, syncHolidayRows } from '../apply.js';
 import { lotsToOpen, policyOn, type LeaveSetup } from '../facts.js';
 import { tellPeople } from '../notices.js';
 import { replayDays, replayLots } from '../replay-input.js';
@@ -21,7 +21,7 @@ import type { EntryRow, LotRow } from '../rows.js';
 import { applyContextOf } from './context.js';
 import type { PlannedLine, RunKind, RunPerson, RunRequest, StoredLine } from './types.js';
 
-interface TierChange {
+export interface TierChange {
   tier: string | null;
   /** What the year gives now, and what has been posted for it. */
   now: number;
@@ -58,9 +58,40 @@ const reasonOf = (request: RunRequest): string | null => {
   if (typeof raw !== 'string' || raw.trim().length > 200) throw new ValidationFailedError('Say why in a few words.', { fields: { reason: { code: 'invalid' } } });
   return raw.trim() === '' ? null : raw.trim();
 };
-const tierKey = (tier: string | null): string => tier ?? 'none';
+export const tierKey = (tier: string | null): string => tier ?? 'none';
 const ofYear = (lot: LotRow, year: number): boolean => lot.sourceYear === year && (lot.postKey.startsWith('grant:') || lot.postKey.startsWith(`terms:${String(year)}:`));
 const termVersionOf = (setup: LeaveSetup, personId: string): string => (setup.terms.get(personId) ?? []).map((term) => `${term.from}/${term.to ?? ''}/${term.patternId}/${String(term.share)}`).join(',');
+
+/**
+ * What a year gives now against what has been posted for it, tier by tier:
+ * its own grants and every change of terms made for it, from whichever year's
+ * lot a decrease came off. Only the tiers that differ.
+ */
+export function tierChanges(wanted: readonly { tier: string | null; amount: number }[], lots: readonly LotRow[], entries: readonly EntryRow[], year: number): TierChange[] {
+  const byId = new Map(lots.map((lot) => [lot.id, lot]));
+  const tiers = new Map<string, TierChange>();
+  const tierOf = (tier: string | null): TierChange => {
+    const key = tierKey(tier);
+    let held = tiers.get(key);
+    if (held === undefined) {
+      held = { tier, now: 0, was: 0, delta: 0 };
+      tiers.set(key, held);
+    }
+    return held;
+  };
+  for (const lot of wanted) tierOf(lot.tier).now += lot.amount;
+  for (const lot of lots) {
+    if (ofYear(lot, year)) tierOf(lot.tier).was += lot.amount;
+    // What a closed year was given or lost later sits in another year, under this year's name.
+    else if (lot.postKey.startsWith(`terms:${String(year)}:`)) tierOf(lot.tier).was += lot.amount;
+  }
+  // What a change of terms took away for this year, from whichever year's lot it came off.
+  for (const entry of entries) {
+    const lot = byId.get(entry.lotId);
+    if (lot !== undefined && entry.postKey.startsWith(`terms-out:${String(year)}:`)) tierOf(lot.tier).was -= entry.outUnits;
+  }
+  return [...tiers.values()].map((one) => ({ ...one, delta: one.now - one.was })).filter((one) => one.delta !== 0);
+}
 
 /** Where days handed to a closed year's person go: this year, or next if this one leaves too little time to take them. */
 function untilFor(ctx: RunPerson, today: string): string {
@@ -77,29 +108,7 @@ async function termsFor(ctx: RunPerson, year: number): Promise<{ typeId: string;
     // A year nobody has opened will open with the terms as they are.
     if (wanted.length === 0 || !lots.some((lot) => lot.sourceYear === year && lot.postKey.startsWith('grant:'))) continue;
     const entries = await ctx.kept.entries(lots.map((lot) => lot.id));
-    const byId = new Map(lots.map((lot) => [lot.id, lot]));
-    const tiers = new Map<string, TierChange>();
-    const tierOf = (tier: string | null): TierChange => {
-      const key = tierKey(tier);
-      let held = tiers.get(key);
-      if (held === undefined) {
-        held = { tier, now: 0, was: 0, delta: 0 };
-        tiers.set(key, held);
-      }
-      return held;
-    };
-    for (const lot of wanted) tierOf(lot.tier).now += lot.amount;
-    for (const lot of lots) {
-      if (ofYear(lot, year)) tierOf(lot.tier).was += lot.amount;
-      // What a closed year was given or lost later sits in another year, under this year's name.
-      else if (lot.postKey.startsWith(`terms:${String(year)}:`)) tierOf(lot.tier).was += lot.amount;
-    }
-    // What a change of terms took away for this year, from whichever year's lot it came off.
-    for (const entry of entries) {
-      const lot = byId.get(entry.lotId);
-      if (lot !== undefined && entry.postKey.startsWith(`terms-out:${String(year)}:`)) tierOf(lot.tier).was -= entry.outUnits;
-    }
-    const changes = [...tiers.values()].map((one) => ({ ...one, delta: one.now - one.was })).filter((one) => one.delta !== 0);
+    const changes = tierChanges(wanted, lots, entries, year);
     if (changes.length === 0) continue;
     const closed = lots.some((lot) => lot.sourceYear === year && lot.postKey.startsWith('grant:') && lot.state !== 'open');
     const into = closed ? core.yearOf(ctx.today) : year;
@@ -125,7 +134,7 @@ function takenFrom(lots: readonly LotRow[], entries: readonly EntryRow[], year: 
 }
 
 /** Where a decrease lands, lot by lot. Throws when the year has too little to take it from. */
-function takes(lots: readonly LotRow[], entries: readonly EntryRow[], year: number, tier: string | null, units: number): { lotId: string; units: number }[] {
+export function takes(lots: readonly LotRow[], entries: readonly EntryRow[], year: number, tier: string | null, units: number): { lotId: string; units: number }[] {
   let need = units;
   const out: { lotId: string; units: number }[] = [];
   for (const { lot, room } of takenFrom(lots, entries, year, tier)) {
@@ -190,6 +199,8 @@ export const termsRun: RunKind = {
         touched.add(one.lotId);
       }
     }
+    // A share under full time takes the public holidays on its days from the allowance (England): the rows follow the new terms, in a year still open.
+    if (!figures.closed) await syncHolidayRows(apply, figures.year, ctx.person.leftOn);
     await applyReplay(apply, { mode: 'absorb', touched: [...applied.made, ...touched] });
     await ctx.kept.update('runLines', lineId, { figures: { ...planned.figures, request: { ...(ctx.request.scope === undefined ? {} : { scope: ctx.request.scope }), ...(ctx.request.input === undefined ? {} : { input: ctx.request.input }) }, applied } });
     return tellPeople(ctx.db, { target: ctx.target, kept: ctx.kept, setup: ctx.setup, at: ctx.at }, ctx.deps, { kind: 'adjusted', requestId: null, step: null, key: `terms-${lineId}` }, [{ personId: ctx.person.id, reason: 'yours' }]);

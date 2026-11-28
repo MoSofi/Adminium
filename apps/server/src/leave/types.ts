@@ -109,6 +109,8 @@ export interface LeaveDeps {
   accounts: (connectionId: string, tableId: string) => Promise<LeaveAccounts>;
   /** Whether this person's row came from the app's sample data. */
   isSamplePerson: (db: LeaveDb, connectionId: string, people: ResolvedTable, employeeId: string) => Promise<boolean>;
+  /** The same for everyone, from one read: what a list of many people asks. Left out, each person is asked alone. */
+  samplePeople?: ((db: LeaveDb, connectionId: string, people: ResolvedTable) => Promise<(employeeId: string) => boolean>) | undefined;
   /** A notice's mail, queued inside the caller's transaction. */
   queueIn?: ((db: LeaveDb, input: LeaveMail) => Promise<{ id: unknown; settle: () => void } | null>) | undefined;
   /** The app that holds a table, for its outbox. */

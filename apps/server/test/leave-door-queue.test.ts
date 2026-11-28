@@ -12,6 +12,10 @@ interface Line {
   type?: { code: string };
   label?: string;
   proposal?: unknown;
+  askedAt?: string | null;
+  why?: string;
+  secondStep?: true;
+  step?: number | null;
 }
 interface Queue {
   data: Line[];
@@ -88,6 +92,37 @@ for (const [dialect, available] of LEGS) {
       expect(said(asked), asked.body).toBe('ok');
       const [line] = (await read('max')).data;
       expect(line).toMatchObject({ may: ['approve-change', 'decline-change'], proposal: { first_day: '2026-12-14', last_day: '2026-12-15' } });
+    });
+
+    it('says when each was asked, why it waits for me, and whether a second step follows', async () => {
+      const short = await make();
+      const long = await make({ first_day: '2026-12-14', last_day: '2026-12-21' });
+      const max = (await read('max')).data;
+      const lineOf = (id: unknown) => max.find((line) => line.id === String(id))!;
+      expect(lineOf(short.data.id)).toMatchObject({ why: 'decider' });
+      expect(lineOf(short.data.id).secondStep).toBeUndefined();
+      expect(lineOf(long.data.id)).toMatchObject({ why: 'decider', secondStep: true });
+      for (const line of max) expect(line.askedAt).toMatch(/^2026-11-17T09:4/);
+      const first = await w.send('max', 'POST', door(`/${String(long.data.id)}/decide`), { to: 'approved', seen: { status: 'pending', updated_at: long.data.updated_at } });
+      expect(said(first), first.body).toBe('ok');
+      const [hr] = (await read('hana')).data;
+      expect(hr).toMatchObject({ id: String(long.data.id), as: 'hr', why: 'hr', step: 2 });
+      expect(hr!.secondStep).toBeUndefined();
+      // Moved up while the manager is away; and to a cover once one is named.
+      await awayToday(w, PERSON.max, 'max');
+      expect((await read('cora')).data.map((line) => line.why)).toEqual(['next-up']);
+      await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['nia']!}', '2026-11-16', '2026-11-20')`);
+      expect((await read('nia')).data.map((line) => line.why)).toEqual(['cover']);
+    });
+
+    it('says what a change asks for, its reason and when it was asked', async () => {
+      const row = await make();
+      const approved = await w.send('max', 'POST', door(`/${String(row.data.id)}/decide`), { to: 'approved', seen: { status: 'pending', updated_at: row.data.updated_at } });
+      const after = JSON.parse(approved.body) as { data: { updated_at: string } };
+      const asked = await w.send('ann', 'POST', door(`/${String(row.data.id)}/change/ask`), { cancel: true, reason: 'Trip called off', seen: { status: 'approved', updated_at: after.data.updated_at } });
+      expect(said(asked), asked.body).toBe('ok');
+      const [line] = (await read('max')).data;
+      expect(line!.proposal).toEqual({ kind: 'cancel', cancel: true, first_day: null, last_day: null, first_part: null, last_part: null, reason: 'Trip called off', askedAt: expect.stringMatching(/^2026-11-17T09:4/) as unknown });
     });
 
     it('pages through ties on the same instant, each row once', async () => {

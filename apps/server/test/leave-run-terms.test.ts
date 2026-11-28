@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyReplay, openYears } from '../src/leave/apply.js';
+import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
 import { LEGS, said } from './whole-server.helpers.js';
 import { asking, clearLeave, inPersonTransaction, LEAVE_NOW, leaveAppManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 
@@ -68,6 +69,46 @@ for (const [dialect, available] of LEGS) {
       await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 1000, valid_to = NULL`);
     });
 
+    it('touches only the person a run is scoped to', async () => {
+      await openBob();
+      await inPersonTransaction(w, dialect, PERSON.ann, async (ctx) => {
+        await openYears(ctx, [2026]);
+        await applyReplay(ctx, { mode: 'absorb' });
+      }, TYPE.annual, LEAVE_NOW);
+      await w.rows(`UPDATE ${w.real('employment_terms')} SET share = 800`);
+      const anns = async () => (await w.rows(`SELECT amount FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.ann)}'`)).map((row) => Number(row['amount']));
+      const before = await anns();
+      const run = await terms('Fewer days');
+      expect(run.lines.map((line) => line.name)).toEqual(['Bob']);
+      expect((await apply(run.id)).applied).toHaveLength(1);
+      expect(await anns()).toEqual(before);
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_entries')} WHERE employee_id = '${String(PERSON.ann)}' AND kind = 'terms'`)).toEqual([]);
+    });
+
+    it('never gives more days for a lower share: the public holidays on its days come out of the new allowance (worked case)', async () => {
+      // England's 2026 bank holidays, every one on a weekday Bob works. Christmas Day is the world's own.
+      const extra = ['2026-01-01', '2026-04-03', '2026-04-06', '2026-05-04', '2026-05-25', '2026-08-31', '2026-12-28'];
+      for (const [i, day] of extra.entries()) await w.rows(`INSERT INTO ${w.real(refOf('days'))} (id, location_id, day, name, kind) VALUES (${String(300 + i)}, '1', '${day}', 'Bank holiday', 'holiday')`);
+      try {
+        await openBob();
+        const full = (await years()).find((one) => one.year === 2026)!;
+        // Full time: 25 days, with the 8 bank holidays on top.
+        expect(full).toMatchObject({ granted: 25_000, left: 25_000 });
+        await share(800);
+        const run = await terms();
+        // Part time: (25 + 8) × 4/5 = 26.4 days, with the 8 bank holidays taken from it.
+        expect(bob(run).figures).toMatchObject({ tiers: [{ tier: null, now: 26_400, was: 25_000, delta: 1400 }] });
+        expect((await apply(run.id)).applied).toHaveLength(1);
+        const holidays = await w.rows(`SELECT day, units FROM ${w.real('leave_days')} WHERE employee_id = '${String(PERSON.bob)}' AND kind = 'holiday' AND live IS NOT NULL`);
+        expect(holidays.reduce((sum, row) => sum + Number(row['units']), 0)).toBe(8000);
+        const part = (await years()).find((one) => one.year === 2026)!;
+        expect(part.left).toBe(26_400 - 8000);
+        expect(part.left).toBeLessThan(full.left);
+      } finally {
+        await w.rows(`DELETE FROM ${w.real(refOf('days'))} WHERE id >= 300`);
+      }
+    });
+
     it('gives an open year the days a higher share brings, lot by lot, and tells the person', async () => {
       await w.rows(`UPDATE ${w.real('policy_groups')} SET preset = 'germany'`);
       await share(800);
@@ -98,12 +139,14 @@ for (const [dialect, available] of LEGS) {
       expect(tier!.delta).toBeLessThan(0);
       await apply(run.id);
       expect(await entries()).toEqual(['grant:25000:0', `terms:0:${String(-tier!.delta)}`]);
-      expect((await lotsOf())[0]).toMatchObject({ amount: 25_000, moved: -tier!.delta, left: 25_000 + tier!.delta });
-      expect((await years()).find((one) => one.year === 2026)!.left).toBe(25_000 + tier!.delta);
+      // Half time from July takes Christmas Day from the allowance too.
+      expect((await lotsOf())[0]).toMatchObject({ amount: 25_000, moved: -tier!.delta, left: 25_000 + tier!.delta - 1000 });
+      expect((await years()).find((one) => one.year === 2026)!.left).toBe(25_000 + tier!.delta - 1000);
       expect((await terms('Again')).lines).toEqual([]);
       expect((await undo(run.id, [line.id])).undone).toEqual([line.id]);
       expect(await entries()).toEqual(['grant:25000:0']);
-      expect((await lotsOf())[0]).toMatchObject({ moved: 0, left: 25_000 });
+      // The holiday row stays: it follows the terms, which are still half time from July.
+      expect((await lotsOf())[0]).toMatchObject({ moved: 0, left: 24_000 });
     });
 
     it('never reopens a closed year: the difference lands in the current one', async () => {

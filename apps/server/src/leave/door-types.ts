@@ -9,8 +9,25 @@ import type { TableLeaveRule } from '../connections/effective-schema.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
 
-/** A change waiting on approved leave: new dates, or giving the whole request up. Its reason is the person's, said when they asked. */
-export type LeaveProposal = { first_day: string; last_day: string; first_part: string; last_part: string; reason?: string } | { cancel: true; reason?: string };
+/**
+ * A change waiting on approved leave: new dates, coming back early, or giving
+ * the whole request up. A request given up asks for no days, so its days are
+ * null. Its reason is the person's, said when they asked.
+ */
+export interface LeaveProposal {
+  kind: 'change' | 'back-early' | 'cancel';
+  first_day: string | null;
+  last_day: string | null;
+  first_part: string | null;
+  last_part: string | null;
+  reason: string | null;
+  askedAt: string | null;
+  /** The same as `kind: 'cancel'`, for readers of the shape before `kind`. */
+  cancel?: true;
+}
+
+/** Why a request waits for this person: they decide it, they cover, it moved up to them, or it is HR's. */
+export type QueueWhy = 'decider' | 'cover' | 'next-up' | 'hr';
 
 /** How somebody stands to one request. */
 export type DoorRole = 'person' | 'manager' | 'cover' | 'next-up' | 'hr';
@@ -29,18 +46,26 @@ export interface LeaveCard {
   updated_at: string | null;
   fits: boolean;
   may: string[];
+  /** When the person asked. */
+  askedAt: string | null;
+  /** Why it waits for the asker, while it does. */
+  why?: QueueWhy;
+  /** The asker's approval would be a first step, with a second to follow. */
+  secondStep?: true;
   proposal?: LeaveProposal;
   note?: string;
   noteNeeded?: true;
   type?: { id: string; code: string };
   label?: 'Time off';
   balance?: { year: number; before: number; after: number }[];
-  alsoAway?: { name: string; days: string[] }[];
+  /** `mine`: somebody who reports to the asker. */
+  alsoAway?: { name: string; days: string[]; mine?: true }[];
   events?: { kind: string; at: string | null; as_role: string | null; from_state: string | null; to_state: string | null; data: Record<string, unknown> | null }[];
 }
 
-export interface LeaveQueueLine extends Pick<LeaveCard, 'id' | 'status' | 'step' | 'name' | 'first_day' | 'last_day' | 'first_part' | 'last_part' | 'units' | 'updated_at' | 'may' | 'proposal' | 'type' | 'label'> {
+export interface LeaveQueueLine extends Pick<LeaveCard, 'id' | 'status' | 'step' | 'name' | 'first_day' | 'last_day' | 'first_part' | 'last_part' | 'units' | 'updated_at' | 'may' | 'askedAt' | 'secondStep' | 'proposal' | 'type' | 'label'> {
   as: Exclude<DoorRole, 'person'>;
+  why: QueueWhy;
 }
 
 export interface LeaveQueue {
@@ -61,8 +86,13 @@ export interface LeaveTeamDay {
 export interface LeaveTeamLine {
   person: string;
   name: string;
+  /** One of the app's sample people: shown, and nothing can be decided on them. */
+  sample?: true;
   days: LeaveTeamDay[];
 }
+
+/** The away answer, with the app's sample people marked. */
+export type LeaveAwayAnswer = Omit<Extract<core.AwayAnswer, { from: string }>, 'rows'> & { rows: (Extract<core.AwayAnswer, { from: string }>['rows'][number] & { sample?: true })[] };
 
 export interface ContestedRow {
   id: string;
@@ -109,7 +139,7 @@ export interface LeaveDoor {
   /** A manager's direct reports, or HR's anyone, day by day. */
   team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
   /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
-  away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<Extract<core.AwayAnswer, { from: string }>>;
+  away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<LeaveAwayAnswer>;
   /** The requests competing for a limit's places, as this person may weigh them. */
   contested(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { limitId: string; days: readonly string[] }): Promise<ContestedPreview>;
   /** Name somebody to decide for a person, between two days. */

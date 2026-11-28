@@ -97,6 +97,8 @@ export interface KeptRows {
   sickRecord(requestId: string): Promise<Row | null>;
   /** Who signed a first step, by request: the newest signature of each. */
   firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
+  /** Who approved each request as it stands, and as whom: the newest approval or approved change of each. */
+  approvers(requestIds: readonly string[]): Promise<Map<string, { userId: string; asRole: string | null }>>;
   /** The request a retry key already made, if any. */
   requestByKey(table: ResolvedTable, key: string): Promise<Row | null>;
   /** The next open requests after a place in the queue: those never stamped first, then by when they were asked. */
@@ -112,6 +114,13 @@ export interface KeptRows {
   laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
+  /** A request brought over whole, as an opening run writes it; and taken away again by its undo. */
+  insertRequest(of: ResolvedTable, values: Row): Promise<Row>;
+  removeRequests(of: ResolvedTable, ids: readonly string[]): Promise<void>;
+  /** One person's requests in these states, oldest first. */
+  requestsIn(of: ResolvedTable, employeeId: string, states: readonly string[]): Promise<Row[]>;
+  /** The day a person left, on their row of the company: the date records kept after somebody leaves count from. */
+  setLeftOn(employeeId: string, day: string | null): Promise<void>;
   /** Some requests, whole, by id. */
   requestRows(of: ResolvedTable, ids: readonly string[]): Promise<Row[]>;
   /** What the person wrote on a request, first written first. */
@@ -282,6 +291,20 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       }
       return out;
     },
+    async approvers(requestIds) {
+      const out = new Map<string, { userId: string; asRole: string | null }>();
+      for (let at = 0; at < requestIds.length; at += BATCH) {
+        const rows = (await db
+          .selectFrom(table('events').id as never)
+          .select(['id', 'request_id', 'by_user_id', 'as_role'] as never)
+          .where(db.dynamic.ref('kind'), 'in', ['approved', 'change-approved'] as never)
+          .where(db.dynamic.ref('request_id'), 'in', requestIds.slice(at, at + BATCH) as never)
+          .orderBy('id' as never)
+          .execute()) as Row[];
+        for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), { userId: String(row['by_user_id']), asRole: text(row['as_role']) });
+      }
+      return out;
+    },
     async openRequests(of, after, limit) {
       const [atRef, idRef] = [sql.ref('asked_at'), sql.ref('id')];
       const idValue = (value: string): unknown => (of.columns.get('id')?.textish === true || !/^\d+$/.test(value) ? value : Number(value));
@@ -324,6 +347,27 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async openRequestsOf(of, employeeId) {
       return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async insertRequest(of, values) {
+      const written = bound(of, values);
+      if (dialect !== 'mysql') return (await db.insertInto(of.id as never).values(written as never).returningAll().executeTakeFirstOrThrow()) as Row;
+      const result = await db.insertInto(of.id as never).values(written as never).executeTakeFirstOrThrow();
+      return { ...written, id: written['id'] ?? (result.insertId === undefined ? undefined : Number(result.insertId)) };
+    },
+    async removeRequests(of, ids) {
+      for (let at = 0; at < ids.length; at += BATCH) await db.deleteFrom(of.id as never).where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute();
+    },
+    async requestsIn(of, employeeId, states) {
+      if (states.length === 0) return [];
+      return (await eq(db.selectFrom(of.id as never).selectAll().where(db.dynamic.ref('status'), 'in', [...states] as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async setLeftOn(employeeId, day) {
+      const of = view.table(rule.tables.people);
+      const column = of.columns.get('left_on');
+      if (column === undefined) return;
+      const key = of.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(of.columns.get(key)?.logicalType ?? '');
+      await eq(db.updateTable(of.id as never).set({ left_on: day === null ? null : bindWriteValue(column, day, dialect) } as never), key, whole ? Number(employeeId) : employeeId).execute();
     },
     async requestRows(of, ids) {
       const out: Row[] = [];

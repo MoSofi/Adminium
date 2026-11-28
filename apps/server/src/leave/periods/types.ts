@@ -81,6 +81,11 @@ export type PeriodDeps = LeaveDeps & {
   settleOn: (db: LeaveDb, dialect: WriteTarget['dialect']) => LeaveSettle;
   /** A notice's words in the language of the person it is for. Left out, US English. */
   wordsFor?: ((userId: string | null) => Promise<ExpiryWords>) | undefined;
+  /**
+   * Sets, or with no day clears, when a leaver's access ends, through the app's
+   * people door, reading their row on `db`. Null: the app keeps no staff accounts.
+   */
+  leaverAccess?: ((db: LeaveDb, input: { connectionId: string; peopleTable: string; employeeId: string; lastDay: string | null; actorId: string; at: number }) => Promise<{ userId: string | null; accessEndsAt: number | null } | null>) | undefined;
   /** Whether a notice reached the person. Left out, only their having seen it proves it. */
   proveNotice?: ((target: WriteTarget, db: LeaveDb, input: ProofInput) => Promise<{ proved: boolean; missing: string | null }>) | undefined;
 };
