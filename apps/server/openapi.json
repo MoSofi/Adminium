@@ -5749,7 +5749,8 @@
                               "none",
                               "invited",
                               "active",
-                              "suspended"
+                              "suspended",
+                              "sample"
                             ]
                           },
                           "signInName": {
@@ -6078,7 +6079,8 @@
                         "none",
                         "invited",
                         "active",
-                        "suspended"
+                        "suspended",
+                        "sample"
                       ]
                     }
                   },
@@ -7036,62 +7038,115 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "first_day": {
-                    "type": "string"
-                  },
-                  "last_day": {
-                    "type": "string"
-                  },
-                  "first_part": {
-                    "type": "string",
-                    "enum": [
-                      "full",
-                      "am",
-                      "pm"
-                    ]
-                  },
-                  "last_part": {
-                    "type": "string",
-                    "enum": [
-                      "full",
-                      "am",
-                      "pm"
-                    ]
-                  },
-                  "seen": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "status": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
+                      "first_day": {
+                        "type": "string"
                       },
-                      "updated_at": {
-                        "anyOf": [
-                          {
+                      "last_day": {
+                        "type": "string"
+                      },
+                      "first_part": {
+                        "type": "string",
+                        "enum": [
+                          "full",
+                          "am",
+                          "pm"
+                        ]
+                      },
+                      "last_part": {
+                        "type": "string",
+                        "enum": [
+                          "full",
+                          "am",
+                          "pm"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "seen": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
                             "type": "string",
+                            "minLength": 1,
                             "maxLength": 64
                           },
-                          {
-                            "type": "null"
+                          "updated_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
-                        ]
+                        },
+                        "required": [
+                          "status"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
-                      "status"
+                      "first_day",
+                      "last_day",
+                      "seen"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "cancel": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "seen": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "updated_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "cancel",
+                      "seen"
                     ],
                     "additionalProperties": false
                   }
-                },
-                "required": [
-                  "first_day",
-                  "last_day",
-                  "seen"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -9159,28 +9214,53 @@
                             }
                           },
                           "proposal": {
-                            "type": "object",
-                            "properties": {
-                              "first_day": {
-                                "type": "string"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "first_day": {
+                                    "type": "string"
+                                  },
+                                  "last_day": {
+                                    "type": "string"
+                                  },
+                                  "first_part": {
+                                    "type": "string"
+                                  },
+                                  "last_part": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "first_day",
+                                  "last_day",
+                                  "first_part",
+                                  "last_part"
+                                ],
+                                "additionalProperties": false
                               },
-                              "last_day": {
-                                "type": "string"
-                              },
-                              "first_part": {
-                                "type": "string"
-                              },
-                              "last_part": {
-                                "type": "string"
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cancel": {
+                                    "type": "boolean",
+                                    "enum": [
+                                      true
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "cancel"
+                                ],
+                                "additionalProperties": false
                               }
-                            },
-                            "required": [
-                              "first_day",
-                              "last_day",
-                              "first_part",
-                              "last_part"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "type": {
                             "type": "object",
@@ -10013,28 +10093,53 @@
                           }
                         },
                         "proposal": {
-                          "type": "object",
-                          "properties": {
-                            "first_day": {
-                              "type": "string"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "first_day": {
+                                  "type": "string"
+                                },
+                                "last_day": {
+                                  "type": "string"
+                                },
+                                "first_part": {
+                                  "type": "string"
+                                },
+                                "last_part": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "first_day",
+                                "last_day",
+                                "first_part",
+                                "last_part"
+                              ],
+                              "additionalProperties": false
                             },
-                            "last_day": {
-                              "type": "string"
-                            },
-                            "first_part": {
-                              "type": "string"
-                            },
-                            "last_part": {
-                              "type": "string"
+                            {
+                              "type": "object",
+                              "properties": {
+                                "cancel": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "cancel"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "first_day",
-                            "last_day",
-                            "first_part",
-                            "last_part"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         "note": {
                           "type": "string"
@@ -10201,6 +10306,83 @@
       }
     },
     "/api/v1/leave/{connectionId}/covers": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "for_employee_id": {
+                            "type": "string"
+                          },
+                          "for_name": {
+                            "type": "string"
+                          },
+                          "cover_employee_id": {
+                            "type": "string"
+                          },
+                          "cover_name": {
+                            "type": "string"
+                          },
+                          "from_day": {
+                            "type": "string"
+                          },
+                          "to_day": {
+                            "type": "string"
+                          },
+                          "for_user_id": {
+                            "type": "string"
+                          },
+                          "cover_user_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "for_employee_id",
+                          "for_name",
+                          "cover_employee_id",
+                          "cover_name",
+                          "from_day",
+                          "to_day"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "requestBody": {
           "required": true,
@@ -10219,6 +10401,29 @@
                     "minLength": 1,
                     "maxLength": 64
                   },
+                  "cover": {
+                    "type": "object",
+                    "properties": {
+                      "employee": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "employee"
+                    ],
+                    "additionalProperties": false
+                  },
                   "from_day": {
                     "type": "string"
                   },
@@ -10228,7 +10433,6 @@
                 },
                 "required": [
                   "for_user_id",
-                  "cover_user_id",
                   "from_day",
                   "to_day"
                 ],
@@ -10269,6 +10473,12 @@
                         "cover_user_id": {
                           "type": "string"
                         },
+                        "cover_employee_id": {
+                          "type": "string"
+                        },
+                        "cover_name": {
+                          "type": "string"
+                        },
                         "from_day": {
                           "type": "string"
                         },
@@ -10280,6 +10490,8 @@
                         "id",
                         "for_user_id",
                         "cover_user_id",
+                        "cover_employee_id",
+                        "cover_name",
                         "from_day",
                         "to_day"
                       ],
@@ -10541,12 +10753,16 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "sampleSkipped": {
+                          "type": "number"
                         }
                       },
                       "required": [
                         "run",
                         "lines",
-                        "nextCursor"
+                        "nextCursor",
+                        "sampleSkipped"
                       ],
                       "additionalProperties": false
                     }
@@ -25749,6 +25965,20 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "changing": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -26099,6 +26329,12 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "inAllowance": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -26132,6 +26368,39 @@
                             "null"
                           ]
                         },
+                        "years": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "year": {
+                                "type": "number"
+                              },
+                              "days": {
+                                "type": "string"
+                              },
+                              "before": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "after": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "year",
+                              "days",
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "deciders": {
                           "type": "array",
                           "items": {
@@ -26144,11 +26413,15 @@
                                   },
                                   "userId": {
                                     "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
                                   "step",
-                                  "userId"
+                                  "userId",
+                                  "name"
                                 ],
                                 "additionalProperties": false
                               },
@@ -26173,6 +26446,23 @@
                               }
                             ]
                           }
+                        },
+                        "startsAs": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "approved",
+                                "recorded",
+                                "reported",
+                                "undecidable"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "refusal": {
                           "anyOf": [
@@ -26212,7 +26502,9 @@
                         "balanceAfter",
                         "shortBy",
                         "year",
+                        "years",
                         "deciders",
+                        "startsAs",
                         "refusal"
                       ],
                       "additionalProperties": false
