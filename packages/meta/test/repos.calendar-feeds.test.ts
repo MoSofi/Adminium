@@ -48,6 +48,25 @@ for (const dialect of TEST_DIALECTS) {
       expect(await feeds.nonceOf(fresh)).toBe(made);
     });
 
+    it('a delete ends one row\'s links everywhere, or only where it is named, and nobody else\'s', async () => {
+      const feeds = calendarFeedsRepo(meta());
+      const one = { ...KEY, tableName: '@leave', rowKey: 'usr_leaver' };
+      await feeds.ensure(one, T0);
+      await feeds.ensure({ ...one, connectionId: 'conn_two' }, T0);
+      await feeds.ensure({ ...one, appKey: 'other' }, T0);
+      const kept = await feeds.ensure({ ...one, rowKey: 'usr_stays' }, T0);
+      const booking = await feeds.ensure({ ...KEY, rowKey: 'usr_leaver' }, T0);
+      expect(await feeds.deleteFor({ tableName: '@leave', rowKey: 'usr_leaver', connectionId: 'conn_two' })).toBe(1);
+      expect(await feeds.nonceOf({ ...one, connectionId: 'conn_two' })).toBeNull();
+      expect(await feeds.nonceOf(one)).not.toBeNull();
+      expect(await feeds.deleteFor({ tableName: '@leave', rowKey: 'usr_leaver' })).toBe(2);
+      expect(await feeds.nonceOf(one)).toBeNull();
+      expect(await feeds.nonceOf({ ...one, appKey: 'other' })).toBeNull();
+      expect(await feeds.nonceOf({ ...one, rowKey: 'usr_stays' })).toBe(kept);
+      expect(await feeds.nonceOf({ ...KEY, rowKey: 'usr_leaver' })).toBe(booking);
+      expect(await feeds.deleteFor({ tableName: '@leave', rowKey: 'usr_leaver' })).toBe(0);
+    });
+
     it('two renews at once leave one live nonce', async () => {
       const feeds = calendarFeedsRepo(meta());
       const key = { ...KEY, rowKey: 'renewed-at-once' };

@@ -19,6 +19,13 @@ export interface CalendarFeedKey {
   rowKey: string;
 }
 
+/**
+ * The table name a person's LEAVE feed keeps its nonce under, with their
+ * account id as the row key (`apps/server/src/leave/feed.ts`): `@` is in no
+ * table's id, so it can never be a booked table's.
+ */
+export const LEAVE_FEED_TABLE = '@leave';
+
 const newNonce = (): string => randomBytes(16).toString('hex');
 
 function fits(key: CalendarFeedKey): boolean {
@@ -89,6 +96,18 @@ export function calendarFeedsRepo(meta: MetaDb) {
         }
       }
       throw new Error('A calendar feed could not be renewed.');
+    },
+
+    /**
+     * Every link of one row (or, for a leave feed, one account) gone, on every
+     * database and app unless they are named: each stops at once. Answers how
+     * many were removed.
+     */
+    async deleteFor(key: Pick<CalendarFeedKey, 'tableName' | 'rowKey'> & Partial<Pick<CalendarFeedKey, 'connectionId' | 'appKey'>>): Promise<number> {
+      let query = db.deleteFrom(table).where('tableName', '=', key.tableName).where('rowKey', '=', key.rowKey);
+      if (key.connectionId !== undefined) query = query.where('connectionId', '=', key.connectionId);
+      if (key.appKey !== undefined) query = query.where('appKey', '=', key.appKey);
+      return Number((await query.executeTakeFirst()).numDeletedRows);
     },
   };
 }
