@@ -41,7 +41,7 @@
  */
 import { createHmac } from 'node:crypto';
 
-import { filesRepo, holdsRepo, isRowHeld, packJson, readJson, readLogRepo, rolesRepo, SYSTEM_ACTOR_LABEL, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
+import { calendarFeedsRepo, filesRepo, holdsRepo, LEAVE_FEED_TABLE, isRowHeld, packJson, readJson, readLogRepo, rolesRepo, SYSTEM_ACTOR_LABEL, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import { deriveKey } from '../config/secrets.js';
@@ -296,6 +296,8 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
         }
       }
     }
+    // Their own leave feed, on every app: the account is gone, so no link of it may open again.
+    feeds += await calendarFeedsRepo({ ...meta, db: trx }).deleteFor({ tableName: LEAVE_FEED_TABLE, rowKey: id });
     out['calendar-feeds'] = feeds;
   });
   if (avatar !== null) {

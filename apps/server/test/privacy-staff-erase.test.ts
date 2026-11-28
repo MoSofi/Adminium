@@ -22,7 +22,7 @@
  * engine with a SQLite source (`META_ENGINES`): the erasure writes the audit
  * log, the read log and the account.
  */
-import { holdsRepo, notificationsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { calendarFeedsRepo, holdsRepo, LEAVE_FEED_TABLE, notificationsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -261,6 +261,10 @@ for (const engine of META_ENGINES) {
       await readLogRepo(s.meta).record([{ actorId: ann, actorLabel: 'Ann', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '701', subjectKey: null, door: 'record' }]);
       const link = await personLinksRepo(s.meta).open({ installId: (await s.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'hr').executeTakeFirstOrThrow()).id, tableRef: s.t('employees'), rowKey: '700', userId: ann, createdBy: s.ids['owner']! });
       expect(link.ok).toBe(true);
+      // Her own leave feed, and somebody else's that stays.
+      const feed = (who: string) => ({ connectionId: s.connectionId, appKey: 'hr', tableName: LEAVE_FEED_TABLE, rowKey: s.ids[who]! });
+      await calendarFeedsRepo(s.meta).ensure(feed('ann'), Date.now());
+      await calendarFeedsRepo(s.meta).ensure(feed('hana'), Date.now());
       await suspend(s);
       // Her download, kept under her account, written and then taken with her.
       const asked = await s.send('owner', 'POST', '/api/v1/privacy/staff/exports', { userId: ann });
@@ -287,6 +291,7 @@ for (const engine of META_ENGINES) {
       const entry = await s.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', 'privacy.erase').executeTakeFirstOrThrow();
       expect(json(entry.changes)).toMatchObject({ after: { userId: ann, pseudonym } });
       expect(JSON.stringify(json(entry.changes))).not.toContain('ann@hr.test');
+      expect([await calendarFeedsRepo(s.meta).nonceOf(feed('ann')), typeof (await calendarFeedsRepo(s.meta).nonceOf(feed('hana')))]).toEqual([null, 'string']);
       expect((await row(s, 'employees', 700))['full_name']).toBeNull();
       expect(await notice(s, told.byId)).toEqual({ actorLabel: pseudonym, actorId: ann, title: `${pseudonym} mentioned you`, body: `Annual plan: ${pseudonym}'s note` });
       expect(await notice(s, told.legacy)).toEqual({ actorLabel: 'Ann', actorId: null, title: 'Ann mentioned you', body: 'Contracts' });

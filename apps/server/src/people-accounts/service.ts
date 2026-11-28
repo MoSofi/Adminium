@@ -4,7 +4,7 @@
  * caller may read it, and says where their account stands.
  */
 import { isErasedAddress } from '../privacy/erase-values.js';
-import { appTablesRepo, auditRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
+import { appTablesRepo, auditRepo, calendarFeedsRepo, connectionTenantConfig, isDuplicateKeyError, isNoMailbox, isSignInName, LEAVE_FEED_TABLE, passwordResetsRepo, personLinksRepo, rolesRepo, sessionsRepo, signInKey, signInNameOf, usersRepo, type MetaDb, type PersonLink, type Role, type User } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
 
@@ -429,6 +429,8 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
       await roles.assignToUser(holder.id, role.id, actorId, at);
       await sessionsRepo(inTransaction).revokeAllForUser(holder.id, at);
       await passwordResetsRepo(inTransaction).retireFor([holder.id], at);
+      // The leave feed they had: a link handed out before they left never opens again.
+      await calendarFeedsRepo(inTransaction).deleteFor({ tableName: LEAVE_FEED_TABLE, rowKey: holder.id });
       return true;
     });
   const column = door.block.address;

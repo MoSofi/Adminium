@@ -4,7 +4,7 @@
  * own holder can say yes. A stopped one comes back only by a rehire naming the
  * row it last held, with nothing of how it used to sign in.
  */
-import { jobsRepo, personLinksRepo, rolesRepo, usersRepo, type User } from '@adminium/meta';
+import { calendarFeedsRepo, jobsRepo, LEAVE_FEED_TABLE, personLinksRepo, rolesRepo, usersRepo, type User } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PEOPLE_ACCESS_END_JOB } from '../src/people-accounts/end-access.js';
@@ -163,6 +163,9 @@ for (const [dialect, available] of LEGS) {
       it('on a new row: nothing of the old sign-in survives, and the invitation opens it', async () => {
         const { user, key } = await leaver();
         await s.meta.db.updateTable('adminium_users').set({ totpSecretEncrypted: 'sealed', totpEnabled: 1 as never, recoveryCodes: '["x"]' as never }).where('id', '=', user.id).execute();
+        // The leave feed they had before they left.
+        const feed = { connectionId: s.connectionId, appKey: 'hr', tableName: LEAVE_FEED_TABLE, rowKey: user.id };
+        await calendarFeedsRepo(s.meta).ensure(feed, Date.now());
         const back = await row(user.email);
         const got = await invite({ row: back, rehireOf: key, deliver: 'slip' });
         expect(got).toMatchObject({ outcome: 'invited', userId: user.id });
@@ -172,6 +175,7 @@ for (const [dialect, available] of LEGS) {
         expect((await s.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: ip(), payload: { email: user.email, password: ADMIN_PASSWORD } })).statusCode).toBe(401);
         expect((await s.app.inject({ method: 'POST', url: '/api/v1/auth/password/reset', remoteAddress: ip(), payload: { token: got.slip!.token, newPassword: NEW_PASSWORD } })).statusCode).toBe(200);
         expect(await holderOf(back)).toBe(user.id);
+        expect(await calendarFeedsRepo(s.meta).nonceOf(feed)).toBeNull();
       });
 
       it('on the row they left', async () => {
