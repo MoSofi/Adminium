@@ -48,7 +48,7 @@ const manifest = (): Record<string, unknown> => ({
         access: 'named',
         readLog: { subject: 'person_id' },
         label: { 'en-US': 'Letter' },
-        labelPlural: { 'en-US': 'Letters' },
+        labelPlural: { 'en-US': 'Letters', 'de-DE': 'Briefe' },
         columns: [
           id,
           { ref: 'person_id', type: 'fk', references: 'people', nullable: false },
@@ -241,6 +241,27 @@ for (const [dialect, reachable] of LEGS) {
       expect(arabic.locale).toBe('ar-EG');
       expect(arabic.classes[0]!.words.keep).toContain('سنتان');
       expect(arabic.server.find((one) => one.key === 'notifications')!.words.keep).toContain('٩٠ يومًا');
+    });
+
+    it('lets Record keeping count rows in the reader\'s words, and count its log before the page it writes', async () => {
+      const counted = async (): Promise<string | undefined> =>
+        dataOf<{ apps: { classes: { counts: { ref: string; label: string }[] }[] }[] }>(await s.get('kim', '/api/v1/privacy/records/classes')).apps[0]!.classes[0]!.counts.find((one) => one.ref === 'letters')?.label;
+      expect(await counted()).toBe('Letter');
+      const person = (await s.rows(`SELECT id FROM ${s.t('people').split('.').pop()!}`))[0]!['id'];
+      const second = await s.make('rita', 'letters', { person_id: Number(person), title: 'Another', on_day: '2026-02-02' });
+      expect(said(second), second.body).toBe('ok');
+      expect(await counted()).toBe('Letters');
+      expect(said(await s.send('kim', 'PATCH', '/api/v1/me/prefs', { locale: 'de_DE' }))).toBe('ok');
+      try {
+        expect(await counted()).toBe('Briefe');
+      } finally {
+        await s.send('kim', 'PATCH', '/api/v1/me/prefs', { locale: 'en_US' });
+      }
+      await s.meta.db.deleteFrom('adminium_read_log').execute();
+      await s.get('owner', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('letters'))}/${String(dataOf<{ id: unknown }>(second).id)}`);
+      const log = (await s.get('kim', '/api/v1/privacy/records/log')).json() as { data: unknown[]; total: number; all: number };
+      expect(log.data).toHaveLength(1);
+      expect({ total: log.total, all: log.all }).toEqual({ total: 1, all: 1 });
     });
   });
 }

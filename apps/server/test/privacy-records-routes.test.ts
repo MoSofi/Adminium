@@ -196,7 +196,8 @@ for (const [dialect, reachable] of LEGS) {
         options: { who: { id: string }[]; whose: { key: string; label: string }[] };
       };
       expect(reply.total).toBe(2);
-      expect(reply.all).toBeGreaterThanOrEqual(3);
+      // Counted before this page is written to the log: the two opens, and nothing of the page itself.
+      expect(reply.all).toBe(2);
       expect(reply.data.every((row) => row.whose === 'Noa' && row.app === 'Staff')).toBe(true);
       expect(reply.data.find((row) => row.actorId === s.ids['rita'])?.top).toBe(false);
       expect(reply.data.some((row) => row.top)).toBe(true);
