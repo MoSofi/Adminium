@@ -18,6 +18,7 @@ import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
 import { Funnel } from './Funnel.js';
+import { LineAreaChart } from './LineAreaChart.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
 import { SankeyChart } from './SankeyChart.js';
@@ -173,5 +174,24 @@ describe('TimelineLanesChart under rtl', () => {
         dir={dir}
       />
     ));
+  });
+});
+
+describe('LineAreaChart under rtl', () => {
+  it('pins the first and last time labels to physical anchors only under rtl', () => {
+    const data = [0, 1, 2, 3, 4].map((i) => ({ x: new Date(Date.UTC(2026, 10, 2 + i)), y: 10 + i * 3 }));
+    const chart = (dir: ChartDir) => <LineAreaChart data={data} labels={{ label: 'Signups' }} dir={dir} />;
+    const timeLabels = (list: SVGTextElement[]) =>
+      list.filter((t) => t.getAttribute('class') === 'adm-chart-axis-label');
+    const ltr = texts(chart('ltr'), 'ltr');
+    expect(ltr.some((t) => t.hasAttribute('direction') || t.hasAttribute('unicode-bidi'))).toBe(false);
+    expect(timeLabels(ltr).map((t) => t.getAttribute('text-anchor'))).toEqual(['start', 'end']);
+    cleanup();
+    const rtl = timeLabels(texts(chart('rtl'), 'rtl'));
+    expect(rtl).toHaveLength(2);
+    for (const t of rtl) {
+      expect(t.getAttribute('direction')).toBe('ltr');
+      expect(t.getAttribute('unicode-bidi')).toBe('plaintext');
+    }
   });
 });
