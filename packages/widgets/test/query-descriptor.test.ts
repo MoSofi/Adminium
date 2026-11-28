@@ -89,7 +89,17 @@ describe('queryDescriptorSchema', () => {
     expect(parsed.window?.compareToPrior).toBe(false);
   });
 
+  it('accepts a leave figure, with its count of a confidential table', () => {
+    const parsed = queryDescriptorSchema.parse({ ...minimal, kind: 'leave-figures', source: { name: 'leave_requests' }, shape: 'record-list', leave: { figure: 'needs-you', confidential: { table: 'confidential_documents', column: 'expires_on' } } });
+    expect(parsed.leave).toEqual({ figure: 'needs-you', confidential: { table: 'confidential_documents', column: 'expires_on', days: 90 } });
+    expect(queryDescriptorSchema.parse({ ...minimal, kind: 'leave-figures', shape: 'single-metric', leave: { figure: 'tiles', metric: 'awayToday', year: 2026 } }).leave?.metric).toBe('awayToday');
+  });
+
   it.each([
+    ['a leave figure there is not', { kind: 'leave-figures', leave: { figure: 'sickest' } }],
+    ['a leave figure with a word it does not take', { kind: 'leave-figures', leave: { figure: 'tiles', by: 'person' } }],
+    ['a tile there is not', { kind: 'leave-figures', leave: { figure: 'tiles', metric: 'sickDays' } }],
+    ['a confidential count over a year ahead', { kind: 'leave-figures', leave: { figure: 'needs-you', confidential: { table: 't', column: 'c', days: 400 } } }],
     ['unknown shape', { shape: 'pie' }],
     ['missing connectionId', { connectionId: undefined }],
     ['missing source name', { source: {} }],

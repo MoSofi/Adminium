@@ -177,6 +177,48 @@ export const bookingOccupancySchema = z
   .strict();
 
 /**
+ * `kind: 'leave-figures'` — the leave figures of a WHOLE company, worked out
+ * on the server from its leave rows. `source` is the table carrying the leave
+ * word (its requests). Whole or refused: answered only to a reader whose roles
+ * show that table's personal columns and whom no row limit holds on any leave
+ * table (`403 TEAM_FIGURE_WHOLE_ONLY`). A figure never names a leave type, a
+ * team of fewer than five people gets none, and nobody is ranked.
+ *
+ * `figure` picks one, each answered in one shape:
+ *
+ * - `tiles` — `record` (people, active, joining, leaving, awayToday, waiting,
+ *   waitingManager, waitingHr, waitingChange, taken, booked, pending; days are
+ *   days, not units), or one of them as a `single-metric` named by `metric`;
+ * - `away-today` — `single-metric`: people away today, public holidays aside;
+ * - `weeks` — `multi-timeseries`: `approved` and `waiting`, people a week, for
+ *   the six weeks from next Monday; a person counts once a week;
+ * - `months` — `timeseries`: annual leave taken a month of `year`, so far;
+ * - `by-team` — `categorical`: annual leave taken a team, in a fixed order,
+ *   with the teams too small to show under `withheld`;
+ * - `closing` — `categorical`: how many people `year`'s close would carry,
+ *   lapse or hold (no notice, away), with nothing written;
+ * - `needs-you` — `record-list`: what waits for HR, with `badge`; `confidential`
+ *   adds a bare count of that table's rows whose date column falls in the next
+ *   `days`, only for a reader who holds that table's read;
+ * - `setup` — `record`: Get started's checks. HR's alone.
+ */
+export const leaveFiguresSchema = z
+  .object({
+    figure: z.enum(['tiles', 'away-today', 'weeks', 'months', 'by-team', 'closing', 'needs-you', 'setup']),
+    year: z.number().int().min(1970).max(9999).optional(),
+    metric: z.enum(['people', 'active', 'joining', 'leaving', 'awayToday', 'waiting', 'waitingManager', 'waitingHr', 'waitingChange', 'taken', 'booked', 'pending']).optional(),
+    confidential: z
+      .object({
+        table: z.string().min(1).max(200),
+        column: z.string().min(1).max(128),
+        days: z.number().int().min(1).max(366).default(90),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+/**
  * `kind: 'calendar-connections'` — how many people of a table have a connected
  * calendar, by state; `source` is the table whose rows may connect. Answered
  * only to a reader no row limit holds on it (`403 TEAM_FIGURE_WHOLE_ONLY`), as
@@ -184,7 +226,7 @@ export const bookingOccupancySchema = z
  * `not-connected`) or as a `single-metric` of those connected.
  */
 export const queryDescriptorSchema = z.object({
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -288,6 +330,8 @@ export const queryDescriptorSchema = z.object({
   counts: countsJoinSchema.optional(),
   /** `kind: 'booking-occupancy'` only: which days, and which states count. */
   occupancy: bookingOccupancySchema.optional(),
+  /** `kind: 'leave-figures'` only (and required there): which figure. */
+  leave: leaveFiguresSchema.optional(),
   /**
    * `kind: 'team-figures'` — figures of a WHOLE team: what every person owns
    * of a table, added up, with a target from a second table and the cover of
@@ -329,3 +373,4 @@ export type QueryFilterNode = z.infer<typeof filterNodeSchema>;
 export type BucketUnit = z.infer<typeof bucketUnitSchema>;
 export type CapacityCountsAsk = z.infer<typeof capacityCountsSchema>;
 export type CountsJoin = z.infer<typeof countsJoinSchema>;
+export type LeaveFiguresAsk = z.infer<typeof leaveFiguresSchema>;

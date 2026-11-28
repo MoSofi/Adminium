@@ -133,6 +133,12 @@ export function leavePeopleDoorManifest(): Doc {
   return doc;
 }
 
+/** HR sees the requests' personal columns, as the app gives it: without that, the leave figures are refused to HR too. */
+export function withHrReadPii(doc: Doc): Doc {
+  doc['roles'] = (doc['roles'] as { key: string; permissions: string[] }[]).map((role) => (role.key === 'hr' ? { ...role, permissions: [...role.permissions, 'table:@leave_requests:read_pii'] } : role));
+  return doc;
+}
+
 /** The company, on this engine. */
 export async function leaveWorld(dialect: Dialect, manifest: Doc = leaveAppManifest(), files?: Record<string, string>, meta?: MetaDb, extra: readonly ExtraPerson[] = [], clock: () => number = () => LEAVE_NOW): Promise<LeaveWorld> {
   const s = await wholeServer(dialect, manifest, { people: { max: ['staff'], ann: ['staff'], bob: ['staff'], hana: ['staff', 'hr'], ...Object.fromEntries(extra.map((one) => [one.who, [...(one.roles ?? ['staff'])]])) }, compose: { leaveClock: clock }, ...(files === undefined ? {} : { files }), ...(meta === undefined ? {} : { meta }) });

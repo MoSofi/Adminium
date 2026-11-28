@@ -10,7 +10,7 @@ import type { ExpiryWords } from '../expiry-words.js';
 import type { LeaveDb, LeaveDeps, LeaveSettle } from '../types.js';
 import type { RunRequest } from './api.js';
 
-export type { ExpiryView, LineView, Periods, RunRequest, RunView } from './api.js';
+export type { ExpiryView, LeaveClosing, LineView, Periods, RunRequest, RunView } from './api.js';
 
 /** One person's facts, read on the connection the step runs on. */
 export interface RunPerson {

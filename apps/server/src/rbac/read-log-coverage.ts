@@ -20,8 +20,12 @@
  */
 export type ReadLogMark = { kind: 'refused' | 'reads-no-logged-table' | 'writes-the-log'; why: string };
 
-/** The files that may open the wall. */
-export const READ_LOG_DOOR_FILES: readonly string[] = ['routes/data/index.ts', 'files/read-limited.ts', 'routes/audit/index.ts'];
+/**
+ * The files that may open the wall. One of them logs nothing, because it opens
+ * no row: the leave figures' confidential count, a bare number of a logged
+ * table's rows for a holder of its read (`widget-data/leave-figures.ts`).
+ */
+export const READ_LOG_DOOR_FILES: readonly string[] = ['routes/data/index.ts', 'files/read-limited.ts', 'routes/audit/index.ts', 'widget-data/leave-figures.ts'];
 
 const refused = (why: string): ReadLogMark => ({ kind: 'refused', why });
 const readsNone = (why: string): ReadLogMark => ({ kind: 'reads-no-logged-table', why });

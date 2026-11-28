@@ -169,6 +169,35 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       return { run: await runView(kept, row), ...(await pageOf(kept, setup, runId, undefined, LINES_PAGE)), sampleSkipped };
     },
 
+    async closing(target, rule, year) {
+      const close = kindOf('close');
+      const setup = await readSetup(target.db, rule, clock());
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const request: RunRequest = { kind: 'close', year };
+      const groups = { carries: new Set<string>(), wouldLapse: new Set<string>(), noNotice: new Set<string>(), away: new Set<string>() };
+      let [noticesDue, bounced, failed] = [0, 0, 0];
+      let noticesDueBy: string | null = null;
+      // Sample people are in it: these are figures, and the sample's figures are the demo's.
+      for (const personId of close.people?.(request, setup) ?? [...setup.people.keys()]) {
+        const ctx = personCtx(target.db, target, rule, setup, kept, personId, request, '');
+        if (ctx === null) continue;
+        try {
+          for (const line of await close.plan(ctx)) {
+            const figures = line.figures as unknown as core.CloseLine & { noticeMissing: string | null };
+            if (figures.group !== 'nothing') groups[figures.group].add(personId);
+            if (figures.why === 'no-notice' && figures.held > 0) {
+              noticesDue += 1;
+              if (figures.noticeDueBy !== null && (noticesDueBy === null || figures.noticeDueBy < noticesDueBy)) noticesDueBy = figures.noticeDueBy;
+            }
+            if (figures.noticeMissing === 'stopped') bounced += 1;
+          }
+        } catch {
+          failed += 1;
+        }
+      }
+      return { year, carries: groups.carries.size, wouldLapse: groups.wouldLapse.size, noNotice: groups.noNotice.size, away: groups.away.size, noticesDue, noticesDueBy, bounced, failed };
+    },
+
     async read(target, rule, userId, id, page) {
       await assertHr(target, userId);
       const kept = keptRows(target.db, target.view, rule, target.dialect);

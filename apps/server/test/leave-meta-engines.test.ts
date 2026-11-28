@@ -132,6 +132,30 @@ for (const engine of META_ENGINES) {
       expect(await card()).toBe('hr');
     });
 
+    it("answers the leave figures and Get started by this store's HR role and its personal columns", async () => {
+      const role = (await rolesRepo(handle.meta).findBySlug(roleSlugFor('people', 'hr')))!;
+      const ref = `${w.connectionId}/${w.t('leave_requests')}`;
+      const id = w.t('leave_requests');
+      const source = id.includes('.') ? { schema: id.split('.')[0]!, name: id.split('.')[1]! } : { name: id };
+      const tiles = (who: string) => w.send(who, 'POST', '/api/v1/widget-data/query', { descriptor: { kind: 'leave-figures', connectionId: w.connectionId, source, shape: 'single-metric', leave: { figure: 'tiles', metric: 'people' } } });
+      // HR's role shows no personal column of the requests yet: the figures are refused to HR as well.
+      expect(said(await tiles('hana'))).toBe('403 TEAM_FIGURE_WHOLE_ONLY');
+      const held = (await permissionsRepo(handle.meta).find(role.id, 'table', ref))!;
+      await permissionsRepo(handle.meta).grant(role.id, 'table', ref, { ...held.actions, read_pii: true } as never);
+      try {
+        const reply = await tiles('hana');
+        expect(reply.statusCode, reply.body).toBe(200);
+        expect((JSON.parse(reply.body) as { result: { value: number } }).result.value).toBe(4);
+        expect(said(await tiles('ann'))).toBe('403 TEAM_FIGURE_WHOLE_ONLY');
+      } finally {
+        await permissionsRepo(handle.meta).grant(role.id, 'table', ref, held.actions);
+      }
+      const setup = await w.get('hana', kept('/setup'));
+      expect(setup.statusCode, setup.body).toBe(200);
+      expect((JSON.parse(setup.body) as { data: { people: number; linked: number } }).data).toMatchObject({ people: 4, linked: 4 });
+      expect(said(await w.get('ann', kept('/setup')))).toBe('404 NOT_FOUND');
+    });
+
     it('proves a notice by its relay stamp read through this store, and audits runs applied and undone, and a fresh notice', async () => {
       await inPersonTransaction(w, 'sqlite', PERSON.bob, async (ctx) => {
         await openYears(ctx, [2026]);

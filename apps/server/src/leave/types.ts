@@ -14,6 +14,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
 import type { LeaveDoor } from './door-types.js';
+import type { LeaveFigureSet, LeaveSetupFigures } from './figure-types.js';
 import type { Periods } from './periods/api.js';
 
 export type LeaveDb = Kysely<SourceDatabase>;
@@ -95,6 +96,8 @@ export interface LeaveRuntime {
   door?: LeaveDoor | undefined;
   /** Leave runs: year close, recount, change of terms, a leaver, a closure, opening balances. HR's. */
   periods?: Periods | undefined;
+  /** The Overview's figures and Get started's checks, for whoever the caller has let read them; and whether somebody is HR. */
+  figures?: LeaveFiguresRuntime | undefined;
   /** A person's own figures, from the one read. Null when they are nobody in this app. */
   standing(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveStandingReply | null>;
 }
@@ -118,4 +121,12 @@ export interface LeaveDeps {
   now?: (() => number) | undefined;
   /** Kept rows announce nothing, so what is cached of a table they changed is dropped after the commit. */
   invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
+}
+
+export interface LeaveFiguresRuntime {
+  figureSet(target: WriteTarget, rule: TableLeaveRule, input: { today: string; year: number }): Promise<LeaveFigureSet>;
+  /** Get started's checks. The address an invitation goes to is the app's people door's, when it keeps one. */
+  setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string }): Promise<LeaveSetupFigures>;
+  /** The one definition of HR the door uses (`leaveAccounts`). */
+  isHr(target: WriteTarget, userId: string): Promise<boolean>;
 }

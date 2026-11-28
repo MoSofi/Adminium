@@ -97,7 +97,7 @@ export interface KeptRows {
   byPostKey(key: LeaveKeptKey, postKey: string): Promise<Row | null>;
   byId(key: LeaveKeptKey, id: string): Promise<Row | null>;
   days(employeeId: string): Promise<DayRow[]>;
-  liveBetween(from: string, to: string): Promise<{ employeeId: string; typeId: string; day: string; part: string; state: string; requestId: string | null }[]>;
+  liveBetween(from: string, to: string): Promise<{ employeeId: string; typeId: string; day: string; part: string; state: string; requestId: string | null; units: number; kind: string }[]>;
   lots(employeeId: string, typeId: string): Promise<LotRow[]>;
   entries(lotIds: readonly string[]): Promise<EntryRow[]>;
   charges(dayIds: readonly string[]): Promise<ChargeRow[]>;
@@ -227,11 +227,11 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       const of = table('leaveDays');
       const rows = (await db
         .selectFrom(of.id as never)
-        .select(['employee_id', 'leave_type_id', 'day', 'part', 'state', 'request_id', 'live'] as never)
+        .select(['employee_id', 'leave_type_id', 'day', 'part', 'state', 'request_id', 'live', 'units', 'kind'] as never)
         .where(db.dynamic.ref('day'), '>=', bindWriteValue(of.columns.get('day')!, from, dialect) as never)
         .where(db.dynamic.ref('day'), '<=', bindWriteValue(of.columns.get('day')!, to, dialect) as never)
         .execute()) as Row[];
-      return rows.filter((row) => booleanOf(row['live']) === true).map((row) => ({ employeeId: String(row['employee_id']), typeId: String(row['leave_type_id']), day: dayOf(row['day']) ?? '', part: String(row['part']), state: String(row['state'] ?? ''), requestId: text(row['request_id']) }));
+      return rows.filter((row) => booleanOf(row['live']) === true).map((row) => ({ employeeId: String(row['employee_id']), typeId: String(row['leave_type_id']), day: dayOf(row['day']) ?? '', part: String(row['part']), state: String(row['state'] ?? ''), requestId: text(row['request_id']), units: whole(row['units']), kind: String(row['kind'] ?? '') }));
     },
     async lots(employeeId, typeId) {
       const rows = (await eq(eq(db.selectFrom(table('lots').id as never).selectAll(), 'employee_id', employeeId), 'leave_type_id', typeId).execute()) as Row[];

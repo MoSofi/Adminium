@@ -43,6 +43,8 @@ import { readViewFor } from '../../crud/read-view.js';
 import { venueClock } from '../../crud/venue-time.js';
 import { answerBookingOccupancy, type ShapedOccupancy } from '../../widget-data/booking-occupancy.js';
 import { answerCalendarConnections, type CalendarConnectionCounts } from '../../widget-data/calendar-connections.js';
+import { answerLeaveFigures } from '../../widget-data/leave-figures.js';
+import type { LeaveRuntime } from '../../leave/types.js';
 import { answerCapacityCounts, countsAccessFor, type ShapedCapacity } from '../../widget-data/capacity.js';
 import { compileWidgetQuery, resolveSource } from '../../widget-data/compiler.js';
 import { countsTablesOf, joinCounts, limitTablesOf } from '../../widget-data/counts-join.js';
@@ -73,6 +75,8 @@ export interface WidgetDataRoutesDeps {
   now?: (() => Date) | undefined;
   /** How many of a table's people have a connected calendar (`calendar-sync/`). */
   calendarCounts?: ((connectionId: string, tableId: string) => Promise<CalendarConnectionCounts | null>) | undefined;
+  /** The leave rules, for a `leave-figures` binding (`leave/figures.ts`). */
+  leave?: (() => LeaveRuntime | undefined) | undefined;
 }
 
 /**
@@ -279,6 +283,36 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         });
         cache.set(key, shaped, connectionId, table.id, tables);
         return { result: shaped, cached: false };
+      }
+
+      /*
+       * The leave figures of the whole company: whole or refused, worked out
+       * once per reader's scope and day and picked by each binding
+       * (`widget-data/leave-figures.ts`).
+       */
+      if (descriptor.kind === 'leave-figures') {
+        const { db, dialect } = await manager.data(connectionId);
+        const runtime = deps.leave?.();
+        // The leave rules' own clock (a test's fixed day), on the venue's calendar.
+        const leaveDay = runtime === undefined ? venueDay : venueClock(new Date(runtime.clock()), (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC').day;
+        const { shaped, tables } = await answerLeaveFigures({
+          descriptor,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          today: leaveDay,
+          reach: rowsCtx,
+          canReadPii: unmasked,
+          canReadTable: (tableId) => request.can(`table:${connectionId}:${tableId}:read`),
+          userId: namesPeople(request) ? (request.user?.id ?? null) : null,
+          runtime,
+          cache,
+          setKey: `leave-figures:${cacheKeyOf({ descriptor: { connectionId, table: table.id }, params: null, connectionId, roleScope, locale: null, day: leaveDay })}`,
+        });
+        cache.set(key, shaped, connectionId, table.id, tables);
+        return { result: shaped as unknown as ShapedPayload, cached: false };
       }
 
       /*

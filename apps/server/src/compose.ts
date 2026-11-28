@@ -3016,7 +3016,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(searchRoutes({ manager, meta }));
       // Towns by name from the list this server ships, and the way between stops.
       await api.register(geoRoutes({ meta }));
-      await api.register(widgetDataRoutes({ manager, meta, cache: widgetDataCache, calendarCounts: (connectionId, tableId) => calendarSync.connectionCounts(connectionId, tableId) }));
+      await api.register(widgetDataRoutes({ manager, meta, cache: widgetDataCache, calendarCounts: (connectionId, tableId) => calendarSync.connectionCounts(connectionId, tableId), leave: () => leaveRuntime }));
       await api.register(
         // `emailKey` is passed explicitly rather than letting the route derive it
         // from `process.env`: the composition root already holds the parsed env,
