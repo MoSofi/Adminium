@@ -13,6 +13,7 @@
  * nothing), so it stays refused. Cleo's one role makes tasks and reaches her
  * own: she still makes one only for herself.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -32,7 +33,7 @@ function tasks(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.office.desc', fallback: 'Office.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'office', label: en('Office'), order: 1 }],
     requiredSchema: {
       prefixed: true,

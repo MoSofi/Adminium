@@ -22,6 +22,7 @@
  */
 import { readFileSync } from 'node:fs';
 
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { UNDO_TTL_MS } from '../src/crud/undo.js';
@@ -41,7 +42,7 @@ function hrApp(): Doc {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.hr.desc', fallback: 'People.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['sqlite', 'postgres', 'mysql'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['sqlite', 'postgres', 'mysql'] },
     navGroups: [{ key: 'people', label: { 'en-US': 'People' }, order: 1 }],
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
     ...pieces(),

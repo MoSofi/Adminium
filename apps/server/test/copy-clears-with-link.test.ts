@@ -4,6 +4,7 @@
  * is a word a manifest asks for. Two columns beside each other, the same in all
  * but that word, show that a copy without it keeps its value as it always has.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -22,7 +23,7 @@ function app(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.clears.desc', fallback: 'Copies.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'clears', label: { 'en-US': 'Clears' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

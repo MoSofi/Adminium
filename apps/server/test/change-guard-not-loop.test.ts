@@ -4,6 +4,7 @@
  * door and for every writer: Ana manages Ben, so Ben cannot manage Ana. A chain
  * that is already broken, or absurdly long, is refused rather than walked for ever.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -21,7 +22,7 @@ function app(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.loops.desc', fallback: 'Chains.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'loops', label: { 'en-US': 'Loops' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

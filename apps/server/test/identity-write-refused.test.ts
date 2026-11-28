@@ -4,6 +4,7 @@
  * marked `identity`, as the system. A person's write to it is refused, an
  * owner's too, and a file's column for it is left out.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -22,7 +23,7 @@ function app(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.idwrite.desc', fallback: 'Who a row is.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'idwrite', label: { 'en-US': 'Identity' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

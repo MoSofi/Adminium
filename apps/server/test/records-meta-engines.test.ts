@@ -7,6 +7,7 @@
  * doors, holds and their keys, record periods, the sweep's run record, the
  * documents sweep and the relay stamp all write meta tables.
  */
+import { WORD_FLOORS } from '@adminium/manifest';
 import { documentsRepo, filesRepo, holdsRepo, readLogRepo, rolesRepo, settingsRepo, sweepRunsRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +34,7 @@ const manifest = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
   requiredSchema: {
     prefixed: true,
     tables: [

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** An app with a table of people, the roles its door gives, and the kinds of account the door must tell apart. */
 
+import { LEAVE_MIN } from '@adminium/manifest';
+
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const staff = (ref: string, extra: Record<string, unknown> = {}) => ({ ref, type: 'text', maxLength: 36, nullable: true, rules: { staff: true }, ...extra });
 const screens = ['table:@employees:read', 'page:@hr-people:view', 'app:@:staff'];
@@ -17,7 +19,7 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.hr.desc', fallback: 'People.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'hr', label: { 'en-US': 'People' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

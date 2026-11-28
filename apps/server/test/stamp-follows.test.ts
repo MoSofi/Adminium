@@ -9,6 +9,7 @@
  * Never a global change: stamps side by side, the same in all but the word,
  * show that a stamp without it keeps its date exactly as it always has.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ColumnModel, DatabaseModel } from '@adminium/engine';
@@ -35,7 +36,7 @@ function app(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.lists.desc', fallback: 'Checklists.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'lists', label: { 'en-US': 'Lists' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

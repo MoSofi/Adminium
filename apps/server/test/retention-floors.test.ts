@@ -6,6 +6,7 @@
  * answer for, whatever the setting says, even after the app is gone; the read
  * log itself never goes under a year.
  */
+import { WORD_FLOORS } from '@adminium/manifest';
 import { auditRepo, holdsRepo, overridesRepo, readLogRepo, settingsRepo, sweepRunsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -28,7 +29,7 @@ const app = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
   requiredSchema: {
     prefixed: true,
     tables: [

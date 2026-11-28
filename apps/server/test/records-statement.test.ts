@@ -11,6 +11,7 @@
  */
 import { createServerI18n } from '@adminium/i18n/server';
 import { LOCALES } from '@adminium/i18n';
+import { WORD_FLOORS } from '@adminium/manifest';
 import { overridesRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -37,7 +38,7 @@ const manifest = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
   requiredSchema: {
     prefixed: true,
     tables: [

@@ -7,7 +7,7 @@
  *
  * SQLite always; Postgres with TEST_POSTGRES_URL, MySQL with TEST_MYSQL_URL.
  */
-import { validateManifest } from '@adminium/manifest';
+import { WORD_FLOORS, validateManifest } from '@adminium/manifest';
 import { overridesRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -27,7 +27,7 @@ const staffApp: Doc = {
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },
   requiredSchema: {
     tables: [
       { ref: 'people', access: 'named', label: { 'en-US': 'Person' }, columns: [id, { ref: 'name', type: 'text', maxLength: 40 }] },

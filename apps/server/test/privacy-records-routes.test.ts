@@ -6,7 +6,7 @@
  * the sweep's three states and a retry that is safe to repeat.
  */
 import { manifestsRepo, permissionsRepo, readLogRepo, rolesRepo, sweepRunsRepo } from '@adminium/meta';
-import { validateManifest } from '@adminium/manifest';
+import { WORD_FLOORS, validateManifest } from '@adminium/manifest';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -27,7 +27,7 @@ const app = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
   requiredSchema: {
     prefixed: true,
     tables: [
