@@ -394,7 +394,7 @@ export function createLeaveSave(deps: LeaveDeps): LeaveRuntime {
     // A look that is out of date hears so, if it is theirs to know; then the move has to be one the card offers them now.
     assertSeen(call);
     const requestId = String(row['id']);
-    const offer = offerOf({ setup, facts, me: by ?? null, isHr: call.byHr, userId: act.by ?? '' }, before, await kept.firstSigners([requestId]), await kept.approvers([requestId]));
+    const offer = offerOf({ setup, facts, me: by ?? null, isHr: call.byHr, userId: act.by ?? '' }, before, await kept.deciderMarks([requestId]), await kept.approvers([requestId]));
     const wanted = moveOfVerb(act.verb, act.data);
     if (offer === null || wanted === null || !offer.may.includes(wanted)) throw notOffered(offer !== null);
     const done = await handler(call);

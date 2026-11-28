@@ -131,6 +131,9 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const kind = kindOf(request.kind);
       const setup = await readSetup(target.db, rule, clock());
       kind.check?.(request, setup);
+      // The run's year is the engine's to write: a leaver's, the year of their last day; an opening's, of its go-live day.
+      const year = kind.runYear?.(request) ?? request.year ?? null;
+      if (request.year !== undefined && year !== request.year) throw new ValidationFailedError(`This run is about ${String(year)}, the year of the day it was asked for.`, { fields: { year: { code: 'mismatch' } } });
       const kept = keptRows(target.db, target.view, rule, target.dialect);
       const scoped = request.scope?.employee_id;
       if (scoped !== undefined && !setup.people.has(scoped)) throw new NotFoundError('That person is not here.');
@@ -156,7 +159,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const asked = { ...(request.scope === undefined ? {} : { scope: request.scope }), ...(request.input === undefined ? {} : { input: request.input }) };
       const runId = await withNamedLocks(target, [], async (db: LeaveDb) => {
         const held = keptRows(db, target.view, rule, target.dialect);
-        const run = await held.insert('runs', { kind: request.kind, year: request.year ?? null, state: 'previewed', policy_version: null, made_by: userId, at });
+        const run = await held.insert('runs', { kind: request.kind, year, state: 'previewed', policy_version: null, made_by: userId, at });
         const id = String(run['id']);
         for (const { personId, line, error } of planned) {
           await held.insert('runLines', { run_id: id, employee_id: personId, leave_type_id: line?.typeId ?? null, hash: line === null ? '' : hashLine(line.hash), outcome: error !== null ? 'error' : line?.empty === true ? EMPTY : 'previewed', figures: { ...(line?.figures ?? {}), request: asked }, error });
@@ -167,6 +170,35 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       deps.invalidate?.(target.connectionId, rule.tables.runLines);
       const row = await runRow(kept, runId);
       return { run: await runView(kept, row), ...(await pageOf(kept, setup, runId, undefined, LINES_PAGE)), sampleSkipped };
+    },
+
+    async closing(target, rule, year) {
+      const close = kindOf('close');
+      const setup = await readSetup(target.db, rule, clock());
+      const kept = keptRows(target.db, target.view, rule, target.dialect);
+      const request: RunRequest = { kind: 'close', year };
+      const groups = { carries: new Set<string>(), wouldLapse: new Set<string>(), noNotice: new Set<string>(), away: new Set<string>() };
+      let [noticesDue, bounced, failed] = [0, 0, 0];
+      let noticesDueBy: string | null = null;
+      // Sample people are in it: these are figures, and the sample's figures are the demo's.
+      for (const personId of close.people?.(request, setup) ?? [...setup.people.keys()]) {
+        const ctx = personCtx(target.db, target, rule, setup, kept, personId, request, '');
+        if (ctx === null) continue;
+        try {
+          for (const line of await close.plan(ctx)) {
+            const figures = line.figures as unknown as core.CloseLine & { noticeMissing: string | null };
+            if (figures.group !== 'nothing') groups[figures.group].add(personId);
+            if (figures.why === 'no-notice' && figures.held > 0) {
+              noticesDue += 1;
+              if (figures.noticeDueBy !== null && (noticesDueBy === null || figures.noticeDueBy < noticesDueBy)) noticesDueBy = figures.noticeDueBy;
+            }
+            if (figures.noticeMissing === 'stopped') bounced += 1;
+          }
+        } catch {
+          failed += 1;
+        }
+      }
+      return { year, carries: groups.carries.size, wouldLapse: groups.wouldLapse.size, noNotice: groups.noNotice.size, away: groups.away.size, noticesDue, noticesDueBy, bounced, failed };
     },
 
     async read(target, rule, userId, id, page) {

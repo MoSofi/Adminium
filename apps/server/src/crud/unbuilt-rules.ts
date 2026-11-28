@@ -214,6 +214,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'copy.clearsWithLink',
   // A date a followed copy moves, worked out again in the follow (`crud/follow.ts`).
   'stamp.follows',
+  // A row made from a template gets the template's tasks in the same write (`crud/from-template.ts`).
+  'table.fromTemplate',
   // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
   'staffAccounts',
   'roles.invitedByApp',

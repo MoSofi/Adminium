@@ -156,7 +156,10 @@ export async function readSetup(db: LeaveDb, rule: TableLeaveRule, now: number):
     const day = dayOf(row['day']);
     if (day === null) continue;
     const held = setup.holidays.get(location) ?? {};
-    held[day] = { kind: row['kind'] === 'company' ? 'company' : 'holiday', name: text(row['name']) ?? '' };
+    const kind = row['kind'] === 'company' ? 'company' : 'holiday';
+    // A public holiday wins over a company day on the same date: nobody works it, so no closure takes it from their leave.
+    if (kind === 'company' && held[day]?.kind === 'holiday') continue;
+    held[day] = { kind, name: text(row['name']) ?? '' };
     setup.holidays.set(location, held);
   }
   for (const row of years) {

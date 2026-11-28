@@ -76,6 +76,7 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
+import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { holdersIssues, holdersSchema } from './holders.js';
@@ -1351,6 +1352,8 @@ export const requiredTableSchema = z
     access: z.literal('named').optional(),
     /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
     readLog: z.object({ subject: refSchema }).strict().optional(),
+    /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
+    fromTemplate: fromTemplateSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
@@ -3295,6 +3298,7 @@ export function appReferenceIssues(
       );
     }
     if (table.capacity !== undefined) out.push(...capacityIssues(table, table.capacity, index, at));
+    if (table.fromTemplate !== undefined) out.push(...fromTemplateIssues(table, table.fromTemplate, m.requiredSchema.tables, m.kind ?? 'app', at));
     if (table.booking !== undefined) {
       out.push(...bookingIssues(table, table.booking, index, at));
       // The late flag is Adminium's to set.
@@ -4029,6 +4033,7 @@ export interface RequiredTableShape {
   private?: true | undefined;
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
+  fromTemplate?: FromTemplate | undefined;
   module?: string | undefined;
 }
 

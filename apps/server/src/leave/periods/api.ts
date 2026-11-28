@@ -49,6 +49,13 @@ export interface Periods {
    * quiet. A sample person gets nothing. Answers how many notices it wrote.
    */
   daily(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<number>;
+  /**
+   * The year close as it would fall today, in its four groups, with nothing
+   * written: no run, no line. Each group counts people, and the notices still
+   * owed are counted beside them. Nobody's door: the figures' own, which
+   * decide who may read it.
+   */
+  closing(target: WriteTarget, rule: TableLeaveRule, year: number): Promise<LeaveClosing>;
   /** HR sends a fresh notice for a held lot's days. */
   freshNotice(target: WriteTarget, rule: TableLeaveRule, userId: string, lotId: string): Promise<ExpiryView & { take_by: string }>;
 }
@@ -65,4 +72,20 @@ export interface ExpiryView {
   carry_units: number;
   carry_until: string | null;
   sent_at: string | null;
+}
+
+/** The year close as it would fall today: how many people each group holds. A person with two types in two groups is in both. */
+export interface LeaveClosing {
+  year: number;
+  carries: number;
+  wouldLapse: number;
+  noNotice: number;
+  away: number;
+  /** Notices still owed: a lapse no notice has gone for, and the last day one still could. */
+  noticesDue: number;
+  noticesDueBy: string | null;
+  /** Notices that went to an address that stopped taking mail. */
+  bounced: number;
+  /** People who could not be worked out, and are in no group. */
+  failed: number;
 }

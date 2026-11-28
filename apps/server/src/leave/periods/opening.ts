@@ -181,6 +181,8 @@ export const openingRun: RunKind = {
   check(request) {
     inputOf(request);
   },
+  // The year of the go-live day.
+  runYear: (request) => core.yearOf(inputOf(request).goLive),
   people(request, setup) {
     const input = inputOf(request);
     const ids = [...new Set([...input.balances.map((one) => one.employeeId), ...input.agreed.map((one) => one.employeeId)])];

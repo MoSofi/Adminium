@@ -63,6 +63,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/leave/:connectionId/runs/:id': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/runs/:id/apply': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/runs/:id/undo': rows('safe', LEAVE_RUN),
+  'GET /api/v1/leave/:connectionId/setup': rows('safe', 'Get started\'s checks, for the app\'s HR alone (anyone else is told there is no leave here): counts, and the names of the people a step is missing.'),
   'GET /api/v1/leave/:connectionId/covers': rows('safe', 'The covers that stand today or later: HR reads every one, anyone else their own and those naming them, by name, with no account ids.'),
   'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
   'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
@@ -881,9 +882,9 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/users/:id/rows': rows('system', 'Counts, for whoever manages people, of the rows that name a person in a staff column; no row is shown.'),
   'POST /api/v1/users/:id/rows/hand-over': rows('system', 'Moves the rows that name a person to another, for whoever manages people; a private table\'s rows are never moved.'),
   // --- /widget-data
-  'POST /api/v1/widget-data/batch': rows(['sub', 'whole'], 'The base table and every table joined, counted or labelled under its own test; the cache key carries the limit itself; a capacity card as the capacity counts; a whole team\'s figures only to a reader no limit holds on the tables they read, and refused to anybody else; a person named by the people list\'s rule, from the ids in the rows answered.'),
+  'POST /api/v1/widget-data/batch': rows(['sub', 'whole'], 'The base table and every table joined, counted or labelled under its own test; the cache key carries the limit itself; a capacity card as the capacity counts; a whole team\'s figures, and the leave figures, only to a reader no limit holds on the tables they read, and refused to anybody else; a person named by the people list\'s rule, from the ids in the rows answered.'),
   'POST /api/v1/widget-data/link-filters': noRows('Compiles filters from a page\'s links and runs no query.'),
-  'POST /api/v1/widget-data/query': rows(['sub', 'whole'], 'The base table and every table joined, counted or labelled under its own test; the cache key carries the limit itself; a capacity card as the capacity counts; a whole team\'s figures only to a reader no limit holds on the tables they read, and refused to anybody else; a person named by the people list\'s rule, from the ids in the rows answered.'),
+  'POST /api/v1/widget-data/query': rows(['sub', 'whole'], 'The base table and every table joined, counted or labelled under its own test; the cache key carries the limit itself; a capacity card as the capacity counts; a whole team\'s figures, and the leave figures, only to a reader no limit holds on the tables they read, and refused to anybody else; a person named by the people list\'s rule, from the ids in the rows answered.'),
   // --- /words
   'GET /api/v1/words/:addOn/:wordsId': rows(['whole', 'sub'], 'The ledger read is whole; the rows asked about are cut to the reached ones.'),
 };

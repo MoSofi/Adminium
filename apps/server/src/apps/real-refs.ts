@@ -87,6 +87,9 @@ export function mapTableRefs<T>(value: T, map: Map, opts: { refKeys?: readonly s
   return { value: walk(value, true) as T, missing };
 }
 
+/** The keys of a `fromTemplate` rule that name a table: the template's rows, and the new row's. */
+export const FROM_TEMPLATE_TABLE_KEYS: readonly string[] = ['tasks', 'children'];
+
 /**
  * A leave word as it is stored: each of its tables replaced by the real
  * table's id. Its `tables` block is keyed by what each table is for, so it is

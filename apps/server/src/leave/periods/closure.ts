@@ -49,8 +49,8 @@ function closureDays(ctx: RunPerson, year: number, stored: readonly DayRow[]): C
   if (closed.length === 0) return [];
   // An unconfirmed calendar says nothing, so nothing is booked from it.
   if (!facts.confirmedYears.has(year)) throw new AppError(422, 'LEAVE_CALENDAR_UNCONFIRMED', `The ${String(year)} calendar for this location has not been confirmed yet.`, { year });
-  // A closed day counts as the working day it would have been.
-  const working = { ...facts, holidays: {} };
+  // A closed day counts as the working day it would have been, as a request's count would: never a public holiday, nor a day off in their pattern.
+  const working = { ...facts, holidays: Object.fromEntries(Object.entries(facts.holidays).filter(([, one]) => one.kind !== 'company')) };
   const held = new Set(stored.filter((row) => row.live).map((row) => `${row.day}\u0000${row.part}`));
   const { started, leftOn } = ctx.person;
   const out: ClosureFigures['days'] = [];

@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE LEAVE FIGURES, on SQLite, Postgres and MySQL: the Overview's figures
+ * through the widget door, worked out on the server for the whole company and
+ * answered whole or refused.
+ *
+ * The company is the door's (Max manages Ann and Bob and reports to Cora; Nia
+ * leads Ned; Hana is HR), on Tuesday 17 November 2026. Max is off sick today.
+ * Ann has spent days in March and November and is booked for the 24th and 7
+ * December, which she has asked to move; Bob waits on two requests and his
+ * last day is the 27th; Nia, who reports to nobody, waits at HR; Ned starts on
+ * Monday. Bob's public holidays charged to his allowance are spent leave, and
+ * nobody's absence.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
+import { asking, leaveAppManifest, leaveDoorWorld, PERSON, TYPE, withHrReadPii, type LeaveWorld } from './leave-world.helpers.js';
+import { LEGS, said } from './whole-server.helpers.js';
+
+const NIA = 6;
+const NED = 7;
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`the leave figures [${dialect}]`, () => {
+    let w: LeaveWorld;
+    let changeId = '';
+    const source = () => {
+      const id = w.t('leave_requests');
+      return id.includes('.') ? { schema: id.split('.')[0]!, name: id.split('.')[1]! } : { name: id };
+    };
+    const figure = (who: string, shape: string, leave: Record<string, unknown>) => w.send(who, 'POST', '/api/v1/widget-data/query', { descriptor: { kind: 'leave-figures', connectionId: w.connectionId, source: source(), shape, leave } });
+    const result = <T>(reply: { body: string }) => (JSON.parse(reply.body) as { result: T; cached: boolean }).result;
+    const door = (rest: string) => `/api/v1/leave/${w.connectionId}/${w.t('leave_requests')}${rest}`;
+    /** A request asked through the door, then approved as a decision would leave it. */
+    const asked = async (who: string, person: number, first: string, last = first, approve = false): Promise<{ id: string; updated_at: string }> => {
+      const reply = await w.ask(who, asking({ employee_id: person, first_day: first, last_day: last }));
+      expect(reply.statusCode, reply.body).toBe(201);
+      const row = (JSON.parse(reply.body) as { data: { id: unknown; updated_at: unknown } }).data;
+      const id = String(row.id);
+      if (approve) {
+        await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
+        await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
+        await w.rows(`INSERT INTO ${w.real('request_events')} (request_id, kind, by_user_id, as_role, from_state, to_state) VALUES ('${id}', 'approved', '${w.ids['max']!}', 'manager', 'pending', 'approved')`);
+      }
+      return { id, updated_at: String(row.updated_at) };
+    };
+    /** A day already spent, with no request of its own: brought over, or a public holiday charged to the allowance. */
+    const spent = (person: number, who: string, day: string, units: number, kind: 'leave' | 'holiday') =>
+      w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(person)}', '${w.ids[who]!}', '${String(TYPE.annual)}', '${day}', 'am', ${String(units)}, 1, 'approved', '${kind}')`);
+
+    beforeAll(async () => {
+      w = await leaveDoorWorld(dialect, withHrReadPii(leaveAppManifest()));
+      await asked('ann', PERSON.ann, '2026-11-24', '2026-11-24', true);
+      await asked('ann', PERSON.ann, '2026-11-25');
+      const december = await asked('ann', PERSON.ann, '2026-12-07', '2026-12-07', true);
+      changeId = december.id;
+      await asked('bob', PERSON.bob, '2026-11-26');
+      await asked('bob', PERSON.bob, '2026-12-08');
+      await asked('nia', NIA, '2026-12-10');
+      const change = await w.send('ann', 'POST', door(`/${changeId}/change/ask`), { first_day: '2026-12-14', last_day: '2026-12-14', seen: { status: 'approved', updated_at: december.updated_at } });
+      expect(said(change), change.body).toBe('ok');
+      const sick = await w.send('max', 'POST', door('/sick'), { first_day: '2026-11-17', client_key: 'leave-figures-sick-key-000001' });
+      expect(sick.statusCode, sick.body).toBe(201);
+      await spent(PERSON.ann, 'ann', '2026-03-02', 1000, 'leave');
+      await spent(PERSON.ann, 'ann', '2026-11-16', 500, 'leave');
+      await spent(PERSON.bob, 'bob', '2026-05-04', 1000, 'holiday');
+      await spent(PERSON.bob, 'bob', '2026-11-17', 1000, 'holiday');
+      // Seven December takes one person from the first team: two ask, and requests close at the month's end.
+      await w.rows(`INSERT INTO ${w.real(refOf('limits'))} (id, department_id, first_day, last_day, places, requests_close_on) VALUES (1, '10', '2026-12-07', '2026-12-09', 1, '2026-11-30')`);
+      await w.rows(`UPDATE ${w.real(refOf('employment'))} SET start_date = '2026-11-23' WHERE employee_id = ${String(NED)}`);
+      await w.rows(`UPDATE ${w.real('employees')} SET left_on = '2026-11-27' WHERE id = ${String(PERSON.bob)}`);
+    }, 180_000);
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it('counts the tiles: people, away today, what waits and where, and the year\'s annual leave in days', async () => {
+      const reply = await figure('hana', 'record', { figure: 'tiles' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      expect(result<{ row: unknown; asOf: string; year: number }>(reply)).toMatchObject({
+        asOf: '2026-11-17',
+        year: 2026,
+        // Max's sickness counts as away, by no name and no type; Bob's public holiday today is no absence.
+        row: { people: 7, active: 5, joining: 1, leaving: 1, awayToday: 1, waiting: 5, waitingManager: 3, waitingHr: 1, waitingChange: 1, taken: 3.5, booked: 2, pending: 4 },
+      });
+      const one = await figure('hana', 'single-metric', { figure: 'tiles', metric: 'taken' });
+      expect(result<{ value: number }>(one).value).toBe(3.5);
+      expect(result<{ value: number }>(await figure('hana', 'single-metric', { figure: 'away-today' })).value).toBe(1);
+    });
+
+    it('counts the six weeks from next Monday, a person once a week, approved over waiting, and no public holiday', async () => {
+      const reply = await figure('hana', 'multi-timeseries', { figure: 'weeks' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      const { series } = result<{ series: { key: string; points: { t: string; v: number }[] }[] }>(reply);
+      const weeks = ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'];
+      expect(series.map((one) => one.key)).toEqual(['approved', 'waiting']);
+      expect(series[0]!.points).toEqual(weeks.map((t, at) => ({ t, v: [1, 0, 1, 0, 0, 0][at] })));
+      // Ann waits on the 25th as well, but is away that week already; the change to the 14th holds no day.
+      expect(series[1]!.points).toEqual(weeks.map((t, at) => ({ t, v: [1, 0, 2, 0, 0, 0][at] })));
+    });
+
+    it('adds up annual leave taken by month, so far, with the public holidays charged to it', async () => {
+      const reply = await figure('hana', 'timeseries', { figure: 'months' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      const answer = result<{ points: { t: string; v: number }[]; total: number; current: string }>(reply);
+      expect(answer.points.map((one) => one.v)).toEqual([0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1.5]);
+      expect(answer.points[0]!.t).toBe('2026-01-01');
+      expect([answer.total, answer.current]).toEqual([3.5, '2026-11-01']);
+      // A year that is over reads all twelve.
+      expect(result<{ points: unknown[] }>(await figure('hana', 'timeseries', { figure: 'months', year: 2025 })).points).toHaveLength(12);
+    });
+
+    it('gives no team of fewer than five people a figure', async () => {
+      const reply = await figure('hana', 'categorical', { figure: 'by-team' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      expect(result(reply)).toMatchObject({ items: [], total: 0, withheld: [{ key: '10', label: '10', people: 3 }, { key: '20', label: '20', people: 4 }] });
+    });
+
+    it('works out the year close in its four groups and writes no run', async () => {
+      const runs = async () => Number((await w.rows(`SELECT COUNT(*) AS n FROM ${w.real('period_runs')}`))[0]!['n']);
+      const before = await runs();
+      const reply = await figure('hana', 'categorical', { figure: 'closing' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      const answer = result<{ items: { key: string; value: number }[]; year: number; failed: number }>(reply);
+      expect(answer.items.map((one) => one.key)).toEqual(['carries', 'wouldLapse', 'noNotice', 'away']);
+      expect([answer.year, answer.failed]).toEqual([2026, 0]);
+      expect(await runs()).toBe(before);
+    });
+
+    it('lists what needs HR: a request at HR, days more people ask for than there are places, a first and a last day', async () => {
+      const reply = await figure('hana', 'record-list', { figure: 'needs-you' });
+      expect(reply.statusCode, reply.body).toBe(200);
+      const answer = result<{ rows: Record<string, unknown>[]; badge: number; total: number }>(reply);
+      const kinds = answer.rows.filter((row) => row['kind'] !== 'notices');
+      expect(kinds).toEqual([
+        { kind: 'at-hr', request: expect.any(String), employee: String(NIA), name: 'Nia', days: 1, step: 1, change: false, sample: false },
+        { kind: 'contested', limit: '1', department: { key: '10', label: '10' }, first_day: '2026-12-07', last_day: '2026-12-09', places: 1, asking: 2, closes_on: '2026-11-30' },
+        { kind: 'last-day', employee: String(PERSON.bob), name: 'Bob', day: '2026-11-27', sample: false },
+        { kind: 'starts', employee: String(NED), name: 'Ned', day: '2026-11-23', sample: false },
+      ]);
+      expect(answer.badge).toBe(answer.total);
+    });
+
+    it('counts a table\'s rows falling due, as a bare number, for a holder of its read', async () => {
+      const reply = await figure('hana', 'record-list', { figure: 'needs-you', confidential: { table: w.t('leave_requests'), column: 'first_day', days: 30 } });
+      expect(reply.statusCode, reply.body).toBe(200);
+      // The 24th, the 25th, the 26th, 7, 8 and 10 December, and the sick report from today.
+      expect(result<{ rows: Record<string, unknown>[] }>(reply).rows.at(-1)).toEqual({ kind: 'confidential', count: 7, within: 30 });
+    });
+
+    it('never names a leave type, nor a sickness', async () => {
+      for (const [shape, leave] of [['record', { figure: 'tiles' }], ['multi-timeseries', { figure: 'weeks' }], ['record-list', { figure: 'needs-you' }], ['categorical', { figure: 'by-team' }]] as const) {
+        const reply = await figure('hana', shape, leave);
+        expect(reply.body).not.toMatch(/sick|parental|leave_type|typeId|"type"/i);
+      }
+    });
+
+    it('refuses anybody a row limit holds, whole, and keeps Get started to HR', async () => {
+      for (const who of ['ann', 'max']) {
+        const reply = await figure(who, 'record', { figure: 'tiles' });
+        expect(said(reply), reply.body).toBe('403 TEAM_FIGURE_WHOLE_ONLY');
+        expect(reply.body).not.toContain('3.5');
+      }
+      expect(said(await figure('ann', 'record', { figure: 'setup' }))).toBe('403 TEAM_FIGURE_WHOLE_ONLY');
+      const hr = await figure('hana', 'record', { figure: 'setup' });
+      expect(hr.statusCode, hr.body).toBe(200);
+      expect(result<{ row: { people: number } }>(hr).row.people).toBe(7);
+    });
+
+    it('refuses a shape or a word a figure does not take', async () => {
+      expect(said(await figure('hana', 'categorical', { figure: 'weeks' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await figure('hana', 'single-metric', { figure: 'tiles' }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await figure('hana', 'record', { figure: 'tiles', confidential: { table: 'x', column: 'y' } }))).toBe('422 VALIDATION_FAILED');
+      const grouped = await w.send('hana', 'POST', '/api/v1/widget-data/query', { descriptor: { kind: 'leave-figures', connectionId: w.connectionId, source: source(), shape: 'record', leave: { figure: 'tiles' }, groupBy: ['status'] } });
+      expect(said(grouped)).toBe('422 VALIDATION_FAILED');
+      const plain = await w.send('hana', 'POST', '/api/v1/widget-data/query', { descriptor: { connectionId: w.connectionId, source: source(), shape: 'single-metric', aggregations: [{ fn: 'count', alias: 'n' }], leave: { figure: 'tiles' } } });
+      expect(said(plain)).toBe('422 VALIDATION_FAILED');
+    });
+
+    it('works the set out once, and again after a leave write', async () => {
+      const first = await figure('hana', 'record', { figure: 'tiles' });
+      const again = await figure('hana', 'record', { figure: 'tiles' });
+      expect((JSON.parse(again.body) as { cached: boolean }).cached).toBe(true);
+      expect(result(again)).toEqual(result(first));
+      await asked('ann', PERSON.ann, '2026-12-21');
+      const after = await figure('hana', 'record', { figure: 'tiles' });
+      expect((JSON.parse(after.body) as { cached: boolean }).cached).toBe(false);
+      expect(result<{ row: { pending: number } }>(after).row.pending).toBe(5);
+    });
+  });
+}

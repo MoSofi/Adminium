@@ -119,6 +119,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.private',
   'table.access',
   'table.readLog',
+  'table.fromTemplate',
   'belongs.throughPrivate',
   'belongs.identity',
   'table.leave',
@@ -835,6 +836,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'copy.clearsWithLink': LEAVE_MIN,
   // A date a followed copy moves, worked out again with it (a checklist task's due date, when its list's date moves).
   'stamp.follows': LEAVE_MIN,
+  // A row made from a template gets the template's tasks, in the same write (a joiner's checklist).
+  'table.fromTemplate': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
   'appGrants.appColumn': '0.3.68',
   textTemplates: SMS_WORDS_FLOOR,
@@ -1082,6 +1085,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
     if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
     if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
+    if (table['fromTemplate'] !== undefined) out.push({ word: 'table.fromTemplate', path: `${at}.fromTemplate` });
     list(table['belongs']).forEach((way, w) => {
       if (!isDoc(way) || typeof way['column'] !== 'string' || way['person'] === undefined) return;
       const link = list(table['columns']).find((column) => isDoc(column) && column['ref'] === way['column']);

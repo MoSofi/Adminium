@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The leave rules, joined to what they read from the meta store. Built once, by `compose.ts`. */
-import { appTablesRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
+import type { WriteTarget } from '../crud/write-context.js';
 import type { MailProofDeps } from '../email/mail-proof.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
 import { createLeaveDoor } from './door.js';
+import { createLeaveFigures } from './figures.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
 import { createPeriods } from './periods/run.js';
 import { noticeProver } from './periods/proof.js';
 import type { PeriodDeps } from './periods/types.js';
 import { createLeaveSave } from './save.js';
-import type { LeaveAccounts, LeaveDeps, LeaveRuntime } from './types.js';
+import type { LeaveAccounts, LeaveDeps, LeaveFiguresRuntime, LeaveRuntime } from './types.js';
+import type { TableLeaveRule } from '../connections/effective-schema.js';
 
 /** The app's own record of this table, while it is the app's. */
 async function recordOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<AppTableRecord | null> {
@@ -55,6 +58,31 @@ export async function leaveAccounts(meta: MetaDb, connectionId: string, tableId:
 }
 
 /**
+ * The column of the people table an invitation goes to, as the app's people
+ * door declares it (`staffAccounts.address`); null when the app keeps none on
+ * this table, and then only a linked account counts as a way to sign in.
+ */
+export async function inviteAddressOf(meta: MetaDb, target: Pick<WriteTarget, 'connectionId' | 'view'>, rule: TableLeaveRule): Promise<string | null> {
+  const people = target.view.table(rule.tables.people);
+  const installs = await manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+  for (const install of installs) {
+    if (install.row.connectionId !== target.connectionId) continue;
+    const block = (install.document as { staffAccounts?: { table?: unknown; address?: unknown } } | null)?.staffAccounts;
+    if (typeof block?.table !== 'string' || typeof block.address !== 'string') continue;
+    const real = (await appTablesRepo(meta).realNames(target.connectionId, install.row.manifestKey))[block.table];
+    if (real === undefined) continue;
+    let id: string;
+    try {
+      id = target.view.table(real).id;
+    } catch {
+      continue;
+    }
+    if (id === people.id) return people.columns.has(block.address) ? block.address : null;
+  }
+  return null;
+}
+
+/**
  * `proof` is what the gate asks whether a notice reached its person. Left out,
  * only their having seen it proves it.
  */
@@ -74,5 +102,12 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
     }
     return made;
   };
-  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods: createPeriods({ ...deps, settleOn, leaverAccess, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS) };
+  const periods = createPeriods({ ...deps, settleOn, leaverAccess, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS);
+  const made = createLeaveFigures(deps, () => periods);
+  const figures: LeaveFiguresRuntime = {
+    figureSet: made.figureSet,
+    setup: async (target, rule, input) => made.setup(target, rule, { ...input, address: await inviteAddressOf(meta, target, rule) }),
+    isHr: async (target, userId) => (await deps.accounts(target.connectionId, target.table.id)).hr.has(userId),
+  };
+  return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods, figures };
 }

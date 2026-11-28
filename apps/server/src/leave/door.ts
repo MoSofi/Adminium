@@ -19,7 +19,7 @@ import { personLock } from './locks.js';
 import { tellPeopleCounted } from './notices.js';
 import { contestedPreview } from './contested.js';
 import { queueFor } from './queue.js';
-import { keptRows } from './rows.js';
+import { keptRows, noMarks } from './rows.js';
 import { teamFor } from './team.js';
 import { sampleRefusal } from './verbs/shared.js';
 import type { LeaveDb, LeaveDeps } from './types.js';
@@ -69,7 +69,7 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
    */
   const tellDeciders = async (door: DoorFacts, employee: string, tell: ReturnType<typeof teller>['tell']): Promise<void> => {
     const rows = await door.kept.openRequestsOf(door.target.table, employee);
-    const signers = await door.kept.firstSigners(rows.map((row) => String(row['id'])));
+    const signers = await door.kept.deciderMarks(rows.map((row) => String(row['id'])));
     for (const row of rows) {
       const held = deciderRequestOf(door, row, signers);
       if (held === null) continue;
@@ -235,27 +235,27 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     async mayKnow(target, rule, userId, row) {
       const door = await loadDoor(target.db, target, rule, userId, deps);
-      const held = deciderRequestOf(door, row, await door.kept.firstSigners([String(row['id'])]));
+      const held = deciderRequestOf(door, row, await door.kept.deciderMarks([String(row['id'])]));
       if (held === null) return false;
       if (door.isHr) return true;
       if (door.me === null) return false;
       if (door.me.id === held.person.id || door.me.id === held.person.managerId) return true;
       // Whoever signed the approval keeps it, to take it back, until it starts.
-      if (offerOf(door, row, new Map(), await door.kept.approvers([String(row['id'])])) !== null) return true;
+      if (offerOf(door, row, noMarks(), await door.kept.approvers([String(row['id'])])) !== null) return true;
       // Whoever would decide it had it still been waiting: the second of two deciders hears that it moved.
       return core.decidersOf({ ...held.request, status: 'pending', step: held.request.step ?? 1 }, held.facts).who.includes(door.me.id);
     },
     async offer(target, rule, userId, row) {
       const door = await loadDoor(target.db, target, rule, userId, deps);
       const id = String(row['id']);
-      return offerOf(door, row, await door.kept.firstSigners([id]), await door.kept.approvers([id]));
+      return offerOf(door, row, await door.kept.deciderMarks([id]), await door.kept.approvers([id]));
     },
     async card(target, rule, userId, row) {
       return cardFor(await loadDoor(target.db, target, rule, userId, deps), row);
     },
     async deciders(target, rule, userId, row) {
       const door = await loadDoor(target.db, target, rule, userId, deps);
-      const signers = await door.kept.firstSigners([String(row['id'])]);
+      const signers = await door.kept.deciderMarks([String(row['id'])]);
       const held = deciderRequestOf(door, row, signers);
       if (held === null) return null;
       const answer = core.decidersOf(held.request, held.facts);

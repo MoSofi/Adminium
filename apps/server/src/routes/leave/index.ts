@@ -27,6 +27,7 @@
  *   POST /leave/:connectionId/:table/:id/decide   approve or decline, by whoever decides it now
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
  *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
+ *   GET  /leave/:connectionId/setup               Get started's checks, HR's
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -42,6 +43,7 @@ import { afterRecordWrite } from '../../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
+import { venueDayOf } from '../../crud/row-limit-context.js';
 import { withSeenState } from '../../crud/seen-state.js';
 import { dayOf, instantOf } from '../../crud/states.js';
 import type { LeaveAct, WriteContext, WriteTarget } from '../../crud/write-context.js';
@@ -795,6 +797,42 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         await app.rbac.audit(request, { category: 'data', action: 'leave.cover.end', changes: { before: { id: request.params.id } } });
         await door.retellReports(target, rule, ended.for_user_id).catch((err: unknown) => request.log.warn({ err }, 'leave: could not tell the new decider of open requests'));
         return { data: { id: request.params.id } };
+      },
+    );
+
+    const setupGap = z.object({ count: z.number(), people: z.array(z.object({ id: z.string(), name: z.string() })) });
+    const setupReply = z.object({
+      data: z.object({
+        asOf: z.string(),
+        people: z.number(),
+        sample: z.number(),
+        gaps: z.object({ noManager: setupGap, noPattern: setupGap, noLocation: setupGap, noSignIn: setupGap }),
+        places: z.array(z.object({ id: z.string(), name: z.string(), zone: z.string(), policyGroup: z.string().nullable(), years: z.array(z.object({ year: z.number(), confirmed: z.boolean() })) })),
+        policyGroups: z.array(z.object({ id: z.string(), preset: z.string().nullable(), policies: z.number(), defaultUnconfirmed: z.boolean() })),
+        patterns: z.number(),
+        types: z.number(),
+        linked: z.number(),
+      }),
+    });
+
+    /*
+     * Get started's checks: who has no manager, no work pattern, no place or
+     * no way to sign in, each place's confirmed years, each policy group's
+     * rules. HR's alone; to anyone else there is no leave here.
+     */
+    app.get(
+      '/leave/:connectionId/setup',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading Get started\'s checks: nothing changes') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), response: { 200: setupReply } },
+      },
+      async (request) => {
+        const { runtime, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        const figures = runtime.figures;
+        if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
+        const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
+        return { data: await figures.setup(target, rule, { today }) };
       },
     );
 

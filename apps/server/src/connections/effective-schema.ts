@@ -527,6 +527,19 @@ export interface BookingHoursTable {
  * columns are fixed by `@adminium/manifest` (`leave-shape.ts`). `sampleAsOf` is
  * the day a sample person's figures are read as of.
  */
+/**
+ * `table.fromTemplate`: a row created with `column` filled gets one row of
+ * `children` for each row of `tasks` linked to that template, with the `copy`
+ * columns' values. `tasks` and `children` are ids in the snapshot; each link
+ * is the one link that table has to the other.
+ */
+export interface TableFromTemplateRule {
+  column: string;
+  tasks: string;
+  children: string;
+  copy: string[];
+}
+
 export interface TableLeaveRule {
   version: 1;
   tables: Record<LeaveTableKey, string>;
@@ -794,6 +807,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   occupies?: TableOccupiesRule;
   /** The table of leave requests (`table.leave`). */
   leave?: TableLeaveRule;
+  /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
+  fromTemplate?: TableFromTemplateRule;
   /**
    * A document's life (`table.states`). Carried in the model the dashboard
    * reads, so a record page draws a locked row's fields read-only: a field is
@@ -1681,6 +1696,10 @@ export function applyOverrides(
       }
       case 'table.leave': {
         if (table !== undefined) table.leave = value as unknown as TableLeaveRule;
+        break;
+      }
+      case 'table.fromTemplate': {
+        if (table !== undefined) table.fromTemplate = value as unknown as TableFromTemplateRule;
         break;
       }
       case 'table.states': {

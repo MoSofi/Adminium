@@ -212,6 +212,8 @@ export const leaverRun: RunKind = {
     personOf(request);
     inputOf(request);
   },
+  // The year of their last day.
+  runYear: (request) => core.yearOf(inputOf(request).lastDay),
   checkApply(request) {
     const { announced, quiet } = inputOf(request);
     // Until it is announced only HR knows of it, and applying would close the person's leave.

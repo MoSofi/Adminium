@@ -40,7 +40,7 @@ const reject = (message: string, details?: unknown): never => {
   throw new ValidationFailedError(message, details);
 };
 
-const NOT_HERE = ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'people', 'daysSince', 'team'] as const;
+const NOT_HERE = ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'people', 'daysSince', 'team', 'leave'] as const;
 
 const shareOf = (booked: number, working: number): number | null => (working > 0 ? booked / working : null);
 
