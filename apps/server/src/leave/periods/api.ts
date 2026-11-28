@@ -42,6 +42,13 @@ export interface Periods {
   undo(target: WriteTarget, rule: TableLeaveRule, userId: string, id: string, lines: readonly string[]): Promise<{ run: RunView; undone: string[]; refused: { id: string; code: string; message: string; details?: unknown }[] }>;
   /** A person's yearly notices for a year, one per type with days left, each with its mail. Nobody's door: the daily job's. */
   yearlyNotices(target: WriteTarget, rule: TableLeaveRule, employeeId: string, year: number): Promise<ExpiryView[]>;
+  /**
+   * The daily job's part for one person, under their lock: this year's yearly
+   * notice once its time has come, and on a leaver's last day (or within a week
+   * after it) one `days-owed` notice for the leaving that set it, unless it was
+   * quiet. A sample person gets nothing. Answers how many notices it wrote.
+   */
+  daily(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<number>;
   /** HR sends a fresh notice for a held lot's days. */
   freshNotice(target: WriteTarget, rule: TableLeaveRule, userId: string, lotId: string): Promise<ExpiryView & { take_by: string }>;
 }

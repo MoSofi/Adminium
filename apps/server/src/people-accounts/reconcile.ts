@@ -15,7 +15,7 @@
  * first morning. Gaining Manager does not: whoever holds that slip could
  * otherwise decide their own leave.
  */
-import { appTablesRepo, auditRepo, manifestsRepo, passwordResetsRepo, permissionsRepo, rolesRepo, usersRepo, type InstalledManifest, type MetaDb, type Role } from '@adminium/meta';
+import { appTablesRepo, auditRepo, manifestsRepo, passwordResetsRepo, rolesRepo, usersRepo, type InstalledManifest, type MetaDb, type Role } from '@adminium/meta';
 import type { FollowsFrom } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
@@ -166,6 +166,38 @@ export async function reconcileAccountRoles(deps: ReconcileDeps, install: Instal
   const db = opts.db ?? person.db;
   await reconcileFollowers(deps, door, db, person.view, only, at, tally);
   await moveStarters(deps, door, { ...person, db }, only, at, tally);
+  return tally;
+}
+
+/**
+ * The same, one account at a time, so one that fails stops none of the others:
+ * the daily job's. An account holding one of the install's roles that `known`
+ * does not name (no person here has it) is looked at too, so a role nobody's
+ * row names any more is taken back.
+ */
+export async function reconcileEach(deps: ReconcileDeps, install: InstalledManifest, userIds: readonly string[], opts: { known: readonly string[]; at: number }): Promise<ReconcileTally & { failed: number }> {
+  const tally = { added: 0, removed: 0, moved: 0, failed: 0 };
+  const door = peopleDoorOf(install);
+  if (door === null) return tally;
+  const roles = rolesRepo(deps.meta);
+  const known = new Set(opts.known);
+  const stale = new Set<string>();
+  for (const slug of [...door.followRules.map((one) => one.slug), ...(door.beforeStart === null ? [] : [door.beforeStart])]) {
+    const role = await roles.findBySlug(slug);
+    if (role === null || role.manifestId !== install.row.id) continue;
+    for (const id of await roles.usersInRole(role.id)) if (!known.has(id)) stale.add(id);
+  }
+  for (const id of new Set([...userIds, ...stale])) {
+    try {
+      const one = await reconcileAccountRoles(deps, install, [id], { at: opts.at });
+      tally.added += one.added;
+      tally.removed += one.removed;
+      tally.moved += one.moved;
+    } catch (error) {
+      tally.failed += 1;
+      deps.log.warn({ err: error, userId: id }, 'a role that follows the data was not brought in line for this account; the next run tries again');
+    }
+  }
   return tally;
 }
 

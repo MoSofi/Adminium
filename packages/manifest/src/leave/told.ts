@@ -7,7 +7,15 @@
  */
 import { decidersOf, type DeciderFacts, type DeciderRequest } from './deciders.js';
 
-export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'sick-ended' | 'recorded' | 'returned' | 'adjusted';
+export type LeaveNoticeKind = 'asked' | 'step' | 'change-asked' | 'decided' | 'cancelled' | 'withdrawn' | 'sick-reported' | 'sick-ended' | 'recorded' | 'returned' | 'adjusted' | LeaveDailyNoticeKind;
+
+/**
+ * What the daily job tells, as time passes: a request has waited long enough
+ * for the next person up to decide it too (`waited`), a sick report's last day
+ * has gone by (`still-off`, to the person), a cover's days have begun
+ * (`covering`, to the cover), and a leaver's last day has come (`days-owed`).
+ */
+export type LeaveDailyNoticeKind = 'waited' | 'still-off' | 'covering' | 'days-owed';
 
 /** Why this person is the one told. */
 export type ToldReason = 'yours' | 'manager' | 'cover' | 'next-up' | 'hr';
@@ -18,7 +26,7 @@ export interface Told {
 }
 
 /** The events the person themselves is told of; every other tells whoever decides it now. `adjusted` is HR's recount or change of terms moving their days. */
-const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'withdrawn', 'recorded', 'returned', 'adjusted']);
+const TELLS_THE_PERSON: ReadonlySet<LeaveNoticeKind> = new Set(['decided', 'withdrawn', 'recorded', 'returned', 'adjusted', 'still-off', 'days-owed']);
 
 /** Who is told of this event on this request, each once. */
 export function whoIsTold(kind: LeaveNoticeKind, request: DeciderRequest, facts: DeciderFacts): Told[] {

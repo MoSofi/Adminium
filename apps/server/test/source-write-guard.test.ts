@@ -41,6 +41,8 @@ const ALLOWED: Record<string, string> = {
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
   'leave/rows.ts':
     "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
+  'leave/periods/bundle.ts':
+    "the nightly sweep's step for a record class the app marks `bundle`: one person's closed year past its period (a request's events, sick record and notes, and the request) deleted whole, as the system, under the person's lock and never for a held person; no person's save is involved, and nothing still kept depends on what goes",
   'crud/rows-naming.ts':
     "a leaver's rows handed to somebody else, as the person is suspended or removed: only the columns that decide whose a row is, a database's rows in one transaction, with one audit entry a table and the count (`rbac/hand-over.ts`) — no hook, rule or live frame a row, for a person who is no longer here",
   'outbox/release.ts':

@@ -273,7 +273,9 @@ import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
-import { createLeaveRuntime } from './leave/runtime.js';
+import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
+import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
+import { appKeyOfTable, createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
   registerAddOnAcquireHandlers,
@@ -286,7 +288,7 @@ import { relinkPersonRows } from './leave/rows.js';
 import { createLeavePeopleWatch } from './leave/watch.js';
 import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
 import { leaverAccess } from './people-accounts/leaving.js';
-import { createAccountRoleWatch } from './people-accounts/reconcile.js';
+import { createAccountRoleWatch, reconcileEach } from './people-accounts/reconcile.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
@@ -1557,6 +1559,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     proof: { secret: env.ADMINIUM_SECRET, consent: { stop: { has: (address) => consent.stop.has(address) } } },
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
+  // A record class marked `bundle`: each person's closed years past their period, deleted whole by the leave engine.
+  const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
   app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
   const recordWrites = createWriteService({
     ledgers,
@@ -2519,6 +2523,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
   });
   jobs.scheduler.registerSchedule(PEOPLE_ACCESS_END_SCHEDULE, PEOPLE_ACCESS_END_CRON, () => jobs.enqueue(accessEndJob()), { jitterMs: 30_000 });
+  // The leave morning: each hour, the people whose clock reads 06:xx, on every connection with a leave word (`leave/daily.ts`).
+  const leaveDaily: LeaveDailyDeps = {
+    runtime: leaveRuntime,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    data: (connectionId) => manager.data(connectionId) as never,
+    connectionIds: async () => (await manager.connections.list()).map((connection) => connection.id),
+    reconcile: async ({ connectionId, tableId, userIds, known, at }) => {
+      const appKey = await appKeyOfTable(meta, connectionId, tableId);
+      const installs = await manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+      const install = installs.find((one) => one.row.connectionId === connectionId && one.row.manifestKey === appKey);
+      if (appKey === null || install === undefined) return { added: 0, removed: 0, moved: 0, failed: 0 };
+      return reconcileEach({ meta, manager, viewFor: (id) => factsViewFor(meta, id), log: app.log }, install, userIds, { known, at });
+    },
+    log: app.log,
+  };
+  registerLeaveDailyJob(jobs.registry, leaveDaily);
+  jobs.scheduler.registerSchedule(LEAVE_DAILY_SCHEDULE, LEAVE_DAILY_CRON, async () => {
+    await enqueueLeaveDaily(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
   // A file of people, written a person at a time, as its requester stands when it runs.
   registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
@@ -3236,7 +3259,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
-      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON }));
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle }));
       await api.register(
         privacyRoutes({
           meta,
@@ -5411,7 +5434,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.log.warn({ err: error }, 'retention sweep: document purge failed');
     }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 

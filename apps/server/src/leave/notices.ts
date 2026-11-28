@@ -14,9 +14,18 @@ import type { LeaveDb, LeaveDeps } from './types.js';
 /** The outbox kind a notice is sent as: the app's manifest declares it, or the notice is kept with no mail. */
 export const noticeOutboxKind = (kind: string): string => `leave-${kind}`;
 
+type NoticeEvent = { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null; key?: string | undefined };
+type NoticeCtx = Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>;
+
 /** Write a notice for each person told. Answers what to run once the transaction commits. */
-export async function tellPeople(db: LeaveDb, ctx: Pick<ApplyContext, 'target' | 'kept' | 'setup' | 'at'>, deps: LeaveDeps, event: { kind: core.LeaveNoticeKind; requestId: string | null; step: number | null; key?: string | undefined }, told: readonly core.Told[]): Promise<(() => void)[]> {
+export async function tellPeople(db: LeaveDb, ctx: NoticeCtx, deps: LeaveDeps, event: NoticeEvent, told: readonly core.Told[]): Promise<(() => void)[]> {
+  return (await tellPeopleCounted(db, ctx, deps, event, told)).after;
+}
+
+/** The same, saying how many notices it wrote: one already there is not written again. */
+export async function tellPeopleCounted(db: LeaveDb, ctx: NoticeCtx, deps: LeaveDeps, event: NoticeEvent, told: readonly core.Told[]): Promise<{ after: (() => void)[]; written: number }> {
   const after: (() => void)[] = [];
+  let written = 0;
   const connectionId = ctx.target.connectionId;
   const notices = ctx.kept.table('notices');
   const appKey = deps.queueIn === undefined ? null : ((await deps.appKeyOf?.(connectionId, ctx.target.table.id)) ?? null);
@@ -34,11 +43,12 @@ export async function tellPeople(db: LeaveDb, ctx: Pick<ApplyContext, 'target' |
       post_key: postKey,
       at: ctx.at,
     });
+    written += 1;
     if (appKey === null || deps.queueIn === undefined) continue;
     const queued = await deps.queueIn(db, { connectionId, appKey, kind: noticeOutboxKind(event.kind), table: notices, row, repeatBy: 'id', person: /^\d+$/.test(one.personId) ? Number(one.personId) : one.personId });
     if (queued === null) continue;
     await ctx.kept.update('notices', String(row['id']), { outbox_id: queued.id });
     after.push(queued.settle);
   }
-  return after;
+  return { after, written };
 }

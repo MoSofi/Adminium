@@ -130,8 +130,17 @@ export interface LeaveDoor {
   mayKnow(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<boolean>;
   /** Whoever decides these people's open requests now is told, once each. */
   retell(target: WriteTarget, rule: TableLeaveRule, employeeIds: readonly string[]): Promise<void>;
-  /** The same for everyone who reports to this account: their cover changed. */
+  /** The same for everyone who reports to this account: their cover changed. Whoever covers for them from today is told so. */
   retellReports(target: WriteTarget, rule: TableLeaveRule, forUserId: string): Promise<void>;
+  /**
+   * The daily job's part for one person, under their lock: whoever decides
+   * their waiting requests now is told (the next person up as `waited` once the
+   * wait has run out), whoever covers for them from today is told `covering`,
+   * and a sick report whose last day has gone by asks them `still-off` on a
+   * day they work. Level-based: run again, it writes nothing. Answers how many
+   * notices it wrote.
+   */
+  daily(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<number>;
   /** The one card of a request, in the shape fixed by who is asking; null is "not there". */
   card(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<LeaveCard | null>;
   /** What waits for this person to decide, a page at a time. */

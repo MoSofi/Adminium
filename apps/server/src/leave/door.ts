@@ -8,13 +8,15 @@
 import { leaveCore as core } from '@adminium/manifest';
 
 import { withNamedLocks } from '../crud/capacity/locks.js';
+import type { WriteTarget } from '../crud/write-context.js';
+import { dayOf } from '../crud/states.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { cardFor, offerOf } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import type { DoorRole, LeaveDoor } from './door-types.js';
-import { todayOf, type LeavePerson } from './facts.js';
+import { isWorking, todayOf, type LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
-import { tellPeople } from './notices.js';
+import { tellPeopleCounted } from './notices.js';
 import { contestedPreview } from './contested.js';
 import { queueFor } from './queue.js';
 import { keptRows } from './rows.js';
@@ -48,22 +50,73 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
       if (await deps.isSamplePerson(door.db, door.target.connectionId, door.target.view.table(door.rule.tables.people), one.id)) throw sampleRefusal();
     }
   };
+  /** Notices written on a held transaction, with what to run once it commits. */
+  const teller = (db: LeaveDb, target: WriteTarget, door: DoorFacts) => {
+    const ctx = { target: { ...target, db }, kept: door.kept, setup: door.setup, at: new Date(door.setup.now).toISOString() };
+    const out = { settled: [] as (() => void)[], written: 0 };
+    const tell = async (event: Parameters<typeof tellPeopleCounted>[3], told: readonly core.Told[]): Promise<void> => {
+      if (told.length === 0) return;
+      const done = await tellPeopleCounted(db, ctx, deps, event, told);
+      out.settled.push(...done.after);
+      out.written += done.written;
+    };
+    return { out, tell };
+  };
+  /**
+   * Whoever decides one person's waiting requests now, told once each. Once the
+   * manager's wait has run out, whoever may decide it too beside them is told
+   * it `waited`, unless they were already told of it as one who decides.
+   */
+  const tellDeciders = async (door: DoorFacts, employee: string, tell: ReturnType<typeof teller>['tell']): Promise<void> => {
+    const rows = await door.kept.openRequestsOf(door.target.table, employee);
+    const signers = await door.kept.firstSigners(rows.map((row) => String(row['id'])));
+    for (const row of rows) {
+      const held = deciderRequestOf(door, row, signers);
+      if (held === null) continue;
+      const kind: core.LeaveNoticeKind = held.request.hasProposal === true ? 'change-asked' : held.request.step === 2 ? 'step' : 'asked';
+      const told = core.whoIsTold(kind, held.request, held.facts);
+      const event = { kind, requestId: String(row['id']), step: held.request.step ?? null };
+      if (core.decidersOf(held.request, held.facts).why !== 'waited') {
+        await tell(event, told);
+        continue;
+      }
+      const already = new Set((await door.kept.noticesOf(String(row['id']), kind)).map((one) => one.personId));
+      await tell(event, told.filter((one) => one.reason === 'manager'));
+      await tell({ ...event, kind: 'waited' }, told.filter((one) => one.reason !== 'manager' && !already.has(one.personId)));
+    }
+  };
+  /** Whoever covers for this person today, told once for each cover. */
+  const tellCovering = async (door: DoorFacts, covered: LeavePerson, tell: ReturnType<typeof teller>['tell']): Promise<void> => {
+    if (covered.userId === null) return;
+    const today = todayOf(door.setup, covered.id);
+    const people = [...door.setup.people.values()];
+    for (const row of await door.kept.coversBetween(today, today)) {
+      if (row.forUserId !== covered.userId) continue;
+      const cover = people.find((one) => one.userId === row.coverUserId);
+      if (cover === undefined || door.facts.people.get(cover.id)?.active !== true) continue;
+      await tell({ kind: 'covering', requestId: null, step: null, key: `cover-${row.id}` }, [{ personId: cover.id, reason: 'cover' }]);
+    }
+  };
+  /** A sick report whose last day has gone by asks its person, on a day they work, whether they are still off: once for each last day. */
+  const tellStillOff = async (door: DoorFacts, person: LeavePerson, tell: ReturnType<typeof teller>['tell']): Promise<void> => {
+    const today = todayOf(door.setup, person.id);
+    if (!isWorking(door.setup, person.id, today)) return;
+    for (const row of await door.kept.requestsIn(door.target.table, person.id, ['reported'])) {
+      const last = dayOf(row['last_day']);
+      if (last === null || last >= today) continue;
+      const id = String(row['id']);
+      await tell({ kind: 'still-off', requestId: id, step: null, key: `${id}@${last}` }, [{ personId: person.id, reason: 'yours' }]);
+    }
+  };
   const retell: LeaveDoor['retell'] = async (target, rule, employeeIds) => {
     const settled: (() => void)[] = [];
     for (const employee of employeeIds) {
       // Each person under their own lock, so a decision in flight is told of by one or the other, not both.
       await withNamedLocks(target, [personLock(target.connectionId, employee)], async (db: LeaveDb) => {
         const door = await loadDoor(db, target, rule, '', deps);
-        const rows = await door.kept.openRequestsOf(target.table, employee);
-        const signers = await door.kept.firstSigners(rows.map((row) => String(row['id'])));
-        const at = new Date(door.setup.now).toISOString();
-        for (const row of rows) {
-          const held = deciderRequestOf(door, row, signers);
-          if (held === null) continue;
-          const kind: core.LeaveNoticeKind = held.request.hasProposal === true ? 'change-asked' : held.request.step === 2 ? 'step' : 'asked';
-          const told = core.whoIsTold(kind, held.request, held.facts);
-          settled.push(...(await tellPeople(db, { target: { ...target, db }, kept: door.kept, setup: door.setup, at }, deps, { kind, requestId: String(row['id']), step: held.request.step ?? null }, told)));
-        }
+        const { out, tell } = teller(db, target, door);
+        await tellDeciders(door, employee, tell);
+        settled.push(...out.settled);
       });
     }
     for (const one of settled) one();
@@ -133,10 +186,34 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     retell,
     async retellReports(target, rule, forUserId) {
-      const door = await loadDoor(target.db, target, rule, forUserId, deps);
-      if (door.me === null) return;
-      const managerId = door.me.id;
-      await retell(target, rule, [...door.setup.people.values()].filter((one) => one.managerId === managerId).map((one) => one.id));
+      const look = await loadDoor(target.db, target, rule, forUserId, deps);
+      if (look.me === null) return;
+      const covered = look.me;
+      await retell(target, rule, [...look.setup.people.values()].filter((one) => one.managerId === covered.id).map((one) => one.id));
+      const settled = await withNamedLocks(target, [personLock(target.connectionId, covered.id)], async (db: LeaveDb) => {
+        const door = await loadDoor(db, target, rule, forUserId, deps);
+        const { out, tell } = teller(db, target, door);
+        await tellCovering(door, covered, tell);
+        return out.settled;
+      });
+      for (const one of settled) one();
+      deps.invalidate?.(target.connectionId, rule.tables.notices);
+    },
+    async daily(target, rule, employeeId) {
+      const done = await withNamedLocks(target, [personLock(target.connectionId, employeeId)], async (db: LeaveDb) => {
+        const door = await loadDoor(db, target, rule, '', deps);
+        const { out, tell } = teller(db, target, door);
+        const person = door.setup.people.get(employeeId);
+        // Somebody who has left is told nothing more by the door.
+        if (person === undefined || (person.leftOn !== null && person.leftOn < todayOf(door.setup, person.id))) return out;
+        await tellDeciders(door, person.id, tell);
+        await tellCovering(door, person, tell);
+        await tellStillOff(door, person, tell);
+        return out;
+      });
+      for (const one of done.settled) one();
+      if (done.written > 0) deps.invalidate?.(target.connectionId, rule.tables.notices);
+      return done.written;
     },
     async queue(target, rule, userId, page) {
       return queueFor(await loadDoor(target.db, target, rule, userId, deps), page);
