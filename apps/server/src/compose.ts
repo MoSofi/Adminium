@@ -274,6 +274,7 @@ import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './ap
 import type { InstallCore } from './add-ons/install-core.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
+import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
 import { appKeyOfTable, createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
@@ -1558,6 +1559,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     proof: { secret: env.ADMINIUM_SECRET, consent: { stop: { has: (address) => consent.stop.has(address) } } },
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
+  // A record class marked `bundle`: each person's closed years past their period, deleted whole by the leave engine.
+  const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
   app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
   const recordWrites = createWriteService({
     ledgers,
@@ -3256,7 +3259,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
-      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON }));
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle }));
       await api.register(
         privacyRoutes({
           meta,
@@ -5431,7 +5434,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.log.warn({ err: error }, 'retention sweep: document purge failed');
     }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 

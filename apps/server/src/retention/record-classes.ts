@@ -6,8 +6,8 @@
  * Each class is one try: a class that fails is reported and the others go on,
  * and a retry runs only what failed. It is safe to repeat, because what it did
  * is gone or already empty. A held person's rows are skipped, whatever the
- * class says. `bundle` classes are the leave engine's own step, and are only
- * counted as such here.
+ * class says. A `bundle` class is the leave engine's own step: each person's
+ * closed years, deleted whole (`leave/periods/bundle.ts`).
  *
  * A row is due when `keep.from`, followed through its links to a date, is
  * older than the period. An empty value on the way means never due.
@@ -28,6 +28,8 @@ export interface ClassSweepDeps {
   crypto: CredentialCrypto;
   manager: Pick<ConnectionManager, 'data'>;
   log?: { warn: (object: unknown, message: string) => void } | undefined;
+  /** The leave engine's step for a `bundle` class: each person's years past `cutoff`, whole. Left out, a bundle class is only counted. */
+  bundle?: ((input: { connectionId: string; appKey: string; cutoff: string; held: HeldKeys; at: number }) => Promise<{ count: number; failed: number }>) | undefined;
 }
 
 /** The day before which a row is due: `at`, less the period, on the UTC calendar. */
@@ -196,13 +198,18 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
     for (const entry of classes) {
       const name = `${connectionId}/${install.row.manifestKey}/${entry.key}`;
       if (only !== undefined && !only.has(name)) continue;
-      if (entry.then === 'bundle') {
+      if (entry.then === 'bundle' && deps.bundle === undefined) {
         out[name] = { action: 'bundle', count: 0, failed: false };
         continue;
       }
       try {
         const period = periods.get(name) ?? entry.keep;
         const cutoff = cutoffDay(at, period.n, period.unit);
+        if (entry.then === 'bundle') {
+          const done = await deps.bundle!({ connectionId, appKey: install.row.manifestKey, cutoff, held, at });
+          out[name] = { action: 'bundle', count: done.count, failed: done.failed > 0 };
+          continue;
+        }
         const view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
         const real = await appTablesRepo(deps.meta).realNames(connectionId, install.row.manifestKey);
         const { db } = await deps.manager.data(connectionId);

@@ -63,7 +63,7 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
-import { classFigures, sweepRecordClasses } from '../../retention/record-classes.js';
+import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
 import { registerRecordsStatement } from './records-statement.js';
 
 export interface RecordKeepingDeps {
@@ -72,6 +72,8 @@ export interface RecordKeepingDeps {
   manager: Pick<ConnectionManager, 'data'>;
   /** When the nightly sweep runs, as its schedule says. */
   sweepCron: string;
+  /** The leave engine's step for a `bundle` class, as the nightly sweep runs it. */
+  bundle?: ClassSweepDeps['bundle'];
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -687,7 +689,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       } catch {
         throw new AppError(503, 'HOLDS_UNREADABLE', 'The people on hold could not be read, so nothing was deleted. Try again in a moment.');
       }
-      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log }, at, held, failed);
+      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle }, at, held, failed);
       const classes = { ...last.classes, ...again };
       const state = Object.values(classes).some((one) => one.failed) ? ('partial' as const) : ('ran' as const);
       await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: app.rbac.now(), state, classes });
