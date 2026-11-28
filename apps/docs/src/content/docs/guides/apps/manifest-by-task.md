@@ -653,45 +653,6 @@ lists them, with the reason, under "What stays". Needs `0.3.38`.
 
 Reference: [Kept by law](/reference/manifest/#kept-by-law).
 
-## The app's own staff
-
-An HR app keeps a row per person, and each person signs in with an account of their own.
-`staff-accounts.json` names that table and its account column, so whoever holds the app's
-`people:@:manage` grant can invite people and stop their access:
-
-```json title="manifest/staff-accounts.json"
-{ "table": "employees", "identity": "user_id", "address": "work_email",
-  "start": { "table": "employment", "via": "employee_id", "column": "start_date" } }
-```
-
-- `user_id` is a staff column, unique and nullable, and the table's `belongs` marks it
-  `"identity": true`.
-- In `roles.json`, one role says `"invitedByApp": "from-start"` (the role a person holds once they
-  have started), and another may say `"before-start"`. A role a person holds because a column names
-  them (a manager) says `"followsFrom": { "table": "employees", "column": "manager_user_id" }`.
-  These roles open screens only.
-- `person-import.json` lets HR bring people in from a file, with their manager named by a key such
-  as a staff number, never by a name.
-
-Needs `0.3.80`. Reference: [Staff accounts](/reference/manifest/#staff-accounts).
-
-## How long the app keeps its records
-
-`record-classes.json` groups tables that are kept for one period and then deleted or emptied:
-
-```json title="manifest/record-classes.json"
-[
-  { "key": "personnel-file", "label": { "en-US": "Personnel file" },
-    "tables": ["employee_documents"], "person": { "employee_documents": "employee_id" },
-    "keep": { "n": 2, "unit": "years", "from": ["employee_id", "left_on"] }, "then": "delete" }
-]
-```
-
-`from` follows links to a date; a row with no date is never due. The owner may change the period,
-never what happens at its end. Needs `0.3.80`.
-
-Reference: [What an app keeps, and for how long](/reference/manifest/#what-an-app-keeps-and-for-how-long).
-
 ## Build on an add-on
 
 `add-ons.json` names the add-ons the app needs. Use one that exists rather than building the same
