@@ -14,8 +14,9 @@ import { cleanup, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { demoRanking } from '../demo/barsRanking.js';
+import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
+import { BulletChart } from './BulletChart.js';
 import { RankingBars } from './RankingBars.js';
 
 beforeEach(() => {
@@ -81,5 +82,12 @@ describe('RankingBars under rtl', () => {
     const [rtlLabel, rtlValue] = texts(chart('rtl'), 'rtl');
     expect([rtlLabel?.getAttribute('x'), rtlLabel?.getAttribute('text-anchor')]).toEqual(['596', 'end']);
     expect([rtlValue?.getAttribute('x'), rtlValue?.getAttribute('text-anchor')]).toEqual(['0', 'start']);
+  });
+});
+
+describe('BulletChart under rtl', () => {
+  it('pins its labels and values to physical anchors only under rtl', () => {
+    const data = demoBullet(5);
+    expectPinnedOnlyUnderRtl((dir) => <BulletChart data={data} labels={{ label: 'Goals' }} dir={dir} />);
   });
 });
