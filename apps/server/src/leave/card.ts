@@ -14,6 +14,7 @@ import { awayFactsFor, deciderRequestOf, roleOf, type DoorFacts } from './door-f
 import type { DoorRole, LeaveCard, QueueWhy } from './door-types.js';
 import { countFactsOf, todayOf, virtualYear, type LeavePerson, type LeaveTypeFacts } from './facts.js';
 import { replayDays, replayLots } from './replay-input.js';
+import type { DeciderMarks } from './rows.js';
 
 const word = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 const partOf = (value: unknown): core.PartChoice => (value === 'am' || value === 'pm' ? value : 'full');
@@ -195,7 +196,7 @@ export function movesOf(door: CardAsker, as: DoorRole, row: Row, held: { request
  * How this person stands to a request and what its card offers them, or null
  * for somebody it is none of the business of. The card and every verb read this.
  */
-export function offerOf(door: CardAsker & Pick<DoorFacts, 'setup' | 'facts'>, row: Row, signers: ReadonlyMap<string, string>, approvers: ReadonlyMap<string, NonNullable<Approver>>): ({ as: DoorRole } & Pick<LeaveCard, 'may' | 'noteNeeded'>) | null {
+export function offerOf(door: CardAsker & Pick<DoorFacts, 'setup' | 'facts'>, row: Row, signers: DeciderMarks, approvers: ReadonlyMap<string, NonNullable<Approver>>): ({ as: DoorRole } & Pick<LeaveCard, 'may' | 'noteNeeded'>) | null {
   const held = deciderRequestOf(door, row, signers);
   if (held === null) return null;
   const answer = core.decidersOf(held.request, held.facts);
@@ -222,7 +223,7 @@ function eventOf(row: Row): NonNullable<LeaveCard['events']>[number] {
 /** One request's card for the person asking, or null for somebody it is none of the business of. */
 export async function cardFor(door: DoorFacts, row: Row): Promise<LeaveCard | null> {
   const id = String(row['id']);
-  const signers = await door.kept.firstSigners([id]);
+  const signers = await door.kept.deciderMarks([id]);
   const held = deciderRequestOf(door, row, signers);
   if (held === null) return null;
   const answer = core.decidersOf(held.request, held.facts);

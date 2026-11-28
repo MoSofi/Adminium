@@ -91,6 +91,72 @@ for (const [dialect, available] of LEGS) {
       expect(await count('notices')).toBe(all);
     });
 
+    /** Approved leave of `who`, signed by Max as the door would have it, asked at the world's own moment. */
+    const approved = async (who: 'ann' | 'bob', first: string, last: string) => {
+      const reply = await w.ask(who, asking({ employee_id: PERSON[who], first_day: first, last_day: last }));
+      expect(reply.statusCode, reply.body).toBe(201);
+      const row = (JSON.parse(reply.body) as { data: { id: unknown; updated_at: unknown } }).data;
+      const id = String(row.id);
+      await w.rows(`UPDATE ${w.real('leave_requests')} SET status = 'approved' WHERE id = ${id}`);
+      await w.rows(`UPDATE ${w.real('leave_days')} SET state = 'approved' WHERE request_id = '${id}'`);
+      await w.rows(`INSERT INTO ${w.real('request_events')} (request_id, kind, by_user_id, as_role, from_state, to_state) VALUES ('${id}', 'approved', '${w.ids['max']!}', 'manager', 'pending', 'approved')`);
+      return { id, seen: { status: 'approved', updated_at: String(row.updated_at) } };
+    };
+    const verb = (who: string, id: string, name: string, body: Record<string, unknown>) => w.send(who, 'POST', door(`/${id}/${name}`), body);
+
+    it("counts a change's wait from when the change was asked, not from the first ask", async () => {
+      const { id, seen } = await approved('ann', '2026-12-07', '2026-12-08');
+      // Thursday 19 November, two days after the leave was first asked for.
+      now = nov(19, 10);
+      const asked = await verb('ann', id, 'change/ask', { first_day: '2026-12-09', last_day: '2026-12-10', seen });
+      expect(asked.statusCode, asked.body).toBe(200);
+      // Friday: one of Max's two working days since the change.
+      await morning(nov(20, 6));
+      expect(await notices('waited')).toEqual([]);
+      // Monday: both.
+      await morning(nov(23, 6));
+      expect((await notices('waited')).map((one) => [one.request, one.to, one.reason])).toEqual([[id, '5', 'next-up']]);
+    });
+
+    it('counts a request to give up approved leave from its own ask too', async () => {
+      const { id, seen } = await approved('ann', '2026-12-14', '2026-12-14');
+      now = nov(19, 10);
+      const asked = await verb('ann', id, 'change/ask', { cancel: true, seen });
+      expect(asked.statusCode, asked.body).toBe(200);
+      await morning(nov(20, 6));
+      expect(await notices('waited')).toEqual([]);
+      await morning(nov(23, 6));
+      expect((await notices('waited')).map((one) => one.request)).toEqual([id]);
+    });
+
+    it("counts a change's day where the person is: asked on Wednesday in UTC, Thursday in Kiritimati", async () => {
+      await w.rows(`INSERT INTO ${w.real(refOf('locations'))} (id, time_zone, policy_group_id) VALUES (2, 'Pacific/Kiritimati', '1')`);
+      await w.rows(`INSERT INTO ${w.real(refOf('years'))} (id, location_id, year, confirmed_at) VALUES (3, '2', 2026, '2026-01-01 00:00:00'), (4, '2', 2027, '2026-01-01 00:00:00')`);
+      await w.rows(`UPDATE ${w.real('employees')} SET location_id = 2 WHERE id = ${String(PERSON.bob)}`);
+      try {
+        const { id, seen } = await approved('bob', '2026-12-07', '2026-12-07');
+        // 12:00 UTC on Wednesday 18 is 02:00 on Thursday 19 in Kiritimati: the change's wait counts from Thursday.
+        now = Date.UTC(2026, 10, 18, 12, 0);
+        const asked = await verb('bob', id, 'change/ask', { first_day: '2026-12-08', last_day: '2026-12-08', seen });
+        expect(asked.statusCode, asked.body).toBe(200);
+        // Bob's mornings are 06:10 in Kiritimati; Max counts his own working days in Sheffield.
+        // Saturday 21 there (Max's Friday 20): from a Wednesday this would be two days, from Thursday it is one.
+        expect(hourInZone(Date.UTC(2026, 10, 20, 16, 10), 'Pacific/Kiritimati')).toBe(6);
+        await morning(Date.UTC(2026, 10, 20, 16, 10));
+        // Monday 23 there (Max's Sunday 22): still one.
+        await morning(Date.UTC(2026, 10, 22, 16, 10));
+        expect(await notices('waited')).toEqual([]);
+        // Tuesday 24 there (Max's Monday 23): two.
+        await morning(Date.UTC(2026, 10, 23, 16, 10));
+        expect((await notices('waited')).map((one) => one.request)).toEqual([id]);
+      } finally {
+        await clear();
+        await w.rows(`UPDATE ${w.real('employees')} SET location_id = 1 WHERE id = ${String(PERSON.bob)}`);
+        await w.rows(`DELETE FROM ${w.real(refOf('years'))} WHERE location_id = '2'`);
+        await w.rows(`DELETE FROM ${w.real(refOf('locations'))} WHERE id = 2`);
+      }
+    });
+
     it('does nobody\'s morning outside 06:xx where they are', async () => {
       const reported = await w.send('ann', 'POST', door('/sick'), { first_day: '2026-11-17', client_key: 'leave-daily-sick-key-000001' });
       expect(reported.statusCode, reported.body).toBe(201);

@@ -62,7 +62,7 @@ export const decide: VerbHandler = async (call) => {
   if (call.before['status'] !== 'pending') throw canSee(call, decidersNow(call)) ? movedRefusal() : new NotFoundError('Record not found.');
   const id = String(call.row['id']);
   const table = call.step.target.table;
-  const signers = await call.kept.firstSigners([id]);
+  const signers = await call.kept.deciderMarks([id]);
   const held = deciderRequestOf({ setup: call.setup, facts: call.facts }, call.before, signers);
   if (held === null) throw new NotFoundError('Record not found.');
   const answer = core.decidersOf(held.request, held.facts);

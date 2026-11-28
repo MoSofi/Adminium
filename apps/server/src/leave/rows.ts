@@ -12,7 +12,7 @@ import type { Dialect } from '@adminium/engine';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { dayOf } from '../crud/states.js';
+import { dayOf, instantOf } from '../crud/states.js';
 import { bindWriteValue, booleanOf } from '../crud/write-values.js';
 import { ConflictError } from '../errors.js';
 import { personLock } from './locks.js';
@@ -74,6 +74,21 @@ const parsed = (value: unknown): unknown => {
   }
 };
 
+/** The events a change of approved leave is asked with: to other days, to give it up, or to come back early. */
+export const CHANGE_ASKED_KINDS = ['change-asked', 'cancel-asked', 'back-early-asked'] as const;
+
+/**
+ * What `decidersOf` reads of a request beside its row, by request id: who signed
+ * its first step (the map itself), and when its newest change was asked, the
+ * instant a change's wait counts from.
+ */
+export interface DeciderMarks extends ReadonlyMap<string, string> {
+  readonly changeAsked: ReadonlyMap<string, number>;
+}
+
+/** No signer and no change: what a request reads as before any event of either. */
+export const noMarks = (): DeciderMarks => Object.assign(new Map<string, string>(), { changeAsked: new Map<string, number>() });
+
 export interface KeptRows {
   table(key: LeaveKeptKey): ResolvedTable;
   insert(key: LeaveKeptKey, values: Row): Promise<Row>;
@@ -95,8 +110,8 @@ export interface KeptRows {
   /** A sickness's own record (`sick_records`, HR's alone): made once per request, and what it is given is added to it. */
   saveSickRecord(requestId: string, employeeId: string, values: { certificate_on?: string; follow_up_on?: string; note?: string }): Promise<Row>;
   sickRecord(requestId: string): Promise<Row | null>;
-  /** Who signed a first step, by request: the newest signature of each. */
-  firstSigners(requestIds: readonly string[]): Promise<Map<string, string>>;
+  /** Who signed a first step, by request (the newest signature of each), and when each request's newest change was asked. */
+  deciderMarks(requestIds: readonly string[]): Promise<DeciderMarks>;
   /** Who approved each request as it stands, and as whom: the newest approval or approved change of each. */
   approvers(requestIds: readonly string[]): Promise<Map<string, { userId: string; asRole: string | null }>>;
   /** The request a retry key already made, if any. */
@@ -279,19 +294,25 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
       if (Object.keys(next).length > 0) await eq(db.updateTable(of.id as never).set(bound(of, next) as never), 'id', held['id']).execute();
       return { ...held, ...next };
     },
-    async firstSigners(requestIds) {
-      const out = new Map<string, string>();
+    async deciderMarks(requestIds) {
+      const [signers, changeAsked] = [new Map<string, string>(), new Map<string, number>()];
       for (let at = 0; at < requestIds.length; at += BATCH) {
         const rows = (await db
           .selectFrom(table('events').id as never)
-          .select(['id', 'request_id', 'by_user_id'] as never)
-          .where(db.dynamic.ref('kind'), '=', 'step-approved' as never)
+          .select(['id', 'request_id', 'kind', 'by_user_id', 'at'] as never)
+          .where(db.dynamic.ref('kind'), 'in', ['step-approved', ...CHANGE_ASKED_KINDS] as never)
           .where(db.dynamic.ref('request_id'), 'in', requestIds.slice(at, at + BATCH) as never)
           .orderBy('id' as never)
           .execute()) as Row[];
-        for (const row of rows) if (row['by_user_id'] !== null) out.set(String(row['request_id']), String(row['by_user_id']));
+        for (const row of rows) {
+          const id = String(row['request_id']);
+          if (row['kind'] !== 'step-approved') {
+            const asked = instantOf(row['at']);
+            if (asked !== null) changeAsked.set(id, asked);
+          } else if (row['by_user_id'] !== null) signers.set(id, String(row['by_user_id']));
+        }
       }
-      return out;
+      return Object.assign(signers, { changeAsked });
     },
     async approvers(requestIds) {
       const out = new Map<string, { userId: string; asRole: string | null }>();

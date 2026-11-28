@@ -16,7 +16,7 @@ import { ValidationFailedError } from '../errors.js';
 import { askedAtOf, mayOf, proposalAsked, secondStepOf, showsType, whyOf } from './card.js';
 import { deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
 import type { LeaveQueue, LeaveQueueLine } from './door-types.js';
-import type { QueuePlace } from './rows.js';
+import type { DeciderMarks, QueuePlace } from './rows.js';
 
 /** How many rows one call looks at, whoever is asking. */
 export const QUEUE_SCAN = 1000;
@@ -45,7 +45,7 @@ const placeOf = (row: Row): QueuePlace => {
 };
 
 /** One request as a line, in the card's rules for who reads a type. Null: it is not this person's to decide now. */
-function lineOf(door: DoorFacts, row: Row, signers: ReadonlyMap<string, string>, isSample: (employeeId: string) => boolean): Omit<LeaveQueueLine, 'proposal'> | null {
+function lineOf(door: DoorFacts, row: Row, signers: DeciderMarks, isSample: (employeeId: string) => boolean): Omit<LeaveQueueLine, 'proposal'> | null {
   if (door.me === null) return null;
   const held = deciderRequestOf(door, row, signers);
   if (held === null || isSample(held.person.id)) return null;
@@ -92,7 +92,7 @@ export async function queueFor(door: DoorFacts, page: { cursor?: string | undefi
       ended = true;
       break;
     }
-    const signers = await door.kept.firstSigners(rows.map((row) => String(row['id'])));
+    const signers = await door.kept.deciderMarks(rows.map((row) => String(row['id'])));
     for (const row of rows) {
       scanned += 1;
       after = placeOf(row);

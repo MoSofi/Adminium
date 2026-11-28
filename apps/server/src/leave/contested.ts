@@ -71,7 +71,7 @@ export async function contestedPreview(door: DoorFacts, query: { limitId: string
   }
   const ids = [...waiting.keys()];
   const stored = await door.kept.requestRows(door.target.table, ids);
-  const signers = await door.kept.firstSigners(ids);
+  const signers = await door.kept.deciderMarks(ids);
   const rows: ContestedRow[] = [];
   let others = 0;
   for (const row of stored) {
