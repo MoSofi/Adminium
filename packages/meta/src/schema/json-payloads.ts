@@ -1901,6 +1901,11 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('table.access'), value: z.object({ access: z.literal('named') }).strict() }),
   /* Every open of a row is logged first; `subject` is the column naming whose record it is. */
   z.object({ op: z.literal('table.readLog'), value: z.object({ subject: z.string().min(1).max(128) }).strict() }),
+  /* A row made with `column` filled gets one `children` row per `tasks` row of that template, with the `copy` columns: tables by their ids. */
+  z.object({
+    op: z.literal('table.fromTemplate'),
+    value: z.object({ column: z.string().min(1).max(128), tasks: z.string().min(1).max(300), children: z.string().min(1).max(300), copy: z.array(z.string().min(1).max(128)).min(1).max(16) }).strict(),
+  }),
   /* What a removal of a row takes (a reason, asked or required) and keeps (the removed row's history, read through a row it linked to). */
   z.object({
     op: z.literal('table.removal'),

@@ -3718,6 +3718,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             leaveDoor: true,
             recheck: (final) => assertFileColumns(ctx, final),
             mapError: (error) => mapDbError(error, ctx.table),
+            // The rows a template gave it, announced as a tree's rows are.
+            announceChild: async (table, row) => publishChildWrite(app, { connectionId: ctx.connectionId, table, action: 'create', pk: Object.fromEntries(table.primaryKey.map((c) => [c, row[c]])), row }),
             announce: async (row, written, posted, adjusted) => {
               const pk = Object.fromEntries(ctx.table.primaryKey.map((c) => [c, row[c]]));
               told = postingAnswers(posted);

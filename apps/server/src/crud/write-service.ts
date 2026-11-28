@@ -173,6 +173,7 @@ import { followChanged, followColumns, followedRollups, followNow, followsFrom, 
 import { stampNow, writeClock, type WriteClock } from './write-clock.js';
 import type { ClimbStart, HeldBalances, HoldChain, SettleChain, SettleStamps } from './climb.js';
 import { TREE_MAX_ROWS, type CreateTree, type TreeNode, type TreeOutcome, type TreeWritten } from './write-tree.js';
+import { namesTemplate, withTemplateRows } from './from-template.js';
 import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { refusedOn } from './refusal-table.js';
@@ -1539,6 +1540,8 @@ export interface CreateRecordInput {
    * `adjusted`: each order the row belongs to (itself, when its rows are orders), as a price rule priced it.
    */
   announce: (row: Row, values: Row, posted?: readonly PostedOutcome[], adjusted?: readonly AdjustedOrder[]) => Promise<void>;
+  /** A row a template made below this one (`table.fromTemplate`), announced after the commit as the row is. Left out, only the row is. */
+  announceChild?: ((table: ResolvedTable, row: Row) => Promise<void>) | undefined;
 }
 
 export interface UpdateRecordInput {
@@ -4492,7 +4495,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /** A write that moves an order's price cannot be made inside a transaction somebody else opened: it is made on its own. */
   const pricedAlone = (): PostingRefusedError => new PostingRefusedError('This is saved one row at a time: it changes what an order costs.', { reason: 'one-at-a-time' });
 
-  return {
+  const service: RecordWriteService = {
     get hooks() {
       return current();
     },
@@ -4609,6 +4612,26 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     },
 
     async create(input) {
+      // A row made from a template is written as a tree, with the template's rows below it (`crud/from-template.ts`).
+      if (namesTemplate(input.target.table, input.values)) {
+        const outcome = await service.createTree({
+          root: { name: input.target.table.name, target: input.target, values: input.values, at: [], children: [] },
+          context: input.context,
+          mode: 'save',
+          ...(input.leaveDoor === true ? { leaveDoor: true as const } : {}),
+          // The template's rows, and nothing else, below it.
+          maxRows: 0,
+          announce: async (written) => {
+            if (written.node.at.length === 0) await input.announce(written.record, written.record);
+            else await input.announceChild?.(written.node.target.table, written.record);
+          },
+          mapError: (error) => {
+            if (input.mapError !== undefined) input.mapError(error);
+            throw error;
+          },
+        });
+        return outcome.root;
+      }
       const { context } = input;
       const target = freshReads(await withRights(input.target));
       const leave = opts.leave?.();
@@ -4810,7 +4833,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return row;
     },
 
-    async createTree(input) {
+    async createTree(asked) {
+      // Each row made from a template, with the template's rows below it: counted beside what the door may send.
+      const templated = await withTemplateRows(asked.root);
+      const input = templated.added === 0 ? asked : { ...asked, root: templated.root, maxRows: (asked.maxRows ?? TREE_MAX_ROWS) + templated.added };
       const { context, mode } = input;
       const hooks = current();
       const clock = writeClock(context);
@@ -6140,4 +6166,5 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return followsFrom(rules, changed) || (rules.perNight !== undefined && repricedBy(rules.perNight, values, before));
     },
   };
+  return service;
 }

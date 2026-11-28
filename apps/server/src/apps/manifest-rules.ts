@@ -75,7 +75,8 @@ import { isMintedKey } from '../add-ons/install-ddl.js';
 import { installedShapes } from '../documents/app-profiles.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { canonicalJson } from './sample-data.js';
-import { leaveValue, mapTableRefs } from './real-refs.js';
+import { FROM_TEMPLATE_TABLE_KEYS, leaveValue, mapTableRefs } from './real-refs.js';
+import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, leaveRuleIssue, occupiesRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
@@ -128,6 +129,7 @@ export type RuleOp =
   | 'table.private'
   | 'table.access'
   | 'table.readLog'
+  | 'table.fromTemplate'
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
@@ -174,6 +176,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.private',
   'table.access',
   'table.readLog',
+  'table.fromTemplate',
   'table.label',
   'table.keyField',
   'table.removal',
@@ -382,8 +385,9 @@ export function tableOpsFor(table: {
   private?: true | undefined;
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
+  fromTemplate?: object | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
@@ -401,6 +405,8 @@ export function tableOpsFor(table: {
     ['table.private', table.private === true ? { private: true } : undefined],
     ['table.access', table.access === 'named' ? { access: 'named' } : undefined],
     ['table.readLog', table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
+    // A row made from a template: its two tables are named under `tasks` and `children`, made real with the rest.
+    ['table.fromTemplate', table.fromTemplate],
     // What a removal takes and keeps: names no table, so nothing to make real.
     ['table.removal', table.removal],
   ] as const) {
@@ -423,6 +429,7 @@ export function bookingValue(booking: BookingRule, realId: (ref: string) => stri
 
 /** The properties that hold a table ref in one op's value, beside `table` and a `children` object. */
 function refKeysOf(op: RuleOp): readonly string[] {
+  if (op === 'table.fromTemplate') return FROM_TEMPLATE_TABLE_KEYS;
   return op === 'column.rollup' ? ['from'] : [];
 }
 
@@ -1054,6 +1061,12 @@ export async function writeManifestRules(input: {
     if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.readLog' || rule.op === 'table.removal') {
       // Says nothing a table could contradict: whose its rows are is `table.belongs`, written beside it.
       // A removal's rule reads the table's links when a row goes; the manifest's check has judged it.
+    } else if (rule.op === 'table.fromTemplate') {
+      const issue = fromTemplateRuleIssue(rule.value, table, model);
+      if (issue !== null) {
+        judged(issue);
+        return;
+      }
     } else if (rule.op === 'table.belongs') {
       const issue = belongsRuleIssue(rule.value, table, model);
       if (issue !== null) {
@@ -1084,7 +1097,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,
