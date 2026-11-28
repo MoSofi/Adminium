@@ -138,7 +138,7 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('says on every run\'s preview how many sample people it left out', async () => {
-      for (const body of [{ kind: 'recount', year: 2026, input: { reason: 'Check' } }, { kind: 'close', year: 2026 }, { kind: 'leaver', scope: { employee_id: String(SAM) }, input: { last_day: '2026-12-31' } }]) {
+      for (const body of [{ kind: 'recount', year: 2026, input: { reason: 'Check' } }, { kind: 'close', year: 2026 }, { kind: 'leaver', scope: { employee_id: String(SAM) }, input: { last_day: '2026-12-31' } }, { kind: 'closure', year: 2026 }]) {
         const reply = await post('hana', kept('/runs'), body);
         expect(reply.statusCode, reply.body).toBe(201);
         const data = (JSON.parse(reply.body) as { data: { sampleSkipped: number; lines: { employee_id: string }[] } }).data;
