@@ -11623,6 +11623,170 @@
     "status": "mt",
     "srcHash": "b8f35d6c7c8a"
   },
+  "dataio.recordsStatement.always.account-number": {
+    "status": "mt",
+    "srcHash": "b37b7f92b7b9"
+  },
+  "dataio.recordsStatement.always.away-colleagues": {
+    "status": "mt",
+    "srcHash": "1e3511b21fb7"
+  },
+  "dataio.recordsStatement.always.away-managers": {
+    "status": "mt",
+    "srcHash": "b4509ebf562f"
+  },
+  "dataio.recordsStatement.always.away-planned": {
+    "status": "mt",
+    "srcHash": "d65f3a1b9497"
+  },
+  "dataio.recordsStatement.always.exports-name-no-row": {
+    "status": "mt",
+    "srcHash": "380394397be5"
+  },
+  "dataio.recordsStatement.always.holds": {
+    "status": "mt",
+    "srcHash": "aecf9ba9e9ff"
+  },
+  "dataio.recordsStatement.always.outside-the-log": {
+    "status": "mt",
+    "srcHash": "9e886175d003"
+  },
+  "dataio.recordsStatement.always.top-administrator": {
+    "status": "mt",
+    "srcHash": "791e06362da4"
+  },
+  "dataio.recordsStatement.keep.floor": {
+    "status": "mt",
+    "srcHash": "33d955f1b954"
+  },
+  "dataio.recordsStatement.keep.from": {
+    "status": "mt",
+    "srcHash": "7e3ea5df30b4"
+  },
+  "dataio.recordsStatement.keep.session": {
+    "status": "mt",
+    "srcHash": "25518ce481ea"
+  },
+  "dataio.recordsStatement.keep.untilDeleted": {
+    "status": "mt",
+    "srcHash": "f3da87e11995"
+  },
+  "dataio.recordsStatement.keep.untilRead": {
+    "status": "mt",
+    "srcHash": "6495711284ab"
+  },
+  "dataio.recordsStatement.law.contract": {
+    "status": "mt",
+    "srcHash": "57e00e92849f"
+  },
+  "dataio.recordsStatement.law.health": {
+    "status": "mt",
+    "srcHash": "bb442d487026"
+  },
+  "dataio.recordsStatement.law.safety": {
+    "status": "mt",
+    "srcHash": "c2064ab377a5"
+  },
+  "dataio.recordsStatement.law.tax": {
+    "status": "mt",
+    "srcHash": "4c227d00de64"
+  },
+  "dataio.recordsStatement.limits.columns": {
+    "status": "mt",
+    "srcHash": "134e7e996418"
+  },
+  "dataio.recordsStatement.limits.own": {
+    "status": "mt",
+    "srcHash": "bab06cc32207"
+  },
+  "dataio.recordsStatement.limits.some": {
+    "status": "mt",
+    "srcHash": "234c4a48a457"
+  },
+  "dataio.recordsStatement.limits.team": {
+    "status": "mt",
+    "srcHash": "00ea47fed081"
+  },
+  "dataio.recordsStatement.period.days": {
+    "status": "mt",
+    "srcHash": "e7c9e031e81b"
+  },
+  "dataio.recordsStatement.period.hours": {
+    "status": "mt",
+    "srcHash": "9d15031c240b"
+  },
+  "dataio.recordsStatement.period.months": {
+    "status": "mt",
+    "srcHash": "ee2137460b6f"
+  },
+  "dataio.recordsStatement.period.years": {
+    "status": "mt",
+    "srcHash": "8c6f73cd7899"
+  },
+  "dataio.recordsStatement.readers.maker": {
+    "status": "mt",
+    "srcHash": "a1100969b462"
+  },
+  "dataio.recordsStatement.readers.none": {
+    "status": "mt",
+    "srcHash": "6958c59bd946"
+  },
+  "dataio.recordsStatement.readers.private": {
+    "status": "mt",
+    "srcHash": "a155abe7323a"
+  },
+  "dataio.recordsStatement.readers.qualified": {
+    "status": "src",
+    "srcHash": "f58863840d73"
+  },
+  "dataio.recordsStatement.readers.you": {
+    "status": "mt",
+    "srcHash": "905cb326c779"
+  },
+  "dataio.recordsStatement.server.activity-log": {
+    "status": "mt",
+    "srcHash": "7af27f3d939c"
+  },
+  "dataio.recordsStatement.server.exports": {
+    "status": "mt",
+    "srcHash": "c7a3d571b2c4"
+  },
+  "dataio.recordsStatement.server.notifications": {
+    "status": "mt",
+    "srcHash": "3549f916f760"
+  },
+  "dataio.recordsStatement.server.read-log": {
+    "status": "mt",
+    "srcHash": "632404428db1"
+  },
+  "dataio.recordsStatement.server.sessions": {
+    "status": "mt",
+    "srcHash": "a8cf4911a905"
+  },
+  "dataio.recordsStatement.server.sign-ins": {
+    "status": "mt",
+    "srcHash": "866951bce0bc"
+  },
+  "dataio.recordsStatement.table.logged": {
+    "status": "mt",
+    "srcHash": "d75c8ab450f7"
+  },
+  "dataio.recordsStatement.table.named": {
+    "status": "mt",
+    "srcHash": "bf34af472f3a"
+  },
+  "dataio.recordsStatement.then.bundle": {
+    "status": "mt",
+    "srcHash": "fe1a53516af6"
+  },
+  "dataio.recordsStatement.then.delete": {
+    "status": "mt",
+    "srcHash": "1439951fc28e"
+  },
+  "dataio.recordsStatement.then.empty": {
+    "status": "mt",
+    "srcHash": "6ef3f56d924a"
+  },
   "designer.access.action.create": {
     "status": "mt",
     "srcHash": "58d1bbce297d"

@@ -311,6 +311,8 @@ export function allowedForScreensOnly(
   if (method === 'GET' && rest === '/apps/:key/rules' && typeof key === 'string' && appKeys.includes(key)) return true;
   // Their app's people door: HR's invite, suspend and link. Each route asks `people:<key>:manage` of the install it resolves.
   if (PEOPLE_DOOR_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
+  // What their app records about them, who reads it and for how long: its privacy notice. The route reads no row of the app.
+  if (method === 'GET' && rest === '/apps/:key/records-statement' && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // A packer at their app's bench: what they may do with its labels, and the services for one order. Each route asks the app
   // install's own `shipping:<install>:book` right, the table and the row, and never tells a price to someone who cannot see money.
   if (SHIPPING_BENCH_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;

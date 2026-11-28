@@ -12,6 +12,7 @@
  *   POST /privacy/records/log/export          the same as a file; logged with its filters
  *   GET  /privacy/records/sweep               how the last night's sweep went
  *   POST /privacy/records/sweep/retry         the classes that failed, again
+ *   GET  /apps/:key/records-statement         what one app records, for its own staff (`records-statement.ts`)
  *
  * `privacy.records` opens the page, the log and the holds. Changing a period
  * and retrying the sweep take `privacy.manage`. What happens at the end of a
@@ -55,12 +56,15 @@ import { PRIVACY_EXPORT_REF, logOpens } from '../../crud/read-log-door.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
+import { pickLabel } from '../../i18n/bcp47.js';
+import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses } from '../../retention/record-classes.js';
+import { registerRecordsStatement } from './records-statement.js';
 
 export interface RecordKeepingDeps {
   meta: MetaDb;
@@ -196,6 +200,20 @@ const sweepReply = z.object({
 });
 const retryReply = z.object({ data: z.object({ retried: z.number(), state: sweepState }) });
 
+/** What an app's manifest calls one of its tables. */
+interface TableWords {
+  ref: string;
+  label?: unknown;
+  labelPlural?: unknown;
+}
+
+/** The manifest's word for `rows` of a table, in `locale`: its one-row label for one, its plural otherwise. */
+function countLabel(table: TableWords | undefined, rows: number | null, locale: string): string | undefined {
+  const words = (value: unknown): string | undefined => (typeof value === 'string' ? value : value !== null && typeof value === 'object' ? pickLabel(value as Record<string, string>, locale) : undefined);
+  if (table === undefined) return undefined;
+  return rows === 1 ? words(table.label) : (words(table.labelPlural) ?? words(table.label));
+}
+
 /** A table's name without its schema: a record keeps `people`, the log `public.people`. */
 const bareName = (table: string): string => table.slice(table.lastIndexOf('.') + 1);
 
@@ -233,13 +251,13 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     };
 
     /** The installed apps that declare record classes, on their databases. */
-    async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[] }[]> {
+    async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[]; tables: readonly TableWords[] }[]> {
       const installed = await manifestsRepo(meta, crypto).list('app');
       return installed.flatMap((entry) => {
-        const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown };
+        const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown; requiredSchema?: { tables?: readonly TableWords[] } };
         return entry.row.connectionId === null || document.recordClasses === undefined
           ? []
-          : [{ app: entry.row.manifestKey, name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses }];
+          : [{ app: entry.row.manifestKey, name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses, tables: document.requiredSchema?.tables ?? [] }];
       });
     }
 
@@ -250,6 +268,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const settings = settingsRepo(meta);
       const periods = new Map((await recordPeriodsRepo(meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
       const apps = [];
+      const locale = await recipientLocale(meta, request.apiKeyPrincipal != null ? null : ((request as unknown as { user?: { id?: string } }).user?.id ?? null));
       for (const one of await classApps()) {
         const classes = [];
         for (const entry of one.classes) {
@@ -267,7 +286,8 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             declared: { n: entry.keep.n, unit: entry.keep.unit },
             keep,
             changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
-            counts: figures.tables,
+            // A count says its rows in the reader's language: "1 letter", "2 letters".
+            counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale) ?? count.label })),
             firstDue: figures.firstDue,
             logged: figures.logged,
           });
@@ -584,18 +604,21 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
           limit: size + 1,
         });
         const page = rows.slice(0, size);
+        const log = readLogRepo(meta);
+        // Counted before this page is written to the log, so the count is of what the page shows.
+        const total = await log.count(filterOf(filters));
+        const all = await log.count();
         await logTheLog(request, page, 'page');
         const set = await app.rbac.resolve(request);
         const titles = await titled(set, page);
         const last = page[page.length - 1];
-        const log = readLogRepo(meta);
         const recent = await log.list({ limit: OPTIONS_FROM });
         const named = await whoseNames(set, [...page, ...recent]);
         const whose = new Map<string, string>();
         for (const row of recent) if (row.subjectKey !== null) whose.set(row.subjectKey, named.whose.get(whoseKey(row)) ?? row.subjectKey);
         return {
-          total: await log.count(filterOf(filters)),
-          all: await log.count(),
+          total,
+          all,
           options: {
             who: [...new Map(recent.map((row) => [row.actorId, row.actorLabel])).entries()].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)),
             whose: [...whose.entries()].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)),
@@ -671,5 +694,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.sweep-retry', changes: { after: { classes: [...failed], state } } });
       return { data: { retried: failed.size, state } };
     });
+
+    registerRecordsStatement(app, { meta, crypto });
   };
 }

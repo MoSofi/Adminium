@@ -719,6 +719,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/privacy/records/log/export': noRows('The read log as a file: keys and names from the meta store, no source row.'),
   'GET /api/v1/privacy/records/sweep': noRows('How the last sweep went, from the meta store.'),
   'POST /api/v1/privacy/records/sweep/retry': rows('system', 'Runs the record classes that failed, as the nightly sweep does.'),
+  'GET /api/v1/apps/:key/records-statement': noRows('What an app records, from its manifest and the live grants and periods in the meta store: no source row, count or date.'),
   'POST /api/v1/privacy/phone/erase/preview': rows('system', 'A person\'s rows by their exact phone number, read whole under the privacy action, past every role\'s table and row limits, to count what an erasure takes; answers counts only.'),
   'POST /api/v1/privacy/phone/exports': rows('system', 'A person\'s rows by their exact phone number, read whole under the privacy action, past every role\'s table and row limits, into an export of what is held about them.'),
   'POST /api/v1/privacy/phone/erase': rows('system', 'A person known only by phone erased in place under the privacy action, as the system: the rows holding that exact number on every people table, past every role\'s table and row limits.'),

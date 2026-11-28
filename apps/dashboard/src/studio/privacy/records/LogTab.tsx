@@ -75,7 +75,7 @@ function LogLine({ row }: { row: LogRow }): ReactNode {
           <span className="inline-flex shrink-0 text-fg-muted">
             <KindIcon door={row.door} />
           </span>
-          <span className="shrink-0 text-fg-muted">{kindWords(row.door)}</span>
+          <span className="shrink-0 text-fg-muted">{`${kindWords(row.door)} ·`}</span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{whatWords(row)}</span>
         </div>
       </div>
