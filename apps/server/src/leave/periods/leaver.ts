@@ -29,7 +29,7 @@ import { replayDays, replayLots } from '../replay-input.js';
 import type { DayRow, EntryRow, LotRow } from '../rows.js';
 import { stampAfter } from '../stamp.js';
 import { applyContextOf } from './context.js';
-import { takes, tierChanges, tierKey, type TierChange } from './terms.js';
+import { groupStart, laterExpiry, takes, termsTag, tierChanges, tierKey, type TierChange } from './terms.js';
 import type { PlannedLine, RunKind, RunPerson, RunRequest, StoredLine } from './types.js';
 
 /** What happens to one of their requests. */
@@ -42,11 +42,18 @@ interface RequestChange {
   to: 'closed' | 'ends' | 'ask-closed';
 }
 
-/** The days owed when they leave, for one type with a balance, in the last day's year. */
+/** The days owed when they leave, for one type with a balance, over the leave year their last day is in. */
 interface StatementLine {
   typeId: string;
   code: string;
   year: number;
+  /**
+   * The first day of that leave year, where it is not the calendar year
+   * (France's 1 June, Denmark's 1 September): earned is that leave year's,
+   * carried is what the person still had from before it on that day, and taken
+   * is what they took from that day on. Left out, the leave year is `year`.
+   */
+  since?: string | undefined;
   earned: number;
   carried: number;
   taken: number;
@@ -129,20 +136,36 @@ async function requestChanges(ctx: RunPerson, lastDay: string): Promise<RequestC
   return out;
 }
 
-/** The years from the last day's on that have been opened, each cut to the last day. A closed one can't be. */
+/**
+ * The years from the last day's on that have been opened, each cut to the
+ * last day. A closed one can't be. Where a leave year starts later than
+ * January, the one the last day is in may have begun the calendar year
+ * before: that year's later lot is cut too, and only it.
+ */
 function cutsOf(ctx: RunPerson, typeId: string, lots: readonly LotRow[], entries: readonly EntryRow[], lastDay: string): { typeId: string; year: number; tiers: TierChange[] }[] {
   const type = ctx.setup.types.get(typeId)!;
   const from = core.yearOf(lastDay);
-  const years = [...new Set(lots.filter((lot) => lot.postKey.startsWith('grant:') && lot.sourceYear >= from).map((lot) => lot.sourceYear))].sort((a, b) => a - b);
+  const grants = (year: number) => lots.filter((lot) => lot.postKey.startsWith('grant:') && lot.sourceYear === year);
+  const years = [...new Set(lots.filter((lot) => lot.postKey.startsWith('grant:') && lot.sourceYear >= from - 1).map((lot) => lot.sourceYear))].sort((a, b) => a - b);
   const out: { typeId: string; year: number; tiers: TierChange[] }[] = [];
+  const refuse = (year: number) => new AppError(409, 'LEAVE_YEAR_CLOSED', `${String(year)} has been closed, so a leaving in it can't change it. Undo that close first.`, { year });
   for (const year of years) {
-    if (lots.some((lot) => lot.sourceYear === year && lot.postKey.startsWith('grant:') && lot.state !== 'open')) {
-      throw new AppError(409, 'LEAVE_YEAR_CLOSED', `${String(year)} has been closed, so a leaving in it can't change it. Undo that close first.`, { year });
-    }
-    const tiers = tierChanges(lotsToOpen(ctx.setup, ctx.person.id, type, year, lastDay), lots, entries, year);
+    const groups = new Set(grants(year).map((lot) => laterExpiry(lot.date, year)));
+    const shut = (expires: string | null) => grants(year).some((lot) => laterExpiry(lot.date, year) === expires && lot.state !== 'open');
+    // A year that is one leave year is closed whole, changed or not.
+    if (year >= from && groups.size <= 1 && grants(year).some((lot) => lot.state !== 'open')) throw refuse(year);
+    const all = tierChanges(lotsToOpen(ctx.setup, ctx.person.id, type, year, lastDay), lots, entries, year);
+    const tiers = year < from ? all.filter((one) => one.expires !== undefined) : all;
+    if (groups.size > 1 || year < from) for (const one of tiers) if (shut(one.expires ?? null)) throw refuse(year);
     if (tiers.length > 0) out.push({ typeId, year, tiers });
   }
   return out;
+}
+
+/** Where a leaving's extra days for a year's leave year go: from that leave year's first day to the day its lots expire. */
+function cutPlace(lots: readonly LotRow[], year: number, expires: string | undefined): { from: string; date: string } {
+  if (expires === undefined) return { from: core.yearStart(year), date: core.yearEnd(year) };
+  return { from: groupStart(lots.filter((lot) => lot.postKey.startsWith('grant:') && lot.sourceYear === year && lot.date === expires)) ?? core.yearStart(year), date: expires };
 }
 
 /** The lots and entries a type would have with its cuts posted, in memory. */
@@ -151,11 +174,13 @@ function withCuts(lots: readonly LotRow[], entries: readonly EntryRow[], cuts: r
   const out = [...entries];
   for (const cut of cuts) {
     for (const change of cut.tiers) {
+      const tag = termsTag(cut.year, change.expires);
       if (change.delta > 0) {
-        next.push({ id: `leaving:${String(cut.year)}:${tierKey(change.tier)}`, typeId: '', balanceId: null, tier: change.tier, sourceYear: cut.year, from: core.yearStart(cut.year), date: core.yearEnd(cut.year), state: 'open', amount: change.delta, earn: null, postKey: `terms:${String(cut.year)}:leaving` });
+        const place = cutPlace(lots, cut.year, change.expires);
+        next.push({ id: `leaving:${tag}:${tierKey(change.tier)}`, typeId: '', balanceId: null, tier: change.tier, sourceYear: cut.year, from: place.from, date: place.date, state: 'open', amount: change.delta, earn: null, postKey: `terms:${tag}:leaving` });
         continue;
       }
-      for (const one of takes(lots, out, cut.year, change.tier, -change.delta)) out.push({ lotId: one.lotId, kind: 'terms', inUnits: 0, outUnits: one.units, postKey: `terms-out:${String(cut.year)}:leaving` });
+      for (const one of takes(lots, out, cut.year, change.tier, -change.delta, change.expires ?? null)) out.push({ lotId: one.lotId, kind: 'terms', inUnits: 0, outUnits: one.units, postKey: `terms-out:${tag}:leaving` });
     }
   }
   return { lots: next, entries: out };
@@ -170,10 +195,52 @@ function statementOf(ctx: RunPerson, typeId: string, lots: readonly LotRow[], en
   const state = core.leaveState({ lots: stateLots, days: replayDays(days), today: core.addDays(lastDay, 1), openYear: virtual, alsoYears: [year] });
   const figures = state.years.find((one) => one.year === year);
   if (figures === undefined) return null;
+  const grants = new Set(lots.filter((lot) => lot.postKey.startsWith('grant:')).map((lot) => lot.id));
+  const split = leaveYearStatement(state, (lot) => grants.has(lot.id) || lot.id.startsWith('virtual:'), entries, days, lastDay);
+  if (split !== null) return { typeId, code: type.code, year, ...split };
   // What the year gave, less what was cut from it: its own lots only, never what was carried in or handed back.
   const earned = state.lots.filter((lot) => lot.year === year && lot.kind !== 'carry' && lot.kind !== 'restore' && lot.kind !== 'overdraft').reduce((sum, lot) => sum + lot.amount, 0)
     - entries.filter((entry) => entry.kind === 'terms' && stateLots.some((lot) => lot.id === entry.lotId && lot.year === year && lot.kind !== 'carry')).reduce((sum, entry) => sum + entry.outUnits, 0);
   return { typeId, code: type.code, year, earned, carried: figures.carried, taken: figures.taken, pending: figures.pending, difference: figures.left };
+}
+
+/**
+ * The statement over a leave year that is not the calendar year: null when
+ * the person's leave years are calendar years. That leave year is the one of
+ * the last day's grant: its own lots (each piece expires on the same day) are
+ * what it earned; what else could still be taken on the last day (the leave
+ * year before, still in its time to be taken, and what was carried) is what
+ * was carried, as it stood on the leave year's first day.
+ */
+function leaveYearStatement(state: core.LeaveStanding, isGrant: (lot: core.StateLot) => boolean, entries: readonly EntryRow[], days: readonly DayRow[], lastDay: string): Pick<StatementLine, 'since' | 'earned' | 'carried' | 'taken' | 'pending' | 'difference'> | null {
+  const year = core.yearOf(lastDay);
+  if (!state.lots.some((lot) => isGrant(lot) && laterExpiry(lot.date, lot.year) !== null)) return null;
+  const current = state.lots.filter((lot) => isGrant(lot) && lot.year === year && lot.from <= lastDay).sort((a, b) => (a.from < b.from ? 1 : -1))[0];
+  const expires = current?.date ?? null;
+  if (expires === null) return null;
+  const own = state.lots.filter((lot) => lot.kind !== 'carry' && lot.kind !== 'restore' && lot.kind !== 'overdraft' && lot.date === expires);
+  const ownIds = new Set(own.map((lot) => lot.id));
+  const since = groupStart(own)!;
+  // A held lot stays the person's past its date: the gate kept those days from lapsing.
+  const before = state.lots.filter((lot) => !ownIds.has(lot.id) && lot.kind !== 'overdraft' && lot.state !== 'sealed' && lot.from <= lastDay && (lot.state === 'held' || lot.date === null || lot.date >= lastDay));
+  const counted = new Set([...ownIds, ...before.map((lot) => lot.id)]);
+  const dayOf = new Map(days.map((row) => [row.id, row]));
+  const asOf = core.addDays(lastDay, 1);
+  const inYear = state.result.charges.filter((charge) => counted.has(charge.lotId) && (dayOf.get(charge.dayId)?.day ?? '') >= since);
+  const usedSince = (id: string): number => inYear.filter((charge) => charge.lotId === id).reduce((sum, charge) => sum + charge.units, 0);
+  const standing = (wanted: 'taken' | 'pending'): number => inYear.filter((charge) => core.dayStanding(dayOf.get(charge.dayId)!, asOf) === wanted).reduce((sum, charge) => sum + charge.units, 0);
+  const overdraft = new Set(state.result.overdraft.map((use) => use.lotId));
+  const short = state.result.charges.filter((charge) => overdraft.has(charge.lotId) && (dayOf.get(charge.dayId)?.day ?? '') >= since).reduce((sum, charge) => sum + charge.units, 0);
+  const earned = own.reduce((sum, lot) => sum + lot.amount, 0) - entries.filter((entry) => entry.kind === 'terms' && ownIds.has(entry.lotId)).reduce((sum, entry) => sum + entry.outUnits, 0);
+  const restored = state.result.restores.reduce((sum, post) => sum + post.units, 0);
+  return {
+    since,
+    earned,
+    carried: before.reduce((sum, lot) => sum + lot.left + usedSince(lot.id), 0),
+    taken: standing('taken'),
+    pending: standing('pending'),
+    difference: [...own, ...before].reduce((sum, lot) => sum + lot.left, 0) - short + restored,
+  };
 }
 
 async function planFor(ctx: RunPerson): Promise<{ figures: LeaverFigures; sources: { id: string; left: number }[] }> {
@@ -291,15 +358,17 @@ export const leaverRun: RunKind = {
       touched.set(cut.typeId, mine);
       const why = `Leaving on ${figures.lastDay}`;
       for (const change of cut.tiers) {
+        const tag = termsTag(cut.year, change.expires);
+        const lots = await ctx.kept.lots(ctx.person.id, cut.typeId);
         if (change.delta > 0) {
-          const id = await postLot(apply, { postKey: `terms:${String(cut.year)}:leaving-${lineId}:${tierKey(change.tier)}`, tier: change.tier, year: cut.year, from: core.yearStart(cut.year), date: core.yearEnd(cut.year), amount: change.delta, reason: why, runLineId: lineId });
+          const place = cutPlace(lots, cut.year, change.expires);
+          const id = await postLot(apply, { postKey: `terms:${tag}:leaving-${lineId}:${tierKey(change.tier)}`, tier: change.tier, year: cut.year, from: place.from, date: place.date, amount: change.delta, reason: why, runLineId: lineId });
           applied.lots.push(id);
           mine.push(id);
           continue;
         }
-        const lots = await ctx.kept.lots(ctx.person.id, cut.typeId);
-        for (const one of takes(lots, await ctx.kept.entries(lots.map((lot) => lot.id)), cut.year, change.tier, -change.delta)) {
-          const key = `terms-out:${String(cut.year)}:leaving-${lineId}:${one.lotId}`;
+        for (const one of takes(lots, await ctx.kept.entries(lots.map((lot) => lot.id)), cut.year, change.tier, -change.delta, change.expires ?? null)) {
+          const key = `terms-out:${tag}:leaving-${lineId}:${one.lotId}`;
           await postEntry(apply, { lotId: one.lotId, kind: 'terms', inUnits: 0, outUnits: one.units, reason: why, postKey: key, runLineId: lineId });
           applied.entries.push(key);
           mine.push(one.lotId);

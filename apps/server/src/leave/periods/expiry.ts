@@ -104,13 +104,21 @@ export async function yearlyNotice(ctx: RunPerson, type: LeaveTypeFacts, year: n
 }
 
 /**
+ * The year whose close holds a lot, and so whose notices it is read with: a
+ * carried lot's own year (the carry date is that close's second stage), any
+ * other by the day it expires. A leave year from June or September posts its
+ * first lot in one calendar year and expires with the next one's close.
+ */
+export const closeYearOf = (lot: { kind: string; sourceYear: number; date: string | null }): number => (lot.kind === 'carry' || lot.date === null ? lot.sourceYear : core.yearOf(lot.date));
+
+/**
  * A fresh notice for days the gate held: they may lapse only once it has had
  * the policy's notice period, and for no more than it says. One a day: asking
  * again the same day answers the one already sent.
  */
 export async function freshNotice(ctx: RunPerson, type: LeaveTypeFacts, year: number): Promise<{ notice: WrittenNotice; takeBy: string } | null> {
   const lots = await closeLotsOf(ctx, type, await ctx.kept.days(ctx.person.id));
-  const held = lots.filter((lot) => lot.state === 'held' && lot.left > 0 && lot.sourceYear === year);
+  const held = lots.filter((lot) => lot.state === 'held' && lot.left > 0 && closeYearOf(lot) === year);
   const left = held.reduce((sum, lot) => sum + lot.left, 0);
   if (left <= 0) return null;
   const takeBy = core.addDays(ctx.today, minNoticeOf(ctx, ctx.today));

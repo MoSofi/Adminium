@@ -20,7 +20,7 @@ import { personLock } from '../locks.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
 import { tellPeopleCounted } from '../notices.js';
-import { freshNotice, yearlyNotice, yearlyNoticeDue } from './expiry.js';
+import { closeYearOf, freshNotice, yearlyNotice, yearlyNoticeDue } from './expiry.js';
 import type { ExpiryView, LineView, PeriodDeps, Periods, PlannedLine, RunKind, RunPerson, RunRequest, RunView, StoredLine } from './types.js';
 
 /** Whether a line can still be applied. */
@@ -380,7 +380,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
         const type = setup.types.get(String(now['leave_type_id']));
         const ctx = personCtx(db, target, rule, setup, held, employeeId, { kind: 'notice' }, userId);
         if (ctx === null || type === undefined) throw new NotFoundError('Record not found.');
-        const fresh = await freshNotice(ctx, type, Number(now['source_year']));
+        const fresh = await freshNotice(ctx, type, closeYearOf({ kind: String(now['post_key'] ?? '').split(':')[0] ?? '', sourceYear: Number(now['source_year']), date: dayOf(now['expires_on']) }));
         if (fresh === null) throw new AppError(409, 'LEAVE_NOT_HELD', 'These days have all been taken.');
         after = fresh.notice.after;
         return { ...expiryView(fresh.notice.row), take_by: fresh.takeBy };
