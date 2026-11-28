@@ -148,11 +148,12 @@ for (const [dialect, available] of LEGS) {
       expect((await card('max', await make())).data['secondStep']).toBeUndefined();
     });
 
-    it('carries the note to everyone who holds the card', async () => {
+    it('carries the note to whoever may see the type, and never to the next person up', async () => {
       const id = await make();
       await w.rows(`INSERT INTO ${w.real('request_notes')} (request_id, body) VALUES ('${id}', 'Back for the 10th')`);
       await awayToday(w, PERSON.max, 'max');
-      for (const who of ['ann', 'hana', 'cora']) expect((await card(who, id)).data['note']).toBe('Back for the 10th');
+      for (const who of ['ann', 'hana', 'max']) expect((await card(who, id)).data['note']).toBe('Back for the 10th');
+      expect(Object.keys((await card('cora', id)).data)).not.toContain('note');
     });
   });
 }

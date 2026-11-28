@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { LIMIT_KEYS, limitWordsFor } from '../src/leave/limit-words.js';
 
-const PRESETS = [leaveCore.france, leaveCore.denmark, leaveCore.czechia];
+const PRESETS = [leaveCore.englandWales, leaveCore.germany, leaveCore.unitedStates(), leaveCore.france, leaveCore.denmark, leaveCore.czechia];
 
 describe('what a preset does not model, in the reader\'s language', () => {
   it('has the preset\'s own words in US English, for every preset that states its limits', async () => {
@@ -35,10 +35,18 @@ describe('what a preset does not model, in the reader\'s language', () => {
     }
   });
 
+  it('states the same limits whatever days a year the policy names', () => {
+    expect(leaveCore.englandWalesWith(30).limits).toBe(leaveCore.ENGLAND_WALES_LIMITS);
+    expect(leaveCore.germanyWith(25).limits).toBe(leaveCore.GERMANY_LIMITS);
+    expect(leaveCore.unitedStates(20).limits).toBe(leaveCore.US_LIMITS);
+    for (const limits of [leaveCore.ENGLAND_WALES_LIMITS, leaveCore.GERMANY_LIMITS, leaveCore.US_LIMITS]) expect(limits.length).toBeGreaterThan(0);
+  });
+
   it('answers nothing for a preset that states nothing, or none', async () => {
     const words = await limitWordsFor('de_DE');
-    expect(words.limitsOf(leaveCore.englandWales)).toEqual([]);
-    expect(words.limitsOf(leaveCore.unitedStates())).toEqual([]);
+    const { limits, ...silent } = leaveCore.englandWales;
+    expect(limits).toBe(leaveCore.ENGLAND_WALES_LIMITS);
+    expect(words.limitsOf(silent)).toEqual([]);
     expect(words.limitsOf(null)).toEqual([]);
   });
 });

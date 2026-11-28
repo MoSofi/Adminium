@@ -20,6 +20,11 @@
  * read-logged table the count is written to the log as the reader's first
  * (door `count`, as the records job writes its own), and an answer carrying
  * it is never kept, so each read is logged.
+ *
+ * Every label the answer carries (a series, a bar, a team, a tile's column, a
+ * line's kind) is a word in the reader's language, never a key: the set holds
+ * none of them, so it is kept once for every language, and each answer is
+ * worded as it is picked (`email:leaveFigures`).
  */
 import type { Dialect } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';
@@ -72,6 +77,18 @@ const reject = (message: string, details?: unknown): never => {
 };
 const number = (name: string): ColumnMeta => ({ name, logicalType: 'decimal', nullable: false, isPrimaryKey: false });
 
+/** The closing groups, in the order the chart draws them. */
+const CLOSING = ['carries', 'wouldLapse', 'noNotice', 'away'] as const;
+/** Each kind of line `needs-you` holds, by the key its word is under. */
+const NEEDS_YOU_KINDS: Readonly<Record<(NeedsYouLine | ConfidentialLine)['kind'], string>> = {
+  contested: 'contested',
+  'at-hr': 'atHr',
+  notices: 'notices',
+  starts: 'starts',
+  'last-day': 'lastDay',
+  confidential: 'confidential',
+};
+
 /** HR's own records of a sickness and a request's notes: no figure reads them. */
 const UNREAD: ReadonlySet<string> = new Set(['sick', 'notes']);
 
@@ -101,6 +118,8 @@ export async function answerLeaveFigures(input: {
   setKey: string;
   /** Writes an open to the read log as the reader, and awaits it; throws when it cannot. */
   logOpen: (open: LoggedOpen) => Promise<void>;
+  /** A catalogue key's words in the reader's language. */
+  word: (key: string) => string;
 }): Promise<{ shaped: ShapedLeaveFigures; tables: string[]; keep: boolean }> {
   const { descriptor, table, today } = input;
   const rule = table.table?.leave;
@@ -148,17 +167,20 @@ export async function answerLeaveFigures(input: {
 
 async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: NonNullable<QueryDescriptor['leave']>, set: LeaveFigureSet, logged: { counted: boolean }): Promise<ShapedLeaveFigures> {
   const asOf = set.asOf;
+  const word = (key: string): string => input.word(`email:leaveFigures.${key}`);
+  const teamWord = (team: { key: string; label: string }): string => (team.key === '' ? word('teams.none') : team.label);
   switch (ask.figure) {
-    case 'tiles':
+    case 'tiles': {
       if (input.descriptor.shape === 'single-metric') return { shape: 'single-metric', value: set.tiles[ask.metric!], asOf };
-      return { shape: 'record', row: set.tiles, columns: Object.keys(set.tiles).map(number), asOf, year: set.year };
+      const columns = (Object.keys(set.tiles) as (keyof LeaveTiles)[]).map((name) => ({ ...number(name), label: word(`tiles.${name}`) }));
+      return { shape: 'record', row: set.tiles, columns, asOf, year: set.year };
+    }
     case 'away-today':
       return { shape: 'single-metric', value: set.tiles.awayToday, asOf };
     case 'weeks':
       return {
         shape: 'multi-timeseries',
-        // The card translates these keys.
-        series: (['approved', 'waiting'] as const).map((key) => ({ key, label: key, points: set.weeks.map((week) => ({ t: week.start, v: week[key] })) })),
+        series: (['approved', 'waiting'] as const).map((key) => ({ key, label: word(`weeks.${key}`), points: set.weeks.map((week) => ({ t: week.start, v: week[key] })) })),
         asOf,
       };
     case 'months': {
@@ -167,13 +189,14 @@ async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: Non
       return { shape: 'timeseries', points, total: points.reduce((sum, one) => sum + one.v, 0), current, year: set.year, asOf };
     }
     case 'by-team': {
-      const items = set.teams.shown.map((team) => ({ key: team.key, label: team.label, value: team.days, values: { people: team.people } }));
-      return { shape: 'categorical', items, total: items.reduce((sum, one) => sum + one.value, 0), withheld: set.teams.withheld, year: set.year, asOf };
+      const items = set.teams.shown.map((team) => ({ key: team.key, label: teamWord(team), value: team.days, values: { people: team.people } }));
+      const withheld = set.teams.withheld.map((team) => ({ ...team, label: teamWord(team) }));
+      return { shape: 'categorical', items, total: items.reduce((sum, one) => sum + one.value, 0), withheld, year: set.year, asOf };
     }
     case 'closing': {
       const held = set.closing;
       if (held === null) return { shape: 'categorical', items: [], total: 0, year: set.year, asOf };
-      const items = (['carries', 'wouldLapse', 'noNotice', 'away'] as const).map((key) => ({ key, label: key, value: held[key] }));
+      const items = CLOSING.map((key) => ({ key, label: word(`closing.${key}`), value: held[key] }));
       return { shape: 'categorical', items, total: items.reduce((sum, one) => sum + one.value, 0), year: set.year, asOf, failed: held.failed };
     }
     case 'needs-you': {
@@ -184,7 +207,9 @@ async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: Non
       }
       // What can be acted on: a sample person's request never is.
       const badge = rows.filter((row) => !('sample' in row) || !row.sample).length;
-      return { shape: 'record-list', rows, columns: [{ name: 'kind', logicalType: 'varchar', nullable: false, isPrimaryKey: false }], total: rows.length, badge, asOf };
+      const enumLabels = Object.fromEntries(Object.entries(NEEDS_YOU_KINDS).map(([kind, key]) => [kind, word(`needsYou.${key}`)]));
+      const columns: ColumnMeta[] = [{ name: 'kind', label: word('needsYou.what'), logicalType: 'varchar', nullable: false, isPrimaryKey: false, enumLabels }];
+      return { shape: 'record-list', rows, columns, total: rows.length, badge, asOf };
     }
     case 'setup':
       throw new Error('answered before the set');

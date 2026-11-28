@@ -1095,6 +1095,32 @@ export default {
     "keep": "Please keep this e-mail. It is your record of this notice."
   },
   "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Not for irregular-hours or part-year workers: their holiday builds up at 12.07% of the hours they work, which this preset does not count.",
+      "firstYear": "Gives a joiner their days for the year at once, pro rata. The rule that a worker in their first year builds up a twelfth a month is left to the policy.",
+      "leaveYear": "Runs the leave year from January to December. A leave year that starts on another day (often 1 April) is not modelled.",
+      "carry": "Carries up to 5 days to 31 March by itself. Days a person could not take because of sickness or family leave carry only when HR records a reason.",
+      "sickPay": "Records sickness but works out no statutory sick pay.",
+      "toil": "Time off in lieu has no rule in law: any TOIL is the policy's own.",
+      "holidayPay": "Works out no holiday pay: not the 52-week average for pay that varies, nor what is paid for untaken days on leaving. The leaver's statement gives the days."
+    },
+    "germany": {
+      "sixDays": "Counts in five-day weeks: 20 statutory days. Somebody who works six days a week is owed 24 by law, which this preset does not work out.",
+      "waiting": "Does not hold back a joiner's days for the six-month waiting period (Wartezeit): they can be taken from the first day.",
+      "extraByLaw": "Adds no days that other laws or agreements give: 5 more for a severely disabled person (SGB IX section 208), more for young people (JArbSchG), or a collective agreement's (Tarifvertrag). Set them in the policy.",
+      "extraLikeStatutory": "Treats the extra days like the statutory ones: they lapse only after a notice and are held through sickness. A contract may set other terms for them.",
+      "carry": "Carries nothing by itself. Days carried to 31 March for urgent business or personal reasons (BUrlG section 7) need a reason HR records.",
+      "holidays": "Takes each place's public holidays, which differ by state, from the holiday add-on: it keeps no calendar of its own.",
+      "pay": "Works out no holiday pay (the 13-week average), no holiday bonus (Urlaubsgeld), and no payment for untaken days on leaving (Urlaubsabgeltung). The leaver's statement gives the days."
+    },
+    "us": {
+      "noFloor": "No federal minimum exists: the days a year are the policy's own, 15 until HR confirms a figure.",
+      "sickLeave": "Records sick leave but not the paid sick leave laws of each state or city: how much is earned, capped and carried over.",
+      "noCap": "Has no cap on what builds up and lets nothing expire. A policy with a cap, or with days that lapse at the year's end (some states forbid it), is not modelled.",
+      "payout": "Works out no payment for unused days when somebody leaves, which some states require. The leaver's statement gives the days.",
+      "earning": "Earns days month by month, not by the hours worked.",
+      "family": "Does not count the 12 weeks of unpaid, protected leave under FMLA, or state family leave."
+    },
     "france": {
       "units": "Counts in working days of a five-day week (jours ouvrés): 25 a year, not 30 counted Monday to Saturday.",
       "fractionnement": "Does not add the one or two extra days for taking part of the main leave outside 1 May to 31 October (fractionnement). Add them by hand.",
@@ -1115,6 +1141,48 @@ export default {
       "publicEmployers": "Does not hold public employers to their 5 weeks (25 days) or teachers to their 8: set the figure.",
       "rounding": "Rounds up to a thousandth of a day, not to the next whole hour.",
       "carry": "Carries everything left to the end of the next year. The Labour Code names no day the right ends: check with your adviser before letting carried days lapse."
+    }
+  },
+  "signInIssued": {
+    "body": "HR made a new way in to your account, and it was used to set your password. If that wasn’t you, tell HR or whoever manages accounts here.",
+    "title": "HR issued a sign-in for you on {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Approved",
+      "waiting": "Waiting"
+    },
+    "closing": {
+      "carries": "Carry over",
+      "wouldLapse": "Would lapse",
+      "noNotice": "Can’t lapse (no notice)",
+      "away": "Can’t lapse (away)"
+    },
+    "teams": {
+      "none": "No team"
+    },
+    "tiles": {
+      "people": "People",
+      "active": "Active",
+      "joining": "Joining",
+      "leaving": "Leaving",
+      "awayToday": "Away today",
+      "waiting": "Waiting for a decision",
+      "waitingManager": "At a manager",
+      "waitingHr": "At HR",
+      "waitingChange": "Changes asked",
+      "taken": "Taken, days",
+      "booked": "Booked, days",
+      "pending": "Waiting, days"
+    },
+    "needsYou": {
+      "what": "What",
+      "contested": "Contested days",
+      "atHr": "Waiting at HR",
+      "notices": "Year-end notices",
+      "starts": "Starts",
+      "lastDay": "Last day",
+      "confidential": "Confidential documents falling due"
     }
   }
 } as const;

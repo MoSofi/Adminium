@@ -42,7 +42,7 @@ interface RequestChange {
   to: 'closed' | 'ends' | 'ask-closed';
 }
 
-/** The days owed when they leave, for one type with a balance, over the leave year their last day is in. */
+/** The days owed when they leave, for one type with a balance, over the leave year their last day is in, with all they still had from before it. */
 interface StatementLine {
   typeId: string;
   code: string;
@@ -186,22 +186,57 @@ function withCuts(lots: readonly LotRow[], entries: readonly EntryRow[], cuts: r
   return { lots: next, entries: out };
 }
 
-/** The days owed for one type, from the replay of what the run would leave. */
+/** Whether a lot still counts for the person on their last day, whatever its year. */
+const stillTheirs = (lot: core.StateLot, since: string, lastDay: string): boolean =>
+  lot.from <= lastDay && (lot.state !== 'sealed' || (lot.date !== null && lot.date >= since));
+
+/**
+ * The days owed for one type, from the replay of what the run would leave,
+ * over the calendar year of the last day. Earned is that year's own lots, less
+ * what was cut from them. Carried is everything else the person still had on
+ * its first day, whatever its year: a carried lot, a lot held past its date
+ * (the gate kept it from lapsing), one that never expires, one whose year was
+ * never closed (a leaver is in no close after this), restored days, less a
+ * shortfall an earlier year left on its overdraft. Taken and pending are the
+ * year's days, covered or not; the difference is what is left of all of it.
+ */
 function statementOf(ctx: RunPerson, typeId: string, lots: readonly LotRow[], entries: readonly EntryRow[], days: readonly DayRow[], lastDay: string): StatementLine | null {
   const type = ctx.setup.types.get(typeId)!;
   const year = core.yearOf(lastDay);
+  const since = core.yearStart(year);
+  const asOf = core.addDays(lastDay, 1);
   const virtual = (wanted: number): core.StateLot[] => lotsToOpen(ctx.setup, ctx.person.id, type, wanted, lastDay).map((lot, index) => ({ id: `virtual:${String(wanted)}:${String(index)}`, kind: 'grant', year: wanted, tier: lot.tier, from: lot.usableFrom, date: lot.expiresOn, state: 'open', amount: lot.amount, earn: lot.earn ?? null }));
   const stateLots = replayLots(lots, entries);
-  const state = core.leaveState({ lots: stateLots, days: replayDays(days), today: core.addDays(lastDay, 1), openYear: virtual, alsoYears: [year] });
-  const figures = state.years.find((one) => one.year === year);
-  if (figures === undefined) return null;
+  const replayed = replayDays(days);
+  const state = core.leaveState({ lots: stateLots, days: replayed, today: asOf, openYear: virtual, alsoYears: [year] });
   const grants = new Set(lots.filter((lot) => lot.postKey.startsWith('grant:')).map((lot) => lot.id));
   const split = leaveYearStatement(state, (lot) => grants.has(lot.id) || lot.id.startsWith('virtual:'), entries, days, lastDay);
   if (split !== null) return { typeId, code: type.code, year, ...split };
+  const own = state.lots.filter((lot) => lot.year === year && lot.kind !== 'carry' && lot.kind !== 'restore' && lot.kind !== 'overdraft');
+  const ownIds = new Set(own.map((lot) => lot.id));
+  const before = state.lots.filter((lot) => !ownIds.has(lot.id) && stillTheirs(lot, since, lastDay));
+  const counted = new Set([...ownIds, ...before.map((lot) => lot.id)]);
+  const short = new Set(state.result.overdraft.map((use) => use.lotId));
+  const shortBefore = state.result.overdraft.filter((use) => use.year < year).reduce((sum, use) => sum + use.units, 0);
+  const shortAll = state.result.overdraft.reduce((sum, use) => sum + use.units, 0);
+  if (!state.years.some((one) => one.year === year) && before.length === 0 && shortAll === 0) return null;
+  const dayOf = new Map(replayed.map((row) => [row.id, row]));
+  const inYear = state.result.charges.filter((charge) => (counted.has(charge.lotId) || short.has(charge.lotId)) && (dayOf.get(charge.dayId)?.day ?? '') >= since);
+  const usedSince = (id: string): number => inYear.filter((charge) => charge.lotId === id).reduce((sum, charge) => sum + charge.units, 0);
+  const standing = (wanted: 'taken' | 'pending'): number => inYear.filter((charge) => core.dayStanding(dayOf.get(charge.dayId)!, asOf) === wanted).reduce((sum, charge) => sum + charge.units, 0);
+  const restored = state.result.restores.reduce((sum, post) => sum + post.units, 0);
   // What the year gave, less what was cut from it: its own lots only, never what was carried in or handed back.
-  const earned = state.lots.filter((lot) => lot.year === year && lot.kind !== 'carry' && lot.kind !== 'restore' && lot.kind !== 'overdraft').reduce((sum, lot) => sum + lot.amount, 0)
-    - entries.filter((entry) => entry.kind === 'terms' && stateLots.some((lot) => lot.id === entry.lotId && lot.year === year && lot.kind !== 'carry')).reduce((sum, entry) => sum + entry.outUnits, 0);
-  return { typeId, code: type.code, year, earned, carried: figures.carried, taken: figures.taken, pending: figures.pending, difference: figures.left };
+  const earned = own.reduce((sum, lot) => sum + lot.amount, 0) - entries.filter((entry) => entry.kind === 'terms' && ownIds.has(entry.lotId)).reduce((sum, entry) => sum + entry.outUnits, 0);
+  return {
+    typeId,
+    code: type.code,
+    year,
+    earned,
+    carried: before.reduce((sum, lot) => sum + lot.left + usedSince(lot.id), 0) + restored - shortBefore,
+    taken: standing('taken'),
+    pending: standing('pending'),
+    difference: [...own, ...before].reduce((sum, lot) => sum + lot.left, 0) + restored - shortAll,
+  };
 }
 
 /**
@@ -269,7 +304,8 @@ async function planFor(ctx: RunPerson): Promise<{ figures: LeaverFigures; source
     const posted = withCuts(lots, entries, own);
     const line = statementOf(ctx, type.id, posted.lots, posted.entries, after.filter((row) => row.typeId === type.id), lastDay);
     if (line !== null && (line.earned !== 0 || line.carried !== 0 || line.taken !== 0 || line.difference !== 0 || lots.length > 0)) statement.push(line);
-    for (const lot of lots) if (lot.sourceYear >= core.yearOf(lastDay) - 1) sources.push({ id: lot.id, left: lot.amount });
+    // Every lot the statement can count, whatever its year.
+    for (const lot of lots) if (lot.sourceYear >= core.yearOf(lastDay) - 1 || lot.state !== 'sealed') sources.push({ id: lot.id, left: lot.amount });
   }
   return { figures: { lastDay, announced, quiet, requests, releases, cuts, statement }, sources };
 }

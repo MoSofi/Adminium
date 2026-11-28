@@ -12,6 +12,9 @@ import { createServerI18n } from '@adminium/i18n/server';
 
 /** Each preset's limits, in the order the preset states them. */
 export const LIMIT_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'england-wales': ['email:leaveLimits.englandWales.irregularHours', 'email:leaveLimits.englandWales.firstYear', 'email:leaveLimits.englandWales.leaveYear', 'email:leaveLimits.englandWales.carry', 'email:leaveLimits.englandWales.sickPay', 'email:leaveLimits.englandWales.toil', 'email:leaveLimits.englandWales.holidayPay'],
+  germany: ['email:leaveLimits.germany.sixDays', 'email:leaveLimits.germany.waiting', 'email:leaveLimits.germany.extraByLaw', 'email:leaveLimits.germany.extraLikeStatutory', 'email:leaveLimits.germany.carry', 'email:leaveLimits.germany.holidays', 'email:leaveLimits.germany.pay'],
+  us: ['email:leaveLimits.us.noFloor', 'email:leaveLimits.us.sickLeave', 'email:leaveLimits.us.noCap', 'email:leaveLimits.us.payout', 'email:leaveLimits.us.earning', 'email:leaveLimits.us.family'],
   france: ['email:leaveLimits.france.units', 'email:leaveLimits.france.fractionnement', 'email:leaveLimits.france.absences', 'email:leaveLimits.france.takingPeriod', 'email:leaveLimits.france.sickness'],
   denmark: ['email:leaveLimits.denmark.fifthWeek', 'email:leaveLimits.denmark.hindrance', 'email:leaveLimits.denmark.holidayPay', 'email:leaveLimits.denmark.partMonths', 'email:leaveLimits.denmark.feriefridage'],
   czechia: ['email:leaveLimits.czechia.hours', 'email:leaveLimits.czechia.weeksWorked', 'email:leaveLimits.czechia.publicEmployers', 'email:leaveLimits.czechia.rounding', 'email:leaveLimits.czechia.carry'],

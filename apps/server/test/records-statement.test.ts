@@ -266,6 +266,9 @@ for (const [dialect, reachable] of LEGS) {
       expect(german).toMatchObject({ locale: 'de-DE', name: 'Staff' });
       expect(german.classes[0]).toMatchObject({ label: 'Briefe', words: { keep: '2 Jahre ab dem Briefdatum', then: 'Danach gelöscht' } });
       expect(german.tables.find((one) => one.ref === 'people')!.label).toBe('Personen');
+      // The engine's German says Sie, never du.
+      expect(german.server.find((one) => one.key === 'notifications')!.words).toMatchObject({ what: 'Hinweise an Sie, und wann Sie sie gelesen haben', readers: 'Sie' });
+      expect(german.server.find((one) => one.key === 'sessions')!.words).toMatchObject({ what: 'Ihre angemeldeten Sitzungen', keep: expect.stringMatching(/^Bis Sie sich abmelden, höchstens /) });
       const arabic = statementOf(await s.get('rita', `${URL}?locale=ar`));
       expect(arabic.locale).toBe('ar-EG');
       expect(arabic.classes[0]!.words.keep).toContain('سنتان');

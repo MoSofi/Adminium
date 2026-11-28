@@ -132,7 +132,7 @@ for (const [dialect, available] of LEGS) {
         expect(await yearly(PERSON.bob)).toEqual([expect.objectContaining({ at_risk: 3000, carry_units: 0, carry_until: null })]);
         const [row] = await stored(PERSON.bob);
         expect(row!['language']).toBe('de-DE');
-        expect(String(row!['text'])).toContain('Du hast noch 3 Urlaubstage für 2026. Bitte nimm sie bis');
+        expect(String(row!['text'])).toContain('Sie haben noch 3 Urlaubstage für 2026. Bitte nehmen Sie sie bis');
       });
 
       it('counts a year nobody has opened yet from what it would open with, and opens nothing', async () => {

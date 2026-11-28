@@ -1095,6 +1095,32 @@ export default {
     "keep": "Merci de conserver cet e-mail. C’est la trace écrite de cet avis."
   },
   "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Ne convient pas aux salariés à horaires irréguliers ou à l’année partielle : leurs congés s’acquièrent à 12,07 % des heures travaillées, ce que ce modèle ne compte pas.",
+      "firstYear": "Donne d’emblée à un nouvel arrivant ses jours de l’année, au prorata. La règle selon laquelle un salarié acquiert un douzième par mois pendant sa première année est laissée à la politique.",
+      "leaveYear": "L’année de congés va de janvier à décembre. Une année de congés qui commence un autre jour (souvent le 1er avril) n’est pas prise en charge.",
+      "carry": "Reporte de lui-même jusqu’à 5 jours jusqu’au 31 mars. Les jours qu’une personne n’a pas pu prendre pour maladie ou congé familial ne sont reportés que si les RH enregistrent un motif.",
+      "sickPay": "Enregistre les arrêts maladie mais ne calcule pas l’indemnité légale de maladie (Statutory Sick Pay).",
+      "toil": "Le repos compensateur n’a pas de règle légale : tout repos compensateur (TOIL) relève de la seule politique.",
+      "holidayPay": "Ne calcule aucune indemnité de congés : ni la moyenne sur 52 semaines pour une rémunération variable, ni le paiement des jours non pris au départ. Le relevé de départ donne les jours."
+    },
+    "germany": {
+      "sixDays": "Compte en semaines de cinq jours : 20 jours légaux. Une personne qui travaille six jours par semaine a droit à 24 selon la loi, ce que ce modèle ne calcule pas.",
+      "waiting": "Ne retient pas les jours d’un nouvel arrivant pendant la période d’attente de six mois (Wartezeit) : ils peuvent être pris dès le premier jour.",
+      "extraByLaw": "N’ajoute pas les jours que d’autres lois ou accords accordent : 5 de plus pour une personne lourdement handicapée (SGB IX, article 208), davantage pour les jeunes (JArbSchG), ou ceux d’une convention collective (Tarifvertrag). Fixez-les dans la politique.",
+      "extraLikeStatutory": "Traite les jours supplémentaires comme les jours légaux : ils ne sont perdus qu’après un avis et sont conservés pendant une maladie. Un contrat peut en décider autrement.",
+      "carry": "Ne reporte rien de lui-même. Les jours reportés jusqu’au 31 mars pour des raisons urgentes de service ou personnelles (BUrlG, article 7) demandent un motif enregistré par les RH.",
+      "holidays": "Reprend les jours fériés de chaque site, qui varient selon le Land, depuis le module des jours fériés : il ne tient pas de calendrier propre.",
+      "pay": "Ne calcule ni l’indemnité de congés (la moyenne sur 13 semaines), ni la prime de vacances (Urlaubsgeld), ni le paiement des jours non pris au départ (Urlaubsabgeltung). Le relevé de départ donne les jours."
+    },
+    "us": {
+      "noFloor": "Il n’existe pas de minimum fédéral : les jours par an sont ceux de la politique, 15 tant que les RH n’ont pas confirmé un chiffre.",
+      "sickLeave": "Enregistre les congés maladie, mais pas les lois des États ou des villes sur les congés maladie payés : ce qui s’acquiert, est plafonné et est reporté.",
+      "noCap": "Ne plafonne pas ce qui s’accumule et ne laisse rien expirer. Une politique avec un plafond, ou avec des jours perdus en fin d’année (certains États l’interdisent), n’est pas prise en charge.",
+      "payout": "Ne calcule pas le paiement des jours non pris au départ, que certains États imposent. Le relevé de départ donne les jours.",
+      "earning": "Acquiert les jours mois par mois, pas selon les heures travaillées.",
+      "family": "Ne compte ni les 12 semaines de congé non payé et protégé prévues par le FMLA, ni les congés familiaux des États."
+    },
     "france": {
       "units": "Compte en jours ouvrés d’une semaine de cinq jours : 25 par an, et non 30 jours ouvrables comptés du lundi au samedi.",
       "fractionnement": "N’ajoute pas le ou les deux jours de fractionnement dus quand une partie du congé principal est prise hors de la période du 1er mai au 31 octobre. Ajoutez-les à la main.",
@@ -1115,6 +1141,48 @@ export default {
       "publicEmployers": "N’impose pas leurs 5 semaines (25 jours) aux employeurs publics ni leurs 8 aux enseignants : saisissez le chiffre.",
       "rounding": "Arrondit au millième de jour supérieur, et non à l’heure entière suivante.",
       "carry": "Reporte tout le reste jusqu’à la fin de l’année suivante. Le Code du travail ne fixe aucune date de fin du droit : consultez votre conseiller avant de laisser des jours reportés se perdre."
+    }
+  },
+  "signInIssued": {
+    "body": "Les RH ont créé un nouvel accès à votre compte, et il a servi à définir votre mot de passe. Si ce n’était pas vous, prévenez les RH ou la personne qui gère les comptes ici.",
+    "title": "Les RH ont émis une connexion pour vous le {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Approuvée",
+      "waiting": "En attente"
+    },
+    "closing": {
+      "carries": "Report",
+      "wouldLapse": "Expireraient",
+      "noNotice": "Sans expiration (pas d’avis)",
+      "away": "Sans expiration (absence)"
+    },
+    "teams": {
+      "none": "Sans équipe"
+    },
+    "tiles": {
+      "people": "Personnes",
+      "active": "En poste",
+      "joining": "Arrivée",
+      "leaving": "Départ",
+      "awayToday": "Absences du jour",
+      "waiting": "En attente de décision",
+      "waitingManager": "Chez un·e responsable",
+      "waitingHr": "Chez les RH",
+      "waitingChange": "Modifications demandées",
+      "taken": "Pris, jours",
+      "booked": "Posés, jours",
+      "pending": "En attente, jours"
+    },
+    "needsYou": {
+      "what": "Quoi",
+      "contested": "Jours disputés",
+      "atHr": "En attente chez les RH",
+      "notices": "Avis de fin d’année",
+      "starts": "Arrivées",
+      "lastDay": "Dernier jour",
+      "confidential": "Documents confidentiels arrivant à échéance"
     }
   }
 } as const;

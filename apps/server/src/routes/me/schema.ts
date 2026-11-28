@@ -17,6 +17,14 @@ import { authUserView } from '../auth/schema.js';
 export const meReply = z.object({ data: z.object({ user: authUserView }) });
 export type MeReply = z.infer<typeof meReply>;
 
+/**
+ * `GET /me`: the profile, and `signInIssued` while a way in that somebody at
+ * work made was spent and the person has not dismissed it (`at` is when it was
+ * made). The screens say "HR issued a sign-in for you on {date}".
+ */
+export const meGetReply = z.object({ data: z.object({ user: authUserView, signInIssued: z.object({ at: z.number() }).nullable() }) });
+export type MeGetReply = z.infer<typeof meGetReply>;
+
 /** A saved profile; `emailChange` when a link went to a new address, which is not in force until it is opened. */
 export const mePatchReply = z.object({
   data: z.object({

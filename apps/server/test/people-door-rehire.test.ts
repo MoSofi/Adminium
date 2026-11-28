@@ -101,6 +101,36 @@ for (const [dialect, available] of LEGS) {
         expect((access.json() as { people: unknown[] }).people[0]).toMatchObject({ state: 'none', mayIssue: false, why: 'CONFIRM_PENDING' });
       });
 
+      it.each([[['viewer']], [['super-admin']], [['hr-employee', 'viewer']], [['other']]])('an account holding %j is never mailed, and nothing is asked', async (roles) => {
+        const other = roles.includes('other') ? await rolesRepo(s.meta).create({ slug: `other-${dialect}-${String(next)}`, name: 'Other', appKey: 'other', manifestId: null, screensOnly: true }) : null;
+        const { user } = await account(roles.filter((one) => one !== 'other'));
+        if (other !== null) await rolesRepo(s.meta).assignToUser(user.id, other.id);
+        const key = await row(user.email);
+        await s.emails();
+        expect(await invite({ row: key })).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+        expect(await s.mailOff(() => invite({ row: key, deliver: 'slip' }))).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+        expect((await s.emails()).filter((one) => one.to === user.email)).toEqual([]);
+        expect(await personLinksRepo(s.meta).findForRow({ installId: (await rolesRepo(s.meta).findBySlug('hr-employee'))!.manifestId!, tableRef: s.t('employees'), rowKey: key })).toBeNull();
+      });
+
+      it('whoever runs the server is never mailed', async () => {
+        const owner = (await usersRepo(s.meta).findById(s.ids['owner']!))!;
+        const key = await row(owner.email);
+        await s.emails();
+        expect(await invite({ row: key })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+        expect((await s.emails()).filter((one) => one.to === owner.email)).toEqual([]);
+      });
+
+      it('a link asked before the account gained a console role links nothing', async () => {
+        const { user, cookie } = await account();
+        const key = await row(user.email);
+        const token = await ask(key, user.email);
+        await rolesRepo(s.meta).assignToUser(user.id, (await rolesRepo(s.meta).findBySlug('viewer'))!.id);
+        expect((await confirm(cookie, token)).statusCode).toBe(410);
+        expect(await holderOf(key)).toBeNull();
+        expect((await rolesRepo(s.meta).rolesForUser(user.id)).map((one) => one.slug)).toEqual(['viewer']);
+      });
+
       it('HR can do nothing to the account through a row it has only been asked about', async () => {
         const { user } = await account(['hr-employee']);
         const key = await row(user.email);
@@ -167,7 +197,7 @@ for (const [dialect, available] of LEGS) {
         const feed = { connectionId: s.connectionId, appKey: 'hr', tableName: LEAVE_FEED_TABLE, rowKey: user.id };
         await calendarFeedsRepo(s.meta).ensure(feed, Date.now());
         const back = await row(user.email);
-        const got = await invite({ row: back, rehireOf: key, deliver: 'slip' });
+        const got = await s.mailOff(() => invite({ row: back, rehireOf: key, deliver: 'slip' }));
         expect(got).toMatchObject({ outcome: 'invited', userId: user.id });
         const fresh = (await usersRepo(s.meta).findById(user.id))!;
         expect(fresh).toMatchObject({ status: 'invited', passwordHash: null, totpSecretEncrypted: null, totpEnabled: false, recoveryCodes: null, accessEndsAt: null, credentialIssuedBy: s.ids['hana'] });
@@ -180,7 +210,12 @@ for (const [dialect, available] of LEGS) {
 
       it('on the row they left', async () => {
         const { user, key } = await leaver();
-        const got = await invite({ row: key, rehireOf: key, deliver: 'slip' });
+        // While mail is on, a rehire to an address is mailed; a slip is refused and changes nothing.
+        const refused = await s.send('hana', 'POST', '/api/v1/apps/hr/people/invite', { rows: [{ row: key, rehireOf: key, deliver: 'slip' }] });
+        expect(refused.statusCode, refused.body).toBe(409);
+        expect(refused.body).toMatch(/"HAS_MAILBOX"/);
+        expect((await usersRepo(s.meta).findById(user.id))!).toMatchObject({ status: 'suspended', passwordHash: user.passwordHash });
+        const got = await s.mailOff(() => invite({ row: key, rehireOf: key, deliver: 'slip' }));
         expect(got).toMatchObject({ outcome: 'invited', userId: user.id });
         expect((await s.app.inject({ method: 'POST', url: '/api/v1/auth/password/reset', remoteAddress: ip(), payload: { token: got.slip!.token, newPassword: NEW_PASSWORD } })).statusCode).toBe(200);
         expect(await holderOf(key)).toBe(user.id);

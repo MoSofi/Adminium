@@ -39,6 +39,7 @@ import {
 } from '../../errors.js';
 import { auditAuth } from '../../auth/audit.js';
 import { hashPassword, needsRehash, verifyPassword } from '../../auth/passwords.js';
+import { issuedBySomebodyElse, tellIssuedSignIn } from '../../auth/sign-in-issued.js';
 import {
   RESET_TOKEN_PREFIX,
   RESET_TOKEN_TTL_MS,
@@ -453,11 +454,15 @@ export async function resetPasswordHandler(
   } else await users.updatePassword(user.id, passwordHash, now);
   // Credential change revokes every existing session.
   await sessionsRepo(ctx.meta).revokeAllForUser(user.id, now);
+  // A link somebody else was given (a printed slip, HR's new link): the person is told, and the log says whose it was.
+  const issued = issuedBySomebodyElse(user, row);
   await auditAuth(ctx.meta, request, {
     action: 'password_reset',
     actorId: user.id,
     actorLabel: user.name,
+    ...(issued === null ? {} : { changes: { after: { issuedBy: issued.by, issuedAt: issued.at } } }),
   });
+  if (issued !== null) await tellIssuedSignIn(ctx.meta, user, issued, now);
   await settleLinks(request, user.id);
   return OK;
 }

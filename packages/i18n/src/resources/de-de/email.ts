@@ -1058,11 +1058,11 @@ export default {
   },
   "personLinkConfirm": {
     "action": "Ja, das bin ich",
-    "heading": "Bist du das?",
-    "intro": "Hallo {name}, {appName} führt einen Mitarbeiterdatensatz zu dir und möchte ihn mit dem Konto verknüpfen, mit dem du dich als {email} anmeldest.",
-    "name": "Bestätigen, dass ein Mitarbeiterdatensatz dir gehört",
-    "notice": "Öffne diesen Link, während du in diesem Konto angemeldet bist. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn du das nicht bist, ignoriere diese E-Mail. Dann ändert sich nichts.",
-    "subject": "Bestätige deinen Mitarbeiterdatensatz bei {appName}"
+    "heading": "Sind Sie das?",
+    "intro": "Hallo {name}, {appName} führt einen Mitarbeiterdatensatz zu Ihnen und möchte ihn mit dem Konto verknüpfen, mit dem Sie sich als {email} anmelden.",
+    "name": "Bestätigen, dass ein Mitarbeiterdatensatz Ihnen gehört",
+    "notice": "Öffnen Sie diesen Link, während Sie in diesem Konto angemeldet sind. Er funktioniert nur einmal und läuft in {expiresInDays} Tagen ab. Wenn Sie das nicht sind, ignorieren Sie diese E-Mail. Dann ändert sich nichts.",
+    "subject": "Bestätigen Sie Ihren Mitarbeiterdatensatz bei {appName}"
   },
   "textMarketingConfirm": {
     "name": "Werbe-SMS bestätigen",
@@ -1087,14 +1087,40 @@ export default {
   },
   "leaveExpiry": {
     "yearly": {
-      "carryAndLapse": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bis zu {carry, plural, one {# Tag wird} other {# Tage werden}} bis {carryUntil} übertragen; was du bis dahin davon nicht genommen hast, kann verfallen. {atRisk, plural, one {Der übrige # Tag kann} other {Die übrigen # Tage können}} nach dem {yearEnd} verfallen, bitte nimm sie bis dahin.",
-      "carryOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Sie werden bis {carryUntil} übertragen. Was du bis dahin nicht genommen hast, kann verfallen.",
-      "lapseOnly": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bitte nimm sie bis {yearEnd}, sonst können sie verfallen."
+      "carryAndLapse": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bis zu {carry, plural, one {# Tag wird} other {# Tage werden}} bis {carryUntil} übertragen; was Sie bis dahin davon nicht genommen haben, kann verfallen. {atRisk, plural, one {Der übrige # Tag kann} other {Die übrigen # Tage können}} nach dem {yearEnd} verfallen, bitte nehmen Sie sie bis dahin.",
+      "carryOnly": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Diese Tage werden bis {carryUntil} übertragen. Was Sie bis dahin nicht genommen haben, kann verfallen.",
+      "lapseOnly": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} für {year}. Bitte nehmen Sie sie bis {yearEnd}, sonst können sie verfallen."
     },
-    "fresh": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nimm sie bis {takeBy}, sonst können sie verfallen.",
-    "keep": "Bitte bewahre diese E-Mail auf. Sie ist dein Nachweis über diesen Hinweis."
+    "fresh": "Sie haben noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nehmen Sie sie bis {takeBy}, sonst können sie verfallen.",
+    "keep": "Bitte bewahren Sie diese E-Mail auf. Sie ist Ihr Nachweis über diesen Hinweis."
   },
   "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Nicht für Beschäftigte mit unregelmäßigen Arbeitszeiten oder nur einem Teil des Jahres: Ihr Urlaub entsteht mit 12,07 % der gearbeiteten Stunden, was diese Vorlage nicht zählt.",
+      "firstYear": "Gibt neuen Beschäftigten ihre Tage für das Jahr sofort, anteilig. Die Regel, dass im ersten Jahr jeden Monat ein Zwölftel entsteht, bleibt der Richtlinie überlassen.",
+      "leaveYear": "Das Urlaubsjahr läuft von Januar bis Dezember. Ein Urlaubsjahr, das an einem anderen Tag beginnt (oft am 1. April), ist nicht abgebildet.",
+      "carry": "Überträgt von selbst bis zu 5 Tage bis zum 31. März. Tage, die wegen Krankheit oder Elternzeit nicht genommen werden konnten, werden nur übertragen, wenn HR einen Grund erfasst.",
+      "sickPay": "Erfasst Krankheit, berechnet aber kein gesetzliches Krankengeld (Statutory Sick Pay).",
+      "toil": "Für Freizeitausgleich gibt es keine gesetzliche Regel: Jeder Freizeitausgleich (TOIL) folgt allein der Richtlinie.",
+      "holidayPay": "Berechnet kein Urlaubsentgelt: weder den 52-Wochen-Durchschnitt bei schwankendem Lohn noch die Zahlung für nicht genommene Tage beim Ausscheiden. Die Abrechnung beim Ausscheiden nennt die Tage."
+    },
+    "germany": {
+      "sixDays": "Zählt in Fünftagewochen: 20 gesetzliche Tage. Wer sechs Tage die Woche arbeitet, hat gesetzlich Anspruch auf 24, was diese Vorlage nicht berechnet.",
+      "waiting": "Hält die Tage neuer Beschäftigter nicht für die sechsmonatige Wartezeit zurück: Sie können ab dem ersten Tag genommen werden.",
+      "extraByLaw": "Fügt keine Tage hinzu, die andere Gesetze oder Vereinbarungen geben: 5 weitere für schwerbehinderte Menschen (§ 208 SGB IX), mehr für Jugendliche (JArbSchG) oder die eines Tarifvertrags. Legen Sie sie in der Richtlinie fest.",
+      "extraLikeStatutory": "Behandelt die zusätzlichen Tage wie die gesetzlichen: Sie verfallen nur nach einem Hinweis und bleiben bei Krankheit erhalten. Ein Vertrag kann für sie anderes regeln.",
+      "carry": "Überträgt nichts von selbst. Tage, die aus dringenden betrieblichen oder persönlichen Gründen bis zum 31. März übertragen werden (§ 7 BUrlG), brauchen einen Grund, den HR erfasst.",
+      "holidays": "Übernimmt die Feiertage jedes Standorts, die je Bundesland verschieden sind, aus dem Feiertags-Add-on: Einen eigenen Kalender führt sie nicht.",
+      "pay": "Berechnet kein Urlaubsentgelt (den 13-Wochen-Durchschnitt), kein Urlaubsgeld und keine Urlaubsabgeltung beim Ausscheiden. Die Abrechnung beim Ausscheiden nennt die Tage."
+    },
+    "us": {
+      "noFloor": "Ein bundesweites Minimum gibt es nicht: Die Tage im Jahr legt die Richtlinie fest, 15, bis HR eine Zahl bestätigt.",
+      "sickLeave": "Erfasst Krankheitstage, aber nicht die Gesetze der Bundesstaaten oder Städte zur bezahlten Krankheitszeit: wie viel entsteht, begrenzt und übertragen wird.",
+      "noCap": "Begrenzt nicht, was sich ansammelt, und lässt nichts verfallen. Eine Richtlinie mit Obergrenze oder mit Tagen, die zum Jahresende verfallen (manche Bundesstaaten verbieten das), ist nicht abgebildet.",
+      "payout": "Berechnet keine Zahlung für nicht genommene Tage beim Ausscheiden, die manche Bundesstaaten vorschreiben. Die Abrechnung beim Ausscheiden nennt die Tage.",
+      "earning": "Erwirbt Tage Monat für Monat, nicht nach gearbeiteten Stunden.",
+      "family": "Zählt weder die 12 Wochen unbezahlten, geschützten Urlaubs nach dem FMLA noch Familienurlaub der Bundesstaaten."
+    },
     "france": {
       "units": "Zählt in Arbeitstagen einer Fünftagewoche (jours ouvrés): 25 im Jahr, nicht 30 von Montag bis Samstag gezählt.",
       "fractionnement": "Rechnet die ein oder zwei Zusatztage nicht hinzu, wenn ein Teil des Haupturlaubs außerhalb vom 1. Mai bis 31. Oktober genommen wird (fractionnement). Trag sie von Hand ein.",
@@ -1115,6 +1141,48 @@ export default {
       "publicEmployers": "Hält öffentliche Arbeitgeber nicht an ihre 5 Wochen (25 Tage) und Lehrkräfte nicht an ihre 8: Trag die Zahl ein.",
       "rounding": "Rundet auf ein Tausendstel Tag auf, nicht auf die nächste volle Stunde.",
       "carry": "Überträgt alles Übrige bis zum Ende des Folgejahres. Das Arbeitsgesetzbuch nennt keinen Tag, an dem der Anspruch endet: Frag deine Beratung, bevor übertragene Tage verfallen."
+    }
+  },
+  "signInIssued": {
+    "body": "Die Personalabteilung hat einen neuen Zugang zu Ihrem Konto erstellt, und damit wurde Ihr Passwort festgelegt. Wenn Sie das nicht waren, sagen Sie es der Personalabteilung oder der Person, die hier die Konten verwaltet.",
+    "title": "Die Personalabteilung hat am {date} eine Anmeldung für Sie ausgestellt"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Genehmigt",
+      "waiting": "Wartet"
+    },
+    "closing": {
+      "carries": "Wird übertragen",
+      "wouldLapse": "Würde verfallen",
+      "noNotice": "Kann nicht verfallen (kein Hinweis)",
+      "away": "Kann nicht verfallen (abwesend)"
+    },
+    "teams": {
+      "none": "Kein Team"
+    },
+    "tiles": {
+      "people": "Personen",
+      "active": "Aktiv",
+      "joining": "Eintritt",
+      "leaving": "Austritt",
+      "awayToday": "Heute abwesend",
+      "waiting": "Wartet auf Entscheidung",
+      "waitingManager": "Bei einer Führungskraft",
+      "waitingHr": "Bei der Personalabteilung",
+      "waitingChange": "Änderungen erbeten",
+      "taken": "Genommen, Tage",
+      "booked": "Gebucht, Tage",
+      "pending": "Wartet, Tage"
+    },
+    "needsYou": {
+      "what": "Was",
+      "contested": "Überbuchte Tage",
+      "atHr": "Wartet bei der Personalabteilung",
+      "notices": "Hinweise zum Jahresende",
+      "starts": "Eintritte",
+      "lastDay": "Letzter Tag",
+      "confidential": "Vertrauliche Dokumente, die fällig werden"
     }
   }
 } as const;

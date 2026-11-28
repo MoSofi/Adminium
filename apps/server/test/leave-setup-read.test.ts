@@ -81,19 +81,29 @@ for (const [dialect, available] of LEGS) {
 
     it('says what each group\'s preset does not model, in the reader\'s language', async () => {
       const groups = async () => (JSON.parse((await w.get('hana', route())).body) as { data: { policyGroups: { id: string; preset: string; limits: string[] }[] } }).data.policyGroups;
-      await w.rows(`UPDATE ${w.real(refOf('groups'))} SET preset = 'france' WHERE id = 2`);
+      // England and Wales and the US say it as the preset states it.
+      expect(await groups()).toMatchObject([{ id: '1', preset: 'england-wales', limits: [...leaveCore.ENGLAND_WALES_LIMITS] }, { id: '2', preset: 'us', limits: [...leaveCore.US_LIMITS] }]);
+      await w.rows(`UPDATE ${w.real(refOf('groups'))} SET preset = 'germany' WHERE id = 2`);
       try {
-        // England and Wales states nothing; France says it all, as the preset states it.
-        expect(await groups()).toMatchObject([{ id: '1', preset: 'england-wales', limits: [] }, { id: '2', preset: 'france', limits: [...leaveCore.FRANCE_LIMITS] }]);
+        expect((await groups()).find((one) => one.id === '2')!.limits).toEqual([...leaveCore.GERMANY_LIMITS]);
         await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: 'de_DE' });
-        const german = (await groups()).find((one) => one.id === '2')!.limits;
-        expect(german).toHaveLength(leaveCore.FRANCE_LIMITS.length);
-        expect(german[0]).toBe('Zählt in Arbeitstagen einer Fünftagewoche (jours ouvrés): 25 im Jahr, nicht 30 von Montag bis Samstag gezählt.');
+        const german = await groups();
+        expect(german.map((one) => one.limits.length)).toEqual([leaveCore.ENGLAND_WALES_LIMITS.length, leaveCore.GERMANY_LIMITS.length]);
+        expect(german[1]!.limits[0]).toBe('Zählt in Fünftagewochen: 20 gesetzliche Tage. Wer sechs Tage die Woche arbeitet, hat gesetzlich Anspruch auf 24, was diese Vorlage nicht berechnet.');
+        expect(german[0]!.limits[4]).toBe('Erfasst Krankheit, berechnet aber kein gesetzliches Krankengeld (Statutory Sick Pay).');
         // The widget door's figure is read in the same language.
         const id = w.t('leave_requests');
         const source = id.includes('.') ? { schema: id.split('.')[0]!, name: id.split('.')[1]! } : { name: id };
         const reply = await w.send('hana', 'POST', '/api/v1/widget-data/query', { descriptor: { kind: 'leave-figures', connectionId: w.connectionId, source, shape: 'record', leave: { figure: 'setup' } } });
-        expect((JSON.parse(reply.body) as { result: { row: { policyGroups: { limits: string[] }[] } } }).result.row.policyGroups[1]!.limits).toEqual(german);
+        expect((JSON.parse(reply.body) as { result: { row: { policyGroups: { limits: string[] }[] } } }).result.row.policyGroups.map((one) => one.limits)).toEqual(german.map((one) => one.limits));
+        // A preset this engine does not know states nothing.
+        await w.rows(`UPDATE ${w.real(refOf('groups'))} SET preset = 'atlantis' WHERE id = 2`);
+        expect((await groups()).find((one) => one.id === '2')!.limits).toEqual([]);
+        // France says it all, as the preset states it.
+        await w.rows(`UPDATE ${w.real(refOf('groups'))} SET preset = 'france' WHERE id = 2`);
+        const france = (await groups()).find((one) => one.id === '2')!.limits;
+        expect(france).toHaveLength(leaveCore.FRANCE_LIMITS.length);
+        expect(france[0]).toBe('Zählt in Arbeitstagen einer Fünftagewoche (jours ouvrés): 25 im Jahr, nicht 30 von Montag bis Samstag gezählt.');
       } finally {
         await userPrefsRepo(w.meta).set(w.ids['hana']!, { locale: null });
         await w.rows(`UPDATE ${w.real(refOf('groups'))} SET preset = 'us' WHERE id = 2`);

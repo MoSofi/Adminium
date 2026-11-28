@@ -4,7 +4,7 @@
  * minimum exists, so the days a year are the policy's own: 15 is a default
  * for HR to confirm, and is marked as one until they do. Earned month by month
  * on one lot, rounded once. No accrual caps and no forfeiture: a lot never
- * expires.
+ * expires. What it does not model is `US_LIMITS`.
  */
 import { daysBetween, daysInYear, type CivilDay } from './civil.js';
 import { shareOf, termsInYear, type EntitlementPerson, type LeavePreset, type LotPlan } from './entitlement.js';
@@ -24,6 +24,16 @@ function lotsWith(daysPerYear: number, person: EntitlementPerson, year: number):
   }));
 }
 
+/** What this preset does not do, for the setup screen and the adviser. */
+export const US_LIMITS: readonly string[] = [
+  'No federal minimum exists: the days a year are the policy\'s own, 15 until HR confirms a figure.',
+  'Records sick leave but not the paid sick leave laws of each state or city: how much is earned, capped and carried over.',
+  'Has no cap on what builds up and lets nothing expire. A policy with a cap, or with days that lapse at the year\'s end (some states forbid it), is not modelled.',
+  'Works out no payment for unused days when somebody leaves, which some states require. The leaver\'s statement gives the days.',
+  'Earns days month by month, not by the hours worked.',
+  'Does not count the 12 weeks of unpaid, protected leave under FMLA, or state family leave.',
+];
+
 /** The preset with a policy's own number of days. With none, it runs on the default and says so. */
 export const unitedStates = (confirmed?: number | null): LeavePreset => {
   const daysPerYear = confirmed ?? US_DEFAULT_DAYS;
@@ -36,5 +46,6 @@ export const unitedStates = (confirmed?: number | null): LeavePreset => {
     holdLimitMonths: null,
     holidaysWithin: () => false,
     lotsFor: (person, year) => lotsWith(daysPerYear, person, year),
+    limits: US_LIMITS,
   };
 };

@@ -55,6 +55,7 @@ import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '
 import { getPrincipal } from '../../rbac/principal.js';
 import type { LeaveFeed } from '../../leave/feed.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
+import { seenStatusOf } from '../../leave/card.js';
 import { stampAfter } from '../../leave/stamp.js';
 import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
@@ -334,8 +335,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
       if (await runtime.isSample(target, rule, String(stored['employee_id']))) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
       // Before the state guard answers: a refused move would say the row is there, and what state it is in.
       if (runtime.door !== undefined && !(await runtime.door.mayKnow(target, rule, userId, stored))) throw new NotFoundError('Record not found.');
-      // A verb with no `seen` is held to the state it read just now.
-      const seen = input.seen ?? { status: String(stored['status']) };
+      // A verb with no `seen` is held to the state it read just now; one seen `away` to the state that stands for.
+      const seen = input.seen === undefined ? { status: String(stored['status']) } : { ...input.seen, status: seenStatusOf(input.seen.status, stored['status']) };
       // Seen as it is, the move has to be one this person's card offers: a refusal is never that the row moved. The verb judges it again under the lock.
       const current = seen.status === String(stored['status']) && (seen.updated_at === undefined || seen.updated_at === null || instantOf(seen.updated_at) === instantOf(stored['updated_at']));
       if (current && runtime.door !== undefined) {

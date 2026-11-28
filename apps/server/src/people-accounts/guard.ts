@@ -76,6 +76,11 @@ const refused = (): ForbiddenError => new ForbiddenError('Ask whoever manages ro
  * Run after the row was found within the caller's read reach, so a person they
  * cannot see is a 404 before anything here can say otherwise.
  */
+/** A console role (Super Admin's among them) or a role another install gave: an account the door never reaches. */
+export function holdsOtherRoles(held: readonly Role[], door: PeopleDoor): boolean {
+  return held.some((role) => role.manifestId !== door.install.row.id);
+}
+
 export function assertDoorTarget(actorId: string | null, target: User, held: readonly Role[], door: PeopleDoor, mode: 'link' | 'suspend'): void {
   if (actorId === null || target.id === actorId) throw refused();
   if (target.status === 'sample') throw refused();

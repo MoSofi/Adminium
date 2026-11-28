@@ -13,7 +13,7 @@ import { z } from 'zod';
 import type { Row } from '../crud/mask.js';
 import { dayOf, instantOf } from '../crud/states.js';
 import { ValidationFailedError } from '../errors.js';
-import { askedAtOf, mayOf, proposalAsked, secondStepOf, showsType, whyOf } from './card.js';
+import { askedAtOf, mayOf, proposalAsked, proposalFor, readsAway, secondStepOf, showsType, whyOf } from './card.js';
 import { deciderRequestOf, roleOf, type DoorFacts } from './door-facts.js';
 import type { LeaveQueue, LeaveQueueLine } from './door-types.js';
 import type { DeciderMarks, QueuePlace } from './rows.js';
@@ -55,10 +55,11 @@ function lineOf(door: DoorFacts, row: Row, signers: DeciderMarks, isSample: (emp
   const as = roleOf(door, held.person, answer);
   if (as === null || as === 'person') return null;
   const at = instantOf(row['updated_at']);
+  const shown = showsType(as, held.type, held.person, row);
   return {
     id: String(row['id']),
     as,
-    status: String(row['status']),
+    status: readsAway(shown, held.type, String(row['status'])) ? 'away' : String(row['status']),
     step: row['step'] === null || row['step'] === undefined ? null : Number(row['step']),
     name: held.person.name,
     first_day: dayOf(row['first_day']),
@@ -71,7 +72,7 @@ function lineOf(door: DoorFacts, row: Row, signers: DeciderMarks, isSample: (emp
     askedAt: askedAtOf(row),
     why,
     ...(secondStepOf(door, row, held, why) ? { secondStep: true as const } : {}),
-    ...(showsType(as, held.type, held.person, row) ? { type: { id: held.type.id, code: held.type.code } } : { label: 'Time off' as const }),
+    ...(shown ? { type: { id: held.type.id, code: held.type.code } } : { label: 'Time off' as const }),
   };
 }
 
@@ -111,10 +112,10 @@ export async function queueFor(door: DoorFacts, page: { cursor?: string | undefi
   }
   // Stopped by the scan with the page not full: the next call goes on from the last row looked at.
   const resume = more ? lastShown : !ended && scanned >= QUEUE_SCAN ? after : null;
-  // A change waiting is said with its reason, read for the lines shown alone.
+  // A change waiting is said with its reason, read for the lines shown alone, to whoever may see the type.
   const shown: LeaveQueueLine[] = [];
   for (const { line, row } of data) {
-    const proposal = await proposalAsked(door, row);
+    const proposal = proposalFor(await proposalAsked(door, row), line.type !== undefined);
     shown.push({ ...line, ...(proposal === undefined ? {} : { proposal }) });
   }
   return { data: shown, nextCursor: resume === null ? null : writeCursor(resume), ...(counting ? { badge: matched >= QUEUE_BADGE_CAP ? '99+' : String(matched) } : {}) };
