@@ -13,7 +13,7 @@ import { useMaybeT } from '@adminium/i18n/react';
 import { choroplethLayout } from '../geometry/choropleth.js';
 import type { ChoroplethLayoutKind, RegionPoint } from '../geometry/choropleth.js';
 import { rampColorVar } from '../geometry/heat.js';
-import { useChartDir } from '../hooks/useRtl.js';
+import { physicalTextProps, useChartDir } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { useMountAnimation } from '../hooks/useMountAnimation.js';
 import type { ChartLabels } from './ChartSurface.js';
@@ -110,7 +110,7 @@ export function ChoroplethGridChart({
 
         {/* Low → High legend. */}
         <g transform={`translate(0, ${geo.height + 8})`}>
-          <text className="adm-chart-axis-label" x={0} y={11} textAnchor="start">
+          <text className="adm-chart-axis-label" x={0} y={11} textAnchor="start" {...physicalTextProps(rtl)}>
             {resolvedLegendLabels.low}
           </text>
           {Array.from({ length: levels }, (_, level) => (
@@ -124,7 +124,13 @@ export function ChoroplethGridChart({
               fill={rampColorVar(level, levels)}
             />
           ))}
-          <text className="adm-chart-axis-label" x={30 + levels * 16 + 4} y={11} textAnchor="start">
+          <text
+            className="adm-chart-axis-label"
+            x={30 + levels * 16 + 4}
+            y={11}
+            textAnchor="start"
+            {...physicalTextProps(rtl)}
+          >
             {resolvedLegendLabels.high}
           </text>
         </g>

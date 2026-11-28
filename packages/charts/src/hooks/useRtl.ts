@@ -20,3 +20,21 @@ export function useChartDir(override?: ChartDir): ChartDir {
 export function useRtl(override?: ChartDir): boolean {
   return useChartDir(override) === 'rtl';
 }
+
+const PHYSICAL_TEXT = { direction: 'ltr', unicodeBidi: 'plaintext' } as const;
+const NO_TEXT_PROPS = {} as const;
+
+/**
+ * Props for a chart's start/end-anchored `<text>`. The charts mirror their own
+ * geometry under rtl and pick a PHYSICAL `text-anchor` ('end' = the text's
+ * right edge sits on x), but SVG reads start/end against the text's
+ * `direction`, which a `dir="rtl"` page passes down: the anchor flipped twice
+ * and the label drew off the card. Under rtl the text pins `direction: ltr`,
+ * so the anchor means what the chart meant (on an rtl page and in a story that
+ * mirrors by context alone), and is its own bidi paragraph
+ * (`unicode-bidi: plaintext`), so Arabic still reads, and truncates, right to
+ * left. Empty under ltr: the LTR markup is unchanged.
+ */
+export function physicalTextProps(rtl: boolean): { direction?: 'ltr'; unicodeBidi?: 'plaintext' } {
+  return rtl ? PHYSICAL_TEXT : NO_TEXT_PROPS;
+}

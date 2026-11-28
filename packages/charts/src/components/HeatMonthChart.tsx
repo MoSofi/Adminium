@@ -13,7 +13,7 @@ import { useMaybeI18n } from '@adminium/i18n/react';
 import { heatMonthLayout } from '../geometry/heatMonth.js';
 import type { HeatMonthPoint } from '../geometry/heatMonth.js';
 import { heatTextLight, rampColorVar } from '../geometry/heat.js';
-import { useChartDir } from '../hooks/useRtl.js';
+import { physicalTextProps, useChartDir } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { useMountAnimation } from '../hooks/useMountAnimation.js';
 import { shortWeekdayNames } from '../utils/format.js';
@@ -112,6 +112,7 @@ export function HeatMonthChart({
                   x={cell.x + 6}
                   y={cell.y + 14}
                   textAnchor="start"
+                  {...physicalTextProps(rtl)}
                   fontSize={11}
                   fontWeight={600}
                   fill={heatTextLight(cell.level, levels) ? 'var(--accent-fg)' : 'var(--fg-muted)'}

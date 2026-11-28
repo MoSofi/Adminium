@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { layoutRanking } from '../geometry/ranking.js';
 import type { RankingInput } from '../geometry/ranking.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { formatCompact } from '../utils/format.js';
 import { truncateToWidth } from '../utils/text.js';
@@ -111,6 +112,7 @@ export function RankingBars({
                     x={labelEdge}
                     y={midY}
                     textAnchor={rtl ? 'end' : 'start'}
+                    {...physicalTextProps(rtl)}
                     clipPath={`url(#${clipId})`}
                   >
                     {/* The untruncated label stays reachable on hover and to
@@ -123,6 +125,7 @@ export function RankingBars({
                     x={valueEdge}
                     y={midY}
                     textAnchor={rtl ? 'start' : 'end'}
+                    {...physicalTextProps(rtl)}
                   >
                     {formatValue(bar.value)}
                   </text>
