@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { wordCloudLayout } from '../geometry/wordcloud.js';
 import type { WordInput } from '../geometry/wordcloud.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { ChartSurface } from './ChartSurface.js';
 import type { ChartLabels } from './ChartSurface.js';
@@ -49,7 +50,8 @@ export function WordCloud({
       {({ innerWidth, innerHeight, rtl, mounted }) => {
         if (innerWidth <= 0) return null;
         // Geometry mirrors each row's start edge in RTL, so the text anchor
-        // stays "start" and the term boxes read end→start.
+        // stays "start" (each box's left edge, pinned by physicalTextProps)
+        // and the term boxes read end→start.
         const { tokens, height: contentHeight } = wordCloudLayout(data, {
           width: innerWidth,
           rtl,
@@ -71,6 +73,7 @@ export function WordCloud({
                 fontWeight={700}
                 fill={token.colorVar}
                 textAnchor="start"
+                {...physicalTextProps(rtl)}
                 dominantBaseline="middle"
                 className="adm-chart-fade"
                 style={{ '--adm-fade': mounted ? '1' : '0', '--adm-stagger': `${i * 40}ms` }}

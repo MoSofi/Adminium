@@ -21,6 +21,7 @@ import { Funnel } from './Funnel.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
 import { Treemap } from './Treemap.js';
+import { WordCloud } from './WordCloud.js';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -124,5 +125,17 @@ describe('Treemap under rtl', () => {
       { label: 'Operations', value: 20 },
     ];
     expectPinnedOnlyUnderRtl((dir) => <Treemap data={data} labels={{ label: 'Teams' }} dir={dir} />);
+  });
+});
+
+describe('WordCloud under rtl', () => {
+  it('pins its terms to physical anchors only under rtl', () => {
+    const data = [
+      { term: 'leave', weight: 9 },
+      { term: 'payroll', weight: 6 },
+      { term: 'onboarding', weight: 4 },
+      { term: 'policy', weight: 2 },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => <WordCloud data={data} labels={{ label: 'Topics' }} dir={dir} />);
   });
 });
