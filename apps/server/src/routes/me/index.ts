@@ -10,12 +10,14 @@ import { AppError } from '../../errors.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import {
   confirmEmailChangeHandler,
+  dismissSignInIssuedHandler,
   getMeHandler,
   getMePrefsHandler,
   patchMeHandler,
   patchMePrefsHandler,
 } from './handlers.js';
-import { meEmailConfirmBody, mePatchBody, mePatchReply, mePrefsPatchBody, mePrefsReply, meReply } from './schema.js';
+import { meEmailConfirmBody, meGetReply, mePatchBody, mePatchReply, mePrefsPatchBody, mePrefsReply, meReply } from './schema.js';
+import { okReply } from '../auth/schema.js';
 
 export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   const ctx = (): AuthContext => {
@@ -29,8 +31,15 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get(
     '/me',
-    { ...guarded, schema: { response: { 200: meReply } } },
+    { ...guarded, schema: { response: { 200: meGetReply } } },
     async (request) => getMeHandler(ctx(), request),
+  );
+
+  // "HR issued a sign-in for you": the person has seen it (`auth/sign-in-issued.ts`).
+  app.post(
+    '/me/sign-in-issued/dismiss',
+    { ...guarded, schema: { response: { 200: okReply } } },
+    async (request) => dismissSignInIssuedHandler(ctx(), request),
   );
 
   app.patch(

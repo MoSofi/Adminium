@@ -1121,5 +1121,9 @@ export default {
       "earning": "Acquiert les jours mois par mois, pas selon les heures travaillées.",
       "family": "Ne compte ni les 12 semaines de congé non payé et protégé prévues par le FMLA, ni les congés familiaux des États."
     }
+  },
+  "signInIssued": {
+    "body": "Les RH ont créé un nouvel accès à votre compte, et il a servi à définir votre mot de passe. Si ce n’était pas vous, prévenez les RH ou la personne qui gère les comptes ici.",
+    "title": "Les RH ont émis une connexion pour vous le {date}"
   }
 } as const;

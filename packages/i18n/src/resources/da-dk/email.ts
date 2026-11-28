@@ -1121,5 +1121,9 @@ export default {
       "earning": "Optjener dage måned for måned, ikke efter arbejdede timer.",
       "family": "Tæller ikke de 12 ugers ulønnede, beskyttede orlov efter FMLA eller staternes familieorlov."
     }
+  },
+  "signInIssued": {
+    "body": "HR lavede en ny adgang til din konto, og den blev brugt til at vælge din adgangskode. Hvis det ikke var dig, så sig det til HR eller den, der styrer konti her.",
+    "title": "HR udstedte et login til dig den {date}"
   }
 } as const;

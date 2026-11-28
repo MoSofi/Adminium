@@ -101,6 +101,35 @@ for (const [dialect, available] of LEGS) {
         expect((access.json() as { people: unknown[] }).people[0]).toMatchObject({ state: 'none', mayIssue: false, why: 'CONFIRM_PENDING' });
       });
 
+      it.each([[['viewer']], [['super-admin']], [['hr-employee', 'viewer']], [['other']]])('an account holding %j is never mailed, and nothing is asked', async (roles) => {
+        const other = roles.includes('other') ? await rolesRepo(s.meta).create({ slug: `other-${dialect}-${String(next)}`, name: 'Other', appKey: 'other', manifestId: null, screensOnly: true }) : null;
+        const { user } = await account(roles.filter((one) => one !== 'other'));
+        if (other !== null) await rolesRepo(s.meta).assignToUser(user.id, other.id);
+        const key = await row(user.email);
+        await s.emails();
+        expect(await invite({ row: key, deliver: 'slip' })).toEqual({ row: key, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+        expect((await s.emails()).filter((one) => one.to === user.email)).toEqual([]);
+        expect(await personLinksRepo(s.meta).findForRow({ installId: (await rolesRepo(s.meta).findBySlug('hr-employee'))!.manifestId!, tableRef: s.t('employees'), rowKey: key })).toBeNull();
+      });
+
+      it('whoever runs the server is never mailed', async () => {
+        const owner = (await usersRepo(s.meta).findById(s.ids['owner']!))!;
+        const key = await row(owner.email);
+        await s.emails();
+        expect(await invite({ row: key })).toMatchObject({ outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' });
+        expect((await s.emails()).filter((one) => one.to === owner.email)).toEqual([]);
+      });
+
+      it('a link asked before the account gained a console role links nothing', async () => {
+        const { user, cookie } = await account();
+        const key = await row(user.email);
+        const token = await ask(key, user.email);
+        await rolesRepo(s.meta).assignToUser(user.id, (await rolesRepo(s.meta).findBySlug('viewer'))!.id);
+        expect((await confirm(cookie, token)).statusCode).toBe(410);
+        expect(await holderOf(key)).toBeNull();
+        expect((await rolesRepo(s.meta).rolesForUser(user.id)).map((one) => one.slug)).toEqual(['viewer']);
+      });
+
       it('HR can do nothing to the account through a row it has only been asked about', async () => {
         const { user } = await account(['hr-employee']);
         const key = await row(user.email);

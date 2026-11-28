@@ -20387,6 +20387,14 @@
     "status": "mt",
     "srcHash": "fe39426e50b6"
   },
+  "email.signInIssued.body": {
+    "status": "mt",
+    "srcHash": "20fc28f4a60d"
+  },
+  "email.signInIssued.title": {
+    "status": "mt",
+    "srcHash": "09d65d940b7d"
+  },
   "email.signInLink.action": {
     "status": "mt",
     "srcHash": "ada2e9e96fa9"

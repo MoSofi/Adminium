@@ -21,7 +21,7 @@ import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
 import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
 import { sampleListsNaming } from '../apps/sample-data.js';
-import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
+import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, holdsOtherRoles, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
   meta: MetaDb;
@@ -389,6 +389,8 @@ async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
 /** Asks an account that already exists whether this row is theirs. The token opens nothing for anybody else. */
 async function askToConfirm(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, holder: User, at: number): Promise<InviteResult> {
   const { door, person, actorId } = ctx;
+  // Never to whoever runs the server, or to somebody another app gave a role: no mail goes, and nothing is asked.
+  if (holdsOtherRoles(await rolesRepo(deps.meta).rolesForUser(holder.id), door)) return { row: rowKey, outcome: 'refused', reason: 'ADDRESS_ON_ANOTHER_ACCOUNT' };
   // The role is judged now, so a request that could never finish is refused before anyone is mailed.
   const { start, zone } = await startAndZone(deps, ctx, row);
   await roleForStart(deps, door, start, zone, at);
@@ -569,10 +571,19 @@ export interface IssuedLink {
  * A new way in for somebody who lost theirs. Only for an account whose every
  * role is one the door gives. For an active person it ends what is open and
  * says so on the account, because from now on someone else may have held it.
+ *
+ * A printed slip is only for somebody with no mailbox. Anyone with one gets the
+ * link in their own mailbox, never from HR's hand: `slip` is refused for
+ * them, and so is a link while no mail can go.
  */
 export async function issueSignInLink(
   deps: PeopleDeps,
-  ctx: DoorActContext & { mailInvite(user: User, invite: MintedInvite): Promise<boolean>; mailIssued(user: User, link: MintedInvite): Promise<boolean> },
+  ctx: DoorActContext & {
+    mailInvite(user: User, invite: MintedInvite): Promise<boolean>;
+    mailIssued(user: User, link: MintedInvite): Promise<boolean>;
+    /** Whether mail can go out at all; asked before anything changes. */
+    mailReady?: (() => Promise<boolean>) | undefined;
+  },
   rowKey: string,
   deliver: 'mail' | 'slip',
   at: number = Date.now(),
@@ -582,7 +593,9 @@ export async function issueSignInLink(
   assertDoorTarget(ctx.actorId, user, target.held, ctx.door, 'link');
   if (user.status !== 'invited' && user.status !== 'active') throw new ConflictError('This account is stopped. Ask whoever manages users.', 'CONFLICT', { reason: 'ACCOUNT_STOPPED' });
   for (const role of target.held) await assertInvitable(deps.meta, role, ctx.door);
-  const bySlip = deliver === 'slip' || isNoMailbox(user.email);
+  const bySlip = isNoMailbox(user.email);
+  if (deliver === 'slip' && !bySlip) throw new ConflictError('This person has a mailbox, so the link goes to them by mail. A printed slip is only for somebody with no mailbox.', 'CONFLICT', { reason: 'HAS_MAILBOX' });
+  if (!bySlip && ctx.mailReady !== undefined && !(await ctx.mailReady())) throw new ConflictError('Mail isn’t set up here, so a link can’t reach them. Ask whoever runs the server to set up mail.', 'CONFLICT', { reason: 'MAIL_OFF' });
   const { start, zone } = await startAndZone(deps, ctx, target.row);
   const expiresAt = bySlip ? slipExpiry(at, start, zone) : at + INVITE_TOKEN_TTL_MS;
   const users = usersRepo(deps.meta);
@@ -592,7 +605,7 @@ export async function issueSignInLink(
     link = await mintInvite(deps.meta, user.id, at, { expiresAt, short: bySlip });
     await personLinksRepo(deps.meta).open({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: target.rowKey, userId: user.id, resetId: link.resetId, createdBy: ctx.actorId }, at);
     if (!bySlip) emailSent = await ctx.mailInvite(user, link);
-    if (bySlip || !emailSent) await users.stampCredentialIssued(user.id, ctx.actorId, at);
+    if (bySlip) await users.stampCredentialIssued(user.id, ctx.actorId, at);
   } else {
     link = await mintIssued(deps.meta, user.id, at, expiresAt, { short: bySlip });
     // Whoever is signed in as them now is signed out: the next person in is whoever holds this link.
@@ -601,7 +614,8 @@ export async function issueSignInLink(
     await users.stampCredentialIssued(user.id, ctx.actorId, at);
     if (!bySlip) emailSent = await ctx.mailIssued(user, link);
   }
-  const handed = bySlip || !emailSent;
+  // Only a slip is ever in the reply: a link that could not be mailed stays unheld, and is not HR's to pass on.
+  const handed = bySlip;
   await ctx.audit({ category: 'rbac', action: 'user.signin_link.issue', changes: { after: { userId: user.id, via: 'people-door', table: ctx.person.table.id, row: target.rowKey, expiresAt, handed } } });
   return { emailSent, ...(handed ? { slip: { token: link.token, short: link.short, expiresAt } } : {}) };
 }

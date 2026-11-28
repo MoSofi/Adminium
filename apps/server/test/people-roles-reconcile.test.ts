@@ -4,7 +4,7 @@
  * else, however they got it. Starter moves to Employee on the first day and
  * keeps a slip; gaining Manager kills one.
  */
-import { auditRepo, connectionTenantConfig, manifestsRepo, passwordResetsRepo, rolesRepo, usersRepo, type InstalledManifest, type User } from '@adminium/meta';
+import { auditRepo, connectionTenantConfig, manifestsRepo, passwordResetsRepo, rolesRepo, signInKey, usersRepo, type InstalledManifest, type User } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAccountRoleWatch, reconcileAccountRoles, type ReconcileDeps } from '../src/people-accounts/reconcile.js';
@@ -28,12 +28,12 @@ for (const [dialect, available] of LEGS) {
     const slugs = async (id: string): Promise<string[]> => (await rolesRepo(s.meta).rolesForUser(id)).map((role) => role.slug).sort();
     const roleId = async (slug: string): Promise<string> => (await rolesRepo(s.meta).findBySlug(slug))!.id;
 
-    async function person(role = 'hr-employee', status: User['status'] = 'active'): Promise<{ key: string; user: User }> {
+    async function person(role = 'hr-employee', status: User['status'] = 'active', mailbox = true): Promise<{ key: string; user: User }> {
       next += 1;
       const key = String(next);
-      const user = await usersRepo(s.meta).create({ email: `r${key}@example.test`, name: `R ${key}`, passwordHash: hash, status });
+      const user = await usersRepo(s.meta).create({ email: mailbox ? `r${key}@example.test` : signInKey(`r${key}`), name: `R ${key}`, passwordHash: hash, status });
       await rolesRepo(s.meta).assignToUser(user.id, await roleId(role));
-      await s.rows(`INSERT INTO ${real('employees')} (id, user_id, work_email) VALUES (${key}, '${user.id}', '${user.email}')`);
+      await s.rows(`INSERT INTO ${real('employees')} (id, user_id, work_email) VALUES (${key}, '${user.id}', ${mailbox ? `'${user.email}'` : 'NULL'})`);
       return { key, user };
     }
     const setManager = async (report: string, boss: string | null): Promise<void> => {
@@ -116,7 +116,8 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('a live slip dies when its holder becomes a manager', async () => {
-      const boss = await person();
+      // A printed slip is only for somebody with no mailbox.
+      const boss = await person('hr-employee', 'active', false);
       const report = await person();
       const issued = await s.send('hana', 'POST', `/api/v1/apps/hr/people/${boss.key}/sign-in-link`, { deliver: 'slip' });
       const token = (issued.json() as { slip: { token: string } }).slip.token;

@@ -1111,5 +1111,9 @@
       "earning": "Dny vznikají měsíc po měsíci, ne podle odpracovaných hodin.",
       "family": "Nepočítá 12 týdnů neplaceného chráněného volna podle FMLA ani rodinné volno jednotlivých států."
     }
+  },
+  "signInIssued": {
+    "body": "Personální oddělení vytvořilo nový přístup k vašemu účtu a bylo jím nastaveno vaše heslo. Pokud jste to nebyli vy, řekněte to personálnímu oddělení nebo tomu, kdo zde spravuje účty.",
+    "title": "Personální oddělení pro vás {date} vydalo přihlášení"
   }
 }
