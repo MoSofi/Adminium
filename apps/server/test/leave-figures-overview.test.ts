@@ -118,5 +118,13 @@ for (const [dialect, available] of LEGS) {
       expect(needs.filter((row) => row['kind'] === 'at-hr')).toEqual([{ kind: 'at-hr', request: expect.any(String), employee: String(NIA), name: 'Nia', days: 1, step: 1, change: false, sample: false }]);
     });
 
+    it('counts this morning as taken and this afternoon as booked', async () => {
+      // Taken: 2 March (1) and Bob's morning (0.5) = 1.5; booked: Ann's afternoon, 0.5. Counting all of today, it was 2 and 0.
+      const tiles = result<{ row: Doc }>(await figure('rex', 'record', { figure: 'tiles' })).row;
+      expect([tiles['taken'], tiles['booked'], tiles['pending']]).toEqual([1.5, 0.5, 4]);
+      const months = result<{ points: { v: number }[]; total: number }>(await figure('rex', 'timeseries', { figure: 'months' }));
+      expect([months.points.map((one) => one.v), months.total]).toEqual([[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0.5], 1.5]);
+    });
+
   });
 }

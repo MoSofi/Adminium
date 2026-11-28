@@ -118,11 +118,13 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
       const teamDays = new Map<string, number>();
       for (const row of ofPeople) {
         if (!annual.has(row.typeId) || core.yearOf(row.day) !== year) continue;
-        if (row.state === 'pending') {
+        // The one rule: the morning of today has been taken, its afternoon is still ahead.
+        const standing = core.dayStanding({ day: row.day, part: row.part === 'pm' ? 'pm' : 'am', state: row.state }, today);
+        if (standing === 'pending') {
           pending += row.units;
           continue;
         }
-        if (row.day > today) {
+        if (standing === 'booked') {
           booked += row.units;
           continue;
         }
