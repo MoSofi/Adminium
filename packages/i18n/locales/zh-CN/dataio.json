@@ -302,7 +302,7 @@
       "from": "自{column}起{period}",
       "untilDeleted": "直到有人删除",
       "untilRead": "保留至阅读后，再保留{period}",
-      "session": "直到你退出登录，最长{period}",
+      "session": "直到您退出登录，最长{period}",
       "floor": "{period}，且在记录被登记期间不少于一年"
     },
     "then": {
@@ -320,7 +320,7 @@
       "qualified": "{role}（{limits}）",
       "none": "没有角色可以读取",
       "private": "仅限相关本人",
-      "you": "你",
+      "you": "您",
       "maker": "创建该文件的人"
     },
     "limits": {
@@ -337,17 +337,17 @@
       "activity-log": "活动日志：谁修改了记录，以及何时",
       "read-log": "阅读日志：谁打开了被登记的记录，以及何时",
       "sign-ins": "登录应用界面：时间，不含地址或设备",
-      "notifications": "发给你的通知，以及你阅读的时间",
-      "sessions": "你的登录会话",
+      "notifications": "发给您的通知，以及您阅读的时间",
+      "sessions": "您的登录会话",
       "exports": "员工从表中导出的文件"
     },
     "always": {
       "top-administrator": "运行此服务器的人在技术上可以打开所有内容。每次他们通过 Adminium 打开被登记的记录，都会记入阅读日志。",
       "outside-the-log": "能直接访问数据库或服务器磁盘的人，不在任何应用可以记录的范围之内。",
       "holds": "被保全的记录会在期限之后继续保留，直到保全解除。",
-      "away-colleagues": "你休假期间，同事只能看到你不在，并且只到今天为止。他们永远看不到原因。",
+      "away-colleagues": "您休假期间，同事只能看到您不在，并且只到今天为止。他们永远看不到原因。",
       "away-planned": "尚未开始的休假会以“不在”显示给同事。",
-      "away-managers": "你的经理和人事部门可以看到完整日期和类型。",
+      "away-managers": "您的经理和人事部门可以看到完整日期和类型。",
       "account-number": "经理会在其下属的记录上看到一个内部账号编号。它不指明任何人，也打不开任何东西。",
       "exports-name-no-row": "导出文件不指明任何记录，因此删除某人的数据时不会搜索它。期限结束时它会被删除。"
     }
