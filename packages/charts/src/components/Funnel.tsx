@@ -12,6 +12,7 @@ import { useMaybeT } from '@adminium/i18n/react';
 
 import { funnelLayout } from '../geometry/funnel.js';
 import type { FunnelStageInput } from '../geometry/funnel.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { formatCompact } from '../utils/format.js';
 import { ChartSurface } from './ChartSurface.js';
@@ -103,6 +104,7 @@ export function Funnel({
                     x={labelEdge}
                     y={captionY}
                     textAnchor={rtl ? 'end' : 'start'}
+                    {...physicalTextProps(rtl)}
                   >
                     {stage.label}
                   </text>
@@ -111,6 +113,7 @@ export function Funnel({
                     x={valueEdge}
                     y={captionY}
                     textAnchor={rtl ? 'start' : 'end'}
+                    {...physicalTextProps(rtl)}
                   >
                     {`${format(stage.value)} · ${Math.round(stage.overallPct)}%`}
                   </text>

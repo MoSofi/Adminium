@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
+import { Funnel } from './Funnel.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
 
@@ -100,5 +101,16 @@ describe('RidgelineChart under rtl', () => {
       { label: 'South', density: [1, 4, 2, 2, 0] },
     ];
     expectPinnedOnlyUnderRtl((dir) => <RidgelineChart groups={groups} labels={{ label: 'Spread' }} dir={dir} />);
+  });
+});
+
+describe('Funnel under rtl', () => {
+  it('pins its stage labels and values to physical anchors only under rtl', () => {
+    const data = [
+      { label: 'Visited', value: 1200 },
+      { label: 'Signed up', value: 420 },
+      { label: 'Paid', value: 96 },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => <Funnel data={data} labels={{ label: 'Conversion' }} dir={dir} />);
   });
 });
