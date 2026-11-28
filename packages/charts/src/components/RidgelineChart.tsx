@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 import { ridgelineLayout } from '../geometry/distribution.js';
 import type { RidgeGroupInput } from '../geometry/distribution.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { ChartSurface } from './ChartSurface.js';
 import type { ChartLabels } from './ChartSurface.js';
@@ -81,6 +82,7 @@ export function RidgelineChart({
                     x={rtl ? innerWidth : 0}
                     y={row.labelY}
                     textAnchor={rtl ? 'end' : 'start'}
+                    {...physicalTextProps(rtl)}
                   >
                     {row.label}
                   </text>

@@ -18,6 +18,7 @@ import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
 import { RankingBars } from './RankingBars.js';
+import { RidgelineChart } from './RidgelineChart.js';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -89,5 +90,15 @@ describe('BulletChart under rtl', () => {
   it('pins its labels and values to physical anchors only under rtl', () => {
     const data = demoBullet(5);
     expectPinnedOnlyUnderRtl((dir) => <BulletChart data={data} labels={{ label: 'Goals' }} dir={dir} />);
+  });
+});
+
+describe('RidgelineChart under rtl', () => {
+  it('pins its group labels to physical anchors only under rtl', () => {
+    const groups = [
+      { label: 'North', density: [0, 2, 5, 3, 1] },
+      { label: 'South', density: [1, 4, 2, 2, 0] },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => <RidgelineChart groups={groups} labels={{ label: 'Spread' }} dir={dir} />);
   });
 });
