@@ -331,10 +331,12 @@ export class AutomationMatcher {
     for (const run of pending) {
       const record = run.triggerEvent.record;
       if (record === null || !undone.has(refKey(record))) continue;
-      await runs.skipPending(run.id, {
+      const skipped = await runs.skipPending(run.id, {
         trace: { version: 1, steps: [], resume: null },
         error: 'undone',
       });
+      // A row whose making was taken back is gone, and its key may be given to the next row (SQLite): its claim goes, as a removed row's does.
+      if (skipped && run.triggerEvent.event === 'record.created' && run.dedupeKey !== null) await runs.releaseClaims([run.dedupeKey]);
     }
   }
 

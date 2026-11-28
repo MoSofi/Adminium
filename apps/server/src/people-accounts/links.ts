@@ -13,6 +13,7 @@ import { auditRepo, isNoMailbox, manifestsRepo, personLinksRepo, rolesRepo, user
 
 import { sql, type Kysely } from 'kysely';
 
+import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { hashToken } from '../auth/sessions.js';
 import { fetchByPk } from '../crud/records.js';
@@ -163,6 +164,8 @@ export async function endPersonLinks(deps: LinkDeps, user: User, at: number): Pr
 /** What claiming a row also needs: making one. */
 export interface ClaimDeps extends LinkDeps {
   writes: Pick<ReturnType<typeof createWriteService>, 'update' | 'create'>;
+  /** The row made, told to its table's create rules once written, as a row made at the desk is. */
+  rules?: ((made: { connectionId: string; table: ResolvedTable; row: Row }) => Promise<void>) | undefined;
 }
 
 const NAME_COLUMNS = ['full_name', 'display_name', 'name'];
@@ -205,7 +208,9 @@ export async function claimOwnRow(deps: ClaimDeps, door: PeopleDoor, person: Per
         ...(nameColumn === undefined ? {} : { [nameColumn]: (name ?? user.name).trim().slice(0, 200) }),
       },
       context: { origin: 'action', hops: 0, actor: SYSTEM, request: null },
-      announce: async () => {},
+      announce: async (row) => {
+        await deps.rules?.({ connectionId: person.connectionId, table: person.table, row });
+      },
     });
     rowKey = rowKeyOf(person.table, made as Row);
   }
