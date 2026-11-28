@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { multiSeriesPaths, seriesColorVar } from '../geometry/multiLine.js';
 import type { PixelSeries } from '../geometry/multiLine.js';
 import { categoricalPointScale, linearYScale, timeScale } from '../geometry/scales.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { extent, niceTicks } from '../utils/stats.js';
 import { formatCompact, formatShortDate } from '../utils/format.js';
@@ -142,6 +143,7 @@ export function MultiLineChart({
                       x={xFor(first)}
                       y={innerHeight + 15}
                       textAnchor={isTime || !rtl ? 'start' : 'end'}
+                      {...physicalTextProps(rtl)}
                     >
                       {formatX(first.x)}
                     </text>
@@ -150,6 +152,7 @@ export function MultiLineChart({
                       x={xFor(last)}
                       y={innerHeight + 15}
                       textAnchor={isTime || !rtl ? 'end' : 'start'}
+                      {...physicalTextProps(rtl)}
                     >
                       {formatX(last.x)}
                     </text>
