@@ -146,6 +146,7 @@ import { up as up0140 } from './0140_person_links.js';
 import { up as up0141 } from './0141_user_access_end.js';
 import { up as up0142 } from './0142_user_credential.js';
 import { up as up0143 } from './0143_session_idle.js';
+import { up as up0144 } from './0144_notification_actor.js';
 import { up as up0150 } from './0150_read_log.js';
 import { up as up0151 } from './0151_holds.js';
 import { up as up0152 } from './0152_sweep_runs.js';
@@ -284,6 +285,7 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0141_user_access_end', up: up0141 },
   { name: '0142_user_credential', up: up0142 },
   { name: '0143_session_idle', up: up0143 },
+  { name: '0144_notification_actor', up: up0144 },
   { name: '0150_read_log', up: up0150 },
   { name: '0151_holds', up: up0151 },
   { name: '0152_sweep_runs', up: up0152 },

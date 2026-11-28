@@ -11,6 +11,7 @@ import { sql, type Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import type { createWriteService } from '../crud/write-service.js';
 import { fetchByPk } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
 import { instantOfWall } from '../chat/hours.js';
@@ -19,6 +20,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
 import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
+import { sampleListsNaming } from '../apps/sample-data.js';
 import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {
@@ -61,7 +63,22 @@ export async function readPerson(person: PersonTable, rows: RowLimitContext | nu
   return found ?? null;
 }
 
-export type AccessState = 'none' | 'invited' | 'active' | 'suspended';
+export type AccessState = 'none' | 'invited' | 'active' | 'suspended' | 'sample';
+
+/** A person of the app's sample data: never invited, given a link or stopped, and never said to have no account. */
+export const SAMPLE_PERSON = 'SAMPLE_PERSON';
+
+/**
+ * Whether a row is one of the app's sample people: their account is a sample
+ * one, or, with no account, the row is one the sample data wrote.
+ */
+async function isSamplePerson(deps: PeopleDeps, person: PersonTable, row: Row, user: User | null): Promise<boolean> {
+  if (user !== null) return user.status === 'sample';
+  const pk = pkOfRowKey(person.table, rowKeyOf(person.table, row));
+  return pk !== null && (await sampleListsNaming(deps.meta, person.db, person.connectionId, person.table, pk)).length > 0;
+}
+
+const samplePerson = (): ConflictError => new ConflictError('This is a sample person. Sample people never get an account.', 'CONFLICT', { reason: SAMPLE_PERSON });
 
 export interface PersonAccess {
   row: string;
@@ -82,7 +99,8 @@ const accountOfRow = (door: PeopleDoor, row: Row, link: PersonLink | undefined):
   return typeof held === 'string' && held !== '' ? held : null;
 };
 
-function stateOf(user: User | null): AccessState {
+function stateOf(user: User | null, sample: boolean): AccessState {
+  if (sample) return 'sample';
   if (user === null || user.status === 'sample') return 'none';
   return user.status;
 }
@@ -101,10 +119,10 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
   const users = usersRepo(deps.meta);
   const roles = rolesRepo(deps.meta);
   const out: PersonAccess[] = [];
-  for (const { key } of found) {
+  for (const { key, row } of found) {
     const userId = accounts.get(key) ?? null;
     const user = userId === null ? null : await users.findById(userId);
-    const state = stateOf(user);
+    const state = stateOf(user, await isSamplePerson(deps, person, row, user));
     const live = user === null ? [] : held.filter((one) => one.userId === user.id);
     const entry: PersonAccess = {
       row: key,
@@ -114,7 +132,8 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
       linkExpiresAt: live.length === 0 ? null : Math.max(...live.map((one) => one.expiresAt)),
       mayIssue: false,
     };
-    if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
+    if (state === 'sample') entry.why = SAMPLE_PERSON;
+    else if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
     else if (state === 'suspended') entry.why = 'SUSPENDED';
     else {
       try {
@@ -217,6 +236,8 @@ export interface InviteContext {
   /** Queues "is this you?" to an account that already exists; whether it was queued. */
   mailConfirm(user: User, token: string, expiresAt: number): Promise<boolean>;
   audit(entry: { category: 'rbac'; action: string; changes: { after: Record<string, unknown> } }): Promise<void>;
+  /** The write path, for a rehire that moves the leaver's address to their new row. */
+  writes?: Pick<ReturnType<typeof createWriteService>, 'update'> | undefined;
 }
 
 /** The person's first day and time zone, read as the system: the server picks the role from them, and neither is shown. */
@@ -337,9 +358,9 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
  * again only by a rehire naming the row it last held. Anything else is somebody
  * else's account, and not this door's to touch.
  */
-async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number): Promise<InviteResult> {
+async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null = null): Promise<InviteResult> {
   if (holder.status === 'suspended' && line.rehireOf !== undefined) {
-    const rehired = await rehire(deps, ctx, row, rowKey, line, account, holder, at);
+    const rehired = await rehire(deps, ctx, row, rowKey, line, account, holder, at, left);
     if (rehired !== null) return rehired;
   }
   if (holder.status === 'active' && account.mailbox) return askToConfirm(deps, ctx, row, rowKey, holder, at);
@@ -368,8 +389,13 @@ async function askToConfirm(deps: PeopleDeps, ctx: InviteContext, row: Row, rowK
  * A leaver comes back on the account they had: nothing of how they signed in
  * survives, and they start from a new invitation. Null when `rehireOf` is not
  * the row this account last held, or it holds a role this install did not give.
+ *
+ * On a new row, the address moves with them: the row they left gives it up
+ * and the new one takes it, in the same transaction as the account's reset,
+ * so HR never has to empty the old row first (an app may hold each address
+ * once).
  */
-async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number): Promise<InviteResult | null> {
+async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null): Promise<InviteResult | null> {
   const { door, person, actorId } = ctx;
   const ended = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey: line.rehireOf! });
   if (ended === null || ended.userId !== holder.id || ended.liveUserId !== null || ended.endedAt === null) return null;
@@ -377,16 +403,41 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
   if (held.some((role) => role.manifestId !== door.install.row.id)) return null;
   const { start, zone } = await startAndZone(deps, ctx, row);
   const role = await roleForStart(deps, door, start, zone, at);
-  const reset = await deps.meta.db.transaction().execute(async (trx) => {
-    const inTransaction = { ...deps.meta, db: trx };
-    if (!(await usersRepo(inTransaction).resetForRehire(holder.id, at))) return false;
-    const roles = rolesRepo(inTransaction);
-    for (const old of held) await roles.removeFromUser(holder.id, old.id);
-    await roles.assignToUser(holder.id, role.id, actorId, at);
-    await sessionsRepo(inTransaction).revokeAllForUser(holder.id, at);
-    await passwordResetsRepo(inTransaction).retireFor([holder.id], at);
-    return true;
-  });
+  const resetAccount = () =>
+    deps.meta.db.transaction().execute(async (trx) => {
+      const inTransaction = { ...deps.meta, db: trx };
+      if (!(await usersRepo(inTransaction).resetForRehire(holder.id, at))) return false;
+      const roles = rolesRepo(inTransaction);
+      for (const old of held) await roles.removeFromUser(holder.id, old.id);
+      await roles.assignToUser(holder.id, role.id, actorId, at);
+      await sessionsRepo(inTransaction).revokeAllForUser(holder.id, at);
+      await passwordResetsRepo(inTransaction).retireFor([holder.id], at);
+      return true;
+    });
+  const column = door.block.address;
+  const addressOf = (one: Row): string => (column === undefined ? '' : String(one[column] ?? '').trim().toLowerCase());
+  const moves = account.mailbox && column !== undefined && ctx.writes !== undefined && left !== null && addressOf(left) === account.key;
+  let reset: boolean;
+  if (!moves) reset = await resetAccount();
+  else {
+    // The source and the meta store are two databases: the address moves in a transaction that the account's reset closes, or undoes.
+    const writes = ctx.writes!;
+    const notReset = new Error('rehire: the account was not reset');
+    try {
+      reset = await person.db.transaction().execute(async (src) => {
+        const target = { connectionId: person.connectionId, view: person.view, table: person.table, db: src as unknown as typeof person.db, dialect: person.dialect };
+        const write = (key: Row, value: string | null) =>
+          writes.update({ target, pk: key, values: { [column]: value }, context: { origin: 'action', hops: 0, actor: { kind: 'system', id: null, label: 'Adminium' }, request: null }, skipIfNone: true, announce: async () => {} });
+        await write(pkOf(person, left), null);
+        if (addressOf(row) !== account.key) await write(pkOf(person, row), String(left[column]));
+        if (!(await resetAccount())) throw notReset;
+        return true;
+      });
+    } catch (error) {
+      if (error !== notReset) throw error;
+      reset = false;
+    }
+  }
   if (!reset) return null;
   const bySlip = line.deliver === 'slip' || !account.mailbox;
   let invite: MintedInvite;
@@ -404,8 +455,13 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
   const emailSent = bySlip ? false : await ctx.mail(user, invite);
   const handed = bySlip || !emailSent;
   if (handed) await usersRepo(deps.meta).stampCredentialIssued(holder.id, actorId, at);
-  await ctx.audit({ category: 'rbac', action: 'user.rehire', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, rehireOf: line.rehireOf, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
+  await ctx.audit({ category: 'rbac', action: 'user.rehire', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, rehireOf: line.rehireOf, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed, ...(moves ? { addressMoved: true } : {}) } } });
   return { row: rowKey, outcome: 'invited', userId: holder.id, emailSent, ...(handed ? { slip: { token: invite.token, short: invite.short, expiresAt: invite.expiresAt } } : {}) };
+}
+
+/** A stored row's key, as the write path takes it. */
+function pkOf(person: PersonTable, row: Row): Row {
+  return Object.fromEntries(person.table.primaryKey.map((name) => [name, row[name]]));
 }
 
 /** The role this person should hold now, for a link confirmed after the invitation was made. */
@@ -420,11 +476,16 @@ async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine
   if (row === null) return { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' };
   const rowKey = rowKeyOf(person.table, row);
   const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey });
-  if (accountOfRow(door, row, link ?? undefined) !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
-  const account = accountKeyOf(ctx, row, line);
+  const held = accountOfRow(door, row, link ?? undefined);
+  if (await isSamplePerson(deps, person, row, held === null ? null : await usersRepo(deps.meta).findById(held))) return { row: rowKey, outcome: 'refused', reason: SAMPLE_PERSON };
+  if (held !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
+  let account = accountKeyOf(ctx, row, line);
+  // A rehire onto a new row with no address yet comes back on the address of the row they left.
+  const left = line.rehireOf === undefined || line.rehireOf === rowKey || line.signInName !== undefined ? null : await readPerson(person, ctx.rows, line.rehireOf);
+  if ('refused' in account && account.refused === 'NO_ADDRESS' && left !== null) account = accountKeyOf(ctx, left, line);
   if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
   const holder = await usersRepo(deps.meta).findByEmail(account.key);
-  if (holder !== null) return inviteHeld(deps, ctx, row, rowKey, line, account, holder, at);
+  if (holder !== null) return inviteHeld(deps, ctx, row, rowKey, line, account, holder, at, left);
   return inviteFree(deps, ctx, row, rowKey, line, account, at);
 }
 
@@ -464,6 +525,8 @@ async function targetOf(deps: PeopleDeps, ctx: Pick<DoorActContext, 'door' | 'pe
   const link = await personLinksRepo(deps.meta).findForRow({ installId: ctx.door.install.row.id, tableRef: ctx.person.table.id, rowKey: key });
   const userId = accountOfRow(ctx.door, row, link ?? undefined);
   const user = userId === null ? null : await usersRepo(deps.meta).findById(userId);
+  // A sample person is said to be one, before anything about an account.
+  if (await isSamplePerson(deps, ctx.person, row, user)) throw samplePerson();
   if (user === null) throw new ConflictError('This person has no account yet.', 'CONFLICT', { reason: 'NO_ACCOUNT' });
   return { rowKey: key, user, held: await rolesRepo(deps.meta).rolesForUser(user.id), row };
 }

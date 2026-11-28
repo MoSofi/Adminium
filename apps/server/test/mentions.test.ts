@@ -103,6 +103,10 @@ for (const [dialect, reachable] of LEGS) {
       expect(ivy).toHaveLength(1);
       expect(ivy[0]).toMatchObject({ title: 'Dana mentioned you', actorLabel: 'Dana', actionUrl: `/p/sales-deals/r/${String(atrium)}` });
       expect(ivy[0]!.body).toContain('Atrium');
+      // The writer's account is kept beside her name, for her erasure to find; the reader is shown the name alone.
+      const stored = await s.meta.db.selectFrom('adminium_notifications').select('actorId').where('userId', '=', s.ids['ivy']!).where('kind', '=', 'mention').execute();
+      expect(stored.map((one) => one.actorId)).toEqual([s.ids['dana']]);
+      expect(ivy[0]).not.toHaveProperty('actorId');
 
       // A rep reads deals, but this one is not his: who and which table, never the deal's name, and no way in.
       const noor = await notices('noor');

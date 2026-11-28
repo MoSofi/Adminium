@@ -701,8 +701,8 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
         if (payMoved !== null) {
           // Every pay link and webhook address moved with it: the same audit row and alarm as choosing another pay address.
           await app.rbac.audit(request, { category: 'payments', action: 'payments.pay-address.changed', changes: { before: { origin: payMoved.from }, after: { origin: payMoved.to } } });
-          const user = (request as unknown as { user?: { email?: string; name?: string } }).user;
-          await raiseMoneyRedirect(meta, { what: 'pay-address', service: null, from: payMoved.from, to: payMoved.to, by: user?.name ?? user?.email ?? 'someone' });
+          const user = (request as unknown as { user?: { id?: string; email?: string; name?: string } }).user;
+          await raiseMoneyRedirect(meta, { what: 'pay-address', service: null, from: payMoved.from, to: payMoved.to, by: user?.name ?? user?.email ?? 'someone', byId: user?.id ?? null });
         }
 
         return emailReply();

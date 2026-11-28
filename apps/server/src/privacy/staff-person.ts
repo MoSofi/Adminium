@@ -21,7 +21,9 @@
  *  - every audit entry naming their account (a role given, a suspension) has
  *    their name in it written as the pseudonym, and their address as the
  *    account's new one;
- *  - every row of the read log they wrote is labelled with it.
+ *  - every row of the read log they wrote is labelled with it;
+ *  - every notice somebody else was sent naming them as who did it ("Ann
+ *    mentioned you") reads the pseudonym in place of their name.
  *
  * The account is kept, so every entry still points at someone: suspended for
  * good, its address `erased-<id>@erased.invalid` and its name the pseudonym,
@@ -29,15 +31,17 @@
  * sessions, links, the people door's links, preferences, notifications, roles
  * and teams, its picture, the private calendar feeds of its rows). Nobody can
  * make it active again (`routes/users`), and the address can never be typed.
+ * A row naming the account and not theirs (a cover they gave or were given,
+ * now ended) keeps it, and so reads as the pseudonym too.
  *
  * Refused, writing nothing, while they could still sign in, while a hold names
  * them or a row of theirs, while a request of theirs is still open (waiting
- * for a decision, a sickness not yet closed, leave still to come), for a
- * Super Admin, and for the one asking.
+ * for a decision, a sickness not yet closed, leave still to come) or a cover
+ * names them that has not ended, for a Super Admin, and for the one asking.
  */
 import { createHmac } from 'node:crypto';
 
-import { filesRepo, holdsRepo, isRowHeld, packJson, readJson, readLogRepo, rolesRepo, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
+import { filesRepo, holdsRepo, isRowHeld, packJson, readJson, readLogRepo, rolesRepo, SYSTEM_ACTOR_LABEL, usersRepo, writeBool, type MetaDb, type User } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import { deriveKey } from '../config/secrets.js';
@@ -48,6 +52,7 @@ import { eraseStaffTarget, previewStaffTarget, type EraseDeps, type ErasePreview
 import type { PersonRows } from './erase-rows.js';
 import { ERASED_DOMAIN, isErasedAddress } from './erase-values.js';
 import { holdsAny } from './meta-sources.js';
+import { tableOf } from './sources.js';
 import { findPersonRowsByUser, identityTables, STAFF_SUBJECT } from './staff-rows.js';
 
 export { STAFF_SUBJECT } from './staff-rows.js';
@@ -83,14 +88,30 @@ export async function staffAccountOf(meta: MetaDb, userId: string): Promise<User
   return user;
 }
 
-/** Their leave requests still waiting on something, on every app's request table. */
-async function openRequests(meta: MetaDb, manager: EraseDeps['manager'], userId: string, today: string): Promise<number> {
+/**
+ * What still names them, on every app's leave: their requests still waiting
+ * on something, and every cover they give or are given that has not ended.
+ */
+async function openWork(meta: MetaDb, manager: EraseDeps['manager'], userId: string, today: string): Promise<number> {
   const { tables } = await identityTables(meta);
   let open = 0;
+  const coversSeen = new Set<string>();
   for (const one of tables) {
     const rules = tableRulesFor({ view: one.view, table: one.table });
     if (rules?.leave === undefined || !one.table.columns.has('status') || !one.table.columns.has('person_user_id')) continue;
     const { db } = await manager.data(one.connectionId);
+    // A cover today or still to come: somebody's decisions go to them, or theirs to somebody, on days not yet over.
+    const covers = tableOf(one.view, rules.leave.tables.covers);
+    if (covers !== null && !coversSeen.has(`${one.connectionId}\u0000${covers.id}`)) {
+      coversSeen.add(`${one.connectionId}\u0000${covers.id}`);
+      const named = await db
+        .selectFrom(covers.id as never)
+        .select(sql<number>`count(*)`.as('n'))
+        .where(sql<boolean>`(${sql.ref('for_user_id')} = ${userId} or ${sql.ref('cover_user_id')} = ${userId})`)
+        .where(sql<boolean>`${sql.ref('to_day')} >= ${today}`)
+        .executeTakeFirst();
+      open += Number((named as { n?: unknown } | undefined)?.n ?? 0);
+    }
     const hasLast = one.table.columns.has('last_day');
     const found = await db
       .selectFrom(one.table.id as never)
@@ -119,8 +140,8 @@ export async function assertErasable(deps: EraseDeps, user: User, by: string, ro
   if (held.users.has(user.id)) throw recordKept();
   for (const database of rows.databases) for (const source of database.sources) for (const row of source.rows) if (isRowHeld(held, source.connectionId, source.table.id, row.key)) throw recordKept();
   const today = new Date(at).toISOString().slice(0, 10);
-  if ((await openRequests(deps.meta, deps.manager, user.id, today)) > 0) {
-    throw new ConflictError('A request of theirs is still open. Close it before erasing them.', 'CONFLICT', { reason: 'OPEN_WORK' });
+  if ((await openWork(deps.meta, deps.manager, user.id, today)) > 0) {
+    throw new ConflictError('A request or a cover of theirs is still open. Close it before erasing them.', 'CONFLICT', { reason: 'OPEN_WORK' });
   }
 }
 
@@ -222,6 +243,8 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
   const at = (deps.now ?? Date.now)();
   const avatar = user.avatarFileId ?? null;
   const out: Record<string, number> = {};
+  // A notice written before notices kept the account is found by the name alone, and only while nobody else bears it.
+  const namesake = user.name.trim() === '' || user.name === SYSTEM_ACTOR_LABEL || (await meta.db.selectFrom('adminium_users').select('id').where('name', '=', user.name).where('id', '!=', user.id).limit(1).executeTakeFirst()) !== undefined;
   await meta.db.transaction().execute(async (trx) => {
     await trx
       .updateTable('adminium_users')
@@ -261,6 +284,7 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
       n(await trx.deleteFrom('adminium_changelog_seen').where('userId', '=', id).executeTakeFirst()) +
       n(await trx.deleteFrom('adminium_views').where('userId', '=', id).executeTakeFirst());
     out['notifications'] = n(await trx.deleteFrom('adminium_notifications').where('userId', '=', id).executeTakeFirst());
+    out['notices-naming'] = await renameInNotices(trx, user, pseudonym, namesake);
     out['roles'] = n(await trx.deleteFrom('adminium_user_roles').where('userId', '=', id).executeTakeFirst()) + n(await trx.deleteFrom('adminium_team_members').where('userId', '=', id).executeTakeFirst());
     // The private calendar feeds of their rows: a link that still opens would read them.
     let feeds = 0;
@@ -282,4 +306,39 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
     }
   }
   return out;
+}
+
+/** Their name, standing on its own in a sentence ("Ann mentioned you"), never inside another word. */
+function nameIn(name: string): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
+}
+
+/**
+ * The notices other people were sent naming them as who did it: the label,
+ * and their name in the words, become the pseudonym. Found by the account,
+ * and, for a notice written before notices kept one, by the label being their
+ * name exactly, unless a namesake makes that unsure. Answers how many changed.
+ */
+async function renameInNotices(db: MetaDb['db'], user: User, pseudonym: string, namesake: boolean): Promise<number> {
+  const name = user.name;
+  const pattern = name.trim() === '' ? null : nameIn(name);
+  const swap = (text: string | null): string | null => (text === null || pattern === null ? text : text.replace(pattern, pseudonym));
+  let changed = 0;
+  let after: string | null = null;
+  for (;;) {
+    let query = db
+      .selectFrom('adminium_notifications')
+      .select(['id', 'title', 'body'])
+      .where('userId', '!=', user.id)
+      .where((eb) => (namesake ? eb('actorId', '=', user.id) : eb.or([eb('actorId', '=', user.id), eb.and([eb('actorId', 'is', null), eb('actorLabel', '=', name)])])));
+    if (after !== null) query = query.where('id', '>', after);
+    const page = await query.orderBy('id', 'asc').limit(500).execute();
+    for (const row of page) {
+      await db.updateTable('adminium_notifications').set({ actorLabel: pseudonym, actorId: user.id, title: swap(row.title) ?? row.title, body: swap(row.body) }).where('id', '=', row.id).execute();
+      changed += 1;
+    }
+    if (page.length < 500) break;
+    after = page.at(-1)!.id;
+  }
+  return changed;
 }

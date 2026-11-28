@@ -172,6 +172,7 @@ export async function tellMentioned(deps: MentionDeps, write: MentionWrite): Pro
           userId: user.id,
           kind: MENTION_KIND,
           actorLabel: write.writer.name,
+          actorId: write.writer.id,
           title: `${write.writer.name} mentioned you`,
           body: opens && writerOpens ? `${tableName}: ${labelFor(theirs)}` : tableName,
           ...(opens ? { entity: { connectionId: write.connectionId, table: meant.table.id, pk: meant.pk } } : {}),
