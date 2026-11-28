@@ -126,5 +126,14 @@ for (const [dialect, available] of LEGS) {
       expect([months.points.map((one) => one.v), months.total]).toEqual([[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0.5], 1.5]);
     });
 
+    it('reads a notice whose mail failed, or whose address is stopped, as bounced, with no mail service reporting here', async () => {
+      // Ann, Bob and Nia hold days no notice went for; Max, Ned and Rex hold days a notice nothing proves: six without a notice.
+      const closing = result<{ items: { key: string; value: number }[] }>(await figure('rex', 'categorical', { figure: 'closing' }));
+      expect(Object.fromEntries(closing.items.map((one) => [one.key, one.value]))).toEqual({ carries: 0, wouldLapse: 0, noNotice: 6, away: 0 });
+      // Max's (failed at the relay) and Ned's (stopped) bounced; Rex's was accepted and is only not proved. It read 0 bounced.
+      const needs = result<{ rows: Doc[] }>(await figure('rex', 'record-list', { figure: 'needs-you' })).rows;
+      expect(needs.find((row) => row['kind'] === 'notices')).toEqual({ kind: 'notices', due: 3, due_by: '2026-10-02', bounced: 2 });
+    });
+
   });
 }

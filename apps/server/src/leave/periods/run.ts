@@ -186,13 +186,13 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
         if (ctx === null) continue;
         try {
           for (const line of await close.plan(ctx)) {
-            const figures = line.figures as unknown as core.CloseLine & { noticeMissing: string | null };
+            const figures = line.figures as unknown as core.CloseLine & { noticeMissing: string | null; noticeBounced?: boolean };
             if (figures.group !== 'nothing') groups[figures.group].add(personId);
             if (figures.why === 'no-notice' && figures.held > 0) {
               noticesDue += 1;
               if (figures.noticeDueBy !== null && (noticesDueBy === null || figures.noticeDueBy < noticesDueBy)) noticesDueBy = figures.noticeDueBy;
             }
-            if (figures.noticeMissing === 'stopped') bounced += 1;
+            if (figures.noticeBounced === true || figures.noticeMissing === 'stopped') bounced += 1;
           }
         } catch {
           failed += 1;
