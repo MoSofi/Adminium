@@ -665,8 +665,9 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
 
 /**
  * A page's dashboard card queries with a renamed table's new name: a query's
- * `source` (its `name`, with its `schema`) and a list's `counts.table` (a
- * name, or `schema.name`). The same object when no card names one.
+ * `source` (its `name`, with its `schema`), a list's `counts.table` and a
+ * leave figure's `leave.confidential.table` (a name, or `schema.name`). The
+ * same object when no card names one.
  */
 function renamedCardQueries(config: Record<string, unknown>, byOldId: ReadonlyMap<string, string>, byOldName: ReadonlyMap<string, string>): Record<string, unknown> {
   let changed = false;
@@ -690,6 +691,13 @@ function renamedCardQueries(config: Record<string, unknown>, byOldId: ReadonlyMa
       const limited = typeof counts?.table === 'string' ? rename(counts.table) : undefined;
       if (limited !== undefined) {
         node['counts'] = { ...counts, table: limited };
+        changed = true;
+      }
+      // A leave figure's confidential count names the table it counts (`leave.confidential.table`).
+      const leave = node['leave'] as { confidential?: { table?: unknown } } | undefined;
+      const counted = typeof leave?.confidential?.table === 'string' ? rename(leave.confidential.table) : undefined;
+      if (counted !== undefined) {
+        node['leave'] = { ...leave, confidential: { ...leave!.confidential, table: counted } };
         changed = true;
       }
     }
