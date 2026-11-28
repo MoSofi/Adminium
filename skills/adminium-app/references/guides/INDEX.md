@@ -21,8 +21,6 @@
 | `references/guides/manifest-by-task--marketing-or-service-mail.md` | Marketing or service mail | 1202 |
 | `references/guides/manifest-by-task--the-people-the-app-keeps.md` | The people the app keeps | 1930 |
 | `references/guides/manifest-by-task--a-table-the-law-keeps.md` | A table the law keeps | 599 |
-| `references/guides/manifest-by-task--the-app-s-own-staff.md` | The app's own staff | 1302 |
-| `references/guides/manifest-by-task--how-long-the-app-keeps-its-records.md` | How long the app keeps its records | 879 |
 | `references/guides/manifest-by-task--build-on-an-add-on.md` | Build on an add-on | 1236 |
 | `references/guides/manifest-by-task--stock-from-the-inventory-add-on.md` | Stock from the Inventory add-on | 2189 |
 | `references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md` | Discounts, codes and gift cards from the Offers add-on | 2174 |
@@ -86,5 +84,7 @@
 | `references/guides/booking-rules--when-a-limit-refuses-a-write.md` | When a limit refuses a write | 1929 |
 | `references/guides/timed-moves--overview.md` | Timed moves on the venue's clock | 853 |
 | `references/guides/timed-moves--a-timed-move.md` | A timed move | 1877 |
+| `references/guides/timed-moves--moments.md` | Moments | 3425 |
+| `references/guides/timed-moves--the-venue-s-clock.md` | The venue's clock | 560 |
 
 More: `references/guides/INDEX-2.md`
