@@ -114,6 +114,9 @@ export interface KeptRows {
   laterLine(employeeId: string, typeId: string | null, runId: string): Promise<string | null>;
   /** One person's requests still waiting on somebody. */
   openRequestsOf(of: ResolvedTable, employeeId: string): Promise<Row[]>;
+  /** A request brought over whole, as an opening run writes it; and taken away again by its undo. */
+  insertRequest(of: ResolvedTable, values: Row): Promise<Row>;
+  removeRequests(of: ResolvedTable, ids: readonly string[]): Promise<void>;
   /** One person's requests in these states, oldest first. */
   requestsIn(of: ResolvedTable, employeeId: string, states: readonly string[]): Promise<Row[]>;
   /** The day a person left, on their row of the company: the date records kept after somebody leaves count from. */
@@ -344,6 +347,15 @@ export function keptRows(db: LeaveDb, view: SnapshotView, rule: TableLeaveRule, 
     },
     async openRequestsOf(of, employeeId) {
       return (await eq(db.selectFrom(of.id as never).selectAll().where(sql<boolean>`(${sql.ref('status')} = 'pending' OR ${sql.ref('proposal_first_day')} IS NOT NULL)` as never), 'employee_id', employeeId).orderBy('id' as never).execute()) as Row[];
+    },
+    async insertRequest(of, values) {
+      const written = bound(of, values);
+      if (dialect !== 'mysql') return (await db.insertInto(of.id as never).values(written as never).returningAll().executeTakeFirstOrThrow()) as Row;
+      const result = await db.insertInto(of.id as never).values(written as never).executeTakeFirstOrThrow();
+      return { ...written, id: written['id'] ?? (result.insertId === undefined ? undefined : Number(result.insertId)) };
+    },
+    async removeRequests(of, ids) {
+      for (let at = 0; at < ids.length; at += BATCH) await db.deleteFrom(of.id as never).where(db.dynamic.ref('id'), 'in', ids.slice(at, at + BATCH) as never).execute();
     },
     async requestsIn(of, employeeId, states) {
       if (states.length === 0) return [];

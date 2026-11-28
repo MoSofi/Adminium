@@ -221,6 +221,20 @@ for (const engine of META_ENGINES) {
       expect(await audited('leave.run.undo')).toBe(1);
     });
 
+    it('audits opening balances applied and undone', async () => {
+      const preview = await w.send('hana', 'POST', runs(), { kind: 'opening', input: { go_live: '2026-12-01', balances: [{ employee_id: String(PERSON.ann), left: 7000 }] } });
+      expect(preview.statusCode, preview.body).toBe(201);
+      const data = (JSON.parse(preview.body) as { data: { run: { id: string }; lines: { id: string; error: string | null }[] } }).data;
+      expect(data.lines.map((line) => line.error)).toEqual([null]);
+      const before = await audited('leave.run.apply');
+      const applied = await w.send('hana', 'POST', runs(`/${data.run.id}/apply`), {});
+      expect((JSON.parse(applied.body) as { data: { applied: string[] } }).data.applied, applied.body).toHaveLength(1);
+      expect(await audited('leave.run.apply')).toBe(before + 1);
+      const undone = await w.send('hana', 'POST', runs(`/${data.run.id}/undo`), { lines: [data.lines[0]!.id] });
+      expect((JSON.parse(undone.body) as { data: { undone: string[] } }).data.undone, undone.body).toHaveLength(1);
+      expect(await audited('leave.run.undo')).toBe(2);
+    });
+
     it('audits a closure applied and undone', async () => {
       await w.rows(`INSERT INTO ${w.real(refOf('days'))} (id, location_id, day, name, kind) VALUES (200, '1', '2026-12-31', 'Closed', 'company')`);
       const preview = await w.send('hana', 'POST', runs(), { kind: 'closure', year: 2026 });
@@ -233,7 +247,7 @@ for (const engine of META_ENGINES) {
       expect(await audited('leave.run.apply')).toBe(before + 1);
       const undone = await w.send('hana', 'POST', runs(`/${data.run.id}/undo`), { lines: data.lines.map((line) => line.id) });
       expect((JSON.parse(undone.body) as { data: { undone: string[] } }).data.undone, undone.body).toHaveLength(data.lines.length);
-      expect(await audited('leave.run.undo')).toBe(2);
+      expect(await audited('leave.run.undo')).toBe(3);
     });
   });
 }
