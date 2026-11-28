@@ -249,6 +249,8 @@ const LEAVE_ROUTES: ReadonlySet<string> = new Set([
   'POST /leave/:connectionId/runs/:id/apply',
   'POST /leave/:connectionId/runs/:id/undo',
   'GET /leave/:connectionId/setup',
+  'GET /leave/:connectionId/feed',
+  'POST /leave/:connectionId/feed/renew',
   'GET /leave/:connectionId/covers',
   'POST /leave/:connectionId/covers',
   'DELETE /leave/:connectionId/covers/:id',

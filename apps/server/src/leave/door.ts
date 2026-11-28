@@ -14,6 +14,7 @@ import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { cardFor, offerOf } from './card.js';
 import { awayFactsFor, deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import type { DoorRole, LeaveDoor } from './door-types.js';
+import { feedFor } from './feed-lines.js';
 import { isWorking, todayOf, type LeavePerson } from './facts.js';
 import { personLock } from './locks.js';
 import { tellPeopleCounted } from './notices.js';
@@ -220,6 +221,9 @@ export function createLeaveDoor(deps: LeaveDeps): LeaveDoor {
     },
     async team(target, rule, userId, query) {
       return teamFor(await loadDoor(target.db, target, rule, userId, deps), query);
+    },
+    async feed(target, rule, userId) {
+      return feedFor(await loadDoor(target.db, target, rule, userId, deps));
     },
     async away(target, rule, userId, { from, to }) {
       const door = await loadDoor(target.db, target, rule, userId, deps);

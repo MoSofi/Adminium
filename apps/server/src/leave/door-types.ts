@@ -121,6 +121,27 @@ export interface ContestedPreview {
   hrSeesMore?: true;
 }
 
+export type LeaveFeedPart = 'full' | 'am' | 'pm';
+
+/** One entry: a run of whole days under one title, or one half day. */
+export interface LeaveFeedLine {
+  person: string;
+  /** The holder's own leave, or a report's. */
+  own: boolean;
+  title: string;
+  first: string;
+  last: string;
+  part: LeaveFeedPart;
+  /** What tells two entries of the same days apart, never written out: the type, or that it is hidden. */
+  key: string;
+}
+
+export interface LeaveFeedAnswer {
+  from: string;
+  to: string;
+  lines: LeaveFeedLine[];
+}
+
 export interface LeaveDoor {
   /** Who decides this request now, by account. */
   deciders(target: WriteTarget, rule: TableLeaveRule, userId: string, row: Row): Promise<{ step: number | null; who: { userId: string; as: DoorRole }[]; recordable: boolean } | null>;
@@ -147,6 +168,8 @@ export interface LeaveDoor {
   queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
   /** A manager's direct reports, or HR's anyone, day by day. */
   team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
+  /** A person's calendar feed: their own leave, and their direct reports' (`feed-lines.ts`); null for nobody of this company. */
+  feed(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveFeedAnswer | null>;
   /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
   away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<LeaveAwayAnswer>;
   /** The requests competing for a limit's places, as this person may weigh them. */

@@ -276,6 +276,7 @@ import { createSampleDataService, findSampleApp, ledgersListing, registerSampleD
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
 import { enqueueRecordsExpiring, RECORDS_EXPIRING_CRON, RECORDS_EXPIRING_SCHEDULE, registerRecordsExpiringJob, type RecordsExpiringDeps } from './privacy/records-expiring.js';
 import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
+import { createLeaveFeed } from './leave/feed.js';
 import { appKeyOfTable, createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
@@ -1562,6 +1563,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // A record class marked `bundle`: each person's closed years past their period, deleted whole by the leave engine.
   const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
+  // A person's leave feed: their own leave and their reports', read again on every fetch.
+  const leaveFeed = createLeaveFeed({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: () => leaveRuntime, now: () => leaveRuntime.clock() });
   app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
   const recordWrites = createWriteService({
     ledgers,
@@ -2833,7 +2836,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
@@ -4405,7 +4408,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (expired > 0 || pruned > 0) app.log.info({ expired, pruned }, 'forms sweep');
   });
 
-  await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+  await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
   await app.register(
     mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm }),
   );

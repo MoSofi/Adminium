@@ -28,6 +28,8 @@
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
  *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
  *   GET  /leave/:connectionId/setup               Get started's checks, HR's
+ *   GET  /leave/:connectionId/feed                my own calendar link: my leave and my reports' (`leave/feed.ts`)
+ *   POST /leave/:connectionId/feed/renew          a new link of my own: the old one stops now
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
  */
@@ -51,6 +53,8 @@ import { requestWriteContext, type RecordWriteService } from '../../crud/write-s
 import { bindWriteValue } from '../../crud/write-values.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
+import type { LeaveFeed } from '../../leave/feed.js';
+import { appKeyOfTable } from '../../leave/runtime.js';
 import { stampAfter } from '../../leave/stamp.js';
 import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
@@ -64,6 +68,8 @@ export interface LeaveRouteDeps {
   /** What a retry key is kept as is keyed by this server's secret. */
   secret?: string | undefined;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
+  /** A person's leave feed; left out, there is no feed link to give. */
+  feed?: Pick<LeaveFeed, 'link' | 'renew'> | undefined;
 }
 
 const leaveParams = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200) });
@@ -833,6 +839,49 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
         const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
         return { data: await figures.setup(target, rule, { today }) };
+      },
+    );
+
+    const feedReply = z.object({ data: z.object({ link: z.string().nullable() }) });
+    /**
+     * The asker's own feed, and nobody else's: there is no way to name another
+     * account. Somebody who is no person of this company has no feed, and a
+     * link is given only on a server with a public address.
+     */
+    async function ownFeed(request: FastifyRequest, connectionId: string) {
+      const none = () => new NotFoundError('You have no leave here.');
+      const { door, target, rule, userId } = await theLeaveTable(request, connectionId);
+      if (deps.feed === undefined || (await door.feed(target, rule, userId)) === null) throw none();
+      const appKey = await appKeyOfTable(deps.meta, connectionId, target.table.id);
+      if (appKey === null) throw none();
+      return { feed: deps.feed, key: { connectionId, appKey, userId } };
+    }
+
+    app.get(
+      '/leave/:connectionId/feed',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('a person reading their own calendar link: it changes no leave') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), response: { 200: feedReply } },
+      },
+      async (request) => {
+        const { feed, key } = await ownFeed(request, request.params.connectionId);
+        return { data: { link: await feed.link(key) } };
+      },
+    );
+
+    app.post(
+      '/leave/:connectionId/feed/renew',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: z.object({ connectionId: z.string().min(1).max(64) }), response: { 200: feedReply } },
+      },
+      async (request) => {
+        const { feed, key } = await ownFeed(request, request.params.connectionId);
+        const link = await feed.renew(key);
+        await app.rbac.audit(request, { category: 'settings', action: 'leave.feed.renew', connectionId: key.connectionId, changes: { after: { app: key.appKey } } });
+        return { data: { link } };
       },
     );
 

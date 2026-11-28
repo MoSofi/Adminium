@@ -64,6 +64,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/runs/:id/apply': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/runs/:id/undo': rows('safe', LEAVE_RUN),
   'GET /api/v1/leave/:connectionId/setup': rows('safe', 'Get started\'s checks, for the app\'s HR alone (anyone else is told there is no leave here): counts, and the names of the people a step is missing.'),
+  'GET /api/v1/leave/:connectionId/feed': rows('safe', 'The asker\'s own calendar link and nobody else\'s: what it opens is their own leave and their direct reports\', worked out by the door, with no type for a discreet one.'),
+  'POST /api/v1/leave/:connectionId/feed/renew': rows('safe', 'A new calendar link of the asker\'s own: no row is read or written, only the link\'s nonce in the meta store.'),
   'GET /api/v1/leave/:connectionId/covers': rows('safe', 'The covers that stand today or later: HR reads every one, anyone else their own and those naming them, by name, with no account ids.'),
   'POST /api/v1/leave/:connectionId/covers': rows('safe', 'Names a cover for the asker or, for HR, for anyone; the row holds two people and two days.'),
   'DELETE /api/v1/leave/:connectionId/covers/:id': rows('safe', 'Ends a cover the asker set or, for HR, anyone\'s; anybody else is told it is not there.'),
