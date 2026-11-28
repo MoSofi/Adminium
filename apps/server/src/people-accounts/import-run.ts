@@ -41,6 +41,7 @@ import { auditRepo, filesRepo, importsRepo, manifestsRepo, newId, type DataImpor
 import { z } from 'zod';
 
 import type { ConnectionManager } from '../connections/manager.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { RowLimitContext } from '../crud/row-limit.js';
 import { bindValue, type RecordWriteService } from '../crud/write-service.js';
@@ -77,6 +78,12 @@ export interface PeopleImportRunDeps extends PeopleDeps {
   hub?: RealtimeHub | undefined;
   /** Drops a table's cached widget figures once rows are written. */
   invalidate?: ((connectionId: string, tableId: string) => void) | undefined;
+  /**
+   * Each row the run makes, told to its table's create rules once its write
+   * has committed, as a row made at the desk is: a joiner brought in from a
+   * file gets the joining checklist the desk's create would give them.
+   */
+  rules?: ((made: { connectionId: string; table: ResolvedTable; row: Row }) => Promise<void>) | undefined;
   log: { warn(fields: object, message: string): void };
   now?: (() => number) | undefined;
 }
@@ -298,7 +305,7 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
         maxRows: children.length,
         announce: async (one) => {
           touched.add(one.node.target.table.id);
-          await Promise.resolve();
+          await deps.rules?.({ connectionId: one.node.target.connectionId, table: one.node.target.table, row: one.record });
         },
         mapError: (error) => {
           throw error;
@@ -457,13 +464,18 @@ async function makeRow(
   try {
     judge = await judgeOf(planned.table, Object.keys(values));
     await judge.vet(values, null);
+    const target = judge.writeTarget;
     const made = await deps.writes.create({
-      target: judge.writeTarget,
+      target,
       values,
       context: judge.context,
-      announce: async () => {
+      announce: async (row) => {
         touched.add(table.id);
-        await Promise.resolve();
+        await deps.rules?.({ connectionId: target.connectionId, table: target.table, row });
+      },
+      announceChild: async (of, row) => {
+        touched.add(of.id);
+        await deps.rules?.({ connectionId: target.connectionId, table: of, row });
       },
       mapError: (error) => {
         throw error;

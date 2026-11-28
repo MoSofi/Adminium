@@ -98,6 +98,7 @@ import {
   emitRecordEvent,
   invalidateWidgetData,
   publishChildWrite,
+  tellRulesOfCreated,
   type RecordWriteAction,
 } from '../../crud/after-record-write.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
@@ -910,6 +911,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      */
     async function tellChildMentions(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
       for (const event of events) if (event.action === 'create' && event.row !== null) await tellMentionsOf(request, ctx, event.table, null, event.row);
+    }
+
+    /**
+     * The rows a save made under its record, told to their own tables' create
+     * rules as the record is told to its own: a joiner's employment made on
+     * HR's one-save form starts the joining checklist as one made on its own
+     * does. A dashboard write's, so they wait out the undo window with it and
+     * an undo drops them. A changed or removed line is the parent's change.
+     */
+    async function tellChildRules(ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
+      for (const event of events) if (event.action === 'create' && event.row !== null) await tellRulesOfCreated(app, { connectionId: ctx.connectionId, table: event.table, row: event.row, origin: 'dashboard' });
     }
 
     /**
@@ -2171,18 +2183,23 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * must never happen: `onUndo` flips the ones still pending to skipped
          * and cancels their jobs. An `update` undo is NOT included — the row
          * still exists and its rule (if any) fired on a change that has now
-         * been reversed by a second change, which is itself an event.
+         * been reversed by a second change, which is itself an event. The
+         * rows such a save made below the record are, as a create's are: the
+         * undo takes them away.
          */
-        if (app.hasDecorator('automations') && entry.action !== 'update') {
-          const images = entry.action === 'create' ? entry.after : entry.before;
-          await app.automations.onUndo(
-            images.map((row) => ({
+        if (app.hasDecorator('automations')) {
+          const images = entry.action === 'create' ? entry.after : entry.action === 'delete' ? entry.before : [];
+          // …and the rows below it the undone save made, which the undo took away: their rules were told of them too.
+          const madeBelow = undoneChildren.filter((moved) => moved.action === 'delete').flatMap((moved) => moved.rows.map((row) => ({ table: moved.target.table, row: row.record })));
+          await app.automations.onUndo([
+            ...images.map((row) => ({
               connectionId: entry.connectionId,
               table: entry.tableId,
               pk: Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]])),
               label: '',
             })),
-          );
+            ...madeBelow.map(({ table: of, row }) => ({ connectionId: entry.connectionId, table: of.id, pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), label: '' })),
+          ]);
         }
         await writes.afterEach(hookAction, target, context, written);
         return { restoredIds };
@@ -3704,6 +3721,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: tree.outcome.postings, origin: 'dashboard', request });
           // The parent the new row moved (`moveOnCreate`): announced as a change of its own, after the row's.
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: tree.outcome.effects, origin: 'dashboard', request });
+          // The rows a template gave it, announced as a tree's rows are.
+          for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
+          await tellChildRules(ctx, tree.events);
           const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
           return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });
         }
@@ -3719,7 +3739,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             recheck: (final) => assertFileColumns(ctx, final),
             mapError: (error) => mapDbError(error, ctx.table),
             // The rows a template gave it, announced as a tree's rows are.
-            announceChild: async (table, row) => publishChildWrite(app, { connectionId: ctx.connectionId, table, action: 'create', pk: Object.fromEntries(table.primaryKey.map((c) => [c, row[c]])), row }),
+            announceChild: async (table, row) => {
+              publishChildWrite(app, { connectionId: ctx.connectionId, table, action: 'create', pk: Object.fromEntries(table.primaryKey.map((c) => [c, row[c]])), row });
+              await tellRulesOfCreated(app, { connectionId: ctx.connectionId, table, row, origin: 'dashboard' });
+            },
             announce: async (row, written, posted, adjusted) => {
               const pk = Object.fromEntries(ctx.table.primaryKey.map((c) => [c, row[c]]));
               told = postingAnswers(posted);
@@ -3765,6 +3788,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: tree.outcome.effects, origin: 'dashboard', request });
             for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
             await tellChildMentions(request, ctx, tree.events);
+            await tellChildRules(ctx, tree.events);
             await auditLinks(request, ctx, recordRef(ctx, pk), tree.links);
             const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
             return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });
@@ -3884,6 +3908,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
         for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
         await tellChildMentions(request, ctx, childEvents);
+        await tellChildRules(ctx, childEvents);
         await auditLinks(request, ctx, recordRef(ctx, pk), written);
         await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }]);
         // The reply is the row as stored, its own totals settled after the commit.
@@ -4247,6 +4272,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
               await keepChildRemovals(request, ctx, childEvents);
               await tellChildMentions(request, ctx, childEvents);
+              await tellChildRules(ctx, childEvents);
               // The rows the record's and its child rows' moves moved too, as changes of their own.
               await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: [...(result.effects ?? []), ...childEffects], origin: 'dashboard', request });
               await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
@@ -4344,6 +4370,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
       await keepChildRemovals(request, ctx, childEvents);
       await tellChildMentions(request, ctx, childEvents);
+      await tellChildRules(ctx, childEvents);
       // The rows the record's and its child rows' moves moved too, as changes of their own.
       await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
       await auditLinks(request, ctx, recordRef(ctx, pk), written);

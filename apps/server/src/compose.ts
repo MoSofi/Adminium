@@ -308,7 +308,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, r
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { emitRecordEvent, invalidateWidgetData, publishChildWrite } from './crud/after-record-write.js';
+import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
@@ -2508,6 +2508,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
     writes: recordWrites,
     log: app.log,
+    // The owner's own row, made when they claim one: told to the people table's create rules.
+    rules: (made: Omit<Parameters<typeof tellRulesOfCreated>[1], 'origin'>) => tellRulesOfCreated(app, { ...made, origin: 'action' }),
     // The leave rows kept for this person before they had an account. Takes a named lock: settling holds no transaction.
     relinkPersonRows: async (connectionId: string, employeeId: unknown, userId: string, peopleTable: string) => {
       const view = await factsViewFor(meta, connectionId);
@@ -2558,7 +2560,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await enqueueRecordsExpiring(recordsExpiring, (input) => jobs.enqueue(input), leaveRuntime.clock());
   }, { jitterMs: 60_000 });
   // A file of people, written a person at a time, as its requester stands when it runs.
-  registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId) });
+  registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId), rules: (made) => tellRulesOfCreated(app, { ...made, origin: 'bulk' }) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
   registerCalendarSyncJobs(jobs.registry, calendarSync);
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
