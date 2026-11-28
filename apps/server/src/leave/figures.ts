@@ -278,7 +278,7 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
           .map((row) => {
             const id = String(row['id']);
             const preset = word(row['preset']);
-            return { id, preset, policies: (setup.policies.get(id) ?? []).length, defaultUnconfirmed: preset === 'us' && (row['days_per_year'] === null || row['days_per_year'] === undefined) };
+            return { id, preset, policies: (setup.policies.get(id) ?? []).length, defaultUnconfirmed: (preset === 'us' || core.statutoryFloorOf(preset) !== null) && (row['days_per_year'] === null || row['days_per_year'] === undefined) };
           })
           .sort((a, b) => core.compareIds(a.id, b.id)),
         patterns: setup.patternDays.size,

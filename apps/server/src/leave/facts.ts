@@ -89,10 +89,10 @@ const whole = (value: unknown, fallback = 0): number => {
 };
 const read = (db: LeaveDb, table: string): Promise<Row[]> => db.selectFrom(table as never).selectAll().execute() as Promise<Row[]>;
 
-/** The preset a group names; a blank policy has none. */
+/** The preset a group names, on the group's own days a year (never below its country's floor); a blank policy has none. */
 export function presetOf(key: string | null, daysPerYear: number | null): core.LeavePreset | null {
-  if (key === 'england-wales') return core.englandWales;
-  if (key === 'germany') return core.germany;
+  if (key === 'england-wales') return core.englandWalesWith(daysPerYear);
+  if (key === 'germany') return core.germanyWith(daysPerYear);
   if (key === 'us') return core.unitedStates(daysPerYear);
   return null;
 }

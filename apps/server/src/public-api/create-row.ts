@@ -159,7 +159,7 @@ export async function createPublicRow(input: PublicRowInput): Promise<PublicRowO
      * looked up with it: the write service refuses it too, but only once a
      * lookup has sent it to the database.
      */
-    const unstorable = unstorableText(values, target.table.columns);
+    const unstorable = unstorableText(values, target.table.columns, target.dialect);
     if (unstorable !== null) input.mapError(new ValidationFailedError('Some values were refused.', { fields: unstorable }));
     row = input.run === undefined ? await create(target, announce) : await input.run({ create, announce, moved });
   } catch (error) {
