@@ -1,5 +1,25 @@
 # @adminium/widgets
 
+## 0.3.80
+
+### Patch Changes
+
+- 4ee909a: **Three smaller changes.** Installs that set `retention.documentsDays` will see issued documents older than that period lose their stored file in the nightly sweep; the document's row and number stay, a held person's documents keep their file, and the default keeps everything. A refused undo, of a record or of an assistant run, no longer uses up its token: the owner and permission are checked first. And thirteen chart widgets keep their labels and figures on the card in right-to-left languages.
+- 4ee909a: **What a staff app like People needs, in the engine.** An app can now declare a leave table (`table.leave`) and get one door for it: requests, two-step decisions, covers, changes, cancelling, coming back early, sickness reported a day at a time, past days recorded, and a manager's queue, team and away answers, each reader seeing only what their part in a request allows. Balances are dated lots worked out by one pure core shared with the app's demo, with presets for England and Wales, Germany and the US that state what they don't model, and HR's period runs (year close with proved notices, recounts, changes of terms, a leaver's statement, a company closure, opening balances), each previewed, applied a person at a time and undone newest first.
+  
+  Staff accounts can follow an app's people (`staffAccounts`): HR invites, suspends and ends access on a set day; a role can follow the data (`followsFrom`), a Starter becomes an Employee on their first day, and people can be brought in from a file (`personImport`). A table can be named-access only (`access`) and read-logged (`readLog`); record classes (`recordClasses`) keep and sweep records by their own rules, with holds; Record keeping in the console shows what's kept, held and who opened what; an accountant's leave report has its own grant and logs every download; and a staff person can be found, exported and erased by their account.
+  
+  New opt-in words, each with no effect until a manifest uses it: `stamp.follows`, `fromTemplate`, `expiryNotice`, `clearsWithLink`, `notLoop`, `identity`, and the `leave-figures` widget binding.
+- c5354f8: The Settings template (`page-settings`) can be bound to a table, and then draws that table as one record: its row's form, with Save, and no list, search, New or Delete. It is meant for an app's one-row settings table. The form is the one a records page edits the row with (its sections, controls, files and pictures, and saves of changed fields only). With no row yet the form makes the first one; with more than one it edits the first and says the others are not read. A reader who may not change it sees the values. An app names it in its manifest as `"template": "page-settings"` with `bindings`, and Studio composes it from a table as it composes a records page. With no table, the template is the notification settings, as before.
+- Updated dependencies [305a3e5]
+- Updated dependencies [dcc5717]
+- Updated dependencies [4ee909a]
+- Updated dependencies [c5354f8]
+  - @adminium/i18n@0.3.80
+  - @adminium/charts@0.3.80
+  - @adminium/tokens@0.3.80
+  - @adminium/ui@0.3.80
+
 ## 0.3.79
 
 ### Patch Changes

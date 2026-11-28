@@ -488,8 +488,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.belongs': '0.3.28',
   'table.private': '0.3.28',
   // A table only a role naming it reaches, and one whose every open is logged first. Plan 81: the release round sets the real floor.
-  'table.access': '0.3.71',
-  'table.readLog': '0.3.71',
+  'table.access': '0.3.80',
+  'table.readLog': '0.3.80',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
   // A table built on a shape holding its create to a condition on a column the app added.
@@ -520,7 +520,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // The app shows maps: its install asks whether they are shown.
   'app.maps': '0.3.28',
   // What an app keeps and for how long. Plan 81: the release round sets the real floor.
-  'app.recordClasses': '0.3.71',
+  'app.recordClasses': '0.3.80',
   // A rule that tells the person a staff column of its record names.
   'automations.staffRecipient': '0.3.28',
   // A row visited once for each spell it matches.
@@ -560,7 +560,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'automations.daysAfter': '0.3.28',
   'automations.settingElse': '0.3.29',
   // When the relay accepted a message, the proof a mail left. Plan 81: the release round sets the real floor.
-  'outbox.relayAcceptedAt': '0.3.71',
+  'outbox.relayAcceptedAt': '0.3.80',
   'outbox.replyTo': '0.3.28',
   'outbox.onDelete': '0.3.28',
   // A text column in which people are mentioned.
