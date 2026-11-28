@@ -20,6 +20,7 @@ import { BulletChart } from './BulletChart.js';
 import { Funnel } from './Funnel.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
+import { SankeyChart } from './SankeyChart.js';
 import { Treemap } from './Treemap.js';
 import { WordCloud } from './WordCloud.js';
 
@@ -137,5 +138,20 @@ describe('WordCloud under rtl', () => {
       { term: 'policy', weight: 2 },
     ];
     expectPinnedOnlyUnderRtl((dir) => <WordCloud data={data} labels={{ label: 'Topics' }} dir={dir} />);
+  });
+});
+
+describe('SankeyChart under rtl', () => {
+  it('pins its node labels to physical anchors only under rtl', () => {
+    const nodes = [
+      { id: 'a', label: 'Applied' },
+      { id: 'b', label: 'Interviewed' },
+      { id: 'c', label: 'Hired' },
+    ];
+    const links = [
+      { from: 'a', to: 'b', weight: 30 },
+      { from: 'b', to: 'c', weight: 8 },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => <SankeyChart nodes={nodes} links={links} labels={{ label: 'Hiring' }} dir={dir} />);
   });
 });
