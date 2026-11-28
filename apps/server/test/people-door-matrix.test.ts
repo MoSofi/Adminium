@@ -173,13 +173,13 @@ for (const engine of META_ENGINES) {
       await s.jobs();
     }
 
-    /** An account holding these roles, signed in, on a row of its own. */
-    async function person(roles: readonly string[] = ['hr-employee']): Promise<{ key: string; user: User; cookie: string }> {
+    /** An account holding these roles, signed in, on a row of its own; `mailbox: false` signs in with a name. */
+    async function person(roles: readonly string[] = ['hr-employee'], mailbox = true): Promise<{ key: string; user: User; cookie: string }> {
       made += 1;
       const key = await nextKey();
-      const user = await usersRepo(s.meta).create({ email: `m${String(made)}@example.test`, name: `M ${String(made)}`, passwordHash: hash });
+      const user = await usersRepo(s.meta).create({ email: mailbox ? `m${String(made)}@example.test` : `m${String(made)}.${engine.name}@no-mailbox.invalid`, name: `M ${String(made)}`, passwordHash: hash });
       for (const role of roles) await rolesRepo(s.meta).assignToUser(user.id, await roleId(role));
-      await s.rows(`INSERT INTO ${real('employees')} (id, user_id, work_email) VALUES (${key}, '${user.id}', '${user.email}')`);
+      await s.rows(`INSERT INTO ${real('employees')} (id, user_id, work_email) VALUES (${key}, '${user.id}', ${mailbox ? `'${user.email}'` : 'NULL'})`);
       const login = await signIn(user.email);
       expect(login.statusCode, login.body).toBe(200);
       return { key, user, cookie: sessionCookie(login.headers['set-cookie']) };
@@ -281,7 +281,7 @@ for (const engine of META_ENGINES) {
 
     describe('4. a held slip', () => {
       it('dies when its holder becomes a manager', async () => {
-        const boss = await person();
+        const boss = await person(['hr-employee'], false);
         const report = await person();
         const token = (((await issue(boss.key)).json()) as { slip: { token: string } }).slip.token;
         expect((await s.change('owner', 'employees', Number(report.key), { manager_id: Number(boss.key) })).statusCode).toBe(200);
@@ -480,6 +480,40 @@ for (const engine of META_ENGINES) {
         expect((await s.emails()).filter((one) => one.to.includes('no-mailbox'))).toEqual([]);
         expect((await redeem(got.slip!.short!.toLowerCase())).statusCode).toBe(200);
         expect((await signIn(`noa.${engine.name}`, NEW_PASSWORD)).statusCode).toBe(200);
+      });
+    });
+
+    describe('10. a way in HR made is shown to the person', () => {
+      it('a printed slip is only for somebody with no mailbox', async () => {
+        const target = await person();
+        const res = await issue(target.key, 'slip');
+        expect([said(res), reasonOf(res.body)], res.body).toEqual(['409 CONFLICT', 'HAS_MAILBOX']);
+        expect(await passwordResetsRepo(s.meta).heldFor([target.user.id])).toEqual([]);
+        expect((await me(target.cookie)).statusCode).toBe(200);
+        await s.emails();
+        expect((await issue(target.key, 'mail')).json()).toEqual({ emailSent: true });
+        expect((await s.emails()).map((one) => one.to)).toContain(target.user.email);
+      });
+
+      it('whoever spends it, their next sign-in says so until they dismiss it; their notices and the log keep it', async () => {
+        const target = await person(['hr-employee'], false);
+        const token = (((await issue(target.key)).json()) as { slip: { token: string } }).slip.token;
+        const issuedAt = (await usersRepo(s.meta).findById(target.user.id))!.credentialIssuedAt!;
+        expect((await redeem(token)).statusCode).toBe(200);
+        const cookie = sessionCookie((await signIn(target.user.email, NEW_PASSWORD)).headers['set-cookie']);
+        const told = async () => ((await me(cookie)).json() as { data: { signInIssued: { at: number } | null } }).data.signInIssued;
+        expect(await told()).toEqual({ at: issuedAt });
+        const notices = (await s.app.inject({ method: 'GET', url: '/api/v1/me/notifications', headers: { cookie } })).json() as { data: { items: { kind: string; title: string }[] } };
+        expect(notices.data.items.filter((one) => one.kind === 'account.signin-issued').map((one) => one.title)).toEqual([expect.stringMatching(/^HR issued a sign-in for you on /)]);
+        const logged = await s.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).where('actorId', '=', target.user.id).where('action', '=', 'password_reset').execute();
+        expect(logged.map((one) => (typeof one.changes === 'string' ? JSON.parse(one.changes) : one.changes))).toEqual([{ after: { issuedBy: s.ids['hana'], issuedAt } }]);
+        const issuedEntry = await s.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', 'user.signin_link.issue').where('actorId', '=', s.ids['hana']!).execute();
+        expect(issuedEntry.length).toBeGreaterThan(0);
+        s.cookie[`told-${target.key}`] = cookie;
+        expect(said(await s.send(`told-${target.key}`, 'POST', '/api/v1/me/sign-in-issued/dismiss'))).toBe('ok');
+        expect(await told()).toBeNull();
+        const again = sessionCookie((await signIn(target.user.email, NEW_PASSWORD)).headers['set-cookie']);
+        expect(((await me(again)).json() as { data: { signInIssued: unknown } }).data.signInIssued).toBeNull();
       });
     });
 

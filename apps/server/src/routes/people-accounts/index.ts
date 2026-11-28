@@ -14,6 +14,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
+import { isEmailConfigured } from '../../email/send.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
 import { accessStates, invitePeople, issueSignInLink, suspendPerson } from '../../people-accounts/service.js';
@@ -212,6 +213,7 @@ export function peopleAccountsRoutes(deps: ClaimDeps): FastifyPluginAsyncZod {
           ...ctx,
           mailInvite: (user, invite) => queueInviteMail(mailDeps, request, user, invite, ctx.actorId),
           mailIssued: (user, link) => queueIssuedMail(mailDeps, request, user, link),
+          mailReady: () => isEmailConfigured(deps.meta, secret ?? null),
         }, request.params.row, request.body.deliver, app.rbac.now());
         void reply.header('cache-control', 'no-store');
         return out;

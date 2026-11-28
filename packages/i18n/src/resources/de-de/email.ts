@@ -1121,5 +1121,9 @@ export default {
       "earning": "Erwirbt Tage Monat für Monat, nicht nach gearbeiteten Stunden.",
       "family": "Zählt weder die 12 Wochen unbezahlten, geschützten Urlaubs nach dem FMLA noch Familienurlaub der Bundesstaaten."
     }
+  },
+  "signInIssued": {
+    "body": "Die Personalabteilung hat einen neuen Zugang zu Ihrem Konto erstellt, und damit wurde Ihr Passwort festgelegt. Wenn Sie das nicht waren, sagen Sie es der Personalabteilung oder der Person, die hier die Konten verwaltet.",
+    "title": "Die Personalabteilung hat am {date} eine Anmeldung für Sie ausgestellt"
   }
 } as const;

@@ -1121,5 +1121,9 @@ export default {
       "earning": "Earns days month by month, not by the hours worked.",
       "family": "Does not count the 12 weeks of unpaid, protected leave under FMLA, or state family leave."
     }
+  },
+  "signInIssued": {
+    "body": "HR made a new way in to your account, and it was used to set your password. If that wasn’t you, tell HR or whoever manages accounts here.",
+    "title": "HR issued a sign-in for you on {date}"
   }
 } as const;
