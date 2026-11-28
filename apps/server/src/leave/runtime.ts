@@ -7,6 +7,7 @@ import type { WriteTarget } from '../crud/write-context.js';
 import type { MailProofDeps } from '../email/mail-proof.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
+import { limitWordsCache } from './limit-words.js';
 import { createLeaveDoor } from './door.js';
 import { createLeaveFigures } from './figures.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
@@ -104,9 +105,13 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
   };
   const periods = createPeriods({ ...deps, settleOn, leaverAccess, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS);
   const made = createLeaveFigures(deps, () => periods);
+  const limitsIn = limitWordsCache();
   const figures: LeaveFiguresRuntime = {
     figureSet: made.figureSet,
-    setup: async (target, rule, input) => made.setup(target, rule, { ...input, address: await inviteAddressOf(meta, target, rule) }),
+    setup: async (target, rule, input) => {
+      const words = await limitsIn(input.reader === undefined || input.reader === null ? 'en_US' : await recipientLocale(meta, input.reader));
+      return made.setup(target, rule, { today: input.today, address: await inviteAddressOf(meta, target, rule), limitsOf: (preset) => words.limitsOf(preset) });
+    },
     isHr: async (target, userId) => (await deps.accounts(target.connectionId, target.table.id)).hr.has(userId),
   };
   return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods, figures };

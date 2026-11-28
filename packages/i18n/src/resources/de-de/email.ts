@@ -1093,5 +1093,28 @@ export default {
     },
     "fresh": "Du hast noch {left, plural, one {# Urlaubstag} other {# Urlaubstage}} aus {year}. Bitte nimm sie bis {takeBy}, sonst können sie verfallen.",
     "keep": "Bitte bewahre diese E-Mail auf. Sie ist dein Nachweis über diesen Hinweis."
+  },
+  "leaveLimits": {
+    "france": {
+      "units": "Zählt in Arbeitstagen einer Fünftagewoche (jours ouvrés): 25 im Jahr, nicht 30 von Montag bis Samstag gezählt.",
+      "fractionnement": "Rechnet die ein oder zwei Zusatztage nicht hinzu, wenn ein Teil des Haupturlaubs außerhalb vom 1. Mai bis 31. Oktober genommen wird (fractionnement). Trag sie von Hand ein.",
+      "absences": "Erwirbt in jedem Beschäftigungsmonat den vollen Satz: Er senkt nicht, was während einer Krankheit (2 Tage im Monat, Montag bis Samstag gezählt) oder bei anderen Abwesenheiten erworben wird, die nicht als Arbeit zählen.",
+      "takingPeriod": "Behält die Tage eines Referenzjahres bis zum 31. Dezember nach seinem Ende und überträgt den Rest bis zum 31. Mai. Ein Betrieb mit einem anderen Urlaubszeitraum muss seine Daten prüfen.",
+      "sickness": "Zählt die 15 Monate nicht, die jemand nach einer Krankheit ab der Mitteilung bei der Rückkehr hat, um die Tage zu nehmen. Erfasse einen Grund für die Übertragung."
+    },
+    "denmark": {
+      "fifthWeek": "Überträgt die fünfte Woche nicht von selbst: Sie in den nächsten Urlaubszeitraum zu verschieben, braucht eine schriftliche Vereinbarung bis zum 31. Dezember. Erfasse sie als Grund für die Übertragung, für höchstens die Tage über 20.",
+      "hindrance": "Überträgt keine Tage, an deren Nahme jemand gehindert war (Krankheit, Elternzeit). Erfasse einen Grund für die Übertragung, bis zu vier Wochen.",
+      "holidayPay": "Führt kein Urlaubsentgelt: Was an den Urlaubsfonds des Arbeitsmarkts geht oder für die fünfte Woche ausgezahlt wird, wird nicht berechnet.",
+      "partMonths": "Erwirbt in jedem Beschäftigungsmonat und teilt einen angebrochenen Monat nach Kalendertagen. Bezahlter Urlaub und Urlaubsgeld werden nicht unterschieden.",
+      "feriefridage": "Zählt Tage, die eine Vereinbarung hinzufügt (feriefridage), mit dem Urlaub nach denselben Regeln. Die eigenen Regeln einer Vereinbarung dafür sind nicht abgebildet."
+    },
+    "czechia": {
+      "hours": "Zählt in Tagen einer regelmäßigen Woche. Das Arbeitsgesetzbuch zählt Urlaub in Stunden; für ungleich lange Schichten oder unregelmäßige Arbeitszeiten passt die Vorlage nicht.",
+      "weeksWorked": "Zählt jede Beschäftigungswoche als gearbeitet. Wochen, die das Arbeitsgesetzbuch nicht zählt (unbezahlter Urlaub, unentschuldigtes Fehlen, Krankheit oder andere Abwesenheit über 20 Wochen hinaus), erwerben hier trotzdem Urlaub, und Wochen über 52 fügen nichts hinzu.",
+      "publicEmployers": "Hält öffentliche Arbeitgeber nicht an ihre 5 Wochen (25 Tage) und Lehrkräfte nicht an ihre 8: Trag die Zahl ein.",
+      "rounding": "Rundet auf ein Tausendstel Tag auf, nicht auf die nächste volle Stunde.",
+      "carry": "Überträgt alles Übrige bis zum Ende des Folgejahres. Das Arbeitsgesetzbuch nennt keinen Tag, an dem der Anspruch endet: Frag deine Beratung, bevor übertragene Tage verfallen."
+    }
   }
 } as const;

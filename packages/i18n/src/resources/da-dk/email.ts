@@ -1093,5 +1093,28 @@ export default {
     },
     "fresh": "Du har stadig {left, plural, one {# dag} other {# dage}} fra {year}. Hold dem gerne senest {takeBy}, ellers kan de bortfalde.",
     "keep": "Gem venligst denne e-mail. Den er din dokumentation for denne meddelelse."
+  },
+  "leaveLimits": {
+    "france": {
+      "units": "Tæller i arbejdsdage i en femdagesuge (jours ouvrés): 25 om året, ikke 30 talt mandag til lørdag.",
+      "fractionnement": "Lægger ikke de en eller to ekstra dage til, når en del af hovedferien holdes uden for 1. maj til 31. oktober (fractionnement). Læg dem til i hånden.",
+      "absences": "Optjener fuld sats i hver måned med ansættelse: sænker ikke det, der optjenes under sygdom (2 dage om måneden talt mandag til lørdag), eller under andet fravær, der ikke tæller som arbejde.",
+      "takingPeriod": "Gemmer et referenceårs dage til den 31. december efter dets afslutning og overfører resten til 31. maj. En virksomhed med en anden afholdelsesperiode skal tjekke sine datoer.",
+      "sickness": "Tæller ikke de 15 måneder, en person tilbage fra sygdom har til at holde sine dage fra den besked, de får ved tilbagekomsten. Registrér en grund til at overføre dem."
+    },
+    "denmark": {
+      "fifthWeek": "Overfører ikke den femte ferieuge af sig selv: at flytte den til næste ferieafholdelsesperiode kræver en skriftlig aftale senest 31. december. Registrér den som en grund til overførsel, for højst dagene over 20.",
+      "hindrance": "Overfører ikke dage, som en feriehindring (sygdom, barsel) forhindrede nogen i at holde. Registrér en grund til at overføre dem, op til fire uger.",
+      "holidayPay": "Fører ingen feriepenge: hvad der går til Arbejdsmarkedets Feriefond, eller udbetales for den femte ferieuge, beregnes ikke.",
+      "partMonths": "Optjener i hver måned med ansættelse og deler en brudt måned efter kalenderdage. Skelner ikke mellem ferie med løn og ferietillæg.",
+      "feriefridage": "Tæller dage, en aftale tilføjer (feriefridage), med ferien efter samme regler. En aftales egne regler for dem er ikke modelleret."
+    },
+    "czechia": {
+      "hours": "Tæller i dage i en fast uge. Arbejdsloven tæller ferie i timer, så ved vagter af forskellig længde eller en uregelmæssig arbejdstid passer skabelonen ikke.",
+      "weeksWorked": "Tæller hver uge med ansættelse som arbejdet. Uger, som arbejdsloven ikke tæller (orlov uden løn, ulovligt fravær, sygdom eller andet fravær ud over 20 uger), optjener alligevel ferie her, og uger ud over 52 lægger intet til.",
+      "publicEmployers": "Holder ikke offentlige arbejdsgivere til deres 5 uger (25 dage) eller lærere til deres 8: angiv tallet.",
+      "rounding": "Runder op til en tusindedel dag, ikke til næste hele time.",
+      "carry": "Overfører alt det resterende til udgangen af næste år. Arbejdsloven nævner ingen dag, hvor retten ophører: spørg din rådgiver, før overførte dage bortfalder."
+    }
   }
 } as const;

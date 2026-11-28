@@ -130,7 +130,7 @@ export async function answerLeaveFigures(input: {
   if (ask.figure === 'setup') {
     // Get started is HR's: the one definition of HR the leave door uses.
     if (input.userId === null || !(await figures.isHr(target, input.userId))) throw new ForbiddenError('Get started is HR\'s.', 'FORBIDDEN');
-    const row = await figures.setup(target, rule, { today });
+    const row = await figures.setup(target, rule, { today, reader: input.userId });
     return { shaped: { shape: 'record', row, columns: [number('people'), number('sample'), number('patterns'), number('types'), number('linked')], asOf: today }, tables, keep: true };
   }
 

@@ -814,7 +814,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         sample: z.number(),
         gaps: z.object({ noManager: setupGap, noPattern: setupGap, noLocation: setupGap, noSignIn: setupGap }),
         places: z.array(z.object({ id: z.string(), name: z.string(), zone: z.string(), policyGroup: z.string().nullable(), years: z.array(z.object({ year: z.number(), confirmed: z.boolean() })) })),
-        policyGroups: z.array(z.object({ id: z.string(), preset: z.string().nullable(), policies: z.number(), defaultUnconfirmed: z.boolean() })),
+        policyGroups: z.array(z.object({ id: z.string(), preset: z.string().nullable(), policies: z.number(), defaultUnconfirmed: z.boolean(), limits: z.array(z.string()) })),
         patterns: z.number(),
         types: z.number(),
         linked: z.number(),
@@ -824,7 +824,8 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
     /*
      * Get started's checks: who has no manager, no work pattern, no place or
      * no way to sign in, each place's confirmed years, each policy group's
-     * rules. HR's alone; to anyone else there is no leave here.
+     * rules and what its country's preset does not model (in the reader's
+     * language). HR's alone; to anyone else there is no leave here.
      */
     app.get(
       '/leave/:connectionId/setup',
@@ -838,7 +839,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const figures = runtime.figures;
         if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
         const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
-        return { data: await figures.setup(target, rule, { today }) };
+        return { data: await figures.setup(target, rule, { today, reader: userId }) };
       },
     );
 

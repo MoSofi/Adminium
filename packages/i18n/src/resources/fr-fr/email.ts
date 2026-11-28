@@ -1093,5 +1093,28 @@ export default {
     },
     "fresh": "Il vous reste encore {left, plural, one {# jour} other {# jours}} de {year}. Merci de les prendre d’ici le {takeBy}, sinon ils pourront être perdus.",
     "keep": "Merci de conserver cet e-mail. C’est la trace écrite de cet avis."
+  },
+  "leaveLimits": {
+    "france": {
+      "units": "Compte en jours ouvrés d’une semaine de cinq jours : 25 par an, et non 30 jours ouvrables comptés du lundi au samedi.",
+      "fractionnement": "N’ajoute pas le ou les deux jours de fractionnement dus quand une partie du congé principal est prise hors de la période du 1er mai au 31 octobre. Ajoutez-les à la main.",
+      "absences": "Acquiert le taux plein pour chaque mois d’emploi : ne réduit pas ce qui est acquis pendant un arrêt maladie (2 jours ouvrables par mois) ni pendant les autres absences non assimilées à du travail effectif.",
+      "takingPeriod": "Garde les jours d’une période de référence jusqu’au 31 décembre qui suit sa fin et reporte le reste au 31 mai. Une entreprise qui fixe une autre période de prise doit vérifier ses dates.",
+      "sickness": "Ne compte pas les 15 mois dont dispose une personne de retour d’arrêt maladie pour prendre ses jours, à partir de l’information reçue à son retour. Enregistrez un motif de report."
+    },
+    "denmark": {
+      "fifthWeek": "Ne reporte pas la cinquième semaine d’office : la reporter à la période de congé suivante exige un accord écrit avant le 31 décembre. Enregistrez-le comme motif de report, pour les seuls jours au-delà de 20.",
+      "hindrance": "Ne reporte pas les jours qu’un empêchement (maladie, congé parental) a empêché de prendre. Enregistrez un motif de report, jusqu’à quatre semaines.",
+      "holidayPay": "Ne calcule aucune indemnité de congé : ni ce qui est versé au fonds de congés du marché du travail, ni ce qui est payé pour la cinquième semaine.",
+      "partMonths": "Acquiert pour chaque mois d’emploi et répartit un mois incomplet au prorata des jours calendaires. Ne distingue pas le congé payé de l’indemnité de congé.",
+      "feriefridage": "Compte les jours ajoutés par un accord (feriefridage) avec les congés, selon les mêmes règles. Les règles propres de l’accord ne sont pas modélisées."
+    },
+    "czechia": {
+      "hours": "Compte en jours sur une semaine régulière. Le Code du travail compte le congé en heures : pour des postes de durée inégale ou un horaire irrégulier, ce préréglage ne convient pas.",
+      "weeksWorked": "Compte chaque semaine d’emploi comme travaillée. Les semaines que le Code du travail ne compte pas (congé sans solde, absence injustifiée, maladie ou autre absence au-delà de 20 semaines) acquièrent quand même du congé ici, et les semaines au-delà de 52 n’ajoutent rien.",
+      "publicEmployers": "N’impose pas leurs 5 semaines (25 jours) aux employeurs publics ni leurs 8 aux enseignants : saisissez le chiffre.",
+      "rounding": "Arrondit au millième de jour supérieur, et non à l’heure entière suivante.",
+      "carry": "Reporte tout le reste jusqu’à la fin de l’année suivante. Le Code du travail ne fixe aucune date de fin du droit : consultez votre conseiller avant de laisser des jours reportés se perdre."
+    }
   }
 } as const;

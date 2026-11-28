@@ -19707,6 +19707,66 @@
     "status": "mt",
     "srcHash": "be4f6c80a230"
   },
+  "email.leaveLimits.czechia.carry": {
+    "status": "mt",
+    "srcHash": "b147f3835ef4"
+  },
+  "email.leaveLimits.czechia.hours": {
+    "status": "mt",
+    "srcHash": "059ee7a61b92"
+  },
+  "email.leaveLimits.czechia.publicEmployers": {
+    "status": "mt",
+    "srcHash": "c591a6ec528d"
+  },
+  "email.leaveLimits.czechia.rounding": {
+    "status": "mt",
+    "srcHash": "4e7cd2eaa683"
+  },
+  "email.leaveLimits.czechia.weeksWorked": {
+    "status": "mt",
+    "srcHash": "3f4a496424fb"
+  },
+  "email.leaveLimits.denmark.feriefridage": {
+    "status": "mt",
+    "srcHash": "b47c63e9a094"
+  },
+  "email.leaveLimits.denmark.fifthWeek": {
+    "status": "mt",
+    "srcHash": "43bdd0e81607"
+  },
+  "email.leaveLimits.denmark.hindrance": {
+    "status": "mt",
+    "srcHash": "404e44f46cf8"
+  },
+  "email.leaveLimits.denmark.holidayPay": {
+    "status": "mt",
+    "srcHash": "becc795ccd28"
+  },
+  "email.leaveLimits.denmark.partMonths": {
+    "status": "mt",
+    "srcHash": "738c5fb06f69"
+  },
+  "email.leaveLimits.france.absences": {
+    "status": "mt",
+    "srcHash": "01452736dbd5"
+  },
+  "email.leaveLimits.france.fractionnement": {
+    "status": "mt",
+    "srcHash": "2c798a9271ed"
+  },
+  "email.leaveLimits.france.sickness": {
+    "status": "mt",
+    "srcHash": "d21089db53a7"
+  },
+  "email.leaveLimits.france.takingPeriod": {
+    "status": "mt",
+    "srcHash": "70828dabef29"
+  },
+  "email.leaveLimits.france.units": {
+    "status": "mt",
+    "srcHash": "2ff9f751a897"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"

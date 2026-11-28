@@ -1093,5 +1093,28 @@ export default {
     },
     "fresh": "You still have {left, plural, one {# day} other {# days}} of {year}. Please take them by {takeBy}, or they may lapse.",
     "keep": "Please keep this e-mail. It is your record of this notice."
+  },
+  "leaveLimits": {
+    "france": {
+      "units": "Counts in working days of a five-day week (jours ouvrés): 25 a year, not 30 counted Monday to Saturday.",
+      "fractionnement": "Does not add the one or two extra days for taking part of the main leave outside 1 May to 31 October (fractionnement). Add them by hand.",
+      "absences": "Earns the full rate in every month employed: it does not lower what is earned while sick (2 days a month counted Monday to Saturday) or on other absences that do not count as work.",
+      "takingPeriod": "Keeps a reference year's days to the 31 December after it ends and carries what is left to 31 May. A firm that sets another taking period must check its dates.",
+      "sickness": "Does not count the 15 months a person back from sickness has to take their days from the notice they get on return. Record a reason to carry them."
+    },
+    "denmark": {
+      "fifthWeek": "Does not carry the fifth week by itself: moving it to the next holiday period needs a written agreement by 31 December. Record it as a reason to carry, for no more than the days above 20.",
+      "hindrance": "Does not carry days a holiday hindrance (sickness, parental leave) kept someone from taking. Record a reason to carry them, up to four weeks.",
+      "holidayPay": "Holds no holiday pay: what goes to the Labour Market Holiday Fund, or is paid out for the fifth week, is not worked out.",
+      "partMonths": "Earns in every month employed, and shares a part month by calendar days. It does not tell holiday with pay from holiday allowance.",
+      "feriefridage": "Counts days an agreement adds (feriefridage) with the holiday, on the same rules. An agreement's own rules for them are not modelled."
+    },
+    "czechia": {
+      "hours": "Counts in days on a regular week. The Labour Code counts leave in hours, so for shifts of unequal length or an irregular schedule the preset is not right.",
+      "weeksWorked": "Counts every week employed as worked. Weeks the Labour Code does not count (unpaid leave, an unexcused absence, sickness or other absence beyond 20 weeks) still earn leave here, and weeks worked beyond 52 add nothing.",
+      "publicEmployers": "Does not hold public employers to their 5 weeks (25 days) or teachers to their 8: set the figure.",
+      "rounding": "Rounds up to a thousandth of a day, not to the next whole hour.",
+      "carry": "Carries everything left to the end of the next year. The Labour Code names no day the right ends: check with your adviser before letting carried days lapse."
+    }
   }
 } as const;
