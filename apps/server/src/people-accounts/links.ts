@@ -149,8 +149,13 @@ export async function endPersonLinks(deps: LinkDeps, user: User, at: number): Pr
     const source = person.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
     const named = await source.selectFrom(person.table.id).selectAll().where(sql.ref(door.block.identity), '=', user.id).execute();
     for (const row of named) {
-      const pk = pkOfRowKey(person.table, rowKeyOf(person.table, row as Row));
-      if (pk !== null) await writeIdentity(deps, { door, person, pk }, null);
+      const rowKey = rowKeyOf(person.table, row as Row);
+      const pk = pkOfRowKey(person.table, rowKey);
+      if (pk === null) continue;
+      // The row keeps who it was as an ended link, so the door says their access ended and Bring back can name them.
+      const opened = await links.open({ installId: install.row.id, tableRef: person.table.id, rowKey, userId: user.id }, at);
+      await writeIdentity(deps, { door, person, pk }, null);
+      if (opened.ok) await links.end(opened.link.id, at);
     }
   }
 }
