@@ -164,7 +164,7 @@ async function assertParentReached(ctx: RowLimitContext, db: Db, table: Effectiv
   const ways = table.belongs ?? [];
   const vias = ways.filter((way): way is Extract<BelongsWay, { via: string }> => 'via' in way);
   if (vias.length === 0) return;
-  const reachesNow = writerReaches(ctx, table.id);
+  const reachesNow = writerReaches(ctx, table.id, before === null ? 'create' : 'update');
   /*
    * A writer whose every reach leaves a listing out (`notThrough`: a helper on
    * a colleague's deal) is judged by the parent even where the table has ways
@@ -387,7 +387,7 @@ export async function reachedKeys(ctx: RowLimitContext | null, db: Db, tableId: 
  * it stands). Refused by name: the column, and that it names the writer.
  */
 async function assertNotNamedBy(ctx: RowLimitContext | null, db: Db, model: { tables: readonly EffectiveTable[]; relations: RowLimitContext['model']['relations'] }, table: EffectiveTable, values: Row, before: Row | null): Promise<void> {
-  const reaches = ctx === null ? null : writerReaches(ctx, table.id);
+  const reaches = ctx === null ? null : writerReaches(ctx, table.id, before === null ? 'create' : 'update');
   if (reaches === null || reaches.every((reach) => reach.notBy === undefined)) return;
   const me = ctx?.set.reach?.userId ?? null;
   // A key with nobody behind it is named by no column.
@@ -575,7 +575,7 @@ export async function assertStaffColumns(ctx: RowLimitContext | null, meta: Meta
   if (table === undefined) return;
   assertIdentityUntouched(table, values, before);
   await assertNotNamedBy(ctx, db, model, table, values, before);
-  const reaches = ctx === null ? null : writerReaches(ctx, tableId);
+  const reaches = ctx === null ? null : writerReaches(ctx, tableId, before === null ? 'create' : 'update');
   const me = ctx?.set.reach?.userId ?? null;
   // The people of the teams the writer leads: read here when a column asks it, since a permission set carries them
   // only for somebody whose own rows are "the team's" (a manager's one-to-ones are their own, and name a person they lead).

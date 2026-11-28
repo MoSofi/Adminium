@@ -41,7 +41,7 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import type { BelongsWay, EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
-import { rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
+import { aRoleWritesUnheld, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 
@@ -464,13 +464,20 @@ function heldTo(ctx: RowLimitContext, table: EffectiveTable, action: RowAction):
  * update there — or, for someone whose update nothing limits, of their read
  * (a person who reads only their own rows does not make one for somebody
  * else). Null when neither is limited: they write as they always did.
+ *
+ * Given the write (`create` for a new row, `update` for a change), a role of
+ * theirs that may make it and is held to no rows of the table frees it: one
+ * role's narrower reach never cuts another's (HR, who is also an employee,
+ * makes a row for a colleague).
  */
-export function writerReaches(ctx: RowLimitContext, tableId: string): readonly RowReach[] | null {
+export function writerReaches(ctx: RowLimitContext, tableId: string, write?: 'create' | 'update'): readonly RowReach[] | null {
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   if (table === undefined) return null;
   if (table.private === true) return [{ reach: 'own' }];
   if (ctx.set.superAdmin === true) return null;
-  return rowReachesOf(ctx.set, ctx.connectionId, tableId, 'update') ?? rowReachesOf(ctx.set, ctx.connectionId, tableId, 'read');
+  const held = rowReachesOf(ctx.set, ctx.connectionId, tableId, 'update') ?? rowReachesOf(ctx.set, ctx.connectionId, tableId, 'read');
+  if (held === null || write === undefined) return held;
+  return aRoleWritesUnheld(ctx.set, ctx.connectionId, tableId, write) ? null : held;
 }
 
 /**

@@ -201,7 +201,7 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
  */
 function refuseNobodysRows(lines: LineVerdict[], shape: PeopleImportShape, reach: RowLimitContext | null): void {
   if (reach === null) return;
-  const reaches = writerReaches(reach, shape.root.id);
+  const reaches = writerReaches(reach, shape.root.id, 'create');
   if (reaches === null || reaches.some((one) => one.reach === 'all' || one.unowned === true)) return;
   const table = shape.root.table;
   const deciding = (table.belongs ?? []).flatMap((way) => ('column' in way && way.person === undefined ? [way.column] : []));
