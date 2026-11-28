@@ -7,7 +7,7 @@ import nodemailer from 'nodemailer';
 import { describe, expect, it } from 'vitest';
 
 import { bookingEntry, calendarUid, noticeIn } from '../src/calendar/entry.js';
-import { downloadFile, feedFile, foldLine, googleCalendarLink, icsInstant, icsParam, icsText, invitationFile, outlookCalendarLink, type CalendarEvent } from '../src/calendar/ics.js';
+import { downloadFile, feedFile, foldLine, googleCalendarLink, icsDate, icsInstant, icsParam, icsText, invitationFile, outlookCalendarLink, type CalendarEvent } from '../src/calendar/ics.js';
 import { mailOptionsOf } from '../src/email/config.js';
 import { scrubPathForLog, scrubUrlForLog } from '../src/log-scrub.js';
 
@@ -118,6 +118,20 @@ describe('a plain copy and a feed', () => {
     const got = lines(feedFile({ name: 'Lumen', uid: 'feed.lumen.1@install-1', events: [], stamp }));
     expect(got).toEqual(expect.arrayContaining(['BEGIN:VFREEBUSY', 'UID:feed.lumen.1@install-1', 'DTSTAMP:20260910T090000Z', 'END:VFREEBUSY']));
     expect(got).not.toContain('BEGIN:VEVENT');
+  });
+
+  it('a whole day is a DATE, the end the day after the last, with no time at all', () => {
+    const got = lines(feedFile({ name: 'Away', uid: 'feed.leave.1@install-1', events: [event({ allDay: { from: '2026-12-28', toExclusive: '2027-01-02' } })], stamp }));
+    expect(got).toContain('DTSTART;VALUE=DATE:20261228');
+    expect(got).toContain('DTEND;VALUE=DATE:20270102');
+    expect(got.filter((line) => /^DT(START|END)/.test(line))).toHaveLength(2);
+    expect(got.join('\n')).not.toMatch(/DT(START|END)[^\n]*T\d{6}/);
+  });
+
+  it('a whole day takes only a day', () => {
+    expect(icsDate('2026-02-01')).toBe('20260201');
+    for (const bad of ['2026-2-1', '20260201', '2026-02-01T00:00', '2026-02-01\r\nX:1']) expect(() => icsDate(bad)).toThrow();
+    expect(() => feedFile({ name: 'Away', uid: 'u', events: [event({ allDay: { from: '2026-12-28\r\nATTENDEE:x', toExclusive: '2026-12-29' } })], stamp })).toThrow();
   });
 });
 

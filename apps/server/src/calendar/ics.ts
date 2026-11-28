@@ -7,6 +7,10 @@
  * never repeats, so a UTC time is exact on both sides of a clock change, needs
  * no `VTIMEZONE`, and every calendar shows it in its reader's own zone.
  *
+ * A whole day (a day of leave) is a DATE, not a time: `DTSTART;VALUE=DATE:` and
+ * an `DTEND` the day after the last (RFC 5545's DATE value, end not included),
+ * so it stays the same day in every reader's zone.
+ *
  * An invitation is METHOD:REQUEST with the studio as ORGANIZER and the guest as
  * the one ATTENDEE, already accepted and asked for no reply. A cancellation is
  * METHOD:CANCEL with the same UID and a SEQUENCE no lower than the last sent
@@ -32,6 +36,8 @@ export interface CalendarEvent {
   description: string;
   location?: string | undefined;
   url?: string | undefined;
+  /** Whole days, `YYYY-MM-DD`, the second not included: written as DATE values, and `start`/`end` are then not written. */
+  allDay?: { from: string; toExclusive: string } | undefined;
 }
 
 const CRLF = '\r\n';
@@ -80,6 +86,20 @@ export function icsInstant(at: Date): string {
   return at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
+const CIVIL_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `20261207`, from `2026-12-07`. Anything else is refused: a DATE value has no other spelling. */
+export function icsDate(day: string): string {
+  if (!CIVIL_DAY.test(day)) throw new Error(`not a day: ${day}`);
+  return day.replace(/-/g, '');
+}
+
+/** The start and end lines: two instants, or two whole days. */
+function whenLines(event: CalendarEvent): string[] {
+  if (event.allDay === undefined) return [`DTSTART:${icsInstant(event.start)}`, `DTEND:${icsInstant(event.end)}`];
+  return [`DTSTART;VALUE=DATE:${icsDate(event.allDay.from)}`, `DTEND;VALUE=DATE:${icsDate(event.allDay.toExclusive)}`];
+}
+
 /** An address as a calendar names it, or null for anything but one plain address. */
 function mailto(address: string): string | null {
   const bare = address.trim();
@@ -92,8 +112,7 @@ function eventLines(event: CalendarEvent, stamp: Date, status: 'CONFIRMED' | 'CA
     `UID:${icsText(event.uid)}`,
     `SEQUENCE:${String(event.sequence)}`,
     `DTSTAMP:${icsInstant(stamp)}`,
-    `DTSTART:${icsInstant(event.start)}`,
-    `DTEND:${icsInstant(event.end)}`,
+    ...whenLines(event),
     `SUMMARY:${icsText(event.summary)}`,
     `DESCRIPTION:${icsText(event.description)}`,
     ...(event.location === undefined || event.location === '' ? [] : [`LOCATION:${icsText(event.location)}`]),
