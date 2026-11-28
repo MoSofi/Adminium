@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
+import { ChoroplethGridChart } from './ChoroplethGridChart.js';
 import { Funnel } from './Funnel.js';
 import { HeatCalendarChart } from './HeatCalendarChart.js';
 import { HeatMonthChart } from './HeatMonthChart.js';
@@ -238,6 +239,19 @@ describe('HeatMonthChart under rtl', () => {
     const points = Array.from({ length: 30 }, (_, i) => ({ t: new Date(Date.UTC(2026, 10, 1 + i)), v: i % 5 }));
     expectPinnedOnlyUnderRtl((dir) => (
       <HeatMonthChart year={2026} month={10} points={points} labels={{ label: 'November' }} dir={dir} />
+    ));
+  });
+});
+
+describe('ChoroplethGridChart under rtl', () => {
+  it('pins its legend captions to physical anchors only under rtl', () => {
+    const points = [
+      { code: 'DE', name: 'Germany', values: { people: 34 } },
+      { code: 'GB', name: 'United Kingdom', values: { people: 10 } },
+      { code: 'EG', name: 'Egypt', values: { people: 4 } },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => (
+      <ChoroplethGridChart points={points} metric="people" labels={{ label: 'Where people are' }} dir={dir} />
     ));
   });
 });
