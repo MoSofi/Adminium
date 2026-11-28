@@ -5,7 +5,7 @@
  * and what it reads there is who holds an account and the HR role. This runs
  * each kind of door on real SQLite, Postgres and MySQL meta stores.
  */
-import { emailNoticeEndpointsRepo, jobsRepo, permissionsRepo, rolesRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
+import { emailNoticeEndpointsRepo, jobsRepo, overridesRepo, permissionsRepo, rolesRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
@@ -17,7 +17,7 @@ import { LEAVE_WEEKLY_JOB, leaveWeeklyJob } from '../src/leave/weekly.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { adminPasswordHash } from './auth-helpers.js';
-import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, withWeeklyMail, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, inPersonTransaction, LEAVE_NOW, leaveMailManifest, leavePeopleDoorManifest, leaveWorld, PERSON, TYPE, withTeamReportSwitch, withWeeklyMail, type LeaveWorld } from './leave-world.helpers.js';
 import { said } from './whole-server.helpers.js';
 
 for (const engine of META_ENGINES) {
@@ -296,7 +296,7 @@ for (const engine of META_ENGINES) {
       const roles = manifest['roles'] as Record<string, unknown>[];
       const employee = roles.find((role) => role['key'] === 'employee')!;
       manifest['roles'] = [...roles, { ...employee, key: 'starter', name: 'Starter', invitedByApp: 'before-start' }];
-      w = await leaveWorld('sqlite', withWeeklyMail(manifest), undefined, handle.meta, [], () => now);
+      w = await leaveWorld('sqlite', withTeamReportSwitch(withWeeklyMail(manifest)), undefined, handle.meta, [], () => now);
     }, 120_000);
     afterAll(async () => {
       await w?.close();
@@ -325,6 +325,22 @@ for (const engine of META_ENGINES) {
       expect(await started()).toBe(1);
       // Max manages Ann and reports to nobody: once his wait has run out, HR may decide it too.
       expect((await w.rows(`SELECT employee_id, reason FROM ${w.real('notices')} WHERE kind = 'waited'`)).map((row) => [String(row['employee_id']), row['reason']])).toEqual([[String(PERSON.hana), 'hr']]);
+    });
+
+    it("keeps the absence-by-team switch in this store's leave word, and answers the report only while it is on", async () => {
+      const stored = (await overridesRepo(handle.meta).listForConnection(w.connectionId)).find((row) => row.op === 'table.leave');
+      expect(stored?.value['absenceByTeam']).toEqual({ table: w.t('settings'), column: 'absence_by_team_on' });
+      const route = `/api/v1/leave/${w.connectionId}/absence-by-team?from=2026-11-01&to=2026-11-17`;
+      // HR holds the role by this store's grants; with no settings row the report is off.
+      expect(said(await w.get('hana', route))).toBe('403 LEAVE_TEAM_REPORT_OFF');
+      await w.rows(`INSERT INTO ${w.real('settings')} (id, absence_by_team_on) VALUES (1, 1)`);
+      const reply = await w.get('hana', route);
+      expect(reply.statusCode, reply.body).toBe(200);
+      // Every team is under five: each is named with its people and no figure.
+      const data = (JSON.parse(reply.body) as { data: { teams: unknown[]; withheld: { key: string; people: number }[] } }).data;
+      expect(data.teams).toEqual([]);
+      expect(data.withheld.map((one) => one.key)).toEqual(['10', '20']);
+      expect(said(await w.get('ann', route))).toBe('404 NOT_FOUND');
     });
 
     it("writes the weekly team note through this store's job queue, in the manager's language as this store keeps it", async () => {

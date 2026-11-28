@@ -39,6 +39,18 @@ describe('the leave word', () => {
     expect(messages(on('17 Nov'))).not.toEqual([]);
   });
 
+  it('takes the absence-by-team switch as a yes-or-no setting of a table that is not a leave table', () => {
+    const settings: Doc = { ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'absence_by_team_on', type: 'bool', default: false }, { ref: 'company_name', type: 'text', maxLength: 80, nullable: true }] };
+    const on = (absenceByTeam: unknown, extra: Doc[] = [settings]) => leaveManifest({ tables: [...withRequest((table) => ({ ...table, leave: { ...(table['leave'] as Doc), absenceByTeam } })), ...extra] });
+    expect(messages(on({ table: 'settings', column: 'absence_by_team_on' }))).toEqual([]);
+    said(on({ table: 'nowhere', column: 'absence_by_team_on' }), '"nowhere" is not a table of this app');
+    said(on({ table: 'settings', column: 'absent' }), '"settings" has no column "absent"');
+    said(on({ table: 'settings', column: 'company_name' }), '"settings.company_name" switches the report on or off: make it bool');
+    said(on({ table: 'notices', column: 'kind' }), '"notices" is a leave table');
+    expect(messages(on({ table: 'settings' }))).not.toEqual([]);
+    expect(messages(on({ table: 'settings', column: 'absence_by_team_on', on: true }))).not.toEqual([]);
+  });
+
   it('names every table, each once, and refuses one it does not know', () => {
     const leave = requestTable()['leave'] as { tables: Doc };
     const { covers: _covers, ...short } = leave.tables;

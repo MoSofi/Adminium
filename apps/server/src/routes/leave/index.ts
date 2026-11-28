@@ -28,6 +28,7 @@
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
  *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
  *   GET  /leave/:connectionId/setup               Get started's checks, HR's
+ *   GET  /leave/:connectionId/absence-by-team     annual leave taken by team, HR's, while switched on
  *   GET  /leave/:connectionId/feed                my own calendar link: my days, "Away", as a colleague sees them
  *   POST /leave/:connectionId/feed/renew          a new link of my own: the old one stops now
  *
@@ -57,6 +58,7 @@ import type { LeaveFeed } from '../../leave/feed.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
 import { seenStatusOf } from '../../leave/card.js';
 import { stampAfter } from '../../leave/stamp.js';
+import { TEAM_REPORT_MAX_DAYS } from '../../leave/figures.js';
 import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
 import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
@@ -841,6 +843,42 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
         const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
         return { data: await figures.setup(target, rule, { today, reader: userId }) };
+      },
+    );
+
+    const team = z.object({ key: z.string(), label: z.string(), people: z.number() });
+    const teamReportReply = z.object({
+      data: z.object({ asOf: z.string(), from: z.string(), to: z.string(), teams: z.array(team.extend({ days: z.number() })), withheld: z.array(team) }),
+    });
+
+    /*
+     * The absence-by-team report: annual leave taken in a period (this year to
+     * today when none is named), by team, in a fixed order; a group under five
+     * is named with its people and no figure. HR's alone, and only while the
+     * install has it switched on: to anyone else there is no leave here.
+     */
+    app.get(
+      '/leave/:connectionId/absence-by-team',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading the absence-by-team report: nothing changes') },
+        schema: {
+          params: z.object({ connectionId: z.string().min(1).max(64) }),
+          querystring: z.object({ from: dayText.optional(), to: dayText.optional() }),
+          response: { 200: teamReportReply },
+        },
+      },
+      async (request) => {
+        const { runtime, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
+        const figures = runtime.figures;
+        if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
+        if (!(await figures.absenceByTeamOn(target, rule))) throw new AppError(403, 'LEAVE_TEAM_REPORT_OFF', 'The absence by team report is switched off. It can be switched on in Settings.');
+        const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
+        const from = request.query.from ?? leaveCore.yearStart(leaveCore.yearOf(today));
+        const to = request.query.to ?? today;
+        if (to < from) throw new ValidationFailedError('The last day is before the first.', { fields: { to: { code: 'before-first' } } });
+        if (leaveCore.daysBetween(from, to) >= TEAM_REPORT_MAX_DAYS) throw new ValidationFailedError(`A report covers at most ${String(TEAM_REPORT_MAX_DAYS)} days.`, { fields: { to: { code: 'too-long' } } });
+        return { data: await figures.absenceByTeam(target, rule, { today, from, to, reader: userId }) };
       },
     );
 

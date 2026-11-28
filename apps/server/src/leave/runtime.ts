@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The leave rules, joined to what they read from the meta store. Built once, by `compose.ts`. */
+import { createServerI18n } from '@adminium/i18n/server';
 import { appTablesRepo, manifestsRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';
 
 import { roleSlugFor } from '../apps/manifest-roles.js';
@@ -10,7 +11,7 @@ import { expiryWordsFor, type ExpiryWords } from './expiry-words.js';
 import { limitWordsCache } from './limit-words.js';
 import { weeklyWordsFor, type WeeklyWords } from './weekly-words.js';
 import { createLeaveDoor } from './door.js';
-import { createLeaveFigures } from './figures.js';
+import { absenceByTeamOn, createLeaveFigures } from './figures.js';
 import { LEAVE_RUN_KINDS } from './periods/kinds.js';
 import { createPeriods } from './periods/run.js';
 import { noticeProver } from './periods/proof.js';
@@ -125,6 +126,13 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
       return made.setup(target, rule, { today: input.today, address: await inviteAddressOf(meta, target, rule), limitsOf: (preset) => words.limitsOf(preset) });
     },
     isHr: async (target, userId) => (await deps.accounts(target.connectionId, target.table.id)).hr.has(userId),
+    absenceByTeamOn: (target, rule) => absenceByTeamOn(target, rule),
+    absenceByTeam: async (target, rule, input) => {
+      const report = await made.absenceByTeam(target, rule, input);
+      const none = (await createServerI18n({ locale: await recipientLocale(meta, input.reader) })).t('email:leaveFigures.teams.none');
+      const named = <T extends { key: string; label: string }>(team: T): T => (team.key === '' ? { ...team, label: none } : team);
+      return { ...report, teams: report.teams.map(named), withheld: report.withheld.map(named) };
+    },
   };
   return { ...createLeaveSave(deps), door: createLeaveDoor(deps), periods, figures };
 }

@@ -14,7 +14,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteContext, WriteTarget } from '../crud/write-context.js';
 import type { LeaveDoor } from './door-types.js';
-import type { LeaveFigureSet, LeaveSetupFigures } from './figure-types.js';
+import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeamReport } from './figure-types.js';
 import type { Periods } from './periods/api.js';
 import type { WeeklyWords } from './weekly-words.js';
 
@@ -136,4 +136,8 @@ export interface LeaveFiguresRuntime {
   setup(target: WriteTarget, rule: TableLeaveRule, input: { today: string; reader?: string | null | undefined }): Promise<LeaveSetupFigures>;
   /** The one definition of HR the door uses (`leaveAccounts`). */
   isHr(target: WriteTarget, userId: string): Promise<boolean>;
+  /** Whether the install has the absence-by-team report switched on (`absenceByTeamOn`). */
+  absenceByTeamOn(target: WriteTarget, rule: TableLeaveRule): Promise<boolean>;
+  /** The absence-by-team report over a period; a team in none is named in `reader`'s language. */
+  absenceByTeam(target: WriteTarget, rule: TableLeaveRule, input: { today: string; from: string; to: string; reader: string }): Promise<LeaveTeamReport>;
 }

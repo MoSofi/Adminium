@@ -63,6 +63,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/leave/:connectionId/runs/:id': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/runs/:id/apply': rows('safe', LEAVE_RUN),
   'POST /api/v1/leave/:connectionId/runs/:id/undo': rows('safe', LEAVE_RUN),
+  'GET /api/v1/leave/:connectionId/absence-by-team': rows('system', 'HR\'s alone, by the app\'s HR role, and only while the install has it switched on: annual leave days counted as the system over every person, answered by team with its people, never a person; a team under five gets no figure.'),
   'GET /api/v1/leave/:connectionId/setup': rows('safe', 'Get started\'s checks, for the app\'s HR alone (anyone else is told there is no leave here): counts, and the names of the people a step is missing.'),
   'GET /api/v1/leave/:connectionId/feed': rows('safe', 'The asker\'s own calendar link and nobody else\'s: what it opens is their own days as a colleague is told of them, each "Away", with no type.'),
   'POST /api/v1/leave/:connectionId/feed/renew': rows('safe', 'A new calendar link of the asker\'s own: no row is read or written, only the link\'s nonce in the meta store.'),

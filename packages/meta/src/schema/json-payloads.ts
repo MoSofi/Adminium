@@ -1592,6 +1592,7 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         version: z.literal(1),
         tables: z.record(z.string().min(1), z.string().min(1)),
         sampleAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        absenceByTeam: z.object({ table: z.string().min(1), column: z.string().min(1) }).strict().optional(),
       })
       .strict(),
   }),

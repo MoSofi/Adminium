@@ -21,9 +21,10 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import { labelColumnFor } from '../crud/labels.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
+import { sameValue } from '../crud/write-values.js';
 import { deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import { todayOf, type LeavePerson } from './facts.js';
-import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
+import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveTeamReport, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
 import type { Periods } from './periods/api.js';
 import type { LeaveDeps } from './types.js';
 
@@ -35,7 +36,7 @@ export const COMING_WEEKS = 6;
 export const NEEDS_YOU_DAYS = 14;
 /** How many people a gap of Get started names; the count is always whole. */
 export const SETUP_NAMED = 50;
-export type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveTiles, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
+export type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveTeamReport, LeaveTiles, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
 
 /** Who decides a request when it waits at HR. */
 const AT_HR: ReadonlySet<core.DeciderWhy> = new Set(['hr-step', 'top', 'manager-away-hr', 'discreet-hr']);
@@ -89,6 +90,28 @@ export function smallGroupsDropped(teams: readonly (LeaveTeam & { days: number }
     shown: ordered.filter((team) => !small.has(team.key)),
     withheld: ordered.filter((team) => small.has(team.key)).map(({ key, label, people }) => ({ key, label, people })),
   };
+}
+
+/** The longest period the absence-by-team report reads: a leave year, a leap day included. */
+export const TEAM_REPORT_MAX_DAYS = 366;
+
+/**
+ * Whether the install has switched the absence-by-team report on: the
+ * setting the leave word names, yes on every row of its table (a settings
+ * table has one). No setting named, no row, a column that is gone: off.
+ */
+export async function absenceByTeamOn(target: Pick<WriteTarget, 'db' | 'view'>, rule: TableLeaveRule): Promise<boolean> {
+  const at = rule.absenceByTeam;
+  if (at === undefined) return false;
+  let table: ResolvedTable;
+  try {
+    table = target.view.table(at.table);
+  } catch {
+    return false;
+  }
+  if (!table.columns.has(at.column)) return false;
+  const rows = (await target.db.selectFrom(table.id as never).select(at.column as never).limit(50).execute()) as Row[];
+  return rows.length > 0 && rows.every((row) => sameValue(true, row[at.column]));
 }
 
 export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | undefined) {
@@ -225,6 +248,42 @@ export function createLeaveFigures(deps: LeaveDeps, periods: () => Periods | und
         closing,
         needsYou,
       };
+    },
+
+    /**
+     * The absence-by-team report over a period: annual leave alone, days
+     * taken by the company's `today`, by each person's team (their position's
+     * department) as it is today. A discreet type is never counted, whatever
+     * its code. Everyone on the books on any day of the period is counted in
+     * their team, so a group of fewer than five holds its figure back, and the
+     * next smallest too when it alone is that small. Sample people are in it,
+     * as they are in the Overview. Whether the reader may have it, and whether
+     * it is switched on, is the caller's.
+     */
+    async absenceByTeam(target: WriteTarget, rule: TableLeaveRule, input: { today: string; from: string; to: string }): Promise<LeaveTeamReport> {
+      const { today, from, to } = input;
+      const { setup, kept } = await loadDoor(target.db, target, rule, '', deps);
+      const people = [...setup.people.values()].filter((one) => (one.leftOn === null || one.leftOn >= from) && (one.started === null || one.started <= to));
+      const here = new Set(people.map((one) => one.id));
+      const annual = new Set([...setup.types.values()].filter((type) => type.code === 'annual' && !type.discreet).map((type) => type.id));
+      const teamDays = new Map<string, number>();
+      for (const row of await kept.liveBetween(from, to)) {
+        if (!here.has(row.employeeId) || !annual.has(row.typeId)) continue;
+        // The one rule: the morning of today has been taken, its afternoon is still ahead.
+        if (core.dayStanding({ day: row.day, part: row.part === 'pm' ? 'pm' : 'am', state: row.state }, today) !== 'taken') continue;
+        const team = setup.people.get(row.employeeId)?.departmentId ?? '';
+        teamDays.set(team, (teamDays.get(team) ?? 0) + row.units);
+      }
+      const departments = await labelsOf(target, target.view.table(rule.tables.positions), 'department_id');
+      const teams = new Map<string, LeaveTeam & { days: number }>();
+      for (const person of people) {
+        const key = person.departmentId ?? '';
+        const held = teams.get(key) ?? { key, label: key === '' ? '' : (departments.get(key) ?? key), people: 0, days: days(teamDays.get(key) ?? 0) };
+        held.people += 1;
+        teams.set(key, held);
+      }
+      const split = smallGroupsDropped([...teams.values()]);
+      return { asOf: today, from, to, teams: split.shown, withheld: split.withheld };
     },
 
     /**

@@ -40,6 +40,20 @@ export type NeedsYouLine =
   | { kind: 'notices'; due: number; due_by: string | null; bounced: number }
   | { kind: 'starts' | 'last-day'; employee: string; name: string; day: string; sample: boolean };
 
+/**
+ * The absence-by-team report: annual leave taken in a period, by team, in a
+ * fixed order. A team of fewer than five gets no figure (`withheld`), nor does
+ * the next smallest when only one is that small.
+ */
+export interface LeaveTeamReport {
+  asOf: string;
+  from: string;
+  to: string;
+  /** Days taken, each team's people beside them. */
+  teams: (LeaveTeam & { days: number })[];
+  withheld: LeaveTeam[];
+}
+
 /** Every Overview figure but the confidential count, which is the reader's own. */
 export interface LeaveFigureSet {
   asOf: string;

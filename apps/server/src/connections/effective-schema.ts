@@ -553,6 +553,8 @@ export interface TableLeaveRule {
   version: 1;
   tables: Record<LeaveTableKey, string>;
   sampleAsOf?: string;
+  /** The setting that switches the absence-by-team report on; its table is an id in the snapshot. */
+  absenceByTeam?: { table: string; column: string };
 }
 
 /**

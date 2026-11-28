@@ -51,6 +51,12 @@ export const leaveSchema = z
     tables: z.object(Object.fromEntries(LEAVE_TABLE_KEYS.map((key) => [key, tableRef])) as Record<LeaveTableKey, typeof tableRef>).strict(),
     /** The day an app's sample rows were written for: a sample person's figures are read as of this day, for ever. */
     sampleAsOf: z.string().refine(isCalendarDay, 'a day, written YYYY-MM-DD').optional(),
+    /**
+     * The setting that switches the absence-by-team report on: a yes-or-no
+     * column of the app's settings table, read from its row. Off while it is
+     * not yes, and with no setting named the report is off for good.
+     */
+    absenceByTeam: z.object({ table: tableRef, column: z.string().regex(/^[a-z][a-z0-9_]*$/, 'a column ref') }).strict().optional(),
   })
   .strict();
 export type LeaveRule = z.infer<typeof leaveSchema>;
@@ -266,6 +272,17 @@ export function leaveIssues(table: TableLike, rule: LeaveRule, context: LeaveCon
   for (const key of LEAVE_NO_PERSON) {
     const of = byRef.get(refOf(key));
     if (of?.belongs !== undefined) out.push({ path: here('belongs', of.ref), message: `"${of.ref}" is the company's record of a run: it belongs to nobody` });
+  }
+
+  // The report's switch is a setting: a yes-or-no column of a table that is none of the leave tables.
+  const switched = rule.absenceByTeam;
+  if (switched !== undefined) {
+    const of = byRef.get(switched.table);
+    const column = of?.columns.find((one) => one.ref === switched.column);
+    if (of === undefined) out.push({ path: here('absenceByTeam', 'table'), message: `"${switched.table}" is not a table of this app` });
+    else if (leaveRefs.has(of.ref) || named.includes(of.ref)) out.push({ path: here('absenceByTeam', 'table'), message: `"${of.ref}" is a leave table: the report's switch is a setting of the app's settings table` });
+    else if (column === undefined) out.push({ path: here('absenceByTeam', 'column'), message: `"${of.ref}" has no column "${switched.column}"` });
+    else if (column.type !== 'bool') out.push({ path: here('absenceByTeam', 'column'), message: `"${of.ref}.${switched.column}" switches the report on or off: make it bool` });
   }
   return out;
 }

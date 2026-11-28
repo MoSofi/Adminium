@@ -145,6 +145,15 @@ export function withWeeklyMail(doc: Doc): Doc {
   return doc;
 }
 
+/** A company that keeps a settings row whose `absence_by_team_on` switches the absence-by-team report on (off at first). */
+export function withTeamReportSwitch(doc: Doc): Doc {
+  const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
+  tables.push({ ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'absence_by_team_on', type: 'bool', default: false }] });
+  const requests = tables.find((table) => table['ref'] === 'leave_requests')!;
+  requests['leave'] = { ...(requests['leave'] as Doc), absenceByTeam: { table: 'settings', column: 'absence_by_team_on' } };
+  return doc;
+}
+
 /** HR sees the requests' personal columns, as the app gives it: without that, the leave figures are refused to HR too. */
 export function withHrReadPii(doc: Doc): Doc {
   doc['roles'] = (doc['roles'] as { key: string; permissions: string[] }[]).map((role) => (role.key === 'hr' ? { ...role, permissions: [...role.permissions, 'table:@leave_requests:read_pii'] } : role));

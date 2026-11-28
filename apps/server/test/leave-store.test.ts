@@ -23,6 +23,13 @@ describe('a leave word\'s refs', () => {
     expect(leaveValue(word, (ref) => `hr_${ref}`).value['tables']).toEqual(Object.fromEntries(LEAVE_TABLE_KEYS.map((key) => [key, `hr_${refOf(key)}`])));
     expect(leaveValue(word, (ref) => (ref === 'covers' ? undefined : ref)).missing).toEqual(['covers']);
   });
+
+  it('map the absence-by-team switch\'s table too, and say when it is missing', () => {
+    const word = { ...(requestTable()['leave'] as { version: 1; tables: Record<string, string> }), absenceByTeam: { table: 'settings', column: 'absence_by_team_on' } };
+    expect(leaveValue(word, (ref) => `hr_${ref}`).value['absenceByTeam']).toEqual({ table: 'hr_settings', column: 'absence_by_team_on' });
+    expect(leaveValue(word, (ref) => (ref === 'settings' ? undefined : ref)).missing).toEqual(['settings']);
+    expect(leaveValue(requestTable()['leave'] as Record<string, unknown>, (ref) => ref).value).not.toHaveProperty('absenceByTeam');
+  });
 });
 
 for (const [dialect, available] of LEGS) {
