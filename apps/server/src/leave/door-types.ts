@@ -126,13 +126,13 @@ export type LeaveFeedPart = 'full' | 'am' | 'pm';
 /** One entry: a run of whole days under one title, or one half day. */
 export interface LeaveFeedLine {
   person: string;
-  /** The holder's own leave, or a report's. */
-  own: boolean;
+  /** Always the holder's own: a feed holds nobody else's days. */
+  own: true;
   title: string;
   first: string;
   last: string;
   part: LeaveFeedPart;
-  /** What tells two entries of the same days apart, never written out: the type, or that it is hidden. */
+  /** What the entry's UID is made from beside its days; never written out, and never a type. */
   key: string;
 }
 
@@ -168,7 +168,7 @@ export interface LeaveDoor {
   queue(target: WriteTarget, rule: TableLeaveRule, userId: string, page: { cursor?: string | undefined; limit: number }): Promise<LeaveQueue>;
   /** A manager's direct reports, or HR's anyone, day by day. */
   team(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { person?: string | undefined; from: string; to: string }): Promise<LeaveTeamLine[]>;
-  /** A person's calendar feed: their own leave, and their direct reports' (`feed-lines.ts`); null for nobody of this company. */
+  /** A person's calendar feed: their own days, as a colleague is told of them (`feed-lines.ts`); null for nobody of this company. */
   feed(target: WriteTarget, rule: TableLeaveRule, userId: string): Promise<LeaveFeedAnswer | null>;
   /** Who is away, in the one answer a colleague gets: a name, "Away" and the days. */
   away(target: WriteTarget, rule: TableLeaveRule, userId: string, query: { from: string; to: string }): Promise<LeaveAwayAnswer>;

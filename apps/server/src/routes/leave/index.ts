@@ -28,7 +28,7 @@
  *   POST /leave/:connectionId/runs, GET …/runs/:id, POST …/runs/:id/apply, /undo   HR's leave runs
  *   GET, POST /leave/:connectionId/covers, DELETE …/covers/:id   who decides for somebody, and when, by name
  *   GET  /leave/:connectionId/setup               Get started's checks, HR's
- *   GET  /leave/:connectionId/feed                my own calendar link: my leave and my reports' (`leave/feed.ts`)
+ *   GET  /leave/:connectionId/feed                my own calendar link: my days, "Away", as a colleague sees them
  *   POST /leave/:connectionId/feed/renew          a new link of my own: the old one stops now
  *
  * A move answers the row's fixed card: never a type, a balance or an event.
@@ -845,7 +845,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
     const feedReply = z.object({ data: z.object({ link: z.string().nullable() }) });
     /**
      * The asker's own feed, and nobody else's: there is no way to name another
-     * account. Somebody who is no person of this company has no feed, and a
+     * account, and it holds only their own days. Somebody who is no person of this company has no feed, and a
      * link is given only on a server with a public address.
      */
     async function ownFeed(request: FastifyRequest, connectionId: string) {

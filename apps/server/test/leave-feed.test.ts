@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A PERSON'S LEAVE FEED, on SQLite, Postgres and MySQL: their own leave in
- * full, a manager's direct reports with no type for a discreet one, nothing of
- * anybody else; whole days; a link that a renew ends, and that stops with the
- * account. The window is counted from the holder's own today, in their
+ * A PERSON'S LEAVE FEED, on SQLite, Postgres and MySQL: their own days as a
+ * colleague is told of them, each "Away", and nobody else's; whole days; a link
+ * that a renew ends, and that stops with the account. The window is counted from the holder's own today, in their
  * location's zone. Run it once more with `TZ=Pacific/Kiritimati`.
  */
 import { leaveCore } from '@adminium/manifest';
@@ -36,54 +35,59 @@ for (const [dialect, available] of LEGS) {
       await zone('Europe/London');
     });
 
-    it('holds the person\'s own leave in full: every type by its name, every day, whole days', async () => {
+    const away = (from: string, until: string) => ({ title: 'Away', from, until });
+    /** Everything but its UIDs (digests), which could spell anything. */
+    const said = (body: string) => icsLines(body).filter((line) => !line.startsWith('UID:')).join('\n');
+
+    it('holds the person\'s own days as a colleague is told of them: leave ahead shows, each entry Away', async () => {
       for (const day of ['2026-12-07', '2026-12-08', '2026-12-09']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day });
       await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day: '2026-12-10', part: 'am' });
-      // A discreet type before it starts, and a running absence to its end: it is her own.
-      for (const day of ['2026-11-17', '2026-11-18', '2026-11-19']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.sick, day, state: 'reported' });
-      for (const day of ['2027-03-01', '2027-03-02']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.parental, day });
-      // Not time off: a request still waiting, and a public holiday inside an allowance.
+      // Not away: a request still waiting, and a public holiday inside an allowance.
       await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day: '2026-12-14', state: 'pending' });
       await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day: '2026-12-25', request: null });
-      expect(entriesOf(await calls.body(await calls.link('ann')))).toEqual([
-        { title: 'Sickness', from: '20261117', until: '20261120' },
-        { title: 'Annual leave', from: '20261207', until: '20261210' },
-        { title: 'Annual leave (morning)', from: '20261210', until: '20261211' },
-        { title: 'Parental leave', from: '20270301', until: '20270303' },
-      ]);
-    });
-
-    it('gives a manager their direct reports, with no type for a discreet one, and a sick day reads as parental leave does', async () => {
-      for (const day of ['2026-12-07', '2026-12-08']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day });
-      for (const day of ['2026-11-17', '2026-11-18']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.sick, day, state: 'reported' });
-      for (const day of ['2026-11-17', '2026-11-18']) await dayOff(w, { person: PERSON.bob, who: 'bob', type: TYPE.parental, day });
-      await dayOff(w, { person: PERSON.max, who: 'max', type: TYPE.toil, day: '2026-12-01' });
-      const body = await calls.body(await calls.link('max'));
-      expect(entriesOf(body)).toEqual([
-        { title: 'Ann: Time off', from: '20261117', until: '20261119' },
-        { title: 'Bob: Time off', from: '20261117', until: '20261119' },
-        { title: 'Time in lieu', from: '20261201', until: '20261202' },
-        { title: 'Ann: Annual leave', from: '20261207', until: '20261209' },
-      ].sort((a, b) => (a.from === b.from ? (a.title < b.title ? -1 : 1) : a.from < b.from ? -1 : 1)));
-      // A manager keeps every day of each run, and nothing says why.
-      expect(icsLines(body).filter((line) => !line.startsWith('UID:')).join('\n')).not.toMatch(/sick|parental|reported|approved|pending/i);
+      const body = await calls.body(await calls.link('ann'));
+      expect(entriesOf(body)).toEqual([away('20261207', '20261210'), away('20261210', '20261211')]);
+      // The type's own name is kept by the app, and never reaches the feed.
+      expect(said(body)).not.toMatch(/annual|leave|morning|afternoon|approved|pending/i);
       expect(icsLines(body).filter((line) => /^(URL|LOCATION|ATTENDEE|ORGANIZER)/.test(line))).toEqual([]);
       expect(icsLines(body).filter((line) => line.startsWith('DESCRIPTION:') && line !== 'DESCRIPTION:')).toEqual([]);
     });
 
-    it('a discreet type stays hidden from a manager on every day, even since they became the manager', async () => {
-      await w.rows(`UPDATE ${w.real('employees')} SET manager_since = '2020-01-01' WHERE id = ${String(PERSON.ann)}`);
-      await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.parental, day: '2026-12-21' });
-      const body = await calls.body(await calls.link('max'));
-      expect(entriesOf(body).map((one) => one.title)).toEqual(['Ann: Time off']);
-      expect(icsLines(body).filter((line) => !line.startsWith('UID:')).join('\n')).not.toMatch(/parental/i);
+    it('a sick day and a day of holiday are the same entry', async () => {
+      await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.sick, day: '2026-11-17', state: 'reported' });
+      await dayOff(w, { person: PERSON.bob, who: 'bob', type: TYPE.annual, day: '2026-11-17' });
+      const [sick, holiday] = [await calls.body(await calls.link('ann')), await calls.body(await calls.link('bob'))];
+      expect(entriesOf(sick)).toEqual([away('20261117', '20261118')]);
+      expect(entriesOf(holiday)).toEqual(entriesOf(sick));
+      // Line for line the same, but for the moment it was made and the UIDs.
+      const bare = (body: string) => said(body).replace(/^DTSTAMP:.*$/gm, '');
+      expect(bare(sick)).toBe(bare(holiday));
+      expect(said(sick)).not.toMatch(/sick|reported/i);
     });
 
-    it('holds nothing of anybody else: not for a colleague, a manager\'s manager, a cover or HR', async () => {
+    it('a running absence stops at today, whatever its type', async () => {
+      for (const day of ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day });
+      for (const day of ['2026-11-17', '2026-11-18']) await dayOff(w, { person: PERSON.bob, who: 'bob', type: TYPE.sick, day, state: 'reported' });
+      expect(entriesOf(await calls.body(await calls.link('ann')))).toEqual([away('20261116', '20261118')]);
+      expect(entriesOf(await calls.body(await calls.link('bob')))).toEqual([away('20261117', '20261118')]);
+    });
+
+    it('a discreet type is hidden before its first day, then shows only up to today', async () => {
+      for (const day of ['2026-12-01', '2026-12-02']) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.parental, day });
+      const url = await calls.link('ann');
+      expect(entriesOf(await calls.body(url))).toEqual([]);
+      now = Date.UTC(2026, 11, 1, 10, 0);
+      expect(entriesOf(await calls.body(url))).toEqual([away('20261201', '20261202')]);
+      now = Date.UTC(2026, 11, 2, 10, 0);
+      expect(entriesOf(await calls.body(url))).toEqual([away('20261201', '20261203')]);
+      expect(said(await calls.body(url))).not.toMatch(/parental/i);
+    });
+
+    it('holds nobody else\'s days: not a manager\'s reports, a manager\'s manager\'s, a cover\'s or HR\'s', async () => {
       await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day: '2026-12-07' });
       await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.sick, day: '2026-11-17', state: 'reported' });
       await w.rows(`INSERT INTO ${w.real('covers')} (for_user_id, cover_user_id, from_day, to_day) VALUES ('${w.ids['max']!}', '${w.ids['nia']!}', '2026-11-16', '2026-12-31')`);
-      for (const who of ['bob', 'cora', 'nia', 'hana']) {
+      for (const who of ['max', 'bob', 'cora', 'nia', 'hana']) {
         const body = await calls.body(await calls.link(who));
         expect(entriesOf(body), who).toEqual([]);
         expect(body, who).not.toContain('Ann');
@@ -168,21 +172,21 @@ for (const [dialect, available] of LEGS) {
     it('counts its window from the holder\'s own today, in their location\'s zone', async () => {
       // 23:30 in London is already the next day on Kiritimati (UTC+14).
       now = Date.UTC(2026, 10, 17, 23, 30);
-      const edges = ['2026-10-18', '2026-10-19', '2027-11-17', '2027-11-18'];
+      const edges = ['2026-11-10', '2026-11-11', '2027-01-16', '2027-01-17'];
       for (const day of edges) await dayOff(w, { person: PERSON.ann, who: 'ann', type: TYPE.annual, day, part: 'am' });
       const url = await calls.link('ann');
       const seen = async () => entriesOf(await calls.body(url)).map((one) => one.from);
       const window = (name: string) => {
         const today = leaveCore.dayInZone(now, name);
-        return edges.filter((day) => day >= leaveCore.addDays(today, -30) && day <= leaveCore.addDays(today, 365)).map((day) => day.replace(/-/g, ''));
+        return edges.filter((day) => day >= leaveCore.addDays(today, -leaveCore.AWAY_DAYS_BACK) && day <= leaveCore.addDays(today, leaveCore.AWAY_DAYS_AHEAD)).map((day) => day.replace(/-/g, ''));
       };
       expect(leaveCore.dayInZone(now, 'Europe/London')).toBe('2026-11-17');
       expect(await seen()).toEqual(window('Europe/London'));
-      expect(await seen()).toEqual(['20261018', '20261019', '20271117']);
+      expect(await seen()).toEqual(['20261110', '20261111', '20270116']);
       await zone('Pacific/Kiritimati');
       expect(leaveCore.dayInZone(now, 'Pacific/Kiritimati')).toBe('2026-11-18');
       expect(await seen()).toEqual(window('Pacific/Kiritimati'));
-      expect(await seen()).toEqual(['20261019', '20271117', '20271118']);
+      expect(await seen()).toEqual(['20261111', '20270116', '20270117']);
     });
   });
 }

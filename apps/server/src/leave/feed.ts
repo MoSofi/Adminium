@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A PERSON'S LEAVE FEED: their own leave and their direct reports', as whole
- * days, for a calendar service to fetch (`feed-lines.ts` says what it holds).
+ * A PERSON'S LEAVE FEED: their own days away, as a colleague is told of them,
+ * as whole days for a calendar service to fetch (`feed-lines.ts` says what).
  * Its own source: it never reads a booking rule, and a booking link never opens
  * it (the sealed link's kind is its own).
  *
@@ -14,8 +14,8 @@
  *    (the end date, read through `usersRepo`), suspended, deleted, erased or
  *    not yet signed in, an account that may no longer read the app's leave, an
  *    app switched off or removed, and a made-up link all get the same answer;
- *  - an entry is a title and its days: no reason, no state, no balance and no
- *    link that opens the request.
+ *  - an entry is "Away" and its days: no type, no reason, no state, no return
+ *    date and no link that opens the request.
  */
 import { createHash } from 'node:crypto';
 
@@ -98,8 +98,6 @@ const NO_SECRETS = {
   },
 };
 
-const HALF: Record<LeaveFeedLine['part'], string> = { full: '', am: ' (morning)', pm: ' (afternoon)' };
-
 /** One entry, as whole days. Its UID is a digest of who, which days and what kind, so it says nothing and stays put. */
 function eventOf(claim: LeaveFeedClaim, line: LeaveFeedLine): CalendarEvent {
   const after = new Date(Date.parse(`${line.last}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
@@ -110,7 +108,7 @@ function eventOf(claim: LeaveFeedClaim, line: LeaveFeedLine): CalendarEvent {
     start: new Date(`${line.first}T00:00:00Z`),
     end: new Date(`${after}T00:00:00Z`),
     allDay: { from: line.first, toExclusive: after },
-    summary: `${line.title}${HALF[line.part]}`,
+    summary: line.title,
     description: '',
   };
 }

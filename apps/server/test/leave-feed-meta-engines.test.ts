@@ -36,12 +36,13 @@ for (const engine of META_ENGINES) {
       await calls.link('ann');
       const rows = await handle.meta.db.selectFrom('adminium_calendar_feeds').selectAll().where('tableName', '=', LEAVE_FEED_TABLE).execute();
       expect(rows.map((row) => [row.connectionId, row.rowKey])).toEqual([[w.connectionId, w.ids['ann']]]);
+      // A sick day and a holiday are both Away.
       expect(entriesOf(await calls.body(url))).toEqual([
-        { title: 'Sickness', from: '20261117', until: '20261118' },
-        { title: 'Annual leave', from: '20261207', until: '20261209' },
+        { title: 'Away', from: '20261117', until: '20261118' },
+        { title: 'Away', from: '20261207', until: '20261209' },
       ]);
-      // Max is Ann's manager: her sick day is time off, and nothing more.
-      expect(entriesOf(await calls.body(await calls.link('max'))).map((one) => one.title)).toEqual(['Ann: Time off', 'Ann: Annual leave']);
+      // Max is Ann's manager, and his feed holds his own days only.
+      expect(entriesOf(await calls.body(await calls.link('max')))).toEqual([]);
       const renewed = await w.send('ann', 'POST', `/api/v1/leave/${w.connectionId}/feed/renew`);
       expect(renewed.statusCode, renewed.body).toBe(200);
       const fresh = (JSON.parse(renewed.body) as { data: { link: string } }).data.link;
