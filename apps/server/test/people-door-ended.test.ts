@@ -98,7 +98,7 @@ for (const [dialect, available] of LEGS) {
       const fresh = String(next);
       await s.rows(`INSERT INTO ${real('employees')} (id) VALUES (${fresh})`);
       expect(await access(fresh)).toMatchObject({ state: 'none', why: 'NO_ACCOUNT' });
-      expect(await invite({ row: fresh, rehireOf: key, deliver: 'slip' })).toMatchObject({ outcome: 'invited', userId: user.id });
+      expect(await invite({ row: fresh, rehireOf: key })).toMatchObject({ outcome: 'invited', userId: user.id, emailSent: true });
       expect(await holderOf(fresh)).toBeNull();
       // Back on another row: the row they left is not theirs to bring back again.
       expect(await access(key)).toMatchObject({ state: 'none', why: 'NO_ACCOUNT' });

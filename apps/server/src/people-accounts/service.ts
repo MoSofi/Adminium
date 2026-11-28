@@ -252,6 +252,8 @@ export interface InviteContext {
   mail(user: User, invite: MintedInvite): Promise<boolean>;
   /** Queues "is this you?" to an account that already exists; whether it was queued. */
   mailConfirm(user: User, token: string, expiresAt: number): Promise<boolean>;
+  /** Whether mail can go out at all; asked once, before any line. */
+  mailReady(): Promise<boolean>;
   audit(entry: { category: 'rbac'; action: string; changes: { after: Record<string, unknown> } }): Promise<void>;
   /** The write path, for a rehire that moves the leaver's address to their new row. */
   writes?: Pick<ReturnType<typeof createWriteService>, 'update'> | undefined;
@@ -333,7 +335,10 @@ async function roleForStart(deps: PeopleDeps, door: PeopleDoor, start: string | 
   return role;
 }
 
-async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, at: number): Promise<InviteResult> {
+/** One request's context, with whether mail can go, asked once for every line. */
+type LineContext = InviteContext & { mailOn: boolean };
+
+async function inviteFree(deps: PeopleDeps, ctx: LineContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, at: number): Promise<InviteResult> {
   const { door, person, actorId } = ctx;
   const { start, zone } = await startAndZone(deps, ctx, row);
   const role = await roleForStart(deps, door, start, zone, at);
@@ -363,7 +368,8 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
   }
   const emailSent = bySlip ? false : await ctx.mail(user, invite);
   // HR holds the token only now, and only now does a later "seen" stop proving it was them.
-  const handed = bySlip || !emailSent;
+  // While mail is on, a link that could not be mailed stays unheld: it is not HR's to pass on.
+  const handed = bySlip || (!emailSent && !ctx.mailOn);
   if (handed) await users.stampCredentialIssued(user.id, actorId, at);
   await ctx.audit({ category: 'rbac', action: 'user.invite', changes: { after: { userId: user.id, via: 'people-door', table: person.table.id, row: rowKey, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed } } });
   return { row: rowKey, outcome: 'invited', userId: user.id, emailSent, ...(handed ? { slip: { token: invite.token, short: invite.short, expiresAt: invite.expiresAt } } : {}) };
@@ -375,7 +381,7 @@ async function inviteFree(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey
  * again only by a rehire naming the row it last held. Anything else is somebody
  * else's account, and not this door's to touch.
  */
-async function inviteHeld(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null = null): Promise<InviteResult> {
+async function inviteHeld(deps: PeopleDeps, ctx: LineContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null = null): Promise<InviteResult> {
   if (holder.status === 'suspended' && line.rehireOf !== undefined) {
     const rehired = await rehire(deps, ctx, row, rowKey, line, account, holder, at, left);
     if (rehired !== null) return rehired;
@@ -414,7 +420,7 @@ async function askToConfirm(deps: PeopleDeps, ctx: InviteContext, row: Row, rowK
  * so HR never has to empty the old row first (an app may hold each address
  * once).
  */
-async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null): Promise<InviteResult | null> {
+async function rehire(deps: PeopleDeps, ctx: LineContext, row: Row, rowKey: string, line: InviteLine, account: { key: string; mailbox: boolean }, holder: User, at: number, left: Row | null): Promise<InviteResult | null> {
   const { door, person, actorId } = ctx;
   const ended = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey: line.rehireOf! });
   if (ended === null || ended.userId !== holder.id || ended.liveUserId !== null || ended.endedAt === null) return null;
@@ -472,7 +478,7 @@ async function rehire(deps: PeopleDeps, ctx: InviteContext, row: Row, rowKey: st
   }
   const user = (await usersRepo(deps.meta).findById(holder.id)) ?? holder;
   const emailSent = bySlip ? false : await ctx.mail(user, invite);
-  const handed = bySlip || !emailSent;
+  const handed = bySlip || (!emailSent && !ctx.mailOn);
   if (handed) await usersRepo(deps.meta).stampCredentialIssued(holder.id, actorId, at);
   await ctx.audit({ category: 'rbac', action: 'user.rehire', changes: { after: { userId: holder.id, via: 'people-door', table: person.table.id, row: rowKey, rehireOf: line.rehireOf, roleIds: [role.id], inviteExpiresAt: invite.expiresAt, handed, ...(moves ? { addressMoved: true } : {}) } } });
   return { row: rowKey, outcome: 'invited', userId: holder.id, emailSent, ...(handed ? { slip: { token: invite.token, short: invite.short, expiresAt: invite.expiresAt } } : {}) };
@@ -489,31 +495,65 @@ export async function roleForRow(deps: PeopleDeps, door: PeopleDoor, person: Per
   return roleForStart(deps, door, start, zone, at);
 }
 
-async function inviteLine(deps: PeopleDeps, ctx: InviteContext, line: InviteLine, at: number): Promise<InviteResult> {
+/**
+ * What a line would invite: its row, and the account key it gives, or why the
+ * line is refused before any account is looked for.
+ */
+async function lineTarget(
+  deps: PeopleDeps,
+  ctx: InviteContext,
+  line: InviteLine,
+): Promise<{ refused: InviteResult } | { row: Row; rowKey: string; account: { key: string; mailbox: boolean }; left: Row | null }> {
   const { door, person } = ctx;
   const row = await readPerson(person, ctx.rows, line.row);
-  if (row === null) return { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' };
+  if (row === null) return { refused: { row: line.row, outcome: 'refused', reason: 'ROW_NOT_FOUND' } };
   const rowKey = rowKeyOf(person.table, row);
   const link = await personLinksRepo(deps.meta).findForRow({ installId: door.install.row.id, tableRef: person.table.id, rowKey });
   const held = accountOfRow(door, row, link ?? undefined);
-  if (await isSamplePerson(deps, person, row, held === null ? null : await usersRepo(deps.meta).findById(held))) return { row: rowKey, outcome: 'refused', reason: SAMPLE_PERSON };
-  if (held !== null) return { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' };
+  if (await isSamplePerson(deps, person, row, held === null ? null : await usersRepo(deps.meta).findById(held))) return { refused: { row: rowKey, outcome: 'refused', reason: SAMPLE_PERSON } };
+  if (held !== null) return { refused: { row: rowKey, outcome: 'refused', reason: 'HAS_ACCOUNT' } };
   let account = accountKeyOf(ctx, row, line);
   // A rehire onto a new row with no address yet comes back on the address of the row they left.
   const left = line.rehireOf === undefined || line.rehireOf === rowKey || line.signInName !== undefined ? null : await readPerson(person, ctx.rows, line.rehireOf);
   if ('refused' in account && account.refused === 'NO_ADDRESS' && left !== null) account = accountKeyOf(ctx, left, line);
-  if ('refused' in account) return { row: rowKey, outcome: 'refused', reason: account.refused };
+  if ('refused' in account) return { refused: { row: rowKey, outcome: 'refused', reason: account.refused } };
+  return { row, rowKey, account, left };
+}
+
+async function inviteLine(deps: PeopleDeps, ctx: LineContext, line: InviteLine, at: number): Promise<InviteResult> {
+  const target = await lineTarget(deps, ctx, line);
+  if ('refused' in target) return target.refused;
+  const { row, rowKey, account, left } = target;
   const holder = await usersRepo(deps.meta).findByEmail(account.key);
   if (holder !== null) return inviteHeld(deps, ctx, row, rowKey, line, account, holder, at, left);
   return inviteFree(deps, ctx, row, rowKey, line, account, at);
 }
 
-/** One outcome per line. A refused line never stops the others. */
+/** A slip asked for somebody with a mailbox: the link goes to them by mail, never from HR's hand. */
+function hasMailbox(): ConflictError {
+  return new ConflictError('This person has a mailbox, so the link goes to them by mail. A printed slip is only for somebody with no mailbox.', 'CONFLICT', { reason: 'HAS_MAILBOX' });
+}
+
+/**
+ * One outcome per line. A refused line never stops the others; only a slip
+ * asked for somebody with a mailbox while mail is on refuses the whole request.
+ */
 export async function invitePeople(deps: PeopleDeps, ctx: InviteContext, lines: readonly InviteLine[], at: number = Date.now()): Promise<InviteResult[]> {
+  const mailOn = await ctx.mailReady();
+  // An invitation to an address goes by mail, as a sign-in link does: a slip only while this install has no mail.
+  // Asked of every line before any is made, so a refused request changes nothing.
+  if (mailOn) {
+    for (const line of lines) {
+      if (line.deliver !== 'slip') continue;
+      const target = await lineTarget(deps, ctx, line);
+      if (!('refused' in target) && target.account.mailbox) throw hasMailbox();
+    }
+  }
   const out: InviteResult[] = [];
+  const lineCtx: LineContext = { ...ctx, mailOn };
   for (const line of lines) {
     try {
-      out.push(await inviteLine(deps, ctx, line, at));
+      out.push(await inviteLine(deps, lineCtx, line, at));
     } catch (error) {
       const reason = (error as { details?: { reason?: unknown } }).details?.reason;
       if (error instanceof ConflictError && typeof reason === 'string') out.push({ row: line.row, outcome: 'refused', reason });
@@ -594,7 +634,7 @@ export async function issueSignInLink(
   if (user.status !== 'invited' && user.status !== 'active') throw new ConflictError('This account is stopped. Ask whoever manages users.', 'CONFLICT', { reason: 'ACCOUNT_STOPPED' });
   for (const role of target.held) await assertInvitable(deps.meta, role, ctx.door);
   const bySlip = isNoMailbox(user.email);
-  if (deliver === 'slip' && !bySlip) throw new ConflictError('This person has a mailbox, so the link goes to them by mail. A printed slip is only for somebody with no mailbox.', 'CONFLICT', { reason: 'HAS_MAILBOX' });
+  if (deliver === 'slip' && !bySlip) throw hasMailbox();
   if (!bySlip && ctx.mailReady !== undefined && !(await ctx.mailReady())) throw new ConflictError('Mail isn’t set up here, so a link can’t reach them. Ask whoever runs the server to set up mail.', 'CONFLICT', { reason: 'MAIL_OFF' });
   const { start, zone } = await startAndZone(deps, ctx, target.row);
   const expiresAt = bySlip ? slipExpiry(at, start, zone) : at + INVITE_TOKEN_TTL_MS;

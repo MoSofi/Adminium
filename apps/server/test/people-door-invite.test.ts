@@ -4,10 +4,11 @@
  * person's start date, an account is made whole or not at all, and the token is
  * in the reply only when HR really is the one holding it.
  */
-import { passwordResetsRepo, personLinksRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { emailTemplatesRepo, passwordResetsRepo, personLinksRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dayIn, endOfDayIn, slipExpiry, workingDayAfter } from '../src/people-accounts/service.js';
+import { sessionCookie } from './auth-helpers.js';
 import { peopleApp } from './people-door.fixture.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -89,8 +90,42 @@ for (const [dialect, available] of LEGS) {
       expect(await heldRoles(today.userId!)).toEqual(['hr-employee']);
     });
 
-    it('a slip puts the token in the reply, stamps who held it, and it opens the account', async () => {
-      const got = await invite('hana', { row: await row({ email: 'slip@example.test', start: day(1) }), deliver: 'slip' });
+    it('a slip for somebody with an address, while mail is on: 409 HAS_MAILBOX, and no line of the request is made', async () => {
+      await s.emails();
+      const links = async () => (await s.meta.db.selectFrom('adminium_person_links').select('id').execute()).length;
+      const before = await links();
+      const other = await row({ email: 'other@example.test', start: day(-1) });
+      const slipped = await row({ email: 'Has.Mailbox@example.test', start: day(1) });
+      const res = await s.send('hana', 'POST', url, { rows: [{ row: other }, { row: slipped, deliver: 'slip' }] });
+      expect(said(res)).toBe('409 CONFLICT');
+      expect((res.json() as { error: { details?: { reason?: string } } }).error.details?.reason).toBe('HAS_MAILBOX');
+      expect(res.body).not.toMatch(/"token"/);
+      for (const email of ['other@example.test', 'has.mailbox@example.test']) expect(await usersRepo(s.meta).findByEmail(email)).toBeNull();
+      expect(await links()).toBe(before);
+      expect(await s.emails()).toEqual([]);
+      // The same request by mail goes.
+      const mailed = await invite('hana', { row: slipped });
+      expect(mailed).toMatchObject({ outcome: 'invited', emailSent: true });
+      expect(mailed.slip).toBeUndefined();
+    });
+
+    it('while mail is on and the invitation cannot be mailed, HR is never handed the link', async () => {
+      const templates = emailTemplatesRepo(s.meta);
+      const rows = await templates.siblings('user-invite');
+      for (const one of rows) await templates.patch(one.id, { enabled: false });
+      try {
+        const got = await invite('hana', { row: await row({ email: 'unmailed@example.test', start: day(1) }) });
+        expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
+        expect(got.slip).toBeUndefined();
+        expect((await usersRepo(s.meta).findById(got.userId!))!.credentialIssuedBy).toBeNull();
+      } finally {
+        for (const one of rows) await templates.patch(one.id, { enabled: one.enabled });
+      }
+    });
+
+    it('while mail is off (MAIL_OFF) a slip is allowed: the token is in the reply, stamped, and the person is told on first use', async () => {
+      const key = await row({ email: 'slip@example.test', start: day(1) });
+      const got = await s.mailOff(() => invite('hana', { row: key, deliver: 'slip' }));
       expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
       expect(got.slip?.token).toMatch(/^[0-9A-HJKMNP-TV-Z]{10}$/);
       expect((got.slip as unknown as { short: string }).short).toBe(`${got.slip!.token.slice(0, 5)}-${got.slip!.token.slice(5)}`);
@@ -101,6 +136,17 @@ for (const [dialect, available] of LEGS) {
       const redeemed = await s.app.inject({ method: 'POST', url: '/api/v1/auth/password/reset', remoteAddress: '10.77.0.1', payload: { token: got.slip!.token, newPassword: 'Correct-Horse-Battery-9!' } });
       expect(redeemed.statusCode, redeemed.body).toBe(200);
       expect((await usersRepo(s.meta).findById(user.id))!.status).toBe('active');
+      // On first use they see that HR issued it.
+      const login = await s.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.77.0.2', payload: { email: 'slip@example.test', password: 'Correct-Horse-Battery-9!' } });
+      const me = await s.app.inject({ method: 'GET', url: '/api/v1/me', headers: { cookie: sessionCookie(login.headers['set-cookie']) } });
+      expect((me.json() as { data: { signInIssued: unknown } }).data.signInIssued).toEqual({ at: user.credentialIssuedAt });
+    });
+
+    it('while mail is off, an invitation asked by mail is a slip too', async () => {
+      const got = await s.mailOff(async () => invite('hana', { row: await row({ email: 'mail.off@example.test', start: day(1) }) }));
+      expect(got).toMatchObject({ outcome: 'invited', emailSent: false });
+      expect(got.slip?.token).toBeTruthy();
+      expect((await usersRepo(s.meta).findById(got.userId!))!.credentialIssuedBy).toBe(s.ids['hana']);
     });
 
     it('a person with no mailbox gets a sign-in name, a slip, and no mail', async () => {

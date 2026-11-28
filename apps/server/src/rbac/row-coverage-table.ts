@@ -551,6 +551,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/me/notifications': noRows('A person\'s own profile, preferences, notices and layouts.'),
   'POST /api/v1/me/notifications/:id/read': noRows('A person\'s own profile, preferences, notices and layouts.'),
   'POST /api/v1/me/notifications/read-all': noRows('A person\'s own profile, preferences, notices and layouts.'),
+  'POST /api/v1/me/sign-in-issued/dismiss': noRows('A person\'s own profile, preferences, notices and layouts.'),
   'GET /api/v1/me/summaries': noRows('The names of the rules that make this person a summary: no row of any table.'),
   'POST /api/v1/me/summaries/:ruleId/send': rows(['list', 'own'], 'A person\'s own summary, asked for by them: the rule\'s sections read as that person, as the job reads them.'),
   'GET /api/v1/me/prefs': noRows('A person\'s own profile, preferences, notices and layouts.'),
