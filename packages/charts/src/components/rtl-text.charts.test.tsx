@@ -21,6 +21,7 @@ import { Funnel } from './Funnel.js';
 import { RankingBars } from './RankingBars.js';
 import { RidgelineChart } from './RidgelineChart.js';
 import { SankeyChart } from './SankeyChart.js';
+import { TimelineLanesChart } from './TimelineLanesChart.js';
 import { Treemap } from './Treemap.js';
 import { WordCloud } from './WordCloud.js';
 
@@ -153,5 +154,24 @@ describe('SankeyChart under rtl', () => {
       { from: 'b', to: 'c', weight: 8 },
     ];
     expectPinnedOnlyUnderRtl((dir) => <SankeyChart nodes={nodes} links={links} labels={{ label: 'Hiring' }} dir={dir} />);
+  });
+});
+
+describe('TimelineLanesChart under rtl', () => {
+  it('keeps its lane labels, pills and axis left to right (an LTR island) only under rtl', () => {
+    const lanes = ['Hiring', 'Onboarding'];
+    const events = [
+      { lane: 'Hiring', position: 0.2, label: 'Offer' },
+      { lane: 'Onboarding', position: 0.7, label: 'Day one' },
+    ];
+    expectPinnedOnlyUnderRtl((dir) => (
+      <TimelineLanesChart
+        lanes={lanes}
+        events={events}
+        axisLabels={['Jan', 'Feb', 'Mar']}
+        labels={{ label: 'Plan' }}
+        dir={dir}
+      />
+    ));
   });
 });
