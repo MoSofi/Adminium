@@ -795,7 +795,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         schema: {
           params: z.object({ connectionId: z.string().min(1).max(64) }),
           body: z.object({ kind: z.string().min(1).max(32), year: z.number().int().min(1970).max(9999).optional(), scope: z.object({ employee_id: z.string().min(1).max(64).optional() }).strict().optional(), input: z.record(z.string(), z.unknown()).optional() }).strict(),
-          response: { 201: runPage },
+          response: { 201: z.object({ data: runPage.shape.data.extend({ sampleSkipped: z.number() }) }) },
         },
       },
       async (request, reply) => {
