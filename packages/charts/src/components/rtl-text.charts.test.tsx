@@ -18,6 +18,7 @@ import { demoBullet, demoRanking } from '../demo/barsRanking.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { BulletChart } from './BulletChart.js';
 import { Funnel } from './Funnel.js';
+import { HeatCalendarChart } from './HeatCalendarChart.js';
 import { LineAreaChart } from './LineAreaChart.js';
 import { MultiLineChart } from './MultiLineChart.js';
 import { RankingBars } from './RankingBars.js';
@@ -218,5 +219,15 @@ describe('MultiLineChart under rtl', () => {
       expect(t.getAttribute('direction')).toBe('ltr');
       expect(t.getAttribute('unicode-bidi')).toBe('plaintext');
     }
+  });
+});
+
+describe('HeatCalendarChart under rtl', () => {
+  it('pins its weekday, month and legend labels to physical anchors only under rtl', () => {
+    const points = Array.from({ length: 60 }, (_, i) => ({
+      t: new Date(Date.UTC(2026, 8, 1 + i)),
+      v: (i * 7) % 11,
+    }));
+    expectPinnedOnlyUnderRtl((dir) => <HeatCalendarChart points={points} labels={{ label: 'Activity' }} dir={dir} />);
   });
 });
