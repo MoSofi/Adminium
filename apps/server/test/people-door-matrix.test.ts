@@ -399,6 +399,30 @@ for (const engine of META_ENGINES) {
         expect((await redeem(back.slip!.token)).statusCode).toBe(200);
         expect(await holder(key)).toBe(user.id);
       });
+
+      it('GET /users/:id says when their access ends, to whoever may read the user', async () => {
+        const { manifestsRepo } = await import('@adminium/meta');
+        const { peopleDoorOf } = await import('../src/people-accounts/guard.js');
+        const { personTableOf, setAccessEnd } = await import('../src/people-accounts/service.js');
+        const { key, user } = await person();
+        const read = async () => s.get('owner', `/api/v1/users/${user.id}`);
+        expect((await read()).json()).toMatchObject({ id: user.id, status: 'active', accessEndsAt: null });
+        const install = (await manifestsRepo(s.meta, { encrypt: (v) => v, decrypt: (v) => v }).list('app')).find((one) => one.row.manifestKey === 'hr')!;
+        const door = peopleDoorOf(install)!;
+        const deps = { meta: s.meta, manager: s.manager, viewFor: (id: string) => factsViewFor(s.meta, id) };
+        const set = await setAccessEnd(deps, { door, person: (await personTableOf(deps, door))!, actorId: null, rowKey: key, lastDay: '2031-07-01' });
+        expect(set.accessEndsAt).toBeGreaterThan(Date.now());
+        const res = await read();
+        expect(res.statusCode, res.body).toBe(200);
+        expect(res.json()).toMatchObject({ id: user.id, status: 'active', accessEndsAt: set.accessEndsAt });
+        // Whoever may not read users today may not read this either: a console viewer, and HR behind the screens-only wall.
+        const viewer = await person(['viewer']);
+        expect(said(await s.app.inject({ method: 'GET', url: `/api/v1/users/${user.id}`, headers: { cookie: viewer.cookie } }))).toBe('403 FORBIDDEN');
+        expect(said(await s.get('hana', `/api/v1/users/${user.id}`))).toBe('403 APP_SCREENS_ONLY');
+        await usersRepo(s.meta).setAccessEnd(user.id, Date.now() - 1);
+        await runLeaving();
+        expect((await read()).json()).toMatchObject({ status: 'suspended', accessEndsAt: null });
+      });
     });
 
     describe('7. a link that could not be written', () => {

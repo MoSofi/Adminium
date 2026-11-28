@@ -56,6 +56,7 @@ import {
   userListQuery,
   userListReply,
   userPatchBody,
+  userReadReply,
   userReply,
   userRolesPutBody,
   type UserDto,
@@ -356,8 +357,11 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get(
     '/users/:id',
-    { ...guarded, schema: { params: userIdParams, response: { 200: userReply } } },
-    async (request) => dtoFor(await mustFindUser(request.params.id)),
+    { ...guarded, schema: { params: userIdParams, response: { 200: userReadReply } } },
+    async (request) => {
+      const user = await mustFindUser(request.params.id);
+      return { ...(await dtoFor(user)), accessEndsAt: user.accessEndsAt };
+    },
   );
 
   app.patch(

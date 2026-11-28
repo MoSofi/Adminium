@@ -139,3 +139,5 @@ export const userRolesPutBody = z.object({
 export type UserRolesPutBody = z.infer<typeof userRolesPutBody>;
 
 export const userReply = userDto;
+/** One person read alone: with when their access ends (the leaving run's date), null when it doesn't. */
+export const userReadReply = userDto.extend({ accessEndsAt: z.number().nullable() });
