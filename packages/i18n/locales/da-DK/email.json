@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "HR lavede en ny adgang til din konto, og den blev brugt til at vælge din adgangskode. Hvis det ikke var dig, så sig det til HR eller den, der styrer konti her.",
     "title": "HR udstedte et login til dig den {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Godkendt",
+      "waiting": "Venter"
+    },
+    "closing": {
+      "carries": "Overføres",
+      "wouldLapse": "Ville bortfalde",
+      "noNotice": "Kan ikke bortfalde (intet varsel)",
+      "away": "Kan ikke bortfalde (væk)"
+    },
+    "teams": {
+      "none": "Intet team"
+    },
+    "tiles": {
+      "people": "Personer",
+      "active": "Aktiv",
+      "joining": "Start",
+      "leaving": "Fratræden",
+      "awayToday": "Væk i dag",
+      "waiting": "Venter på afgørelse",
+      "waitingManager": "Hos en leder",
+      "waitingHr": "Hos HR",
+      "waitingChange": "Ændringer ønsket",
+      "taken": "Afholdt, dage",
+      "booked": "Booket, dage",
+      "pending": "Venter, dage"
+    },
+    "needsYou": {
+      "what": "Hvad",
+      "contested": "Omstridte dage",
+      "atHr": "Venter hos HR",
+      "notices": "Varsler ved årets udgang",
+      "starts": "Starter",
+      "lastDay": "Sidste dag",
+      "confidential": "Fortrolige dokumenter, der forfalder"
+    }
   }
 }

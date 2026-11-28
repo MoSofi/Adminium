@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "人力资源部为您的账户创建了新的登录方式，并已用它设置了您的密码。如果这不是您本人，请告诉人力资源部或此处管理账户的人。",
     "title": "人力资源部于 {date} 为您签发了登录凭据"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "已批准",
+      "waiting": "待审批"
+    },
+    "closing": {
+      "carries": "结转",
+      "wouldLapse": "将失效",
+      "noNotice": "不能失效（未通知）",
+      "away": "不能失效（不在岗）"
+    },
+    "teams": {
+      "none": "无团队"
+    },
+    "tiles": {
+      "people": "人员",
+      "active": "在职",
+      "joining": "入职",
+      "leaving": "离职",
+      "awayToday": "今日不在",
+      "waiting": "待决定",
+      "waitingManager": "待经理审批",
+      "waitingHr": "待人事部门审批",
+      "waitingChange": "已要求修改",
+      "taken": "已休（天）",
+      "booked": "已预订（天）",
+      "pending": "待审批（天）"
+    },
+    "needsYou": {
+      "what": "事项",
+      "contested": "名额争抢的日期",
+      "atHr": "待人事部门处理",
+      "notices": "年末通知",
+      "starts": "入职",
+      "lastDay": "最后一天",
+      "confidential": "即将到期的保密文件"
+    }
   }
 }

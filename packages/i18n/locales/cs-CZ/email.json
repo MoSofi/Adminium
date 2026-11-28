@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "Personální oddělení vytvořilo nový přístup k vašemu účtu a bylo jím nastaveno vaše heslo. Pokud jste to nebyli vy, řekněte to personálnímu oddělení nebo tomu, kdo zde spravuje účty.",
     "title": "Personální oddělení pro vás {date} vydalo přihlášení"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Schváleno",
+      "waiting": "Čeká"
+    },
+    "closing": {
+      "carries": "Převádí se",
+      "wouldLapse": "Propadlo by",
+      "noNotice": "Nemůže propadnout (bez upozornění)",
+      "away": "Nemůže propadnout (nepřítomní)"
+    },
+    "teams": {
+      "none": "Bez týmu"
+    },
+    "tiles": {
+      "people": "Lidé",
+      "active": "Aktivní",
+      "joining": "Nástup",
+      "leaving": "Odchod",
+      "awayToday": "Dnes mimo",
+      "waiting": "Čeká na rozhodnutí",
+      "waitingManager": "U vedoucího",
+      "waitingHr": "U personálního oddělení",
+      "waitingChange": "Požadovány změny",
+      "taken": "Vyčerpáno, dny",
+      "booked": "Naplánováno, dny",
+      "pending": "Čeká, dny"
+    },
+    "needsYou": {
+      "what": "Co",
+      "contested": "Sporné dny",
+      "atHr": "Čeká u personálního oddělení",
+      "notices": "Upozornění ke konci roku",
+      "starts": "Nástupy",
+      "lastDay": "Poslední den",
+      "confidential": "Důvěrné dokumenty s blížícím se termínem"
+    }
   }
 }

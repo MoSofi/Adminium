@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "HR made a new way in to your account, and it was used to set your password. If that wasn’t you, tell HR or whoever manages accounts here.",
     "title": "HR issued a sign-in for you on {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Approved",
+      "waiting": "Waiting"
+    },
+    "closing": {
+      "carries": "Carry over",
+      "wouldLapse": "Would lapse",
+      "noNotice": "Can’t lapse (no notice)",
+      "away": "Can’t lapse (away)"
+    },
+    "teams": {
+      "none": "No team"
+    },
+    "tiles": {
+      "people": "People",
+      "active": "Active",
+      "joining": "Joining",
+      "leaving": "Leaving",
+      "awayToday": "Away today",
+      "waiting": "Waiting for a decision",
+      "waitingManager": "At a manager",
+      "waitingHr": "At HR",
+      "waitingChange": "Changes asked",
+      "taken": "Taken, days",
+      "booked": "Booked, days",
+      "pending": "Waiting, days"
+    },
+    "needsYou": {
+      "what": "What",
+      "contested": "Contested days",
+      "atHr": "Waiting at HR",
+      "notices": "Year-end notices",
+      "starts": "Starts",
+      "lastDay": "Last day",
+      "confidential": "Confidential documents falling due"
+    }
   }
 }

@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "人力資源部為您的帳戶建立了新的登入方式，並已用它設定了您的密碼。如果這不是您本人，請告訴人力資源部或此處管理帳戶的人。",
     "title": "人力資源部於 {date} 為您簽發了登入憑證"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "已核准",
+      "waiting": "待審核"
+    },
+    "closing": {
+      "carries": "結轉",
+      "wouldLapse": "將失效",
+      "noNotice": "不能失效（未通知）",
+      "away": "不能失效（不在崗）"
+    },
+    "teams": {
+      "none": "無團隊"
+    },
+    "tiles": {
+      "people": "人員",
+      "active": "在職",
+      "joining": "到職",
+      "leaving": "離職",
+      "awayToday": "今日不在",
+      "waiting": "待決定",
+      "waitingManager": "待主管審核",
+      "waitingHr": "待人資部門審核",
+      "waitingChange": "已要求修改",
+      "taken": "已休（天）",
+      "booked": "已預訂（天）",
+      "pending": "待審核（天）"
+    },
+    "needsYou": {
+      "what": "事項",
+      "contested": "名額爭搶的日期",
+      "atHr": "待人資部門處理",
+      "notices": "年終通知",
+      "starts": "到職",
+      "lastDay": "最後一天",
+      "confidential": "即將到期的機密文件"
+    }
   }
 }

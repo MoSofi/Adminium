@@ -1115,5 +1115,43 @@
   "signInIssued": {
     "body": "Die Personalabteilung hat einen neuen Zugang zu Ihrem Konto erstellt, und damit wurde Ihr Passwort festgelegt. Wenn Sie das nicht waren, sagen Sie es der Personalabteilung oder der Person, die hier die Konten verwaltet.",
     "title": "Die Personalabteilung hat am {date} eine Anmeldung für Sie ausgestellt"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Genehmigt",
+      "waiting": "Wartet"
+    },
+    "closing": {
+      "carries": "Wird übertragen",
+      "wouldLapse": "Würde verfallen",
+      "noNotice": "Kann nicht verfallen (kein Hinweis)",
+      "away": "Kann nicht verfallen (abwesend)"
+    },
+    "teams": {
+      "none": "Kein Team"
+    },
+    "tiles": {
+      "people": "Personen",
+      "active": "Aktiv",
+      "joining": "Eintritt",
+      "leaving": "Austritt",
+      "awayToday": "Heute abwesend",
+      "waiting": "Wartet auf Entscheidung",
+      "waitingManager": "Bei einer Führungskraft",
+      "waitingHr": "Bei der Personalabteilung",
+      "waitingChange": "Änderungen erbeten",
+      "taken": "Genommen, Tage",
+      "booked": "Gebucht, Tage",
+      "pending": "Wartet, Tage"
+    },
+    "needsYou": {
+      "what": "Was",
+      "contested": "Überbuchte Tage",
+      "atHr": "Wartet bei der Personalabteilung",
+      "notices": "Hinweise zum Jahresende",
+      "starts": "Eintritte",
+      "lastDay": "Letzter Tag",
+      "confidential": "Vertrauliche Dokumente, die fällig werden"
+    }
   }
 }
