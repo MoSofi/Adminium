@@ -125,6 +125,7 @@ export function peopleAccountsRoutes(deps: ClaimDeps): FastifyPluginAsyncZod {
           mail: (user, invite) => queueInviteMail({ meta: deps.meta, ...(secret === undefined ? {} : { secret }) }, request, user, invite, actorId),
           mailConfirm: (user, token, expiresAt) => queuePersonLinkMail({ meta: deps.meta, ...(secret === undefined ? {} : { secret }) }, request, user, token, expiresAt),
           audit: (entry) => app.rbac.audit(request, entry),
+          writes: deps.writes,
         }, request.body.rows, app.rbac.now());
         // A reply may carry a working sign-in link.
         void reply.header('cache-control', 'no-store');
