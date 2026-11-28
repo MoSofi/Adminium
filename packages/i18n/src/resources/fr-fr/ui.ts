@@ -1649,6 +1649,10 @@ export default {
       "wholeOnly": {
         "title": "Réservé à toute l’équipe",
         "body": "Ce chiffre est celui de toute l’équipe. Il ne vous est pas affiché, car votre rôle ne lit qu’une partie des lignes à partir desquelles il est calculé."
+      },
+      "switchedOff": {
+        "title": "Désactivé",
+        "body": "Le rapport des absences par équipe est désactivé. Il peut être activé dans les Paramètres."
       }
     },
     "files": {

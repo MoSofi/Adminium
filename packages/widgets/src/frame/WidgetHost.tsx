@@ -181,12 +181,15 @@ export function WidgetHost({
    * (`TEAM_FIGURE_WHOLE_ONLY`). That is no failure and there is nothing to
    * try again: the card says so in plain words, with no figure at all.
    */
-  const wholeOnly = data.status === 'error' && (data.error as { code?: unknown } | null | undefined)?.code === 'TEAM_FIGURE_WHOLE_ONLY';
+  const refusal = data.status === 'error' ? (data.error as { code?: unknown } | null | undefined)?.code : undefined;
+  const wholeOnly = refusal === 'TEAM_FIGURE_WHOLE_ONLY';
+  // The leave figure by team, while the install has the absence-by-team report switched off: a setting, no failure either.
+  const switchedOff = refusal === 'LEAVE_TEAM_REPORT_OFF';
   const state: WidgetFrameState = missing
     ? 'loaded'
     : data.status === 'loading'
       ? 'skeleton'
-      : wholeOnly
+      : wholeOnly || switchedOff
         ? 'empty'
         : data.status === 'error'
         ? 'error'
@@ -340,9 +343,14 @@ export function WidgetHost({
               title: t('ui:widgets.system.wholeOnly.title', 'For the whole team only'),
               body: t('ui:widgets.system.wholeOnly.body', 'This figure is the whole team’s. It is not shown to you, because your role reads only some of the rows it is worked out from.'),
             }
-          : emptyOverride === undefined
-            ? undefined
-            : { title: emptyOverride.titleKey, body: emptyOverride.bodyKey }
+          : switchedOff
+            ? {
+                title: t('ui:widgets.system.switchedOff.title', 'Switched off'),
+                body: t('ui:widgets.system.switchedOff.body', 'The absence by team report is switched off. It can be switched on in Settings.'),
+              }
+            : emptyOverride === undefined
+              ? undefined
+              : { title: emptyOverride.titleKey, body: emptyOverride.bodyKey }
       }
       errorMessage={data.status === 'error' ? errorMessageOf(data.error) : undefined}
       onRetry={data.refetch}

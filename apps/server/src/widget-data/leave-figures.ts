@@ -14,6 +14,12 @@
  * under a key of their own in the widget cache, and each binding picks its
  * figure. Their tables are every leave table, so a write to any drops them.
  *
+ * The figure by team is the absence-by-team report's, behind the same
+ * switch: while the install has it off, the binding answers no team and is
+ * refused `403 LEAVE_TEAM_REPORT_OFF` with the report's words, which the card
+ * shows as they are. Its answer is kept with the switch's table among its
+ * own, so turning the switch off drops it.
+ *
  * One figure stands apart: the confidential count `needs-you` may carry. It
  * is the reader's own, answered only to a holder of that table's read whom no
  * row limit holds there, as a bare number. It counts rows and opens none; on a
@@ -39,7 +45,7 @@ import { rowTestOf } from '../crud/row-limit-context.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import type { WriteTarget } from '../crud/write-context.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
-import type { LeaveFigureSet, LeaveSetupFigures, LeaveTiles, NeedsYouLine } from '../leave/figures.js';
+import { TeamReportOffError, type LeaveFigureSet, type LeaveSetupFigures, type LeaveTiles, type NeedsYouLine } from '../leave/figures.js';
 import type { LeaveRuntime } from '../leave/types.js';
 import type { WidgetDataCache } from './cache.js';
 import type { ColumnMeta } from './shapers.js';
@@ -153,6 +159,10 @@ export async function answerLeaveFigures(input: {
     return { shaped: { shape: 'record', row, columns: [number('people'), number('sample'), number('patterns'), number('types'), number('linked')], asOf: today }, tables, keep: true };
   }
 
+  // One switch for the report and this figure: off, no team is answered, and the report's words say why.
+  if (ask.figure === 'by-team' && !(await figures.absenceByTeamOn(target, rule))) throw new TeamReportOffError();
+  const answered = ask.figure === 'by-team' && rule.absenceByTeam !== undefined ? [...tables, rule.absenceByTeam.table] : tables;
+
   const year = ask.year ?? core.yearOf(today);
   const key = `${input.setKey}:${String(year)}`;
   let set = input.cache.get(key) as LeaveFigureSet | undefined;
@@ -162,7 +172,7 @@ export async function answerLeaveFigures(input: {
   }
   const logged = { counted: false };
   const shaped = await shapeOf(input, ask, set, logged);
-  return { shaped, tables, keep: !logged.counted };
+  return { shaped, tables: answered, keep: !logged.counted };
 }
 
 async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: NonNullable<QueryDescriptor['leave']>, set: LeaveFigureSet, logged: { counted: boolean }): Promise<ShapedLeaveFigures> {

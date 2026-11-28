@@ -109,6 +109,24 @@ describe('WidgetHost', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
+  it('the figure by team while its switch is off → plain words saying where to switch it on, nothing to retry', () => {
+    const refetch = vi.fn();
+    render(
+      <WidgetHost
+        widgetId="test-stat-card"
+        instanceId="inst-switched-off"
+        config={{ emptyState: { titleKey: 'No targets set' } }}
+        data={{ status: 'error', error: Object.assign(new Error('The absence by team report is switched off.'), { code: 'LEAVE_TEAM_REPORT_OFF' }), refetch }}
+        registry={registry}
+      />,
+    );
+    expect(hostState()).toBe('empty');
+    expect(screen.getByText('Switched off')).toBeDefined();
+    expect(screen.getByText('The absence by team report is switched off. It can be switched on in Settings.')).toBeDefined();
+    expect(screen.queryByText('No targets set')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('success with empty payload (per dataContract) → empty state', () => {
     render(
       <WidgetHost

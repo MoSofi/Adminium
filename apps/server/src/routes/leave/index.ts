@@ -58,7 +58,7 @@ import type { LeaveFeed } from '../../leave/feed.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
 import { seenStatusOf } from '../../leave/card.js';
 import { stampAfter } from '../../leave/stamp.js';
-import { TEAM_REPORT_MAX_DAYS } from '../../leave/figures.js';
+import { TEAM_REPORT_MAX_DAYS, TeamReportOffError } from '../../leave/figures.js';
 import { LeaveRetried, moveOfVerb, notOffered } from '../../leave/verbs/index.js';
 import { mapDbError } from '../data/index.js';
 import { declaredColumns, staffRetryKey } from '../data/staff-quote.js';
@@ -872,7 +872,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         const { runtime, target, rule, userId } = await theLeaveTable(request, request.params.connectionId);
         const figures = runtime.figures;
         if (figures === undefined || !(await figures.isHr(target, userId))) throw new NotFoundError('There is no leave here.');
-        if (!(await figures.absenceByTeamOn(target, rule))) throw new AppError(403, 'LEAVE_TEAM_REPORT_OFF', 'The absence by team report is switched off. It can be switched on in Settings.');
+        if (!(await figures.absenceByTeamOn(target, rule))) throw new TeamReportOffError();
         const today = await venueDayOf(deps.meta, request.params.connectionId, new Date(runtime.clock()));
         const from = request.query.from ?? leaveCore.yearStart(leaveCore.yearOf(today));
         const to = request.query.to ?? today;

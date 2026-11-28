@@ -22,6 +22,7 @@ import { labelColumnFor } from '../crud/labels.js';
 import type { Row } from '../crud/mask.js';
 import type { WriteTarget } from '../crud/write-context.js';
 import { sameValue } from '../crud/write-values.js';
+import { AppError } from '../errors.js';
 import { deciderRequestOf, loadDoor, type DoorFacts } from './door-facts.js';
 import { todayOf, type LeavePerson } from './facts.js';
 import type { LeaveFigureSet, LeaveSetupFigures, LeaveTeam, LeaveTeamReport, LeaveWeek, NeedsYouLine, SetupGap } from './figure-types.js';
@@ -94,6 +95,18 @@ export function smallGroupsDropped(teams: readonly (LeaveTeam & { days: number }
 
 /** The longest period the absence-by-team report reads: a leave year, a leap day included. */
 export const TEAM_REPORT_MAX_DAYS = 366;
+
+/**
+ * The absence-by-team report, or the Overview's figure by team, asked while
+ * the install has them switched off: one switch for both, and the same words.
+ */
+export class TeamReportOffError extends AppError {
+  override readonly name = 'TeamReportOffError';
+
+  constructor() {
+    super(403, 'LEAVE_TEAM_REPORT_OFF', 'The absence by team report is switched off. It can be switched on in Settings.');
+  }
+}
 
 /**
  * Whether the install has switched the absence-by-team report on: the

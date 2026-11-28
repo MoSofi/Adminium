@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
 import { smallGroupsDropped } from '../src/leave/figures.js';
-import { leaveAppManifest, leaveDoorWorld, PERSON, TYPE, withHrReadPii, type ExtraPerson, type LeaveWorld } from './leave-world.helpers.js';
+import { leaveAppManifest, leaveDoorWorld, PERSON, TYPE, withHrReadPii, withTeamReportSwitch, type ExtraPerson, type LeaveWorld } from './leave-world.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
 const team = (key: string, people: number, days = 1) => ({ key, label: key, people, days });
@@ -56,7 +56,9 @@ for (const [dialect, available] of LEGS) {
     const moveTo = (ids: readonly number[], position: number) => w.rows(`UPDATE ${w.real('employees')} SET position_id = ${String(position)} WHERE id IN (${ids.join(', ')})`);
 
     beforeAll(async () => {
-      w = await leaveDoorWorld(dialect, withHrReadPii(leaveAppManifest()), MORE);
+      w = await leaveDoorWorld(dialect, withTeamReportSwitch(withHrReadPii(leaveAppManifest())), MORE);
+      // The figure by team is behind the absence-by-team switch: on here.
+      await w.rows(`INSERT INTO ${w.real('settings')} (id, absence_by_team_on) VALUES (1, ${dialect === 'postgres' ? 'true' : '1'})`);
       await w.rows(`INSERT INTO ${w.real(refOf('positions'))} (id, department_id) VALUES (3, '30')`);
       await moveTo([11, 12, 13, 14, 15], 3);
       await taken(PERSON.ann, 'ann', '2026-02-02', 1500);

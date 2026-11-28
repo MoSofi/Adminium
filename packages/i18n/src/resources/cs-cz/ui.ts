@@ -1649,6 +1649,10 @@ export default {
       "wholeOnly": {
         "title": "Jen pro celý tým",
         "body": "Tento údaj je za celý tým. Nezobrazuje se vám, protože vaše role čte jen část řádků, ze kterých se počítá."
+      },
+      "switchedOff": {
+        "title": "Vypnuto",
+        "body": "Přehled nepřítomnosti podle týmů je vypnutý. Zapnout ho lze v Nastavení."
       }
     },
     "files": {

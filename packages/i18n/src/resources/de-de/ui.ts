@@ -1649,6 +1649,10 @@ export default {
       "wholeOnly": {
         "title": "Nur für das ganze Team",
         "body": "Diese Zahl gilt für das ganze Team. Sie wird Ihnen nicht angezeigt, weil Ihre Rolle nur einen Teil der Zeilen liest, aus denen sie berechnet wird."
+      },
+      "switchedOff": {
+        "title": "Ausgeschaltet",
+        "body": "Der Bericht „Abwesenheit nach Team“ ist ausgeschaltet. Er kann in den Einstellungen eingeschaltet werden."
       }
     },
     "files": {

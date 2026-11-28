@@ -1649,6 +1649,10 @@ export default {
       "wholeOnly": {
         "title": "Kun for hele teamet",
         "body": "Dette tal gælder hele teamet. Det vises ikke for dig, fordi din rolle kun læser nogle af de rækker, det er beregnet ud fra."
+      },
+      "switchedOff": {
+        "title": "Slået fra",
+        "body": "Rapporten over fravær pr. team er slået fra. Den kan slås til under Indstillinger."
       }
     },
     "files": {

@@ -56631,6 +56631,14 @@
     "srcHash": "f43a01539b28",
     "status": "mt"
   },
+  "ui.widgets.system.switchedOff.body": {
+    "status": "mt",
+    "srcHash": "fed2149cc51c"
+  },
+  "ui.widgets.system.switchedOff.title": {
+    "status": "mt",
+    "srcHash": "a18609ea6505"
+  },
   "ui.widgets.system.wholeOnly.body": {
     "status": "mt",
     "srcHash": "40631bc64a7a"

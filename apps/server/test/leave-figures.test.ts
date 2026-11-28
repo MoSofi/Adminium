@@ -10,13 +10,14 @@
  * December, which she has asked to move; Bob waits on two requests and his
  * last day is the 27th; Nia, who reports to nobody, waits at HR; Ned starts on
  * Monday, in no team yet. Bob's public holidays charged to his allowance are
- * spent leave, and nobody's absence.
+ * spent leave, and nobody's absence. The absence-by-team switch is on, as the
+ * figure by team needs it.
  */
 import { userPrefsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refOf } from '../../../packages/manifest/test/leave-fixture.js';
-import { asking, leaveAppManifest, leaveDoorWorld, PERSON, TYPE, withHrReadPii, type LeaveWorld } from './leave-world.helpers.js';
+import { asking, leaveAppManifest, leaveDoorWorld, PERSON, TYPE, withHrReadPii, withTeamReportSwitch, type LeaveWorld } from './leave-world.helpers.js';
 import { LEGS, said } from './whole-server.helpers.js';
 
 const NIA = 6;
@@ -65,7 +66,8 @@ for (const [dialect, available] of LEGS) {
       w.rows(`INSERT INTO ${w.real('leave_days')} (employee_id, person_user_id, leave_type_id, day, part, units, live, state, kind) VALUES ('${String(person)}', '${w.ids[who]!}', '${String(TYPE.annual)}', '${day}', 'am', ${String(units)}, 1, 'approved', '${kind}')`);
 
     beforeAll(async () => {
-      w = await leaveDoorWorld(dialect, withHrReadPii(leaveAppManifest()));
+      w = await leaveDoorWorld(dialect, withTeamReportSwitch(withHrReadPii(leaveAppManifest())));
+      await w.rows(`INSERT INTO ${w.real('settings')} (id, absence_by_team_on) VALUES (1, ${dialect === 'postgres' ? 'true' : '1'})`);
       await asked('ann', PERSON.ann, '2026-11-24', '2026-11-24', true);
       await asked('ann', PERSON.ann, '2026-11-25');
       const december = await asked('ann', PERSON.ann, '2026-12-07', '2026-12-07', true);
@@ -131,6 +133,31 @@ for (const [dialect, available] of LEGS) {
       const reply = await figure('hana', 'categorical', { figure: 'by-team' });
       expect(reply.statusCode, reply.body).toBe(200);
       expect(result(reply)).toMatchObject({ items: [], total: 0, withheld: [{ key: '', label: 'No team', people: 1 }, { key: '10', label: '10', people: 3 }, { key: '20', label: '20', people: 3 }] });
+    });
+
+    it('answers no team while the absence-by-team switch is off, in the report\'s words, and the other figures as before', async () => {
+      const first = await figure('hana', 'categorical', { figure: 'by-team' });
+      expect(first.statusCode, first.body).toBe(200);
+      expect((JSON.parse((await figure('hana', 'categorical', { figure: 'by-team' })).body) as { cached: boolean }).cached).toBe(true);
+      // Switched off through the engine, as Settings saves it: the kept answer goes with it.
+      await w.rows(`DELETE FROM ${w.real('settings')}`);
+      const made = await w.make('owner', 'settings', { id: 1, absence_by_team_on: false });
+      expect(made.statusCode, made.body).toBe(201);
+      try {
+        const off = await figure('hana', 'categorical', { figure: 'by-team' });
+        expect(said(off)).toBe('403 LEAVE_TEAM_REPORT_OFF');
+        expect((JSON.parse(off.body) as { error: { message: string } }).error.message).toBe('The absence by team report is switched off. It can be switched on in Settings.');
+        expect(off.body).not.toMatch(/withheld|items|"10"|"20"/);
+        expect(said(await figure('hana', 'categorical', { figure: 'closing' }))).toBe('ok');
+        expect(said(await figure('hana', 'record', { figure: 'tiles' }))).toBe('ok');
+        // No row at all is off too.
+        await w.rows(`DELETE FROM ${w.real('settings')}`);
+        expect(said(await figure('hana', 'categorical', { figure: 'by-team' }))).toBe('403 LEAVE_TEAM_REPORT_OFF');
+      } finally {
+        await w.rows(`DELETE FROM ${w.real('settings')}`);
+        await w.rows(`INSERT INTO ${w.real('settings')} (id, absence_by_team_on) VALUES (1, ${dialect === 'postgres' ? 'true' : '1'})`);
+      }
+      expect(said(await figure('hana', 'categorical', { figure: 'by-team' }))).toBe('ok');
     });
 
     it('works out the year close in its four groups and writes no run', async () => {

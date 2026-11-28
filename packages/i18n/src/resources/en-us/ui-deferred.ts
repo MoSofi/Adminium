@@ -1511,6 +1511,10 @@ export default {
       "wholeOnly": {
         "title": "For the whole team only",
         "body": "This figure is the whole team’s. It is not shown to you, because your role reads only some of the rows it is worked out from."
+      },
+      "switchedOff": {
+        "title": "Switched off",
+        "body": "The absence by team report is switched off. It can be switched on in Settings."
       }
     },
     "files": {
