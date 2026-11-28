@@ -63,7 +63,9 @@ export async function readPerson(person: PersonTable, rows: RowLimitContext | nu
   return found ?? null;
 }
 
-export type AccessState = 'none' | 'invited' | 'active' | 'suspended' | 'sample';
+/** `ended`: the leaving run ended their access and the row no longer names them, so People offers Bring back. */
+export type AccessState = 'none' | 'invited' | 'active' | 'suspended' | 'sample' | 'ended';
+export const ACCESS_ENDED = 'ACCESS_ENDED';
 
 /** A person of the app's sample data: never invited, given a link or stopped, and never said to have no account. */
 export const SAMPLE_PERSON = 'SAMPLE_PERSON';
@@ -83,7 +85,7 @@ const samplePerson = (): ConflictError => new ConflictError('This is a sample pe
 export interface PersonAccess {
   row: string;
   state: AccessState;
-  /** The name a person with no mailbox signs in with; null for one with an address. */
+  /** The name a person with no mailbox signs in with (for `ended`, the one their last account had); null for one with an address. */
   signInName: string | null;
   /** Whether a link somebody was given still works. */
   linkLive: boolean;
@@ -105,6 +107,17 @@ function stateOf(user: User | null, sample: boolean): AccessState {
   return user.status;
 }
 
+/**
+ * The account a row last had, once the leaving run ended its link: the link
+ * keeps who it was. Only while that account is still stopped; one brought back
+ * on another row is not this row's to bring back.
+ */
+async function endedAccountOf(deps: PeopleDeps, link: PersonLink | undefined): Promise<User | null> {
+  if (link === undefined || link.liveUserId !== null || link.endedAt === null) return null;
+  const user = await usersRepo(deps.meta).findById(link.userId);
+  return user?.status === 'suspended' ? user : null;
+}
+
 /** Where each row's account stands. Rows the caller does not read are left out, so a key they guessed says nothing. */
 export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: PersonTable, rows: RowLimitContext | null, actorId: string, rowKeys: readonly string[], at: number = Date.now()): Promise<PersonAccess[]> {
   const found: { key: string; row: Row }[] = [];
@@ -122,17 +135,21 @@ export async function accessStates(deps: PeopleDeps, door: PeopleDoor, person: P
   for (const { key, row } of found) {
     const userId = accounts.get(key) ?? null;
     const user = userId === null ? null : await users.findById(userId);
-    const state = stateOf(user, await isSamplePerson(deps, person, row, user));
+    let state = stateOf(user, await isSamplePerson(deps, person, row, user));
+    const last = state === 'none' && user === null ? await endedAccountOf(deps, links.get(key)) : null;
+    if (last !== null) state = 'ended';
+    const named = user ?? last;
     const live = user === null ? [] : held.filter((one) => one.userId === user.id);
     const entry: PersonAccess = {
       row: key,
       state,
-      signInName: user !== null && isNoMailbox(user.email) ? signInNameOf(user.email) : null,
+      signInName: named !== null && isNoMailbox(named.email) ? signInNameOf(named.email) : null,
       linkLive: live.length > 0,
       linkExpiresAt: live.length === 0 ? null : Math.max(...live.map((one) => one.expiresAt)),
       mayIssue: false,
     };
     if (state === 'sample') entry.why = SAMPLE_PERSON;
+    else if (state === 'ended') entry.why = ACCESS_ENDED;
     else if (user === null || state === 'none') entry.why = links.get(key)?.confirmHash != null ? 'CONFIRM_PENDING' : 'NO_ACCOUNT';
     else if (state === 'suspended') entry.why = 'SUSPENDED';
     else {

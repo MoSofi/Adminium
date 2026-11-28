@@ -374,6 +374,31 @@ for (const engine of META_ENGINES) {
         expect(await usersRepo(s.meta).findById(user.id)).toMatchObject({ status: 'invited', passwordHash: null });
         expect((await redeem(back.slip!.token)).statusCode).toBe(200);
       });
+
+      it('after the leaving run the row reads ended, with the sign-in name Bring back takes', async () => {
+        const { manifestsRepo, signInKey } = await import('@adminium/meta');
+        const { peopleDoorOf } = await import('../src/people-accounts/guard.js');
+        const { personTableOf, setAccessEnd } = await import('../src/people-accounts/service.js');
+        const name = `lea.${engine.name}`;
+        const user = await usersRepo(s.meta).create({ email: signInKey(name), name: 'Lea', passwordHash: hash });
+        await rolesRepo(s.meta).assignToUser(user.id, await roleId('hr-employee'));
+        const key = await emptyRow(null);
+        await s.rows(`UPDATE ${real('employees')} SET user_id = '${user.id}' WHERE id = ${key}`);
+        const opened = await personLinksRepo(s.meta).open({ installId: (await rolesRepo(s.meta).findBySlug('hr-employee'))!.manifestId!, tableRef: s.t('employees'), rowKey: key, userId: user.id });
+        if (opened.ok) await personLinksRepo(s.meta).markLinked(opened.link.id);
+        const install = (await manifestsRepo(s.meta, { encrypt: (v) => v, decrypt: (v) => v }).list('app')).find((one) => one.row.manifestKey === 'hr')!;
+        const door = peopleDoorOf(install)!;
+        const deps = { meta: s.meta, manager: s.manager, viewFor: (id: string) => factsViewFor(s.meta, id) };
+        await setAccessEnd(deps, { door, person: (await personTableOf(deps, door))!, actorId: null, rowKey: key, lastDay: '2020-03-31' });
+        await runLeaving();
+        const access = async () => ((await s.get('hana', `/api/v1/apps/hr/people/access?rows=${key}`)).json() as { people: Record<string, unknown>[] }).people[0];
+        expect(await access()).toEqual({ row: key, state: 'ended', signInName: name, linkLive: false, linkExpiresAt: null, mayIssue: false, why: 'ACCESS_ENDED' });
+        const back = await invite({ row: key, rehireOf: key, signInName: name, deliver: 'slip' });
+        expect(back).toMatchObject({ outcome: 'invited', userId: user.id });
+        expect(await access()).toMatchObject({ state: 'invited', signInName: name });
+        expect((await redeem(back.slip!.token)).statusCode).toBe(200);
+        expect(await holder(key)).toBe(user.id);
+      });
     });
 
     describe('7. a link that could not be written', () => {
