@@ -34,6 +34,7 @@ import { tableOfReal } from '../../installs/table-id.js';
 import { resolveLookups } from '../../crud/lookups.js';
 import { staffInstants } from '../../crud/instants.js';
 import { canReadPii, piiCheckFor } from '../../crud/mask.js';
+import { logOpens } from '../../crud/read-log-door.js';
 import type { Row } from '../../crud/mask.js';
 import { rowTestTables, type RowTest } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
@@ -295,7 +296,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         const runtime = deps.leave?.();
         // The leave rules' own clock (a test's fixed day), on the venue's calendar.
         const leaveDay = runtime === undefined ? venueDay : venueClock(new Date(runtime.clock()), (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC').day;
-        const { shaped, tables } = await answerLeaveFigures({
+        const { shaped, tables, keep } = await answerLeaveFigures({
           descriptor,
           connectionId,
           view,
@@ -310,8 +311,10 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
           runtime,
           cache,
           setKey: `leave-figures:${cacheKeyOf({ descriptor: { connectionId, table: table.id }, params: null, connectionId, roleScope, locale: null, day: leaveDay })}`,
+          logOpen: (open) => logOpens(deps.meta, request, [open]),
         });
-        cache.set(key, shaped, connectionId, table.id, tables);
+        // A count of a read-logged table is logged on every read: such an answer is never kept.
+        if (keep) cache.set(key, shaped, connectionId, table.id, tables);
         return { result: shaped as unknown as ShapedPayload, cached: false };
       }
 

@@ -92,6 +92,10 @@ export type PeriodDeps = LeaveDeps & {
    * people door, reading their row on `db`. Null: the app keeps no staff accounts.
    */
   leaverAccess?: ((db: LeaveDb, input: { connectionId: string; peopleTable: string; employeeId: string; lastDay: string | null; actorId: string; at: number }) => Promise<{ userId: string | null; accessEndsAt: number | null } | null>) | undefined;
-  /** Whether a notice reached the person. Left out, only their having seen it proves it. */
-  proveNotice?: ((target: WriteTarget, db: LeaveDb, input: ProofInput) => Promise<{ proved: boolean; missing: string | null }>) | undefined;
+  /**
+   * Whether a notice reached the person. Left out, only their having seen it
+   * proves it. `bounced`: not proved, and its mail failed or its address is
+   * on the stop list, whether or not a mail service reports here.
+   */
+  proveNotice?: ((target: WriteTarget, db: LeaveDb, input: ProofInput) => Promise<{ proved: boolean; missing: string | null; bounced?: boolean | undefined }>) | undefined;
 };

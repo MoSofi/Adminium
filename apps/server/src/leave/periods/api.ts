@@ -84,7 +84,7 @@ export interface LeaveClosing {
   /** Notices still owed: a lapse no notice has gone for, and the last day one still could. */
   noticesDue: number;
   noticesDueBy: string | null;
-  /** Notices that went to an address that stopped taking mail. */
+  /** Notices not proved whose mail failed, or whose address is on the stop list. */
   bounced: number;
   /** People who could not be worked out, and are in no group. */
   failed: number;

@@ -16,9 +16,10 @@
  *
  * One figure stands apart: the confidential count `needs-you` may carry. It
  * is the reader's own, answered only to a holder of that table's read whom no
- * row limit holds there, as a bare number. It counts rows and opens none, so
- * the read log has nothing to write (the one door through its wall that logs
- * nothing, `rbac/read-log-coverage.ts`).
+ * row limit holds there, as a bare number. It counts rows and opens none; on a
+ * read-logged table the count is written to the log as the reader's first
+ * (door `count`, as the records job writes its own), and an answer carrying
+ * it is never kept, so each read is logged.
  */
 import type { Dialect } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';
@@ -27,7 +28,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import { throughLoggedDoor } from '../crud/read-log-door.js';
+import { throughLoggedDoor, type LoggedOpen } from '../crud/read-log-door.js';
 import type { RowLimitContext } from '../crud/row-limit.js';
 import { rowTestOf } from '../crud/row-limit-context.js';
 import { bindWriteValue } from '../crud/write-values.js';
@@ -37,6 +38,7 @@ import type { LeaveFigureSet, LeaveSetupFigures, LeaveTiles, NeedsYouLine } from
 import type { LeaveRuntime } from '../leave/types.js';
 import type { WidgetDataCache } from './cache.js';
 import type { ColumnMeta } from './shapers.js';
+import { expiryCountKey } from '../privacy/records-expiring.js';
 import { WholeOnlyError } from './team-figures.js';
 
 type Figure = NonNullable<QueryDescriptor['leave']>['figure'];
@@ -97,7 +99,9 @@ export async function answerLeaveFigures(input: {
   cache: WidgetDataCache;
   /** The key the whole set is kept under: the reader's scope and the day, without the binding. */
   setKey: string;
-}): Promise<{ shaped: ShapedLeaveFigures; tables: string[] }> {
+  /** Writes an open to the read log as the reader, and awaits it; throws when it cannot. */
+  logOpen: (open: LoggedOpen) => Promise<void>;
+}): Promise<{ shaped: ShapedLeaveFigures; tables: string[]; keep: boolean }> {
   const { descriptor, table, today } = input;
   const rule = table.table?.leave;
   if (rule === undefined) throw new NotFoundError('This table keeps no leave.', { table: table.id });
@@ -127,7 +131,7 @@ export async function answerLeaveFigures(input: {
     // Get started is HR's: the one definition of HR the leave door uses.
     if (input.userId === null || !(await figures.isHr(target, input.userId))) throw new ForbiddenError('Get started is HR\'s.', 'FORBIDDEN');
     const row = await figures.setup(target, rule, { today });
-    return { shaped: { shape: 'record', row, columns: [number('people'), number('sample'), number('patterns'), number('types'), number('linked')], asOf: today }, tables };
+    return { shaped: { shape: 'record', row, columns: [number('people'), number('sample'), number('patterns'), number('types'), number('linked')], asOf: today }, tables, keep: true };
   }
 
   const year = ask.year ?? core.yearOf(today);
@@ -137,10 +141,12 @@ export async function answerLeaveFigures(input: {
     set = await figures.figureSet(target, rule, { today, year });
     input.cache.set(key, set, input.connectionId, table.id, tables);
   }
-  return { shaped: await shapeOf(input, ask, set), tables };
+  const logged = { counted: false };
+  const shaped = await shapeOf(input, ask, set, logged);
+  return { shaped, tables, keep: !logged.counted };
 }
 
-async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: NonNullable<QueryDescriptor['leave']>, set: LeaveFigureSet): Promise<ShapedLeaveFigures> {
+async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: NonNullable<QueryDescriptor['leave']>, set: LeaveFigureSet, logged: { counted: boolean }): Promise<ShapedLeaveFigures> {
   const asOf = set.asOf;
   switch (ask.figure) {
     case 'tiles':
@@ -173,7 +179,7 @@ async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: Non
     case 'needs-you': {
       const rows: (NeedsYouLine | ConfidentialLine)[] = [...set.needsYou];
       if (ask.confidential !== undefined) {
-        const count = await confidentialCount(input, ask.confidential);
+        const count = await confidentialCount(input, ask.confidential, logged);
         if (count !== null && count > 0) rows.push({ kind: 'confidential', count, within: ask.confidential.days });
       }
       // What can be acted on: a sample person's request never is.
@@ -188,9 +194,11 @@ async function shapeOf(input: Parameters<typeof answerLeaveFigures>[0], ask: Non
 /**
  * How many rows of a table fall due within the next days: a bare number, for
  * a holder of that table's read whom no row limit holds there. Null for
- * anybody else, whose answer then carries no line at all.
+ * anybody else, whose answer then carries no line at all. On a read-logged
+ * table the count is logged as the reader's before it is answered: a count
+ * that cannot be logged is answered to nobody.
  */
-async function confidentialCount(input: Parameters<typeof answerLeaveFigures>[0], ask: { table: string; column: string; days: number }): Promise<number | null> {
+async function confidentialCount(input: Parameters<typeof answerLeaveFigures>[0], ask: { table: string; column: string; days: number }, logged: { counted: boolean }): Promise<number | null> {
   let table: ResolvedTable;
   try {
     table = input.view.table(ask.table);
@@ -210,5 +218,10 @@ async function confidentialCount(input: Parameters<typeof answerLeaveFigures>[0]
     .where(input.db.dynamic.ref(ask.column), '>=', at(input.today) as never)
     .where(input.db.dynamic.ref(ask.column), '<', at(core.addDays(last, 1)) as never)
     .executeTakeFirst()) as { n: unknown } | undefined;
-  return Number(found?.n ?? 0);
+  const count = Number(found?.n ?? 0);
+  if (table.table?.readLog !== undefined) {
+    await input.logOpen({ connectionId: input.connectionId, tableRef: table.id, rowKey: expiryCountKey(count), subjectKey: null, door: 'count' });
+    logged.counted = true;
+  }
+  return count;
 }

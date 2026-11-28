@@ -42,6 +42,8 @@ interface Closing {
   policyVersion: number | null;
   /** Why a notice that went is not proved, for HR's screen: never part of the hash. */
   noticeMissing: string | null;
+  /** That notice's mail failed or its address is stopped: never part of the hash. */
+  noticeBounced: boolean;
 }
 
 async function closeFor(ctx: RunPerson, year: number): Promise<Closing[]> {
@@ -68,7 +70,10 @@ async function closeFor(ctx: RunPerson, year: number): Promise<Closing[]> {
       awayBetween: (from, to) => discreet.some((row) => from <= row.day && row.day <= to),
       holdLimit: months === null ? null : core.holdLimitDay(year, months),
     });
-    if (line.stage !== 'none') out.push({ typeId: type.id, line, policyVersion: policy?.version ?? null, noticeMissing: line.why === 'not-proved' ? (notice(line.stage)?.missing ?? null) : null });
+    if (line.stage !== 'none') {
+      const unproved = line.why === 'not-proved' ? notice(line.stage) : null;
+      out.push({ typeId: type.id, line, policyVersion: policy?.version ?? null, noticeMissing: unproved?.missing ?? null, noticeBounced: unproved?.bounced === true });
+    }
   }
   return out;
 }
@@ -88,11 +93,11 @@ export const closeRun: RunKind = {
   async plan(ctx) {
     const year = yearOf(ctx.request);
     const lines = await closeFor(ctx, year);
-    return lines.map(({ typeId, line, policyVersion, noticeMissing }): PlannedLine => ({
+    return lines.map(({ typeId, line, policyVersion, noticeMissing, noticeBounced }): PlannedLine => ({
       personId: ctx.person.id,
       typeId,
       hash: { kind: 'close', person: ctx.person.id, type: typeId, year, policyVersion, termVersion: termVersionOf(ctx), noticeId: line.noticeId, carry: line.carry, lapse: line.lapse, held: line.held, sources: line.sources.map((one) => ({ id: one.id, left: one.left })), extra: [line.stage, line.until] },
-      figures: { ...line, noticeMissing },
+      figures: { ...line, noticeMissing, noticeBounced },
     }));
   },
   async post(ctx, planned, lineId) {
