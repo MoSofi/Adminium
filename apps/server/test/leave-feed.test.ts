@@ -65,7 +65,7 @@ for (const [dialect, available] of LEGS) {
         { title: 'Time in lieu', from: '20261201', until: '20261202' },
         { title: 'Ann: Annual leave', from: '20261207', until: '20261209' },
       ].sort((a, b) => (a.from === b.from ? (a.title < b.title ? -1 : 1) : a.from < b.from ? -1 : 1)));
-      // The days of each run are there in full (R1), and nothing says why.
+      // A manager keeps every day of each run, and nothing says why.
       expect(icsLines(body).filter((line) => !line.startsWith('UID:')).join('\n')).not.toMatch(/sick|parental|reported|approved|pending/i);
       expect(icsLines(body).filter((line) => /^(URL|LOCATION|ATTENDEE|ORGANIZER)/.test(line))).toEqual([]);
       expect(icsLines(body).filter((line) => line.startsWith('DESCRIPTION:') && line !== 'DESCRIPTION:')).toEqual([]);
@@ -137,7 +137,7 @@ for (const [dialect, available] of LEGS) {
       const url = await calls.link('ann');
       const none = (await made()).body;
       const users = w.meta.db.updateTable('adminium_users').where('id', '=', w.ids['ann']!);
-      // An end still ahead changes nothing; once it has passed, the feed is gone (D32).
+      // An end still ahead changes nothing; once it has passed, the feed is gone.
       await users.set({ accessEndsAt: Date.now() + 3_600_000 }).execute();
       expect((await calls.fetch(url)).statusCode).toBe(200);
       await users.set({ accessEndsAt: Date.now() - 1 }).execute();

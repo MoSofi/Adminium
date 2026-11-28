@@ -9,7 +9,7 @@
  *  - A report's days carry the person's name and the type's name, except a
  *    discreet type, which is `Time off` on every day, whatever the card would
  *    show: a feed leaves Adminium for a calendar service, so it says no more
- *    than the least a manager may be told (S15q's label).
+ *    than the least a manager may be told (the card's own label).
  *  - Only time off that is on: a request still waiting is not in it, and a
  *    public holiday inside an allowance (a day with no request) is nobody away.
  *  - No reason, no state, no balance, no link: a line is a title and its days.

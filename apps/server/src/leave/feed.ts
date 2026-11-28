@@ -11,7 +11,7 @@
  *    database and the random nonce the account's feed holds now. "Renew"
  *    replaces the nonce and the old link stops at once;
  *  - on every fetch the account is read again: one whose access has ended
- *    (D32: the end date, through `usersRepo`), suspended, deleted, erased or
+ *    (the end date, read through `usersRepo`), suspended, deleted, erased or
  *    not yet signed in, an account that may no longer read the app's leave, an
  *    app switched off or removed, and a made-up link all get the same answer;
  *  - an entry is a title and its days: no reason, no state, no balance and no
