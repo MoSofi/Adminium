@@ -8,7 +8,7 @@
  * (Germany, BUrlG's 24 on six days) is refused, the column named, the reason
  * said; an empty one is the preset's default, marked for HR to confirm.
  * France's floor is 25 on five days (the law's 30 counted Monday to Saturday),
- * Denmark's 25.
+ * Denmark's 25, Czechia's 20 (four weeks).
  *
  * The door's company: Ann works full time in England (group 1); what her
  * 2026 annual leave grants is read off the person's state.
@@ -104,6 +104,14 @@ for (const [dialect, available] of LEGS) {
       expect((await setGroup(1, { preset: 'denmark', days_per_year: 30 })).statusCode).toBe(200);
       // 2026 holds January to August of the year begun September 2025 (20) and September to December of this one's (10).
       expect(await annGranted()).toBe(30000);
+    });
+
+    it('Czechia: 20, four weeks on five days, is the floor; a whole year is the whole figure', async () => {
+      refused(await setGroup(1, { preset: 'czechia', days_per_year: 19 }), 20, /Czechia gives at least 4 weeks of leave a year/);
+      expect((await setGroup(1, { preset: 'czechia', days_per_year: 20 })).statusCode).toBe(200);
+      expect(await annGranted()).toBe(20000);
+      expect((await setGroup(1, { days_per_year: null })).statusCode).toBe(200);
+      expect(await annGranted()).toBe(25000);
     });
   });
 }

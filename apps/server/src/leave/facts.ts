@@ -96,6 +96,7 @@ export function presetOf(key: string | null, daysPerYear: number | null): core.L
   if (key === 'us') return core.unitedStates(daysPerYear);
   if (key === 'france') return core.franceWith(daysPerYear);
   if (key === 'denmark') return core.denmarkWith(daysPerYear);
+  if (key === 'czechia') return core.czechiaWith(daysPerYear);
   return null;
 }
 

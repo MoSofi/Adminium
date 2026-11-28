@@ -16,6 +16,8 @@
  *    Monday to Saturday, at most 30 a year, which is 25 on five days.
  *  - Denmark (the Holiday Act, Ferieloven): 2.08 days for each month
  *    employed, 25 a holiday year.
+ *  - Czechia (the Labour Code, section 212): at least 4 weeks a year, 20
+ *    days on five days; 5 weeks for public employers.
  *
  * The United States has no federal minimum.
  */
@@ -43,6 +45,10 @@ const FLOORS: Readonly<Record<string, StatutoryFloor>> = {
   denmark: {
     days: 25,
     reason: 'Denmark gives 25 days of holiday a year, 2.08 for each month employed (the Holiday Act). Days an agreement adds on top count in the figure.',
+  },
+  czechia: {
+    days: 20,
+    reason: 'Czechia gives at least 4 weeks of leave a year (the Labour Code), which is 20 days on five days a week. Public employers give 5 weeks, 25 days.',
   },
 };
 
