@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A FILE OF PEOPLE WRITTEN, OVER HTTP AND THE JOB: each new person as one
- * write with their parts, managers first; departments and positions found or
- * made; a dated part started on the file's date or the person's first day;
+ * write with every part, filled or empty, managers first; departments and
+ * positions found or made; a dated part started on the file's date or the
+ * person's first day;
  * nothing that says which account a row is; the manager of somebody already
  * there changed only with the update of their row; every line left out in the
  * error report; and a second run makes nobody twice. The app installs with its
@@ -129,7 +130,8 @@ for (const [dialect, available] of LEGS) {
       expect(Number((await s.rows(`SELECT COUNT(*) AS n FROM ${real(s, 'departments')}`))[0]!['n'])).toBe(1);
       expect(Number((await s.rows(`SELECT COUNT(*) AS n FROM ${real(s, 'positions')}`))[0]!['n'])).toBe(2);
 
-      // Each person's parts: an employment row each, and terms only where the line gives any, dated by the file or the first day.
+      // Each person's parts, filled or empty, as the desk's create of a new person writes them: an employment row each,
+      // a row of private details each (no line gives one), and terms each, dated by the file or the first day.
       const employment = await s.rows(`SELECT employee_id, start_date FROM ${real(s, 'employment')} ORDER BY employee_id`);
       expect(employment.map((one) => [String(one['employee_id']), day(one['start_date'])])).toEqual([
         [idOf('B1'), '2026-01-05'],
@@ -138,13 +140,19 @@ for (const [dialect, available] of LEGS) {
         [idOf('B4'), '2026-02-02'],
       ]);
       const terms = await s.rows(`SELECT employee_id, valid_from, hours, person_user_id FROM ${real(s, 'terms')} ORDER BY employee_id`);
-      expect(terms.map((one) => [String(one['employee_id']), day(one['valid_from']), Number(one['hours'])])).toEqual([
+      expect(terms.map((one) => [String(one['employee_id']), day(one['valid_from']), one['hours'] === null ? null : Number(one['hours'])])).toEqual([
         [idOf('B1'), '2026-01-05', 37],
         [idOf('B2'), '2026-03-01', 20],
+        [idOf('B3'), '2026-02-02', null],
+        [idOf('B4'), '2026-02-02', null],
       ]);
+      const own = await s.rows(`SELECT employee_id, phone, home_address, person_user_id FROM ${real(s, 'employee_private')} ORDER BY employee_id`);
+      expect(own.map((one) => [String(one['employee_id']), one['phone'] ?? null, one['home_address'] ?? null, one['person_user_id'] ?? null])).toEqual(
+        ['B1', 'B2', 'B3', 'B4'].map((ref) => [idOf(ref), null, null, null]),
+      );
       // Which account a row is: never written, on the person or a part.
       expect([...all.values()].map((one) => one['user_id'] ?? null)).toEqual([null, null, null, null, null]);
-      expect(terms.map((one) => one['person_user_id'] ?? null)).toEqual([null, null]);
+      expect(terms.map((one) => one['person_user_id'] ?? null)).toEqual([null, null, null, null]);
       const audit = await s.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).where('action', 'in', ['people.import.run', 'people.import.written']).execute();
       expect(audit.map((one) => one.action).sort()).toEqual(['people.import.run', 'people.import.written']);      // Every line left out, and why, for its requester to download.
       expect(await report(s, 'hana', id)).toEqual([
@@ -163,8 +171,8 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('a position keeps its department, and one new position given two is made by neither line', async () => {
-      const csv = ['staff number,position,department', 'C1,Chef,Floor', 'C2,Porter,Bar', 'C3,Porter,Floor', 'C4,Chef,Kitchen', ''].join('\n');
-      const id = await made(s, 'hana', csv, { 'staff number': 'employees.staff_ref', position: 'employees.position_id', department: 'positions.department_id' });
+      const csv = ['staff number,position,department,start', 'C1,Chef,Floor,2026-01-05', 'C2,Porter,Bar,2026-01-05', 'C3,Porter,Floor,2026-01-05', 'C4,Chef,Kitchen,2026-01-05', ''].join('\n');
+      const id = await made(s, 'hana', csv, { 'staff number': 'employees.staff_ref', position: 'employees.position_id', department: 'positions.department_id', start: 'employment.start_date' });
       const seen = await preview(s, 'hana', id);
       expect(seen.lines[0]).toMatchObject({ outcome: 'refused', reason: 'WITHIN_DIFFERS', column: 'positions.department_id' });
       expect(seen.lines[1]).toMatchObject({ outcome: 'refused', reason: 'WITHIN_DISAGREES', lines: [3] });

@@ -86,6 +86,14 @@ for (const [dialect, available] of LEGS) {
       const preview = res.json() as Preview;
       const by = (line: number) => preview.lines[line - 1]!;
       expect(by(1)).toMatchObject({ outcome: 'new', key: 'E1' });
+      // Every part a new person gets a row of, filled or empty, and the day a dated one starts (their first day, as the file leaves its own date out).
+      expect((by(1) as { parts?: unknown }).parts).toEqual([
+        { table: 'employment', filled: true },
+        { table: 'employee_private', filled: false },
+        { table: 'terms', filled: false, from: '2026-01-05' },
+      ]);
+      expect((by(3) as { parts?: unknown }).parts).toBeUndefined();
+      expect((by(8) as { parts?: unknown }).parts).toBeUndefined();
       expect(by(2)).toMatchObject({ outcome: 'new', manager: { line: 1 } });
       expect(by(3)).toMatchObject({ outcome: 'refused', reason: 'MANAGER_IS_A_NAME' });
       expect(by(4)).toMatchObject({ outcome: 'refused', reason: 'MANAGER_NOT_FOUND' });
@@ -107,8 +115,8 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('a key compared as the database compares it: an address in other letters is one person', async () => {
-      const csv = ['staff number,email,manager', 'N1,New.One@x.test,', 'N2,n2@x.test,new.one@x.test', 'N3,OLD@X.TEST,', ''].join('\n');
-      const { id } = await made(s, 'hana', { 'staff number': 'employees.staff_ref', email: 'employees.work_email' }, csv);
+      const csv = ['staff number,email,manager,start', 'N1,New.One@x.test,,2026-01-05', 'N2,n2@x.test,new.one@x.test,2026-01-05', 'N3,OLD@X.TEST,,2026-01-05', ''].join('\n');
+      const { id } = await made(s, 'hana', { 'staff number': 'employees.staff_ref', email: 'employees.work_email', start: 'employment.start_date' }, csv);
       const preview = (await s.get('hana', `${base}/${id}/preview`)).json() as Preview;
       // `work_email` keeps no case rule here, so whether OLD@X.TEST is old@x.test is the engine's call.
       expect(preview.lines[2]).toMatchObject({ outcome: dialect === 'mysql' ? 'here' : 'new' });
