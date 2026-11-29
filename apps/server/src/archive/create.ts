@@ -55,7 +55,11 @@ import {
   ARCHIVE_LIMITS,
   ARCHIVE_MANIFEST,
   ARCHIVE_META_DIR,
+  ARCHIVE_PACKAGES_DIR,
   ARCHIVE_PROJECT_DIR,
+  CARRIED_KEY_RE,
+  CARRIED_PATH_RE,
+  CARRIED_VERSION_RE,
   ARCHIVE_SIGNATURE,
   ArchiveFormatError,
   archiveManifestSchema,
@@ -163,6 +167,23 @@ async function walkProject(
 }
 
 const inside = (child: string, parent: string): boolean => child === parent || child.startsWith(parent + sep);
+
+/** Every file under `root`, as `/`-joined relative paths; none for a folder that isn't there. */
+async function walkFiles(root: string, prefix = ''): Promise<string[]> {
+  const out: string[] = [];
+  let names: import('node:fs').Dirent[];
+  try {
+    names = await readdir(join(root, prefix), { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of names) {
+    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...(await walkFiles(root, rel)));
+    else if (entry.isFile()) out.push(rel);
+  }
+  return out.sort();
+}
 
 export async function createArchive(opts: CreateArchiveOptions): Promise<CreateArchiveResult> {
   const now = opts.now ?? Date.now;
@@ -283,6 +304,37 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
       project = { files };
     }
 
+    // ── 4b. add-ons made here (plan 83 E5) ──────────────────────────────────
+    // A package uploaded from a file (the publisher `local`: a shop's own skin)
+    // has no catalogue to come back from, so a FULL archive carries its
+    // unpacked files and their pin; a restore puts them back and the store
+    // checks every file against that pin before anything reads it. An export
+    // carries none: it is unsigned, and a pin it carried would vouch for itself.
+    const carried: ArchiveManifest['carried'] = [];
+    const manifestRows = tables.get('adminium_manifests');
+    if (!exporting && manifestRows !== undefined) {
+      const seen = new Set<string>();
+      for (const row of rowsOf(manifestRows)) {
+        if (row.kind !== 'add-on' || row.source === 'folder') continue;
+        const document = readJsonCell(manifestRows, 'manifest', row.manifest) as { publisher?: { id?: unknown } } | null;
+        if (document?.publisher?.id !== 'local') continue;
+        const key = String(row.manifestKey);
+        const version = String(row.version);
+        if (seen.has(`${key}@${version}`) || !CARRIED_KEY_RE.test(key) || !CARRIED_VERSION_RE.test(version)) continue;
+        seen.add(`${key}@${version}`);
+        const root = join(dataDir, 'add-ons', key, version);
+        const pin = join(dataDir, 'add-ons', key, `${version}.pin.json`);
+        if (!(await stat(pin).then(() => true, () => false))) {
+          warnings.push(`Left out the add-on "${key}" ${version}: its files are not on this server. Upload it again after a restore.`);
+          continue;
+        }
+        const files = (await walkFiles(root)).filter((rel) => CARRIED_PATH_RE.test(rel));
+        for (const rel of files) members.push({ path: `${ARCHIVE_PACKAGES_DIR}/${key}/${version}/${rel}`, file: join(root, ...rel.split('/')), compress: true });
+        members.push({ path: `${ARCHIVE_PACKAGES_DIR}/${key}/${version}.pin.json`, file: pin, compress: true });
+        carried.push({ key, version, files });
+      }
+    }
+
     // ── 5. manifest, signature, zip ─────────────────────────────────────────
     const entries: ArchiveEntry[] = [];
     let total = 0;
@@ -318,6 +370,7 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
       'Sessions, password-reset and invitation tokens, and public visitors’ sign-ins.',
       'Add-on trust and the Designer’s live switch: switch the Designer on again after a restore.',
       'Catalog apps and add-ons: they are downloaded and checked again after a restore.',
+      ...(exporting ? ['Add-ons made here (a shop’s own skin): a full archive carries them, an export does not.'] : []),
       'Databases on other hosts: dump those with their own tools (e.g. pg_dump).',
       'The project’s .env file and .adminium folder.',
       ...(exporting
@@ -339,6 +392,7 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
       external: sources.external.map(({ connectionId, engine }) => ({ connectionId, engine })),
       project,
       packages,
+      carried,
       leftOut,
       entries,
     } satisfies ArchiveManifest);

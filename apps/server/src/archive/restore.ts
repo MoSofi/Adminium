@@ -47,6 +47,7 @@
  * before the move leaves the target as it was.
  */
 
+import { createAddOnStore } from '../add-ons/store.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { constants, copyFile, lstat, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -82,6 +83,7 @@ import {
   ARCHIVE_LIMITS,
   ARCHIVE_MANIFEST,
   ARCHIVE_META_DIR,
+  ARCHIVE_PACKAGES_DIR,
   ARCHIVE_PROJECT_DIR,
   ARCHIVE_SIGNATURE,
   ArchiveFormatError,
@@ -339,6 +341,12 @@ function checkMembers(zip: ZipReader, manifest: ArchiveManifest): Map<string, Ar
     expectPath(file.path, file.destinationId === null ? `${ARCHIVE_FILES_DIR}/${file.id}` : `${ARCHIVE_FILES_DIR}/${file.destinationId}/${file.id}`);
   }
   for (const db of manifest.databases) expectPath(db.path, `${ARCHIVE_DATABASES_DIR}/${db.slug}.sqlite`);
+  // Add-ons made here travel only in a signed full archive: an export's pin would vouch for itself.
+  if (manifest.kind !== 'full' && manifest.carried.length > 0) throw new ArchiveFormatError('This export carries add-on files, which only a full archive may.');
+  for (const pkg of manifest.carried) {
+    expectPath(`${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}.pin.json`, `${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}.pin.json`);
+    for (const rel of pkg.files) expectPath(`${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}/${rel}`, `${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}/${rel}`);
+  }
   for (const rel of manifest.project?.files ?? []) {
     if (!isSafeProjectPath(rel)) throw new ArchiveFormatError(`This archive names a project path that is not allowed: ${rel.slice(0, 120)}`);
     // What the writer leaves out (secrets, the Designer's history, approvals, packages, git, the data dir) is
@@ -596,6 +604,13 @@ export async function restoreArchive(opts: RestoreArchiveOptions): Promise<Resto
       placements.push({ entry: entries.get(file.path) as ArchiveEntry, final: join(root, file.id), root: file.destinationId === null ? dataDir : root });
     }
 
+    // Add-ons made here (plan 83 E5): back into the store, checked against their pin once moved.
+    for (const pkg of manifest.carried) {
+      const root = join(dataDir, 'add-ons', pkg.key, pkg.version);
+      for (const rel of pkg.files) placements.push({ entry: entries.get(`${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}/${rel}`) as ArchiveEntry, final: join(root, ...rel.split('/')), root: dataDir });
+      placements.push({ entry: entries.get(`${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}.pin.json`) as ArchiveEntry, final: join(dataDir, 'add-ons', pkg.key, `${pkg.version}.pin.json`), root: dataDir });
+    }
+
     // ── domains, again; hold; the export's bootstrap claim ─────────────────
     const settings = settingsOf(tables);
     for (const key of ['surfaces.domains', 'surfaces.pageHosts', 'surfaces.retiredHosts']) {
@@ -753,6 +768,18 @@ export async function restoreArchive(opts: RestoreArchiveOptions): Promise<Resto
       for (const { from, to } of staged) {
         await mkdir(dirname(to), { recursive: true });
         await moveFile(from, to);
+      }
+      // Each carried add-on is read only once every one of its files matches its pin; one that doesn't is taken out.
+      if (manifest.carried.length > 0) {
+        const store = createAddOnStore({ dataDir });
+        for (const pkg of manifest.carried) {
+          try {
+            await store.verifyTree(pkg.key, pkg.version);
+          } catch {
+            await store.removeVersion(pkg.key, pkg.version).catch(() => undefined);
+            warnings.push(`The files of the add-on "${pkg.key}" ${pkg.version} did not match their pin and were left out: upload it again.`);
+          }
+        }
       }
       return result(loaded.tables);
     } finally {

@@ -55,6 +55,8 @@ import { needsOf } from './needs.js';
 import type { AddOnSchemaTarget } from './schema-target.js';
 import type { AddOnStore } from './store.js';
 import { APP_VERSION } from '../version.js';
+import { fitProblem } from '@adminium/skin-kit';
+import { skinBlockOf } from '../skins/state.js';
 
 /** The host a stock deployment's own pages hang off — the dashboard's rail. */
 export const DASHBOARD_HOST = 'dashboard';
@@ -110,11 +112,13 @@ export interface HostApp {
   /** The table refs its manifest declares, or null when it is not an app. */
   tables: readonly string[] | null;
   connectionId: string | null;
+  /** The skin contract its customer side speaks (plan 83 C2); null when it takes none, absent when unknown. */
+  skinContract?: string | null;
 }
 
 /** Why an add-on may not be mounted on a host. */
 export interface HostProblem {
-  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE';
+  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE' | 'SKIN_CONTRACT';
   table: string;
   message: string;
 }
@@ -248,11 +252,14 @@ export async function hostsFor(
 /** An installed app row as a host. */
 export function hostOfApp(row: InstalledManifest): HostApp {
   const document = row.document as Manifest | null;
+  const frontends = (document as { frontends?: readonly { side: string; skin?: { contract?: unknown } }[] } | null)?.frontends ?? [];
+  const customer = frontends.find((frontend) => frontend.side === 'customer');
   return {
     key: row.row.manifestKey,
     version: row.row.version,
     tables: (document?.requiredSchema?.tables ?? []).map((table) => table.ref),
     connectionId: row.row.connectionId,
+    skinContract: typeof customer?.skin?.contract === 'string' ? customer.skin.contract : null,
   };
 }
 
@@ -316,8 +323,42 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
     }
     const outOfRange = attachRangeRefusal(manifest, host);
     if (outOfRange !== null) problems.push({ code: 'ADD_ON_RANGE', table: host.key, message: outOfRange });
+    // A skin fits the contract the app's customer side speaks: same major, minor no higher (plan 83 C2).
+    const skin = (manifest.addOn as { skin?: { of: { contract: string } } }).skin;
+    if (skin !== undefined && host.skinContract !== undefined) {
+      const misfit = host.skinContract === null ? `${host.key}'s customer side takes no skin.` : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
+      if (misfit !== null) problems.push({ code: 'SKIN_CONTRACT', table: host.key, message: misfit });
+    }
   }
   return problems;
+}
+
+/**
+ * A skin package already attached to this install of the app, other than
+ * `key`: one skin package per install (plan 83 D6). Null when there is none.
+ */
+export async function otherSkinOn(meta: MetaDb, target: AttachTarget, key: string): Promise<string | null> {
+  if (target.hostInstall === '') return null;
+  const rows = await meta.db
+    .selectFrom('adminium_manifest_attachments as a')
+    .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+    .select(['m.manifestKey as key', 'm.manifest'])
+    .where('a.attachedTo', '=', target.key)
+    .where('a.hostInstall', '=', target.hostInstall)
+    .where('m.kind', '=', 'add-on')
+    .execute();
+  return rows.find((row) => row.key !== key && skinBlockOf(readJson<unknown>(row.manifest)) !== null)?.key ?? null;
+}
+
+/** Refuse a second skin package on one install of an app. */
+async function refuseSecondSkin(meta: MetaDb, manifest: AddOnManifest, targets: readonly AttachTarget[]): Promise<void> {
+  if ((manifest.addOn as { skin?: unknown }).skin === undefined) return;
+  for (const target of targets) {
+    const other = await otherSkinOn(meta, target, manifest.key);
+    if (other !== null) {
+      throw new ValidationFailedError(`"${target.key}" already wears the skin package "${other}" there. Detach it first: one skin package per shop.`, { code: 'SKIN_ALREADY_ATTACHED', other });
+    }
+  }
 }
 
 /**
@@ -580,6 +621,7 @@ export async function placeAddOnInstall(
     const host = scopeKey === SERVER_SCOPE ? copies.find((one) => one.row.instanceSlug === '') : copies.find((one) => one.row.scopeKey === scopeKey);
     return { key, hostInstall: host?.row.id ?? '' };
   });
+  await refuseSecondSkin(deps.meta, manifest, attach);
   return { scopeKey, slug, existing, attach };
 }
 
@@ -1542,6 +1584,7 @@ export async function attachAddOn(
   const { manifest } = parseAddOnDocument(installed.document, input.key, hosts, 'installed');
   const problems = hostProblems(manifest, hosts);
   refuseUnlessInstallable(input.key, { problems, installable: problems.length === 0 }, 'attached');
+  await refuseSecondSkin(deps.meta, manifest, [target]);
 
   // Installed before its tables were recorded: where it lives is found out now, starting with this app's database.
   await adoptAddOnTables(deps, { installed, manifest, prefer: [host.connectionId ?? null], connectionId: input.connectionId, actor: input.actor });

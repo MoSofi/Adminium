@@ -201,7 +201,15 @@
       "notVouched": "The package is stored and can be installed, but Adminium does not know who made it: its forms will not open for visitors. Install it from the catalogue to use them."
     },
     "copyFailed": "{database}, copy {n} of {total}: {message}",
-    "copiesDone": "{count, plural, one {The copy before it is updated.} other {The # copies before it are updated.}} Press Update to carry on."
+    "copiesDone": "{count, plural, one {The copy before it is updated.} other {The # copies before it are updated.}} Press Update to carry on.",
+    "skin": {
+      "unknown": "Couldn’t read how this skin is doing. Reload to try again.",
+      "unattached": "Not attached to a shop yet: attach it to the shop it dresses.",
+      "worn": "{shop} wears this skin.",
+      "off": "Switched off for {shop}: it shows the shop’s own look.",
+      "refused": "Not shown on {shop}: it shows the shop’s own look until the skin is fixed and uploaded again.",
+      "more": "and {n} more"
+    }
   },
   "capability": {
     "importNoLiveHealth": "No live database connection — health checks and schema-drift detection are unavailable for this source.",

@@ -18,6 +18,7 @@
     "@adminium/manifest",
     "@adminium/meta",
     "@adminium/schema-import",
+    "@adminium/skin-kit",
     "@adminium/widgets"
   ],
   "entryPoints": [
@@ -48,6 +49,7 @@
     "@adminium/manifest",
     "@adminium/meta",
     "@adminium/schema-import",
+    "@adminium/skin-kit",
     "@adminium/widgets/generate",
     "@adminium/widgets/page-config"
   ],

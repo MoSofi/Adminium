@@ -201,7 +201,15 @@
       "notVouched": "此套件已儲存，可以安裝，但 Adminium 不知道它的製作者：其表單不會向訪客開放。請從目錄安裝以使用這些表單。"
     },
     "copyFailed": "{database}，第 {n} 個副本（共 {total} 個）：{message}",
-    "copiesDone": "{count, plural, other {它之前的 # 個副本已更新。}}點擊「更新」繼續。"
+    "copiesDone": "{count, plural, other {它之前的 # 個副本已更新。}}點擊「更新」繼續。",
+    "skin": {
+      "unknown": "無法讀取此外觀的狀態。請重新載入後再試一次。",
+      "unattached": "尚未連結到商店：請將其連結到要裝扮的商店。",
+      "worn": "{shop} 正在使用此外觀。",
+      "off": "已為 {shop} 關閉：商店顯示其自身的樣式。",
+      "refused": "未在 {shop} 上顯示：在外觀修正並重新上傳之前，商店顯示其自身的樣式。",
+      "more": "另有 {n} 項"
+    }
   },
   "capability": {
     "importNoLiveHealth": "沒有即時資料庫連線——此來源無法進行健康檢查與綱要漂移偵測。",

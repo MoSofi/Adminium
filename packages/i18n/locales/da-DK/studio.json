@@ -201,7 +201,15 @@
       "notVouched": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: Dens formularer åbner ikke for besøgende. Installer den fra kataloget for at bruge dem."
     },
     "copyFailed": "{database}, kopi {n} af {total}: {message}",
-    "copiesDone": "{count, plural, one {Kopien før den er opdateret.} other {De # kopier før den er opdateret.}} Klik på Opdater for at fortsætte."
+    "copiesDone": "{count, plural, one {Kopien før den er opdateret.} other {De # kopier før den er opdateret.}} Klik på Opdater for at fortsætte.",
+    "skin": {
+      "unknown": "Kunne ikke læse, hvordan dette skin har det. Genindlæs for at prøve igen.",
+      "unattached": "Endnu ikke knyttet til en butik: knyt det til den butik, det skal klæde.",
+      "worn": "{shop} bruger dette skin.",
+      "off": "Slået fra for {shop}: butikken viser sit eget udseende.",
+      "refused": "Vises ikke i {shop}: butikken viser sit eget udseende, indtil skinnet er rettet og uploadet igen.",
+      "more": "og {n} mere"
+    }
   },
   "capability": {
     "importNoLiveHealth": "Ingen live databaseforbindelse — sundhedstjek og registrering af skemadrift er ikke tilgængelige for denne kilde.",

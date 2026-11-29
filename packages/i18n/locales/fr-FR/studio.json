@@ -201,7 +201,15 @@
       "notVouched": "Le paquet est enregistré et peut être installé, mais Adminium ne sait pas qui l’a créé : ses formulaires ne s’ouvriront pas pour les visiteurs. Installez-le depuis le catalogue pour les utiliser."
     },
     "copyFailed": "{database}, copie {n} sur {total} : {message}",
-    "copiesDone": "{count, plural, one {La copie précédente est à jour.} other {Les # copies précédentes sont à jour.}} Cliquez sur Mettre à jour pour continuer."
+    "copiesDone": "{count, plural, one {La copie précédente est à jour.} other {Les # copies précédentes sont à jour.}} Cliquez sur Mettre à jour pour continuer.",
+    "skin": {
+      "unknown": "Impossible de lire l’état de ce thème. Rechargez la page pour réessayer.",
+      "unattached": "Pas encore associé à une boutique : associez-le à la boutique qu’il habille.",
+      "worn": "{shop} porte ce thème.",
+      "off": "Désactivé pour {shop} : la boutique affiche son propre style.",
+      "refused": "Non affiché sur {shop} : la boutique affiche son propre style tant que le thème n’est pas corrigé et téléversé à nouveau.",
+      "more": "et {n} de plus"
+    }
   },
   "capability": {
     "importNoLiveHealth": "Pas de connexion à une base de données réelle — les contrôles de santé et la détection de dérive du schéma sont indisponibles pour cette source.",

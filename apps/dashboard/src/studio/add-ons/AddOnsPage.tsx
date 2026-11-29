@@ -34,6 +34,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { SkinPackageState } from './SkinPackageState.js';
 import { ArrowRight, Blocks, Plug, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import {
   Alert,
@@ -1243,6 +1244,9 @@ export function AddOnsPage() {
                         : t('studio:addOns.installed.notLoaded', 'Part of its code did not load. The server’s log says why.')}
                     </p>
                   )}
+
+                  {/* A shop's own skin package: whether each shop it dresses wears it, and why not (plan 83). */}
+                  {!addOn.missing && addOn.skin !== undefined && <SkinPackageState addOnKey={addOn.key} />}
 
                   {/* An upload from before uploads had to be `local` (O18): it keeps working, and the owner is told what to do. */}
                   {addOn.uploadedNotLocal === true && (

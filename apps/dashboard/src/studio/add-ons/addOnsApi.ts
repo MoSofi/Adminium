@@ -80,6 +80,8 @@ export interface AddOnDto {
   notLoaded?: { reason: string; contract: string | null }[];
   /** Uploaded as a file under another publisher's name before uploads had to be `local` (O18); absent otherwise. */
   uploadedNotLocal?: true;
+  /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
+  skin?: { app: string; contract: string };
   connectionExpiresAt: number | null;
   attachments: AddOnAttachment[];
   slots: { slot: string; client: string; order: number }[];
@@ -282,6 +284,17 @@ export function connectionChoices(caught: unknown): ConnectionChoice[] | null {
     const { id, name } = (entry ?? {}) as { id?: unknown; name?: unknown };
     return typeof id === 'string' ? [{ id, name: typeof name === 'string' && name !== '' ? name : id }] : [];
   });
+}
+
+/** A skin package's state on each shop it is attached to. */
+export interface SkinState {
+  key: string;
+  wants: string;
+  shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[];
+}
+
+export function skinStateQuery(key: string) {
+  return queryOptions({ queryKey: ['add-ons', key, 'skin'], queryFn: () => api.get<SkinState>(`/api/v1/add-ons/${encodeURIComponent(key)}/skin`) });
 }
 
 /** The plan for a staged package, BEFORE anything is installed. */

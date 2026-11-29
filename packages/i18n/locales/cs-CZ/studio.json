@@ -201,7 +201,15 @@
       "notVouched": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: jeho formuláře se návštěvníkům neotevřou. Chcete-li je používat, nainstalujte ho z katalogu."
     },
     "copyFailed": "{database}, kopie {n} z {total}: {message}",
-    "copiesDone": "{count, plural, one {Kopie před ní je aktualizovaná.} few {# kopie před ní jsou aktualizované.} many {# kopie před ní je aktualizovaných.} other {# kopií před ní je aktualizovaných.}} Pokračujte kliknutím na Aktualizovat."
+    "copiesDone": "{count, plural, one {Kopie před ní je aktualizovaná.} few {# kopie před ní jsou aktualizované.} many {# kopie před ní je aktualizovaných.} other {# kopií před ní je aktualizovaných.}} Pokračujte kliknutím na Aktualizovat.",
+    "skin": {
+      "unknown": "Stav tohoto vzhledu se nepodařilo načíst. Zkuste stránku znovu načíst.",
+      "unattached": "Zatím není připojen k žádnému obchodu: připojte ho k obchodu, který má oblékat.",
+      "worn": "{shop} používá tento vzhled.",
+      "off": "Vypnuto pro {shop}: obchod zobrazuje svůj vlastní vzhled.",
+      "refused": "Nezobrazuje se v {shop}: obchod zobrazuje svůj vlastní vzhled, dokud vzhled neopravíte a znovu nenahrajete.",
+      "more": "a {n} dalších"
+    }
   },
   "capability": {
     "importNoLiveHealth": "Bez živého databázového připojení — kontroly stavu a detekce driftu schématu nejsou pro tento zdroj dostupné.",

@@ -46,6 +46,8 @@ export {
   HOST_API_WITH_DATA,
   addOnBlockSchema,
   addOnCategorySchema,
+  addOnSkinSchema,
+  type AddOnSkin,
   addOnConnectSchema,
   addOnEventSchema,
   addOnNavGroupSchema,

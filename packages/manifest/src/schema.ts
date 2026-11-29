@@ -1868,6 +1868,16 @@ export const frontendSchema = z
       .optional(),
     /** The screens of a customer side a listed website may show in a frame (`embed.ts`). */
     embed: frontendEmbedSchema.optional(),
+    /**
+     * The skin contract a CUSTOMER side's build speaks (plan 83 §4.2): a shop's
+     * own skin package written for this contract's major, at this minor or
+     * lower, can dress it. The build carries the contract's data beside its
+     * index as `skin-contract.json`.
+     */
+    skin: z
+      .object({ contract: z.string().regex(/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/, 'a contract version, major.minor') })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -4240,6 +4250,10 @@ export const appManifestSchema = z
     for (const issue of personImportIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of phoneSideIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of embedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    // A skin dresses what a shopper sees: only a customer side speaks a skin contract.
+    (m.frontends ?? []).forEach((frontend, i) => {
+      if (frontend.skin !== undefined && frontend.side !== 'customer') ctx.addIssue({ code: 'custom', message: 'only a customer side speaks a skin contract', path: ['frontends', i, 'skin'] });
+    });
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

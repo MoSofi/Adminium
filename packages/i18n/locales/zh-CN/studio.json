@@ -201,7 +201,15 @@
       "notVouched": "该软件包已保存，可以安装，但 Adminium 不知道它的制作者：其表单不会向访客开放。请从目录安装以使用这些表单。"
     },
     "copyFailed": "{database}，第 {n} 个副本（共 {total} 个）：{message}",
-    "copiesDone": "{count, plural, other {它之前的 # 个副本已更新。}}点击“更新”继续。"
+    "copiesDone": "{count, plural, other {它之前的 # 个副本已更新。}}点击“更新”继续。",
+    "skin": {
+      "unknown": "无法读取此外观的状态。请重新加载后重试。",
+      "unattached": "尚未关联到商店：请将其关联到要装扮的商店。",
+      "worn": "{shop} 正在使用此外观。",
+      "off": "已为 {shop} 关闭：商店显示其自身的样式。",
+      "refused": "未在 {shop} 上显示：在外观修复并重新上传之前，商店显示其自身的样式。",
+      "more": "另有 {n} 项"
+    }
   },
   "capability": {
     "importNoLiveHealth": "没有实时数据库连接——此来源无法进行健康检查和架构漂移检测。",

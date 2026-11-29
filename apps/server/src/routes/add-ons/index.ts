@@ -127,6 +127,7 @@ import {
 } from '../../add-ons/install.js';
 import { DECIDER_CONTRACTS, deciderTrusted } from '../../add-ons/decide.js';
 import { trustSources } from '../../add-ons/decider-trust.js';
+import { servedContract, skinBlockOf, skinVerdict } from '../../skins/state.js';
 import type { InstallCore } from '../../add-ons/install-core.js';
 import { needsByAddOn, needsOf, type AppNeed } from '../../add-ons/needs.js';
 import {
@@ -206,6 +207,7 @@ import {
   addOnSettingsReply,
   attachAddOnBody,
   attachAddOnReply,
+  skinStateReply,
 } from './schema.js';
 
 /** Sideload cap: the largest first-party dist is ~300 KB (own sizing). */
@@ -772,6 +774,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
         ? { uploadedNotLocal: true as const }
         : {}),
+      ...((): { skin?: { app: string; contract: string } } => {
+        const skin = skinBlockOf(installed.document);
+        return skin === null ? {} : { skin: { app: skin.of.app, contract: skin.of.contract } };
+      })(),
       connectionExpiresAt: credential?.expiresAt ?? null,
       attachments: installed.attachments.map((a) => ({
         attachedTo: a.attachedTo,
@@ -1771,6 +1777,48 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
             }),
           ),
         };
+      },
+    );
+
+    /*
+     * A SHOP'S OWN SKIN PACKAGE, per shop it is attached to (plan 83 C2,
+     * comp map CD17, CD26): whether that shop wears it, and when it doesn't,
+     * why, with the place in the package and the reason, as the server works
+     * it out each time the shop's config is served.
+     */
+    app.get(
+      '/add-ons/:key/skin',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        schema: { params: addOnKeyParams, response: { 200: skinStateReply } },
+      },
+      async (request) => {
+        const copies = (await manifests.listByKey(request.params.key)).filter((one) => one.row.kind === 'add-on');
+        if (copies.length === 0) throw new NotFoundError(`"${request.params.key}" is not installed.`);
+        const shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[] = [];
+        let wants: string | null = null;
+        for (const copy of copies) {
+          const block = skinBlockOf(copy.document);
+          if (block === null) throw new NotFoundError(`"${request.params.key}" is not a skin package.`);
+          wants = block.of.contract;
+          for (const attachment of copy.attachments) {
+            const surface = app.surfaceForUrl(`/apps/${attachment.attachedTo}/customer/`);
+            const contract = surface === null || surface.side !== 'customer' ? null : await servedContract(surface.root);
+            const verdict = await skinVerdict(deps.store, { key: copy.row.manifestKey, version: copy.row.version, document: copy.document }, attachment.attachedTo, contract);
+            const host = attachment.hostInstall === '' ? null : await manifests.findById(attachment.hostInstall);
+            shops.push({
+              app: attachment.attachedTo,
+              hostInstall: attachment.hostInstall,
+              slug: host?.row.instanceSlug ?? '',
+              connectionId: copy.row.scopeKey === SERVER_SCOPE ? null : copy.row.scopeKey,
+              enabled: attachment.disabledAt === null,
+              wears: attachment.disabledAt === null && verdict?.ok === true,
+              speaks: verdict?.speaks ?? null,
+              problems: verdict?.problems ?? [],
+            });
+          }
+        }
+        return { key: request.params.key, wants: wants ?? '', shops };
       },
     );
 

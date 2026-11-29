@@ -152,6 +152,8 @@ export const addOnDto = z.object({
    * Studio says to upload it again under a `local-` key. Absent otherwise.
    */
   uploadedNotLocal: z.literal(true).optional(),
+  /** A shop's own skin package (plan 83): the app it skins and the contract it is written for. Absent otherwise. */
+  skin: z.object({ app: z.string(), contract: z.string() }).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
   connectionExpiresAt: z.number().nullable(),
   attachments: z.array(addOnAttachmentDto),
@@ -891,4 +893,26 @@ export const addOnSettingsReply = z.object({
   key: addOnKey,
   values: z.record(z.string(), z.unknown()),
   updatedAt: z.number(),
+});
+
+/** A skin package's state on each shop it is attached to (plan 83 C2). */
+export const skinStateReply = z.object({
+  key: z.string(),
+  /** The contract the skin is written for. */
+  wants: z.string(),
+  shops: z.array(
+    z.object({
+      app: z.string(),
+      hostInstall: z.string(),
+      /** The install's address name; '' for an app's first install. */
+      slug: z.string(),
+      connectionId: z.string().nullable(),
+      enabled: z.boolean(),
+      /** Attached, switched on, and passing every check: the shop wears it. */
+      wears: z.boolean(),
+      /** The contract the app's served build speaks; null when it takes no skin. */
+      speaks: z.string().nullable(),
+      problems: z.array(z.object({ path: z.string(), message: z.string() })),
+    }),
+  ),
 });

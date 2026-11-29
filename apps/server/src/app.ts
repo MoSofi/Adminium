@@ -50,6 +50,7 @@ import { designSessionCookie, registerDesignMode, type DesignModeOptions } from 
 import { registerSharedHosts, type SharedHostsOptions } from './desktop/shared-hosts.js';
 import { MILO_LOADER_PATH } from './plugins/surface-index.js';
 import { DEV_BUILD_ADDRESS, isHostReservedPath, MAIL_DOOR_PREFIX, PAY_PREFIX, surfacesPlugin } from './plugins/surfaces.js';
+import { createAddOnStore } from './add-ons/store.js';
 import {
   compileProxyTrust,
   DEFAULT_TRUSTED_PROXIES,
@@ -671,6 +672,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // use, so the publishable key is re-readable here exactly as it is on the
     // Studio reveal path.
     crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
+    // A shop's own skin packages are add-ons: their files are read from the add-on store (plan 83 C2).
+    skinFiles: createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }),
   });
   await app.register(staticPlugin, { root: opts.staticRoot });
 

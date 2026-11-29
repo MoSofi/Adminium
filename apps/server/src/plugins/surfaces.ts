@@ -85,7 +85,7 @@ import { settingValuesWithDefaults } from '../apps/settings-values.js';
 import { auditAuth } from '../auth/audit.js';
 import { clearSessionCookie } from '../auth/sessions.js';
 import { resolveLabel, type HostedSurface, type SurfaceSide } from '../cli/surfaces-root.js';
-import { AppError, AppUnavailableError, ForbiddenError, NotFoundError } from '../errors.js';
+import { AppError, AppUnavailableError, ForbiddenError, NotFoundError, errorEnvelope } from '../errors.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47, sameLanguage } from '../i18n/bcp47.js';
@@ -113,6 +113,10 @@ import { renderMovedPage, renderNotFoundPage, renderUnavailablePage, type MovedP
 import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
+import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
+
+/** The folder a shop's own skin files are served under, beside its customer mount. */
+export const SKIN_FOLDER = '_skin';
 
 /** Where the script-free "not available" page's Sign out posts. */
 export const SURFACE_SIGN_OUT_PATH = '/surface-sign-out';
@@ -165,6 +169,8 @@ declare module 'fastify' {
     appPaymentsState: (appKey: string, connectionId: string, request: FastifyRequest) => Promise<{ on: boolean; online: boolean; test: boolean; refund: boolean }>;
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
     customerSurfaceConfig: (appKey: string, request: FastifyRequest) => Promise<Record<string, unknown> | null>;
+    /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on (plan 83 C2). */
+    skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
     /**
@@ -232,6 +238,11 @@ export interface SurfacesPluginOptions {
    * configured by baked `VITE_` vars.
    */
   crypto?: DsnCrypto | undefined;
+  /**
+   * A shop's own skin packages' files (the add-on store). Absent ⇒ no
+   * customer config carries a skin and no skin file is served.
+   */
+  skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
 }
 
 /**
@@ -341,6 +352,8 @@ export function customerHostAllows(path: string, appKey: string): boolean {
   if (path.startsWith(`${MAIL_DOOR_PREFIX}/`)) return true;
   // The pages a stranger sees: a form is often shared on the business's customer domain.
   if (path === X_PREFIX || path.startsWith(`${X_PREFIX}/`)) return true;
+  // A shop's own skin, at the root of its own domain (plan 83 C2): the files are its, the route checks the rest.
+  if (path.startsWith(`/${SKIN_FOLDER}/`)) return true;
   if (path === '/api' || path.startsWith('/api/')) return false;
   if (path === '/apps' || path.startsWith('/apps/')) {
     const own = parseSurfacePath(path);
@@ -1003,6 +1016,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const install = await installOfMount(metaDb, settings, appKey, slug);
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
+      const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request);
       return {
         baseUrl: '',
         ...(install === null ? {} : { installId: install.id, slug: install.slug }),
@@ -1015,9 +1029,56 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(await partsOf(appKey, install?.id ?? null)),
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
+        ...(skin === null ? {} : { skin }),
         now: new Date().toISOString(),
       };
     }
+
+    /**
+     * A SHOP'S OWN SKIN, for this install only (plan 83 C2, N5): the one skin
+     * package attached to it and switched on, when the served build's
+     * contract fits it and its data passes the kit's checks (D3: worked out
+     * now, nothing stored). Its files are served beside this mount, so a
+     * partner's shop on its own domain reads them from that domain.
+     */
+    async function skinPackageOf(appKey: string, hostInstall: string | null): Promise<{ key: string; version: string; document: unknown } | null> {
+      const metaDb = opts.metaDb;
+      if (metaDb === undefined || hostInstall === null) return null;
+      const rows = await metaDb.db
+        .selectFrom('adminium_manifest_attachments as a')
+        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+        .select(['m.manifestKey as key', 'm.version', 'm.manifest'])
+        .where('a.attachedTo', '=', appKey)
+        .where('a.hostInstall', '=', hostInstall)
+        .where('a.disabledAt', 'is', null)
+        .where('m.kind', '=', 'add-on')
+        .where('m.status', '=', 'installed')
+        .execute();
+      const skins = rows.map((row) => ({ key: row.key, version: row.version, document: readJson<unknown>(row.manifest) })).filter((row) => skinBlockOf(row.document) !== null);
+      // One skin package per install (D6): two attached at once is a state attach refuses, so neither is served.
+      return skins.length === 1 ? skins[0]! : null;
+    }
+
+    async function skinStateFor(appKey: string, hostInstall: string | null) {
+      const files = opts.skinFiles;
+      if (files === undefined) return null;
+      const pkg = await skinPackageOf(appKey, hostInstall);
+      if (pkg === null) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      const verdict = await skinVerdict(files, pkg, appKey, contract);
+      return verdict === null ? null : { pkg, verdict };
+    }
+
+    async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest): Promise<SkinConfigEntry | null> {
+      const state = await skinStateFor(appKey, hostInstall);
+      if (state === null || !state.verdict.ok) return null;
+      // Where this config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`.
+      const mapped = domainMappingFor(settings, request.host, normalizeHost);
+      const mount = mapped !== null && mapped.appKey === appKey ? '/' : slug === null ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${slug}/customer/`;
+      return skinEntry(state.pkg, state.verdict, mount);
+    }
+    app.decorate('skinStateFor', skinStateFor);
 
 
     /**
@@ -1342,6 +1403,69 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           return reply.redirect('/login?next=%2F', 302);
         }
       }
+    });
+
+    /*
+     * A SHOP'S OWN SKIN FILES (plan 83 C2, D5), before any page or SPA
+     * fallback: `/apps/<key>/[<slug>/]customer/_skin/<pin>/<file>`, and
+     * `/_skin/<pin>/<file>` on a host mapped to the shop. Anonymous (a shopper
+     * has no session), and served only for the install the address belongs to,
+     * while its skin is attached, switched on and passes the server's checks,
+     * and only at the pin the config hands out. Typed by extension, never
+     * sniffed, immutable under the pin; anything else is a 404.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return;
+      if (opts.skinFiles === undefined) return;
+      const path = pathOf(request.url);
+      let appKey: string;
+      let slug: string | null;
+      let pin: string;
+      let file: string;
+      const mounted = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer\/_skin\/([0-9A-Za-z.+-]{1,96})\/(.{1,200})$/.exec(path);
+      const rooted = mounted === null ? /^\/_skin\/([0-9A-Za-z.+-]{1,96})\/(.{1,200})$/.exec(path) : null;
+      const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+      if (mounted !== null) {
+        appKey = mounted[1]!;
+        slug = mounted[2] ?? null;
+        if (slug === 'staff' || slug === 'customer') return;
+        pin = mounted[3]!;
+        file = mounted[4]!;
+      } else if (rooted !== null) {
+        const mapping = domainMappingFor(settings, request.host, normalizeHost);
+        // Only a shop's own domain has a skin folder at its root; anywhere else it is no page either.
+        if (mapping === null || mapping.side !== 'customer') return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        appKey = mapping.appKey;
+        slug = mapping.instance ?? null;
+        pin = rooted[1]!;
+        file = rooted[2]!;
+      } else {
+        // A skin folder address that doesn't parse (a `..`, an empty file) is a 404, never the shop's page.
+        if (/^\/(?:apps\/[^/]+\/(?:[^/]+\/)?customer\/)?_skin(?:\/|$)/.test(path)) return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        return;
+      }
+      const missing = () => reply.code(404).header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      if (surface === undefined || opts.metaDb === undefined) return missing();
+      if (slug !== null && connectionForMount(settings, appKey, slug) === null) return missing();
+      if (await app.surfaceGate(surface, request, reply, slug)) return reply;
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const state = await skinStateFor(appKey, install?.id ?? null);
+      const type = skinContentType(file);
+      if (state === null || !state.verdict.ok || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
+      let bytes: Buffer;
+      try {
+        bytes = (await opts.skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;
+      } catch {
+        return missing();
+      }
+      return reply
+        .header('content-type', type)
+        .header('x-content-type-options', 'nosniff')
+        .header('cache-control', 'public, max-age=31536000, immutable')
+        .header('cross-origin-resource-policy', 'same-origin')
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .send(bytes);
     });
 
     app.addHook('onRequest', async (request, reply) => {

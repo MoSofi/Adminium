@@ -429,6 +429,9 @@ importers:
       '@adminium/schema-import':
         specifier: workspace:*
         version: link:../../packages/schema-import
+      '@adminium/skin-kit':
+        specifier: workspace:*
+        version: link:../../packages/skin-kit
       '@fastify/cookie':
         specifier: ^11.1.2
         version: 11.1.2
@@ -656,6 +659,9 @@ importers:
 
   packages/add-on-contracts:
     dependencies:
+      '@adminium/skin-kit':
+        specifier: workspace:*
+        version: link:../skin-kit
       zod:
         specifier: 'catalog:'
         version: 4.6.7

@@ -333,6 +333,14 @@ export function validateManifest(
     });
   }
 
+  // A skin package is data its app draws: no tables, settings, pages, widgets or capabilities of its own.
+  if (manifest.kind === 'add-on' && (manifest.addOn as { skin?: unknown }).skin !== undefined) {
+    const m = manifest as unknown as Record<string, unknown>;
+    for (const block of ['requiredSchema', 'settings', 'pages', 'widgets', 'capabilities']) {
+      if (m[block] !== undefined) issues.push({ path: block, message: `a skin package carries no ${block}` });
+    }
+  }
+
   // Apps and add-ons share one key namespace, and these keys shadow a
   // storefront route or a data file.
   if ((RESERVED_KEYS as readonly string[]).includes(manifest.key)) {

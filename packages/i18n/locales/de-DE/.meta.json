@@ -26655,6 +26655,30 @@
     "status": "mt",
     "srcHash": "a2cd1ca192f1"
   },
+  "studio.addOns.skin.more": {
+    "status": "mt",
+    "srcHash": "149d2f567ca4"
+  },
+  "studio.addOns.skin.off": {
+    "status": "mt",
+    "srcHash": "5191fd880454"
+  },
+  "studio.addOns.skin.refused": {
+    "status": "mt",
+    "srcHash": "b313735c729a"
+  },
+  "studio.addOns.skin.unattached": {
+    "status": "mt",
+    "srcHash": "76b858dd65a8"
+  },
+  "studio.addOns.skin.unknown": {
+    "status": "mt",
+    "srcHash": "c128ed6defbb"
+  },
+  "studio.addOns.skin.worn": {
+    "status": "mt",
+    "srcHash": "a93a539767d5"
+  },
   "studio.addOns.subtitle": {
     "status": "mt",
     "srcHash": "fc64ec561f56"
