@@ -5,6 +5,7 @@
  * they hold, first, and a whole-database file writes one row saying so. A log
  * that cannot be written stops each. On every engine.
  */
+import { WORD_FLOORS } from '@adminium/manifest';
 import { readLogRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -25,7 +26,7 @@ const app = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.76' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },
   requiredSchema: {
     prefixed: true,
     tables: [

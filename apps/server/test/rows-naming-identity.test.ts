@@ -9,6 +9,7 @@
  * left alone by the count and the move, while a plain owner column beside it
  * still moves.
  */
+import { LEAVE_MIN } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
@@ -30,7 +31,7 @@ function naming(): Record<string, unknown> {
     license: 'AGPL-3.0-only',
     description: { key: 'mft.naming.desc', fallback: 'Whose rows are whose.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'naming', label: { 'en-US': 'Naming' }, order: 1 }],
     requiredSchema: {
       prefixed: true,

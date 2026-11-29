@@ -1,5 +1,38 @@
 # @adminium/server
 
+## 0.3.80
+
+### Patch Changes
+
+- 4ee909a: **A table's create rules now run for every row made in it.** That includes rows made below a record in one save (a form's line items, or rows a template copies), rows added below a record when it is changed, and every row a file of people brings in. Before, only a row made on its own started them. Among the released apps only Sales CRM ships create rules, on tables no screen makes as children; what changes is any rule an owner made on a child table.
+- 4ee909a: **Three smaller changes.** Installs that set `retention.documentsDays` will see issued documents older than that period lose their stored file in the nightly sweep; the document's row and number stay, a held person's documents keep their file, and the default keeps everything. A refused undo, of a record or of an assistant run, no longer uses up its token: the owner and permission are checked first. And thirteen chart widgets keep their labels and figures on the card in right-to-left languages.
+- dcc5717: An app's one-row settings table keeps one row. A create there is refused while the table holds its row, and a batch of more than one row is refused outright, whichever door it came through: a records page, a file brought in, a rule's step, the Designer, a tree, an API key. The refusal is `409 ONE_ROW_TABLE`: "This table holds the app's settings: it has one row. Edit that row.", in all eight languages. A one-row table is the app's `outbox.settings.table`, an add-on's `settingsTable`, or a table one of the manifest's settings is read from (`oneRowTables` in `@adminium/manifest`). A second shop is a second install on another database, never a second row.
+  
+  Every reader of such a table now takes the same row: the first by primary key, the row a Settings page edits. Before, most readers took whichever row the database handed back first, a public switch was on only while every row was on, and a moment or a payment's currency read nothing at all once there were two rows. A table that already holds two rows reads its lowest-key row everywhere.
+- 4ee909a: **What a staff app like People needs, in the engine.** An app can now declare a leave table (`table.leave`) and get one door for it: requests, two-step decisions, covers, changes, cancelling, coming back early, sickness reported a day at a time, past days recorded, and a manager's queue, team and away answers, each reader seeing only what their part in a request allows. Balances are dated lots worked out by one pure core shared with the app's demo, with presets for England and Wales, Germany and the US that state what they don't model, and HR's period runs (year close with proved notices, recounts, changes of terms, a leaver's statement, a company closure, opening balances), each previewed, applied a person at a time and undone newest first.
+  
+  Staff accounts can follow an app's people (`staffAccounts`): HR invites, suspends and ends access on a set day; a role can follow the data (`followsFrom`), a Starter becomes an Employee on their first day, and people can be brought in from a file (`personImport`). A table can be named-access only (`access`) and read-logged (`readLog`); record classes (`recordClasses`) keep and sweep records by their own rules, with holds; Record keeping in the console shows what's kept, held and who opened what; an accountant's leave report has its own grant and logs every download; and a staff person can be found, exported and erased by their account.
+  
+  New opt-in words, each with no effect until a manifest uses it: `stamp.follows`, `fromTemplate`, `expiryNotice`, `clearsWithLink`, `notLoop`, `identity`, and the `leave-figures` widget binding.
+- c5354f8: The Settings template (`page-settings`) can be bound to a table, and then draws that table as one record: its row's form, with Save, and no list, search, New or Delete. It is meant for an app's one-row settings table. The form is the one a records page edits the row with (its sections, controls, files and pictures, and saves of changed fields only). With no row yet the form makes the first one; with more than one it edits the first and says the others are not read. A reader who may not change it sees the values. An app names it in its manifest as `"template": "page-settings"` with `bindings`, and Studio composes it from a table as it composes a records page. With no table, the template is the notification settings, as before.
+- 520577f: **The sign-in limit changed on every install.** One network address can now try up to 60 different names or email addresses a minute, where it previously had 5 attempts in all. Each name or address still gets 5 attempts a minute from that network address, and the two-factor step keeps its own 5. This lets a whole staff room on one network sign in at once. If you relied on the old limit to slow down password guessing across many accounts, put a limit of your own in front of Adminium.
+- 4ee909a: **On SQLite, date, time and timestamp columns now refuse blank text and text that is no date or time** (a 30 February, 25:00), as Postgres and MySQL always did. On Postgres the refusal now names the column.
+- 4ee909a: **Someone with two roles of one app can now write more widely.** Where one of their roles may create or change rows of a table with no row limit there and another of their roles limits that table, they may now put any person or link in the rows the first role writes. Before, the narrower role's reach applied to them. People with one role, reads, which rows can be changed at all, and column limits are unchanged.
+- Updated dependencies [305a3e5]
+- Updated dependencies [dcc5717]
+- Updated dependencies [4ee909a]
+- Updated dependencies [c5354f8]
+  - @adminium/i18n@0.3.80
+  - @adminium/manifest@0.3.80
+  - @adminium/meta@0.3.80
+  - @adminium/engine@0.3.80
+  - @adminium/llm@0.3.80
+  - @adminium/adapter-mysql@0.3.80
+  - @adminium/adapter-postgres@0.3.80
+  - @adminium/adapter-sqlite@0.3.80
+  - @adminium/schema-import@0.3.80
+  - @adminium/add-on-contracts@0.3.80
+
 ## 0.3.79
 
 ### Patch Changes

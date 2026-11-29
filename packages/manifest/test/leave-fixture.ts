@@ -3,7 +3,7 @@
  * The smallest app with a valid `leave` word, built from the fixed shape so it
  * can never drift from it: each test breaks one thing.
  */
-import { LEAVE_COLUMNS, LEAVE_INITIAL, LEAVE_KEPT_KEYS, LEAVE_MOVES, LEAVE_NO_PERSON, LEAVE_POST_KEYED, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_SETUP_KEYS, LEAVE_STARTS, LEAVE_STATES, LEAVE_UNIQUE_SETS, type LeaveColumnKind, type LeaveKeptKey, type LeaveSetupKey, type LeaveTableKey } from '../src/leave-shape.js';
+import { LEAVE_COLUMNS, LEAVE_INITIAL, LEAVE_KEPT_KEYS, LEAVE_MIN, LEAVE_MOVES, LEAVE_NO_PERSON, LEAVE_POST_KEYED, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_SETUP_KEYS, LEAVE_STARTS, LEAVE_STATES, LEAVE_UNIQUE_SETS, type LeaveColumnKind, type LeaveKeptKey, type LeaveSetupKey, type LeaveTableKey } from '../src/leave-shape.js';
 
 export type Doc = Record<string, unknown>;
 
@@ -82,7 +82,7 @@ export function leaveManifest(over: { tables?: Doc[]; roles?: unknown[]; extra?:
     license: 'AGPL-3.0-only',
     description: { key: 'mft.people.desc', fallback: 'Time off.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: over.floor ?? '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: over.floor ?? LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'people', label: { 'en-US': 'People' }, order: 1 }],
     requiredSchema: { prefixed: true, tables: over.tables ?? leaveTables() },
     roles: over.roles ?? [{ key: 'staff', name: 'Staff', permissions: ['table:@leave_requests:read', 'table:@leave_requests:create', 'table:@leave_days:read', 'page:@people-leave:view'] }],

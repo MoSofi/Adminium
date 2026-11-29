@@ -5,6 +5,7 @@
  * past its date, and erasing them, deleting their account or removing their
  * app is refused in a sentence that does not say why. Lifted, all of it goes.
  */
+import { WORD_FLOORS } from '@adminium/manifest';
 import { filesRepo, holdsRepo, privacyExportsRepo, type Hold } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -33,7 +34,7 @@ const app = (): Record<string, unknown> => ({
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
   requiredSchema: {
     prefixed: true,
     tables: [

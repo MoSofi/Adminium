@@ -5,6 +5,8 @@
 | File | What it covers | Bytes |
 |---|---|---|
 | `references/manifest/people-3.md` | People (part 3) | 731 |
+| `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
+| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2014 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
@@ -74,6 +76,5 @@
 | `references/manifest/add-on-manifests--stock-words.md` | Add-on manifests — Stock words | 2389 |
 | `references/manifest/add-on-manifests--a-tab-on-another-table-s-record.md` | Add-on manifests — A tab on another table's record | 3205 |
 | `references/manifest/add-on-manifests--a-panel-on-another-table-s-record.md` | Add-on manifests — A panel on another table's record | 2611 |
-| `references/manifest/add-on-manifests--an-add-on-that-works-with-another.md` | Add-on manifests — An add-on that works with another | 743 |
 
 More: `references/manifest/INDEX-3.md`

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { LEAVE_MIN, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
 
 type Doc = Record<string, unknown>;
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -58,7 +58,7 @@ function manifest(over: { tables?: Doc[]; roles?: Doc[]; staffAccounts?: Doc | n
     license: 'AGPL-3.0-only',
     description: { key: 'd', fallback: 'People.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71' },
+    compatibility: { minAdminiumVersion: LEAVE_MIN },
     pages: [{ ref: 'hr-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'employees' } }],
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],
     requiredSchema: { tables: over.tables ?? tables() },
@@ -178,7 +178,7 @@ describe('clearsWithLink', () => {
   it('names its word and floor', () => {
     const words = installFloorWords(manifest({ tables: withCopy({ ...link, mode: 'always', follow: true, clearsWithLink: true }) }));
     expect(words).toContainEqual({ word: 'copy.clearsWithLink', path: 'requiredSchema.tables.1.columns.2.rules.copy.clearsWithLink' });
-    expect(WORD_FLOORS['copy.clearsWithLink']).toBe('0.3.71');
+    expect(WORD_FLOORS['copy.clearsWithLink']).toBe(LEAVE_MIN);
   });
 });
 
@@ -187,7 +187,7 @@ describe('the floors', () => {
     const words = installFloorWords(manifest()).map((word) => word.word);
     for (const word of ['staffAccounts', 'roles.invitedByApp', 'roles.followsFrom', 'roles.peopleManage', 'changes.notLoop'] as const) {
       expect(words).toContain(word);
-      expect(WORD_FLOORS[word]).toBe('0.3.71');
+      expect(WORD_FLOORS[word]).toBe(LEAVE_MIN);
     }
   });
 });

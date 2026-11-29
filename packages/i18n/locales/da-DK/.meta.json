@@ -7803,6 +7803,10 @@
     "srcHash": "a3fa115d48fd",
     "status": "mt"
   },
+  "common.page.settingsLoading": {
+    "status": "mt",
+    "srcHash": "c94f13b01475"
+  },
   "common.page.tooNew.body": {
     "status": "mt",
     "srcHash": "31a3de69dbbb"
@@ -21783,6 +21787,10 @@
     "srcHash": "4be93bc8a0dd",
     "status": "mt"
   },
+  "errors.ONE_ROW_TABLE": {
+    "status": "mt",
+    "srcHash": "2e0a19d8b307"
+  },
   "errors.PAGE_FORBIDDEN": {
     "srcHash": "6d7c8d073bf3",
     "status": "mt"
@@ -28130,6 +28138,38 @@
   "studio.appSettings.customerOnHelp": {
     "status": "mt",
     "srcHash": "8bdf5a47e234"
+  },
+  "studio.appSettings.customerTrouble.askAdmin": {
+    "status": "mt",
+    "srcHash": "97c06e7cf035"
+  },
+  "studio.appSettings.customerTrouble.at": {
+    "status": "mt",
+    "srcHash": "4906de9d18a1"
+  },
+  "studio.appSettings.customerTrouble.notRegistered": {
+    "status": "mt",
+    "srcHash": "d6ae65152e0b"
+  },
+  "studio.appSettings.customerTrouble.openApiKeys": {
+    "status": "mt",
+    "srcHash": "4423f522827c"
+  },
+  "studio.appSettings.customerTrouble.switchOn": {
+    "status": "mt",
+    "srcHash": "143f31a3d62f"
+  },
+  "studio.appSettings.customerTrouble.switchedOn": {
+    "status": "mt",
+    "srcHash": "7ea49c3eb141"
+  },
+  "studio.appSettings.customerTrouble.switching": {
+    "status": "mt",
+    "srcHash": "dbe5c37a85e1"
+  },
+  "studio.appSettings.customerTrouble.title": {
+    "status": "mt",
+    "srcHash": "4a5929e42706"
   },
   "studio.appSettings.danger": {
     "status": "mt",
@@ -52610,6 +52650,30 @@
   "ui.templates.settings.unavailableTag": {
     "srcHash": "a1db9d598b40",
     "status": "mt"
+  },
+  "ui.templates.settingsRecord.empty": {
+    "status": "mt",
+    "srcHash": "ee3bd36fdea0"
+  },
+  "ui.templates.settingsRecord.emptyReadOnly": {
+    "status": "mt",
+    "srcHash": "1b9c50979d62"
+  },
+  "ui.templates.settingsRecord.emptyTitle": {
+    "status": "mt",
+    "srcHash": "e0fa824a564d"
+  },
+  "ui.templates.settingsRecord.extraRows": {
+    "status": "mt",
+    "srcHash": "1ab60d1b72f7"
+  },
+  "ui.templates.settingsRecord.loading": {
+    "status": "mt",
+    "srcHash": "c94f13b01475"
+  },
+  "ui.templates.settingsRecord.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
   },
   "ui.toast.dismiss": {
     "srcHash": "dc83cd803134",

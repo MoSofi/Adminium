@@ -3,6 +3,7 @@
  * The relay-accepted stamp, on the row a message was sent for, on every
  * engine: only that message, once, and taken back by a bounce.
  */
+import { WORD_FLOORS } from '@adminium/manifest';
 import { appOutboxesRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,7 +28,7 @@ const manifest = {
   license: 'AGPL-3.0-only',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.3.71' },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.relayAcceptedAt'] },
   requiredSchema: {
     prefixed: true,
     tables: [

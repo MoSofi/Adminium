@@ -9,7 +9,7 @@
  */
 
 /** The first Adminium that reads the leave words. The release round sets the real version here, in this one edit. */
-export const LEAVE_MIN = '0.3.71';
+export const LEAVE_MIN = '0.3.80';
 
 /** The app's own tables the leave rules read: people, their terms, the calendar and the policies. */
 export const LEAVE_SETUP_KEYS = ['people', 'employment', 'terms', 'patterns', 'patternDays', 'positions', 'locations', 'days', 'years', 'groups', 'types', 'policies', 'blocked', 'limits', 'sick', 'notes'] as const;

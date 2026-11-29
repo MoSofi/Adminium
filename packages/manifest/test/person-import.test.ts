@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LEAVE_TABLE_KEYS, WORD_FLOORS, installFloorWords, personImportIssues, validateManifest, type PersonImport } from '../src/index.js';
+import { LEAVE_MIN, LEAVE_TABLE_KEYS, WORD_FLOORS, installFloorWords, personImportIssues, validateManifest, type PersonImport } from '../src/index.js';
 
 type Doc = Record<string, unknown>;
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -78,7 +78,7 @@ function manifest(over: { tables?: Doc[]; personImport?: Doc; staffAccounts?: Do
     license: 'AGPL-3.0-only',
     description: { key: 'd', fallback: 'People.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.71' },
+    compatibility: { minAdminiumVersion: LEAVE_MIN },
     pages: [{ ref: 'hr-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'employees' } }],
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],
     requiredSchema: { tables: over.tables ?? tables() },
