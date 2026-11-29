@@ -40,6 +40,30 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const HEADER = 'SPDX-License-Identifier: AGPL-3.0-only';
 
+/**
+ * The licence a source file ships under: the repo's, unless the workspace
+ * package it sits in declares its own AND carries its own LICENSE text that
+ * says so (the skin kit is MIT, so skin authors can build on it freely). Not an
+ * exemption list: the package's manifest and its licence file decide, together,
+ * and only a licence named in OWN_LICENSES may be declared that way.
+ */
+const OWN_LICENSES = { MIT: /^MIT License\b/ };
+const ownLicenseCache = new Map();
+function packageLicense(root, fallback) {
+  if (ownLicenseCache.has(root)) return ownLicenseCache.get(root) ?? fallback;
+  let found = null;
+  try {
+    const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+    const text = existsSync(resolve(root, 'LICENSE')) ? readFileSync(resolve(root, 'LICENSE'), 'utf8') : '';
+    const pattern = OWN_LICENSES[pkg.license];
+    if (pattern !== undefined && pattern.test(text.trimStart())) found = pkg.license;
+  } catch {
+    found = null;
+  }
+  ownLicenseCache.set(root, found);
+  return found ?? fallback;
+}
+
 /** Lines the header may sit in: a shebang can take the first. Same window as check-spdx. */
 const HEADER_WINDOW = 5;
 
@@ -115,8 +139,8 @@ function jsFiles(dir, out = []) {
   return out;
 }
 
-function hasHeader(text) {
-  return text.split('\n', HEADER_WINDOW).some((line) => line.includes(HEADER));
+function hasHeader(text, header = HEADER) {
+  return text.split('\n', HEADER_WINDOW).some((line) => line.includes(header));
 }
 
 function main() {
@@ -151,9 +175,10 @@ function main() {
       unbuilt.push(relative(base, root));
       continue;
     }
+    const header = `SPDX-License-Identifier: ${packageLicense(root, 'AGPL-3.0-only')}`;
     for (const file of jsFiles(dist)) {
       files += 1;
-      if (!hasHeader(readFileSync(file, 'utf8'))) missing.push(file);
+      if (!hasHeader(readFileSync(file, 'utf8'), header)) missing.push(file);
     }
   }
 
