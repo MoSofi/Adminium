@@ -180660,6 +180660,28 @@
                             "additionalProperties": false
                           }
                         },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
+                        },
                         "connectionExpiresAt": {
                           "type": [
                             "number",
@@ -181560,6 +181582,28 @@
                             "additionalProperties": false
                           }
                         },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
+                        },
                         "connectionExpiresAt": {
                           "type": [
                             "number",
@@ -182044,6 +182088,28 @@
                               "additionalProperties": false
                             }
                           },
+                          "uploadedNotLocal": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "skin": {
+                            "type": "object",
+                            "properties": {
+                              "app": {
+                                "type": "string"
+                              },
+                              "contract": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "app",
+                              "contract"
+                            ],
+                            "additionalProperties": false
+                          },
                           "connectionExpiresAt": {
                             "type": [
                               "number",
@@ -182517,6 +182583,28 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
                         },
                         "connectionExpiresAt": {
                           "type": [
@@ -183077,6 +183165,112 @@
                   "required": [
                     "addOn",
                     "plan"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/add-ons/{key}/skin": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "wants": {
+                      "type": "string"
+                    },
+                    "shops": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "app": {
+                            "type": "string"
+                          },
+                          "hostInstall": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "wears": {
+                            "type": "boolean"
+                          },
+                          "speaks": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "hostInstall",
+                          "slug",
+                          "connectionId",
+                          "enabled",
+                          "wears",
+                          "speaks",
+                          "problems"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "wants",
+                    "shops"
                   ],
                   "additionalProperties": false
                 }
@@ -183913,6 +184107,28 @@
                             "additionalProperties": false
                           }
                         },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
+                        },
                         "connectionExpiresAt": {
                           "type": [
                             "number",
@@ -184606,6 +184822,28 @@
                             "additionalProperties": false
                           }
                         },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
+                        },
                         "connectionExpiresAt": {
                           "type": [
                             "number",
@@ -185187,6 +185425,28 @@
                             "additionalProperties": false
                           }
                         },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
+                        },
                         "connectionExpiresAt": {
                           "type": [
                             "number",
@@ -185652,6 +185912,28 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "skin": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string"
+                            },
+                            "contract": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "contract"
+                          ],
+                          "additionalProperties": false
                         },
                         "connectionExpiresAt": {
                           "type": [
