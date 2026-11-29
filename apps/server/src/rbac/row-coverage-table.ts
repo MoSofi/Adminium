@@ -113,6 +113,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/add-ons/:key/sample-data': rows('system', 'Sample rows are added and removed by the system, under the manifests grant; a private table\'s sample rows are its people\'s like any other.'),
   'POST /api/v1/add-ons/:key/sample-data': rows('system', 'Sample rows are added and removed by the system, under the manifests grant; a private table\'s sample rows are its people\'s like any other.'),
   'POST /api/v1/add-ons/:key/sample-data/remove': rows('system', 'Sample rows are added and removed by the system, under the manifests grant; a private table\'s sample rows are its people\'s like any other.'),
+  'GET /api/v1/add-ons/:key/skin': noRows('A skin package\'s files and the shop\'s served contract, checked: no source row.'),
   'POST /api/v1/add-ons/:key/sample-data/remove-plan': rows('system', 'Sample rows are added and removed by the system, under the manifests grant; a private table\'s sample rows are its people\'s like any other.'),
   'PUT /api/v1/add-ons/:key/settings': noRows('An add-on\'s package, its files, its settings and its connection to an outside service: no source row.'),
   'GET /api/v1/add-ons/:key/sources': noRows('An add-on\'s sources: each one\'s key, its Check, its switch and its caps, and today\'s count of calls: no source row.'),
