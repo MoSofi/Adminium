@@ -969,7 +969,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
             );
           }
           /*
-           * AN UPLOAD IS `local`, WITH A `local-` KEY (O18). A file can claim
+           * AN UPLOAD IS `local`, WITH A `local-` KEY. A file can claim
            * any key and any publisher, so an upload that says `adminium` could
            * take a catalogue add-on's key. It keeps that identity only when
            * Adminium vouches for these very bytes (the build's own, the
@@ -1781,8 +1781,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     );
 
     /*
-     * A SHOP'S OWN SKIN PACKAGE, per shop it is attached to (plan 83 C2,
-     * comp map CD17, CD26): whether that shop wears it, and when it doesn't,
+     * A SHOP'S OWN SKIN PACKAGE, per shop it is attached to: whether that shop wears it, and when it doesn't,
      * why, with the place in the package and the reason, as the server works
      * it out each time the shop's config is served.
      */

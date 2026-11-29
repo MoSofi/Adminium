@@ -147,12 +147,12 @@ export const addOnDto = z.object({
    */
   notLoaded: z.array(z.object({ reason: z.string(), contract: z.string().nullable() })).optional(),
   /**
-   * Uploaded as a file before uploads had to be `local` with a `local-` key
-   * (O18), and not a package Adminium vouches for: it keeps working, and
+   * Uploaded as a file before uploads had to be `local` with a `local-` key,
+   * and not a package Adminium vouches for: it keeps working, and
    * Studio says to upload it again under a `local-` key. Absent otherwise.
    */
   uploadedNotLocal: z.literal(true).optional(),
-  /** A shop's own skin package (plan 83): the app it skins and the contract it is written for. Absent otherwise. */
+  /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
   skin: z.object({ app: z.string(), contract: z.string() }).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
   connectionExpiresAt: z.number().nullable(),
@@ -895,7 +895,7 @@ export const addOnSettingsReply = z.object({
   updatedAt: z.number(),
 });
 
-/** A skin package's state on each shop it is attached to (plan 83 C2). */
+/** A skin package's state on each shop it is attached to. */
 export const skinStateReply = z.object({
   key: z.string(),
   /** The contract the skin is written for. */

@@ -84,7 +84,7 @@ const ONE_VALUE: ReadonlySet<string> = new Set([...RADIUS_TOKENS, ...SHADOW_TOKE
 /** The share of a status colour in its chip, over `--surface`. */
 export const CHIP_SHARE = 12;
 
-/** A photo scrim's least opacity (comp map §5.7: 55% over a white photo measured 4.34:1). */
+/** A photo scrim's least opacity. */
 export const SCRIM_MIN_ALPHA = 0.6;
 
 /** The text drawn on a photo scrim. */
@@ -366,7 +366,7 @@ export interface MovedValue {
 
 /**
  * THE LAYERS, in order: the app's built-in skin, a skin package over it, the
- * owner's own values over both (CD30). The skin's colours were checked when it
+ * owner's own values over both. The skin's colours were checked when it
  * was attached; the owner's are moved until each text pair reads, and every
  * move is reported ("Shown as #xxxxxx", D11).
  */

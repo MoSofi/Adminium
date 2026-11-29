@@ -10,7 +10,7 @@
  *    shopper's browser reads it (Chromium, WebKit or Firefox through
  *    Playwright), listing every rule and declaration left out and why.
  *  - `HOSTILE_CSS` and `hostileSkins(base)`: T08b's attacks as data, one per
- *    escape route the designer's sketch left open (comp map §5, P6 §C), each
+ *    escape route the designer's sketch left open, each
  *    with what must happen to it.
  */
 import { readFileSync } from 'node:fs';

@@ -112,7 +112,7 @@ export interface HostApp {
   /** The table refs its manifest declares, or null when it is not an app. */
   tables: readonly string[] | null;
   connectionId: string | null;
-  /** The skin contract its customer side speaks (plan 83 C2); null when it takes none, absent when unknown. */
+  /** The skin contract its customer side speaks; null when it takes none, absent when unknown. */
   skinContract?: string | null;
 }
 
@@ -323,7 +323,7 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
     }
     const outOfRange = attachRangeRefusal(manifest, host);
     if (outOfRange !== null) problems.push({ code: 'ADD_ON_RANGE', table: host.key, message: outOfRange });
-    // A skin fits the contract the app's customer side speaks: same major, minor no higher (plan 83 C2).
+    // A skin fits the contract the app's customer side speaks: same major, minor no higher.
     const skin = (manifest.addOn as { skin?: { of: { contract: string } } }).skin;
     if (skin !== undefined && host.skinContract !== undefined) {
       const misfit = host.skinContract === null ? `${host.key}'s customer side takes no skin.` : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
@@ -335,7 +335,7 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
 
 /**
  * A skin package already attached to this install of the app, other than
- * `key`: one skin package per install (plan 83 D6). Null when there is none.
+ * `key`: one skin package per install. Null when there is none.
  */
 export async function otherSkinOn(meta: MetaDb, target: AttachTarget, key: string): Promise<string | null> {
   if (target.hostInstall === '') return null;

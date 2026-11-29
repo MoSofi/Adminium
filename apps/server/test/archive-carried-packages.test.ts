@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Add-ons made here travel with a FULL archive (plan 83 E5): a shop's own
+ * Add-ons made here travel with a FULL archive: a shop's own
  * skin package has no catalogue to come back from. The archive carries its
  * unpacked files and their pin; a restore puts them back and the store
  * checks every file before anything reads it. An export carries none, and a

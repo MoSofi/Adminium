@@ -169,7 +169,7 @@ declare module 'fastify' {
     appPaymentsState: (appKey: string, connectionId: string, request: FastifyRequest) => Promise<{ on: boolean; online: boolean; test: boolean; refund: boolean }>;
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
     customerSurfaceConfig: (appKey: string, request: FastifyRequest) => Promise<Record<string, unknown> | null>;
-    /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on (plan 83 C2). */
+    /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
     skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
@@ -352,7 +352,7 @@ export function customerHostAllows(path: string, appKey: string): boolean {
   if (path.startsWith(`${MAIL_DOOR_PREFIX}/`)) return true;
   // The pages a stranger sees: a form is often shared on the business's customer domain.
   if (path === X_PREFIX || path.startsWith(`${X_PREFIX}/`)) return true;
-  // A shop's own skin, at the root of its own domain (plan 83 C2): the files are its, the route checks the rest.
+  // A shop's own skin, at the root of its own domain: the files are its, the route checks the rest.
   if (path.startsWith(`/${SKIN_FOLDER}/`)) return true;
   if (path === '/api' || path.startsWith('/api/')) return false;
   if (path === '/apps' || path.startsWith('/apps/')) {
@@ -1035,7 +1035,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     }
 
     /**
-     * A SHOP'S OWN SKIN, for this install only (plan 83 C2, N5): the one skin
+     * A SHOP'S OWN SKIN, for this install only: the one skin
      * package attached to it and switched on, when the served build's
      * contract fits it and its data passes the kit's checks (D3: worked out
      * now, nothing stored). Its files are served beside this mount, so a
@@ -1055,7 +1055,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         .where('m.status', '=', 'installed')
         .execute();
       const skins = rows.map((row) => ({ key: row.key, version: row.version, document: readJson<unknown>(row.manifest) })).filter((row) => skinBlockOf(row.document) !== null);
-      // One skin package per install (D6): two attached at once is a state attach refuses, so neither is served.
+      // One skin package per install: two attached at once is a state attach refuses, so neither is served.
       return skins.length === 1 ? skins[0]! : null;
     }
 
@@ -1406,7 +1406,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     });
 
     /*
-     * A SHOP'S OWN SKIN FILES (plan 83 C2, D5), before any page or SPA
+     * A SHOP'S OWN SKIN FILES, before any page or SPA
      * fallback: `/apps/<key>/[<slug>/]customer/_skin/<pin>/<file>`, and
      * `/_skin/<pin>/<file>` on a host mapped to the shop. Anonymous (a shopper
      * has no session), and served only for the install the address belongs to,

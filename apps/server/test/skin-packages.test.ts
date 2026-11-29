@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SHOP'S OWN SKIN PACKAGE (plan 83 C2): an add-on with a `skin` block,
+ * A SHOP'S OWN SKIN PACKAGE: an add-on with a `skin` block,
  * attached to ONE install of an app, served to that install's shoppers only.
  *
  *  - The manifest rules: a skin attaches to the one app it skins, names no
  *    range, connects to nothing, runs nothing, keeps no tables.
- *  - The partner proof (N5): one app on two databases, two different
+ *  - The partner proof: one app on two databases, two different
  *    `local-…-skin` packages, each install's config hands out its own skin,
  *    each file route serves only its own files at its own pin, on the
  *    instance path and on a domain mapped to the instance.
@@ -293,7 +293,7 @@ describe('a contract the served build no longer fits', () => {
       expect((await read()).skin).toBeDefined();
       const contractFile = join(surfacesDir, 'shop', 'customer', 'skin-contract.json');
       await writeFile(contractFile, JSON.stringify({ ...CONTRACT, contract: '2.0' }), 'utf8');
-      // A new mtime is a new contract: nothing stored decides it (D3).
+      // A new mtime is a new contract: nothing stored decides it.
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect((await read()).skin).toBeUndefined();
       await writeFile(contractFile, JSON.stringify(CONTRACT), 'utf8');

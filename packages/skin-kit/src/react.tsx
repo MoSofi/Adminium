@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * THE RENDERER: a skin's block trees drawn as React elements (plan 83 D1,
- * D16, comp map §5.3–§5.5; K1 design r1 §7 and §11).
+ * THE RENDERER: a skin's block trees drawn as React elements.
  *
  *  - Each slot renders inside its own wrapper (`data-kit-slot`) and error
  *    boundary; a throw draws the app's own part, and a second one in a view

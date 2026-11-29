@@ -604,7 +604,7 @@ export async function restoreArchive(opts: RestoreArchiveOptions): Promise<Resto
       placements.push({ entry: entries.get(file.path) as ArchiveEntry, final: join(root, file.id), root: file.destinationId === null ? dataDir : root });
     }
 
-    // Add-ons made here (plan 83 E5): back into the store, checked against their pin once moved.
+    // Add-ons made here: back into the store, checked against their pin once moved.
     for (const pkg of manifest.carried) {
       const root = join(dataDir, 'add-ons', pkg.key, pkg.version);
       for (const rel of pkg.files) placements.push({ entry: entries.get(`${ARCHIVE_PACKAGES_DIR}/${pkg.key}/${pkg.version}/${rel}`) as ArchiveEntry, final: join(root, ...rel.split('/')), root: dataDir });

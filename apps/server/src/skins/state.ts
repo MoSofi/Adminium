@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SHOP'S OWN SKIN PACKAGE, AS THE SERVER SEES IT (plan 83 §4.2, C2).
+ * A SHOP'S OWN SKIN PACKAGE, AS THE SERVER SEES IT.
  *
  * A skin package is an add-on with a `skin` block: data the app it skins draws
  * (`@adminium/skin-kit`), never code. Attached to one install of an app (one

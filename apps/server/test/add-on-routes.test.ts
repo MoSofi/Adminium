@@ -1888,7 +1888,7 @@ describe('acquisition routes', () => {
       });
     }
 
-    /** Vouch for these bytes, as a bundled pin or a catalogue download would: an upload under a catalogue name needs it (O18). */
+    /** Vouch for these bytes, as a bundled pin or a catalogue download would: an upload under a catalogue name needs it. */
     async function vouch(tarball: Uint8Array, key = 'holiday-calendars', version = '1.0.0'): Promise<void> {
       const trust = ((await settingsRepo(meta).get('addOns.deciderTrust')) ?? {}) as Record<string, string>;
       await settingsRepo(meta).set('addOns.deciderTrust', { ...trust, [`${key}@${version}`]: sha512Integrity(tarball) });
@@ -1974,7 +1974,7 @@ describe('acquisition routes', () => {
         'package.json': JSON.stringify({ name: '@adminiumjs/add-on-holiday-calendars' }),
         'dist/server.js': 'module.exports = { rows: function () { return { rows: [] }; } };',
       });
-      // Under a catalogue name, and nobody vouches for it: refused, and nothing is kept (O18).
+      // Under a catalogue name, and nobody vouches for it: refused, and nothing is kept.
       const res = await sideload(app, tarball);
       expect(res.statusCode, res.body).toBe(422);
       expect(res.json()).toMatchObject({ error: { details: { reason: 'UPLOAD_NOT_LOCAL', key: 'holiday-calendars', version: '1.0.0' } } });
@@ -2008,7 +2008,7 @@ describe('acquisition routes', () => {
         const manifest = manifestFor(key) as unknown as { addOn: Record<string, unknown> };
         Object.assign(manifest.addOn, block);
         const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'package.json': JSON.stringify({ name: `@adminiumjs/add-on-${key}` }), 'dist/server.js': 'export {};' });
-        // Under a catalogue name, and nobody vouches for it: refused (O18).
+        // Under a catalogue name, and nobody vouches for it: refused.
         const res = await sideload(app, tarball);
         expect(res.statusCode, res.body).toBe(422);
         expect(res.json()).toMatchObject({ error: { details: { reason: 'UPLOAD_NOT_LOCAL', key } } });

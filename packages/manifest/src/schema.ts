@@ -1869,7 +1869,7 @@ export const frontendSchema = z
     /** The screens of a customer side a listed website may show in a frame (`embed.ts`). */
     embed: frontendEmbedSchema.optional(),
     /**
-     * The skin contract a CUSTOMER side's build speaks (plan 83 §4.2): a shop's
+     * The skin contract a CUSTOMER side's build speaks: a shop's
      * own skin package written for this contract's major, at this minor or
      * lower, can dress it. The build carries the contract's data beside its
      * index as `skin-contract.json`.

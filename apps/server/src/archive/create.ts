@@ -304,7 +304,7 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
       project = { files };
     }
 
-    // ── 4b. add-ons made here (plan 83 E5) ──────────────────────────────────
+    // ── 4b. add-ons made here ──────────────────────────────────
     // A package uploaded from a file (the publisher `local`: a shop's own skin)
     // has no catalogue to come back from, so a FULL archive carries its
     // unpacked files and their pin; a restore puts them back and the store

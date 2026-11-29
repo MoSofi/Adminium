@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A SKIN'S CSS, HELD TO ITS SLOTS BY THE BROWSER'S OWN PARSER (plan 83 D1,
- * comp map §5.2, K1 design r1 §6 and §11).
+ * A SKIN'S CSS, HELD TO ITS SLOTS BY THE BROWSER'S OWN PARSER.
  *
  * The skin's text is parsed by the browser (`CSSStyleSheet.replaceSync`, which
  * drops `@import`), then REBUILT: nothing the parser produced is copied as
@@ -566,7 +565,7 @@ function readDeclarations(style: CSSStyleDeclaration, slot: string, where: strin
     }
     take(property, value);
   }
-  // A ground needs its partner colour in the same rule (K1 r1 §11, finding 5).
+  // A ground needs its partner colour in the same rule.
   const ground = kept.find(([p]) => p === 'background-color' || p === 'background');
   if (ground !== undefined) {
     const name = varName(ground[1]);

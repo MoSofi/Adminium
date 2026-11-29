@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SHOP'S OWN SKIN PACKAGE, on its row in Studio (plan 83 C2; comp map CD17,
- * CD26, CD27): for each shop it is attached to, whether that shop wears it,
+ * A SHOP'S OWN SKIN PACKAGE, on its row in Studio: for each shop it is attached to, whether that shop wears it,
  * and when it doesn't, why, with the place in the package and the reason the
  * server gave. The shop's own look is always the fallback, so "not worn"
  * never means "broken shop".

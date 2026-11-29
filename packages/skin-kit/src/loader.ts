@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * THE LOADER: what a shop does with the `skin` entry of its served config
- * (plan 83 §4.2 C3, D16, R8; K1 design r1 §7).
+ *.
  *
  *  1. `?skin=off`, a demo build, or a browser without what the filter needs:
  *     no skin, the shop's own look.
@@ -34,7 +34,7 @@ export interface SkinConfig {
   data: { path: string; integrity: string };
 }
 
-/** The loading budget, from the config (D16). */
+/** The loading budget, from the config. */
 export const SKIN_BUDGET_MS = 2500;
 
 export interface LoadedSkin {
@@ -147,7 +147,7 @@ export interface ApplyOptions {
   themeAttribute?: string;
   /** The app's own derived tokens (its contract's `derived`). */
   contract?: Pick<SkinContract, 'derived'>;
-  /** The owner's values, over the skin's (CD30); already moved to read by `applyTokens`. */
+  /** The owner's values, over the skin's; already moved to read by `applyTokens`. */
   tokens?: ResolvedTokens;
   documentImpl?: Document;
 }
@@ -174,7 +174,7 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   const darkAuto = media.cssRules[media.insertRule(`:root[data-kit-skin]:not([${attr}="light"]) {}`, 0)] as CSSStyleRule;
   writeTokens(darkAuto.style, tokens.dark, derivedOf('dark'));
   writeTokens(rule(`:root[data-kit-skin][${attr}="dark"]`).style, tokens.dark, derivedOf('dark'));
-  // On a rules screen the app's main content keeps the app's own text faces (K-D1).
+  // On a rules screen the app's main content keeps the app's own text faces.
   rule('[data-kit-rules-main]').style.setProperty('--font-text', 'var(--app-font-text)');
   rule('[data-kit-rules-main]').style.setProperty('--font-mono', 'var(--app-font-mono)');
 

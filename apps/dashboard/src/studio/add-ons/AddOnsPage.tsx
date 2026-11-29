@@ -1245,10 +1245,10 @@ export function AddOnsPage() {
                     </p>
                   )}
 
-                  {/* A shop's own skin package: whether each shop it dresses wears it, and why not (plan 83). */}
+                  {/* A shop's own skin package: whether each shop it dresses wears it, and why not. */}
                   {!addOn.missing && addOn.skin !== undefined && <SkinPackageState addOnKey={addOn.key} />}
 
-                  {/* An upload from before uploads had to be `local` (O18): it keeps working, and the owner is told what to do. */}
+                  {/* An upload from before uploads had to be `local`: it keeps working, and the owner is told what to do. */}
                   {addOn.uploadedNotLocal === true && (
                     <p role="note" data-part="add-on-upload-not-local" className="flex items-start gap-2 text-xs text-fg">
                       <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />

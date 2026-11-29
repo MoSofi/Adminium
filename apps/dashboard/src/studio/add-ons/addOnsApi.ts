@@ -78,7 +78,7 @@ export interface AddOnDto {
    * package). Absent from an older server.
    */
   notLoaded?: { reason: string; contract: string | null }[];
-  /** Uploaded as a file under another publisher's name before uploads had to be `local` (O18); absent otherwise. */
+  /** Uploaded as a file under another publisher's name before uploads had to be `local`; absent otherwise. */
   uploadedNotLocal?: true;
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
   skin?: { app: string; contract: string };

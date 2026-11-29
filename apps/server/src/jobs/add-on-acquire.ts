@@ -264,7 +264,7 @@ export async function downloadAddOnRelease(deps: AddOnAcquireDeps, payload: AddO
 
   /*
    * A CATALOGUE NEVER DELIVERS A PACKAGE MADE HERE. The publisher `local` and
-   * a `local-` key are for an add-on put on this install from a file (O18); a
+   * a `local-` key are for an add-on put on this install from a file; a
    * download that claims either is passing for one, and is taken back out of
    * the store before anything records trust in it.
    */

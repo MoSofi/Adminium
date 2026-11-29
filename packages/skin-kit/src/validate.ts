@@ -6,7 +6,7 @@
  * time the shop's config is served) and in the shopper's browser (before a
  * block is drawn), so Studio can say what the browser would refuse.
  *
- * What it holds a skin to (plan 83 D1, the comp map §4–§5, K1 design r1):
+ * What it holds a skin to:
  *  - the envelope: known keys only, the kit and contract versions it needs;
  *  - tokens: only the shared set, each value in its grammar, AA in both themes;
  *  - faces: a strict grammar, never a family the app owns;
@@ -76,7 +76,7 @@ export const ASSET_TYPES: Readonly<Record<string, string>> = {
   avif: 'image/avif',
   txt: 'text/plain',
 };
-/** Byte caps per file type, and for the whole package (comp map CD27). */
+/** Byte caps per file type, and for the whole package. */
 export const SIZE_CAPS = { json: 512 * 1024, css: 64 * 1024, cssTotal: 256 * 1024, woff2: 2 * 1024 * 1024, image: 4 * 1024 * 1024, txt: 64 * 1024, files: 64, total: 20 * 1024 * 1024 } as const;
 
 /** A package path: lower-case folders, a file name, an allowed extension; no `..`. */

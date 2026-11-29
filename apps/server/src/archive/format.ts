@@ -32,7 +32,7 @@ import { z } from 'zod';
 
 import { LIVE_APPS_ID_FILE } from '../designer/live.js';
 
-/** 2 (plan 83 E5): a full archive may carry add-ons made here (`carried`). A version 1 archive reads as before. */
+/** 2: a full archive may carry add-ons made here (`carried`). A version 1 archive reads as before. */
 export const ARCHIVE_FORMAT_VERSION = 2;
 
 export const ARCHIVE_ROOT = 'adminium-archive';
