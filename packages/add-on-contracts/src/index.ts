@@ -47,6 +47,8 @@ export {
   addOnBlockSchema,
   addOnCategorySchema,
   addOnSkinSchema,
+  SKIN_FILE_RE,
+  SKIN_FILES_MAX,
   type AddOnSkin,
   addOnConnectSchema,
   addOnEventSchema,

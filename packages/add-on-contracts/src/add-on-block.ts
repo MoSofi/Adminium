@@ -22,7 +22,6 @@ import { addOnAssistantSchema } from './assistant-block.js';
 import { addOnStepsSchema } from './steps.js';
 import { BUILTIN_NAV_GROUP_KEYS, type BuiltinNavGroupKey } from './nav-groups.js';
 import { LEAD_SOURCE_CONTRACT, LEAD_SOURCE_GIVES } from './lead-source.js';
-import { assetType, SIZE_CAPS } from '@adminium/skin-kit';
 
 /**
  * Add-ons get their OWN closed category vocabulary, because an add-on is
@@ -406,6 +405,15 @@ export const addOnNavGroupSchema = z
 export type AddOnNavGroup = z.infer<typeof addOnNavGroupSchema>;
 
 /**
+ * The files a skin package may serve: data, CSS, woff2 faces, raster pictures and licence texts. No script, no
+ * SVG, no HTML. The same rule as `@adminium/skin-kit`'s `ASSET_PATH_RE`, written again because every app
+ * vendors this file (`skin-kit.test.ts` in the server holds the two together).
+ */
+export const SKIN_FILE_RE = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z0-9_-]{1,16})*\.(json|css|woff2|png|jpg|jpeg|webp|avif|txt)$/;
+/** The most files one skin package serves. */
+export const SKIN_FILES_MAX = 64;
+
+/**
  * A SHOP'S OWN SKIN (plan 83 §4.2, D1): data the app it skins draws, never
  * code. `data` is its `skin.json`; `assets` every other file it serves (CSS
  * per slot, woff2 faces, raster pictures, licence texts). The kit's checks
@@ -420,10 +428,10 @@ export const addOnSkinSchema = z
         contract: z.string().regex(/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/, 'a contract version, major.minor'),
       })
       .strict(),
-    data: z.string().refine((path) => assetType(path) === 'application/json', 'skin.json: a .json file of the package'),
+    data: z.string().refine((path) => SKIN_FILE_RE.test(path) && path.endsWith('.json'), 'skin.json: a .json file of the package'),
     assets: z
-      .array(z.string().refine((path) => assetType(path) !== null && !path.endsWith('.json'), 'a css, woff2, png, jpg, webp, avif or txt file of the package'))
-      .max(SIZE_CAPS.files - 1)
+      .array(z.string().refine((path) => SKIN_FILE_RE.test(path) && !path.endsWith('.json'), 'a css, woff2, png, jpg, webp, avif or txt file of the package'))
+      .max(SKIN_FILES_MAX - 1)
       .refine((paths) => new Set(paths).size === paths.length, 'each file once')
       .default([]),
   })

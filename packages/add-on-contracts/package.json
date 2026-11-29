@@ -107,7 +107,6 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@adminium/skin-kit": "workspace:*",
     "zod": "catalog:"
   },
   "peerDependencies": {

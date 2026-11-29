@@ -330,3 +330,11 @@ describe('attaching a skin package', () => {
     expect(await otherSkinOn(meta, { key: 'shop', hostInstall: second.row.id }, 'local-kiln-skin')).toBeNull();
   });
 });
+
+describe('the skin file rule, written twice', () => {
+  it('is the kit\'s own', async () => {
+    const { SKIN_FILE_RE } = await import('@adminium/add-on-contracts');
+    const { ASSET_PATH_RE } = await import('@adminium/skin-kit');
+    expect(SKIN_FILE_RE.source).toBe(ASSET_PATH_RE.source);
+  });
+});
