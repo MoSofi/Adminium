@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.81',
+    date: '2026-11-29',
+    title: 'Leave in your calendar, three more countries, and a note for managers',
+    summary:
+      'A person can add their own days away to their calendar, leave has presets for France, Denmark and Czechia, managers get a weekly note of who is away, and HR can read absence by team when the app switches it on.',
+    changes: [
+      { tag: 'New', text: '\u201cAdd to your calendar\u201d: a private link to a person\u2019s own days away, each \u201cAway\u201d in their language and nothing more. Renew it and the old link stops at once; it stops by itself when their access ends.' },
+      { tag: 'New', text: 'Leave presets for France, Denmark and Czechia, each saying what it does not model, with leave years that start in June or September posted against their own year.' },
+      { tag: 'New', text: 'A weekly team note on Friday morning in each manager\u2019s own time zone: who of their team is away next week, and the decisions waiting for them.' },
+      { tag: 'New', text: 'HR\u2019s absence-by-team report, behind a setting of the app. While it is off, the Overview\u2019s figure by team says it is switched off instead of showing a number.' },
+    ],
+  },
+  {
     version: '0.3.80',
     date: '2026-11-28',
     title: 'What a staff app needs: leave, people and records',

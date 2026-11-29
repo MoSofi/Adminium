@@ -1,5 +1,19 @@
 # @adminium/widgets
 
+## 0.3.81
+
+### Patch Changes
+
+- 012fd52: **HR's absence-by-team report, behind the app's own switch.** The leave word can name a yes-or-no setting (`absenceByTeam`): while it is on, HR can read the days taken by each team over a period of up to a year. While it is off, or when no setting is named, the report is refused, and the Overview's figure by team says "Switched off" instead of a number. A manifest that names the setting needs Adminium 0.3.81 or later.
+- Updated dependencies [012fd52]
+- Updated dependencies [012fd52]
+- Updated dependencies [012fd52]
+- Updated dependencies [012fd52]
+  - @adminium/i18n@0.3.81
+  - @adminium/charts@0.3.81
+  - @adminium/tokens@0.3.81
+  - @adminium/ui@0.3.81
+
 ## 0.3.80
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.3.81
+
+### Patch Changes
+
+- 012fd52: **HR's absence-by-team report, behind the app's own switch.** The leave word can name a yes-or-no setting (`absenceByTeam`): while it is on, HR can read the days taken by each team over a period of up to a year. While it is off, or when no setting is named, the report is refused, and the Overview's figure by team says "Switched off" instead of a number. A manifest that names the setting needs Adminium 0.3.81 or later.
+- 012fd52: **"Add to your calendar" for leave.** Each person of an app with a leave table can take a private calendar link to their own days away, and only their own: every entry reads "Away" in the holder's language (their account's, else the install's), with no type, reason, state or link back. "Renew" gives a new link and the old one stops at once. The link stops working when the person's access ends, when their account is suspended, erased or rehired, or when they may no longer read the app's leave. Whole days are now written as dates in a calendar file.
+
 ## 0.3.80
 
 ### Patch Changes

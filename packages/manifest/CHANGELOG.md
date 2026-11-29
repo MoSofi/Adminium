@@ -1,5 +1,14 @@
 # @adminium/manifest
 
+## 0.3.81
+
+### Patch Changes
+
+- 012fd52: **HR's absence-by-team report, behind the app's own switch.** The leave word can name a yes-or-no setting (`absenceByTeam`): while it is on, HR can read the days taken by each team over a period of up to a year. While it is off, or when no setting is named, the report is refused, and the Overview's figure by team says "Switched off" instead of a number. A manifest that names the setting needs Adminium 0.3.81 or later.
+- 012fd52: **Leave presets for France, Denmark and Czechia.** France earns its days month by month over June to May years, Denmark over September to August holiday years taken as they are earned, and Czechia pro rata by whole weeks employed on the calendar year. A leave year that doesn't follow the calendar is posted against each lot's own leave year, so a day in the autumn can come from either year, the older first. Each preset states what it does not model, and the setup read shows it, as the England and Wales, Germany and US presets do.
+- 012fd52: **A weekly team note for managers.** On Friday morning in the manager's own time zone, each manager is told who of their direct reports is away next week, each line "Away" with no type, and which decisions are waiting for them, with a link to their queue. A manager with nobody away and nothing waiting gets no note. The note is kept as a notice, and goes out by mail when the app declares a `leave-weekly` email kind.
+- @adminium/add-on-contracts@0.3.81
+
 ## 0.3.80
 
 ### Patch Changes
