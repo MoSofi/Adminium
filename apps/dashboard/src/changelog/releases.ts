@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.82',
+    date: '2026-11-30',
+    title: 'A shop\u2019s own skin, and uploads that can\u2019t pass for the catalogue',
+    summary:
+      'A shop can wear a skin package of its own: its colours, faces and layouts as data, checked before a shopper sees them, one per shop on a server with several. An add-on you upload now carries the publisher \u201clocal\u201d and a key that starts \u201clocal-\u201d.',
+    changes: [
+      { tag: 'New', text: 'Skin packages: a shop\u2019s own look as data (no script, no input field), attached to one install of an app. Each shop on a server with several databases wears its own. Studio says on the package\u2019s row which shop wears it and, for one that doesn\u2019t, where and why.' },
+      { tag: 'New', text: '@adminiumjs/skin-kit, MIT: the checks, the loader and the renderer, for apps and for anyone making a skin.' },
+      { tag: 'Security', text: 'An uploaded add-on carries the publisher \u201clocal\u201d and a \u201clocal-\u201d key, so a file can no longer take a catalogue add-on\u2019s key. One uploaded before keeps working, and Studio says how to upload it again.' },
+      { tag: 'Improved', text: 'A full instance archive carries the add-ons uploaded here, and puts them back checked.' },
+    ],
+  },
+  {
     version: '0.3.81',
     date: '2026-11-29',
     title: 'Leave in your calendar, three more countries, and a note for managers',
