@@ -19,7 +19,7 @@ import { SlipCodePage } from './SlipCodePage.js';
 const restoreI18n = installTestI18n();
 afterAll(restoreI18n);
 
-const navigate = vi.fn((_to: unknown) => Promise.resolve());
+const navigate = vi.fn<(to: unknown) => Promise<void>>(() => Promise.resolve());
 let search: Record<string, unknown> = {};
 let token = 'ABCDE12345';
 vi.mock('@tanstack/react-router', () => ({

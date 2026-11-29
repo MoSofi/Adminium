@@ -61,21 +61,22 @@ test.describe('email templates manager', () => {
     // address changed, a new address confirmed, sign-in link, details deleted,
     // payment link, payment receipt, a sign-up's confirmation, a chat reply, a
     // link to connect an account and its note, and the mail that confirms a
-    // marketing yes to texts (`BUILTIN_EMAIL_TEMPLATE_KEYS`).
-    await expect(page.getByTestId('email-card')).toHaveCount(136);
-    await expect(page.getByTestId('tab-count').first()).toHaveText('136');
+    // marketing yes to texts, and the mail asking a person to confirm their staff record
+    // (`BUILTIN_EMAIL_TEMPLATE_KEYS`).
+    await expect(page.getByTestId('email-card')).toHaveCount(144);
+    await expect(page.getByTestId('tab-count').first()).toHaveText('144');
     await testInfo.attach('manager-gallery', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    // A topic is one flow (`groupDocuments` keys on the template key), so seventeen.
+    // A topic is one flow (`groupDocuments` keys on the template key), so eighteen.
     await page.getByRole('radio', { name: 'Topic' }).click();
     const headers = page.getByTestId('email-group-header');
-    await expect(headers).toHaveCount(17);
+    await expect(headers).toHaveCount(18);
     await expect(page.getByTestId('email-group-sub').first()).toHaveText('8 languages');
     await testInfo.attach('manager-topics', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     // One table per topic group, each with the comp's five columns.
     await page.getByRole('radio', { name: 'List' }).click();
-    await expect(page.getByRole('table')).toHaveCount(17);
+    await expect(page.getByRole('table')).toHaveCount(18);
     await expect(page.getByRole('table').first().getByRole('columnheader')).toHaveText(['Name', 'Lang', 'Status', 'Updated', 'Actions']);
     await testInfo.attach('manager-list', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     // Leave the prefs as found: they persist in localStorage for later specs.
@@ -155,7 +156,7 @@ test.describe('email templates manager', () => {
     await expect(page.getByTestId('email-save-chip')).toHaveText('All changes saved');
     await page.getByRole('link', { name: 'Back' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Email templates' })).toBeVisible();
-    await expect(page.getByTestId('email-card')).toHaveCount(136);
+    await expect(page.getByTestId('email-card')).toHaveCount(144);
   });
 
   test('the canvas draws every block kind without blocking a11y violations (axe)', async ({ page }, testInfo) => {
@@ -403,6 +404,6 @@ test.describe('email templates manager', () => {
     await expect(page.getByText('No archived templates')).toBeVisible();
     await page.getByRole('button', { name: 'Leave archived' }).click();
     await expect(page.getByTestId('email-archived-chip')).toBeHidden();
-    await expect(page.getByTestId('email-card')).toHaveCount(136);
+    await expect(page.getByTestId('email-card')).toHaveCount(144);
   });
 });
