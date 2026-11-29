@@ -35,19 +35,25 @@
     "build": "tsc -p tsconfig.json && node ../../scripts/stamp-dist-spdx.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "test:browser": "playwright test"
   },
   "peerDependencies": {
-    "react": "^18.2.0 || ^19.0.0"
+    "react": "^18.2.0 || ^19.0.0",
+    "@playwright/test": ">=1.40.0"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "@playwright/test": {
       "optional": true
     }
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
     "@playwright/test": "^1.62.1",
+    "@types/node": "22.15.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "eslint": "catalog:",

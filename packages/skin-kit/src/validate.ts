@@ -261,6 +261,17 @@ function resolve(scope: Scope, path: readonly string[]): PropSpec | string {
   return spec;
 }
 
+/**
+ * The spec a hole names inside a slot (the renderer asks, to draw a figure in
+ * the app's own face); null when it names nothing.
+ */
+export function specAt(contract: SkinContract, slot: string, loops: Readonly<Record<string, PropSpec>>, path: readonly string[]): PropSpec | null {
+  const spec = contract.slots[slot];
+  if (spec === undefined) return null;
+  const found = resolve({ props: spec.props, words: new Set(spec.words ?? []), skinWords: new Set(), loops }, path);
+  return typeof found === 'string' ? (path[0] === 'w' ? { kind: 'text' } : null) : found;
+}
+
 /** Kinds a hole may draw as text. */
 const TEXT_KINDS: ReadonlySet<string> = new Set(['text', 'figure', 'enum']);
 
