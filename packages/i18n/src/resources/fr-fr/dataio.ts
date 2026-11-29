@@ -96,7 +96,10 @@ export default {
     "statusExpired": "Expiré",
     "emptyTitle": "Aucun export pour l’instant",
     "emptyBody": "Demandez-en un ci-dessus — les artefacts apparaissent ici avec leur statut.",
-    "new": "Nouvel export"
+    "new": "Nouvel export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# ligne concernant une personne d’exemple a été omise. Ce fichier ne contient que votre personnel réel.} other {# lignes concernant des personnes d’exemple ont été omises. Ce fichier ne contient que votre personnel réel.}}"
+    }
   },
   "builder": {
     "title": "Nouvel export",
@@ -296,6 +299,67 @@ export default {
     },
     "toast": {
       "started": "Export lancé"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, one {# heure} other {# heures}}",
+      "days": "{count, plural, one {# jour} other {# jours}}",
+      "months": "{count, plural, one {# mois} other {# mois}}",
+      "years": "{count, plural, one {# an} other {# ans}}"
+    },
+    "keep": {
+      "from": "{period} à partir de {column}",
+      "untilDeleted": "Jusqu'à ce que quelqu'un le supprime",
+      "untilRead": "Conservé jusqu'à la lecture, puis pendant {period}",
+      "session": "Jusqu'à ce que vous vous déconnectiez, {period} au plus",
+      "floor": "{period}, et jamais moins d'un an tant que des fiches sont journalisées"
+    },
+    "then": {
+      "delete": "Puis supprimé",
+      "empty": "Puis {columns} sont vidés, et le reste demeure",
+      "bundle": "Puis supprimé avec son année de congés"
+    },
+    "law": {
+      "tax": "Le droit fiscal impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
+      "health": "Le droit de la santé impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
+      "contract": "Le droit des contrats impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
+      "safety": "Le droit de la sécurité impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée."
+    },
+    "readers": {
+      "qualified": "{role} ({limits})",
+      "none": "Aucun rôle ne le lit",
+      "private": "Seulement la personne concernée",
+      "you": "Vous",
+      "maker": "La personne qui a créé le fichier"
+    },
+    "limits": {
+      "own": "ses propres fiches",
+      "team": "les fiches de son équipe",
+      "some": "certaines fiches",
+      "columns": "certaines colonnes"
+    },
+    "table": {
+      "named": "Seul un rôle qui nomme cette table peut la lire.",
+      "logged": "Chaque ouverture est inscrite au journal des lectures."
+    },
+    "server": {
+      "activity-log": "Le journal d'activité : qui a modifié une fiche, et quand",
+      "read-log": "Le journal des lectures : qui a ouvert une fiche journalisée, et quand",
+      "sign-ins": "Les connexions aux écrans de l'app : quand, sans adresse ni appareil",
+      "notifications": "Les avis qui vous sont envoyés, et quand vous les avez lus",
+      "sessions": "Vos sessions ouvertes",
+      "exports": "Les fichiers que le personnel exporte d'une table"
+    },
+    "always": {
+      "top-administrator": "La personne qui gère ce serveur peut techniquement tout ouvrir. Chaque fois qu’elle ouvre une fiche journalisée via Adminium, c’est inscrit au journal des lectures.",
+      "outside-the-log": "Une personne ayant un accès direct à la base de données ou au disque du serveur échappe à ce qu'une app peut journaliser.",
+      "holds": "Une fiche sous conservation est gardée au-delà de sa durée, jusqu'à la levée de la conservation.",
+      "away-colleagues": "Pendant votre absence, vos collègues voient seulement que vous êtes absent, et seulement jusqu'à aujourd'hui. Ils ne voient jamais pourquoi.",
+      "away-planned": "Les congés qui n’ont pas encore commencé apparaissent à vos collègues comme « Absent ».",
+      "away-managers": "Votre responsable et les RH voient les dates complètes et le type.",
+      "account-number": "Les responsables voient un numéro de compte interne sur les fiches de leurs équipes. Il ne nomme personne et n’ouvre rien.",
+      "exports-name-no-row": "Un export ne nomme aucune fiche : un effacement ne le parcourt donc pas. Il est supprimé à la fin de sa durée."
     }
   }
 } as const;

@@ -23,6 +23,7 @@ import { KeyRound, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card, CardBody, CardHeader, IconTile, Label, Switch } from '@adminium/ui';
 
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
 import { StatePage } from '../states/StatePage.js';
@@ -114,7 +115,12 @@ export function DesktopSettingsPage(): ReactNode {
     // browser at all, so the address is simply wrong here (detection contract).
     return <StatePage stateId="not-found" />;
   }
+  return <DesktopSettings />;
+}
 
+/** Past the browser's check, so a browser on this address never fetches the desktop words. */
+function DesktopSettings(): ReactNode {
+  useCommonWords();
   return (
     <PageSurface width="page" className="flex flex-col gap-6">
       <PageActions title={t('desktop.settings.title', 'Desktop settings')} />

@@ -293,8 +293,11 @@ export const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'] as const;
  * accent, density and language controls of the preferences screen, the
  * server defaults page and the desktop wizard's account step, each lazy), and
  * `notifications` (the notification settings screen's events and channels).
+ * And `desktop`: the desktop app's settings, chip, banner and quit questions,
+ * which a browser never draws. `slipCode` and `confirmPerson`: the two sign-in
+ * screens a person reaches from a printed slip or a mailed link.
  */
-export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications'] as const;
+export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
 export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS } as const;

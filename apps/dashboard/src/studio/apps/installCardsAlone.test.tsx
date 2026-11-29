@@ -175,6 +175,30 @@ describe('a card that is its plan’s only card', () => {
     expect((await install(user))['refundsUnticked']).toEqual(['clients-deputy']);
   });
 
+  it('managing staff: shown', async () => {
+    plan = planWith({ peopleGrants: [{ role: 'clients-hr', roleName: 'HR' }] });
+    await reachCheck(userEvent.setup());
+    expect(onlyCard('people-grants').textContent).toContain('HR can invite this app’s staff');
+  });
+
+  it('the accountant’s leave report: shown', async () => {
+    plan = planWith({ leaveReportGrants: [{ role: 'clients-hr', roleName: 'HR' }] });
+    await reachCheck(userEvent.setup());
+    const card = onlyCard('leave-report-grants');
+    expect(card.textContent).toContain('A role can make the accountant’s leave report');
+    expect(card.textContent).toContain('HR can download every staff member’s leave for a period, sick days included, as a file for payroll. Each report is kept in the read log.');
+  });
+
+  it('the accountant’s leave report beside managing staff: both shown, and Install is the say', async () => {
+    plan = planWith({ peopleGrants: [{ role: 'clients-hr', roleName: 'HR' }], leaveReportGrants: [{ role: 'clients-hr', roleName: 'HR' }] });
+    const user = userEvent.setup();
+    await reachCheck(user);
+    const row = document.querySelector('[data-part="plan-cards"]') as HTMLElement;
+    expect([...row.children].map((card) => card.getAttribute('data-testid'))).toEqual(['people-grants', 'leave-report-grants']);
+    const body = await install(user);
+    expect(body['roleGrants']).toBeUndefined();
+  });
+
   it('shipping rights: shown, and unticking sends that role and right alone', async () => {
     plan = planWith({
       shippingGrants: [

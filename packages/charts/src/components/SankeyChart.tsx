@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { sankeyLayout } from '../geometry/sankey.js';
 import type { SankeyLinkInput, SankeyNodeInput } from '../geometry/sankey.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { ChartSurface } from './ChartSurface.js';
 import type { ChartLabels } from './ChartSurface.js';
@@ -52,7 +53,7 @@ export function SankeyChart({
       {...(className !== undefined ? { className } : {})}
       padding={{ top: 10, bottom: 10, left: 6, right: 6 }}
     >
-      {({ innerWidth, innerHeight, mounted }) => {
+      {({ innerWidth, innerHeight, rtl, mounted }) => {
         if (nodes.length === 0 || innerWidth <= 0 || innerHeight <= 0) return null;
         const layout = sankeyLayout(nodes, links, {
           width: innerWidth,
@@ -100,6 +101,7 @@ export function SankeyChart({
                       x={isLastLayer ? node.x - 6 : node.x + node.w + 6}
                       y={node.y + node.h / 2 + 3}
                       textAnchor={isLastLayer ? 'end' : 'start'}
+                      {...physicalTextProps(rtl)}
                     >
                       {node.label}
                     </text>

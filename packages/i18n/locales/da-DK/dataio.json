@@ -86,7 +86,10 @@
     "statusExpired": "Udløbet",
     "emptyTitle": "Ingen eksporter endnu",
     "emptyBody": "Anmod om en ovenfor — artefakter vises her med deres status.",
-    "new": "Ny eksport"
+    "new": "Ny eksport",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# linje om en eksempelperson er udeladt. Filen indeholder kun rigtige medarbejdere.} other {# linjer om eksempelpersoner er udeladt. Filen indeholder kun rigtige medarbejdere.}}"
+    }
   },
   "builder": {
     "title": "Ny eksport",
@@ -286,6 +289,67 @@
     },
     "toast": {
       "started": "Eksport startet"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, one {# time} other {# timer}}",
+      "days": "{count, plural, one {# dag} other {# dage}}",
+      "months": "{count, plural, one {# måned} other {# måneder}}",
+      "years": "{count, plural, one {# år} other {# år}}"
+    },
+    "keep": {
+      "from": "{period} fra {column}",
+      "untilDeleted": "Indtil nogen sletter det",
+      "untilRead": "Gemt indtil det er læst, derefter i {period}",
+      "session": "Indtil du logger ud, højst {period}",
+      "floor": "{period}, og aldrig under et år, så længe poster logges"
+    },
+    "then": {
+      "delete": "Derefter slettet",
+      "empty": "Derefter tømmes {columns}, og resten bliver",
+      "bundle": "Derefter slettet sammen med dets ferieår"
+    },
+    "law": {
+      "tax": "Skatteloven kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
+      "health": "Sundhedsloven kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
+      "contract": "Aftaleretten kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
+      "safety": "Arbejdsmiljøloven kræver dem gemt: en sletning lader dem stå, til perioden udløber."
+    },
+    "readers": {
+      "qualified": "{role} ({limits})",
+      "none": "Ingen rolle læser det",
+      "private": "Kun den person, det handler om",
+      "you": "Dig",
+      "maker": "Den, der lavede filen"
+    },
+    "limits": {
+      "own": "egne poster",
+      "team": "teamets poster",
+      "some": "nogle poster",
+      "columns": "nogle kolonner"
+    },
+    "table": {
+      "named": "Kun en rolle, der nævner denne tabel ved navn, kan læse den.",
+      "logged": "Hver gang nogen åbner en, skrives det i læseloggen."
+    },
+    "server": {
+      "activity-log": "Aktivitetsloggen: hvem der ændrede en post, og hvornår",
+      "read-log": "Læseloggen: hvem der åbnede en logget post, og hvornår",
+      "sign-ins": "Log-ind på appens skærme: hvornår, uden adresse eller enhed",
+      "notifications": "Beskeder sendt til dig, og hvornår du læste dem",
+      "sessions": "Dine aktive sessioner",
+      "exports": "Filer, som medarbejdere eksporterer fra en tabel"
+    },
+    "always": {
+      "top-administrator": "Den person, der driver denne server, kan teknisk set åbne alt. Hver gang vedkommende åbner en logget post gennem Adminium, skrives det i læseloggen.",
+      "outside-the-log": "Den, der har direkte adgang til databasen eller serverens disk, er uden for det, nogen app kan logge.",
+      "holds": "En post, der er tilbageholdt, gemmes ud over sin periode, indtil tilbageholdelsen ophæves.",
+      "away-colleagues": "Mens du er væk, ser kolleger kun, at du er væk, og kun til og med i dag. De ser aldrig hvorfor.",
+      "away-planned": "Fri, der ikke er begyndt endnu, vises for kolleger som Væk.",
+      "away-managers": "Din leder og HR ser de fulde datoer og typen.",
+      "account-number": "Ledere ser et internt kontonummer på deres medarbejderes poster. Det nævner ingen og åbner intet.",
+      "exports-name-no-row": "En eksport nævner ingen post, så en sletning gennemsøger den ikke. Den slettes, når dens periode udløber."
     }
   }
 }

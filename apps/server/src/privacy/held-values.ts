@@ -342,7 +342,7 @@ async function heldDatabases(deps: { meta: MetaDb }): Promise<{ connectionId: st
   for (const connectionId of connections) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }

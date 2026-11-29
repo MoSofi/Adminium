@@ -33,7 +33,13 @@
       "submit": "Sign in",
       "invalid": "Invalid email or password.",
       "rateLimited": "Too many attempts — try again in a minute.",
-      "failed": "Sign-in failed. Check your connection and try again."
+      "failed": "Sign-in failed. Check your connection and try again.",
+      "identifier": "Email or sign-in name",
+      "identifierInvalid": "Enter your email or sign-in name.",
+      "invalidIdentifier": "That sign-in name or email and password don’t match.",
+      "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
+      "haveCode": "Have a code?",
+      "idle": "You were signed out after a while without use. Nothing was left on screen."
     },
     "forgot": {
       "title": "Reset your password",
@@ -49,7 +55,10 @@
       "smtpUnconfigured": "This Adminium has no email server configured, so it cannot send a reset link. Ask an administrator to reset your password for you.",
       "subtitle": "Enter your email and we'll send you a reset link.",
       "sentBody": "We sent a reset link to {email}. It expires in 15 minutes.",
-      "resendHint": "Didn't get it?"
+      "resendHint": "Didn't get it?",
+      "subtitleName": "Enter your email or sign-in name.",
+      "nameSentTitle": "What happens next",
+      "nameSentBody": "If that account has an email address, a reset link is on its way. If you sign in with a name and have no email, ask your workplace for a new sign-in link."
     },
     "reset": {
       "title": "Choose a password",
@@ -91,6 +100,32 @@
       "signedInAs": "Signed in as {name}",
       "codeInvalid": "That code didn’t work. Try the newest one in your app."
     }
+  },
+  "slipCode": {
+    "title": "Enter your code",
+    "subtitle": "It’s on the slip your workplace gave you.",
+    "label": "Code",
+    "invalid": "Enter the code from your slip.",
+    "submit": "Continue",
+    "back": "Back to sign in",
+    "failedTitle": "That code doesn’t work",
+    "failedBody": "Check it against your slip. If it still doesn’t work, ask your workplace for a new one."
+  },
+  "confirmPerson": {
+    "title": "Is this your staff record?",
+    "checking": "Checking who is signed in…",
+    "signedOutBody": "Sign in with your own account to answer. Nothing changes until you do.",
+    "signIn": "Sign in",
+    "signedInBody": "You are signed in as {name}. Saying yes links a staff record at your workplace to this account. Only do it if your workplace asked you to.",
+    "confirm": "Yes, this is me",
+    "otherAccount": "Use a different account",
+    "doneTitle": "You are linked",
+    "doneBody": "Your staff record now belongs to this account.",
+    "deadTitle": "This link doesn’t work",
+    "deadBody": "It may have expired, already been used, been replaced by a newer one, or be meant for a different account. Ask your workplace for a new one, or sign in with a different account.",
+    "failed": "That did not work. Try again.",
+    "retry": "Try again",
+    "continue": "Continue"
   },
   "nav": {
     "home": "Home",
@@ -135,6 +170,7 @@
     "emptyPartsOff": "Nothing is switched on for you right now. Ask an administrator.",
     "teams": "Teams",
     "otherDatabases": "Other databases",
+    "recordKeeping": "Record keeping",
     "texts": "Texts"
   },
   "apps": {
@@ -358,7 +394,8 @@
       "failedBody": "The list is not shown, so it is not mistaken for the filtered one.",
       "showAll": "Show the whole list",
       "group": "Filters from the link"
-    }
+    },
+    "settingsLoading": "Loading the settings"
   },
   "mutation": {
     "created": "Record created",
@@ -1503,7 +1540,7 @@
     },
     "settings": {
       "title": "Settings",
-      "description": "Preference rows with toggles."
+      "description": "One record’s settings, as a form."
     },
     "directory": {
       "title": "Directory",

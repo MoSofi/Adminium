@@ -26,6 +26,7 @@ import type { Dialect } from '@adminium/engine';
 import { ConflictError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor, type FollowOut, type RollupInto, type TableRules } from './column-rules.js';
+import { followedStamps } from './decide.js';
 import { evaluateAll, touchedFormulas } from './formulas.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
@@ -67,8 +68,10 @@ export function followColumns(view: SnapshotView, rules: TableRules | null): Map
   for (const [child, follows] of byChild(rules)) {
     const childRules = rulesOf(view, child);
     const copied = follows.map((follow) => follow.column);
-    const formulas = touchedFormulas(childRules?.formulas ?? [], copied).map((formula) => formula.column);
-    out.set(child, [...new Set([...copied, ...formulas])]);
+    // And the dates worked out again from a copied one (`stamp.follows`).
+    const stamped = (childRules?.stamps ?? []).filter((stamp) => stamp.follows !== undefined && typeof stamp.set === 'object' && 'addDays' in stamp.set && copied.includes(stamp.set.addDays.date)).map((stamp) => stamp.column);
+    const formulas = touchedFormulas(childRules?.formulas ?? [], [...copied, ...stamped]).map((formula) => formula.column);
+    out.set(child, [...new Set([...copied, ...stamped, ...formulas])]);
   }
   return out;
 }
@@ -197,6 +200,8 @@ export async function followChanged(input: {
         if (!sameValue(row[follow.column], after[follow.from])) next[follow.column] = after[follow.from] ?? null;
       }
       if (Object.keys(next).length === 0) continue;
+      // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
+      Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
       const formulas = touchedFormulas(childRules?.formulas ?? [], Object.keys(next));
       if (formulas.length > 0) {
         if (currency === undefined) currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;
@@ -228,6 +233,11 @@ export async function followNow(input: {
   /** The columns this write sets on a change; a create sets them all. */
   written?: readonly string[] | undefined;
   currency: () => Promise<string | null>;
+  /**
+   * The table written and its row as stored (null for a create): a date counted from a copy read again here is
+   * worked out again too when its stamp says so (`stamp.follows`). Absent, only the copies and formulas move.
+   */
+  stamps?: { table: ResolvedTable; stored: Row | null } | undefined;
 }): Promise<Row> {
   const { db, dialect, rules, values } = input;
   const copies = (rules?.copies ?? []).filter(
@@ -252,6 +262,7 @@ export async function followNow(input: {
     for (const copy of group) if (!sameValue(values[copy.column], parent[copy.from])) next[copy.column] = parent[copy.from] ?? null;
   }
   if (Object.keys(next).length === 0) return values;
+  if (input.stamps !== undefined) Object.assign(next, followedStamps(rules, input.stamps.table, input.stamps.stored ?? {}, { ...values, ...next }, Object.keys(next)));
   const formulas = touchedFormulas(rules?.formulas ?? [], Object.keys(next));
   if (formulas.length > 0) {
     const currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;

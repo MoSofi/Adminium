@@ -11,7 +11,7 @@
  * both flags accounts that have no TOTP and refuses to let one turn TOTP off.
  * (`auth.sessionTtlHours` is applied by createSession.)
  */
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -24,6 +24,9 @@ import {
   type MetaDb,
   type Session,
   type User,
+  isNoMailbox,
+  signInKey,
+  signInNameOf,
 } from '@adminium/meta';
 
 import {
@@ -36,13 +39,16 @@ import {
 } from '../../errors.js';
 import { auditAuth } from '../../auth/audit.js';
 import { hashPassword, needsRehash, verifyPassword } from '../../auth/passwords.js';
+import { issuedBySomebodyElse, tellIssuedSignIn } from '../../auth/sign-in-issued.js';
 import {
   RESET_TOKEN_PREFIX,
   RESET_TOKEN_TTL_MS,
-  SESSION_IDLE_TTL_MS,
   clearSessionCookie,
   consumeChallenge,
+  canonicalResetToken,
   createChallenge,
+  SHARED_DEVICE_IDLE_MS,
+  sessionIdleMs,
   createSession,
   hashToken,
   isChallengeSession,
@@ -136,6 +142,7 @@ export function toUserView(user: User): AuthUserView {
   return {
     id: user.id,
     email: user.email,
+    signInName: signInNameOf(user.email),
     name: user.name,
     status: user.status,
     totpEnabled: user.totpEnabled,
@@ -175,6 +182,29 @@ function principal(request: FastifyRequest): { user: User; session: Session; ses
   return { user: request.user, session: request.session, sessionId: request.session.id };
 }
 
+/**
+ * Puts the person's account on their row, if an earlier try did not get there.
+ * Reached through a decoration, as `closeUserConnections` is. Never fails a sign-in.
+ */
+async function settleLinks(request: FastifyRequest, userId: string): Promise<void> {
+  const settle = (request.server as unknown as { settlePersonLinks?: (id: string) => Promise<unknown> }).settlePersonLinks;
+  try {
+    await settle?.(userId);
+  } catch (error) {
+    request.log.warn({ err: error, userId }, 'could not settle a person link at sign-in');
+  }
+}
+
+/**
+ * What the log says of a failed sign-in for nobody it knows. Never what was
+ * typed: on a form that takes a bare name, a password typed into the wrong box
+ * would land there in clear. The keyed digest still tells repeats apart.
+ */
+function unknownIdentifier(ctx: AuthContext, typed: string): string {
+  const digest = createHmac('sha256', ctx.env.ADMINIUM_SECRET).update(`sign-in-identifier:${signInKey(typed)}`).digest('hex').slice(0, 16);
+  return `unknown:${digest}`;
+}
+
 export async function loginHandler(
   ctx: AuthContext,
   request: FastifyRequest,
@@ -183,7 +213,7 @@ export async function loginHandler(
 ): Promise<AuthLoginReply | AuthLoginChallengeReply> {
   const now = Date.now();
   const users = usersRepo(ctx.meta);
-  const user = await users.findByEmail(body.email);
+  const user = await users.findByEmail(signInKey(body.email));
   // Spend the argon2 cost on EVERY path (real hash for an active user, a decoy
   // otherwise) so login latency cannot enumerate accounts. The `&&` chain still
   // decides the outcome; only the timing is equalized.
@@ -196,7 +226,7 @@ export async function loginHandler(
     await auditAuth(ctx.meta, request, {
       action: 'login_failed',
       actorId: user?.id ?? null,
-      actorLabel: user?.name ?? body.email.trim().toLowerCase(),
+      actorLabel: user?.name ?? unknownIdentifier(ctx, body.email),
     });
     throw invalidCredentials();
   }
@@ -208,10 +238,11 @@ export async function loginHandler(
     await users.updatePassword(activeUser.id, await hashPassword(body.password), now);
   }
 
+  // A shared device: gone with the browser, and after two minutes untouched, whatever the box said.
+  const lifetime = body.sharedDevice === true ? { persistent: false, idleMs: SHARED_DEVICE_IDLE_MS } : { persistent: body.remember };
+
   if (activeUser.totpEnabled) {
-    const challenge = await createChallenge(ctx.meta, activeUser.id, requestMeta(request), now, {
-      persistent: body.remember,
-    });
+    const challenge = await createChallenge(ctx.meta, activeUser.id, requestMeta(request), now, lifetime);
     await auditAuth(ctx.meta, request, {
       action: '2fa_challenge',
       actorId: activeUser.id,
@@ -221,9 +252,7 @@ export async function loginHandler(
     return { data: { twoFactorRequired: true, challengeToken: challenge.token } };
   }
 
-  const minted = await createSession(ctx.meta, activeUser.id, requestMeta(request), now, {
-    persistent: body.remember,
-  });
+  const minted = await createSession(ctx.meta, activeUser.id, requestMeta(request), now, lifetime);
   await users.recordLogin(activeUser.id, now);
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, {
@@ -231,6 +260,7 @@ export async function loginHandler(
     actorId: activeUser.id,
     actorLabel: activeUser.name,
   });
+  await settleLinks(request, activeUser.id);
   await learnPublicOrigin(request, ctx, activeUser);
   const fresh = (await users.findById(activeUser.id)) ?? activeUser;
   const setupRequired = await needsTwoFactorSetup(ctx.meta, fresh);
@@ -285,10 +315,12 @@ export async function verify2faHandler(
   // answered at /auth/login; the challenge row kept it.
   const minted = await createSession(ctx.meta, user.id, requestMeta(request), now, {
     persistent: isPersistentSession(challenge),
+    idleMs: challenge.idleMs,
   });
   await users.recordLogin(user.id, now);
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, { action: 'login', actorId: user.id, actorLabel: user.name });
+  await settleLinks(request, user.id);
   await learnPublicOrigin(request, ctx, user);
   const fresh = (await users.findById(user.id)) ?? user;
   return { data: { user: toUserView(fresh) } };
@@ -327,10 +359,10 @@ export async function forgotPasswordHandler(
   body: AuthForgotBody,
 ): Promise<OkReply> {
   const now = Date.now();
-  const user = await usersRepo(ctx.meta).findByEmail(body.email);
+  const user = await usersRepo(ctx.meta).findByEmail(signInKey(body.email));
   // Always 200 — the response never reveals whether the account exists.
-  // A sample person never signs in: no link is minted for one.
-  if (user === null || user.status === 'suspended' || user.status === 'sample') return OK;
+  // A sample person never signs in: no link is minted for one. Nor for somebody with no mailbox: nothing could reach them.
+  if (user === null || user.status === 'suspended' || user.status === 'sample' || isNoMailbox(user.email)) return OK;
 
   const token = mintToken(RESET_TOKEN_PREFIX);
   const expiresAt = now + RESET_TOKEN_TTL_MS;
@@ -394,7 +426,7 @@ export async function resetPasswordHandler(
   // another forgot-password round trip.
   await assertPasswordPolicy(ctx.meta, body.newPassword, 'newPassword');
 
-  const row = await resets.findValidByTokenHash(hashToken(body.token), now);
+  const row = await resets.findValidByTokenHash(hashToken(canonicalResetToken(body.token)), now);
   if (row === null) throw invalidCredentials('Invalid or expired reset token.');
 
   const user = await users.findById(row.userId);
@@ -422,11 +454,16 @@ export async function resetPasswordHandler(
   } else await users.updatePassword(user.id, passwordHash, now);
   // Credential change revokes every existing session.
   await sessionsRepo(ctx.meta).revokeAllForUser(user.id, now);
+  // A link somebody else was given (a printed slip, HR's new link): the person is told, and the log says whose it was.
+  const issued = issuedBySomebodyElse(user, row);
   await auditAuth(ctx.meta, request, {
     action: 'password_reset',
     actorId: user.id,
     actorLabel: user.name,
+    ...(issued === null ? {} : { changes: { after: { issuedBy: issued.by, issuedAt: issued.at } } }),
   });
+  if (issued !== null) await tellIssuedSignIn(ctx.meta, user, issued, now);
+  await settleLinks(request, user.id);
   return OK;
 }
 
@@ -448,7 +485,7 @@ export async function listSessionsHandler(
   return {
     data: {
       sessions: rows
-        .filter((row) => !isChallengeSession(row) && now < row.lastSeenAt + SESSION_IDLE_TTL_MS)
+        .filter((row) => !isChallengeSession(row) && now < row.lastSeenAt + sessionIdleMs(row))
         .map((row) => ({
           id: row.id,
           ip: row.ip,
@@ -527,6 +564,7 @@ export async function changePasswordHandler(
   // shared computer into a 30-day one.
   const minted = await createSession(ctx.meta, user.id, requestMeta(request), now, {
     persistent: isPersistentSession(session),
+    idleMs: session.idleMs,
   });
   setSessionCookie(reply, minted, request);
   await auditAuth(ctx.meta, request, {
@@ -547,7 +585,7 @@ export async function enroll2faHandler(
     throw new ConflictError('Two-factor authentication is already enabled.');
   }
 
-  const enrollment = generateTotpEnrollment(user.email);
+  const enrollment = generateTotpEnrollment(signInNameOf(user.email) ?? user.email);
   // Secret encrypted at rest; not yet active until /auth/2fa/activate.
   await ctx.meta.db
     .updateTable('adminium_users')

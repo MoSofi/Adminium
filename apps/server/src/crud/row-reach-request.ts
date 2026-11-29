@@ -64,7 +64,7 @@ export function reachOfRequest(meta: MetaDb, request: FastifyRequest, connection
     const set = await request.server.rbac.resolve(request);
     if (set.rowLimits === undefined) {
       // No grant of theirs holds them to rows: only a private table could, and that is one small question.
-      const marked = await meta.db.selectFrom('adminium_schema_overrides').select('id').where('connectionId', '=', connectionId).where('op', '=', 'table.private' as never).where('status', '=', 'active').limit(1).executeTakeFirst();
+      const marked = await meta.db.selectFrom('adminium_schema_overrides').select('id').where('connectionId', '=', connectionId).where('op', 'in', ['table.private', 'table.readLog'] as never).where('status', '=', 'active').limit(1).executeTakeFirst();
       if (marked === undefined) return null;
     }
     let view: SnapshotView;

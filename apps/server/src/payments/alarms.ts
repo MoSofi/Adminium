@@ -48,6 +48,8 @@ export interface MoneyRedirect {
   to: string | null;
   /** Who made the change, as the audit log names them. */
   by: string;
+  /** Their account: their erasure finds the notice by it. */
+  byId?: string | null;
 }
 
 const TITLES: Record<AlarmKind, string> = {
@@ -75,6 +77,7 @@ export async function raiseMoneyRedirect(
       about: `redirect:${change.what}:${String(at)}:${randomBytes(4).toString('hex')}`,
       urgent: true,
       actorLabel: change.by,
+      actorId: change.byId ?? null,
       words: () => ({
         title: { key: `redirect.${change.what === 'pay-address' ? 'payAddress' : change.what}`, fallback: TITLES[change.what] },
         body: {

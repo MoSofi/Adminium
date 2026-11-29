@@ -26,7 +26,7 @@
  */
 import { rowReachList, type RolePermission, type RowReach, type TableActions } from '@adminium/meta';
 
-import { grantMatches, isGranted } from './permissions.js';
+import { grantApplies, isGranted } from './permissions.js';
 
 export type { RowReach };
 
@@ -94,7 +94,7 @@ export function rowReachOfRow(row: RolePermission, action: RowAction): readonly 
  * nothing to reach.
  */
 export function rowReachesOf(
-  set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined },
+  set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableId: string,
   action: RowAction,
@@ -104,12 +104,38 @@ export function rowReachesOf(
   const permission = `table:${connectionId}:${tableId}:${action}`;
   const reaches: RowReach[] = [];
   for (const role of roles) {
-    const matching = role.limited.filter((entry) => grantMatches(entry.grant, permission));
+    const matching = role.limited.filter((entry) => grantApplies(entry.grant, permission, set.named));
     if (matching.length > 0) reaches.push(...matching.map((entry) => entry.reach));
     // A role with no limit on this table that grants the action: every row, and nothing more to ask.
-    else if (isGranted(role.unlimited, permission)) return null;
+    else if (isGranted(role.unlimited, permission, set.named)) return null;
   }
   return reaches.length === 0 ? null : reaches;
+}
+
+/**
+ * Whether ONE of the person's roles may make this write to the table (`create`
+ * or `update`) and is held to no rows of it there: neither its update nor its
+ * read is limited. Then that role's reach is every row, and the narrower reach
+ * of another role they hold never cuts it: a person gets, for each action, the
+ * widest reach any of their roles gives.
+ */
+export function aRoleWritesUnheld(
+  set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined; named?: ReadonlySet<string> | undefined },
+  connectionId: string,
+  tableId: string,
+  action: 'create' | 'update',
+): boolean {
+  if (set.superAdmin === true) return true;
+  const lists = ROW_ACTIONS.map((one) => set.rowLimits?.[one]);
+  const roles = lists.find((list) => list !== undefined);
+  if (roles === undefined) return true;
+  const permission = (one: string) => `table:${connectionId}:${tableId}:${one}`;
+  /** This role's word on an action: held to some rows, or not. */
+  const held = (index: number, one: RowAction): boolean => (set.rowLimits?.[one]?.[index]?.limited ?? []).some((entry) => grantApplies(entry.grant, permission(one), set.named));
+  return roles.some((role, index) => {
+    // A grant of the action a limit narrows is not in `unlimited`, and is held anyway.
+    return isGranted(role.unlimited, permission(action), set.named) && !held(index, 'update') && !held(index, 'read');
+  });
 }
 
 /** Whether any limit this person holds asks for the rows of the teams they lead. */

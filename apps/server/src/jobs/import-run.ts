@@ -48,6 +48,7 @@ import {
 } from '../crud/write-service.js';
 import { EXPORT_BOM, createCsvParser, serializeCsvRow } from '../data-io/csv.js';
 import { openImportJudge, type ImportLine, type MappedColumn } from '../data-io/import-judge.js';
+import { fromTemplateOf, namesTemplate } from '../crud/from-template.js';
 import { NotFoundError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
 import { widgetDataChannel, type RealtimeHub } from '../realtime/hub.js';
@@ -106,6 +107,11 @@ async function executeImportRun(
   const imports = importsRepo(deps.meta);
   const row = await imports.findById(payload.importId);
   if (row === null) throw new Error(`import-run: import not found: ${payload.importId}`);
+  // A file of people is its app's people door's to run, a person at a time: read here, it would be one table's lines.
+  if (row.options.people !== undefined) {
+    ctx.log('import-run: a people import, not run here', { importId: row.id });
+    return;
+  }
   if (!(await imports.markRunning(row.id, now()))) {
     ctx.log('import-run: import not in ready state, skipping', { status: row.status });
     return;
@@ -184,7 +190,8 @@ async function runImport(
     pending = [];
     if (ctx.signal.aborted) throw new JobCancelledError(ctx.jobId);
 
-    if (!judge.fast) {
+    // A row made from a template takes the template's rows in its own write: such a table's lines are written one at a time.
+    if (!judge.fast || fromTemplateOf(table) !== undefined) {
       for (const item of chunk) await writeOne(item);
     } else {
       // THE FAST PATH: no hook wants this write and nothing limits its requester, so the chunk is checked together and goes into one INSERT.
@@ -275,6 +282,12 @@ async function runImport(
         if (hooked.update) await afterImportWrite('update', match, existing);
         // The whole row: the parent it fed before, when this update moves it to another.
         else await writes.settle('update', writeTarget, [{ record: { ...existing, ...verdict.values, ...match }, before: existing }]);
+        return;
+      }
+      // A row made from a template, through the create path that gives it the template's rows in the same write (`crud/from-template.ts`).
+      if (namesTemplate(table, verdict.values)) {
+        await writes.create({ target: writeTarget, values: item.values, context, announce: async () => {} });
+        inserted += 1;
         return;
       }
       if (hooked.create) {

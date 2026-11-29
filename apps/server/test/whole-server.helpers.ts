@@ -25,7 +25,7 @@ import { createFirstSuperAdmin, createSqliteMetaDb, firstRun, rolesRepo, setting
 import { sha512Integrity } from '../src/add-ons/store.js';
 import type { AdminiumServer } from '../src/app.js';
 import { scanDueSchedules } from '../src/automations/schedule.js';
-import { composeServer, type ComposeServerOptions } from '../src/compose.js';
+import { composeServer, type ComposedServer, type ComposeServerOptions } from '../src/compose.js';
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { runIntrospection } from '../src/connections/introspect.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
@@ -90,6 +90,8 @@ async function sourceDatabase(dialect: Dialect, dataDir: string): Promise<{ dsn:
   };
 }
 
+type ComposedHub = Awaited<ReturnType<typeof composeServer>>['jobs']['hub'];
+
 export type Reply = Awaited<ReturnType<AdminiumServer['inject']>>;
 
 /** A queued email as it would be sent, and when it may go. */
@@ -103,6 +105,8 @@ export interface QueuedEmail {
 }
 
 export interface WholeServer {
+  /** What sockets hear: publish here to reach whoever is subscribed. */
+  hub: ComposedHub;
   dialect: Dialect;
   app: AdminiumServer;
   meta: MetaDb;
@@ -121,10 +125,14 @@ export interface WholeServer {
   change: (who: string, ref: string, key: unknown, values: Record<string, unknown>) => Promise<Reply>;
   /** Run every job that is waiting, as the worker would, each made due first. Jobs of `except` kinds are left where they are. */
   jobs: (opts?: { except?: readonly string[]; all?: boolean }) => Promise<void>;
+  /** The server's schedules, stopped: a test fires one itself. */
+  scheduler: ComposedServer['jobs']['scheduler'];
   /** One pass of the clock over the rules that run by it, each made due first. Answers the runs started. */
   tick: () => Promise<number>;
   /** Every email queued and not yet looked at by this call, oldest first. */
   emails: () => Promise<QueuedEmail[]>;
+  /** Runs `fn` with no outgoing mail set up (`MAIL_OFF`), then puts back what was. */
+  mailOff: <T>(fn: () => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 }
 
@@ -159,13 +167,15 @@ export async function wholeServer(
     /** More files of the app's package, by path: its sample data, say. */
     files?: Record<string, string>;
     /** Test seams handed to the server as it is composed (marketing mail's DNS and postal address, say; a logger whose lines a test reads). */
-    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger'>;
+    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock'>;
+    /** A meta store of the caller's, already migrated (`meta-dialects.ts`): the caller drops it. Absent, an in-memory SQLite one. */
+    meta?: MetaDb;
   } = {},
 ): Promise<WholeServer> {
   const key = String(manifest['key']);
   const dataDir = await mkdtemp(join(tmpdir(), 'whole-server-'));
-  const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
-  await firstRun(meta);
+  const meta = opts.meta ?? createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+  if (opts.meta === undefined) await firstRun(meta);
   const hash = await adminPasswordHash();
   await createFirstSuperAdmin(meta, { email: `owner@${key}.test`, name: 'Owner', passwordHash: hash });
   if (opts.smtp === true) {
@@ -184,7 +194,7 @@ export async function wholeServer(
   const runService = createRunService({ meta });
   const composed = await composeServer({
     env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir }),
-    metaStore: { meta, url: 'sqlite::memory:', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
+    metaStore: { meta, url: opts.meta === undefined ? 'sqlite::memory:' : `${meta.dialect}://test`, engine: meta.dialect, source: opts.meta === undefined ? 'embedded' : 'env', close: async () => Promise.resolve() },
     manager,
     runService,
     applyService: createApplyService({ meta, runService }),
@@ -238,6 +248,8 @@ export async function wholeServer(
   const get: WholeServer['get'] = (who, url) => app.inject({ method: 'GET', url, headers: { cookie: cookie[who]! } });
   const send: WholeServer['send'] = (who, method, url, payload) => app.inject({ method, url, headers: { cookie: cookie[who]! }, ...(payload === undefined ? {} : { payload: payload as never }) });
   return {
+    scheduler: composed.jobs.scheduler,
+    hub: composed.jobs.hub,
     dialect,
     app,
     meta,
@@ -292,11 +304,20 @@ export async function wholeServer(
       }
       return out;
     },
+    mailOff: async (fn) => {
+      const smtp = await settingsRepo(meta).get('email.smtp');
+      await meta.db.deleteFrom('adminium_settings').where('key', '=', 'email.smtp').execute();
+      try {
+        return await fn();
+      } finally {
+        if (smtp !== null && smtp !== undefined) await settingsRepo(meta).set('email.smtp', smtp as never, { updatedBy: null });
+      }
+    },
     close: async () => {
       await app.close();
       await manager.disposeAll().catch(() => undefined);
       await source.drop();
-      await meta.db.destroy();
+      if (opts.meta === undefined) await meta.db.destroy();
       await rm(dataDir, { recursive: true, force: true });
     },
   };

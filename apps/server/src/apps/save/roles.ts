@@ -221,6 +221,16 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give(`accounts:@:${accounts[1]!}`);
         continue;
       }
+      // And who may invite and stop the app's staff.
+      if (row.resourceRef.startsWith('people-manage/')) {
+        give('people:@:manage');
+        continue;
+      }
+      // And who may make the accountant's leave report.
+      if (row.resourceRef.startsWith('leave-report/')) {
+        give('leave:@:report');
+        continue;
+      }
       // And what they may do with the app's own text conversations.
       const texts = /^texts-(read|reply)\//.exec(row.resourceRef);
       if (texts !== null) {

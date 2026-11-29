@@ -26,6 +26,7 @@
  * resolve at all.
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { addOnTablesFor } from '../apps/add-on-tables.js';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import type { Dialect } from '@adminium/engine';
@@ -612,7 +613,7 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
       const { db, dialect } = await deps.manager.data(profile.connectionId);
       // No page is drawn of a private table, or one that lists its rows, for anybody: a page outlives the screen it was asked from.
       const reads = await documentReads(profile, async () => view);
-      if (reads.some((table) => view.linkTable(table)?.table.private === true)) return null;
+      if (reads.some((table) => closedToOthers(view.linkTable(table)?.table))) return null;
       /*
        * WHOSE ROWS. Drawn for a staff member who asked for it, the document is
        * of a record they reach, and of other tables they read whole (`row-

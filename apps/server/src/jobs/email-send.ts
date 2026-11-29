@@ -36,7 +36,7 @@ import { decryptSecret } from '../config/secrets.js';
 import { createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../email/config.js';
 import { createMarketingMail, marketingSkipSentence, saidNoSentence, STOPPED_FOR_PURPOSE_SENTENCE, type MarketingMail } from '../email/marketing.js';
 import { isShippedMark, loadMarkBytes } from '../email/marks.js';
-import { campaignMessageId, campaignSendOfReport } from '../email/message-id.js';
+import { campaignMessageId, campaignSendOfReport, outboxMessageId } from '../email/message-id.js';
 import type { PermanentRefusal } from '../email/refused.js';
 import { EMAIL_SEND_JOB_KIND, PLAIN_RECIPIENT, REPLY_TO, emailEnvelopeKey, type EmailSendReport } from '../email/send.js';
 import {
@@ -187,6 +187,11 @@ export interface EmailSendHandlerDeps {
    * its last try: tell the row. Never throws into the job.
    */
   onGiveUp?: ((report: EmailSendReport, error: unknown) => Promise<void>) | undefined;
+  /**
+   * The relay took a message sent for a row (an app's outbox): stamp the row.
+   * A failure here only means no proof: the mail has gone, so it never fails the job.
+   */
+  onAccepted?: ((report: EmailSendReport, at: number) => Promise<void>) | undefined;
   /**
    * What a marketing mail is signed and switched with at delivery, and what a
    * permanent refusal does to a contact's address (`email/marketing.ts`).
@@ -405,6 +410,9 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
     const headers = { ...(envelope.headers ?? {}), ...(signed?.headers ?? {}) };
     // A campaign mail leaves with a Message-ID naming its send-log row: a mail service's notice about it finds the row.
     const sendId = campaignSendOfReport(payload.report);
+    // An app's outbox mail leaves with one naming this job, whose report says which row it is for.
+    const outboxReport = sendId === null ? payload.report : undefined;
+    const messageId = sendId !== null ? campaignMessageId(sendId, from) : outboxReport !== undefined ? outboxMessageId(ctx.jobId, from) : null;
     try {
       await makeTransport(config).send({
         to: envelope.to,
@@ -417,7 +425,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
         ...(envelope.calendar === undefined ? {} : { calendar: envelope.calendar }),
         ...(Object.keys(headers).length === 0 ? {} : { headers }),
         ...(signed?.dkim == null ? {} : { dkim: signed.dkim }),
-        ...(sendId === null ? {} : { messageId: campaignMessageId(sendId, from) }),
+        ...(messageId === null ? {} : { messageId }),
       });
     } catch (error) {
       // A contact's address refused for good: on the do-not-email list, the row told now, and never tried again.
@@ -428,6 +436,14 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
       return { templateKey: payload.templateKey, locale: payload.locale, refused: refused.code };
     }
     if (relay) relaySent(ctx.jobId);
+    // Never a throw from here: it would retry a mail that has gone. A stamp that fails means no proof, and the days stay.
+    if (outboxReport !== undefined && deps.onAccepted !== undefined) {
+      try {
+        await deps.onAccepted(outboxReport, Date.now());
+      } catch {
+        // No proof, as above.
+      }
+    }
     ctx.progress(100, { step: 'sent' });
     // The recipient address is PII and the body is a secret — the result is
     // the only thing that survives into `adminium_jobs.result`, so it names

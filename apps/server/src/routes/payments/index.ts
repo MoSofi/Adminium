@@ -323,6 +323,8 @@ export function paymentsRoutes(deps: PaymentsRoutesDeps): FastifyPluginAsyncZod 
       const user = (request as unknown as { user?: { email?: string; name?: string } }).user;
       return user?.name ?? user?.email ?? 'someone';
     }
+    /** Their account, beside the name a notice gives them by. */
+    const whoId = (request: FastifyRequest): string | null => (request as unknown as { user?: { id?: string } }).user?.id ?? null;
 
     /**
      * Asks the provider (slow, outside the lock), then records what it said on
@@ -348,7 +350,7 @@ export function paymentsRoutes(deps: PaymentsRoutesDeps): FastifyPluginAsyncZod 
           action: 'payments.account.changed',
           changes: { before: { key, mode, accountId: changed.from }, after: { key, mode, accountId: changed.to } },
         });
-        await raiseMoneyRedirect(meta, { what: 'account', service: key, from: changed.from, to: changed.to, by: who(request) });
+        await raiseMoneyRedirect(meta, { what: 'account', service: key, from: changed.from, to: changed.to, by: who(request), byId: whoId(request) });
       }
       return state;
     }
@@ -579,6 +581,7 @@ export function paymentsRoutes(deps: PaymentsRoutesDeps): FastifyPluginAsyncZod 
             about: `keys-removed:${key}:${String(app.rbac.now())}`,
             urgent: true,
             actorLabel: who(request),
+            actorId: whoId(request),
             words: () => ({
               title: { key: 'keysRemoved.title', fallback: 'The {provider} keys were removed' },
               body: { key: 'keysRemoved.body', fallback: 'By {by}. No payment starts with {provider} until new keys are saved.' },

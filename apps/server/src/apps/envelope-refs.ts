@@ -25,7 +25,7 @@ export type TableRefForm =
   | 'id'
   /** A grant: `table:<table>:<action>`. */
   | 'grant'
-  /** A widget query: `source.name` (and `schema`), `counts.table`, `team.target.table`, with its `connectionId`. */
+  /** A widget query: `source.name` (and `schema`), `counts.table`, `team.target.table`, `leave.confidential.table`, with its `connectionId`. */
   | 'query'
   /** A form's relation field: `table` or `table.column`, bound by `bindForm`. */
   | 'relation';
@@ -51,7 +51,7 @@ export const ENVELOPE_TABLE_PATHS: readonly EnvelopeTablePath[] = [
 ];
 
 /** Inside a widget query, the places that name a table. */
-export const QUERY_TABLE_PATHS: readonly string[] = ['source.name', 'counts.table', 'team.target.table'];
+export const QUERY_TABLE_PATHS: readonly string[] = ['source.name', 'counts.table', 'team.target.table', 'leave.confidential.table'];
 
 /** Every path, a widget query's own spelled out: what the guard test checks a found table against. */
 export function expandedTablePaths(): string[] {
@@ -177,7 +177,7 @@ export function resolveTableRefs(document: unknown, target: RefTarget): { docume
   return { document: out, problems };
 }
 
-/** One widget query on the target: its connection, its table (a schema only on Postgres), its counts' and team's tables. */
+/** One widget query on the target: its connection, its table (a schema only on Postgres), its counts', team's and leave count's tables. */
 function bindQuery(query: Node, where: string, target: RefTarget, find: (ref: string, where: string) => TargetTable | null): Node {
   const out: Node = { ...query, connectionId: target.connectionId };
   const source = query['source'];
@@ -196,6 +196,12 @@ function bindQuery(query: Node, where: string, target: RefTarget, find: (ref: st
   if (isNode(team) && isNode(goals) && typeof goals['table'] === 'string') {
     const table = find(goals['table'], `${where}.team.target.table`);
     if (table !== null) out['team'] = { ...team, target: { ...goals, table: qualified(table, target.postgres) } };
+  }
+  const leave = query['leave'];
+  const confidential = isNode(leave) ? leave['confidential'] : undefined;
+  if (isNode(leave) && isNode(confidential) && typeof confidential['table'] === 'string') {
+    const table = find(confidential['table'], `${where}.leave.confidential.table`);
+    if (table !== null) out['leave'] = { ...leave, confidential: { ...confidential, table: qualified(table, target.postgres) } };
   }
   return out;
 }

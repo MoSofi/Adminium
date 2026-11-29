@@ -96,7 +96,8 @@ export default {
     "textsReply": "Besvar kunders sms-beskeder",
     "shippingManage": "Konfigurere forsendelse",
     "privacyManage": "Finde, downloade og administrere en persons data",
-    "privacyPeople": "Find, hent og slet en persons data"
+    "privacyPeople": "Find, hent og slet en persons data",
+    "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",

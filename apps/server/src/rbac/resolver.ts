@@ -60,6 +60,12 @@ export interface PermissionSet {
    * app that is switched off: they are told so, in place of an empty dashboard.
    */
   partsOff?: true | undefined;
+  /**
+   * The tables only a role naming them reaches (`table.access`), as
+   * `<connection>:<table>` in both spellings. Absent means none. A wildcard
+   * grant neither opens one nor lifts a limit on one.
+   */
+  named?: ReadonlySet<string> | undefined;
 }
 
 export function emptyPermissionSet(): PermissionSet {
@@ -70,6 +76,22 @@ export function emptyPermissionSet(): PermissionSet {
 export function screensOnlyApps(roles: readonly Role[]): string[] | null {
   if (roles.length === 0 || roles.some((role) => role.slug === SUPER_ADMIN_SLUG || !role.screensOnly)) return null;
   return [...new Set(roles.flatMap((role) => (role.appKey === null ? [] : [role.appKey])))];
+}
+
+/** Every named table of the install, in both of its spellings: one read of the active `table.access` rules. */
+export async function namedTablesOf(meta: MetaDb): Promise<ReadonlySet<string>> {
+  const rows = await meta.db
+    .selectFrom('adminium_schema_overrides')
+    .select(['connectionId', 'tableName'])
+    .where('op', '=', 'table.access' as never)
+    .where('status', '=', 'active')
+    .execute();
+  const named = new Set<string>();
+  for (const row of rows) {
+    named.add(`${row.connectionId}:${row.tableName}`);
+    named.add(`${row.connectionId}:${row.tableName.slice(row.tableName.lastIndexOf('.') + 1)}`);
+  }
+  return named;
 }
 
 /** Union the grant strings of a concrete role list. */
@@ -139,9 +161,12 @@ export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Pro
       }
     }
   }
+  // Super Admin is asked about no grant, so needs no list.
+  const named = superAdmin ? null : await namedTablesOf(meta);
   return {
     superAdmin,
     grants,
+    ...(named === null || named.size === 0 ? {} : { named }),
     roleIds: roles.map((role) => role.id),
     // From every role held, as ever: a cashier whose app or part is off stays a person of those screens, and is told there.
     screensOnly: screensOnlyApps(roles),
@@ -184,5 +209,5 @@ export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipa
 /** The single allow/deny decision: super-admin bypass, then the grant union. */
 export function permissionSetAllows(set: PermissionSet, permission: string): boolean {
   if (set.superAdmin) return true;
-  return isGranted(set.grants, permission);
+  return isGranted(set.grants, permission, set.named);
 }

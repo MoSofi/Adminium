@@ -220,7 +220,7 @@ export function paymentWaysRoutes(deps: PaymentWaysDeps): FastifyPluginAsyncZod 
             action: 'payments.bank.changed',
             changes: { before: { accounts: JSON.parse(accountsOf(before)) as unknown }, after: { accounts: JSON.parse(accountsOf(saved)) as unknown } },
           });
-          await raiseMoneyRedirect(meta, { what: 'bank', service: null, from: null, to: null, by: ((request as unknown as { user?: { email?: string; name?: string } }).user?.name ?? (request as unknown as { user?: { email?: string } }).user?.email ?? 'someone') });
+          await raiseMoneyRedirect(meta, { what: 'bank', service: null, from: null, to: null, by: ((request as unknown as { user?: { email?: string; name?: string } }).user?.name ?? (request as unknown as { user?: { email?: string } }).user?.email ?? 'someone'), byId: (request as unknown as { user?: { id?: string } }).user?.id ?? null });
         }
         return { data: toView(saved) };
       },

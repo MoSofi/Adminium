@@ -14,7 +14,7 @@ import { useMaybeI18n, useMaybeT } from '@adminium/i18n/react';
 import { heatCalendarLayout } from '../geometry/heatCalendar.js';
 import type { HeatPoint } from '../geometry/heatCalendar.js';
 import { rampColorVar } from '../geometry/heat.js';
-import { useChartDir } from '../hooks/useRtl.js';
+import { physicalTextProps, useChartDir } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { useMountAnimation } from '../hooks/useMountAnimation.js';
 import { shortMonthNames, shortWeekdayNames } from '../utils/format.js';
@@ -125,6 +125,7 @@ export function HeatCalendarChart({
               x={rtl ? layout.width + 6 : gutter - 6}
               y={monthHeader + row * (cellSize + gap) + cellSize}
               textAnchor={rtl ? 'start' : 'end'}
+              {...physicalTextProps(rtl)}
             >
               {resolvedWeekdayLabels[weekday] ?? ''}
             </text>
@@ -133,7 +134,14 @@ export function HeatCalendarChart({
 
         <g transform={`translate(${gridX}, ${monthHeader})`}>
           {monthMarks.map((mark, i) => (
-            <text key={`m${i}`} className="adm-chart-axis-label" x={mark.x} y={-4} textAnchor="start">
+            <text
+              key={`m${i}`}
+              className="adm-chart-axis-label"
+              x={mark.x}
+              y={-4}
+              textAnchor="start"
+              {...physicalTextProps(rtl)}
+            >
               {mark.label}
             </text>
           ))}
@@ -160,7 +168,7 @@ export function HeatCalendarChart({
         {/* Less → More legend. The swatches are a fixed key, not a sample of the
             grid, so they keep their own size when the day cells are resized. */}
         <g transform={`translate(${gridX}, ${monthHeader + layout.height + 8})`}>
-          <text className="adm-chart-legend-caption" x={0} y={9} textAnchor="start">
+          <text className="adm-chart-legend-caption" x={0} y={9} textAnchor="start" {...physicalTextProps(rtl)}>
             {resolvedLegendLabels.less}
           </text>
           {Array.from({ length: levels }, (_, level) => (
@@ -179,6 +187,7 @@ export function HeatCalendarChart({
             x={26 + levels * (LEGEND_SWATCH + 2) + 4}
             y={9}
             textAnchor="start"
+            {...physicalTextProps(rtl)}
           >
             {resolvedLegendLabels.more}
           </text>

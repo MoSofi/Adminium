@@ -86,7 +86,10 @@
     "statusExpired": "Expired",
     "emptyTitle": "No exports yet",
     "emptyBody": "Request one above — artifacts appear here with their status.",
-    "new": "New export"
+    "new": "New export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# line about a sample person was left out. Only real staff are in this file.} other {# lines about sample people were left out. Only real staff are in this file.}}"
+    }
   },
   "builder": {
     "badge": {
@@ -286,6 +289,67 @@
     },
     "toast": {
       "started": "Export started"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "years": "{count, plural, one {# year} other {# years}}"
+    },
+    "keep": {
+      "from": "{period} from {column}",
+      "untilDeleted": "Until someone deletes it",
+      "untilRead": "Kept until read, then for {period}",
+      "session": "Until you sign out, and {period} at most",
+      "floor": "{period}, and never less than a year while records are logged"
+    },
+    "then": {
+      "delete": "Then deleted",
+      "empty": "Then {columns} are emptied, and the rest stays",
+      "bundle": "Then deleted with its leave year"
+    },
+    "law": {
+      "tax": "Tax law keeps these: erasing someone leaves them until the period ends.",
+      "health": "Health law keeps these: erasing someone leaves them until the period ends.",
+      "contract": "Contract law keeps these: erasing someone leaves them until the period ends.",
+      "safety": "Safety law keeps these: erasing someone leaves them until the period ends."
+    },
+    "readers": {
+      "qualified": "{role} ({limits})",
+      "none": "No role reads it",
+      "private": "Only the person it is about",
+      "you": "You",
+      "maker": "Whoever made the file"
+    },
+    "limits": {
+      "own": "their own rows",
+      "team": "their team's rows",
+      "some": "some rows",
+      "columns": "some columns"
+    },
+    "table": {
+      "named": "Only a role that names this table can read it.",
+      "logged": "Every time someone opens one, it is written to the read log."
+    },
+    "server": {
+      "activity-log": "The activity log: who changed a record, and when",
+      "read-log": "The read log: who opened a logged record, and when",
+      "sign-ins": "Sign-ins to the app's screens: when, with no address or device",
+      "notifications": "Notices sent to you, and when you read them",
+      "sessions": "Your signed-in sessions",
+      "exports": "Files staff export from a table"
+    },
+    "always": {
+      "top-administrator": "The person who runs this server can technically open everything. Each time they open a logged record through Adminium, it is written to the read log.",
+      "outside-the-log": "Someone with direct access to the database or the server's disk is outside what any app can log.",
+      "holds": "A record under a hold is kept past its period until the hold is lifted.",
+      "away-colleagues": "While you are away, colleagues see only that you are away, and only up to today. They never see why.",
+      "away-planned": "Time off that hasn't started yet shows to colleagues as Away.",
+      "away-managers": "Your manager and HR see the full dates and the type.",
+      "account-number": "Managers see an internal account number on their reports' rows. It names nobody and opens nothing.",
+      "exports-name-no-row": "An export names no row, so erasing someone does not search it. It is deleted when its period ends."
     }
   }
 }

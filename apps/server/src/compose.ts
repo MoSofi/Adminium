@@ -74,6 +74,11 @@ import {
   snapshotsRepo,
   assistantSessionsRepo,
   type PayableRef,
+  holdsRepo,
+  isRowHeld,
+  readLogRepo,
+  sweepRunsRepo,
+  type HeldKeys,
   shippingBookingsRepo,
   shippingRepo,
 } from '@adminium/meta';
@@ -256,7 +261,7 @@ import { hasCodePage, type ClientBuild } from './project/client-build.js';
 import { PAGES_DIR } from './project/paths.js';
 import { createProjectClientHost } from './project/client-host.js';
 import { applyProjectPages } from './project/project-pages.js';
-import { NO_RECORD_HOOKS, createWriteService } from './crud/write-service.js';
+import { NO_RECORD_HOOKS, createWriteService, NO_CURRENCY, settleChain } from './crud/write-service.js';
 import { createDestinationResolver } from './files/destinations.js';
 import { storageRootPolicyFor } from './files/root-guard.js';
 import { createNamedUploads } from './files/named-uploads.js';
@@ -267,7 +272,13 @@ import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
-import { createSampleDataService, findSampleApp, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
+import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
+import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
+import { enqueueRecordsExpiring, RECORDS_EXPIRING_CRON, RECORDS_EXPIRING_SCHEDULE, registerRecordsExpiringJob, type RecordsExpiringDeps } from './privacy/records-expiring.js';
+import { sweepLeaveBundles, type LeaveBundleInput } from './leave/periods/bundle.js';
+import { createLeaveFeed } from './leave/feed.js';
+import { appKeyOfTable, createLeaveRuntime } from './leave/runtime.js';
 import {
   enqueueCatalogRefresh,
   registerAddOnAcquireHandlers,
@@ -275,6 +286,12 @@ import {
 import { enqueueAppCatalogRefresh, registerAppAcquireHandlers } from './jobs/app-acquire.js';
 import { importVouchedEventHalves, registerAddOnEventHandlers } from './jobs/add-on-events.js';
 import { registerJobsAndRealtime, type JobsAndRealtime } from './jobs/register.js';
+import { PEOPLE_ACCESS_END_CRON, PEOPLE_ACCESS_END_SCHEDULE, accessEndJob, registerAccessEndJob } from './people-accounts/end-access.js';
+import { relinkPersonRows } from './leave/rows.js';
+import { createLeavePeopleWatch } from './leave/watch.js';
+import { endPersonLinks, settlePersonLinks } from './people-accounts/links.js';
+import { leaverAccess } from './people-accounts/leaving.js';
+import { createAccountRoleWatch, reconcileEach } from './people-accounts/reconcile.js';
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
@@ -293,7 +310,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, r
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { emitRecordEvent, publishChildWrite } from './crud/after-record-write.js';
+import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
@@ -390,7 +407,7 @@ import { assistEndedReporter, createYoursAssist, hasOperatorBuildKey, YOURS_KEY 
 import { createPromptService } from './llm/prompt-service.js';
 import { YOUR_DATABASE_STATUS } from './project/your-database-state.js';
 import { meViewsRoutes } from './routes/me-views/index.js';
-import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
+import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, loggedFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
 import { notificationsRoutes } from './routes/notifications/index.js';
 import { summariesRoutes } from './routes/summaries/index.js';
 import { onboardingRoutes } from './routes/onboarding/index.js';
@@ -439,10 +456,20 @@ import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
 import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
+import { leaveRoutes } from './routes/leave/index.js';
+import { leaveReportRoutes } from './routes/leave/report.js';
+import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
+import { peopleImportRoutes } from './routes/people-accounts/import.js';
+import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
+import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
+import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
+import { effectiveDays } from './retention/floors.js';
+import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
+import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -764,6 +791,8 @@ export interface ComposeServerOptions {
    * customers" switch, given in place of the real ones (`email/marketing.ts`). There is no setting for this.
    */
   marketingSeams?: MarketingSeams | undefined;
+  /** The clock the leave rules read today from: a test's fixed day. */
+  leaveClock?: (() => number) | undefined;
   /** The public API's limiter; a fresh one otherwise. Tests pass one to watch what it holds. */
   publicLimiter?: PublicRateLimiter | undefined;
   /**
@@ -1506,8 +1535,46 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   installCustomerKey(env.ADMINIUM_SECRET);
   // Consent on the write side, made once the consent log is (below); a write before then tells nothing.
   let peopleConsent: PeopleConsent | null = null;
+  // Roles that follow the app's data: brought in line whenever a table naming them is written.
+  const accountRoles = createAccountRoleWatch({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), log: app.log });
+  // The leave rules: their mail goes through the outbox made below, so it is reached when a save runs.
+  const leaveRuntime = createLeaveRuntime({
+    meta,
+    isSamplePerson: async (db, connectionId, people, employeeId) => {
+      const key = people.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(people.columns.get(key)?.logicalType ?? '');
+      return (await ledgersListing(meta, db, connectionId, people, { [key]: whole ? Number(employeeId) : employeeId })).length > 0;
+    },
+    samplePeople: async (db, connectionId, people) => {
+      const key = people.primaryKey[0]!;
+      const whole = ['integer', 'bigint'].includes(people.columns.get(key)?.logicalType ?? '');
+      const keys = await sampleKeysOf(meta, db, connectionId, people);
+      return (employeeId) => keys.size > 0 && keys.has(sampleKeyOf(people, { [key]: whole ? Number(employeeId) : employeeId }) ?? '');
+    },
+    invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
+    // A leave run posts on its own transaction, and adds the totals up the way a save does.
+    settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
+    // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
+    leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
+    // The weekly note's "Open the queue": the app's staff side on its own host, as the outbox's links.
+    staffHostFor: async (appKey) => {
+      const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
+      return Object.entries(settings.domains).find(([, target]) => target.appKey === appKey && target.side === 'staff' && target.instance === undefined)?.[0];
+    },
+    // A notice's mail, in the save's own transaction.
+    queueIn: (db, input) => (app.outbox as unknown as Required<Pick<typeof outboxProducers, 'queueKindIn'>>).queueKindIn(db, input),
+    // Whether an expiry notice reached its person: the relay's stamp on its outbox row, read live (the stop list is made below).
+    proof: { secret: env.ADMINIUM_SECRET, consent: { stop: { has: (address) => consent.stop.has(address) } } },
+    ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
+  });
+  // A record class marked `bundle`: each person's closed years past their period, deleted whole by the leave engine.
+  const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
+  // A person's leave feed: their own leave and their reports', read again on every fetch.
+  const leaveFeed = createLeaveFeed({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: () => leaveRuntime, now: () => leaveRuntime.clock() });
+  app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
   const recordWrites = createWriteService({
     ledgers,
+    leave: () => leaveRuntime,
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
     hooks: () =>
@@ -1522,15 +1589,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).
+    // …and a change to who a role follows, told after the consent log: it never fails the save.
     people: {
       ...writeStores(meta).people!,
-      written: (write) => (peopleConsent === null ? Promise.resolve() : peopleConsent.written(write)),
+      written: async (write) => {
+        if (peopleConsent !== null) await peopleConsent.written(write);
+        await accountRoles.written(write);
+      },
       textBoxesOn: (target) => (peopleConsent === null ? Promise.resolve(false) : peopleConsent.hasTextBoxes(target)),
     },
     // An update of a table an app's email watches for a change reads the row first.
     // …and so does one of a table a rule watches for one column's change ("status became paid").
     watched: async (connectionId, tableId) =>
-      (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true,
+      (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true || (await accountRoles.watches(connectionId, tableId)),
     // What the connection's role may write, whichever door the write came through.
     rights: async (connectionId, tableId) => privilegesOf(await manager.tablePrivilegesById(connectionId), tableId),
     // A message never stops the row it is about from being removed, where the app writes to people about removals.
@@ -1889,6 +1960,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       secret: env.ADMINIUM_SECRET,
       storage,
       onGiveUp: (report, error) => outboxSender.markUndelivered(report, error),
+      onAccepted: (report, at) => outboxSender.markRelayAccepted(report, at),
       marketing: marketingMail,
       campaignSeams: tableAudienceSeams({ meta, manager, consent: marketingMail.consent }),
       // A campaign skips a found person who has not been told yet.
@@ -2151,7 +2223,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (swept > 0 || dropped > 0 || adopted > 0 || released > 0) app.log.info({ swept, dropped, adopted, released }, 'public uploads sweep');
   });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
-    const swept = await sweepPrivacyExports(meta, storage);
+    // A download of somebody on hold stays. If who that is cannot be read, none goes this run.
+    let held: ReadonlySet<string>;
+    try {
+      held = await heldExportHashes({ meta, manager, secret: env.ADMINIUM_SECRET });
+    } catch (error) {
+      app.log.warn({ err: error }, 'privacy downloads sweep: held people could not be read, nothing deleted');
+      return;
+    }
+    const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
   // A label's file, 90 days after its last state. The booking and tracking number stay.
@@ -2430,6 +2510,71 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     };
   });
+  // Which account is which person's row: settled at each sign-in, ended by the leaving run.
+  const personLinkDeps = {
+    meta,
+    manager,
+    viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
+    writes: recordWrites,
+    log: app.log,
+    // The owner's own row, made when they claim one: told to the people table's create rules.
+    rules: (made: Omit<Parameters<typeof tellRulesOfCreated>[1], 'origin'>) => tellRulesOfCreated(app, { ...made, origin: 'action' }),
+    // The leave rows kept for this person before they had an account. Takes a named lock: settling holds no transaction.
+    relinkPersonRows: async (connectionId: string, employeeId: unknown, userId: string, peopleTable: string) => {
+      const view = await factsViewFor(meta, connectionId);
+      if (view?.model.tables.some((table) => table.leave?.tables.people === peopleTable) !== true) return;
+      await relinkPersonRows({ data: (id) => manager.data(id), viewFor: (id) => factsViewFor(meta, id) }, connectionId, String(employeeId), userId);
+    },
+  };
+  app.decorate('settlePersonLinks', (userId: string) => settlePersonLinks(personLinkDeps, userId));
+  registerAccessEndJob(jobs.registry, {
+    meta,
+    closeConnections: (userId) => void (app as unknown as { closeUserConnections?: (id: string) => number }).closeUserConnections?.(userId),
+    connectionsLeavingWith: (person) => (app as unknown as { connectionsLeavingWith: (who: { id: string; email: string }) => Promise<() => Promise<void>> }).connectionsLeavingWith(person),
+    endPersonLinks: (user, at) => endPersonLinks(personLinkDeps, user, at),
+    log: app.log,
+  });
+  jobs.scheduler.registerSchedule(PEOPLE_ACCESS_END_SCHEDULE, PEOPLE_ACCESS_END_CRON, () => jobs.enqueue(accessEndJob()), { jitterMs: 30_000 });
+  // The leave morning: each hour, the people whose clock reads 06:xx, on every connection with a leave word (`leave/daily.ts`).
+  const leaveDaily: LeaveDailyDeps = {
+    runtime: leaveRuntime,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    data: (connectionId) => manager.data(connectionId) as never,
+    connectionIds: async () => (await manager.connections.list()).map((connection) => connection.id),
+    reconcile: async ({ connectionId, tableId, userIds, known, at }) => {
+      const appKey = await appKeyOfTable(meta, connectionId, tableId);
+      const installs = await manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value }).list('app');
+      const install = installs.find((one) => one.row.connectionId === connectionId && one.row.manifestKey === appKey);
+      if (appKey === null || install === undefined) return { added: 0, removed: 0, moved: 0, failed: 0 };
+      return reconcileEach({ meta, manager, viewFor: (id) => factsViewFor(meta, id), log: app.log }, install, userIds, { known, at });
+    },
+    log: app.log,
+  };
+  registerLeaveDailyJob(jobs.registry, leaveDaily);
+  jobs.scheduler.registerSchedule(LEAVE_DAILY_SCHEDULE, LEAVE_DAILY_CRON, async () => {
+    await enqueueLeaveDaily(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
+  // The weekly team note: each hour of the two UTC days some place's Friday morning falls on, the managers whose clock reads Friday 06:xx (`leave/weekly.ts`).
+  registerLeaveWeeklyJob(jobs.registry, leaveDaily);
+  jobs.scheduler.registerSchedule(LEAVE_WEEKLY_SCHEDULE, LEAVE_WEEKLY_CRON, async () => {
+    await enqueueLeaveWeekly(leaveDaily, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
+  // Rows of a read-logged table running out: counted on the install's morning, logged, and told as a number (`privacy/records-expiring.ts`).
+  const recordsExpiring: RecordsExpiringDeps = {
+    meta,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    data: (connectionId) => manager.data(connectionId) as never,
+    connectionIds: async () => (await manager.connections.list()).map((connection) => connection.id),
+    outbox: outboxProducers,
+    clock: () => leaveRuntime.clock(),
+    log: app.log,
+  };
+  registerRecordsExpiringJob(jobs.registry, recordsExpiring);
+  jobs.scheduler.registerSchedule(RECORDS_EXPIRING_SCHEDULE, RECORDS_EXPIRING_CRON, async () => {
+    await enqueueRecordsExpiring(recordsExpiring, (input) => jobs.enqueue(input), leaveRuntime.clock());
+  }, { jitterMs: 60_000 });
+  // A file of people, written a person at a time, as its requester stands when it runs.
+  registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId), rules: (made) => tellRulesOfCreated(app, { ...made, origin: 'bulk' }) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
   registerCalendarSyncJobs(jobs.registry, calendarSync);
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
@@ -2699,7 +2844,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(
     async (api) => {
+      await api.register(peopleAccountsRoutes(personLinkDeps));
+      await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
@@ -2819,6 +2967,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // via the poll schedule below.
       const enqueueDataIo = (input: EnqueueJobInput) => jobs.enqueue(input);
       await api.register(exportsRoutes({ meta, manager, storage, enqueue: enqueueDataIo }));
+      await api.register(leaveReportRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), storage, viewFor: (connectionId) => factsViewFor(meta, connectionId), enqueue: enqueueDataIo }));
       await api.register(importsRoutes({ meta, manager, storage, enqueue: enqueueDataIo, writes: recordWrites }));
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));
@@ -2898,7 +3047,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(searchRoutes({ manager, meta }));
       // Towns by name from the list this server ships, and the way between stops.
       await api.register(geoRoutes({ meta }));
-      await api.register(widgetDataRoutes({ manager, meta, cache: widgetDataCache, calendarCounts: (connectionId, tableId) => calendarSync.connectionCounts(connectionId, tableId) }));
+      await api.register(widgetDataRoutes({ manager, meta, cache: widgetDataCache, calendarCounts: (connectionId, tableId) => calendarSync.connectionCounts(connectionId, tableId), leave: () => leaveRuntime }));
       await api.register(
         // `emailKey` is passed explicitly rather than letting the route derive it
         // from `process.env`: the composition root already holds the parsed env,
@@ -2938,6 +3087,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           hiddenFile: hiddenFileCheck(meta, manager),
           // …and a file of a record its reader's role does not reach is not theirs either.
           reachesRecord: fileRecordCheck(meta, manager),
+          // A read-logged table's file: its content is logged first.
+          loggedFile: loggedFileCheck(meta, manager),
           // An app's own file column first (its rule, read fresh), then a page's block.
           columnFileBlock: async (input) => (await ruledFileColumn(meta, input)) ?? columnBlocks.forColumn(input),
           tableIdOf: (connectionId, table) => tableIdOf(meta, connectionId, table),
@@ -3074,7 +3225,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));
       // Where a mail service tells of bounces, spam reports and its own unsubscribes: no session, its own proof is the gate.
-      await api.register(mailNoticeRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
+      await api.register(mailNoticeRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, onOutboxBounce: (report) => outboxSender.markUndelivered(report, new Error('The mail service says this message bounced.')), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
       // Studio → Text messages, and the door a provider hands texts and reports to. Its token is scrubbed from the request log (`log-scrub.ts`).
       await api.register(sms.settingsRoutes());
       await api.register(sms.consoleRoutes());
@@ -3139,6 +3290,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle }));
       await api.register(
         privacyRoutes({
           meta,
@@ -4267,7 +4419,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (expired > 0 || pruned > 0) app.log.info({ expired, pruned }, 'forms sweep');
   });
 
-  await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+  await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
   await app.register(
     mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm }),
   );
@@ -5115,13 +5267,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let purged = 0;
     let failed = 0;
     let lastDue: string | undefined;
-    for (;;) {
+    // A held person's files stay in the bin. If the holds cannot be read, none is purged this run.
+    let heldFiles: HeldKeys | null = null;
+    try {
+      heldFiles = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.warn({ err: error }, 'files retention sweep: holds could not be read, nothing purged');
+    }
+    for (; heldFiles !== null; ) {
       // `upload` only, asked in the query: an export's bytes are the exports
       // sweep's business and its retention is a different setting.
       const due = await repo.listTrashedUploadsBefore(at - trashDays * DAY_MS, { afterId: lastDue, limit: 100 });
       if (due.length === 0) break;
       lastDue = due[due.length - 1]!.id;
       for (const file of due) {
+        if (isRowHeld(heldFiles, file.entityConnectionId, file.entityTable, file.entityId)) continue;
         try {
           // BYTES FIRST, then the row: a row that survives a failed byte
           // deletion is retried on the next tick, where a byte deletion with no
@@ -5179,6 +5339,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const settings = settingsRepo(meta);
     const at = Date.now();
 
+    // FIRST, before anything is deleted: which rows are on hold. If that cannot be read, nothing goes tonight.
+    let held: HeldKeys;
+    try {
+      await refreshHoldKeys({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager });
+      held = await holdsRepo(meta).heldKeys();
+    } catch (error) {
+      app.log.error({ err: error }, 'retention sweep did not run: the keys of a hold could not be read');
+      await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: 'did-not-run', reason: 'hold-keys' });
+      return;
+    }
+
     // Fixed-policy, so they read no setting: a session past its own `expires_at`
     // and a used/expired reset token are not retained data, they are dead rows.
     // Both `gc()` implementations keep revoked/expired rows for 24 h so an
@@ -5196,13 +5367,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // exists yet; honouring the delete half alone would destroy exactly the rows
     // the operator asked to keep. Skipping instead means the table grows — a
     // problem you can still fix — and says so in the log.
-    const auditLogDays = await settings.get('retention.auditLogDays');
+    // After the floors (`retention/floors.ts`): never under a year while the read log has anything to answer for.
+    const { auditLogDays, readLogDays } = await effectiveDays(meta, at);
     const auditArchive = await settings.get('retention.auditArchive');
-    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays);
+    const auditEntries = auditArchive ? null : await auditRepo(meta).gc(at, auditLogDays, held);
     // The removed rows a table keeps (`removal.history`) go with the audit entries they sit beside, under the same veto.
     let removedRows: number | null = null;
     try {
-      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays);
+      removedRows = auditArchive ? null : await removedRowsRepo(meta).gc(at, auditLogDays, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: removed rows purge failed');
     }
@@ -5212,7 +5384,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // are kept twice as long and `pending`/`waiting` rows are never
     // swept — they are work that has not happened yet.
     const automationRunsDays = await settings.get('retention.automationRunsDays');
-    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays);
+    const automationRuns = await automationRunsRepo(meta).gc(at, automationRunsDays, held);
 
     // Assistant sessions: close what a closed browser left open, then delete
     // the closed ones past their window, with their turns. A few lines in this
@@ -5267,10 +5439,35 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let notifications: number | null = null;
     try {
       const days = await settings.get('retention.notificationsDays');
-      notifications = await notificationsRepo(meta).gc(at, days);
+      notifications = await notificationsRepo(meta).gc(at, days, held);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: notification purge failed');
     }
+    // Sign-in events of people who only use an app's screens: kept 30 days, whatever the settings say.
+    let shortKept: number | null = null;
+    try {
+      shortKept = await auditRepo(meta).gcShortKeep(at, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: short-keep sign-in purge failed');
+    }
+    // Who opened what: its own period, never under a year, and not under `retention.auditArchive`.
+    let readLogRows: number | null = null;
+    try {
+      readLogRows = await readLogRepo(meta).gc(at, readLogDays, held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: read log purge failed');
+    }
+    // An issued document's bytes, once `retention.documentsDays` is set and passed. The row stays.
+    let documentBytes: DocumentsSwept | null = null;
+    try {
+      documentBytes = await sweepDocuments({ meta, storage, log: app.log }, at, await settings.get('retention.documentsDays'), held);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: document purge failed');
+    }
+    // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
+    const failedClass = Object.values(classes).some((one) => one.failed);
+    await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 
     app.log.info(
       {
@@ -5287,6 +5484,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         publicRequestStats,
         paymentEvents,
         notifications,
+        readLogRows,
+        shortKept,
+        documentBytes,
         jobsDays,
         auditLogDays,
         automationRunsDays,

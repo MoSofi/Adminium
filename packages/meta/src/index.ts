@@ -24,3 +24,4 @@ export * from './dump.js';
 export * from './repos/index.js';
 export * from './bootstrap.js';
 export * from './setup-token.js';
+export { NO_MAILBOX_DOMAIN, isNoMailbox, isSignInName, signInKey, signInNameOf } from './sign-in-key.js';

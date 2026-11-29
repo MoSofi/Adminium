@@ -54,6 +54,7 @@ import { looksLikeAddress, type ConsentEvent, type ConsentService } from '../con
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import type { LoggedOpen } from '../crud/read-log-door.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ValidationFailedError } from '../errors.js';
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -114,6 +115,8 @@ export interface PersonFound {
   sources: FoundSource[];
   /** Kept-by-law rows that point at them. */
   lawLinked: LawLinkedRows[];
+  /** The rows of read-logged tables among them, by key: whoever is handed these writes them to the read log first. */
+  loggedRows: Omit<LoggedOpen, 'door'>[];
   /** Orders with a parcel booked that point at them by a key alone: their labels are theirs. */
   parcelRows: ParcelRow[];
 }
@@ -283,6 +286,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   const lawLinked: LawLinkedRows[] = [];
   const parcelRows: ParcelRow[] = [];
   const appRows: FoundRow[] = [];
+  const loggedRows: PersonFound['loggedRows'] = [];
   /** Their copies' rows the erasure empties: their files are read from them (`copyFileIds`). */
   const copyRows: CopyRowFiles[] = [];
   const peopleRows: { connectionId: string; table: string; key: string }[] = [];
@@ -297,7 +301,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   for (const connectionId of connections) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }
@@ -313,6 +317,13 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
     const rowsOf = new Map<string, Row[]>();
     const note = (table: ResolvedTable, rows: readonly Row[], copy = false) => {
       for (const row of rows) appRows.push({ connectionId, table: table.id, tableName: table.name, key: rowKeyOf(table, row), ...(copy ? { copy } : {}) });
+      const subject = table.table.readLog?.subject;
+      if (subject !== undefined) {
+        for (const row of rows) {
+          const whose = row[subject];
+          loggedRows.push({ connectionId, tableRef: table.id, rowKey: rowKeyOf(table, row), subjectKey: whose === null || whose === undefined ? null : String(whose) });
+        }
+      }
     };
 
     // ── the people tables ───────────────────────────────────────────────────
@@ -457,7 +468,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
     });
   }
 
-  if (options.rowsOnly === true) return { address, person, sources, lawLinked, parcelRows };
+  if (options.rowsOnly === true) return { address, person, sources, lawLinked, loggedRows, parcelRows };
 
   // ── the forms add-ons: their answers, and the invitations sent to them ───
   const forms = whole ? await formSources(await findFormRows(deps, address, ROWS_MAX)) : [];
@@ -488,5 +499,5 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   // ── what Adminium keeps itself ────────────────────────────────────────────
   sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows), parcelRows })));
 
-  return { address, person, sources, lawLinked, parcelRows };
+  return { address, person, sources, lawLinked, loggedRows, parcelRows };
 }

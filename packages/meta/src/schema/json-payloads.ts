@@ -332,6 +332,8 @@ export const SYSTEM_ACTION_KEYS = [
   // websites. What a shop's owner needs to answer a customer's request, and
   // the one privacy right an app's role may carry (`privacy:@:people`).
   'privacy.people',
+  // Record keeping: open the page, read who opened what, place and lift holds.
+  'privacy.records',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
@@ -1039,7 +1041,7 @@ export type StoredCheck = z.infer<typeof storedCheck>;
  * are found through the link column they name.
  */
 const storedBelongsWay = z.union([
-  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional() }).strict(),
+  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional(), identity: z.literal(true).optional() }).strict(),
   z
     .object({
       through: z
@@ -1272,6 +1274,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       mode: z.enum(['default', 'always']).optional(),
       /** Kept in step when the linked row's column changes later (with `mode: 'always'`). */
       follow: z.literal(true).optional(),
+      /** An update that empties the link empties this column too (with `follow`, on a nullable column). */
+      clearsWithLink: z.literal(true).optional(),
     }),
   }),
   z.object({
@@ -1473,6 +1477,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       strict: z.literal(true).optional(),
       /** Never earlier than the date the column holds: the later of the two is written. */
       notEarlier: z.literal(true).optional(),
+      /** Fired again when a followed copy rewrites the date it counts from, except on a row whose `unless` column is filled. */
+      follows: z.object({ unless: ruleColumn.optional() }).strict().optional(),
     }),
   }),
   z.object({
@@ -1572,6 +1578,21 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         countWhere: z.object({ column: bookingName, values: z.array(z.string().min(1)).min(1) }).strict().optional(),
         shared: z.literal(true).optional(),
         hours: z.object({ table: bookingTable, resource: bookingName, weekday: bookingName, opens: bookingName.optional(), closes: bookingName.optional() }).strict().optional(),
+      })
+      .strict(),
+  }),
+  /*
+   * The table of leave requests (`table.leave`): the app's leave tables, each
+   * by its id in the snapshot. Their columns are fixed by the manifest package.
+   */
+  z.object({
+    op: z.literal('table.leave'),
+    value: z
+      .object({
+        version: z.literal(1),
+        tables: z.record(z.string().min(1), z.string().min(1)),
+        sampleAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        absenceByTeam: z.object({ table: z.string().min(1), column: z.string().min(1) }).strict().optional(),
       })
       .strict(),
   }),
@@ -1862,9 +1883,11 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
                   .optional(),
                 by: z.string().regex(/^[^.]{1,128}(\.[^.]{1,128})?$/).optional(),
                 notBy: z.array(z.string().regex(/^[^.]{1,128}(\.[^.]{1,128})?$/)).min(1).max(4).optional(),
+                /** On a link to a row of the same table: no change makes a row its own ancestor. */
+                notLoop: z.literal(true).optional(),
               })
               .strict()
-              .refine((guard) => guard.from !== undefined || guard.while !== undefined || guard.by !== undefined || guard.notBy !== undefined, { message: 'a guard says what a change waits for: from, while, by or notBy' }),
+              .refine((guard) => guard.from !== undefined || guard.while !== undefined || guard.by !== undefined || guard.notBy !== undefined || guard.notLoop === true, { message: 'a guard says what a change waits for: from, while, by or notBy' }),
           )
           .min(1)
           .max(8),
@@ -1875,6 +1898,17 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('table.belongs'), value: z.object({ ways: z.array(storedBelongsWay).min(1).max(6) }).strict() }),
   /* Rows read by the people they belong to, and by nobody and nothing else. */
   z.object({ op: z.literal('table.private'), value: z.object({ private: z.literal(true) }).strict() }),
+  /* Only a role that names the table reaches it: no wildcard grant does. */
+  z.object({ op: z.literal('table.access'), value: z.object({ access: z.literal('named') }).strict() }),
+  /* Every open of a row is logged first; `subject` is the column naming whose record it is. */
+  z.object({ op: z.literal('table.readLog'), value: z.object({ subject: z.string().min(1).max(128) }).strict() }),
+  /* A row made with `column` filled gets one `children` row per `tasks` row of that template, with the `copy` columns: tables by their ids. */
+  z.object({
+    op: z.literal('table.fromTemplate'),
+    value: z.object({ column: z.string().min(1).max(128), tasks: z.string().min(1).max(300), children: z.string().min(1).max(300), copy: z.array(z.string().min(1).max(128)).min(1).max(16) }).strict(),
+  }),
+  /* Each morning the holders of a read-logged table are told how many rows' `column` falls within `days`, and the first date. */
+  z.object({ op: z.literal('table.expiryNotice'), value: z.object({ column: z.string().min(1).max(128), days: z.number().int().min(1).max(366) }).strict() }),
   /* What a removal of a row takes (a reason, asked or required) and keeps (the removed row's history, read through a row it linked to). */
   z.object({
     op: z.literal('table.removal'),
@@ -2868,7 +2902,8 @@ export const exportOptionsSchema = z.object({
 });
 
 export const exportSourceSchema = z.object({
-  kind: z.enum(['table', 'view', 'page']),
+  /** `leave-report` is the accountant's file: written and opened only by its own door (`routes/leave/report.ts`). */
+  kind: z.enum(['table', 'view', 'page', 'leave-report']),
   table: z.string().nullish(),
   viewId: z.string().nullish(),
   filters: z.array(z.unknown()).optional(),
@@ -2890,6 +2925,8 @@ export const importOptionsSchema = z.object({
   mode: z.enum(['insert', 'upsert', 'skip']).optional(),
   matchColumn: z.string().nullish(),
   skipInvalid: z.boolean().optional(),
+  /** A file of people, made at an app's people door and run only from there: the install whose `personImport` it follows. */
+  people: z.object({ installId: z.string().min(1).max(64) }).strict().optional(),
 });
 export const importStatsSchema = z.object({
   total: z.number().int(),

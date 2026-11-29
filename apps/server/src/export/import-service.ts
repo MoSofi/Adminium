@@ -36,6 +36,7 @@ import {
   runConfigMigrations,
   type ConfigMigration,
 } from '@adminium/engine/config';
+import { LOG_FLOOR_DAYS, logFloorApplies } from '../retention/floors.js';
 import { firstRun, isPortableSettingKey, isSettingKey, newId, settingsRepo, writeBool, type MetaDb } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 
@@ -374,6 +375,9 @@ export const importZip: ImportZip = async (opts) => {
       }
       try {
         await settings.set(row.key as never, row.value as never, { at });
+        if (row.key === 'retention.auditLogDays' && typeof row.value === 'number' && row.value < LOG_FLOOR_DAYS && (await logFloorApplies({ ...opts.meta, db: trx }, at))) {
+          warnings.push(`The activity log stays at ${String(LOG_FLOOR_DAYS)} days, not ${String(row.value)}: this server keeps a read log, and the log is not kept for less while it does.`);
+        }
       } catch {
         warnings.push(`Skipped unknown or invalid setting "${row.key}".`);
         counts.settings = (counts.settings ?? 1) - 1;

@@ -143,6 +143,13 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       apps: { staff: true },
     },
   },
+  {
+    // Given beside an app's HR role: this one key, no table, and a way into the console.
+    slug: 'record-keeper',
+    name: 'Record keeper',
+    description: 'Sees what is kept and who opened what, and places holds. Reads no table.',
+    systemActions: ['privacy.records'],
+  },
 ];
 
 export class FirstUserExistsError extends Error {

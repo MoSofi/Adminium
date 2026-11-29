@@ -9,6 +9,7 @@
  * reply/derived shape and is never re-parsed by the strict engine schema.
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { SEMANTIC_TAGS } from '@adminium/engine';
 import type {
   ColumnModel,
@@ -18,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type FormulaExpr } from '@adminium/manifest';
+import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -57,6 +58,8 @@ export interface ColumnCopyRule {
   mode?: 'default' | 'always';
   /** Kept in step when the linked row's column changes later. */
   follow?: true;
+  /** An update that empties the link empties this column too. */
+  clearsWithLink?: true;
 }
 
 /**
@@ -281,6 +284,8 @@ export interface ColumnStampRule {
   strict?: true;
   /** Never earlier than the date the column holds: the later of the two is written. */
   notEarlier?: true;
+  /** Fired again when a followed copy rewrites the date it counts from (`addDays`), except on a row whose `unless` column is filled. */
+  follows?: { unless?: string };
 }
 
 /**
@@ -517,6 +522,42 @@ export interface BookingHoursTable {
 }
 
 /**
+ * `table.leave`: this table holds leave requests. `tables` names the app's
+ * leave tables by what each is for, each by its id in the snapshot; their
+ * columns are fixed by `@adminium/manifest` (`leave-shape.ts`). `sampleAsOf` is
+ * the day a sample person's figures are read as of.
+ */
+/**
+ * `table.fromTemplate`: a row created with `column` filled gets one row of
+ * `children` for each row of `tasks` linked to that template, with the `copy`
+ * columns' values. `tasks` and `children` are ids in the snapshot; each link
+ * is the one link that table has to the other.
+ */
+export interface TableFromTemplateRule {
+  column: string;
+  tasks: string;
+  children: string;
+  copy: string[];
+}
+
+/**
+ * `table.expiryNotice`: each morning the holders of this read-logged table are
+ * told how many rows' `column` falls within `days` of today, and the first date.
+ */
+export interface TableExpiryNoticeRule {
+  column: string;
+  days: number;
+}
+
+export interface TableLeaveRule {
+  version: 1;
+  tables: Record<LeaveTableKey, string>;
+  sampleAsOf?: string;
+  /** The setting that switches the absence-by-team report on; its table is an id in the snapshot. */
+  absenceByTeam?: { table: string; column: string };
+}
+
+/**
  * `table.occupies`: a row takes a resource for a time (a room for an hour, a
  * crew for a day). No two counted rows of one resource overlap, unless they
  * `shared` it; with `hours`, the resource has a row for the weekday and a
@@ -730,6 +771,8 @@ export interface EffectiveChangeGuard {
   while?: { column: string; in: (string | number | boolean)[] } | { column: string; isNull: boolean };
   by?: string;
   notBy?: string[];
+  /** On a link to a row of the same table: no change makes a row its own ancestor. */
+  notLoop?: true;
 }
 
 /**
@@ -773,6 +816,12 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   booking?: TableBookingRule;
   /** A row takes a resource for a time (`table.occupies`). */
   occupies?: TableOccupiesRule;
+  /** The table of leave requests (`table.leave`). */
+  leave?: TableLeaveRule;
+  /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
+  fromTemplate?: TableFromTemplateRule;
+  /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
+  expiryNotice?: TableExpiryNoticeRule;
   /**
    * A document's life (`table.states`). Carried in the model the dashboard
    * reads, so a record page draws a locked row's fields read-only: a field is
@@ -806,6 +855,10 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   belongs?: BelongsWay[];
   /** Rows read by the people they belong to, and by nobody and nothing else (`table.private`). */
   private?: true;
+  /** Only a role naming this table reaches it: no wildcard grant does (`table.access`). */
+  access?: 'named';
+  /** Every open of a row is logged first; `subject` is the column naming whose record it is (`table.readLog`). */
+  readLog?: { subject: string };
   /** `table.removal`: a removal's reason is asked (or required), and the removed row's history kept (`crud/removals.ts`). */
   removal?: { reason?: true | 'required'; history?: true };
 }
@@ -817,10 +870,11 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  * people against the row (its `link` holds this row's key or its `on`
  * column, between `from` and `to` when it names them, and only while its
  * `while` column holds what it names); or whoever belongs to the row a link
- * points at (`via`). `through.table` is a table's id.
+ * points at (`via`). `through.table` is a table's id. A column marked
+ * `identity` is who the row is about: a hand-over leaves it alone.
  */
 export type BelongsWay =
-  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone' }
+  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
   | { through: { table: string; link: string; on?: string; user: string; person?: string; from?: string; to?: string; while?: ListingWhile } }
   | { via: string };
 
@@ -1546,10 +1600,12 @@ function settleSecrets(
  * without the private tables, and without the links that touch one. A
  * private table's rows are read by the people they belong to and by nothing
  * that acts for anyone else; taken out here, no door of that kind can name
- * one, whatever it was configured with before the table was marked.
+ * one, whatever it was configured with before the table was marked. A
+ * read-logged table goes too, but for the privacy action (`keepLogged`), which
+ * must find a person's records and writes the log for what it hands over.
  */
-export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M): M {
-  const held = new Set(model.tables.filter((table) => table.private === true).map((table) => table.id));
+export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M, opts: { keepLogged?: boolean } = {}): M {
+  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true : closedToOthers(table))).map((table) => table.id));
   if (held.size === 0) return model;
   return {
     ...model,
@@ -1651,6 +1707,18 @@ export function applyOverrides(
         if (table !== undefined) table.occupies = value as unknown as TableOccupiesRule;
         break;
       }
+      case 'table.leave': {
+        if (table !== undefined) table.leave = value as unknown as TableLeaveRule;
+        break;
+      }
+      case 'table.expiryNotice': {
+        if (table !== undefined) table.expiryNotice = value as unknown as TableExpiryNoticeRule;
+        break;
+      }
+      case 'table.fromTemplate': {
+        if (table !== undefined) table.fromTemplate = value as unknown as TableFromTemplateRule;
+        break;
+      }
       case 'table.states': {
         if (table !== undefined) table.states = value as unknown as TableStatesRule;
         break;
@@ -1750,6 +1818,14 @@ export function applyOverrides(
       }
       case 'table.private': {
         if (table !== undefined) table.private = true;
+        break;
+      }
+      case 'table.access': {
+        if (table !== undefined) table.access = 'named';
+        break;
+      }
+      case 'table.readLog': {
+        if (table !== undefined) table.readLog = { subject: (value as { subject: string }).subject };
         break;
       }
       case 'table.removal': {

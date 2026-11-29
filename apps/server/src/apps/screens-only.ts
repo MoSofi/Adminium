@@ -181,6 +181,18 @@ const SHIPPING_BENCH_ROUTES: ReadonlySet<string> = new Set([
  * connecting their calendar, a front desk sending a link. Each route asks the
  * person's rights on that row and the app's named action.
  */
+/** An app's people door, by exact method and route. A later install's key carries its slug (`hr~kiln`). */
+const PEOPLE_DOOR_ROUTES: ReadonlySet<string> = new Set([
+  'GET /apps/:key/people/access',
+  'POST /apps/:key/people/invite',
+  'POST /apps/:key/people/claim-me',
+  'POST /apps/:key/people/:row/suspend',
+  'POST /apps/:key/people/:row/sign-in-link',
+  'POST /apps/:key/people/import',
+  'GET /apps/:key/people/import/:id/preview',
+  'POST /apps/:key/people/import/:id/run',
+]);
+
 const ACCOUNT_ROUTES: ReadonlySet<string> = new Set([
   'GET /connected-accounts',
   'POST /connected-accounts/connect',
@@ -202,6 +214,50 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
   'POST /calendar-sync/clashes/keep',
   'GET /calendar-feed',
   'POST /calendar-feed/renew',
+]);
+
+/**
+ * The leave door, from the app's own screens. Each route answers only for the
+ * person asking, or for the people `decidersOf` names them for (`routes/leave`).
+ */
+const LEAVE_ROUTES: ReadonlySet<string> = new Set([
+  'GET /leave/:connectionId/:table/state',
+  'POST /leave/:connectionId/:table/:id/cancel',
+  'POST /leave/:connectionId/:table/:id/withdraw',
+  'POST /leave/:connectionId/:table/:id/change/ask',
+  'POST /leave/:connectionId/:table/:id/change/decide',
+  'POST /leave/:connectionId/:table/:id/decide',
+  'POST /leave/:connectionId/:table/:id/back-early/ask',
+  'POST /leave/:connectionId/:table/:id/back-early/confirm',
+  'POST /leave/:connectionId/:table/sick',
+  'POST /leave/:connectionId/:table/:id/sick/extend',
+  'POST /leave/:connectionId/:table/:id/sick/end',
+  'POST /leave/:connectionId/:table/:id/sick/confirm-return',
+  'POST /leave/:connectionId/:table/record-past',
+  'POST /leave/:connectionId/notices/:id/read',
+  'POST /leave/:connectionId/expiry/:id/seen',
+  'POST /leave/:connectionId/expiry/:id/send',
+  'POST /leave/:connectionId/expiry/:id/fresh',
+  'GET /leave/:connectionId/:table/queue',
+  'GET /leave/:connectionId/:table/team',
+  'GET /leave/:connectionId/:table/away',
+  'POST /leave/:connectionId/:table/contested/preview',
+  'POST /leave/:connectionId/:table/contested/apply',
+  'GET /leave/:connectionId/:table/:id/card',
+  'POST /leave/:connectionId/runs',
+  'GET /leave/:connectionId/runs/:id',
+  'POST /leave/:connectionId/runs/:id/apply',
+  'POST /leave/:connectionId/runs/:id/undo',
+  'GET /leave/:connectionId/setup',
+  'GET /leave/:connectionId/absence-by-team',
+  'GET /leave/:connectionId/feed',
+  'POST /leave/:connectionId/feed/renew',
+  'GET /leave/:connectionId/covers',
+  'POST /leave/:connectionId/covers',
+  'DELETE /leave/:connectionId/covers/:id',
+  'POST /leave/:connectionId/accountant-report',
+  'GET /leave/:connectionId/accountant-report/:id',
+  'GET /leave/:connectionId/accountant-report/:id/download',
 ]);
 
 /**
@@ -258,6 +314,10 @@ export function allowedForScreensOnly(
   // Which of their app's own rules are switched on, for a screen that depends on one. The route asks the app's own staff grant, and says a
   // rule's key, name and switch: nothing of what it does.
   if (method === 'GET' && rest === '/apps/:key/rules' && typeof key === 'string' && appKeys.includes(key)) return true;
+  // Their app's people door: HR's invite, suspend and link. Each route asks `people:<key>:manage` of the install it resolves.
+  if (PEOPLE_DOOR_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
+  // What their app records about them, who reads it and for how long: its privacy notice. The route reads no row of the app.
+  if (method === 'GET' && rest === '/apps/:key/records-statement' && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // A packer at their app's bench: what they may do with its labels, and the services for one order. Each route asks the app
   // install's own `shipping:<install>:book` right, the table and the row, and never tells a price to someone who cannot see money.
   if (SHIPPING_BENCH_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
@@ -292,6 +352,7 @@ export function allowedForScreensOnly(
   if (PAYMENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
+  if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
   if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
   if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.

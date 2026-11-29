@@ -96,7 +96,10 @@ export default {
     "statusExpired": "已過期",
     "emptyTitle": "尚未有匯出",
     "emptyBody": "在上方發起匯出——產出的檔案會連同狀態顯示在這裡。",
-    "new": "新增匯出"
+    "new": "新增匯出",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, other {已略過 # 列範例人員的資料。此檔案只包含真實員工。}}"
+    }
   },
   "builder": {
     "title": "新增匯出",
@@ -296,6 +299,67 @@ export default {
     },
     "toast": {
       "started": "匯出已開始"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, other {# 小時}}",
+      "days": "{count, plural, other {# 天}}",
+      "months": "{count, plural, other {# 個月}}",
+      "years": "{count, plural, other {# 年}}"
+    },
+    "keep": {
+      "from": "自{column}起{period}",
+      "untilDeleted": "直到有人刪除",
+      "untilRead": "保留至閱讀後，再保留{period}",
+      "session": "直到您登出，最長{period}",
+      "floor": "{period}，且在紀錄被登記期間不少於一年"
+    },
+    "then": {
+      "delete": "然後刪除",
+      "empty": "然後清空{columns}，其餘保留",
+      "bundle": "然後隨其休假年度一併刪除"
+    },
+    "law": {
+      "tax": "稅法要求保留：即使刪除某人的資料，這些紀錄也會保留到期限結束。",
+      "health": "衛生法規要求保留：即使刪除某人的資料，這些紀錄也會保留到期限結束。",
+      "contract": "契約法要求保留：即使刪除某人的資料，這些紀錄也會保留到期限結束。",
+      "safety": "安全法規要求保留：即使刪除某人的資料，這些紀錄也會保留到期限結束。"
+    },
+    "readers": {
+      "qualified": "{role}（{limits}）",
+      "none": "沒有角色可以讀取",
+      "private": "僅限相關本人",
+      "you": "您",
+      "maker": "建立該檔案的人"
+    },
+    "limits": {
+      "own": "自己的紀錄",
+      "team": "其團隊的紀錄",
+      "some": "部分紀錄",
+      "columns": "部分欄位"
+    },
+    "table": {
+      "named": "只有明確指定此表的角色才能讀取。",
+      "logged": "每次有人開啟，都會記入閱讀紀錄。"
+    },
+    "server": {
+      "activity-log": "活動紀錄：誰修改了紀錄，以及何時",
+      "read-log": "閱讀紀錄：誰開啟了被登記的紀錄，以及何時",
+      "sign-ins": "登入應用程式畫面：時間，不含位址或裝置",
+      "notifications": "發給您的通知，以及您閱讀的時間",
+      "sessions": "您的登入工作階段",
+      "exports": "員工從表中匯出的檔案"
+    },
+    "always": {
+      "top-administrator": "經營此伺服器的人在技術上可以開啟所有內容。每次他們透過 Adminium 開啟被登記的紀錄，都會記入閱讀紀錄。",
+      "outside-the-log": "能直接存取資料庫或伺服器磁碟的人，不在任何應用程式可以記錄的範圍之內。",
+      "holds": "被保全的紀錄會在期限之後繼續保留，直到保全解除。",
+      "away-colleagues": "您休假期間，同事只能看到您不在，而且只到今天為止。他們永遠看不到原因。",
+      "away-planned": "尚未開始的休假會以「不在」顯示給同事。",
+      "away-managers": "您的主管和人資部門可以看到完整日期和類型。",
+      "account-number": "主管會在其部屬的紀錄上看到一個內部帳號編號。它不指明任何人，也打不開任何東西。",
+      "exports-name-no-row": "匯出檔案不指明任何紀錄，因此刪除某人的資料時不會搜尋它。期限結束時它會被刪除。"
     }
   }
 } as const;

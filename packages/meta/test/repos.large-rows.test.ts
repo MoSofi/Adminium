@@ -23,6 +23,7 @@ import {
   documentProfilesRepo,
   documentsRepo,
   entityKeyOf,
+  filesRepo,
   invoiceDocumentsRepo,
   jobsRepo,
   publicKeysRepo,
@@ -80,14 +81,17 @@ for (const dialect of TEST_DIALECTS) {
           },
           T0 + id,
         );
-        await register.markRendered(row.id, { number: `S-${String(id)}`, fileId: null, htmlFileId: null, format: 'html' }, T0 + id);
+        // A render holds bytes: a document with none is not handed out again.
+        const page = await filesRepo(meta).create({ filename: `s-${String(id)}.html`, mime: 'text/html', sizeBytes: 1, sha256: 'a'.repeat(64), kind: 'upload' }, T0 + id);
+        await register.markRendered(row.id, { number: `S-${String(id)}`, fileId: null, htmlFileId: page.id, format: 'html' }, T0 + id);
         drawn.push(row.id);
       }
       const intent = await register.create(
         { profileId: null, addOnKey: 'invoices', kind: 'quote', connectionId: a, entity: null, subject: { rows: pad }, locale: 'en-US', format: 'html', claim: { ref: 'people', column: 'id', value: '7' } },
         T0 + 3,
       );
-      await register.markRendered(intent.id, { number: null, fileId: null, htmlFileId: null, format: 'html' }, T0 + 3);
+      const intentPage = await filesRepo(meta).create({ filename: 'intent.html', mime: 'text/html', sizeBytes: 1, sha256: 'a'.repeat(64), kind: 'upload' }, T0 + 3);
+      await register.markRendered(intent.id, { number: null, fileId: null, htmlFileId: intentPage.id, format: 'html' }, T0 + 3);
 
       expect((await register.list()).map((d) => d.id)).toEqual([intent.id, drawn[1], drawn[0]]);
       expect((await register.list())[2]?.subject).toEqual({ rows: pad });

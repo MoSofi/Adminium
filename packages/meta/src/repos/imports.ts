@@ -31,6 +31,8 @@ export interface ImportOptions {
   mode?: 'insert' | 'upsert' | 'skip' | undefined;
   matchColumn?: string | null | undefined;
   skipInvalid?: boolean | undefined;
+  /** A file of people (`routes/people-accounts/import.ts`): the install whose `personImport` it follows. */
+  people?: { installId: string } | undefined;
 }
 
 export interface ImportStats {

@@ -12,6 +12,10 @@
  * table the value lives in: a lookup from appointments to a patient's mobile
  * needs the grant on patients, not on appointments.
  *
+ * A NAMED TABLE (`access: 'named'`) opens to its own `read_pii` and nothing
+ * else: `system:connections:manage` is about running the server, and says
+ * nothing about a person's record. Super Admin still passes.
+ *
  * Not everything asks. Live-stream frames go out on channels shared by every
  * subscriber and stay masked for all of them (widget-data/stream-publisher.ts);
  * the public API decides for itself and never reads these grants.
@@ -22,13 +26,28 @@ import type { FastifyRequest } from 'fastify';
 import { SnapshotView, type ResolvedTable } from './identifiers.js';
 import { readFileList } from '../files/column-values.js';
 import { readGeoValue } from '../geo/values.js';
+import { isNamedPermission } from '../rbac/permissions.js';
+import { permissionSetAllows, type PermissionSet } from '../rbac/resolver.js';
 import { yesNoAsBoolean } from './yes-no.js';
 
 export const UNMASK_PERMISSION = 'system:connections:manage';
 
 /** Whether the caller sees one table's personal columns in clear. */
 export async function canReadPii(request: FastifyRequest, connectionId: string, tableId: string): Promise<boolean> {
-  return (await request.can(UNMASK_PERMISSION)) || request.can(`table:${connectionId}:${tableId}:read_pii`);
+  const own = `table:${connectionId}:${tableId}:read_pii`;
+  if (await request.can(own)) return true;
+  // Asked second, because that first question is what resolves the caller's set.
+  const named = request.rbacResolution?.named;
+  if (named !== undefined && isNamedPermission(named, own)) return false;
+  return request.can(UNMASK_PERMISSION);
+}
+
+/** {@link canReadPii} for a caller holding a resolved set rather than a request. */
+export function unmaskAllows(set: PermissionSet, connectionId: string, tableId: string): boolean {
+  const own = `table:${connectionId}:${tableId}:read_pii`;
+  if (permissionSetAllows(set, own)) return true;
+  if (set.named !== undefined && isNamedPermission(set.named, own)) return false;
+  return permissionSetAllows(set, UNMASK_PERMISSION);
 }
 
 /**

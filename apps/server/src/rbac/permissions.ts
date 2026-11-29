@@ -125,6 +125,8 @@ export const PERMISSIONS = {
   // websites. What an app's role may carry (`privacy:@:people`), as an owner
   // answers a customer; `privacy.manage` holds it too.
   privacyPeople: 'system:privacy:people',
+  // Record keeping: what is kept, who opened what, and holds. Never from an app's manifest.
+  privacyRecords: 'system:privacy:records',
 } as const;
 
 /**
@@ -211,6 +213,27 @@ export function appTextsPermission(appKey: string, action: TextAction): string {
   return `texts:${appKey}:${action}`;
 }
 const APP_TEXTS_REF = /^texts-(read|reply)\/(.+)$/;
+/**
+ * `people:<grantKey>:manage`: invite, suspend and issue a sign-in link for the
+ * app's ordinary staff, through the app's own door. Keyed by install (`hr~kiln`
+ * is its own), and stored like the refund right, as an `app` row whose ref holds
+ * a `/` no app key can. Concrete only, so no wildcard ever reaches it, and never
+ * an `app:<key>:people`: an `app` grant ignores its action.
+ */
+export function appPeoplePermission(grantKey: string, action: 'manage' = 'manage'): string {
+  return `people:${grantKey}:${action}`;
+}
+const APP_PEOPLE_REF_PREFIX = 'people-manage/';
+
+/**
+ * `leave:<grantKey>:report`: make and download the accountant's leave report
+ * for one install. Stored like the refund right, as an `app` row whose ref
+ * holds a `/` no app key can. Concrete only, so no wildcard ever reaches it.
+ */
+export function appLeaveReportPermission(grantKey: string): string {
+  return `leave:${grantKey}:report`;
+}
+const APP_LEAVE_REPORT_REF_PREFIX = 'leave-report/';
 
 /** The matrix row ref an add-on's settings grant is stored under. */
 export function addOnSettingsRef(addOnKey: string): string {
@@ -225,8 +248,10 @@ export type ParsedGrant =
   | { kind: 'app'; appKey: string; action: 'staff' }
   | { kind: 'addOn'; addOnKey: string; action: 'settings' }
   | { kind: 'payments'; appKey: string; action: 'refund' }
-  | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'accounts'; appKey: string; action: AccountAction }
+  | { kind: 'people'; appKey: string; action: 'manage' }
+  | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
 /** A concrete (wildcard-free) permission, as passed to `can()`/`require()`. */
@@ -237,8 +262,10 @@ export type ParsedPermission =
   | { kind: 'app'; appKey: string; action: 'staff' }
   | { kind: 'addOn'; addOnKey: string; action: 'settings' }
   | { kind: 'payments'; appKey: string; action: 'refund' }
-  | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'accounts'; appKey: string; action: AccountAction }
+  | { kind: 'people'; appKey: string; action: 'manage' }
+  | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
 const SYSTEM_KEY_SET: ReadonlySet<string> = new Set(SYSTEM_ACTION_KEYS);
@@ -320,6 +347,20 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'texts', appKey, action: action as TextAction };
   }
 
+  if (kind === 'people' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's people, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'manage') return null;
+    return { kind: 'people', appKey, action: 'manage' };
+  }
+
+  if (kind === 'leave' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's report, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'report') return null;
+    return { kind: 'leave', appKey, action: 'report' };
+  }
+
   return null;
 }
 
@@ -389,6 +430,14 @@ export function grantMatches(grant: string, required: string): boolean {
       const ga = g as Extract<ParsedGrant, { kind: 'accounts' }>;
       return ga.appKey === r.appKey && ga.action === r.action;
     }
+    case 'people': {
+      const gp = g as Extract<ParsedGrant, { kind: 'people' }>;
+      return gp.appKey === r.appKey && gp.action === r.action;
+    }
+    case 'leave': {
+      const gl = g as Extract<ParsedGrant, { kind: 'leave' }>;
+      return gl.appKey === r.appKey && gl.action === r.action;
+    }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
       return gt.appKey === r.appKey && gt.action === r.action;
@@ -397,13 +446,33 @@ export function grantMatches(grant: string, required: string): boolean {
 }
 
 /**
- * Deny-by-default union check: exact set hit first, then the wildcard scan.
- * `grants` must contain normalized grant strings (as produced by
- * {@link grantsFromMatrixRows}).
+ * Whether a concrete permission is on a table that only a role naming it
+ * reaches (`access: 'named'`). `named` holds `<connection>:<table>` in both of
+ * a table's spellings, its id and its bare name, since a file may keep either.
  */
-export function isGranted(grants: ReadonlySet<string>, required: string): boolean {
+export function isNamedPermission(named: ReadonlySet<string>, required: string): boolean {
+  const parsed = parsePermission(required);
+  return parsed?.kind === 'table' && named.has(`${parsed.connectionId}:${parsed.table}`);
+}
+
+/**
+ * {@link grantMatches}, for a person whose named tables are known: on a named
+ * table only the very grant applies. Every limit asks this as well as the door,
+ * or a wildcard from a second role would lift the limit of the role that names it.
+ */
+export function grantApplies(grant: string, required: string, named: ReadonlySet<string> | undefined): boolean {
+  return named !== undefined && named.size > 0 && isNamedPermission(named, required) ? grant === required : grantMatches(grant, required);
+}
+
+/**
+ * Deny-by-default union check: exact set hit first, then the wildcard scan,
+ * which a named table is out of reach of. `grants` must contain normalized
+ * grant strings (as produced by {@link grantsFromMatrixRows}).
+ */
+export function isGranted(grants: ReadonlySet<string>, required: string, named?: ReadonlySet<string>): boolean {
   if (parsePermission(required) === null) return false;
   if (grants.has(required)) return true;
+  if (named !== undefined && named.size > 0 && isNamedPermission(named, required)) return false;
   for (const grant of grants) {
     if (grant.includes('*') && grantMatches(grant, required)) return true;
   }
@@ -452,6 +521,10 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
       const texts = APP_TEXTS_REF.exec(row.resourceRef);
       if (accounts !== null) {
         grants.push(appAccountsPermission(accounts[2]!, accounts[1] as AccountAction));
+      } else if (row.resourceRef.startsWith(APP_PEOPLE_REF_PREFIX)) {
+        grants.push(appPeoplePermission(row.resourceRef.slice(APP_PEOPLE_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_LEAVE_REPORT_REF_PREFIX)) {
+        grants.push(appLeaveReportPermission(row.resourceRef.slice(APP_LEAVE_REPORT_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
@@ -529,6 +602,14 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'accounts') {
       appRefs.add(`accounts-${parsed.action}/${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'people') {
+      appRefs.add(`${APP_PEOPLE_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'leave') {
+      appRefs.add(`${APP_LEAVE_REPORT_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {

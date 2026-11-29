@@ -33,7 +33,13 @@
       "submit": "Se connecter",
       "invalid": "E-mail ou mot de passe invalide.",
       "rateLimited": "Trop de tentatives — réessayez dans une minute.",
-      "failed": "Échec de la connexion. Vérifiez votre connexion et réessayez."
+      "failed": "Échec de la connexion. Vérifiez votre connexion et réessayez.",
+      "identifier": "E-mail ou nom de connexion",
+      "identifierInvalid": "Saisissez votre e-mail ou votre nom de connexion.",
+      "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
+      "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir.",
+      "haveCode": "Vous avez un code ?",
+      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran."
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -49,7 +55,10 @@
       "smtpUnconfigured": "Cet Adminium n'a pas de serveur e-mail configuré : il ne peut pas envoyer de lien de réinitialisation. Demandez à un administrateur de réinitialiser votre mot de passe.",
       "subtitle": "Saisissez votre adresse e-mail et nous vous enverrons un lien de réinitialisation.",
       "sentBody": "Nous avons envoyé un lien de réinitialisation à {email}. Il expire dans 15 minutes.",
-      "resendHint": "Vous ne l’avez pas reçu ?"
+      "resendHint": "Vous ne l’avez pas reçu ?",
+      "subtitleName": "Saisissez votre e-mail ou votre nom de connexion.",
+      "nameSentTitle": "Et maintenant",
+      "nameSentBody": "Si ce compte a une adresse e-mail, un lien de réinitialisation est en route. Si vous vous connectez avec un nom et n’avez pas d’e-mail, demandez un nouveau lien de connexion à votre employeur."
     },
     "reset": {
       "title": "Choisissez un mot de passe",
@@ -91,6 +100,32 @@
       "signedInAs": "Connecté en tant que {name}",
       "codeInvalid": "Ce code n’a pas fonctionné. Essayez le plus récent de votre app."
     }
+  },
+  "slipCode": {
+    "title": "Saisissez votre code",
+    "subtitle": "Il figure sur le billet remis par votre employeur.",
+    "label": "Code",
+    "invalid": "Saisissez le code inscrit sur votre billet.",
+    "submit": "Continuer",
+    "back": "Retour à la connexion",
+    "failedTitle": "Ce code ne fonctionne pas",
+    "failedBody": "Vérifiez-le sur votre billet. S’il ne fonctionne toujours pas, demandez-en un nouveau à votre employeur."
+  },
+  "confirmPerson": {
+    "title": "Cette fiche du personnel est-elle la vôtre ?",
+    "checking": "Vérification de la personne connectée…",
+    "signedOutBody": "Connectez-vous avec votre propre compte pour répondre. Rien ne change tant que vous ne l’avez pas fait.",
+    "signIn": "Se connecter",
+    "signedInBody": "Vous êtes connecté en tant que {name}. En répondant oui, vous reliez une fiche du personnel de votre employeur à ce compte. Ne le faites que si votre employeur vous l’a demandé.",
+    "confirm": "Oui, c’est moi",
+    "otherAccount": "Utiliser un autre compte",
+    "doneTitle": "Vous êtes relié",
+    "doneBody": "Votre fiche du personnel appartient désormais à ce compte.",
+    "deadTitle": "Ce lien ne fonctionne pas",
+    "deadBody": "Il a peut-être expiré, déjà été utilisé, été remplacé par un plus récent, ou il est destiné à un autre compte. Demandez-en un nouveau à votre employeur, ou connectez-vous avec un autre compte.",
+    "failed": "Cela n’a pas fonctionné. Réessayez.",
+    "retry": "Réessayer",
+    "continue": "Continuer"
   },
   "nav": {
     "home": "Accueil",
@@ -135,6 +170,7 @@
     "emptyPartsOff": "Rien n’est activé pour vous pour le moment. Adressez-vous à un administrateur.",
     "teams": "Équipes",
     "otherDatabases": "Autres bases de données",
+    "recordKeeping": "Conservation des données",
     "texts": "SMS"
   },
   "apps": {
@@ -358,7 +394,8 @@
       "failedBody": "La liste n’est pas affichée, pour ne pas la confondre avec la liste filtrée.",
       "showAll": "Afficher toute la liste",
       "group": "Filtres du lien"
-    }
+    },
+    "settingsLoading": "Chargement des paramètres"
   },
   "mutation": {
     "created": "Enregistrement créé",
@@ -1503,7 +1540,7 @@
     },
     "settings": {
       "title": "Paramètres",
-      "description": "Des lignes de préférences groupées, avec interrupteurs et champs."
+      "description": "Les paramètres d’un enregistrement, sous forme de formulaire."
     },
     "directory": {
       "title": "Annuaire",

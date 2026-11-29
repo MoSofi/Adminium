@@ -285,7 +285,9 @@ for (const [dialect, available] of ENGINES) {
       const refusedWhole = (res: Reply): void => {
         expect(res.statusCode, res.body).toBe(403);
         expect(json<{ error: { code: string } }>(res).error.code).toBe('TEAM_FIGURE_WHOLE_ONLY');
-        for (const word of SECRETS) expect(res.body, word).not.toContain(word);
+        // The request id is random hex, so it can hold a figure's digits by chance: judge the body without it.
+        const said = res.body.replace(/"requestId":"[^"]*"/g, '');
+        for (const word of SECRETS) expect(said, word).not.toContain(word);
       };
 
       beforeAll(async () => {

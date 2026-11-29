@@ -187,7 +187,7 @@ import {
 import { MapsInstallCard, PartsInstallCard, partChoicesOf } from './AppPartsCard.js';
 import { PublicAccessInstallCard, publicAccessBlocked } from './PublicAccessInstallCard.js';
 import { AppsRoleTablesWiderCard } from './RoleTablesList.js';
-import { PrivacyGrantsCard } from './PrivacyGrantsCard.js';
+import { LeaveReportGrantsCard, PeopleGrantsCard, PrivacyGrantsCard } from './PrivacyGrantsCard.js';
 import { RefundGrantsCard } from './RefundGrantsCard.js';
 import { ShippingGrantsCard } from './ShippingGrantsCard.js';
 import { SampleInstallCard, runSampleAdd } from './SampleData.js';
@@ -782,6 +782,8 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
         )}
         <AppsRoleTablesWiderCard entries={plan.roleTables ?? []} />
         <PrivacyGrantsCard grants={plan.privacyGrants ?? []} />
+        <PeopleGrantsCard grants={plan.peopleGrants ?? []} />
+        <LeaveReportGrantsCard grants={plan.leaveReportGrants ?? []} />
         <RefundGrantsCard
           grants={plan.refundGrants ?? []}
           unticked={refundsUnticked}

@@ -11,7 +11,11 @@
  * affordances), and it is also what lets this component render in a browser
  * tab, in the suite, and in the packaged app from the same code.
  *
- * NON-SUSPENDING, ON PURPOSE: `useQuery`, not `useSuspenseQuery`. The topbar is
+ * Its words are the deferred `desktop` group of `common`: it waits for them
+ * inside the boundary the Topbar gives it, which draws nothing meanwhile, and
+ * it is mounted on the desktop runtime only.
+ *
+ * ITS DATA DOES NOT SUSPEND, ON PURPOSE: `useQuery`, not `useSuspenseQuery`. The topbar is
  * chrome around whatever the user came here to do, and a chip is the least
  * important thing in it. Suspending would let a slow `/connections` hold up the
  * whole shell to decide whether to draw a badge; instead the chip is simply
@@ -23,6 +27,7 @@ import { RuntimeChip } from '@adminium/ui';
 
 import { useCapabilities } from '../app/capabilities.js';
 import { LAN_SHARE_PANEL_HASH } from '../desktop/lanSharePanel.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { connectionHealthQuery } from './connectionHealth.js';
 import { runtimeChipState, unreachableRemotes } from './runtimeChipState.js';
@@ -41,6 +46,7 @@ function chipLabel(state: NonNullable<ReturnType<typeof runtimeChipState>>): str
 }
 
 export function RuntimeChipHost() {
+  useCommonWords();
   // `resolved` is not consulted: the unresolved runtime is `self-host`, which
   // draws no chip — the same thing a failed probe should do. Nothing here
   // asserts a fact on a default.

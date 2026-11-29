@@ -20,6 +20,7 @@ import {
   connectionsRepo,
   documentProfilesRepo,
   documentsRepo,
+  filesRepo,
   publicChallengesRepo,
   publicKeysRepo,
   publicScopesRepo,
@@ -168,16 +169,21 @@ for (const dialect of TEST_DIALECTS) {
         const reuseKey = 'r'.repeat(191); // the full 191
         const doc = (conn: string, at: number) =>
           documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: conn, entity: null, subject: {}, locale: 'en-US', format: 'pdf', reuseKey }, at);
+        // A render holds bytes: a stored file each.
+        const file = (name: string) => filesRepo(m).create({ filename: name, mime: 'application/pdf', sizeBytes: 1, sha256: 'a'.repeat(64), kind: 'upload' }, T0);
         const first = await doc(connectionId, T0);
         // Not rendered yet: nothing to reuse.
         expect(await documents.findReusable(connectionId, reuseKey)).toBeNull();
-        await documents.markRendered(first.id, { number: null, fileId: null, htmlFileId: null, format: 'pdf' }, T0 + 1);
+        await documents.markRendered(first.id, { number: null, fileId: (await file('first.pdf')).id, htmlFileId: null, format: 'pdf' }, T0 + 1);
         const second = await doc(connectionId, T0 + 2);
-        await documents.markRendered(second.id, { number: null, fileId: null, htmlFileId: null, format: 'pdf' }, T0 + 3);
+        await documents.markRendered(second.id, { number: null, fileId: (await file('second.pdf')).id, htmlFileId: null, format: 'pdf' }, T0 + 3);
         expect((await documents.findReusable(connectionId, reuseKey))?.id).toBe(second.id);
         expect(await documents.findReusable(other, reuseKey)).toBeNull();
         await documents.markVoided(second.id, 'replaced', T0 + 4);
         expect((await documents.findReusable(connectionId, reuseKey))?.id).toBe(first.id);
+        // Its bytes taken by the keeping period: the row stays, and is no render to hand out again.
+        await documents.clearFiles(first.id);
+        expect(await documents.findReusable(connectionId, reuseKey)).toBeNull();
       });
     });
   });

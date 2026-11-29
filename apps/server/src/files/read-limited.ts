@@ -15,6 +15,7 @@ import { labelColumnFor } from '../crud/labels.js';
 import { canReadPii } from '../crud/mask.js';
 import { readTableOf, readViewOf } from '../crud/read-view.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../crud/records.js';
+import { throughLoggedDoor, type LoggedOpen } from '../crud/read-log-door.js';
 import { fetchVisible, type RowAction } from '../crud/row-limit.js';
 import { rowTestOf } from '../crud/row-limit-context.js';
 import { reachOfRequest } from '../crud/row-reach-request.js';
@@ -78,14 +79,16 @@ export interface FileRecord {
  *
  * True for nearly everyone at no cost: nothing limits them, and no row is read.
  */
-export function fileRecordCheck(meta: MetaDb, manager: ConnectionManager): (request: FastifyRequest, record: FileRecord, action: RowAction) => Promise<boolean> {
-  return async (request, record, action) => {
+export function fileRecordCheck(meta: MetaDb, manager: ConnectionManager): (request: FastifyRequest, record: FileRecord, action: RowAction, opts?: { logged?: boolean }) => Promise<boolean> {
+  return async (request, record, action, opts) => {
     const reach = await reachOfRequest(meta, request, record.connectionId);
     if (reach === null) return true;
     // Somebody something could limit, and no schema to say which rows: none.
     if (reach === 'unreadable') return false;
-    const { view, rows } = reach;
+    const { view } = reach;
     const table = view.linkTable(record.table);
+    // Only the content route asks this, having the log to write: every other read of a logged table's file meets the wall.
+    const rows = opts?.logged === true && table !== null ? throughLoggedDoor(reach.rows, table.id) : reach.rows;
     if (rowTestOf(rows, table?.id ?? record.table, action) === null) return true;
     if (table === null) return false;
     if (record.recordId === null) return record.uploadedBy !== null && record.uploadedBy === request.user?.id;
@@ -97,6 +100,31 @@ export function fileRecordCheck(meta: MetaDb, manager: ConnectionManager): (requ
     }
     const { db } = await manager.data(record.connectionId);
     return (await fetchVisible(rows, db, table, pk, action)) !== undefined;
+  };
+}
+
+/**
+ * The open a file's content would be, when its record's table is read-logged;
+ * null for every other file. A schema that cannot be read answers null, and
+ * the row test that follows then reaches nothing.
+ */
+export function loggedFileCheck(meta: MetaDb, manager: ConnectionManager): (file: StoredFile) => Promise<Omit<LoggedOpen, 'door'> | null> {
+  return async (file) => {
+    if (file.entityConnectionId === null || file.entityTable === null) return null;
+    let table;
+    try {
+      table = (await loadSnapshotView(meta, file.entityConnectionId)).linkTable(file.entityTable);
+    } catch {
+      return null;
+    }
+    const subject = table?.table.readLog?.subject;
+    if (table === null || table === undefined || subject === undefined) return null;
+    const open = { connectionId: file.entityConnectionId, tableRef: table.id, rowKey: file.entityId ?? file.id, subjectKey: null as string | null };
+    if (file.entityId === null) return open;
+    const { db } = await manager.data(file.entityConnectionId);
+    const row = await fetchByPk(db, table, parseRecordId(table, file.entityId));
+    const value = row?.[subject];
+    return { ...open, subjectKey: value === null || value === undefined ? null : String(value) };
   };
 }
 

@@ -4571,6 +4571,14 @@
     "srcHash": "4244e822a06c",
     "status": "mt"
   },
+  "common.auth.forgot.nameSentBody": {
+    "status": "mt",
+    "srcHash": "39f967668c37"
+  },
+  "common.auth.forgot.nameSentTitle": {
+    "status": "mt",
+    "srcHash": "51ecc5b21fd4"
+  },
   "common.auth.forgot.rateLimited": {
     "srcHash": "a8c26ad99ec2",
     "status": "mt"
@@ -4602,6 +4610,10 @@
   "common.auth.forgot.subtitle": {
     "srcHash": "85d18d77e322",
     "status": "mt"
+  },
+  "common.auth.forgot.subtitleName": {
+    "status": "mt",
+    "srcHash": "d52205412307"
   },
   "common.auth.forgot.title": {
     "srcHash": "bf8804f07772",
@@ -4723,13 +4735,33 @@
     "srcHash": "f99af9a216d4",
     "status": "mt"
   },
+  "common.auth.signIn.haveCode": {
+    "status": "mt",
+    "srcHash": "740c0cbac1a3"
+  },
   "common.auth.signIn.hidePassword": {
     "srcHash": "e40123b4e787",
     "status": "mt"
   },
+  "common.auth.signIn.identifier": {
+    "status": "mt",
+    "srcHash": "1d98b7e9b877"
+  },
+  "common.auth.signIn.identifierInvalid": {
+    "status": "mt",
+    "srcHash": "d52205412307"
+  },
+  "common.auth.signIn.idle": {
+    "status": "mt",
+    "srcHash": "73c9e60f1096"
+  },
   "common.auth.signIn.invalid": {
     "srcHash": "01126f54afac",
     "status": "mt"
+  },
+  "common.auth.signIn.invalidIdentifier": {
+    "status": "mt",
+    "srcHash": "062d7faf9434"
   },
   "common.auth.signIn.password": {
     "srcHash": "8be3c943b160",
@@ -4742,6 +4774,10 @@
   "common.auth.signIn.passwordSetSubtitle": {
     "status": "mt",
     "srcHash": "f2f7877a56ba"
+  },
+  "common.auth.signIn.passwordSetSubtitleName": {
+    "status": "mt",
+    "srcHash": "3da3a1ca6dc0"
   },
   "common.auth.signIn.passwordSetTitle": {
     "status": "mt",
@@ -5819,6 +5855,62 @@
     "srcHash": "39fc72124884",
     "status": "mt"
   },
+  "common.confirmPerson.checking": {
+    "status": "mt",
+    "srcHash": "bb5c34785dc0"
+  },
+  "common.confirmPerson.confirm": {
+    "status": "mt",
+    "srcHash": "1094e5b37221"
+  },
+  "common.confirmPerson.continue": {
+    "status": "mt",
+    "srcHash": "2e02623966f9"
+  },
+  "common.confirmPerson.deadBody": {
+    "status": "mt",
+    "srcHash": "9d9a1e411ac3"
+  },
+  "common.confirmPerson.deadTitle": {
+    "status": "mt",
+    "srcHash": "642f49c6028c"
+  },
+  "common.confirmPerson.doneBody": {
+    "status": "mt",
+    "srcHash": "91f4e4d042f6"
+  },
+  "common.confirmPerson.doneTitle": {
+    "status": "mt",
+    "srcHash": "1bc991ac8616"
+  },
+  "common.confirmPerson.failed": {
+    "status": "mt",
+    "srcHash": "fa9c0cf87f18"
+  },
+  "common.confirmPerson.otherAccount": {
+    "status": "mt",
+    "srcHash": "9bdf700bec34"
+  },
+  "common.confirmPerson.retry": {
+    "status": "mt",
+    "srcHash": "042c862e4467"
+  },
+  "common.confirmPerson.signIn": {
+    "status": "mt",
+    "srcHash": "ada2e9e96fa9"
+  },
+  "common.confirmPerson.signedInBody": {
+    "status": "mt",
+    "srcHash": "fc97afacd620"
+  },
+  "common.confirmPerson.signedOutBody": {
+    "status": "mt",
+    "srcHash": "0ab143e6a5da"
+  },
+  "common.confirmPerson.title": {
+    "status": "mt",
+    "srcHash": "9555bce5e8c0"
+  },
   "common.consent.confirm.cancel": {
     "status": "mt",
     "srcHash": "77dfd2135f4d"
@@ -6835,6 +6927,10 @@
     "srcHash": "a9a96ec01949",
     "status": "mt"
   },
+  "common.nav.recordKeeping": {
+    "status": "mt",
+    "srcHash": "65d43ccc1c2c"
+  },
   "common.nav.reportBuilder": {
     "status": "mt",
     "srcHash": "ac3fb892336e"
@@ -7706,6 +7802,10 @@
   "common.page.renderError.title": {
     "srcHash": "a3fa115d48fd",
     "status": "mt"
+  },
+  "common.page.settingsLoading": {
+    "status": "mt",
+    "srcHash": "c94f13b01475"
   },
   "common.page.tooNew.body": {
     "status": "mt",
@@ -9026,6 +9126,38 @@
   "common.shownIn.unseenChip": {
     "status": "mt",
     "srcHash": "a0a206cabf7e"
+  },
+  "common.slipCode.back": {
+    "status": "mt",
+    "srcHash": "4da821676b2f"
+  },
+  "common.slipCode.failedBody": {
+    "status": "mt",
+    "srcHash": "359f1cfb286c"
+  },
+  "common.slipCode.failedTitle": {
+    "status": "mt",
+    "srcHash": "505d7216383e"
+  },
+  "common.slipCode.invalid": {
+    "status": "mt",
+    "srcHash": "35d21a167674"
+  },
+  "common.slipCode.label": {
+    "status": "src",
+    "srcHash": "adac69379a62"
+  },
+  "common.slipCode.submit": {
+    "status": "mt",
+    "srcHash": "2e02623966f9"
+  },
+  "common.slipCode.subtitle": {
+    "status": "mt",
+    "srcHash": "77cebfbdd8b4"
+  },
+  "common.slipCode.title": {
+    "status": "mt",
+    "srcHash": "96733a59c63e"
   },
   "common.states.appDisabled.body": {
     "status": "mt",
@@ -11175,6 +11307,10 @@
     "status": "src",
     "srcHash": "041a5dec481d"
   },
+  "dataio.exports.leaveReport.sampleSkipped": {
+    "status": "mt",
+    "srcHash": "5abb1933977b"
+  },
   "dataio.exports.new": {
     "status": "mt",
     "srcHash": "b417e2603615"
@@ -11490,6 +11626,170 @@
   "dataio.import.whenHereUpdate": {
     "status": "mt",
     "srcHash": "b8f35d6c7c8a"
+  },
+  "dataio.recordsStatement.always.account-number": {
+    "status": "mt",
+    "srcHash": "b37b7f92b7b9"
+  },
+  "dataio.recordsStatement.always.away-colleagues": {
+    "status": "mt",
+    "srcHash": "1e3511b21fb7"
+  },
+  "dataio.recordsStatement.always.away-managers": {
+    "status": "mt",
+    "srcHash": "b4509ebf562f"
+  },
+  "dataio.recordsStatement.always.away-planned": {
+    "status": "mt",
+    "srcHash": "d65f3a1b9497"
+  },
+  "dataio.recordsStatement.always.exports-name-no-row": {
+    "status": "mt",
+    "srcHash": "380394397be5"
+  },
+  "dataio.recordsStatement.always.holds": {
+    "status": "mt",
+    "srcHash": "aecf9ba9e9ff"
+  },
+  "dataio.recordsStatement.always.outside-the-log": {
+    "status": "mt",
+    "srcHash": "9e886175d003"
+  },
+  "dataio.recordsStatement.always.top-administrator": {
+    "status": "mt",
+    "srcHash": "791e06362da4"
+  },
+  "dataio.recordsStatement.keep.floor": {
+    "status": "mt",
+    "srcHash": "33d955f1b954"
+  },
+  "dataio.recordsStatement.keep.from": {
+    "status": "mt",
+    "srcHash": "7e3ea5df30b4"
+  },
+  "dataio.recordsStatement.keep.session": {
+    "status": "mt",
+    "srcHash": "25518ce481ea"
+  },
+  "dataio.recordsStatement.keep.untilDeleted": {
+    "status": "mt",
+    "srcHash": "f3da87e11995"
+  },
+  "dataio.recordsStatement.keep.untilRead": {
+    "status": "mt",
+    "srcHash": "6495711284ab"
+  },
+  "dataio.recordsStatement.law.contract": {
+    "status": "mt",
+    "srcHash": "57e00e92849f"
+  },
+  "dataio.recordsStatement.law.health": {
+    "status": "mt",
+    "srcHash": "bb442d487026"
+  },
+  "dataio.recordsStatement.law.safety": {
+    "status": "mt",
+    "srcHash": "c2064ab377a5"
+  },
+  "dataio.recordsStatement.law.tax": {
+    "status": "mt",
+    "srcHash": "4c227d00de64"
+  },
+  "dataio.recordsStatement.limits.columns": {
+    "status": "mt",
+    "srcHash": "134e7e996418"
+  },
+  "dataio.recordsStatement.limits.own": {
+    "status": "mt",
+    "srcHash": "bab06cc32207"
+  },
+  "dataio.recordsStatement.limits.some": {
+    "status": "mt",
+    "srcHash": "234c4a48a457"
+  },
+  "dataio.recordsStatement.limits.team": {
+    "status": "mt",
+    "srcHash": "00ea47fed081"
+  },
+  "dataio.recordsStatement.period.days": {
+    "status": "mt",
+    "srcHash": "e7c9e031e81b"
+  },
+  "dataio.recordsStatement.period.hours": {
+    "status": "mt",
+    "srcHash": "9d15031c240b"
+  },
+  "dataio.recordsStatement.period.months": {
+    "status": "mt",
+    "srcHash": "ee2137460b6f"
+  },
+  "dataio.recordsStatement.period.years": {
+    "status": "mt",
+    "srcHash": "8c6f73cd7899"
+  },
+  "dataio.recordsStatement.readers.maker": {
+    "status": "mt",
+    "srcHash": "a1100969b462"
+  },
+  "dataio.recordsStatement.readers.none": {
+    "status": "mt",
+    "srcHash": "6958c59bd946"
+  },
+  "dataio.recordsStatement.readers.private": {
+    "status": "mt",
+    "srcHash": "a155abe7323a"
+  },
+  "dataio.recordsStatement.readers.qualified": {
+    "status": "src",
+    "srcHash": "f58863840d73"
+  },
+  "dataio.recordsStatement.readers.you": {
+    "status": "mt",
+    "srcHash": "905cb326c779"
+  },
+  "dataio.recordsStatement.server.activity-log": {
+    "status": "mt",
+    "srcHash": "7af27f3d939c"
+  },
+  "dataio.recordsStatement.server.exports": {
+    "status": "mt",
+    "srcHash": "c7a3d571b2c4"
+  },
+  "dataio.recordsStatement.server.notifications": {
+    "status": "mt",
+    "srcHash": "3549f916f760"
+  },
+  "dataio.recordsStatement.server.read-log": {
+    "status": "mt",
+    "srcHash": "632404428db1"
+  },
+  "dataio.recordsStatement.server.sessions": {
+    "status": "mt",
+    "srcHash": "a8cf4911a905"
+  },
+  "dataio.recordsStatement.server.sign-ins": {
+    "status": "mt",
+    "srcHash": "866951bce0bc"
+  },
+  "dataio.recordsStatement.table.logged": {
+    "status": "mt",
+    "srcHash": "d75c8ab450f7"
+  },
+  "dataio.recordsStatement.table.named": {
+    "status": "mt",
+    "srcHash": "bf34af472f3a"
+  },
+  "dataio.recordsStatement.then.bundle": {
+    "status": "mt",
+    "srcHash": "fe1a53516af6"
+  },
+  "dataio.recordsStatement.then.delete": {
+    "status": "mt",
+    "srcHash": "1439951fc28e"
+  },
+  "dataio.recordsStatement.then.empty": {
+    "status": "mt",
+    "srcHash": "6ef3f56d924a"
   },
   "designer.access.action.create": {
     "status": "mt",
@@ -19391,6 +19691,318 @@
     "status": "mt",
     "srcHash": "d7fa8cef3416"
   },
+  "email.leaveExpiry.fresh": {
+    "status": "mt",
+    "srcHash": "06e501d842a6"
+  },
+  "email.leaveExpiry.keep": {
+    "status": "mt",
+    "srcHash": "f451d6fd5361"
+  },
+  "email.leaveExpiry.yearly.carryAndLapse": {
+    "status": "mt",
+    "srcHash": "dd89e2065884"
+  },
+  "email.leaveExpiry.yearly.carryOnly": {
+    "status": "mt",
+    "srcHash": "4b3268739e62"
+  },
+  "email.leaveExpiry.yearly.lapseOnly": {
+    "status": "mt",
+    "srcHash": "be4f6c80a230"
+  },
+  "email.leaveFeed.away": {
+    "status": "mt",
+    "srcHash": "4fae89296662"
+  },
+  "email.leaveFigures.closing.away": {
+    "status": "mt",
+    "srcHash": "f6781cd5902d"
+  },
+  "email.leaveFigures.closing.carries": {
+    "status": "mt",
+    "srcHash": "23ba2da67b89"
+  },
+  "email.leaveFigures.closing.noNotice": {
+    "status": "mt",
+    "srcHash": "925eee59a2e7"
+  },
+  "email.leaveFigures.closing.wouldLapse": {
+    "status": "mt",
+    "srcHash": "e366ca156073"
+  },
+  "email.leaveFigures.needsYou.atHr": {
+    "status": "mt",
+    "srcHash": "66d9fd577435"
+  },
+  "email.leaveFigures.needsYou.confidential": {
+    "status": "mt",
+    "srcHash": "7294ce05de8a"
+  },
+  "email.leaveFigures.needsYou.contested": {
+    "status": "mt",
+    "srcHash": "9cd513231a2c"
+  },
+  "email.leaveFigures.needsYou.lastDay": {
+    "status": "mt",
+    "srcHash": "2a177256a408"
+  },
+  "email.leaveFigures.needsYou.notices": {
+    "status": "mt",
+    "srcHash": "bbf3dc7bdcf9"
+  },
+  "email.leaveFigures.needsYou.starts": {
+    "status": "mt",
+    "srcHash": "fc612a2fcc72"
+  },
+  "email.leaveFigures.needsYou.what": {
+    "status": "mt",
+    "srcHash": "97211a888812"
+  },
+  "email.leaveFigures.teams.none": {
+    "status": "mt",
+    "srcHash": "02f11f2e80fa"
+  },
+  "email.leaveFigures.tiles.active": {
+    "status": "mt",
+    "srcHash": "a733b809d2f1"
+  },
+  "email.leaveFigures.tiles.awayToday": {
+    "status": "mt",
+    "srcHash": "cda748e251a2"
+  },
+  "email.leaveFigures.tiles.booked": {
+    "status": "mt",
+    "srcHash": "4cd41ec3407b"
+  },
+  "email.leaveFigures.tiles.joining": {
+    "status": "mt",
+    "srcHash": "0bffd159bba8"
+  },
+  "email.leaveFigures.tiles.leaving": {
+    "status": "mt",
+    "srcHash": "fbc78d99d6ea"
+  },
+  "email.leaveFigures.tiles.pending": {
+    "status": "mt",
+    "srcHash": "2140205d286c"
+  },
+  "email.leaveFigures.tiles.people": {
+    "status": "mt",
+    "srcHash": "b37554f695b1"
+  },
+  "email.leaveFigures.tiles.taken": {
+    "status": "mt",
+    "srcHash": "77a2e7627798"
+  },
+  "email.leaveFigures.tiles.waiting": {
+    "status": "mt",
+    "srcHash": "aa2ee9de43c0"
+  },
+  "email.leaveFigures.tiles.waitingChange": {
+    "status": "mt",
+    "srcHash": "251d0f19440a"
+  },
+  "email.leaveFigures.tiles.waitingHr": {
+    "status": "mt",
+    "srcHash": "05b430d4daef"
+  },
+  "email.leaveFigures.tiles.waitingManager": {
+    "status": "mt",
+    "srcHash": "4f7a43d676e2"
+  },
+  "email.leaveFigures.weeks.approved": {
+    "status": "mt",
+    "srcHash": "41b81eb8db1b"
+  },
+  "email.leaveFigures.weeks.waiting": {
+    "status": "mt",
+    "srcHash": "33d30632848d"
+  },
+  "email.leaveLimits.czechia.carry": {
+    "status": "mt",
+    "srcHash": "b147f3835ef4"
+  },
+  "email.leaveLimits.czechia.hours": {
+    "status": "mt",
+    "srcHash": "059ee7a61b92"
+  },
+  "email.leaveLimits.czechia.publicEmployers": {
+    "status": "mt",
+    "srcHash": "c591a6ec528d"
+  },
+  "email.leaveLimits.czechia.rounding": {
+    "status": "mt",
+    "srcHash": "4e7cd2eaa683"
+  },
+  "email.leaveLimits.czechia.weeksWorked": {
+    "status": "mt",
+    "srcHash": "3f4a496424fb"
+  },
+  "email.leaveLimits.denmark.feriefridage": {
+    "status": "mt",
+    "srcHash": "b47c63e9a094"
+  },
+  "email.leaveLimits.denmark.fifthWeek": {
+    "status": "mt",
+    "srcHash": "43bdd0e81607"
+  },
+  "email.leaveLimits.denmark.hindrance": {
+    "status": "mt",
+    "srcHash": "404e44f46cf8"
+  },
+  "email.leaveLimits.denmark.holidayPay": {
+    "status": "mt",
+    "srcHash": "becc795ccd28"
+  },
+  "email.leaveLimits.denmark.partMonths": {
+    "status": "mt",
+    "srcHash": "738c5fb06f69"
+  },
+  "email.leaveLimits.englandWales.carry": {
+    "status": "mt",
+    "srcHash": "fe6edee1c6b5"
+  },
+  "email.leaveLimits.englandWales.firstYear": {
+    "status": "mt",
+    "srcHash": "d0b75fd360a0"
+  },
+  "email.leaveLimits.englandWales.holidayPay": {
+    "status": "mt",
+    "srcHash": "fe79eb332a21"
+  },
+  "email.leaveLimits.englandWales.irregularHours": {
+    "status": "mt",
+    "srcHash": "b128b1c885c9"
+  },
+  "email.leaveLimits.englandWales.leaveYear": {
+    "status": "mt",
+    "srcHash": "5a7570399897"
+  },
+  "email.leaveLimits.englandWales.sickPay": {
+    "status": "mt",
+    "srcHash": "d91e4fde5fbb"
+  },
+  "email.leaveLimits.englandWales.toil": {
+    "status": "mt",
+    "srcHash": "5dc21761a56a"
+  },
+  "email.leaveLimits.france.absences": {
+    "status": "mt",
+    "srcHash": "01452736dbd5"
+  },
+  "email.leaveLimits.france.fractionnement": {
+    "status": "mt",
+    "srcHash": "2c798a9271ed"
+  },
+  "email.leaveLimits.france.sickness": {
+    "status": "mt",
+    "srcHash": "d21089db53a7"
+  },
+  "email.leaveLimits.france.takingPeriod": {
+    "status": "mt",
+    "srcHash": "70828dabef29"
+  },
+  "email.leaveLimits.france.units": {
+    "status": "mt",
+    "srcHash": "2ff9f751a897"
+  },
+  "email.leaveLimits.germany.carry": {
+    "status": "mt",
+    "srcHash": "75d4d726de57"
+  },
+  "email.leaveLimits.germany.extraByLaw": {
+    "status": "mt",
+    "srcHash": "82c25afaad05"
+  },
+  "email.leaveLimits.germany.extraLikeStatutory": {
+    "status": "mt",
+    "srcHash": "8a0d7455c876"
+  },
+  "email.leaveLimits.germany.holidays": {
+    "status": "mt",
+    "srcHash": "904eec704324"
+  },
+  "email.leaveLimits.germany.pay": {
+    "status": "mt",
+    "srcHash": "24f0e9fb21a9"
+  },
+  "email.leaveLimits.germany.sixDays": {
+    "status": "mt",
+    "srcHash": "7f61abf96947"
+  },
+  "email.leaveLimits.germany.waiting": {
+    "status": "mt",
+    "srcHash": "bb4501069e2b"
+  },
+  "email.leaveLimits.us.earning": {
+    "status": "mt",
+    "srcHash": "3510de8d5559"
+  },
+  "email.leaveLimits.us.family": {
+    "status": "mt",
+    "srcHash": "3cf519418da9"
+  },
+  "email.leaveLimits.us.noCap": {
+    "status": "mt",
+    "srcHash": "0e7626712000"
+  },
+  "email.leaveLimits.us.noFloor": {
+    "status": "mt",
+    "srcHash": "7fbe70edc35a"
+  },
+  "email.leaveLimits.us.payout": {
+    "status": "mt",
+    "srcHash": "06e04d74973b"
+  },
+  "email.leaveLimits.us.sickLeave": {
+    "status": "mt",
+    "srcHash": "b627ffa369bb"
+  },
+  "email.leaveWeekly.afternoon": {
+    "status": "mt",
+    "srcHash": "738c9b2cbce0"
+  },
+  "email.leaveWeekly.decision": {
+    "status": "mt",
+    "srcHash": "edc2ba5de2e6"
+  },
+  "email.leaveWeekly.decisions": {
+    "status": "mt",
+    "srcHash": "549778873e26"
+  },
+  "email.leaveWeekly.fullHouse": {
+    "status": "mt",
+    "srcHash": "0f834e5be83d"
+  },
+  "email.leaveWeekly.heading": {
+    "status": "mt",
+    "srcHash": "53d40a0d6d1b"
+  },
+  "email.leaveWeekly.line": {
+    "status": "src",
+    "srcHash": "e8ddebf3ab34"
+  },
+  "email.leaveWeekly.morning": {
+    "status": "mt",
+    "srcHash": "8bafc8cec0a0"
+  },
+  "email.leaveWeekly.openQueue": {
+    "status": "mt",
+    "srcHash": "1d0997a30185"
+  },
+  "email.leaveWeekly.queueClear": {
+    "status": "mt",
+    "srcHash": "fede6c9389cf"
+  },
+  "email.leaveWeekly.range": {
+    "status": "mt",
+    "srcHash": "e733130464ee"
+  },
+  "email.leaveWeekly.why": {
+    "status": "mt",
+    "srcHash": "e98b328eb93b"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"
@@ -19751,6 +20363,30 @@
     "status": "mt",
     "srcHash": "96d5ac034e77"
   },
+  "email.personLinkConfirm.action": {
+    "status": "mt",
+    "srcHash": "1094e5b37221"
+  },
+  "email.personLinkConfirm.heading": {
+    "status": "mt",
+    "srcHash": "019ee7030018"
+  },
+  "email.personLinkConfirm.intro": {
+    "status": "mt",
+    "srcHash": "137806a8320c"
+  },
+  "email.personLinkConfirm.name": {
+    "status": "mt",
+    "srcHash": "decea2a8ddb6"
+  },
+  "email.personLinkConfirm.notice": {
+    "status": "mt",
+    "srcHash": "bf3eb955ffc7"
+  },
+  "email.personLinkConfirm.subject": {
+    "status": "mt",
+    "srcHash": "6621f70bf525"
+  },
   "email.picker.above": {
     "status": "mt",
     "srcHash": "c80af8a5fa04"
@@ -19966,6 +20602,14 @@
   "email.signInCode.subject": {
     "status": "mt",
     "srcHash": "fe39426e50b6"
+  },
+  "email.signInIssued.body": {
+    "status": "mt",
+    "srcHash": "20fc28f4a60d"
+  },
+  "email.signInIssued.title": {
+    "status": "mt",
+    "srcHash": "09d65d940b7d"
   },
   "email.signInLink.action": {
     "status": "mt",
@@ -21142,6 +21786,10 @@
   "errors.OFFLINE": {
     "srcHash": "4be93bc8a0dd",
     "status": "mt"
+  },
+  "errors.ONE_ROW_TABLE": {
+    "status": "mt",
+    "srcHash": "2e0a19d8b307"
   },
   "errors.PAGE_FORBIDDEN": {
     "srcHash": "6d7c8d073bf3",
@@ -25015,6 +25663,10 @@
     "status": "mt",
     "srcHash": "35035ad38368"
   },
+  "roles.permission.privacyRecords": {
+    "status": "mt",
+    "srcHash": "bacb0d3e7f79"
+  },
   "roles.permission.projectRead": {
     "status": "mt",
     "srcHash": "bb0cbe226b62"
@@ -27486,6 +28138,38 @@
   "studio.appSettings.customerOnHelp": {
     "status": "mt",
     "srcHash": "8bdf5a47e234"
+  },
+  "studio.appSettings.customerTrouble.askAdmin": {
+    "status": "mt",
+    "srcHash": "97c06e7cf035"
+  },
+  "studio.appSettings.customerTrouble.at": {
+    "status": "mt",
+    "srcHash": "4906de9d18a1"
+  },
+  "studio.appSettings.customerTrouble.notRegistered": {
+    "status": "mt",
+    "srcHash": "d6ae65152e0b"
+  },
+  "studio.appSettings.customerTrouble.openApiKeys": {
+    "status": "mt",
+    "srcHash": "4423f522827c"
+  },
+  "studio.appSettings.customerTrouble.switchOn": {
+    "status": "mt",
+    "srcHash": "143f31a3d62f"
+  },
+  "studio.appSettings.customerTrouble.switchedOn": {
+    "status": "mt",
+    "srcHash": "7ea49c3eb141"
+  },
+  "studio.appSettings.customerTrouble.switching": {
+    "status": "mt",
+    "srcHash": "dbe5c37a85e1"
+  },
+  "studio.appSettings.customerTrouble.title": {
+    "status": "mt",
+    "srcHash": "4a5929e42706"
   },
   "studio.appSettings.danger": {
     "status": "mt",
@@ -30991,9 +31675,25 @@
     "status": "mt",
     "srcHash": "5e48a5e9b6ee"
   },
+  "studio.hostedApps.install.leaveReportGrants.body": {
+    "status": "mt",
+    "srcHash": "551d85883349"
+  },
+  "studio.hostedApps.install.leaveReportGrants.title": {
+    "status": "mt",
+    "srcHash": "e788ed469a7a"
+  },
   "studio.hostedApps.install.madeHere": {
     "status": "mt",
     "srcHash": "5f73b1ca305f"
+  },
+  "studio.hostedApps.install.peopleGrants.body": {
+    "status": "mt",
+    "srcHash": "a9d3e7c74da3"
+  },
+  "studio.hostedApps.install.peopleGrants.title": {
+    "status": "mt",
+    "srcHash": "250d4dfb102a"
   },
   "studio.hostedApps.install.plan.create": {
     "status": "mt",
@@ -38939,6 +39639,662 @@
     "status": "mt",
     "srcHash": "3122d3aa8d57"
   },
+  "studio.privacy.records.activeHolds": {
+    "status": "mt",
+    "srcHash": "2e5799ee525a"
+  },
+  "studio.privacy.records.activity": {
+    "status": "mt",
+    "srcHash": "171a42022248"
+  },
+  "studio.privacy.records.activityWhat": {
+    "status": "mt",
+    "srcHash": "599e3bb3b758"
+  },
+  "studio.privacy.records.allApps": {
+    "status": "mt",
+    "srcHash": "2fd77ec2725c"
+  },
+  "studio.privacy.records.anyKind": {
+    "status": "mt",
+    "srcHash": "8cb2cddf35a7"
+  },
+  "studio.privacy.records.anyone": {
+    "status": "mt",
+    "srcHash": "9b5641a96c41"
+  },
+  "studio.privacy.records.appDefault": {
+    "status": "mt",
+    "srcHash": "e30de12e17d9"
+  },
+  "studio.privacy.records.banner": {
+    "status": "mt",
+    "srcHash": "c6bd9b2fb900"
+  },
+  "studio.privacy.records.belowFloor": {
+    "status": "mt",
+    "srcHash": "f2cd10122437"
+  },
+  "studio.privacy.records.bundleNote": {
+    "status": "mt",
+    "srcHash": "c7d0944ff4e1"
+  },
+  "studio.privacy.records.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "studio.privacy.records.change": {
+    "status": "mt",
+    "srcHash": "64fbd995d3b6"
+  },
+  "studio.privacy.records.changeAria": {
+    "status": "mt",
+    "srcHash": "e670c14a56d4"
+  },
+  "studio.privacy.records.changeNeeds": {
+    "status": "mt",
+    "srcHash": "7b4648ac6fea"
+  },
+  "studio.privacy.records.changedDefault": {
+    "status": "mt",
+    "srcHash": "69b1a401f168"
+  },
+  "studio.privacy.records.classCount": {
+    "status": "mt",
+    "srcHash": "49a11f6abf8e"
+  },
+  "studio.privacy.records.clearFilters": {
+    "status": "mt",
+    "srcHash": "412226715c56"
+  },
+  "studio.privacy.records.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "studio.privacy.records.colApp": {
+    "status": "src",
+    "srcHash": "fc4a695f02a8"
+  },
+  "studio.privacy.records.colClass": {
+    "status": "mt",
+    "srcHash": "b9fcd2527a81"
+  },
+  "studio.privacy.records.colKeep": {
+    "status": "mt",
+    "srcHash": "d9c4268c5477"
+  },
+  "studio.privacy.records.colNext": {
+    "status": "mt",
+    "srcHash": "40e0d2fe987c"
+  },
+  "studio.privacy.records.colRows": {
+    "status": "mt",
+    "srcHash": "52d0b35277ee"
+  },
+  "studio.privacy.records.colThen": {
+    "status": "mt",
+    "srcHash": "b7d93209feaa"
+  },
+  "studio.privacy.records.colWhat": {
+    "status": "mt",
+    "srcHash": "497600e8f0d2"
+  },
+  "studio.privacy.records.colWhen": {
+    "status": "mt",
+    "srcHash": "769bb19e615b"
+  },
+  "studio.privacy.records.colWho": {
+    "status": "mt",
+    "srcHash": "7d531617dd39"
+  },
+  "studio.privacy.records.colWhose": {
+    "status": "mt",
+    "srcHash": "9342fd96a8aa"
+  },
+  "studio.privacy.records.confidential": {
+    "status": "mt",
+    "srcHash": "441d7f77d783"
+  },
+  "studio.privacy.records.days": {
+    "status": "mt",
+    "srcHash": "e7c9e031e81b"
+  },
+  "studio.privacy.records.deleted": {
+    "status": "mt",
+    "srcHash": "441bda6cd856"
+  },
+  "studio.privacy.records.drawerTitle": {
+    "status": "mt",
+    "srcHash": "f3dfc5258143"
+  },
+  "studio.privacy.records.emptied": {
+    "status": "mt",
+    "srcHash": "3dd3aead9f35"
+  },
+  "studio.privacy.records.enterPeriod": {
+    "status": "mt",
+    "srcHash": "24443d5c2cea"
+  },
+  "studio.privacy.records.erasePerson": {
+    "status": "mt",
+    "srcHash": "3a92c9604cc9"
+  },
+  "studio.privacy.records.everyone": {
+    "status": "mt",
+    "srcHash": "5ffd3d0de3dd"
+  },
+  "studio.privacy.records.export": {
+    "status": "mt",
+    "srcHash": "f3e4fadb9e37"
+  },
+  "studio.privacy.records.exportBody": {
+    "status": "mt",
+    "srcHash": "2c5eca8b1754"
+  },
+  "studio.privacy.records.exportFailed": {
+    "status": "mt",
+    "srcHash": "cbb4c234219c"
+  },
+  "studio.privacy.records.exportLog": {
+    "status": "mt",
+    "srcHash": "78389095fb89"
+  },
+  "studio.privacy.records.exportTitle": {
+    "status": "mt",
+    "srcHash": "f62f8be9cf42"
+  },
+  "studio.privacy.records.exported": {
+    "status": "mt",
+    "srcHash": "cf7a392f71bd"
+  },
+  "studio.privacy.records.failWhy": {
+    "status": "mt",
+    "srcHash": "2d293c9bdcf8"
+  },
+  "studio.privacy.records.failedLine": {
+    "status": "mt",
+    "srcHash": "56fc4001b64d"
+  },
+  "studio.privacy.records.filterLog": {
+    "status": "mt",
+    "srcHash": "42eb17a826d7"
+  },
+  "studio.privacy.records.findFailed": {
+    "status": "mt",
+    "srcHash": "39aca53f7d91"
+  },
+  "studio.privacy.records.findPerson": {
+    "status": "mt",
+    "srcHash": "5aabfd45ebc0"
+  },
+  "studio.privacy.records.firstDue": {
+    "status": "mt",
+    "srcHash": "ef0c5abf3bfb"
+  },
+  "studio.privacy.records.floor": {
+    "status": "mt",
+    "srcHash": "5f0ba25920f5"
+  },
+  "studio.privacy.records.from": {
+    "status": "mt",
+    "srcHash": "3f66052a107e"
+  },
+  "studio.privacy.records.hide": {
+    "status": "mt",
+    "srcHash": "34d8b60fe253"
+  },
+  "studio.privacy.records.holdIntro": {
+    "status": "mt",
+    "srcHash": "ca98a66fdc95"
+  },
+  "studio.privacy.records.holdLifted": {
+    "status": "mt",
+    "srcHash": "9d6e3a14ef79"
+  },
+  "studio.privacy.records.holdPlaced": {
+    "status": "mt",
+    "srcHash": "7e8eac2e3319"
+  },
+  "studio.privacy.records.holdReasonHelp": {
+    "status": "mt",
+    "srcHash": "e83c6dfb13c5"
+  },
+  "studio.privacy.records.holdReasonPlaceholder": {
+    "status": "mt",
+    "srcHash": "9821e5f99b2f"
+  },
+  "studio.privacy.records.holdsLoadFailed": {
+    "status": "mt",
+    "srcHash": "88d3edb31b7d"
+  },
+  "studio.privacy.records.hubCta": {
+    "status": "mt",
+    "srcHash": "952d16e7b5eb"
+  },
+  "studio.privacy.records.isDefault": {
+    "status": "mt",
+    "srcHash": "26a4381d28bf"
+  },
+  "studio.privacy.records.keepFor": {
+    "status": "mt",
+    "srcHash": "d9c4268c5477"
+  },
+  "studio.privacy.records.keepLoadFailed": {
+    "status": "mt",
+    "srcHash": "e22c9bc9b712"
+  },
+  "studio.privacy.records.keepingLink": {
+    "status": "mt",
+    "srcHash": "241f4d809264"
+  },
+  "studio.privacy.records.keptPreview": {
+    "status": "mt",
+    "srcHash": "6ffc1f67b28d"
+  },
+  "studio.privacy.records.kind": {
+    "status": "mt",
+    "srcHash": "e00ac23f2ac2"
+  },
+  "studio.privacy.records.kindCount": {
+    "status": "mt",
+    "srcHash": "66e12969c225"
+  },
+  "studio.privacy.records.kindExport": {
+    "status": "src",
+    "srcHash": "f3e4fadb9e37"
+  },
+  "studio.privacy.records.kindFile": {
+    "status": "mt",
+    "srcHash": "2c3cafa4db3f"
+  },
+  "studio.privacy.records.kindList": {
+    "status": "mt",
+    "srcHash": "a1fffaaafb7c"
+  },
+  "studio.privacy.records.kindLog": {
+    "status": "mt",
+    "srcHash": "02aa9c49f99b"
+  },
+  "studio.privacy.records.kindPrivacy": {
+    "status": "mt",
+    "srcHash": "da133919fb07"
+  },
+  "studio.privacy.records.kindRecord": {
+    "status": "mt",
+    "srcHash": "1c54132b8e5a"
+  },
+  "studio.privacy.records.liftAria": {
+    "status": "mt",
+    "srcHash": "e3f8f806cd6f"
+  },
+  "studio.privacy.records.liftBody": {
+    "status": "mt",
+    "srcHash": "a583146f8a9c"
+  },
+  "studio.privacy.records.liftBodySoon": {
+    "status": "mt",
+    "srcHash": "1d39fb97f286"
+  },
+  "studio.privacy.records.liftFailed": {
+    "status": "mt",
+    "srcHash": "4153dcaf2cad"
+  },
+  "studio.privacy.records.liftHold": {
+    "status": "mt",
+    "srcHash": "f03994ceba3e"
+  },
+  "studio.privacy.records.liftTitle": {
+    "status": "mt",
+    "srcHash": "9170e07fd649"
+  },
+  "studio.privacy.records.loadWhy": {
+    "status": "mt",
+    "srcHash": "3d87f329d661"
+  },
+  "studio.privacy.records.logEmpty": {
+    "status": "mt",
+    "srcHash": "c998c2ff9936"
+  },
+  "studio.privacy.records.logEmptyBody": {
+    "status": "mt",
+    "srcHash": "6704ba9ef354"
+  },
+  "studio.privacy.records.logFoot": {
+    "status": "mt",
+    "srcHash": "c49812c36727"
+  },
+  "studio.privacy.records.logIntro": {
+    "status": "mt",
+    "srcHash": "6fb4da462d26"
+  },
+  "studio.privacy.records.logLoadFailed": {
+    "status": "mt",
+    "srcHash": "563e091fa818"
+  },
+  "studio.privacy.records.logUnavailable": {
+    "status": "mt",
+    "srcHash": "fe40c0ed9238"
+  },
+  "studio.privacy.records.logUnavailableRead": {
+    "status": "mt",
+    "srcHash": "2ef2470b4519"
+  },
+  "studio.privacy.records.months": {
+    "status": "mt",
+    "srcHash": "ee2137460b6f"
+  },
+  "studio.privacy.records.noClasses": {
+    "status": "mt",
+    "srcHash": "e91dd1e6c5de"
+  },
+  "studio.privacy.records.noClassesBody": {
+    "status": "mt",
+    "srcHash": "17c9d1967b04"
+  },
+  "studio.privacy.records.noEntries": {
+    "status": "mt",
+    "srcHash": "9c333cd79c83"
+  },
+  "studio.privacy.records.noEntriesBody": {
+    "status": "mt",
+    "srcHash": "e92d756721d9"
+  },
+  "studio.privacy.records.noHolds": {
+    "status": "mt",
+    "srcHash": "6870544aeccf"
+  },
+  "studio.privacy.records.noHoldsBody": {
+    "status": "mt",
+    "srcHash": "fbbba3813f04"
+  },
+  "studio.privacy.records.noMatch": {
+    "status": "mt",
+    "srcHash": "81af5a337e33"
+  },
+  "studio.privacy.records.nobodyNamed": {
+    "status": "mt",
+    "srcHash": "6608d5151494"
+  },
+  "studio.privacy.records.notDeleted": {
+    "status": "mt",
+    "srcHash": "f571c0f72174"
+  },
+  "studio.privacy.records.nothingChanged": {
+    "status": "mt",
+    "srcHash": "632fb89b1c66"
+  },
+  "studio.privacy.records.nothingDue": {
+    "status": "mt",
+    "srcHash": "e5a186f90806"
+  },
+  "studio.privacy.records.nothingElse": {
+    "status": "mt",
+    "srcHash": "28a37bc31bce"
+  },
+  "studio.privacy.records.ofEntries": {
+    "status": "mt",
+    "srcHash": "86802a2b1cb0"
+  },
+  "studio.privacy.records.onHold": {
+    "status": "mt",
+    "srcHash": "7725fc0eb4b4"
+  },
+  "studio.privacy.records.person": {
+    "status": "src",
+    "srcHash": "8c41ae88467f"
+  },
+  "studio.privacy.records.personUnnamed": {
+    "status": "src",
+    "srcHash": "e31e0440066e"
+  },
+  "studio.privacy.records.pickPerson": {
+    "status": "mt",
+    "srcHash": "8d8172acefa9"
+  },
+  "studio.privacy.records.placeFailed": {
+    "status": "mt",
+    "srcHash": "eaa4b55ed6f1"
+  },
+  "studio.privacy.records.placeHold": {
+    "status": "mt",
+    "srcHash": "12eca4d5a095"
+  },
+  "studio.privacy.records.placedBy": {
+    "status": "mt",
+    "srcHash": "68ebe2cead10"
+  },
+  "studio.privacy.records.placedOn": {
+    "status": "mt",
+    "srcHash": "0eee11a91c24"
+  },
+  "studio.privacy.records.private": {
+    "status": "mt",
+    "srcHash": "237dfa0a21c8"
+  },
+  "studio.privacy.records.readLog": {
+    "status": "mt",
+    "srcHash": "1fffb2c30c95"
+  },
+  "studio.privacy.records.readLogWhat": {
+    "status": "mt",
+    "srcHash": "6fb4da462d26"
+  },
+  "studio.privacy.records.reason": {
+    "status": "mt",
+    "srcHash": "f219cc0614ae"
+  },
+  "studio.privacy.records.reasonGive": {
+    "status": "mt",
+    "srcHash": "7cb5a236438e"
+  },
+  "studio.privacy.records.reasonHelp": {
+    "status": "mt",
+    "srcHash": "a098151369d6"
+  },
+  "studio.privacy.records.reasonNeeded": {
+    "status": "mt",
+    "srcHash": "08d8dc1f7ece"
+  },
+  "studio.privacy.records.reasonPlaceholder": {
+    "status": "mt",
+    "srcHash": "e1b300b85228"
+  },
+  "studio.privacy.records.required": {
+    "status": "mt",
+    "srcHash": "1a77d416224c"
+  },
+  "studio.privacy.records.retried": {
+    "status": "mt",
+    "srcHash": "30d5a8b3e9c2"
+  },
+  "studio.privacy.records.retry": {
+    "status": "mt",
+    "srcHash": "84ce86ee95b5"
+  },
+  "studio.privacy.records.retryError": {
+    "status": "mt",
+    "srcHash": "68c068e33ff8"
+  },
+  "studio.privacy.records.retryNeeds": {
+    "status": "mt",
+    "srcHash": "44f46767682c"
+  },
+  "studio.privacy.records.retryStillFailed": {
+    "status": "mt",
+    "srcHash": "fa4341699b51"
+  },
+  "studio.privacy.records.retrying": {
+    "status": "mt",
+    "srcHash": "2310131bb91b"
+  },
+  "studio.privacy.records.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
+  },
+  "studio.privacy.records.saveFailed": {
+    "status": "mt",
+    "srcHash": "8a89653a8343"
+  },
+  "studio.privacy.records.saved": {
+    "status": "mt",
+    "srcHash": "b6049cec74fe"
+  },
+  "studio.privacy.records.seeApps": {
+    "status": "mt",
+    "srcHash": "966147520fc3"
+  },
+  "studio.privacy.records.seeDeleted": {
+    "status": "mt",
+    "srcHash": "e6bf9ef8c307"
+  },
+  "studio.privacy.records.setBy": {
+    "status": "mt",
+    "srcHash": "5015d4a99226"
+  },
+  "studio.privacy.records.shorterDefault": {
+    "status": "mt",
+    "srcHash": "b7200847bf79"
+  },
+  "studio.privacy.records.shorterNow": {
+    "status": "mt",
+    "srcHash": "10c7a44163d6"
+  },
+  "studio.privacy.records.shorterWarn": {
+    "status": "mt",
+    "srcHash": "ee1d45fe8b45"
+  },
+  "studio.privacy.records.showMore": {
+    "status": "mt",
+    "srcHash": "25911d48e023"
+  },
+  "studio.privacy.records.signIns": {
+    "status": "mt",
+    "srcHash": "9952fc05c89b"
+  },
+  "studio.privacy.records.signInsWhat": {
+    "status": "mt",
+    "srcHash": "c12bd5c5fddd"
+  },
+  "studio.privacy.records.subtitle": {
+    "status": "mt",
+    "srcHash": "6abbb0a4f156"
+  },
+  "studio.privacy.records.sweepDidNotRun": {
+    "status": "mt",
+    "srcHash": "7bd330cf0224"
+  },
+  "studio.privacy.records.sweepDidNotRunWhy": {
+    "status": "mt",
+    "srcHash": "100fa5ddb4de"
+  },
+  "studio.privacy.records.sweepFailed": {
+    "status": "mt",
+    "srcHash": "6264f9c0ffa4"
+  },
+  "studio.privacy.records.sweepFirst": {
+    "status": "mt",
+    "srcHash": "b99d346979f7"
+  },
+  "studio.privacy.records.sweepList": {
+    "status": "mt",
+    "srcHash": "fe78a4a06793"
+  },
+  "studio.privacy.records.sweepNever": {
+    "status": "mt",
+    "srcHash": "568951fb05a7"
+  },
+  "studio.privacy.records.sweepOk": {
+    "status": "mt",
+    "srcHash": "e9e85db879bf"
+  },
+  "studio.privacy.records.sweepTitle": {
+    "status": "mt",
+    "srcHash": "2526a2a90851"
+  },
+  "studio.privacy.records.tabHolds": {
+    "status": "mt",
+    "srcHash": "b1c8168d6aa8"
+  },
+  "studio.privacy.records.tabKeep": {
+    "status": "mt",
+    "srcHash": "f9bded834332"
+  },
+  "studio.privacy.records.tabLog": {
+    "status": "mt",
+    "srcHash": "23a5c2437857"
+  },
+  "studio.privacy.records.thenDelete": {
+    "status": "mt",
+    "srcHash": "f6fdbe48dc54"
+  },
+  "studio.privacy.records.thenEmpty": {
+    "status": "mt",
+    "srcHash": "9c06737d9efc"
+  },
+  "studio.privacy.records.thisServer": {
+    "status": "mt",
+    "srcHash": "d75b2349294e"
+  },
+  "studio.privacy.records.title": {
+    "status": "mt",
+    "srcHash": "65d43ccc1c2c"
+  },
+  "studio.privacy.records.to": {
+    "status": "mt",
+    "srcHash": "ae79ea1e9c63"
+  },
+  "studio.privacy.records.topAdmin": {
+    "status": "mt",
+    "srcHash": "49f00c396873"
+  },
+  "studio.privacy.records.tryAgain": {
+    "status": "mt",
+    "srcHash": "042c862e4467"
+  },
+  "studio.privacy.records.unit": {
+    "status": "mt",
+    "srcHash": "f6b935ab3371"
+  },
+  "studio.privacy.records.unitDays": {
+    "status": "mt",
+    "srcHash": "5548ae4f34cb"
+  },
+  "studio.privacy.records.unitMonths": {
+    "status": "mt",
+    "srcHash": "f1494311e45e"
+  },
+  "studio.privacy.records.unitYears": {
+    "status": "mt",
+    "srcHash": "e21ee77d5009"
+  },
+  "studio.privacy.records.useDefault": {
+    "status": "mt",
+    "srcHash": "bd8b05c3fac2"
+  },
+  "studio.privacy.records.whatCount": {
+    "status": "mt",
+    "srcHash": "b94e5e78f7be"
+  },
+  "studio.privacy.records.whatLogExport": {
+    "status": "mt",
+    "srcHash": "c745b5e4cd24"
+  },
+  "studio.privacy.records.whatLogPage": {
+    "status": "mt",
+    "srcHash": "29f9036b6cab"
+  },
+  "studio.privacy.records.whatZip": {
+    "status": "mt",
+    "srcHash": "85c9ad70edb4"
+  },
+  "studio.privacy.records.whoOpened": {
+    "status": "mt",
+    "srcHash": "633943f945dd"
+  },
+  "studio.privacy.records.years": {
+    "status": "mt",
+    "srcHash": "8c6f73cd7899"
+  },
   "studio.privacy.sources.visits": {
     "status": "mt",
     "srcHash": "eb5f35a80e8b"
@@ -38950,6 +40306,190 @@
   "studio.privacy.sources.visitsGoes": {
     "status": "mt",
     "srcHash": "fb6e2beb6d83"
+  },
+  "studio.privacy.staff.accountOff": {
+    "status": "mt",
+    "srcHash": "97acda40b848"
+  },
+  "studio.privacy.staff.accountOffBody": {
+    "status": "mt",
+    "srcHash": "89aa64b04de1"
+  },
+  "studio.privacy.staff.accountOn": {
+    "status": "mt",
+    "srcHash": "a775ac1766aa"
+  },
+  "studio.privacy.staff.accountOnAsk": {
+    "status": "mt",
+    "srcHash": "498e95e9d381"
+  },
+  "studio.privacy.staff.accountOnBody": {
+    "status": "mt",
+    "srcHash": "bb7a00f13515"
+  },
+  "studio.privacy.staff.accountRow": {
+    "status": "mt",
+    "srcHash": "85a8117ba86d"
+  },
+  "studio.privacy.staff.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "studio.privacy.staff.confirmAddress": {
+    "status": "mt",
+    "srcHash": "02d19e72f91e"
+  },
+  "studio.privacy.staff.confirmSignIn": {
+    "status": "mt",
+    "srcHash": "e72e1422fc41"
+  },
+  "studio.privacy.staff.downloadLabel": {
+    "status": "mt",
+    "srcHash": "db58fc9d8852"
+  },
+  "studio.privacy.staff.emptied": {
+    "status": "mt",
+    "srcHash": "3dd3aead9f35"
+  },
+  "studio.privacy.staff.erase": {
+    "status": "mt",
+    "srcHash": "cb71af06c7a2"
+  },
+  "studio.privacy.staff.eraseLabel": {
+    "status": "mt",
+    "srcHash": "1951ec0a9211"
+  },
+  "studio.privacy.staff.goHolds": {
+    "status": "mt",
+    "srcHash": "b745cccc88ed"
+  },
+  "studio.privacy.staff.gone": {
+    "status": "mt",
+    "srcHash": "50d771dfa88f"
+  },
+  "studio.privacy.staff.list": {
+    "status": "mt",
+    "srcHash": "f3ff9f0cc443"
+  },
+  "studio.privacy.staff.mismatch": {
+    "status": "mt",
+    "srcHash": "0d7a1a704066"
+  },
+  "studio.privacy.staff.none": {
+    "status": "mt",
+    "srcHash": "dd929a6ed000"
+  },
+  "studio.privacy.staff.nothingStays": {
+    "status": "mt",
+    "srcHash": "b0099e2c022b"
+  },
+  "studio.privacy.staff.nowReads": {
+    "status": "mt",
+    "srcHash": "498f4d917c6b"
+  },
+  "studio.privacy.staff.offFirst": {
+    "status": "mt",
+    "srcHash": "6da87299685f"
+  },
+  "studio.privacy.staff.pseudonym": {
+    "status": "mt",
+    "srcHash": "1fba2a97c6db"
+  },
+  "studio.privacy.staff.q": {
+    "status": "mt",
+    "srcHash": "93255871e08d"
+  },
+  "studio.privacy.staff.refuse.kept": {
+    "status": "mt",
+    "srcHash": "66ebd041c341"
+  },
+  "studio.privacy.staff.refuse.liftFirst": {
+    "status": "mt",
+    "srcHash": "757acea9e2a8"
+  },
+  "studio.privacy.staff.refuse.nothing": {
+    "status": "mt",
+    "srcHash": "40015d959573"
+  },
+  "studio.privacy.staff.refuse.open": {
+    "status": "mt",
+    "srcHash": "79a0271e4091"
+  },
+  "studio.privacy.staff.refuse.openTitle": {
+    "status": "mt",
+    "srcHash": "0483d0e624ea"
+  },
+  "studio.privacy.staff.refuse.self": {
+    "status": "mt",
+    "srcHash": "80d1a0c1ffcb"
+  },
+  "studio.privacy.staff.refuse.selfTitle": {
+    "status": "mt",
+    "srcHash": "363b280511aa"
+  },
+  "studio.privacy.staff.refuse.superAdmin": {
+    "status": "mt",
+    "srcHash": "b89f7a3dcad3"
+  },
+  "studio.privacy.staff.refuse.title": {
+    "status": "mt",
+    "srcHash": "7206bebbeb2f"
+  },
+  "studio.privacy.staff.status.active": {
+    "status": "mt",
+    "srcHash": "e1a78b4779c0"
+  },
+  "studio.privacy.staff.status.erased": {
+    "status": "mt",
+    "srcHash": "b948fdec31ea"
+  },
+  "studio.privacy.staff.status.invited": {
+    "status": "mt",
+    "srcHash": "d26c43c65ebf"
+  },
+  "studio.privacy.staff.status.off": {
+    "status": "mt",
+    "srcHash": "c4b44603a690"
+  },
+  "studio.privacy.staff.status.sample": {
+    "status": "mt",
+    "srcHash": "119e245d429f"
+  },
+  "studio.privacy.staff.sub": {
+    "status": "mt",
+    "srcHash": "d543510fa285"
+  },
+  "studio.privacy.staff.title": {
+    "status": "mt",
+    "srcHash": "16086e964e28"
+  },
+  "studio.privacy.staff.turnOff": {
+    "status": "mt",
+    "srcHash": "58ec12e438b0"
+  },
+  "studio.privacy.staff.turnOffFailed": {
+    "status": "mt",
+    "srcHash": "bf84aa96060a"
+  },
+  "studio.privacy.staff.typeAddress": {
+    "status": "mt",
+    "srcHash": "f86068ef8431"
+  },
+  "studio.privacy.staff.typeSignIn": {
+    "status": "mt",
+    "srcHash": "8ba7acd3e6ad"
+  },
+  "studio.privacy.staff.undone": {
+    "status": "mt",
+    "srcHash": "3a81fa9a6291"
+  },
+  "studio.privacy.staff.whatStays": {
+    "status": "mt",
+    "srcHash": "55e78f3ef1fb"
+  },
+  "studio.privacy.staff.willEmpty": {
+    "status": "mt",
+    "srcHash": "f18d16c61f9f"
   },
   "studio.privacy.tab.keeping": {
     "status": "mt",
@@ -51111,6 +52651,30 @@
     "srcHash": "a1db9d598b40",
     "status": "mt"
   },
+  "ui.templates.settingsRecord.empty": {
+    "status": "mt",
+    "srcHash": "ee3bd36fdea0"
+  },
+  "ui.templates.settingsRecord.emptyReadOnly": {
+    "status": "mt",
+    "srcHash": "1b9c50979d62"
+  },
+  "ui.templates.settingsRecord.emptyTitle": {
+    "status": "mt",
+    "srcHash": "e0fa824a564d"
+  },
+  "ui.templates.settingsRecord.extraRows": {
+    "status": "mt",
+    "srcHash": "1ab60d1b72f7"
+  },
+  "ui.templates.settingsRecord.loading": {
+    "status": "mt",
+    "srcHash": "c94f13b01475"
+  },
+  "ui.templates.settingsRecord.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
+  },
   "ui.toast.dismiss": {
     "srcHash": "dc83cd803134",
     "status": "mt"
@@ -55134,6 +56698,14 @@
   "ui.widgets.system.statusPill.description": {
     "srcHash": "f43a01539b28",
     "status": "mt"
+  },
+  "ui.widgets.system.switchedOff.body": {
+    "status": "mt",
+    "srcHash": "fed2149cc51c"
+  },
+  "ui.widgets.system.switchedOff.title": {
+    "status": "mt",
+    "srcHash": "a18609ea6505"
   },
   "ui.widgets.system.wholeOnly.body": {
     "status": "mt",

@@ -21,9 +21,10 @@ import {
   type UserPrefs,
   type UserPrefsPatch,
   type User,
+  isNoMailbox,
 } from '@adminium/meta';
 
-import { AppError, ConflictError, NotFoundError, RateLimitedError, UnauthorizedError } from '../../errors.js';
+import { AppError, ConflictError, NotFoundError, RateLimitedError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { EMAIL_CHANGE_CONFIRM_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -31,10 +32,12 @@ import { linkOrigin } from '../../security/public-origin.js';
 import { visibleWorkspaceIds } from '../../workspaces/visibility.js';
 import { auditAuth } from '../../auth/audit.js';
 import { verifyPassword } from '../../auth/passwords.js';
+import { dismissIssuedSignIn, issuedSignInOf } from '../../auth/sign-in-issued.js';
 import { hashToken, mintToken } from '../../auth/sessions.js';
 import type { AuthContext } from '../../plugins/auth.js';
+import { isErasedAddress } from '../../privacy/erase-values.js';
 import { toUserView } from '../auth/handlers.js';
-import type { MeEmailConfirmBody, MePatchBody, MePatchReply, MePrefsPatchBody, MePrefsReply, MeReply } from './schema.js';
+import type { MeEmailConfirmBody, MeGetReply, MePatchBody, MePatchReply, MePrefsPatchBody, MePrefsReply, MeReply } from './schema.js';
 
 const EMAIL_CHANGE_TOKEN_PREFIX = 'adme_';
 /** A day: the person may need to reach another mailbox, and the link is useless without their session. */
@@ -45,8 +48,16 @@ function principal(request: FastifyRequest): User {
   return request.user;
 }
 
-export async function getMeHandler(_ctx: AuthContext, request: FastifyRequest): Promise<MeReply> {
-  return { data: { user: toUserView(principal(request)) } };
+export async function getMeHandler(ctx: AuthContext, request: FastifyRequest): Promise<MeGetReply> {
+  const user = principal(request);
+  return { data: { user: toUserView(user), signInIssued: await issuedSignInOf(ctx.meta, user.id) } };
+}
+
+/** `POST /me/sign-in-issued/dismiss`: the person has seen that a way in was made for them. */
+export async function dismissSignInIssuedHandler(ctx: AuthContext, request: FastifyRequest): Promise<{ data: { ok: true } }> {
+  const user = principal(request);
+  if ((await dismissIssuedSignIn(ctx.meta, user.id)) > 0) await auditAuth(ctx.meta, request, { action: 'signin_issued_dismissed', actorId: user.id, actorLabel: user.name });
+  return { data: { ok: true } };
 }
 
 export async function patchMeHandler(
@@ -65,6 +76,7 @@ export async function patchMeHandler(
   if (body.email !== undefined) {
     const email = body.email.trim().toLowerCase();
     if (email !== user.email) {
+      if (isNoMailbox(email) || isErasedAddress(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
       // Email is a credential — re-authenticate before changing it.
       const passwordOk =
         body.password !== undefined &&

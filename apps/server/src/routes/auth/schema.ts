@@ -9,6 +9,8 @@ import { z } from 'zod';
 export const authUserView = z.object({
   id: z.string(),
   email: z.string(),
+  /** The name a person with no mailbox signs in with; empty for one with an address. Print this, never their stored address. */
+  signInName: z.string().nullable(),
   name: z.string(),
   status: z.enum(['active', 'invited', 'suspended', 'sample']),
   totpEnabled: z.boolean(),
@@ -17,6 +19,9 @@ export const authUserView = z.object({
   updatedAt: z.number(),
 });
 export type AuthUserView = z.infer<typeof authUserView>;
+
+/** What the sign-in page offers: a name as well as an address, and a code off a printed slip. */
+export const authSignInOptionsReply = z.object({ names: z.boolean(), codes: z.boolean() });
 
 export const okReply = z.object({ data: z.object({ ok: z.literal(true) }) });
 export type OkReply = z.infer<typeof okReply>;
@@ -31,6 +36,11 @@ export const authLoginBody = z.object({
    * challenge carries it through to /auth/2fa/verify, so it is sent once.
    */
   remember: z.boolean().optional(),
+  /**
+   * A device several people use (a staff room's tablet): the session dies with
+   * the browser and after two minutes untouched, whatever `remember` says.
+   */
+  sharedDevice: z.boolean().optional(),
 });
 export type AuthLoginBody = z.infer<typeof authLoginBody>;
 

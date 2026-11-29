@@ -49,6 +49,69 @@ export interface AdminiumMigrationsTable {
 }
 
 /** global defaults — explicit super-admin overrides only. */
+/** A record class's period as the owner set it (0153). */
+export interface AdminiumRecordPeriodsTable {
+  connectionId: string;
+  appKey: string;
+  classKey: string;
+  n: number;
+  /** days | months | years */
+  unit: 'days' | 'months' | 'years';
+  reason: string;
+  changedBy: string;
+  changedAt: number;
+}
+
+/** One nightly retention sweep (0152). */
+export interface AdminiumSweepRunsTable {
+  id: string;
+  startedAt: number;
+  finishedAt: number | null;
+  /** ran | did-not-run | partial */
+  state: string;
+  reason: string | null;
+  /** Per class: action, count, failed. */
+  classes: JsonColumn;
+}
+
+/** A person whose records the sweep must leave alone (0151). */
+export interface AdminiumHoldsTable {
+  id: string;
+  connectionId: string;
+  appKey: string;
+  personTable: string;
+  personKey: string;
+  userId: string | null;
+  reason: string;
+  placedBy: string;
+  placedAt: number;
+  liftedBy: string | null;
+  liftedAt: number | null;
+}
+
+/** The held person's row keys, as last read from the source database (0151). */
+export interface AdminiumHoldKeysTable {
+  holdId: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+}
+
+/** Who opened whose record (0150). Keys only, never a value. */
+export interface AdminiumReadLogTable {
+  id: string;
+  at: number;
+  /** The UTC day for a list, the UTC hour otherwise: a repeat inside one writes nothing. */
+  bucket: number;
+  actorId: string;
+  actorLabel: string;
+  connectionId: string;
+  tableRef: string;
+  rowKey: string;
+  subjectKey: string | null;
+  door: string;
+}
+
 export interface AdminiumSettingsTable {
   /** PK; namespaced key, e.g. `appearance.accent`. */
   key: string;
@@ -75,6 +138,11 @@ export interface AdminiumUsersTable {
    * older wave (a migration's own test) has no such columns.
    */
   figmaTokenEncrypted: ColumnType<string | null, string | null | undefined, string | null>;
+  /** The moment access ends by itself, a UTC instant (wave 0141). Left out of an insert, like the columns below. */
+  accessEndsAt: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
+  /** Who last held a working sign-in link for this account, and when (wave 0142). */
+  credentialIssuedBy: ColumnType<Id | null, Id | null | undefined, Id | null>;
+  credentialIssuedAt: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
   figmaHandle: ColumnType<string | null, string | null | undefined, string | null>;
   /** Whose Figma account the token is: the Figma user `/v1/me` named. */
   figmaUserId: ColumnType<string | null, string | null | undefined, string | null>;
@@ -123,6 +191,8 @@ export interface AdminiumSessionsTable {
    * the session they become.
    */
   persistent: BoolColumn;
+  /** This session's own idle limit in ms (wave 0143); empty means the server's. */
+  idleMs: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** password-reset + invite-activation tokens. */
@@ -134,6 +204,27 @@ export interface AdminiumPasswordResetsTable {
   tokenHash: string;
   expiresAt: Ts;
   usedAt: Ts | null;
+  createdAt: Ts;
+}
+
+/** Which account is which person row of an app (wave 0140). */
+export interface AdminiumPersonLinksTable {
+  id: Id;
+  installId: Id;
+  tableRef: string;
+  rowKey: string;
+  userId: Id;
+  /** `userId` while the link stands, empty once it has ended. */
+  liveUserId: Id | null;
+  /** The invitation that carries it; no foreign key, the token sweep removes spent ones. */
+  resetId: Id | null;
+  /** For an account that already exists: its holder must confirm. Only the hash is kept. */
+  confirmHash: string | null;
+  confirmExpiresAt: Ts | null;
+  /** Empty until the person's row holds the account. */
+  linkedAt: Ts | null;
+  endedAt: Ts | null;
+  createdBy: Id | null;
   createdAt: Ts;
 }
 
@@ -518,6 +609,8 @@ export interface AdminiumAuditLogTable {
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
+  /** A screens-only person's sign-in event: kept 30 days, whatever the setting says (0154). */
+  shortKeep?: BoolColumn;
 }
 
 /** One in-app notification, per user. */
@@ -526,6 +619,8 @@ export interface AdminiumNotificationsTable {
   userId: Id;
   kind: string;
   actorLabel: string;
+  /** The account `actorLabel` names, when a person did it (0144): what an erasure finds their name by. */
+  actorId: ColumnType<Id | null, Id | null | undefined, Id | null>;
   title: string;
   body: string | null;
   entity: JsonColumn | null;
@@ -2926,6 +3021,7 @@ export interface MetaDB {
   adminium_sessions: AdminiumSessionsTable;
   adminium_password_resets: AdminiumPasswordResetsTable;
   adminium_email_changes: AdminiumEmailChangesTable;
+  adminium_person_links: AdminiumPersonLinksTable;
   adminium_roles: AdminiumRolesTable;
   adminium_role_permissions: AdminiumRolePermissionsTable;
   adminium_user_roles: AdminiumUserRolesTable;
@@ -2941,6 +3037,11 @@ export interface MetaDB {
   adminium_jobs: AdminiumJobsTable;
   adminium_audit_log: AdminiumAuditLogTable;
   adminium_notifications: AdminiumNotificationsTable;
+  adminium_read_log: AdminiumReadLogTable;
+  adminium_holds: AdminiumHoldsTable;
+  adminium_hold_keys: AdminiumHoldKeysTable;
+  adminium_sweep_runs: AdminiumSweepRunsTable;
+  adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -3076,6 +3177,7 @@ export const META_TABLE_NAMES = [
   'adminium_sessions',
   'adminium_password_resets',
   'adminium_email_changes',
+  'adminium_person_links',
   'adminium_settings',
   'adminium_storage_destinations',
   'adminium_files',
@@ -3093,6 +3195,11 @@ export const META_TABLE_NAMES = [
   'adminium_jobs',
   'adminium_audit_log',
   'adminium_notifications',
+  'adminium_read_log',
+  'adminium_holds',
+  'adminium_hold_keys',
+  'adminium_sweep_runs',
+  'adminium_record_periods',
   'adminium_notification_prefs',
   'adminium_llm_runs',
   'adminium_automations',

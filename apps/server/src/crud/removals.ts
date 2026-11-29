@@ -28,6 +28,7 @@
  * `{{was.<column>}}` and the row a delete's live frame carries leave them
  * out. The value a row holds now is read as any other column is.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import type { FastifyRequest } from 'fastify';
 import { REMOVAL_REASON_MAX } from '@adminium/manifest';
 import { removedRowsRepo, type ActorKind, type MetaDb, type RemovedRow, type RemovedRowLink } from '@adminium/meta';
@@ -124,7 +125,7 @@ export function reasonEntry(table: TableLike, reason: string | null | undefined)
 
 /** Whether a table keeps its removed rows: asked for, and never a private table. */
 export function keepsRemoved(table: TableLike | undefined | null): boolean {
-  return table?.table?.removal?.history === true && table.table.private !== true;
+  return table?.table?.removal?.history === true && !closedToOthers(table.table);
 }
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';

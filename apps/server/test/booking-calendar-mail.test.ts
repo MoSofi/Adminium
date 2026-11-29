@@ -552,6 +552,21 @@ describe.each(LEGS)('a booking as a calendar entry — %s', (dialect, available)
       await h.rows(`DELETE FROM ${h.real('team')} WHERE id = 3`);
     });
 
+    it.skipIf(!available)('stops the moment its person\'s end date passes, before any job has run', async () => {
+      const ivy = await login('ivy@lumen.example', 'super-admin');
+      const path = pathOf(((await look(ivy, 1)).json() as { data: { link: string } }).data.link);
+      expect((await fetchFeed(path)).statusCode).toBe(200);
+      const held = (await usersRepo(meta).findByEmail('ivy@lumen.example'))!;
+      await usersRepo(meta).setAccessEnd(held.id, Date.now() - 1);
+      try {
+        const ended = await fetchFeed(path);
+        expect([ended.statusCode, ended.body]).toEqual([404, (await fetchFeed(`/x/cal/${'A'.repeat(80)}.ics`)).body]);
+      } finally {
+        await usersRepo(meta).setAccessEnd(held.id, null);
+      }
+      expect((await fetchFeed(path)).statusCode).toBe(200);
+    });
+
     it.skipIf(!available)('answers one 404 for a made-up link, a changed byte, an inactive person and a deleted row', async () => {
       const ivy = await login('ivy@lumen.example', 'super-admin');
       const path = pathOf(((await look(ivy, 1)).json() as { data: { link: string } }).data.link);

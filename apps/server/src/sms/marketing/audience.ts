@@ -38,6 +38,7 @@ import type { Kysely } from 'kysely';
 
 import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-data.js';
 import { storedTableRef, tableRefIndex } from '../../apps/table-ref.js';
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { LIST_LIMIT_MAX } from '../../crud/list.js';
@@ -138,7 +139,7 @@ export async function openTextAudience(deps: TextAudienceDeps, userId: string | 
   const set = await resolvePermissionSet(deps.meta, { kind: 'user', id: user.id, label: user.name });
   // Both, for as long as the run goes on: settings for the audience, as e-mail asks, and texts for the money.
   if (!permissionSetAllows(set, PERMISSIONS.settingsManage) || !permissionSetAllows(set, PERMISSIONS.smsManage)) return { refuse: 'cannot-send', label };
-  if (!permissionSetAllows(set, `table:${audience.connectionId}:${wholeTable.id}:read`) || wholeTable.table.private === true) return { refuse: 'cannot-read', label };
+  if (!permissionSetAllows(set, `table:${audience.connectionId}:${wholeTable.id}:read`) || closedToOthers(wholeTable.table)) return { refuse: 'cannot-read', label };
   const view = readViewOf(whole, set);
   const table = view.linkTable(wholeTable.id) ?? wholeTable;
   const phone = table.columns.get(declared.phone);

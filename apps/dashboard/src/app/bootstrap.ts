@@ -469,7 +469,8 @@ export type SystemAction =
   | 'texts.read'
   | 'texts.reply'
   | 'privacy.manage'
-  | 'privacy.people';
+  | 'privacy.people'
+  | 'privacy.records';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it
@@ -486,7 +487,7 @@ export type SystemAction =
  * texts keys: a customer's text can say anything, and only the Super Admin
  * holds them unless they are granted on purpose.
  */
-const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people']);
+const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records']);
 
 export function holdsSystemAction(bootstrap: BootstrapData, action: SystemAction): boolean {
   if (bootstrap.systemActions === undefined) {

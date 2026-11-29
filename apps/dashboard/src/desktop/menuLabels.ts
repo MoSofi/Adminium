@@ -27,6 +27,7 @@
 import type { DesktopMenuLabelKey, DesktopMenuLabels, DesktopStopWords } from '@adminium/desktop/api';
 
 import { getDesktopApi } from '../lib/desktop-runtime.js';
+import { commonWordsReady } from '../i18n/commonWords.js';
 import { getI18nInstance, t as appTranslate } from '../i18n/t.js';
 
 /**
@@ -140,7 +141,10 @@ export function resolveStopWords(translate: (key: string, fallback: string) => s
 export function pushDesktopStopWords(): void {
   const setStopWords = getDesktopApi()?.project?.setStopWords;
   if (setStopWords === undefined) return;
-  void setStopWords(resolveStopWords()).catch(() => {
-    // The question is then asked in the language it had: not worth a console error.
-  });
+  // The `desktop` group of `common` loads on demand: an owner's rewording of a question is in it.
+  void commonWordsReady()
+    .then(() => setStopWords(resolveStopWords()))
+    .catch(() => {
+      // The question is then asked in the language it had: not worth a console error.
+    });
 }

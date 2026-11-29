@@ -37,6 +37,8 @@
  * by name instead of storing a table that is not there (the live-model check).
  */
 
+import { LEAVE_TABLE_KEYS } from '@adminium/manifest';
+
 type Map = (ref: string) => string | undefined;
 
 export interface MappedRefs<T> {
@@ -83,6 +85,23 @@ export function mapTableRefs<T>(value: T, map: Map, opts: { refKeys?: readonly s
     return out;
   };
   return { value: walk(value, true) as T, missing };
+}
+
+/** The keys of a `fromTemplate` rule that name a table: the template's rows, and the new row's. */
+export const FROM_TEMPLATE_TABLE_KEYS: readonly string[] = ['tasks', 'children'];
+
+/**
+ * A leave word as it is stored: each of its tables replaced by the real
+ * table's id. Its `tables` block is keyed by what each table is for, so it is
+ * mapped by those keys and by nothing else; the absence-by-team switch's
+ * `table` is mapped beside it.
+ */
+export function leaveValue(value: Record<string, unknown>, map: (ref: string) => string | undefined): { value: Record<string, unknown>; missing: string[] } {
+  const mapped = mapTableRefs(value['tables'] as Record<string, unknown>, map, { refKeys: LEAVE_TABLE_KEYS });
+  // The report's switch names its settings table too.
+  const switched = isRecord(value['absenceByTeam']) ? mapTableRefs(value['absenceByTeam'], map) : null;
+  const missing = [...mapped.missing, ...(switched?.missing ?? []).filter((ref) => !mapped.missing.includes(ref))];
+  return { value: { ...value, tables: mapped.value, ...(switched === null ? {} : { absenceByTeam: switched.value }) }, missing };
 }
 
 /** Every table ref in `value`, the same three ways (no mapping). */

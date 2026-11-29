@@ -7,26 +7,29 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { SignInForm } from '@adminium/ui';
+import { Button, SignInForm } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 import { useBranding } from '../shell/BrandMark.js';
 import { addressSurface } from './addressSurface.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
+import { useSignInOptions } from './signInOptions.js';
 import { login, storeChallenge } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
 import { StaffHandover } from './StaffHandover.js';
 
 export function LoginPage() {
   const router = useRouter();
-  const { returnTo, next, passwordSet } = useSearch({ from: '/login' });
+  const { returnTo, next, passwordSet, why } = useSearch({ from: '/login' });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // On an app's staff address the words are the venue's (`App Address Pages.dc.html`).
   const { surface } = useBranding();
   const [opening, setOpening] = useState<{ userName: string; appName: string | null } | null>(null);
   const queries = useQueryClient();
+  // Anybody here who signs in with a name: the first field takes one.
+  const { names, codes } = useSignInOptions();
 
   const finish = async (to: string | undefined, userName: string) => {
     // Whether this is an app's staff address, as its branding says: waited for, when the sign-in beat it here.
@@ -77,12 +80,19 @@ export function LoginPage() {
               : surface === undefined
                 ? t('auth.signIn.title', 'Welcome back')
                 : t('auth.signIn.submit', 'Sign in'),
-          ...(passwordSet === '1'
-            ? { subtitle: t('auth.signIn.passwordSetSubtitle', 'Sign in with your email and the password you just chose.') }
+          // Signed out by an app's screens for being idle: the line says so, and is read out once.
+          ...(why === 'idle' && passwordSet !== '1'
+            ? { subtitle: <span role="status">{t('auth.signIn.idle', 'You were signed out after a while without use. Nothing was left on screen.')}</span> }
+            : passwordSet === '1'
+            ? {
+                subtitle: names
+                  ? t('auth.signIn.passwordSetSubtitleName', 'Sign in with your email or sign-in name and the password you just chose.')
+                  : t('auth.signIn.passwordSetSubtitle', 'Sign in with your email and the password you just chose.'),
+              }
             : surface === undefined
               ? { subtitle: t('auth.signIn.subtitle', 'Sign in to your Adminium server.') }
               : {}),
-          email: t('auth.signIn.email', 'Email'),
+          email: names ? t('auth.signIn.identifier', 'Email or sign-in name') : t('auth.signIn.email', 'Email'),
           password: t('auth.signIn.password', 'Password'),
           forgot: t('auth.signIn.forgot', 'Forgot?'),
           remember:
@@ -90,7 +100,7 @@ export function LoginPage() {
               ? t('auth.signIn.remember', 'Keep me signed in')
               : t('auth.staff.remember', 'Keep me signed in on this tablet'),
           submit: t('auth.signIn.submit', 'Sign in'),
-          emailInvalid: t('auth.signIn.emailInvalid', 'Enter a valid email address.'),
+          emailInvalid: names ? t('auth.signIn.identifierInvalid', 'Enter your email or sign-in name.') : t('auth.signIn.emailInvalid', 'Enter a valid email address.'),
           passwordRequired: t('auth.signIn.passwordRequired', 'Enter your password.'),
           showPassword: t('auth.signIn.showPassword', 'Show password'),
           hidePassword: t('auth.signIn.hidePassword', 'Hide password'),
@@ -98,6 +108,16 @@ export function LoginPage() {
         // Ticked, as both sign-in comps draw it — and the cookie every sign-in
         // got before the box did anything.
         defaultRemember
+        identifier={names}
+        {...(codes
+          ? {
+              footer: (
+                <Button variant="link" className="text-body-sm font-bold" onClick={() => void router.navigate({ to: '/login/code' })}>
+                  {t('auth.signIn.haveCode', 'Have a code?')}
+                </Button>
+              ),
+            }
+          : {})}
         loading={loading}
         error={error}
         onForgotPassword={() => void router.navigate({ to: '/forgot' })}
@@ -122,9 +142,11 @@ export function LoginPage() {
               const staff = surface !== undefined;
               if (cause instanceof ApiError && cause.status === 401) {
                 setError(
-                  staff
-                    ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
-                    : t('auth.signIn.invalid', 'Invalid email or password.'),
+                  names
+                    ? t('auth.signIn.invalidIdentifier', 'That sign-in name or email and password don’t match.')
+                    : staff
+                      ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
+                      : t('auth.signIn.invalid', 'Invalid email or password.'),
                 );
               } else if (cause instanceof ApiError && cause.status === 429) {
                 // The real window: five tries a minute.

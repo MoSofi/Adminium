@@ -59,6 +59,9 @@ const BLOCK_PARTS: ReadonlyArray<{ file: string; fields: readonly string[]; whol
   { file: 'automations.json', fields: ['automations'], whole: true },
   { file: 'people.json', fields: ['people'], whole: true },
   { file: 'shipping.json', fields: ['shipping'], whole: true },
+  { file: 'record-classes.json', fields: ['recordClasses'], whole: true },
+  { file: 'staff-accounts.json', fields: ['staffAccounts'], whole: true },
+  { file: 'person-import.json', fields: ['personImport'], whole: true },
   { file: 'saved.json', fields: ['reports', 'invoiceLayouts', 'scheduledReports', 'payments'], whole: false },
   { file: 'instance.json', fields: ['instance'], whole: true },
 ];

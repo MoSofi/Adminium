@@ -96,7 +96,8 @@ export default {
     "textsReply": "Textnachrichten von Kunden beantworten",
     "shippingManage": "Versand einrichten",
     "privacyManage": "Daten einer Person finden, herunterladen und verwalten",
-    "privacyPeople": "Daten einer Person finden, herunterladen und löschen"
+    "privacyPeople": "Daten einer Person finden, herunterladen und löschen",
+    "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

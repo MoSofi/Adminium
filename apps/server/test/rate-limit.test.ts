@@ -75,7 +75,7 @@ describe('rate limiting — bucket enforcement', () => {
     const body = limited.json<RateLimitedEnvelope>();
     expect(body.error.code).toBe('RATE_LIMITED');
     expect(body.error.requestId).toMatch(REQUEST_ID_PATTERN);
-    expect(body.error.details.bucket).toBe(RATE_LIMIT_BUCKETS.login);
+    expect(body.error.details.bucket).toBe(RATE_LIMIT_BUCKETS.loginIp);
     expect(body.error.details.limit).toBe(5);
     // resetAt is a real instant inside the open window, not a placeholder.
     const resetAt = Date.parse(body.error.details.resetAt);
@@ -89,20 +89,18 @@ describe('rate limiting — bucket enforcement', () => {
     expect(limited.headers['x-ratelimit-limit']).toBeDefined();
   });
 
-  it('shares one bucket across login and 2fa/verify — no per-door budget', async () => {
+  it('a sign-in spends its own budget: 2fa/verify keeps five tries of its own', async () => {
     fixture = await buildAuthApp();
     for (let attempt = 0; attempt < 5; attempt += 1) await badLogin(fixture.app);
+    expect((await badLogin(fixture.app)).statusCode).toBe(429);
 
-    // Same ip, same `auth-login` bucket ⇒ already exhausted, different route.
-    const verify = await fixture.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/2fa/verify',
-      payload: { challengeToken: 'chal_nope', code: '000000' },
-    });
-    expect(verify.statusCode).toBe(429);
-    expect(verify.json<RateLimitedEnvelope>().error.details.bucket).toBe(
-      RATE_LIMIT_BUCKETS.login,
-    );
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const verify = await fixture.app.inject({ method: 'POST', url: '/api/v1/auth/2fa/verify', payload: { challengeToken: 'chal_nope', code: '000000' } });
+      expect(verify.statusCode, `try ${String(attempt)}`).toBe(401);
+    }
+    const limited = await fixture.app.inject({ method: 'POST', url: '/api/v1/auth/2fa/verify', payload: { challengeToken: 'chal_nope', code: '000000' } });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json<RateLimitedEnvelope>().error.details.bucket).toBe(RATE_LIMIT_BUCKETS.login);
   });
 
   it('keys per ip — another address still gets its own five tries', async () => {

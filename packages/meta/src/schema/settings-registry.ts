@@ -503,6 +503,8 @@ export const SETTINGS_REGISTRY = {
    */
   'llm.yoursAssist': def<YoursAssistRecord | null>(yoursAssistSchema.nullable(), null, "The schema assistant's first run on the user's database, and its undo"),
   'retention.auditLogDays': def(z.number().int().min(30).max(3650), 365, 'Audit log retention in days', P),
+  // Not portable: a bundle must not shorten who-opened-what. The sweep never keeps it under a year (`retention/floors.ts`).
+  'retention.readLogDays': def(z.number().int().min(365).max(3650), 730, 'Read log retention in days'),
   'retention.exportsDays': def(z.number().int().min(1).max(365), 30, 'Export artifact retention in days', P),
   'retention.webhookDeliveriesDays': def(z.number().int().min(1), 30, 'Webhook delivery log retention in days', P),
   'retention.automationRunsDays': def(z.number().int().min(1), 90, 'Automation run retention in days', P),

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { layoutLanes } from '../geometry/timelineLanes.js';
 import type { LaneEvent } from '../geometry/timelineLanes.js';
 import { seriesColorVar } from '../geometry/multiLine.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { ChartSurface } from './ChartSurface.js';
 import type { ChartLabels } from './ChartSurface.js';
@@ -66,7 +67,7 @@ export function TimelineLanesChart({
       // Lane-label gutter at the inline-start; time axis fills the rest (LTR island).
       padding={{ top: 8, bottom: axisLabels && axisLabels.length > 0 ? 22 : 10, left: GUTTER, right: 14 }}
     >
-      {({ innerWidth, innerHeight, mounted }) => {
+      {({ innerWidth, innerHeight, rtl, mounted }) => {
         if (lanes.length === 0 || innerWidth <= 0 || innerHeight <= 0) return null;
 
         const rows = layoutLanes(lanes, events, innerWidth, innerHeight, { laneGap: 8 });
@@ -82,6 +83,7 @@ export function TimelineLanesChart({
                   x={-10}
                   y={row.centerY + 3}
                   textAnchor="end"
+                  {...physicalTextProps(rtl)}
                   fontSize={10.5}
                   fontWeight={600}
                   fill="var(--fg-muted)"
@@ -97,7 +99,14 @@ export function TimelineLanesChart({
                     <g key={`${row.lane}-${j}`} data-event={event.label} transform={`translate(${pillX}, ${row.centerY - 9})`}>
                       <rect x={0} y={0} width={width} height={18} rx={9} fill="var(--surface-3)" stroke={color} strokeWidth={1} />
                       <circle cx={11} cy={9} r={3} fill={color} />
-                      <text x={19} y={12} fontSize={9.5} fontWeight={600} fill="var(--fg)">
+                      <text
+                        x={19}
+                        y={12}
+                        fontSize={9.5}
+                        fontWeight={600}
+                        fill="var(--fg)"
+                        {...physicalTextProps(rtl)}
+                      >
                         {event.label}
                       </text>
                     </g>
@@ -117,6 +126,7 @@ export function TimelineLanesChart({
                   x={x}
                   y={innerHeight + 15}
                   textAnchor={anchor}
+                  {...physicalTextProps(rtl)}
                 >
                   {label}
                 </text>

@@ -99,6 +99,7 @@ import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { settingsRow } from '../crud/settings-row.js';
 import type { RecordWriteService } from '../crud/write-service.js';
 import { bindWriteValue, normalizeWriteValue, sameValue } from '../crud/write-values.js';
 import { asInstant } from '../automations/conditions.js';
@@ -347,7 +348,7 @@ export interface OutboxProducers {
    * was queued to go. Nothing when the app has no outbox, its kind or a link
    * to the row's table.
    */
-  queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean }): Promise<boolean>;
+  queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean } & Pick<KindInput, 'about' | 'kept'>): Promise<boolean>;
   /**
    * Where a message of `kind` about a row would go now: its address, or null
    * (none on file, sample data, no such kind). `resend`: addressed as the
@@ -359,7 +360,7 @@ export interface OutboxProducers {
    * is kept or rolled back with the caller's write: what to call once that
    * commits (the screens told, the sender woken), or null when nothing was queued.
    */
-  queueKindIn?(db: Kysely<SourceDatabase>, input: KindInput): Promise<(() => void) | null>;
+  queueKindIn?(db: Kysely<SourceDatabase>, input: KindInput): Promise<{ id: unknown; settle: () => void } | null>;
 }
 
 /** A message of one kind about one row, asked for by a caller rather than heard from a write. */
@@ -372,6 +373,18 @@ export interface KindInput {
   repeatBy: string;
   person?: unknown;
   resend?: boolean | undefined;
+  /** Sent again though one is on record for this row: a person asked for it to go once more. */
+  again?: true | undefined;
+  /** The message's own words, stored on it and sent in place of its template's. */
+  override?: { subject?: string | undefined; body?: string | undefined } | undefined;
+  /**
+   * `recipient`: the row is the recipient's own (their row of the people
+   * table), linked through the recipient column, and the message fills no
+   * other link: it names nothing but its recipient (an expiry notice).
+   */
+  about?: 'recipient' | undefined;
+  /** Figures of the caller's own, kept on the message in the outbox's `was` column: none kept there, none sent. */
+  kept?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -430,8 +443,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
 
   /**
    * The settings row's switch, as the public switches read theirs: on only
-   * when there is a row and none is off — a practice with no settings row
-   * sends nothing it did not mean to.
+   * when there is a row and it is on — a practice with no settings row sends
+   * nothing it did not mean to. The row is the first by key, the one the
+   * Settings page edits (`crud/settings-row.ts`): a stray second row neither
+   * switches it on nor off.
    */
   async function switchedOn(db: Kysely<SourceDatabase>, box: LiveOutbox, gate: OutboxProducer['gate']): Promise<boolean> {
     // A feature of the app: on while every add-on it needs is attached and switched on (a receipt, with Invoices & Receipts).
@@ -441,8 +456,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     // The outbox's own switch, or the producer's (each studio notice has one).
     const at = typeof gate === 'object' ? gate.setting : box.definition.settings?.enabled === undefined ? undefined : { table: box.definition.settings.table, column: box.definition.settings.enabled };
     if (at === undefined) return true;
-    const rows = (await db.selectFrom(at.table as never).select(at.column as never).limit(50).execute()) as Row[];
-    return rows.length > 0 && rows.every((row) => sameValue(true, row[at.column]));
+    const row = await settingsRow(db, at.table, [at.column]);
+    return row !== undefined && sameValue(true, row[at.column]);
   }
 
   const zoneOf = async (connectionId: string): Promise<string> => (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC';
@@ -482,8 +497,14 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       onAddress?: ((address: string | null) => void) | undefined;
       /** The row written inside the caller's transaction. */
       written?: ((row: Row) => void) | undefined;
+      /** Words of the caller's own, for this one message. */
+      override?: KindInput['override'];
       /** The row was removed: the message names no row, and is one of its own for each removal. */
       removed?: boolean | undefined;
+      /** The message is about its recipient's own row and fills no other link. */
+      alone?: boolean | undefined;
+      /** Figures kept in the `was` column (`KindInput.kept`). */
+      kept?: KindInput['kept'];
     },
   ): Promise<boolean> {
     const view = await deps.viewFor(box.connectionId);
@@ -561,7 +582,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       const recipient = box.definition.recipient;
       const values: Row = opts.removed === true ? { [cols.kind]: producer.kind } : { [cols.kind]: producer.kind, [producer.link]: about.row[aboutKey] };
       if (repeat !== undefined) values[repeat.column] = repeat.key;
-      await fillLinks(db, view, box.definition, outbox, about, values, producer.link);
+      if (opts.alone !== true) await fillLinks(db, view, box.definition, outbox, about, values, producer.link);
       // The person the caller names, never one the row happens to point at.
       if (opts.person !== undefined) values[recipient.via] = opts.person;
       if (cols.due !== undefined) {
@@ -612,6 +633,13 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         } else values[cols.was] = kept;
       }
 
+      // A message whose figures have nowhere to be kept is not one to send.
+      if (opts.kept !== undefined) {
+        if (cols.was === undefined) return null;
+        values[cols.was] = JSON.stringify(opts.kept);
+      }
+      if (opts.override?.subject !== undefined && cols.subjectOverride !== undefined) values[cols.subjectOverride] = opts.override.subject;
+      if (opts.override?.body !== undefined && cols.bodyOverride !== undefined) values[cols.bodyOverride] = opts.override.body;
       return await deps.writes.create({
         target: { connectionId: box.connectionId, view, table: outbox, db, dialect: handle.dialect },
         values,
@@ -726,9 +754,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       const fallback =
         before.lead.fallback === undefined
           ? null
-          : (((await db.selectFrom(before.lead.fallback.table as never).select(before.lead.fallback.column as never).limit(1).executeTakeFirst()) as Row | undefined)?.[
-              before.lead.fallback.column
-            ] ?? null);
+          : ((await settingsRow(db, before.lead.fallback.table, [before.lead.fallback.column]))?.[before.lead.fallback.column] ?? null);
       for (const row of rows) {
         if (!holds(before.where, row)) continue;
         const person = await rowOf(db, view, before.lead.table, row[before.lead.via]);
@@ -947,8 +973,14 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const view = await deps.viewFor(box.connectionId);
     if (view === null) return null;
     const outbox = view.table(box.definition.table);
-    // The outbox's own link to the row's table: the column its message is about.
-    const link = Object.values(box.definition.links ?? {}).find((column) => referenced(view, outbox.id, column) === input.table.id);
+    // The outbox's own link to the row's table: the column its message is about. A message about its recipient: the recipient column.
+    const via = box.definition.recipient.via;
+    const link =
+      input.about === 'recipient'
+        ? referenced(view, outbox.id, via) === input.table.id
+          ? via
+          : undefined
+        : Object.values(box.definition.links ?? {}).find((column) => referenced(view, outbox.id, column) === input.table.id);
     if (link === undefined) return null;
     let recipient: OutboxProducer['recipient'];
     if (input.resend === true) {
@@ -973,17 +1005,23 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       kind: input.kind,
       link,
       onCreate: { table: input.table.id },
-      repeatBy: input.repeatBy,
+      ...(input.again === true ? { repeat: true as const } : { repeatBy: input.repeatBy }),
       ...(recipient === undefined ? {} : { recipient }),
       ...(declared?.gate === undefined ? {} : { gate: declared.gate }),
     } as OutboxProducer;
     return { box, producer };
   }
 
-  async function queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean }): Promise<boolean> {
+  async function queueKind(input: { connectionId: string; appKey: string; kind: string; table: ResolvedTable; row: Row; repeatBy: string; person?: unknown; dry?: boolean } & Pick<KindInput, 'about' | 'kept'>): Promise<boolean> {
     const found = await kindProducer(input);
     if (found === null) return false;
-    const queued = await queue(found.box, found.producer, input.table, input.row, { now: Date.now(), ...(input.person === undefined ? {} : { person: input.person }), ...(input.dry === true ? { dry: true } : {}) });
+    const queued = await queue(found.box, found.producer, input.table, input.row, {
+      now: Date.now(),
+      ...(input.person === undefined ? {} : { person: input.person }),
+      ...(input.dry === true ? { dry: true } : {}),
+      ...(input.about === 'recipient' ? { alone: true } : {}),
+      ...(input.kept === undefined ? {} : { kept: input.kept }),
+    });
     if (queued && input.dry !== true) deps.onQueued?.(found.box.appKey);
     return queued;
   }
@@ -1003,7 +1041,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     return would ? address : null;
   }
 
-  async function queueKindIn(db: Kysely<SourceDatabase>, input: KindInput): Promise<(() => void) | null> {
+  async function queueKindIn(db: Kysely<SourceDatabase>, input: KindInput): Promise<{ id: unknown; settle: () => void } | null> {
     const found = await kindProducer(input);
     if (found === null) return null;
     let row: Row | null = null;
@@ -1011,18 +1049,24 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       now: Date.now(),
       db,
       ...(input.person === undefined ? {} : { person: input.person }),
+      ...(input.override === undefined ? {} : { override: input.override }),
       written: (value) => {
         row = value;
       },
     });
     if (!queued || row === null) return null;
-    const made = row;
-    return () => {
-      void (async () => {
-        const view = await deps.viewFor(found.box.connectionId);
-        if (view !== null) deps.announce?.(found.box.connectionId, view.table(found.box.definition.table), made, 'create');
-        deps.onQueued?.(found.box.appKey);
-      })().catch(() => {});
+    const made: Row = row;
+    const held = await deps.viewFor(found.box.connectionId);
+    const key = held?.table(found.box.definition.table).primaryKey[0];
+    return {
+      id: key === undefined ? null : (made[key] ?? null),
+      settle: () => {
+        void (async () => {
+          const view = await deps.viewFor(found.box.connectionId);
+          if (view !== null) deps.announce?.(found.box.connectionId, view.table(found.box.definition.table), made, 'create');
+          deps.onQueued?.(found.box.appKey);
+        })().catch(() => {});
+      },
     };
   }
 

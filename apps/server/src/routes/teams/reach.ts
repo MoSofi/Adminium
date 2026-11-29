@@ -29,12 +29,12 @@ import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { handOverRows } from '../../rbac/hand-over.js';
 import { listingsOfTable, rowReachIssue } from '../../rbac/row-limit-check.js';
-import { PERMISSIONS, grantMatches, grantsFromMatrixRows, isGranted } from '../../rbac/permissions.js';
+import { PERMISSIONS, grantApplies, grantsFromMatrixRows, isGranted } from '../../rbac/permissions.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { readLimitOf } from '../../rbac/read-limits.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
-import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
+import { SUPER_ADMIN_SLUG, namedTablesOf } from '../../rbac/resolver.js';
 import { rowReachOfRow } from '../../rbac/row-limits.js';
 
 const previewBody = z.object({
@@ -150,6 +150,7 @@ export function rowReachRoutes(deps: { meta: MetaDb; manager: ConnectionManager 
       const total = await count(false);
       // The person's other roles, each asked alone: one that gives the action here with no limit lifts this one's.
       const liftedBy: string[] = [];
+      const named = await namedTablesOf(meta);
       for (const role of await rolesRepo(meta).rolesForUser(userId)) {
         if (role.id === request.body.roleId) continue;
         if (role.slug === SUPER_ADMIN_SLUG) {
@@ -161,7 +162,7 @@ export function rowReachRoutes(deps: { meta: MetaDb; manager: ConnectionManager 
         let gives = false;
         let limited = false;
         for (const row of await permissionsRepo(meta).listForRole(role.id)) {
-          if (!grantsFromMatrixRows([row]).some((grant) => grantMatches(grant, permission))) continue;
+          if (!grantsFromMatrixRows([row]).some((grant) => grantApplies(grant, permission, named))) continue;
           gives = true;
           if (rowReachOfRow(row, action) !== null) limited = true;
         }
@@ -175,6 +176,7 @@ export function rowReachRoutes(deps: { meta: MetaDb; manager: ConnectionManager 
       if (role === null) throw new NotFoundError('Role not found.', { roleId: request.params.id });
       const rows = await permissionsRepo(meta).listForRole(role.id);
       const held = new Set(grantsFromMatrixRows(rows));
+      const named = await namedTablesOf(meta);
       const tables = [];
       for (const connection of await meta.db.selectFrom('adminium_connections').select(['id', 'name']).orderBy('createdAt', 'asc').execute()) {
         const view = await loadSnapshotView(meta, connection.id).catch(() => null);
@@ -186,7 +188,7 @@ export function rowReachRoutes(deps: { meta: MetaDb; manager: ConnectionManager 
         for (const table of view.model.tables) {
           if (table.belongs === undefined && table.private !== true) continue;
           const ref = `${connection.id}/${table.id}`;
-          const granted = (action: string): boolean => isGranted(held, `table:${connection.id}:${table.id}:${action}`);
+          const granted = (action: string): boolean => isGranted(held, `table:${connection.id}:${table.id}:${action}`, named);
           if (!granted('read') && !granted('update') && !granted('delete')) continue;
           const ways = (table.belongs ?? []).flatMap((way): z.infer<typeof wayDto>[] => {
             if ('through' in way) {

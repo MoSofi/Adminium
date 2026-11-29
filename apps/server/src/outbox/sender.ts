@@ -121,7 +121,7 @@
  */
 import { installOnConnection, installsOf } from '../installs/resolve.js';
 import { recordIsTable } from '../installs/table-id.js';
-import { guestBase as guestBaseOf } from '../public-api/guest-base.js';
+import { guestBase as guestBaseOf, staffBase as staffBaseOf } from '../public-api/guest-base.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
 import { linkedRowsOf, withheldColumns, withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
@@ -148,6 +148,7 @@ import {
   SURVEY_LINK_VARIABLE,
   REVIEW_LINK_VARIABLE,
   STOP_LINK_VARIABLE,
+  RECORDS_EXPIRING_KIND,
   type AppManifest,
   type Outbox,
   type OutboxProducer,
@@ -161,6 +162,7 @@ import { resolveColumnOptions, resolveEnumLabels, type EffectiveColumn } from '.
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant } from '../crud/capacity-guard.js';
 import { pkLabel } from '../crud/records.js';
+import { settingsRow } from '../crud/settings-row.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { rowPictures, type ReadRow } from './row-pictures.js';
 import type { Row } from '../crud/mask.js';
@@ -331,6 +333,8 @@ export interface OutboxSender {
   sweep(now?: number): Promise<number>;
   /** A message sent for a row could not be delivered after every try. */
   markUndelivered(report: EmailSendReport, error: unknown): Promise<void>;
+  /** The relay accepted this message: stamp its row. Only that message's, and only once. */
+  markRelayAccepted(report: EmailSendReport, at: number): Promise<void>;
   /** How a text ended, or a later change: written to its row. Safe to call twice. */
   markText(report: TextSendReport, delivery: TextDelivery): Promise<void>;
   /** Whether a text waiting in the queue is still wanted by its row, and still for this number. */
@@ -907,6 +911,30 @@ function keptBefore(box: LiveOutbox, view: SnapshotView, row: Row): { table: Res
 }
 
 /**
+ * What an expiry notice reads: `{{expiring.count}}`, `{{expiring.first}}` (and
+ * its `.day_month` and `.days_since` forms), and `{{expiring.one}}` /
+ * `{{expiring.many}}`, filled for one row or for more, for a block shown only
+ * with one of them. Every name is there, empty when the figures cannot be
+ * read, so the message fails on an unfilled placeholder rather than guess.
+ */
+export function expiringVars(box: LiveOutbox, forms: ReturnType<typeof valueForms>, row: Row): Record<string, string> {
+  const out: Record<string, string> = { 'expiring.count': '', 'expiring.first': '', 'expiring.one': '', 'expiring.many': '' };
+  const column = box.definition.columns.was;
+  let kept: unknown;
+  try {
+    kept = column === undefined ? null : JSON.parse(String(row[column] ?? ''));
+  } catch {
+    return out;
+  }
+  const count = (kept as { count?: unknown } | null)?.count;
+  const first = (kept as { first?: unknown } | null)?.first;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || typeof first !== 'string') return out;
+  const day = forms.day('expiring.first', first);
+  if (day['expiring.first'] === undefined) return out;
+  return { ...day, 'expiring.count': forms.number(count), 'expiring.one': count === 1 ? '1' : '', 'expiring.many': count > 1 ? '1' : '' };
+}
+
+/**
  * The address a reply to the app's messages goes to: the settings row's
  * `replyTo` column, when the outbox names one and it holds one plain
  * address. Empty, missing or not an address: none, and no header.
@@ -914,7 +942,7 @@ function keptBefore(box: LiveOutbox, view: SnapshotView, row: Row): { table: Res
 async function houseReplyTo(box: LiveOutbox, db: Kysely<SourceDatabase>): Promise<string | null> {
   const settings = box.definition.settings;
   if (settings?.replyTo === undefined) return null;
-  const record = (await db.selectFrom(settings.table as never).select(settings.replyTo as never).limit(1).executeTakeFirst()) as Row | undefined;
+  const record = await settingsRow(db, settings.table, [settings.replyTo]);
   return replyToOf(record?.[settings.replyTo]);
 }
 
@@ -943,10 +971,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
 
   /** Where an install's staff side lives, ending in `/` so a route follows: its own host, else the server's public address, else nowhere. */
   async function staffBase(appKey: string, slug = ''): Promise<string | null> {
-    const host = slug === '' ? await deps.staffHostFor?.(appKey) : undefined;
-    if (host !== undefined) return `https://${host}/`;
-    const origin = await settingsRepo(deps.meta).get('system.publicOrigin');
-    return typeof origin === 'string' && origin !== '' ? `${origin.replace(/\/+$/, '')}/apps/${appKey}/${slug === '' ? '' : `${slug}/`}staff/` : null;
+    return staffBaseOf({ meta: deps.meta, staffHostFor: deps.staffHostFor }, appKey, slug);
   }
 
   /**
@@ -1094,6 +1119,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       }
     }
 
+    // An expiry notice's two figures, kept on it when it was queued: a count and a day, never a row (`privacy/records-expiring.ts`).
+    if (row[box.definition.columns.kind] === RECORDS_EXPIRING_KIND) Object.assign(vars, expiringVars(box, ctx.forms, row));
+
     // Who it is for: the person on file, else the name a first visit carries.
     // A notice sent to a setting's address is the studio's own: no person's name.
     // Always filled — empty with no name on file — so a greeting never stops a message.
@@ -1124,7 +1152,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const settings = box.definition.settings;
     let practiceName: unknown;
     if (settings !== undefined) {
-      const record = (await db.selectFrom(settings.table as never).selectAll().limit(1).executeTakeFirst()) as Row | undefined;
+      const record = await settingsRow(db, settings.table);
       // The app's own settings row: its phone is the practice's, not a person's. None yet: each is empty.
       await put('practice', view.table(settings.table), record ?? {}, true);
       if (record !== undefined && settings.name !== undefined) practiceName = record[settings.name];
@@ -2327,7 +2355,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const { vars } = await variables(box, { ...ctx, forms, labels, blankOf: heldElsewhere(box, ctx, '', addressed) }, row, addressed, null, null);
 
     const settings = box.definition.settings;
-    const house = settings === undefined ? undefined : ((await ctx.db.selectFrom(settings.table as never).selectAll().limit(1).executeTakeFirst()) as Row | undefined);
+    const house = settings === undefined ? undefined : await settingsRow(ctx.db, settings.table);
     const line = (column: string | undefined): string | null => {
       const value = column === undefined ? undefined : house?.[column];
       const text = typeof value === 'string' ? value.replaceAll(/\s+/g, ' ').trim() : '';
@@ -2598,6 +2626,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (cols.error !== undefined) values[cols.error] = sentence(`Not delivered: ${detail}`);
     // With no column to say it failed, it forgets when it went: a person may queue it again.
     else if (cols.sentAt !== undefined) values[cols.sentAt] = null;
+    // A bounce takes back the proof that it left.
+    if (cols.relayAcceptedAt !== undefined) values[cols.relayAcceptedAt] = null;
     const result = await deps.writes.update({
       target: { connectionId: report.connectionId, view, table: outbox, db: handle.db, dialect: handle.dialect },
       pk: report.pk,
@@ -2623,6 +2653,46 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         .notTold({ box: { appKey: report.app, connectionId: report.connectionId, definition }, target: handle, view, row: result.after })
         .catch((error: unknown) => deps.logger?.warn({ err: error, appKey: report.app }, 'a found person could not be marked not told'));
     }
+  }
+
+  /**
+   * The relay accepted this message: the positive proof it left, on the row it
+   * was sent for. Only that message: the row must still be `sent`, at the same
+   * moment, so a late stamp never lands on a failed row or on a later resend.
+   * Writes one column, once. Nothing to do for an outbox without the column.
+   */
+  async function markRelayAccepted(report: EmailSendReport, at: number): Promise<void> {
+    const stored = await appOutboxesRepo(deps.meta).findOnConnection(report.app, report.connectionId);
+    if (stored === null) return;
+    const definition = JSON.parse(stored.definition) as LiveOutbox['definition'];
+    const stamp = definition.columns.relayAcceptedAt;
+    const sentColumn = definition.columns.sentAt;
+    // With no moment to tell this message from a later resend, it proves nothing: no stamp.
+    if (definition.table !== report.table || stamp === undefined || sentColumn === undefined || report.sentAt === undefined) return;
+    const sentMs = report.sentAt;
+    const view = await deps.viewFor(report.connectionId);
+    if (view === null) return;
+    const handle = await deps.manager.data(report.connectionId);
+    const outbox = view.table(definition.table);
+    const cols = definition.columns;
+    await deps.writes.update({
+      target: { connectionId: report.connectionId, view, table: outbox, db: handle.db, dialect: handle.dialect },
+      pk: report.pk,
+      values: { [stamp]: new Date(at).toISOString() },
+      context: outboxContext(report.app, outbox.id),
+      refine: (query) => {
+        const sentAt = outbox.columns.get(sentColumn);
+        if (sentAt === undefined) return query.where(sql.lit(1), '=', sql.lit(0));
+        const spelled = (ms: number) => bindWriteValue(sentAt, new Date(ms).toISOString(), handle.dialect);
+        return query
+          .where(sql.ref(cols.status), '=', 'sent')
+          .where(sql.ref(stamp), 'is', null)
+          .where(sql.ref(sentAt.name), '>', spelled(sentMs - 1_000))
+          .where(sql.ref(sentAt.name), '<', spelled(sentMs + 1_000));
+      },
+      skipIfNone: true,
+      announce: async () => {},
+    });
   }
 
   /** The stored outbox and the row a delivery reports to, or null when either is gone. */
@@ -2730,7 +2800,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return true;
   }
 
-  return { sendApp, sweep, markUndelivered, markText, textStillWanted, retryEffect };
+  return { sendApp, sweep, markUndelivered, markRelayAccepted, markText, textStillWanted, retryEffect };
 }
 
 /**
@@ -2754,7 +2824,7 @@ export async function appContact(
     const settings = (JSON.parse(stored.definition) as LiveOutbox['definition']).settings;
     if (settings === undefined || (settings.name === undefined && settings.phone === undefined)) return none;
     const { db } = await manager.data(connectionId);
-    const row = (await db.selectFrom(settings.table as never).selectAll().limit(1).executeTakeFirst()) as Row | undefined;
+    const row = await settingsRow(db, settings.table);
     // One line of text each: a stray line break would split the sentence it sits in.
     const text = (column: string | undefined): string | null => {
       const value = column === undefined ? undefined : row?.[column];

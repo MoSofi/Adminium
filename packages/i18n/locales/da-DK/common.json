@@ -33,7 +33,13 @@
       "submit": "Log ind",
       "invalid": "Ugyldig e-mail eller adgangskode.",
       "rateLimited": "For mange forsøg — prøv igen om et minut.",
-      "failed": "Login mislykkedes. Tjek din forbindelse, og prøv igen."
+      "failed": "Login mislykkedes. Tjek din forbindelse, og prøv igen.",
+      "identifier": "E-mail eller loginnavn",
+      "identifierInvalid": "Indtast din e-mail eller dit loginnavn.",
+      "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
+      "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt.",
+      "haveCode": "Har du en kode?",
+      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen."
     },
     "forgot": {
       "title": "Nulstil din adgangskode",
@@ -49,7 +55,10 @@
       "smtpUnconfigured": "Dette Adminium har ingen mailserver konfigureret og kan derfor ikke sende et nulstillingslink. Bed en administrator om at nulstille din adgangskode.",
       "subtitle": "Indtast din e-mail, så sender vi dig et nulstillingslink.",
       "sentBody": "Vi har sendt et nulstillingslink til {email}. Det udløber om 15 minutter.",
-      "resendHint": "Fik du det ikke?"
+      "resendHint": "Fik du det ikke?",
+      "subtitleName": "Indtast din e-mail eller dit loginnavn.",
+      "nameSentTitle": "Det sker der nu",
+      "nameSentBody": "Hvis kontoen har en e-mailadresse, er et nulstillingslink på vej. Hvis du logger ind med et navn og ikke har en e-mail, så bed din arbejdsplads om et nyt loginlink."
     },
     "reset": {
       "title": "Vælg en adgangskode",
@@ -91,6 +100,32 @@
       "signedInAs": "Logget ind som {name}",
       "codeInvalid": "Koden virkede ikke. Prøv den nyeste fra din app."
     }
+  },
+  "slipCode": {
+    "title": "Indtast din kode",
+    "subtitle": "Den står på den seddel, du har fået af din arbejdsplads.",
+    "label": "Kode",
+    "invalid": "Indtast koden fra din seddel.",
+    "submit": "Fortsæt",
+    "back": "Tilbage til login",
+    "failedTitle": "Den kode virker ikke",
+    "failedBody": "Tjek den mod din seddel. Hvis den stadig ikke virker, så bed din arbejdsplads om en ny."
+  },
+  "confirmPerson": {
+    "title": "Er dette din medarbejderpost?",
+    "checking": "Tjekker, hvem der er logget ind…",
+    "signedOutBody": "Log ind med din egen konto for at svare. Intet ændres, før du gør det.",
+    "signIn": "Log ind",
+    "signedInBody": "Du er logget ind som {name}. Hvis du svarer ja, knyttes en medarbejderpost hos din arbejdsplads til denne konto. Gør det kun, hvis din arbejdsplads har bedt dig om det.",
+    "confirm": "Ja, det er mig",
+    "otherAccount": "Brug en anden konto",
+    "doneTitle": "Du er knyttet til posten",
+    "doneBody": "Din medarbejderpost hører nu til denne konto.",
+    "deadTitle": "Dette link virker ikke",
+    "deadBody": "Det er måske udløbet, allerede brugt, erstattet af et nyere eller beregnet til en anden konto. Bed din arbejdsplads om et nyt, eller log ind med en anden konto.",
+    "failed": "Det lykkedes ikke. Prøv igen.",
+    "retry": "Prøv igen",
+    "continue": "Fortsæt"
   },
   "nav": {
     "home": "Hjem",
@@ -135,6 +170,7 @@
     "emptyPartsOff": "Intet er slået til for dig lige nu. Spørg en administrator.",
     "teams": "Teams",
     "otherDatabases": "Andre databaser",
+    "recordKeeping": "Registrering",
     "texts": "Sms"
   },
   "apps": {
@@ -358,7 +394,8 @@
       "failedBody": "Listen vises ikke, så den ikke forveksles med den filtrerede.",
       "showAll": "Vis hele listen",
       "group": "Filtre fra linket"
-    }
+    },
+    "settingsLoading": "Indlæser indstillingerne"
   },
   "mutation": {
     "created": "Post oprettet",
@@ -1503,7 +1540,7 @@
     },
     "settings": {
       "title": "Indstillinger",
-      "description": "Grupperede indstillingsrækker med kontakter og felter."
+      "description": "Én posts indstillinger som en formular."
     },
     "directory": {
       "title": "Katalog",

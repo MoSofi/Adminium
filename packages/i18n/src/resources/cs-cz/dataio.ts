@@ -96,7 +96,10 @@ export default {
     "statusExpired": "Vypršelo",
     "emptyTitle": "Zatím žádné exporty",
     "emptyBody": "Vyžádejte si jeden výše — artefakty se zde objeví se svým stavem.",
-    "new": "Nový export"
+    "new": "Nový export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {Vynechán # řádek o ukázkové osobě. V souboru jsou jen skuteční zaměstnanci.} few {Vynechány # řádky o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.} many {Vynecháno # řádku o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.} other {Vynecháno # řádků o ukázkových osobách. V souboru jsou jen skuteční zaměstnanci.}}"
+    }
   },
   "builder": {
     "title": "Nový export",
@@ -296,6 +299,67 @@ export default {
     },
     "toast": {
       "started": "Export spuštěn"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}",
+      "days": "{count, plural, one {# den} few {# dny} many {# dne} other {# dní}}",
+      "months": "{count, plural, one {# měsíc} few {# měsíce} many {# měsíce} other {# měsíců}}",
+      "years": "{count, plural, one {# rok} few {# roky} many {# roku} other {# let}}"
+    },
+    "keep": {
+      "from": "{period} od {column}",
+      "untilDeleted": "Dokud to někdo nesmaže",
+      "untilRead": "Do přečtení, potom ještě {period}",
+      "session": "Dokud se neodhlásíte, nejvýše {period}",
+      "floor": "{period}, a nikdy méně než rok, dokud se záznamy zapisují do protokolu"
+    },
+    "then": {
+      "delete": "Potom smazáno",
+      "empty": "Potom se vyprázdní {columns} a zbytek zůstane",
+      "bundle": "Potom smazáno spolu s rokem dovolené"
+    },
+    "law": {
+      "tax": "Tyto záznamy vyžaduje daňový zákon: výmaz je ponechá až do konce lhůty.",
+      "health": "Tyto záznamy vyžaduje zdravotnický zákon: výmaz je ponechá až do konce lhůty.",
+      "contract": "Tyto záznamy vyžaduje smluvní právo: výmaz je ponechá až do konce lhůty.",
+      "safety": "Tyto záznamy vyžaduje zákon o bezpečnosti: výmaz je ponechá až do konce lhůty."
+    },
+    "readers": {
+      "qualified": "{role} ({limits})",
+      "none": "Žádná role to nečte",
+      "private": "Jen osoba, které se to týká",
+      "you": "Vy",
+      "maker": "Ten, kdo soubor vytvořil"
+    },
+    "limits": {
+      "own": "vlastní záznamy",
+      "team": "záznamy svého týmu",
+      "some": "některé záznamy",
+      "columns": "některé sloupce"
+    },
+    "table": {
+      "named": "Číst ji může jen role, která tuto tabulku výslovně jmenuje.",
+      "logged": "Každé otevření se zapíše do protokolu čtení."
+    },
+    "server": {
+      "activity-log": "Protokol aktivit: kdo změnil záznam a kdy",
+      "read-log": "Protokol čtení: kdo otevřel sledovaný záznam a kdy",
+      "sign-ins": "Přihlášení na obrazovky aplikace: kdy, bez adresy a zařízení",
+      "notifications": "Oznámení, která vám přišla, a kdy jste je přečetli",
+      "sessions": "Vaše přihlášené relace",
+      "exports": "Soubory, které zaměstnanci exportují z tabulky"
+    },
+    "always": {
+      "top-administrator": "Osoba, která provozuje tento server, může technicky otevřít cokoli. Pokaždé, když přes Adminium otevře sledovaný záznam, zapíše se to do protokolu čtení.",
+      "outside-the-log": "Kdo má přímý přístup k databázi nebo k disku serveru, je mimo to, co může jakákoli aplikace zaznamenat.",
+      "holds": "Záznam pod blokací se uchová i po své lhůtě, dokud se blokace nezruší.",
+      "away-colleagues": "Když jste nepřítomni, kolegové vidí jen to, že nejste přítomni, a jen do dneška. Důvod nevidí nikdy.",
+      "away-planned": "Volno, které ještě nezačalo, vidí kolegové jako „Nepřítomen“.",
+      "away-managers": "Váš vedoucí a personální oddělení vidí celá data i druh.",
+      "account-number": "Vedoucí vidí na záznamech svých podřízených interní číslo účtu. Nikoho nejmenuje a nic neotevírá.",
+      "exports-name-no-row": "Export nejmenuje žádný záznam, takže se při výmazu neprohledává. Smaže se, když skončí jeho lhůta."
     }
   }
 } as const;

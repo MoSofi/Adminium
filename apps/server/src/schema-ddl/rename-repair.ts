@@ -42,7 +42,7 @@ import type { MetaDb } from '@adminium/meta';
 import { appTablesRepo, connectionsRepo, overridesRepo, pagesRepo, permissionActionsSchemaFor, permissionsRepo, publicApiStateRepo, snapshotsRepo, type RowLimit, type RowReach, type TableActions } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
-import { mapTableRefs } from '../apps/real-refs.js';
+import { leaveValue, mapTableRefs } from '../apps/real-refs.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
 import { applyOverrides, columnPolicyFor } from '../connections/effective-schema.js';
 import { isUntouched, stamped } from '../pages/generated-stamp.js';
@@ -433,6 +433,16 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       .executeTakeFirst();
     result.overrides += Number(updated.numUpdatedRows ?? 0n);
   }
+  // A leave word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
+  if (byOldId.size > 0) {
+    for (const row of await overridesRepo(meta).listForConnection(connectionId)) {
+      if (row.op !== 'table.leave') continue;
+      const moved = leaveValue(row.value, (id) => byOldId.get(id) ?? id).value;
+      if (JSON.stringify(moved) === JSON.stringify(row.value)) continue;
+      await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved) } as never).where('id', '=', row.id).execute();
+      result.overrides += 1;
+    }
+  }
 
   // --- override rows keyed by a COLUMN ---------------------------------------
   // A label, a mask, a meaning (`column.semanticType`), an answer list — each
@@ -655,8 +665,9 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
 
 /**
  * A page's dashboard card queries with a renamed table's new name: a query's
- * `source` (its `name`, with its `schema`) and a list's `counts.table` (a
- * name, or `schema.name`). The same object when no card names one.
+ * `source` (its `name`, with its `schema`), a list's `counts.table` and a
+ * leave figure's `leave.confidential.table` (a name, or `schema.name`). The
+ * same object when no card names one.
  */
 function renamedCardQueries(config: Record<string, unknown>, byOldId: ReadonlyMap<string, string>, byOldName: ReadonlyMap<string, string>): Record<string, unknown> {
   let changed = false;
@@ -680,6 +691,13 @@ function renamedCardQueries(config: Record<string, unknown>, byOldId: ReadonlyMa
       const limited = typeof counts?.table === 'string' ? rename(counts.table) : undefined;
       if (limited !== undefined) {
         node['counts'] = { ...counts, table: limited };
+        changed = true;
+      }
+      // A leave figure's confidential count names the table it counts (`leave.confidential.table`).
+      const leave = node['leave'] as { confidential?: { table?: unknown } } | undefined;
+      const counted = typeof leave?.confidential?.table === 'string' ? rename(leave.confidential.table) : undefined;
+      if (counted !== undefined) {
+        node['leave'] = { ...leave, confidential: { ...leave!.confidential, table: counted } };
         changed = true;
       }
     }

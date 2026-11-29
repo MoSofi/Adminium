@@ -186,7 +186,7 @@ export function paymentLinksRoutes(deps: PaymentLinksDeps): FastifyPluginAsyncZo
         // Where every link points, and where the providers must now send webhooks.
         await app.rbac.audit(request, { category: 'payments', action: 'payments.pay-address.changed', changes: { before: { origin: before }, after: { origin } } });
         // Choosing the first address moves nothing; changing it moves every link and webhook.
-        if (before !== null && before !== origin) await raiseMoneyRedirect(meta, { what: 'pay-address', service: null, from: before, to: origin, by: ((request as unknown as { user?: { email?: string; name?: string } }).user?.name ?? (request as unknown as { user?: { email?: string } }).user?.email ?? 'someone') });
+        if (before !== null && before !== origin) await raiseMoneyRedirect(meta, { what: 'pay-address', service: null, from: before, to: origin, by: ((request as unknown as { user?: { email?: string; name?: string } }).user?.name ?? (request as unknown as { user?: { email?: string } }).user?.email ?? 'someone'), byId: (request as unknown as { user?: { id?: string } }).user?.id ?? null });
         return { data: { origin, choices: allowed, staffOrigin: await staffOrigin() } };
       },
     );

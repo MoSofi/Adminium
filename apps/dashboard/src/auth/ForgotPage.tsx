@@ -27,6 +27,7 @@ import { emailSendGate, useCapabilities, type FeatureGate } from '../app/capabil
 import { t } from '../i18n/t.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
 import { forgotPassword } from './authApi.js';
+import { useSignInNames } from './signInOptions.js';
 
 /** No answer from `/system/info` ⇒ no claim about SMTP; behave as we always did. */
 const ENABLED_UNTIL_WE_KNOW: FeatureGate = { enabled: true, reason: null };
@@ -52,6 +53,9 @@ export function ForgotPage() {
   // than before this gate existed.
   const { flags, resolved } = useCapabilities();
   const gate = resolved ? emailSendGate(flags) : ENABLED_UNTIL_WE_KNOW;
+
+  // Anybody here who signs in with a name: the field takes one, and nothing is ever mailed to it.
+  const names = useSignInNames();
 
   const toLogin = () => void router.navigate({ to: '/login' });
 
@@ -79,12 +83,13 @@ export function ForgotPage() {
         <ForgotPasswordForm
           labels={{
             title: t('auth.forgot.title', 'Reset your password'),
-            subtitle: t('auth.forgot.subtitle', "Enter your email and we'll send you a reset link."),
-            email: t('auth.forgot.email', 'Email'),
+            subtitle: names ? t('auth.forgot.subtitleName', 'Enter your email or sign-in name.') : t('auth.forgot.subtitle', "Enter your email and we'll send you a reset link."),
+            email: names ? t('auth.signIn.identifier', 'Email or sign-in name') : t('auth.forgot.email', 'Email'),
             submit: t('auth.forgot.submit', 'Send reset link'),
             back: t('auth.forgot.back', 'Back to sign in'),
-            emailInvalid: t('auth.forgot.emailInvalid', 'Enter a valid email address.'),
+            emailInvalid: names ? t('auth.signIn.identifierInvalid', 'Enter your email or sign-in name.') : t('auth.forgot.emailInvalid', 'Enter a valid email address.'),
           }}
+          identifier={names}
           loading={loading}
           error={error}
           disabled={!gate.enabled}
@@ -98,6 +103,14 @@ export function ForgotPage() {
               })}
           onBack={toLogin}
           onSubmit={(values) => send(values.email)}
+        />
+      ) : !sentTo.includes('@') ? (
+        // A bare name has no mailbox to promise anything about, and the reply never says whether it exists.
+        <ForgotSentState
+          title={t('auth.forgot.nameSentTitle', 'What happens next')}
+          body={t('auth.forgot.nameSentBody', 'If that account has an email address, a reset link is on its way. If you sign in with a name and have no email, ask your workplace for a new sign-in link.')}
+          doneLabel={t('auth.forgot.done', 'Back to sign in')}
+          onDone={toLogin}
         />
       ) : (
         <ForgotSentState

@@ -98,6 +98,8 @@ export interface CreateTreeInput {
   maxRows?: number | undefined;
   /** `dry`: a quote — no named locks, no numbers, no person, nothing announced, always rolled back. */
   mode: 'save' | 'dry';
+  /** The data route's own save of one row: the one way a person's leave request comes in through a tree. */
+  leaveDoor?: true | undefined;
   /**
    * A row's own checks — the rows it names may be read, it agrees with its
    * parent — on the transaction's handle, before its INSERT. `parent` is the

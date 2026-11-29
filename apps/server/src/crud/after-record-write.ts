@@ -56,6 +56,7 @@ import type { ResolvedTable } from './identifiers.js';
 import { keptImages, type Row } from './mask.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
 import { occurredAtOf } from './occurred-at.js';
+import { pkLabel } from './records.js';
 import { ruledBlocksOf } from '../files/column-blocks.js';
 import type { FileReconciler } from '../files/reconcile.js';
 import type { ReleasedLink } from '../outbox/release.js';
@@ -159,6 +160,8 @@ declare module 'fastify' {
     refundMoves: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A written row whose calendar event may be out of date is marked for the sync (`calendar-sync/`); decorated by compose. Never throws. */
     calendarRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** A person's manager changed: whoever decides their open leave now is told (`leave/watch.ts`); decorated by compose. Never throws. */
+    leavePeople: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A row a person rehearsing their app's checkout made on its staff screens is a sample row (`payments/rehearsal.ts`). Never throws. */
     rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string }): Promise<void> };
   }
@@ -266,6 +269,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'update' && app.hasDecorator('refundMoves')) await app.refundMoves.onRecordEvent(event);
   // A booking written, or a row a booking's calendar title reads: marked, and a job makes the event right. Never throws.
   if (app.hasDecorator('calendarRows')) await app.calendarRows.onRecordEvent(event);
+  if (event.action === 'update' && app.hasDecorator('leavePeople')) await app.leavePeople.onRecordEvent(event);
   // A forms table's row may publish or change a form strangers see: the operator is told what changed. Never waits, never throws.
   app.operatorEvents?.onRecordEvent(event);
   if (!app.hasDecorator('automations')) return;
@@ -273,11 +277,30 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
 }
 
 /**
+ * A row a door made without announcing it as a write of its own — a row
+ * below the record a save made (a tree's, a template's), a person and their
+ * parts brought in from a file — told to its table's rules, as a row made on
+ * its own is: a table's create rules hear every row made in it, whichever
+ * door writes it. Once the write has committed, as the record's own are; one
+ * run per row whoever else hears of it (the created claim, `matcher.ts`).
+ * The rules alone: no audit row (the record's covers the write), no e-mail.
+ */
+export async function tellRulesOfCreated(
+  app: FastifyInstance,
+  input: { connectionId: string; table: ResolvedTable; row: Row; origin: AutomationOrigin },
+): Promise<void> {
+  if (!app.hasDecorator('automations')) return;
+  const { connectionId, table, row } = input;
+  const pk = Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+  await app.automations.onRecordEvent({ connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: row, origin: input.origin });
+}
+
+/**
  * Announce a row a parent's write changed alongside it — an order's lines
  * posted with the order. The same cache drop and the same two frames a
  * row's own write sends, so a screen watching the child table (a kitchen
  * watching lines) sees it; no second audit row (the parent's covers the
- * change) and no rule run.
+ * change). A new row's rules are told by {@link tellRulesOfCreated}.
  */
 export function publishChildWrite(
   app: FastifyInstance,

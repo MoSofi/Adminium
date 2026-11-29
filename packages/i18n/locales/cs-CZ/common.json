@@ -33,7 +33,13 @@
       "submit": "Přihlásit se",
       "invalid": "Neplatný e-mail nebo heslo.",
       "rateLimited": "Příliš mnoho pokusů — zkuste to znovu za minutu.",
-      "failed": "Přihlášení se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
+      "failed": "Přihlášení se nezdařilo. Zkontrolujte připojení a zkuste to znovu.",
+      "identifier": "E-mail nebo přihlašovací jméno",
+      "identifierInvalid": "Zadejte svůj e-mail nebo přihlašovací jméno.",
+      "invalidIdentifier": "Přihlašovací jméno nebo e-mail a heslo si neodpovídají.",
+      "passwordSetSubtitleName": "Přihlaste se e-mailem nebo přihlašovacím jménem a heslem, které jste si právě zvolili.",
+      "haveCode": "Máte kód?",
+      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo."
     },
     "forgot": {
       "title": "Obnovení hesla",
@@ -49,7 +55,10 @@
       "done": "Zpět na přihlášení",
       "rateLimited": "Příliš mnoho požadavků — zkuste to později.",
       "failed": "Něco se pokazilo. Zkuste to znovu.",
-      "smtpUnconfigured": "Toto Adminium nemá nastavený e-mailový server, takže nemůže odeslat odkaz pro obnovení hesla. Požádejte správce, aby vám heslo obnovil."
+      "smtpUnconfigured": "Toto Adminium nemá nastavený e-mailový server, takže nemůže odeslat odkaz pro obnovení hesla. Požádejte správce, aby vám heslo obnovil.",
+      "subtitleName": "Zadejte svůj e-mail nebo přihlašovací jméno.",
+      "nameSentTitle": "Co bude dál",
+      "nameSentBody": "Pokud má tento účet e-mailovou adresu, odkaz pro obnovení je na cestě. Pokud se přihlašujete jménem a e-mail nemáte, požádejte zaměstnavatele o nový přihlašovací odkaz."
     },
     "reset": {
       "title": "Zvolte si heslo",
@@ -91,6 +100,32 @@
       "signedInAs": "Přihlášen(a) jako {name}",
       "codeInvalid": "Kód nefungoval. Zkuste nejnovější z vaší aplikace."
     }
+  },
+  "slipCode": {
+    "title": "Zadejte svůj kód",
+    "subtitle": "Najdete ho na lístku od svého zaměstnavatele.",
+    "label": "Kód",
+    "invalid": "Zadejte kód ze svého lístku.",
+    "submit": "Pokračovat",
+    "back": "Zpět na přihlášení",
+    "failedTitle": "Tento kód nefunguje",
+    "failedBody": "Porovnejte ho s lístkem. Pokud stále nefunguje, požádejte zaměstnavatele o nový."
+  },
+  "confirmPerson": {
+    "title": "Je toto váš záznam zaměstnance?",
+    "checking": "Zjišťujeme, kdo je přihlášen…",
+    "signedOutBody": "Pro odpověď se přihlaste vlastním účtem. Dokud to neuděláte, nic se nezmění.",
+    "signIn": "Přihlásit se",
+    "signedInBody": "Jste přihlášeni jako {name}. Odpovědí ano propojíte záznam zaměstnance u vašeho zaměstnavatele s tímto účtem. Udělejte to, jen pokud vás o to zaměstnavatel požádal.",
+    "confirm": "Ano, to jsem já",
+    "otherAccount": "Použít jiný účet",
+    "doneTitle": "Jste propojeni",
+    "doneBody": "Váš záznam zaměstnance nyní patří k tomuto účtu.",
+    "deadTitle": "Tento odkaz nefunguje",
+    "deadBody": "Možná vypršel, už byl použit, byl nahrazen novějším nebo je určen pro jiný účet. Požádejte zaměstnavatele o nový, nebo se přihlaste jiným účtem.",
+    "failed": "To se nepovedlo. Zkuste to znovu.",
+    "retry": "Zkusit znovu",
+    "continue": "Pokračovat"
   },
   "nav": {
     "home": "Domů",
@@ -135,6 +170,7 @@
     "emptyPartsOff": "Právě pro vás není nic zapnuto. Obraťte se na správce.",
     "teams": "Týmy",
     "otherDatabases": "Ostatní databáze",
+    "recordKeeping": "Vedení záznamů",
     "texts": "SMS"
   },
   "apps": {
@@ -358,7 +394,8 @@
       "failedBody": "Seznam se nezobrazuje, aby se nezaměnil s filtrovaným.",
       "showAll": "Zobrazit celý seznam",
       "group": "Filtry z odkazu"
-    }
+    },
+    "settingsLoading": "Načítání nastavení"
   },
   "mutation": {
     "created": "Záznam vytvořen",
@@ -1503,7 +1540,7 @@
     },
     "settings": {
       "title": "Nastavení",
-      "description": "Seskupené řádky předvoleb s přepínači a poli."
+      "description": "Nastavení jednoho záznamu jako formulář."
     },
     "directory": {
       "title": "Adresář",

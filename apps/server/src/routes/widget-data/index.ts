@@ -16,6 +16,7 @@
  * reader's locale.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { createHash } from 'node:crypto';
 
 import type { FastifyRequest } from 'fastify';
@@ -33,6 +34,7 @@ import { tableOfReal } from '../../installs/table-id.js';
 import { resolveLookups } from '../../crud/lookups.js';
 import { staffInstants } from '../../crud/instants.js';
 import { canReadPii, piiCheckFor } from '../../crud/mask.js';
+import { logOpens } from '../../crud/read-log-door.js';
 import type { Row } from '../../crud/mask.js';
 import { rowTestTables, type RowTest } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
@@ -42,6 +44,8 @@ import { readViewFor } from '../../crud/read-view.js';
 import { venueClock } from '../../crud/venue-time.js';
 import { answerBookingOccupancy, type ShapedOccupancy } from '../../widget-data/booking-occupancy.js';
 import { answerCalendarConnections, type CalendarConnectionCounts } from '../../widget-data/calendar-connections.js';
+import { answerLeaveFigures } from '../../widget-data/leave-figures.js';
+import type { LeaveRuntime } from '../../leave/types.js';
 import { answerCapacityCounts, countsAccessFor, type ShapedCapacity } from '../../widget-data/capacity.js';
 import { compileWidgetQuery, resolveSource } from '../../widget-data/compiler.js';
 import { countsTablesOf, joinCounts, limitTablesOf } from '../../widget-data/counts-join.js';
@@ -72,6 +76,8 @@ export interface WidgetDataRoutesDeps {
   now?: (() => Date) | undefined;
   /** How many of a table's people have a connected calendar (`calendar-sync/`). */
   calendarCounts?: ((connectionId: string, tableId: string) => Promise<CalendarConnectionCounts | null>) | undefined;
+  /** The leave rules, for a `leave-figures` binding (`leave/figures.ts`). */
+  leave?: (() => LeaveRuntime | undefined) | undefined;
 }
 
 /**
@@ -139,12 +145,22 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
     return view;
   }
 
+  /** The reader's translator, made once a request: the words an answer carries are in their language. */
+  const translators = new WeakMap<FastifyRequest, ReturnType<typeof translatorFor>>();
+  function translatorOf(request: FastifyRequest): ReturnType<typeof translatorFor> {
+    let made = translators.get(request);
+    if (made === undefined) {
+      made = translatorFor(meta, request.user?.id ?? null);
+      translators.set(request, made);
+    }
+    return made;
+  }
   /** What a group is called when its person is not named, in the reader's language; asked once a request. */
   const unnamedWords = new WeakMap<FastifyRequest, Promise<string>>();
   function unnamedWord(request: FastifyRequest): Promise<string> {
     let word = unnamedWords.get(request);
     if (word === undefined) {
-      word = translatorFor(meta, request.user?.id ?? null).then(({ t }) => t('roles:people.unnamed', { defaultValue: 'Unnamed person' }));
+      word = translatorOf(request).then(({ t }) => t('roles:people.unnamed', { defaultValue: 'Unnamed person' }));
       unnamedWords.set(request, word);
     }
     return word;
@@ -209,7 +225,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
                   // Each role's limits, and the plain grants beside them: one taken away lifts nothing any more.
                   ROW_ACTIONS.map((action) => (resolution.rowLimits?.[action] ?? []).map((role) => [role.limited.map((entry) => [entry.grant, entry.reach]), [...role.unlimited].sort()])),
                   // What each table says of its rows: a table made private, or ways changed, is a new answer.
-                  view.model.tables.filter((one) => one.belongs !== undefined || one.private === true).map((one) => [one.id, one.belongs ?? null, one.private ?? false]),
+                  view.model.tables.filter((one) => one.belongs !== undefined || closedToOthers(one)).map((one) => [one.id, one.belongs ?? null, one.private ?? false, one.readLog ?? null]),
                   rowsCtx.today,
                 ]),
               )
@@ -278,6 +294,40 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         });
         cache.set(key, shaped, connectionId, table.id, tables);
         return { result: shaped, cached: false };
+      }
+
+      /*
+       * The leave figures of the whole company: whole or refused, worked out
+       * once per reader's scope and day and picked by each binding
+       * (`widget-data/leave-figures.ts`).
+       */
+      if (descriptor.kind === 'leave-figures') {
+        const { db, dialect } = await manager.data(connectionId);
+        const runtime = deps.leave?.();
+        // The leave rules' own clock (a test's fixed day), on the venue's calendar.
+        const leaveDay = runtime === undefined ? venueDay : venueClock(new Date(runtime.clock()), (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC').day;
+        const { t } = await translatorOf(request);
+        const { shaped, tables, keep } = await answerLeaveFigures({
+          descriptor,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          today: leaveDay,
+          reach: rowsCtx,
+          canReadPii: unmasked,
+          canReadTable: (tableId) => request.can(`table:${connectionId}:${tableId}:read`),
+          userId: namesPeople(request) ? (request.user?.id ?? null) : null,
+          runtime,
+          cache,
+          setKey: `leave-figures:${cacheKeyOf({ descriptor: { connectionId, table: table.id }, params: null, connectionId, roleScope, locale: null, day: leaveDay })}`,
+          logOpen: (open) => logOpens(deps.meta, request, [open]),
+          word: (key) => t(key),
+        });
+        // A count of a read-logged table is logged on every read: such an answer is never kept.
+        if (keep) cache.set(key, shaped, connectionId, table.id, tables);
+        return { result: shaped as unknown as ShapedPayload, cached: false };
       }
 
       /*

@@ -1056,6 +1056,14 @@ export default {
     "notice": "請在登入該帳戶的狀態下開啟此連結。連結只能使用一次，將在 {expiresInHours} 小時後失效。如果你不認識此帳戶，請忽略這封郵件，一切都不會改變。",
     "subject": "確認你的 {appName} 新登入地址"
   },
+  "personLinkConfirm": {
+    "action": "是的，這是我",
+    "heading": "這是您嗎？",
+    "intro": "{name}，您好。{appName} 中有一筆您的員工資料，希望將其連結到您以 {email} 登入的帳戶。",
+    "name": "確認員工資料屬於您",
+    "notice": "請在登入該帳戶時開啟此連結。連結僅能使用一次，將在 {expiresInDays} 天後失效。如果這不是您，請忽略此郵件，不會有任何變更。",
+    "subject": "確認您在 {appName} 的員工資料"
+  },
   "textMarketingConfirm": {
     "name": "確認行銷簡訊",
     "subject": "確認接收{business}的簡訊優惠",
@@ -1076,5 +1084,121 @@ export default {
       "alone": "{business}：此號碼無人查看。"
     },
     "test": "來自 Adminium 的測試簡訊。您的簡訊連線正常。"
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "您 {year} 年還剩 {left, plural, other {# 天}}。其中最多 {carry, plural, other {# 天}} 可結轉至 {carryUntil}，屆時仍未休的可能失效。其餘 {atRisk, plural, other {# 天}} 可能在 {yearEnd} 之後失效，請在此之前休完。",
+      "carryOnly": "您 {year} 年還剩 {left, plural, other {# 天}}。這些天數可結轉至 {carryUntil}，屆時仍未休的可能失效。",
+      "lapseOnly": "您 {year} 年還剩 {left, plural, other {# 天}}。請在 {yearEnd} 之前休完，否則可能失效。"
+    },
+    "fresh": "您 {year} 年仍有 {left, plural, other {# 天}}。請在 {takeBy} 之前休完，否則可能失效。",
+    "keep": "請保留這封郵件，它是本通知的紀錄。"
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "不適用於工時不固定或只工作一年中部分時間的員工：他們的假期按工作時數的 12.07% 累積，本預設不計算這一點。",
+      "firstYear": "新進員工到職即按比例取得當年的全部天數。員工第一年每月累積十二分之一的規則交由政策決定。",
+      "leaveYear": "假期年度從一月到十二月。從其他日期開始的假期年度（通常為 4 月 1 日）不在支援範圍內。",
+      "carry": "自動結轉最多 5 天至 3 月 31 日。因病假或家庭假未能休的天數，只有在 HR 記錄原因後才會結轉。",
+      "sickPay": "記錄病假，但不計算法定病假工資（Statutory Sick Pay）。",
+      "toil": "補休在法律上沒有規定：任何補休（TOIL）都只依政策執行。",
+      "holidayPay": "不計算假期工資：既不計算浮動工資的 52 週平均值，也不計算離職時未休天數的折算金額。離職結算單列出天數。"
+    },
+    "germany": {
+      "sixDays": "按每週五天計算：法定 20 天。每週工作六天的人依法享有 24 天，本預設不計算這一點。",
+      "waiting": "不會因六個月等待期（Wartezeit）而暫扣新進員工的天數：從第一天起即可休假。",
+      "extraByLaw": "不加入其他法律或協議給予的天數：重度身心障礙者額外 5 天（SGB IX 第 208 條）、未成年人更多天數（JArbSchG），或團體協約（Tarifvertrag）的天數。請在政策中設定。",
+      "extraLikeStatutory": "額外天數與法定天數同等對待：只有在發出通知後才會失效，病假期間予以保留。合約可以對其另作約定。",
+      "carry": "不會自動結轉。因緊急的業務或個人原因結轉至 3 月 31 日的天數（BUrlG 第 7 條）需要 HR 記錄原因。",
+      "holidays": "各地點的國定假日因邦而異，取自節假日外掛：本預設沒有自己的日曆。",
+      "pay": "不計算假期工資（13 週平均值）、假期津貼（Urlaubsgeld），也不計算離職時未休天數的折算金額（Urlaubsabgeltung）。離職結算單列出天數。"
+    },
+    "us": {
+      "noFloor": "聯邦層級沒有最低標準：每年的天數由政策自訂，在 HR 確認數字前為 15 天。",
+      "sickLeave": "記錄病假，但不涉及各州或城市的有薪病假法律：累積多少、上限多少、結轉多少。",
+      "noCap": "對累積的天數不設上限，也不會讓任何天數過期。設有上限或年底失效天數的政策（部分州禁止這樣做）不在支援範圍內。",
+      "payout": "不計算離職時未休天數的折算金額，而部分州要求支付。離職結算單列出天數。",
+      "earning": "按月累積天數，而不是按工作時數。",
+      "family": "不計算 FMLA 規定的 12 週無薪受保護假期，也不計算各州的家庭假。"
+    },
+    "france": {
+      "units": "以每週五天的工作日（jours ouvrés）計算：每年 25 天，而不是以週一至週六計算的 30 天。",
+      "fractionnement": "不會為在 5 月 1 日至 10 月 31 日之外休部分主要假期而增加的一兩天（fractionnement）自動加天。請手動新增。",
+      "absences": "每個在職月份都按全額累積：不會降低病假期間（每月 2 天，以週一至週六計算）或其他不計為工作的缺勤期間的累積。",
+      "takingPeriod": "參考年度的假期保留至其結束後的 12 月 31 日，剩餘部分結轉至 5 月 31 日。另行設定休假期間的企業須核對日期。",
+      "sickness": "不計算病癒返崗者自返崗時收到通知起用於休假的 15 個月。請記錄結轉原因。"
+    },
+    "denmark": {
+      "fifthWeek": "不會自動結轉第五週：將其移至下一休假期間需在 12 月 31 日前簽訂書面協議。請將其記錄為結轉原因，且不超過 20 天以上的部分。",
+      "hindrance": "不會結轉因休假障礙（生病、育嬰假）而未能休的天數。請記錄結轉原因，最多四週。",
+      "holidayPay": "不計算假期薪資：不計算繳入勞動市場假期基金的金額，也不計算第五週的給付。",
+      "partMonths": "每個在職月份都累積，不足一個月的按日曆天數分攤。不區分帶薪假期與假期津貼。",
+      "feriefridage": "協議增加的天數（feriefridage）與假期一起按相同規則計算。協議對這些天數的自有規則未建模。"
+    },
+    "czechia": {
+      "hours": "以固定週的天數計算。勞動法以小時計算假期，因此對時長不等的班次或不規律的排班，此預設不適用。",
+      "weeksWorked": "將每個在職週都視為已工作。勞動法不計入的週（無薪假、無故缺勤、超過 20 週的病假或其他缺勤）在此仍會累積假期，超過 52 週的部分不再增加。",
+      "publicEmployers": "不強制公部門雇主的 5 週（25 天）或教師的 8 週：請填寫數字。",
+      "rounding": "向上取整到千分之一天，而不是下一個整小時。",
+      "carry": "將剩餘全部結轉至次年年底。勞動法未規定權利終止的日期：在讓結轉天數失效前請諮詢您的顧問。"
+    }
+  },
+  "signInIssued": {
+    "body": "人力資源部為您的帳戶建立了新的登入方式，並已用它設定了您的密碼。如果這不是您本人，請告訴人力資源部或此處管理帳戶的人。",
+    "title": "人力資源部於 {date} 為您簽發了登入憑證"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "已核准",
+      "waiting": "待審核"
+    },
+    "closing": {
+      "carries": "結轉",
+      "wouldLapse": "將失效",
+      "noNotice": "不能失效（未通知）",
+      "away": "不能失效（不在崗）"
+    },
+    "teams": {
+      "none": "無團隊"
+    },
+    "tiles": {
+      "people": "人員",
+      "active": "在職",
+      "joining": "到職",
+      "leaving": "離職",
+      "awayToday": "今日不在",
+      "waiting": "待決定",
+      "waitingManager": "待主管審核",
+      "waitingHr": "待人資部門審核",
+      "waitingChange": "已要求修改",
+      "taken": "已休（天）",
+      "booked": "已預訂（天）",
+      "pending": "待審核（天）"
+    },
+    "needsYou": {
+      "what": "事項",
+      "contested": "名額爭搶的日期",
+      "atHr": "待人資部門處理",
+      "notices": "年終通知",
+      "starts": "到職",
+      "lastDay": "最後一天",
+      "confidential": "即將到期的機密文件"
+    }
+  },
+  "leaveWeekly": {
+    "heading": "下週不在 · {range}",
+    "range": "{first}至{last}",
+    "line": "{name}：{days}",
+    "morning": "{day}（上午）",
+    "afternoon": "{day}（下午）",
+    "why": "您團隊中有人向您匯報，所以您每週會收到一次這份通知。它只說明誰不在，從不說明原因。",
+    "decisions": "待決定 · {count}",
+    "decision": "休假 · {dates} · {days, plural, other {# 天}}",
+    "openQueue": "開啟佇列：{address}",
+    "queueClear": "佇列已清空。沒有等您處理的事項。",
+    "fullHouse": "全員到齊。下週您的團隊無人缺勤。"
+  },
+  "leaveFeed": {
+    "away": "不在"
   }
 } as const;

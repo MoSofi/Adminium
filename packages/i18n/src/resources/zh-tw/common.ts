@@ -43,7 +43,13 @@ export default {
       "submit": "登入",
       "invalid": "電子郵件或密碼不正確。",
       "rateLimited": "嘗試次數過多——請一分鐘後再試。",
-      "failed": "登入失敗。請檢查網路連線後再試一次。"
+      "failed": "登入失敗。請檢查網路連線後再試一次。",
+      "identifier": "電子郵件或登入名稱",
+      "identifierInvalid": "請輸入您的電子郵件或登入名稱。",
+      "invalidIdentifier": "登入名稱或電子郵件與密碼不相符。",
+      "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。",
+      "haveCode": "有代碼嗎？",
+      "idle": "由於一段時間未使用，您已被登出。螢幕上沒有留下任何內容。"
     },
     "forgot": {
       "title": "重設密碼",
@@ -59,7 +65,10 @@ export default {
       "smtpUnconfigured": "此 Adminium 未設定郵件伺服器，無法寄送重設連結。請請管理員為你重設密碼。",
       "subtitle": "輸入你的電子郵件，我們就會寄送重設連結給你。",
       "sentBody": "我們已將重設連結寄至 {email}，連結將於 15 分鐘後失效。",
-      "resendHint": "沒有收到嗎？"
+      "resendHint": "沒有收到嗎？",
+      "subtitleName": "請輸入您的電子郵件或登入名稱。",
+      "nameSentTitle": "接下來",
+      "nameSentBody": "如果該帳戶有電子郵件地址，重設連結正在寄送。如果您使用登入名稱且沒有電子郵件，請向工作單位索取新的登入連結。"
     },
     "reset": {
       "title": "設定密碼",
@@ -101,6 +110,32 @@ export default {
       "signedInAs": "已登入為 {name}",
       "codeInvalid": "此驗證碼無效。請試試應用程式中最新的驗證碼。"
     }
+  },
+  "slipCode": {
+    "title": "輸入您的代碼",
+    "subtitle": "代碼在工作單位給您的紙條上。",
+    "label": "代碼",
+    "invalid": "請輸入紙條上的代碼。",
+    "submit": "繼續",
+    "back": "返回登入",
+    "failedTitle": "此代碼無效",
+    "failedBody": "請與紙條核對。如果仍然無效，請向工作單位索取新的代碼。"
+  },
+  "confirmPerson": {
+    "title": "這是您的員工資料嗎？",
+    "checking": "正在確認登入身分…",
+    "signedOutBody": "請使用您自己的帳戶登入後回答。在此之前不會有任何變更。",
+    "signIn": "登入",
+    "signedInBody": "您目前以 {name} 的身分登入。選擇「是」後，您工作單位的一筆員工資料將連結到此帳戶。請僅在工作單位要求時這樣做。",
+    "confirm": "是的，這是我",
+    "otherAccount": "使用其他帳戶",
+    "doneTitle": "已完成連結",
+    "doneBody": "您的員工資料現已歸屬此帳戶。",
+    "deadTitle": "此連結無效",
+    "deadBody": "連結可能已過期、已被使用、已被新連結取代，或屬於其他帳戶。請向工作單位索取新連結，或使用其他帳戶登入。",
+    "failed": "操作未成功，請重試。",
+    "retry": "重試",
+    "continue": "繼續"
   },
   "nav": {
     "home": "首頁",
@@ -145,6 +180,7 @@ export default {
     "emptyPartsOff": "目前沒有為你開啟的內容。請聯絡管理員。",
     "teams": "團隊",
     "otherDatabases": "其他資料庫",
+    "recordKeeping": "紀錄保管",
     "texts": "簡訊"
   },
   "apps": {
@@ -368,7 +404,8 @@ export default {
       "failedBody": "不顯示清單，以免被誤認為已篩選的清單。",
       "showAll": "顯示完整清單",
       "group": "來自連結的篩選"
-    }
+    },
+    "settingsLoading": "正在載入設定"
   },
   "mutation": {
     "created": "已建立記錄",
@@ -1513,7 +1550,7 @@ export default {
     },
     "settings": {
       "title": "設定",
-      "description": "分組的偏好設定列，含開關與欄位。"
+      "description": "以表單顯示一筆紀錄的設定。"
     },
     "directory": {
       "title": "通訊錄",

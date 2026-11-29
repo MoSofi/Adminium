@@ -21,7 +21,7 @@ export interface FileReadRuleDeps {
   /** Whether a file is held only in columns the reader's role does not read. Absent: a file is read with its table, whole. */
   hiddenFile?: ((request: FastifyRequest, file: StoredFile) => Promise<boolean>) | undefined;
   /** Whether the caller reaches the record a file hangs on. Absent: nobody is held to rows. */
-  reachesRecord?: ((request: FastifyRequest, record: FileRecord, action: 'read' | 'update') => Promise<boolean>) | undefined;
+  reachesRecord?: ((request: FastifyRequest, record: FileRecord, action: 'read' | 'update', opts?: { logged?: boolean }) => Promise<boolean>) | undefined;
 }
 
 export function fileReadRule(deps: FileReadRuleDeps) {
@@ -36,15 +36,15 @@ export function fileReadRule(deps: FileReadRuleDeps) {
    * table whose rows the caller reads only in part is read and changed with
    * its record — by its uploader and by a holder of `files.manage` too.
    */
-  async function reaches(request: FastifyRequest, file: StoredFile, action: 'read' | 'update'): Promise<boolean> {
+  async function reaches(request: FastifyRequest, file: StoredFile, action: 'read' | 'update', opts?: { logged?: boolean }): Promise<boolean> {
     if (deps.reachesRecord === undefined || file.entityConnectionId === null || file.entityTable === null) return true;
-    return deps.reachesRecord(request, { connectionId: file.entityConnectionId, table: file.entityTable, recordId: file.entityId, uploadedBy: file.uploadedBy }, action);
+    return deps.reachesRecord(request, { connectionId: file.entityConnectionId, table: file.entityTable, recordId: file.entityId, uploadedBy: file.uploadedBy }, action, opts);
   }
 
   /** May this caller see this file at all? Attached ⇒ the entity table's `read`. Unattached ⇒ the uploader, or `files.manage`. */
-  async function canRead(request: FastifyRequest, file: StoredFile): Promise<boolean> {
+  async function canRead(request: FastifyRequest, file: StoredFile, opts?: { logged?: boolean }): Promise<boolean> {
     const permission = entityPermission(file, 'read');
-    if (permission !== null) return (await request.can(permission)) && !((await deps.hiddenFile?.(request, file)) ?? false) && (await reaches(request, file, 'read'));
+    if (permission !== null) return (await request.can(permission)) && !((await deps.hiddenFile?.(request, file)) ?? false) && (await reaches(request, file, 'read', opts));
     if (file.uploadedBy !== null && file.uploadedBy === request.user?.id) return true;
     return request.can(FILES_MANAGE_PERMISSION);
   }

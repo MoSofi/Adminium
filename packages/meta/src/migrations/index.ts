@@ -142,6 +142,16 @@ import { up as up0132 } from './0132_text_confirmations.js';
 import { up as up0134 } from './0134_text_threads.js';
 import { up as up0135 } from './0135_text_reply_switches.js';
 import { up as up0136 } from './0136_text_delivery_about.js';
+import { up as up0140 } from './0140_person_links.js';
+import { up as up0141 } from './0141_user_access_end.js';
+import { up as up0142 } from './0142_user_credential.js';
+import { up as up0143 } from './0143_session_idle.js';
+import { up as up0144 } from './0144_notification_actor.js';
+import { up as up0150 } from './0150_read_log.js';
+import { up as up0151 } from './0151_holds.js';
+import { up as up0152 } from './0152_sweep_runs.js';
+import { up as up0153 } from './0153_record_periods.js';
+import { up as up0154 } from './0154_audit_short_keep.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -271,4 +281,14 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0134_text_threads', up: up0134 },
   { name: '0135_text_reply_switches', up: up0135 },
   { name: '0136_text_delivery_about', up: up0136 },
+  { name: '0140_person_links', up: up0140 },
+  { name: '0141_user_access_end', up: up0141 },
+  { name: '0142_user_credential', up: up0142 },
+  { name: '0143_session_idle', up: up0143 },
+  { name: '0144_notification_actor', up: up0144 },
+  { name: '0150_read_log', up: up0150 },
+  { name: '0151_holds', up: up0151 },
+  { name: '0152_sweep_runs', up: up0152 },
+  { name: '0153_record_periods', up: up0153 },
+  { name: '0154_audit_short_keep', up: up0154 },
 ];

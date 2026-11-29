@@ -66,6 +66,7 @@ import type {
   StateParent,
   TableStatesRule,
   TableBookingRule,
+  TableLeaveRule,
   TableOccupiesRule,
   TableCapacityRule,
   EffectiveCapacityRule,
@@ -75,7 +76,8 @@ import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
 import { holdsNul } from '../security/nul-bytes.js';
-import { PLAIN_TEXT_MAX } from '@adminium/manifest';
+import { namesNoWhen } from './when-text.js';
+import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
 import { linkFreeText, NAME_RULE, type PlainTextRule } from '../public-api/plain-text.js';
 import { codeLookupsOf, type CodeLookup } from './code-lookup.js';
 import { isNowType, renderNow } from './instants.js';
@@ -218,6 +220,8 @@ export interface ColumnCopy {
   mode: 'default' | 'always';
   /** Kept in step when the linked row's column changes (`copy.follow`). */
   follow?: true;
+  /** An update that empties the link empties this column too (`copy.clearsWithLink`). */
+  clearsWithLink?: true;
 }
 
 /** `column.sequence`. */
@@ -352,6 +356,8 @@ export interface ChangeGuardRule {
     while?: { column: string; in: readonly (string | number | boolean)[] } | { column: string; isNull: boolean };
     by?: GuardPerson;
     notBy?: readonly GuardPerson[];
+    /** On a link to a row of the same table: no change makes a row its own ancestor. */
+    notLoop?: true;
   }[];
 }
 
@@ -609,6 +615,8 @@ export interface TableRules {
   capacityOwners?: OwnedRule[];
   /** Booking people on this table: no overlap per resource. */
   booking?: TableBookingRule | PlainBooking;
+  /** The table holds leave requests: what a client sends for its decided columns is dropped. */
+  leave?: TableLeaveRule;
   /** Columns whose zone-less wall times are read on the venue's clock. */
   venueLocal?: string[];
   /** The column priced night by night, and where its rate and adjustments are read. */
@@ -762,6 +770,7 @@ function changeGuardRuleOf(name: string, guards: readonly EffectiveChangeGuard[]
       ...(guard.while === undefined ? {} : { while: guard.while }),
       ...(guard.by === undefined ? {} : { by: person(guard.by) }),
       ...(guard.notBy === undefined ? {} : { notBy: guard.notBy.map(person) }),
+      ...(guard.notLoop === true ? { notLoop: true as const } : {}),
     })),
   };
 }
@@ -1063,6 +1072,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   // One guard a table: the booking of people, or the plain rule (`occupies`), run by the same lock and the same steps.
   const occupies = target.table.table?.occupies;
   const booking: TableBookingRule | PlainBooking | undefined = target.table.table?.booking ?? (occupies === undefined ? undefined : { plain: occupies });
+  const leave = target.table.table?.leave;
   const bands = self === undefined ? [] : bandsOf(self, target.view?.model);
   // A copy through a link another copy fills runs after that copy; one through a band, after what the band reads.
   orderCopies(copies, bands);
@@ -1091,6 +1101,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     capacityRules === undefined &&
     capacityOwners.length === 0 &&
     booking === undefined &&
+    leave === undefined &&
     venueLocal.length === 0 &&
     perNight === undefined &&
     follows.length === 0 &&
@@ -1143,6 +1154,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(capacityRules === undefined ? {} : { capacityRules }),
           ...(capacityOwners.length === 0 ? {} : { capacityOwners }),
           ...(booking === undefined ? {} : { booking }),
+          ...(leave === undefined ? {} : { leave }),
           ...(venueLocal.length === 0 ? {} : { venueLocal }),
           ...(perNight === undefined ? {} : { perNight }),
           ...(follows.length === 0 ? {} : { follows, followReads }),
@@ -1431,6 +1443,8 @@ export function withoutReadOnly(rules: TableRules | null, values: Row, origin?: 
     ...(rules?.readOnly ?? []).filter((column) => column !== imported),
     ...(origin === 'import' ? (rules?.attested ?? []) : [...(rules?.numbered ?? []), ...(rules?.priced ?? [])]),
     ...(pickFlag === undefined || history ? [] : [pickFlag]),
+    // A request's state and count are the leave rules' to say. Only history keeps what it brings, and the leave door's own write.
+    ...(rules?.leave === undefined || history || origin === 'leave' ? [] : LEAVE_DECIDED),
   ];
   if (!dropped.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return values;
   const out = { ...values };
@@ -1620,8 +1634,10 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
 // --- text no engine keeps alike ----------------------------------------------
 
 /**
- * The columns whose value holds U+0000, each refused `invalid-character`, or
- * `null` when none does.
+ * The columns whose value holds U+0000, each refused `invalid-character`, and
+ * those holding text that is no day or time where one goes (blank text, a 30
+ * February, words: `namesNoWhen`), refused `invalid`; or `null` when none
+ * does. With no `dialect`, only what every engine refuses is judged.
  *
  * Postgres refuses the character in any text it is sent (and its escape in a
  * `jsonb` value), while MySQL and SQLite store it — so without this one
@@ -1631,13 +1647,19 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
  * rule: no column takes it on all three. Raw bytes (a `Uint8Array`) are not
  * text and are not judged.
  */
-export function unstorableText(values: Row, columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }>): FieldIssues | null {
+export function unstorableText(values: Row, columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }>, dialect?: Dialect): FieldIssues | null {
   let issues: FieldIssues | null = null;
   for (const [column, value] of Object.entries(values)) {
-    if (holdsNul(value, columns?.get(column)?.logicalType === 'json')) (issues ??= {})[column] = { code: 'invalid-character' };
+    const type = columns?.get(column)?.logicalType;
+    if (holdsNul(value, type === 'json')) (issues ??= {})[column] = { code: 'invalid-character' };
+    // Text that is no date or time: Postgres and MySQL refuse it, and SQLite would keep it as one.
+    else if (type !== undefined && WHEN_TYPES.has(type) && typeof value === 'string' && namesNoWhen(type, value, dialect)) (issues ??= {})[column] = { code: 'invalid' };
   }
   return issues;
 }
+
+/** The column types that hold a day or a time. */
+const WHEN_TYPES: ReadonlySet<LogicalType> = new Set<LogicalType>(['date', 'time', 'timestamp', 'timestamptz']);
 
 /** Whether a column holds no answer: nothing, or only spaces. */
 const blank = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
@@ -1770,7 +1792,7 @@ export function checkRow(
   ctx: { dialect: Dialect; stored?: Row | null; columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }> },
 ): FieldIssues | null {
   // Text no engine keeps alike is refused on a table with no rules too.
-  let issues: FieldIssues | null = unstorableText(values, ctx.columns);
+  let issues: FieldIssues | null = unstorableText(values, ctx.columns, ctx.dialect);
   if (rules === null) return issues;
   const add = (column: string, issue: FieldIssue): void => {
     issues ??= {};
@@ -1858,6 +1880,7 @@ function copyOf(tableId: string, column: EffectiveColumn, relations: readonly Re
     from: column.copy.from,
     mode: column.copy.mode ?? 'default',
     ...(column.copy.follow === true ? { follow: true as const } : {}),
+    ...(column.copy.clearsWithLink === true ? { clearsWithLink: true as const } : {}),
   };
 }
 

@@ -28,17 +28,26 @@
  * their rows. A person known only by phone is asked for by the number
  * (`POST /privacy/phone/exports`): the job then finds the rows that hold it,
  * and the same text records.
+ *
+ * STAFF. A person who has a staff account is asked for by the account
+ * (`POST /privacy/staff/exports`, the privacy manager's alone): the job then
+ * finds every row that says it is them (`staff-rows.ts`), the rows the law
+ * keeps among them, the account itself, what their address finds when they
+ * have a real one, and who opened their records (the read log's rows about
+ * them, each with when, who and through which door).
  */
-import { DAY_MS, auditRepo, filesRepo, newId, privacyExportsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
 
 import { addressKeyRing, openAddress } from '../consent/keys.js';
+import { PRIVACY_EXPORT_REF } from '../crud/read-log-door.js';
 import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { TextExport } from '../sms/export.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
+import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress } from './scope.js';
 import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
 import { plainValue } from './values.js';
@@ -51,6 +60,8 @@ export const privacyExportPayloadSchema = z.object({
   userId: z.string().min(1),
   /** The address, sealed under the server's secret. */
   address: z.string().min(1),
+  /** A staff person asked for by their account: its id, as kept (the sealed subject is read in lower case). */
+  user: z.string().min(1).max(64).optional(),
 });
 export type PrivacyExportPayload = z.infer<typeof privacyExportPayloadSchema>;
 
@@ -98,6 +109,44 @@ function rowsFoundBy(rows: PersonRows): ExtraFile[] {
   );
 }
 
+/** The rows of read-logged tables among those a number was found on: written to the read log before the file exists, as an address's are. */
+function loggedRowsBy(rows: PersonRows): PersonFound['loggedRows'] {
+  return rows.databases.flatMap((database) =>
+    database.sources.flatMap((source) => {
+      const subject = source.table.table.readLog?.subject;
+      if (subject === undefined) return [];
+      return source.rows.map((row) => {
+        const whose = row.before[subject];
+        return { connectionId: source.connectionId, tableRef: source.table.id, rowKey: row.key, subjectKey: whose === null || whose === undefined ? null : String(whose) };
+      });
+    }),
+  );
+}
+
+/**
+ * What a staff person's download holds besides the search by their address:
+ * their rows by account (those the law keeps among them), the account, and
+ * who opened their records.
+ */
+async function staffDownload(deps: PrivacyExportDeps, userId: string): Promise<{ found: PersonFound; rows: PersonRows; extra: ExtraFile[] }> {
+  const { meta } = deps;
+  const user = await usersRepo(meta).findById(userId);
+  if (user === null) throw new Error('no such account');
+  const { rows, subjects } = await findPersonRowsByUser(meta, deps.manager, userId, { withKept: true });
+  const email = user.email.trim().toLowerCase();
+  const found: PersonFound = email.endsWith('.invalid') ? { address: '', person: null, sources: [], lawLinked: [], loggedRows: [], parcelRows: [] } : await findPerson(deps, email, null);
+  const logged = [...found.loggedRows, ...loggedRowsBy(rows)];
+  const account = { id: user.id, name: user.name, email: user.email, status: user.status, createdAt: new Date(user.createdAt).toISOString(), lastLoginAt: user.lastLoginAt === null ? null : new Date(user.lastLoginAt).toISOString() };
+  // Who opened their records: the read log's rows whose subject is their row on the people table.
+  const opened: Record<string, unknown>[] = [];
+  for (const one of subjects) {
+    for (const entry of await readLogRepo(meta).list({ connectionId: one.connectionId, subjectKey: one.key, limit: 5000 })) {
+      opened.push({ at: new Date(entry.at).toISOString(), by: entry.actorLabel, door: entry.door, table: entry.tableRef, row: entry.rowKey });
+    }
+  }
+  return { found: { ...found, loggedRows: logged }, rows, extra: [...rowsFoundBy(rows), { id: 'account', rows: [account] }, { id: 'opened-by', rows: opened }] };
+}
+
 /** Rows per source, by the source's id: what the request and the audit entry keep. */
 export function countsOf(sources: readonly FoundSource[]): Record<string, number> {
   return Object.fromEntries(sources.map((source) => [source.id, source.count]));
@@ -131,19 +180,28 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
   if (scope === null) return refuse();
   try {
     const subject = openAddress(deps.secret, payload.address);
-    const phone = subject.startsWith(PHONE_SUBJECT) ? subject.slice(PHONE_SUBJECT.length) : null;
+    const staffId = subject.startsWith(STAFF_SUBJECT) ? (payload.user ?? null) : null;
+    if (subject.startsWith(STAFF_SUBJECT) && (staffId === null || subject.toLowerCase() !== `${STAFF_SUBJECT}${staffId}`.toLowerCase())) return await refuse();
+    const phone = staffId === null && subject.startsWith(PHONE_SUBJECT) ? subject.slice(PHONE_SUBJECT.length) : null;
+    // A staff person is the privacy manager's alone to download.
+    if (staffId !== null && !scope.manage) return await refuse();
     // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    if (phone === null && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
+    if (phone === null && staffId === null && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
     const country = deps.texts === undefined ? null : await deps.texts.country();
     const extra: ExtraFile[] = [];
     let found: PersonFound;
     let rows: PersonRows | null = null;
-    if (phone === null) {
+    if (staffId !== null) {
+      const staff = await staffDownload(deps, staffId);
+      found = staff.found;
+      rows = staff.rows;
+      extra.push(...staff.extra);
+    } else if (phone === null) {
       found = await findPerson(deps, subject, scope.apps);
     } else {
       // By the number: the rows that hold it, as the erasure by phone finds them.
       rows = await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, '', scope.apps, { e164: phone, country });
-      found = { address: '', person: null, sources: [], lawLinked: [], parcelRows: [] };
+      found = { address: '', person: null, sources: [], lawLinked: [], loggedRows: loggedRowsBy(rows), parcelRows: [] };
       extra.push(...rowsFoundBy(rows));
     }
     if (deps.texts !== undefined) {
@@ -152,6 +210,15 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       extra.push(...(await deps.texts.recordsFor({ targets, country, apps: scope.apps })));
     }
     const at = now();
+    // Logged before the file exists: a log that cannot be written fails the job, and there is no file.
+    if (found.loggedRows.length > 0) {
+      const label = (await usersRepo(meta).findById(payload.userId))?.name ?? payload.userId;
+      const opens: ReadLogOpen[] = [
+        ...found.loggedRows.map((one) => ({ ...one, actorId: payload.userId, actorLabel: label, door: 'privacy' as const })),
+        { connectionId: found.loggedRows[0]!.connectionId, tableRef: PRIVACY_EXPORT_REF, rowKey: row.id, subjectKey: null, actorId: payload.userId, actorLabel: label, door: 'privacy' },
+      ];
+      for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), at);
+    }
     const bytes = Buffer.from(personZip(found, at, extra));
     const fileId = newId('file');
     const filename = `person-data-${new Date(at).toISOString().slice(0, 10)}.zip`;
@@ -192,14 +259,20 @@ export async function personHashes(meta: MetaDb, secret: string, address: string
 }
 
 /** Deletes the files of downloads whose time is up, and marks them expired. */
-export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now()): Promise<number> {
+export async function sweepPrivacyExports(meta: MetaDb, storage: FileStore, at: number = Date.now(), keep?: (row: PrivacyExport) => boolean): Promise<number> {
   const repo = privacyExportsRepo(meta);
   const files = filesRepo(meta);
   let swept = 0;
+  // What is kept stays first in the order, so the next page starts past it.
+  let kept = 0;
   for (;;) {
-    const due = await repo.expiredBefore(at, 100);
+    const due = await repo.expiredBefore(at, 100, kept);
     if (due.length === 0) break;
     for (const one of due) {
+      if (keep?.(one) === true) {
+        kept += 1;
+        continue;
+      }
       if (one.fileId !== null) {
         const file = await files.findById(one.fileId);
         if (file !== null) {

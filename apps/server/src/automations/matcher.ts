@@ -33,6 +33,7 @@
  * request.
  */
 
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { rulePartOff } from '../rbac/app-parts.js';
 import type { Dialect } from '@adminium/engine';
 import {
@@ -238,7 +239,7 @@ export class AutomationMatcher {
   async #offer(rule: Automation, event: RecordWriteEvent, hops: number): Promise<void> {
     if (rule.trigger.kind !== 'record') return;
     // A private table's row sets off no rule, and no run keeps a copy of it (a rule older than the mark).
-    if ((event.table.table as { private?: true } | undefined)?.private === true) return;
+    if (closedToOthers(event.table.table as { private?: true; readLog?: unknown } | undefined)) return;
     // A rule never re-enters on its own write.
     if (event.origin === 'automation' && event.ruleId === rule.id) return;
 
@@ -330,10 +331,12 @@ export class AutomationMatcher {
     for (const run of pending) {
       const record = run.triggerEvent.record;
       if (record === null || !undone.has(refKey(record))) continue;
-      await runs.skipPending(run.id, {
+      const skipped = await runs.skipPending(run.id, {
         trace: { version: 1, steps: [], resume: null },
         error: 'undone',
       });
+      // A row whose making was taken back is gone, and its key may be given to the next row (SQLite): its claim goes, as a removed row's does.
+      if (skipped && run.triggerEvent.event === 'record.created' && run.dedupeKey !== null) await runs.releaseClaims([run.dedupeKey]);
     }
   }
 

@@ -1046,6 +1046,14 @@
     "notice": "Åbn linket, mens du er logget ind på den konto. Det virker kun én gang og udløber om {expiresInHours} timer. Hvis du ikke kender kontoen, kan du ignorere denne e-mail: Intet ændres.",
     "subject": "Bekræft din nye login-adresse til {appName}"
   },
+  "personLinkConfirm": {
+    "action": "Ja, det er mig",
+    "heading": "Er det dig?",
+    "intro": "Hej {name}, {appName} har en medarbejderpost om dig og vil knytte den til den konto, du logger ind med som {email}.",
+    "name": "Bekræft, at en medarbejderpost er din",
+    "notice": "Åbn dette link, mens du er logget ind på den konto. Det virker kun én gang og udløber om {expiresInDays} dage. Hvis det ikke er dig, skal du bare ignorere denne e-mail, så ændres intet.",
+    "subject": "Bekræft din medarbejderpost i {appName}"
+  },
   "textMarketingConfirm": {
     "name": "Bekræft markedsførings-sms’er",
     "subject": "Bekræft tilbud på sms fra {business}",
@@ -1066,5 +1074,121 @@
       "alone": "{business}: Dette nummer læses ikke."
     },
     "test": "Test-sms fra Adminium. Din sms-forbindelse virker."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. Op til {carry, plural, one {# dag} other {# dage}} overføres til {carryUntil}, og dem, du ikke har holdt inden da, kan bortfalde. De øvrige {atRisk, plural, one {# dag} other {# dage}} kan bortfalde efter {yearEnd}, så hold dem gerne inden da.",
+      "carryOnly": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. De overføres til {carryUntil}. Dem, du ikke har holdt inden da, kan bortfalde.",
+      "lapseOnly": "Du har {left, plural, one {# dag} other {# dage}} tilbage fra {year}. Hold dem gerne senest {yearEnd}, ellers kan de bortfalde."
+    },
+    "fresh": "Du har stadig {left, plural, one {# dag} other {# dage}} fra {year}. Hold dem gerne senest {takeBy}, ellers kan de bortfalde.",
+    "keep": "Gem venligst denne e-mail. Den er din dokumentation for denne meddelelse."
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Ikke til ansatte med uregelmæssig arbejdstid eller kun en del af året: deres ferie optjenes med 12,07 % af de arbejdede timer, hvilket denne skabelon ikke tæller.",
+      "firstYear": "Giver en nyansat årets dage med det samme, forholdsmæssigt. Reglen om, at man i det første år optjener en tolvtedel om måneden, er overladt til politikken.",
+      "leaveYear": "Ferieåret løber fra januar til december. Et ferieår, der begynder en anden dag (ofte 1. april), understøttes ikke.",
+      "carry": "Overfører selv op til 5 dage til 31. marts. Dage, som en person ikke kunne holde på grund af sygdom eller orlov, overføres kun, når HR registrerer en grund.",
+      "sickPay": "Registrerer sygdom, men beregner ingen lovpligtig sygedagpenge (Statutory Sick Pay).",
+      "toil": "Afspadsering har ingen regel i loven: al afspadsering (TOIL) følger alene politikken.",
+      "holidayPay": "Beregner ingen feriebetaling: hverken gennemsnittet over 52 uger ved svingende løn eller betalingen for ikke-holdte dage ved fratræden. Opgørelsen ved fratræden viser dagene."
+    },
+    "germany": {
+      "sixDays": "Tæller i femdagesuger: 20 lovpligtige dage. Den, der arbejder seks dage om ugen, har ifølge loven ret til 24, hvilket denne skabelon ikke beregner.",
+      "waiting": "Holder ikke en nyansats dage tilbage i den seks måneder lange ventetid (Wartezeit): de kan holdes fra første dag.",
+      "extraByLaw": "Lægger ikke dage til, som andre love eller aftaler giver: 5 mere for en svært handicappet person (SGB IX § 208), flere for unge (JArbSchG) eller en overenskomsts (Tarifvertrag). Angiv dem i politikken.",
+      "extraLikeStatutory": "Behandler de ekstra dage som de lovpligtige: de bortfalder kun efter et varsel og holdes tilbage under sygdom. En kontrakt kan fastsætte andre vilkår for dem.",
+      "carry": "Overfører intet af sig selv. Dage, der overføres til 31. marts af tvingende driftsmæssige eller personlige grunde (BUrlG § 7), kræver en grund, som HR registrerer.",
+      "holidays": "Henter hvert steds helligdage, der varierer fra delstat til delstat, fra helligdagstilføjelsen: den fører ingen kalender selv.",
+      "pay": "Beregner hverken feriebetaling (gennemsnittet over 13 uger), feriepenge (Urlaubsgeld) eller betaling for ikke-holdte dage ved fratræden (Urlaubsabgeltung). Opgørelsen ved fratræden viser dagene."
+    },
+    "us": {
+      "noFloor": "Der findes intet føderalt minimum: dagene om året er politikkens egne, 15, indtil HR bekræfter et tal.",
+      "sickLeave": "Registrerer sygefravær, men ikke de enkelte staters eller byers love om betalt sygefravær: hvor meget der optjenes, loftet, og hvad der overføres.",
+      "noCap": "Har intet loft over det, der opspares, og lader intet udløbe. En politik med et loft eller med dage, der bortfalder ved årets udgang (nogle stater forbyder det), understøttes ikke.",
+      "payout": "Beregner ingen betaling for ikke-holdte dage ved fratræden, som nogle stater kræver. Opgørelsen ved fratræden viser dagene.",
+      "earning": "Optjener dage måned for måned, ikke efter arbejdede timer.",
+      "family": "Tæller ikke de 12 ugers ulønnede, beskyttede orlov efter FMLA eller staternes familieorlov."
+    },
+    "france": {
+      "units": "Tæller i arbejdsdage i en femdagesuge (jours ouvrés): 25 om året, ikke 30 talt mandag til lørdag.",
+      "fractionnement": "Lægger ikke de en eller to ekstra dage til, når en del af hovedferien holdes uden for 1. maj til 31. oktober (fractionnement). Læg dem til i hånden.",
+      "absences": "Optjener fuld sats i hver måned med ansættelse: sænker ikke det, der optjenes under sygdom (2 dage om måneden talt mandag til lørdag), eller under andet fravær, der ikke tæller som arbejde.",
+      "takingPeriod": "Gemmer et referenceårs dage til den 31. december efter dets afslutning og overfører resten til 31. maj. En virksomhed med en anden afholdelsesperiode skal tjekke sine datoer.",
+      "sickness": "Tæller ikke de 15 måneder, en person tilbage fra sygdom har til at holde sine dage fra den besked, de får ved tilbagekomsten. Registrér en grund til at overføre dem."
+    },
+    "denmark": {
+      "fifthWeek": "Overfører ikke den femte ferieuge af sig selv: at flytte den til næste ferieafholdelsesperiode kræver en skriftlig aftale senest 31. december. Registrér den som en grund til overførsel, for højst dagene over 20.",
+      "hindrance": "Overfører ikke dage, som en feriehindring (sygdom, barsel) forhindrede nogen i at holde. Registrér en grund til at overføre dem, op til fire uger.",
+      "holidayPay": "Fører ingen feriepenge: hvad der går til Arbejdsmarkedets Feriefond, eller udbetales for den femte ferieuge, beregnes ikke.",
+      "partMonths": "Optjener i hver måned med ansættelse og deler en brudt måned efter kalenderdage. Skelner ikke mellem ferie med løn og ferietillæg.",
+      "feriefridage": "Tæller dage, en aftale tilføjer (feriefridage), med ferien efter samme regler. En aftales egne regler for dem er ikke modelleret."
+    },
+    "czechia": {
+      "hours": "Tæller i dage i en fast uge. Arbejdsloven tæller ferie i timer, så ved vagter af forskellig længde eller en uregelmæssig arbejdstid passer skabelonen ikke.",
+      "weeksWorked": "Tæller hver uge med ansættelse som arbejdet. Uger, som arbejdsloven ikke tæller (orlov uden løn, ulovligt fravær, sygdom eller andet fravær ud over 20 uger), optjener alligevel ferie her, og uger ud over 52 lægger intet til.",
+      "publicEmployers": "Holder ikke offentlige arbejdsgivere til deres 5 uger (25 dage) eller lærere til deres 8: angiv tallet.",
+      "rounding": "Runder op til en tusindedel dag, ikke til næste hele time.",
+      "carry": "Overfører alt det resterende til udgangen af næste år. Arbejdsloven nævner ingen dag, hvor retten ophører: spørg din rådgiver, før overførte dage bortfalder."
+    }
+  },
+  "signInIssued": {
+    "body": "HR lavede en ny adgang til din konto, og den blev brugt til at vælge din adgangskode. Hvis det ikke var dig, så sig det til HR eller den, der styrer konti her.",
+    "title": "HR udstedte et login til dig den {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Godkendt",
+      "waiting": "Venter"
+    },
+    "closing": {
+      "carries": "Overføres",
+      "wouldLapse": "Ville bortfalde",
+      "noNotice": "Kan ikke bortfalde (intet varsel)",
+      "away": "Kan ikke bortfalde (væk)"
+    },
+    "teams": {
+      "none": "Intet team"
+    },
+    "tiles": {
+      "people": "Personer",
+      "active": "Aktiv",
+      "joining": "Start",
+      "leaving": "Fratræden",
+      "awayToday": "Væk i dag",
+      "waiting": "Venter på afgørelse",
+      "waitingManager": "Hos en leder",
+      "waitingHr": "Hos HR",
+      "waitingChange": "Ændringer ønsket",
+      "taken": "Afholdt, dage",
+      "booked": "Booket, dage",
+      "pending": "Venter, dage"
+    },
+    "needsYou": {
+      "what": "Hvad",
+      "contested": "Omstridte dage",
+      "atHr": "Venter hos HR",
+      "notices": "Varsler ved årets udgang",
+      "starts": "Starter",
+      "lastDay": "Sidste dag",
+      "confidential": "Fortrolige dokumenter, der forfalder"
+    }
+  },
+  "leaveWeekly": {
+    "heading": "Fraværende i næste uge · {range}",
+    "range": "{first} til {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (formiddag)",
+    "afternoon": "{day} (eftermiddag)",
+    "why": "Du får denne note en gang om ugen, fordi personer i dit team refererer til dig. Den siger, hvem der er fraværende, aldrig hvorfor.",
+    "decisions": "Afgørelser der venter · {count}",
+    "decision": "Fravær · {dates} · {days, plural, one {# dag} other {# dage}}",
+    "openQueue": "Åbn køen: {address}",
+    "queueClear": "Køen er tom. Intet venter på dig.",
+    "fullHouse": "Fuldt hus. Ingen i dit team er væk i næste uge."
+  },
+  "leaveFeed": {
+    "away": "Fraværende"
   }
 }

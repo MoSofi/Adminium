@@ -11,6 +11,7 @@ import { useMaybeT } from '@adminium/i18n/react';
 
 import { mirrorTiles, treemapTiles } from '../geometry/treemap.js';
 import type { TreemapInput } from '../geometry/treemap.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { formatCompact } from '../utils/format.js';
 import { ChartSurface } from './ChartSurface.js';
@@ -101,6 +102,7 @@ export function Treemap({
                         y={tile.y + 16}
                         className="adm-chart-tile-name"
                         textAnchor="start"
+                        {...physicalTextProps(rtl)}
                         fill={labelFill}
                       >
                         {tile.label}
@@ -110,6 +112,7 @@ export function Treemap({
                         y={tile.y + 30}
                         className="adm-chart-num adm-chart-tile-value"
                         textAnchor="start"
+                        {...physicalTextProps(rtl)}
                         fill={labelFill}
                       >
                         {format(tile.value)}

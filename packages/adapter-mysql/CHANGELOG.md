@@ -1,5 +1,18 @@
 # @adminium/adapter-mysql
 
+## 0.3.81
+
+### Patch Changes
+
+- @adminium/engine@0.3.81
+
+## 0.3.80
+
+### Patch Changes
+
+- Updated dependencies [c5354f8]
+  - @adminium/engine@0.3.80
+
 ## 0.3.79
 
 ### Patch Changes

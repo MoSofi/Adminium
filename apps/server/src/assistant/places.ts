@@ -44,7 +44,8 @@ export type AssistantPlaceGuard =
   | 'studio|settings.manage'
   // Any of the keys, as `StudioGuard requires={[…]}` reads it.
   | 'payments.manage|payments.view'
-  | 'privacy.manage|privacy.people';
+  | 'privacy.manage|privacy.people'
+  | 'privacy.records|privacy.manage';
 
 export interface AssistantPlace {
   /** The route's path, exactly as the dashboard's router spells it. */
@@ -76,6 +77,7 @@ export const ASSISTANT_PLACES: readonly AssistantPlace[] = Object.freeze([
   { path: '/settings/defaults', guard: 'none', name: 'Global defaults', what: 'Server-wide appearance and language defaults.' },
   { path: '/settings/translations', guard: 'none', name: 'Languages & translations', what: 'Change any wording in the product, choose which languages people can pick, add a language.' },
   { path: '/email-templates/do-not-email', guard: 'settings.manage', name: 'Do-not-email list', what: 'The addresses marketing mail never goes to: who unsubscribed, bounced or asked, and adding or removing addresses by hand.' },
+  { path: '/studio/privacy/records', guard: 'privacy.records|privacy.manage', name: 'Record keeping', what: 'What is kept and for how long, who is on hold, and who opened whose record.' },
   { path: '/studio/privacy', guard: 'privacy.manage|privacy.people', name: 'Privacy', what: 'The privacy notice address, everything kept about one person (find it, download it, erase the person), and how long things are kept.' },
   { path: '/settings/maps', guard: 'settings.manage', name: 'Maps', what: 'Whether maps are shown and whether routes follow roads; which map server and routing server are asked, and what each of them learns.' },
   { path: '/studio', guard: 'connections.manage', name: 'Data connections', what: 'Connect a database, rename, pause or delete a connection, read its schema again, its regional settings (currency, time zone).' },

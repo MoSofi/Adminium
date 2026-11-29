@@ -46,6 +46,8 @@ export type WriteOrigin =
   | 'ledger'
   /** A payment a customer made online, recorded by Adminium once the provider confirmed it. */
   | 'payment'
+  /** The leave door and its daily jobs: the only writers of a leave table's decided columns and kept rows. */
+  | 'leave'
   /** A bought label's tracking number, written onto its order by Adminium. */
   | 'shipping';
 
@@ -58,6 +60,20 @@ export interface WriteActor {
   label: string;
   /** An API key's maker: a "not by this person" guard holds their key too (`crud/change-guards.ts`). */
   madeBy?: string | null | undefined;
+}
+
+/**
+ * What the leave door is doing, on a write of `origin: 'leave'`: the verb, who
+ * does it, and what they saw. Set only by `routes/leave` and the leave jobs.
+ */
+export interface LeaveAct {
+  verb: string;
+  /** The signed-in person, or null for a job. */
+  by: string | null;
+  note?: string | null | undefined;
+  /** The state and stamp the person saw the row in. */
+  seen?: { status: string; updated_at?: unknown } | undefined;
+  data?: Readonly<Record<string, unknown>> | undefined;
 }
 
 export interface WriteContext {
@@ -84,6 +100,8 @@ export interface WriteContext {
    * nothing.
    */
   stamps?: 'left-out' | undefined;
+  /** The leave door's act (`origin: 'leave'`). */
+  leave?: LeaveAct | undefined;
   /**
    * When the thing the write records really happened, as the writer's device
    * says: a door scan made offline and sent later. Absent, the write happened

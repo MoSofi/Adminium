@@ -633,7 +633,7 @@ describe.each(LEGS)('a label\'s file on %s', (dialect, available) => {
     // A label is listed here alone, never again as a file on their row.
     expect(sources.find((one) => one.kind === 'files')).toBeUndefined();
 
-    const stays = await whatStays(meta, { address: 'ada@example.test', person: null, sources, lawLinked: [], parcelRows: [] } as PersonFound);
+    const stays = await whatStays(meta, { address: 'ada@example.test', person: null, sources, lawLinked: [], loggedRows: [], parcelRows: [] } as PersonFound);
     expect(stays).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'shipping-bookings', reason: 'carrier-records', count: 1, forever: true })]));
 
     // An order that points at them by a key alone is listed too, and nothing else of it.

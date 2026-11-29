@@ -32,6 +32,7 @@ import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
 import { rowLimitIssue } from '../../rbac/row-limit-check.js';
 import { declaredRowLimitsOf } from '../../apps/mark-owner-row-limits.js';
 import { ownerRowsAfterEdit } from '../../apps/owner-row-limits.js';
+import { assertNotFollowing } from '../../people-accounts/guard.js';
 import { roleGiving } from './role-giving.js';
 import {
   roleCreateBody,
@@ -255,6 +256,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
           throw new ValidationFailedError('reassignTo must be a different role.', { reassignTo });
         }
         const target = await mustFindRole(reassignTo);
+        await assertNotFollowing(meta, [target]);
         // Moving people onto a role is giving it to them.
         await giving.assertMayHandle(request, target);
         const members = await meta.db
@@ -264,9 +266,13 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
           .execute();
         for (const member of members) {
           await roles.assignToUser(member.userId, target.id, null, app.rbac.now());
+          // A console role never ends by a date, or the date could lock out whoever runs this server.
+          if (target.appKey === null) await users.setAccessEnd(member.userId, null, app.rbac.now());
         }
         const invited = await meta.db.selectFrom('adminium_users').select('id').where('id', 'in', members.map((member) => member.userId)).where('status', '=', 'invited').execute();
         await passwordResetsRepo(meta).retireFor(invited.map((one) => one.id), app.rbac.now(), 'invite');
+        // A link HR holds for an active account opens it as it stood when issued.
+        await passwordResetsRepo(meta).retireFor(members.map((member) => member.userId), app.rbac.now(), 'issued');
         await meta.db.deleteFrom('adminium_user_roles').where('roleId', '=', role.id).execute();
       }
       // FK CASCADE removes the role's adminium_role_permissions rows.
@@ -327,6 +333,9 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
         if (declared === null) throw new ValidationFailedError('This limit cannot be taken off now: the limit its app declares cannot be read until the database schema has been read.', { fields: { rows: { code: 'app-limit-unread', table: ref, action } } });
         return declared.get(ref)?.[action];
       };
+      if (role.screensOnly && request.body.grants.includes(PERMISSIONS.privacyRecords)) {
+        throw new ValidationFailedError('Record keeping opens in the console, which a screens-only role never reaches. Give the built-in Record keeper role beside this one.', { reason: 'RECORDS_NEEDS_CONSOLE' });
+      }
       const { rows, invalid } = matrixRowsFromGrants(request.body.grants);
       if (invalid.length > 0) {
         throw new ValidationFailedError('One or more grants are outside the permission grammar.', {
@@ -495,6 +504,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (user === null) throw new NotFoundError('User not found.', { userId: request.params.id });
       assertNotSample(user);
       const role = await mustFindRole(request.body.roleId);
+      await assertNotFollowing(meta, [role]);
       // granted_by is the acting *user* id when the actor is a session user.
       const actingUserId =
         request.apiKeyPrincipal === null
@@ -504,8 +514,10 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       await giving.assertMayHandle(request, role);
       const heldAlready = (await roles.rolesForUser(user.id)).some((r) => r.id === role.id);
       await roles.assignToUser(user.id, role.id, actingUserId, app.rbac.now());
+      if (role.appKey === null) await users.setAccessEnd(user.id, null, app.rbac.now());
       // An invitation opens the account as it now stands: one given more is invited again.
       if (user.status === 'invited' && !heldAlready) await passwordResetsRepo(meta).retireFor([user.id], app.rbac.now(), 'invite');
+      if (!heldAlready) await passwordResetsRepo(meta).retireFor([user.id], app.rbac.now(), 'issued');
       const roleIds = (await roles.rolesForUser(user.id)).map((r) => r.id);
       await app.rbac.audit(request, {
         category: 'rbac',
@@ -527,6 +539,7 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (user === null) throw new NotFoundError('User not found.', { userId: request.params.id });
       assertNotSample(user);
       const role = await mustFindRole(request.params.roleId);
+      await assertNotFollowing(meta, [role]);
       // Taking a role away is as much handing out power as giving it: a role above the caller is not theirs to move.
       await giving.assertMayHandle(request, role);
       if (role.slug === SUPER_ADMIN_SLUG) {

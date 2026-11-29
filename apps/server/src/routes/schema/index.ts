@@ -37,7 +37,7 @@ import {
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { outboxWrittenColumns } from '../../outbox/moves.js';
 import { shareCodesOn } from '../../public-api/share-codes.js';
-import { bookingRuleIssue, capacityRuleIssue, occupiesRuleIssue, columnRuleIssue, keptColumnIssue, statesRuleIssue } from '../../connections/column-rules-validation.js';
+import { bookingRuleIssue, capacityRuleIssue, leaveRuleIssue, occupiesRuleIssue, columnRuleIssue, keptColumnIssue, statesRuleIssue } from '../../connections/column-rules-validation.js';
 import { LEDGER_RULE_OPS } from '../../ledgers/rules.js';
 import { applyOverrides, columnPolicyFor } from '../../connections/effective-schema.js';
 import type { ConnectionManager } from '../../connections/manager.js';
@@ -317,6 +317,11 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
           throw new ValidationFailedError('A table has one rule that places its rows: capacity, booking or occupies.', { table: tableName });
         }
       }
+      for (const tableName of guarded('table.leave')) {
+        if (capacityTables.has(tableName) || guarded('table.booking').has(tableName) || guarded('table.occupies').has(tableName)) {
+          throw new ValidationFailedError('A leave table places its own rows: it has no capacity, booking or occupies rule.', { table: tableName });
+        }
+      }
       let storedStates: Awaited<ReturnType<typeof overrides.listForConnection>> | undefined;
       for (const item of body.overrides) {
         try {
@@ -403,6 +408,10 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
         }
         if (item.op === 'table.occupies') {
           const issue = occupiesRuleIssue(item.value, table, model);
+          if (issue !== null) throw new ValidationFailedError(issue, { table: item.tableName, op: item.op });
+        }
+        if (item.op === 'table.leave') {
+          const issue = leaveRuleIssue(item.value, table, model);
           if (issue !== null) throw new ValidationFailedError(issue, { table: item.tableName, op: item.op });
         }
         if (item.op === 'table.states') {

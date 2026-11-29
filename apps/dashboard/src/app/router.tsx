@@ -109,6 +109,9 @@ const AboutPageLazy = lazyRoute(async () => (await import('../about/AboutPage.js
 // every first paint was paying for two screens almost nobody opens.
 const ForgotPageLazy = lazyRoute(async () => (await import('../auth/ForgotPage.js')).ForgotPage);
 const ResetPageLazy = lazyRoute(async () => (await import('../auth/ResetPage.js')).ResetPage);
+const SlipCodePageLazy = lazyRoute(async () => (await import('../auth/SlipCodePage.js')).SlipCodePage);
+// Reached only from the mail that asks an existing account whether a staff record is theirs.
+const ConfirmPersonPageLazy = lazyRoute(async () => (await import('../auth/ConfirmPersonPage.js')).ConfirmPersonPage);
 // The second step of signing in, never the first paint: nobody arrives at it but from the
 // sign-in form, which fetches this chunk before it sends them here (auth/LoginPage.tsx).
 const OtpPageLazy = lazyRoute(async () => (await import('../auth/OtpPage.js')).OtpPage);
@@ -296,11 +299,13 @@ const loginRoute = createRoute({
    * `/\host` and absolute URLs are dropped, never followed — and `next` is
    * followed only into an app's own screens (auth/nextTarget.ts).
    */
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; next?: string; passwordSet?: '1' } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; next?: string; passwordSet?: '1'; why?: 'idle' } => ({
     ...(isLocalPath(search.returnTo) ? { returnTo: search.returnTo } : {}),
     ...(isLocalPath(search.next) ? { next: search.next } : {}),
     // Set by the reset/invite page once a password is saved: the screen says so, not "Welcome back".
     ...(search.passwordSet === '1' || search.passwordSet === 1 ? { passwordSet: '1' as const } : {}),
+    // Set by an app's screens that signed a person out for being idle: the screen says why they are here.
+    ...(search.why === 'idle' ? { why: 'idle' as const } : {}),
   }),
   beforeLoad: async ({ context, location }) => {
     redirectIfAuthed(context.queryClient);
@@ -439,6 +444,21 @@ const resetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reset/$token',
   component: ResetPageLazy,
+});
+
+/** The code on a printed slip. Under `/login`, so a staff address serves it and a customer's refuses it. */
+const slipCodeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login/code',
+  validateSearch: (search: Record<string, unknown>): { failed?: '1' } => (search.failed === '1' ? { failed: '1' } : {}),
+  component: SlipCodePageLazy,
+});
+
+/** Outside the shell, as the reset link is: whoever answers may only ever open their app's screens. */
+const confirmPersonRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/confirm-person/$token',
+  component: ConfirmPersonPageLazy,
 });
 
 const otpRoute = createRoute({
@@ -1117,6 +1137,8 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   forgotRoute,
   resetRoute,
+  slipCodeRoute,
+  confirmPersonRoute,
   otpRoute,
   stateRoute,
   setupRoute,

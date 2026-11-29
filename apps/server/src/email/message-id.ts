@@ -41,6 +41,29 @@ export function campaignMessageId(sendId: string, from: string): string {
   return `<${sendId}@${domain !== null && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(domain) ? domain : 'localhost'}>`;
 }
 
+/** An outbox mail's `Message-ID` names the `email.send` job that carries it: `eob_` and the job's id. */
+const OUTBOX_JOB = /^eob_(job_[0-9A-HJKMNP-TV-Z]{26})$/i;
+
+/**
+ * The `Message-ID` of an app's outbox mail. The job's id is the same on every
+ * try, so a retry is the same message, and no address or row key leaves in a
+ * header: the job holds which row it is for.
+ */
+export function outboxMessageId(jobId: string, from: string): string {
+  const domain = domainOfAddress(bareAddress(from));
+  return `<eob_${jobId}@${domain !== null && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(domain) ? domain : 'localhost'}>`;
+}
+
+/** The job an outbox mail's `Message-ID` names, or null. Read as a campaign's is: brackets or none, any case. */
+export function outboxJobOfMessageId(messageId: string | null | undefined): string | null {
+  if (messageId === null || messageId === undefined) return null;
+  const bare = messageId.trim().replace(/^</, '').replace(/>$/, '');
+  const at = bare.lastIndexOf('@');
+  if (at <= 0) return null;
+  const match = OUTBOX_JOB.exec(bare.slice(0, at));
+  return match === null ? null : `job_${match[1]!.slice(4).toUpperCase()}`;
+}
+
 /**
  * The send-log row a `Message-ID` names, or null when it names none. Taken
  * with or without its angle brackets, in any case (a service may change

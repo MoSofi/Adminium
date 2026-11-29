@@ -1046,6 +1046,14 @@
     "notice": "Otevřete tento odkaz, když jste přihlášeni k tomuto účtu. Funguje jen jednou a vyprší za {expiresInHours} h. Pokud tento účet neznáte, e-mail ignorujte: nic se nezmění.",
     "subject": "Potvrďte svou novou přihlašovací adresu pro {appName}"
   },
+  "personLinkConfirm": {
+    "action": "Ano, to jsem já",
+    "heading": "Jste to vy?",
+    "intro": "Dobrý den, {name}, {appName} o vás vede záznam zaměstnance a chce ho propojit s účtem, kterým se přihlašujete jako {email}.",
+    "name": "Potvrzení, že záznam zaměstnance je váš",
+    "notice": "Otevřete tento odkaz, když jste k tomuto účtu přihlášeni. Funguje jen jednou a jeho platnost vyprší za {expiresInDays} dní. Pokud to nejste vy, tento e-mail ignorujte a nic se nezmění.",
+    "subject": "Potvrďte svůj záznam zaměstnance v {appName}"
+  },
   "textMarketingConfirm": {
     "name": "Potvrzení marketingových SMS",
     "subject": "Potvrďte nabídky v SMS od {business}",
@@ -1066,5 +1074,121 @@
       "alone": "{business}: Toto číslo nikdo nečte."
     },
     "test": "Testovací SMS z aplikace Adminium. Připojení pro SMS funguje."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Až {carry, plural, one {# den se převádí} few {# dny se převádějí} many {# dne se převádí} other {# dní se převádí}} do {carryUntil}; ty, které do té doby nevyčerpáte, mohou propadnout. {atRisk, plural, one {Zbývající # den může} few {Zbývající # dny mohou} many {Zbývající # dne může} other {Zbývajících # dní může}} propadnout po {yearEnd}, vyčerpejte je proto do té doby.",
+      "carryOnly": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Převádějí se do {carryUntil}. Ty, které do té doby nevyčerpáte, mohou propadnout.",
+      "lapseOnly": "Z roku {year} vám zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Vyčerpejte je prosím do {yearEnd}, jinak mohou propadnout."
+    },
+    "fresh": "Z roku {year} vám stále zbývá {left, plural, one {# den} few {# dny} many {# dne} other {# dní}}. Vyčerpejte je prosím do {takeBy}, jinak mohou propadnout.",
+    "keep": "Tento e-mail si prosím uschovejte. Je to váš záznam o tomto oznámení."
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Není pro zaměstnance s nepravidelnou pracovní dobou nebo jen na část roku: jejich dovolená vzniká ve výši 12,07 % odpracovaných hodin, což tato předvolba nepočítá.",
+      "firstYear": "Dává nově nastupujícímu jeho dny za rok hned, poměrně. Pravidlo, že v prvním roce vzniká každý měsíc jedna dvanáctina, je ponecháno na pravidlech firmy.",
+      "leaveYear": "Rok dovolené běží od ledna do prosince. Rok dovolené, který začíná jiným dnem (často 1. dubna), není podporován.",
+      "carry": "Sama převádí až 5 dní do 31. března. Dny, které člověk nemohl vyčerpat kvůli nemoci nebo rodičovské dovolené, se převádějí, jen když HR zaznamená důvod.",
+      "sickPay": "Zaznamenává nemoc, ale nepočítá zákonnou nemocenskou (Statutory Sick Pay).",
+      "toil": "Náhradní volno za přesčas nemá zákonné pravidlo: každé náhradní volno (TOIL) se řídí jen pravidly firmy.",
+      "holidayPay": "Nepočítá náhradu mzdy za dovolenou: ani průměr za 52 týdnů u proměnlivé mzdy, ani proplacení nevyčerpaných dní při odchodu. Vyúčtování při odchodu uvádí dny."
+    },
+    "germany": {
+      "sixDays": "Počítá v pětidenních týdnech: 20 zákonných dní. Kdo pracuje šest dní v týdnu, má ze zákona nárok na 24, což tato předvolba nepočítá.",
+      "waiting": "Nezadržuje dny nově nastupujícího po šestiměsíční čekací dobu (Wartezeit): lze je čerpat od prvního dne.",
+      "extraByLaw": "Nepřidává dny, které dávají jiné zákony nebo dohody: 5 navíc pro osobu s těžkým zdravotním postižením (SGB IX, § 208), více pro mladistvé (JArbSchG) nebo dny kolektivní smlouvy (Tarifvertrag). Nastavte je v pravidlech.",
+      "extraLikeStatutory": "Zachází s dny navíc jako se zákonnými: propadají jen po upozornění a během nemoci se drží. Smlouva pro ně může stanovit jiné podmínky.",
+      "carry": "Sama nic nepřevádí. Dny převedené do 31. března z naléhavých provozních nebo osobních důvodů (BUrlG, § 7) potřebují důvod, který zaznamená HR.",
+      "holidays": "Svátky každého místa, které se liší podle spolkové země, přebírá z doplňku svátků: vlastní kalendář nevede.",
+      "pay": "Nepočítá náhradu mzdy za dovolenou (průměr za 13 týdnů), příspěvek na dovolenou (Urlaubsgeld) ani proplacení nevyčerpaných dní při odchodu (Urlaubsabgeltung). Vyúčtování při odchodu uvádí dny."
+    },
+    "us": {
+      "noFloor": "Federální minimum neexistuje: dny za rok určují pravidla firmy, 15, dokud HR nepotvrdí číslo.",
+      "sickLeave": "Zaznamenává nemocenské volno, ale ne zákony jednotlivých států nebo měst o placeném nemocenském volnu: kolik vzniká, jaký je strop a co se převádí.",
+      "noCap": "Neomezuje, co se nastřádá, a nic nenechává propadnout. Pravidla se stropem nebo s dny, které na konci roku propadají (některé státy to zakazují), nejsou podporována.",
+      "payout": "Nepočítá proplacení nevyčerpaných dní při odchodu, které některé státy vyžadují. Vyúčtování při odchodu uvádí dny.",
+      "earning": "Dny vznikají měsíc po měsíci, ne podle odpracovaných hodin.",
+      "family": "Nepočítá 12 týdnů neplaceného chráněného volna podle FMLA ani rodinné volno jednotlivých států."
+    },
+    "france": {
+      "units": "Počítá v pracovních dnech pětidenního týdne (jours ouvrés): 25 ročně, ne 30 počítaných od pondělí do soboty.",
+      "fractionnement": "Nepřidává jeden nebo dva dny navíc za čerpání části hlavní dovolené mimo období od 1. května do 31. října (fractionnement). Přidejte je ručně.",
+      "absences": "Za každý měsíc zaměstnání přiznává plnou sazbu: nesnižuje nárok během nemoci (2 dny měsíčně počítané od pondělí do soboty) ani během jiných nepřítomností, které se nepočítají jako práce.",
+      "takingPeriod": "Ponechává dny referenčního roku do 31. prosince po jeho skončení a zbytek převádí do 31. května. Firma, která stanoví jiné období čerpání, musí zkontrolovat svá data.",
+      "sickness": "Nepočítá 15 měsíců, které má člověk po návratu z nemoci na vyčerpání dnů od oznámení při návratu. Zaznamenejte důvod k jejich převodu."
+    },
+    "denmark": {
+      "fifthWeek": "Nepřevádí pátý týden sám od sebe: jeho přesun do dalšího období čerpání vyžaduje písemnou dohodu do 31. prosince. Zaznamenejte ji jako důvod k převodu, nejvýše pro dny nad 20.",
+      "hindrance": "Nepřevádí dny, které někdo nemohl vyčerpat kvůli překážce (nemoc, rodičovská dovolená). Zaznamenejte důvod k jejich převodu, až na čtyři týdny.",
+      "holidayPay": "Nevede náhradu mzdy za dovolenou: co jde do dovolenkového fondu trhu práce nebo se vyplácí za pátý týden, se nepočítá.",
+      "partMonths": "Přiznává nárok za každý měsíc zaměstnání a neúplný měsíc dělí podle kalendářních dnů. Nerozlišuje placenou dovolenou a příplatek k dovolené.",
+      "feriefridage": "Dny, které přidává dohoda (feriefridage), počítá s dovolenou podle stejných pravidel. Vlastní pravidla dohody pro ně nejsou zachycena."
+    },
+    "czechia": {
+      "hours": "Počítá ve dnech pravidelného týdne. Zákoník práce počítá dovolenou v hodinách, takže pro směny nestejné délky nebo nerovnoměrnou pracovní dobu předvolba není vhodná.",
+      "weeksWorked": "Každý týden zaměstnání počítá jako odpracovaný. Týdny, které zákoník práce nezapočítává (neplacené volno, neomluvená absence, nemoc či jiná nepřítomnost nad 20 týdnů), zde přesto zakládají nárok a týdny nad 52 nic nepřidávají.",
+      "publicEmployers": "Nevynucuje u veřejných zaměstnavatelů jejich 5 týdnů (25 dní) ani u učitelů jejich 8: zadejte počet.",
+      "rounding": "Zaokrouhluje nahoru na tisícinu dne, ne na další celou hodinu.",
+      "carry": "Převádí veškerý zbytek do konce následujícího roku. Zákoník práce neurčuje den, kdy nárok zaniká: než necháte převedené dny propadnout, poraďte se se svým poradcem."
+    }
+  },
+  "signInIssued": {
+    "body": "Personální oddělení vytvořilo nový přístup k vašemu účtu a bylo jím nastaveno vaše heslo. Pokud jste to nebyli vy, řekněte to personálnímu oddělení nebo tomu, kdo zde spravuje účty.",
+    "title": "Personální oddělení pro vás {date} vydalo přihlášení"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Schváleno",
+      "waiting": "Čeká"
+    },
+    "closing": {
+      "carries": "Převádí se",
+      "wouldLapse": "Propadlo by",
+      "noNotice": "Nemůže propadnout (bez upozornění)",
+      "away": "Nemůže propadnout (nepřítomní)"
+    },
+    "teams": {
+      "none": "Bez týmu"
+    },
+    "tiles": {
+      "people": "Lidé",
+      "active": "Aktivní",
+      "joining": "Nástup",
+      "leaving": "Odchod",
+      "awayToday": "Dnes mimo",
+      "waiting": "Čeká na rozhodnutí",
+      "waitingManager": "U vedoucího",
+      "waitingHr": "U personálního oddělení",
+      "waitingChange": "Požadovány změny",
+      "taken": "Vyčerpáno, dny",
+      "booked": "Naplánováno, dny",
+      "pending": "Čeká, dny"
+    },
+    "needsYou": {
+      "what": "Co",
+      "contested": "Sporné dny",
+      "atHr": "Čeká u personálního oddělení",
+      "notices": "Upozornění ke konci roku",
+      "starts": "Nástupy",
+      "lastDay": "Poslední den",
+      "confidential": "Důvěrné dokumenty s blížícím se termínem"
+    }
+  },
+  "leaveWeekly": {
+    "heading": "Příští týden nepřítomni · {range}",
+    "range": "{first} až {last}",
+    "line": "{name}: {days}",
+    "morning": "{day} (dopoledne)",
+    "afternoon": "{day} (odpoledne)",
+    "why": "Tuto zprávu dostáváte jednou týdně, protože vám podléhají lidé z vašeho týmu. Říká, kdo bude nepřítomen, nikdy proč.",
+    "decisions": "Čekající rozhodnutí · {count}",
+    "decision": "Volno · {dates} · {days, plural, one {# den} few {# dny} many {# dne} other {# dní}}",
+    "openQueue": "Otevřít frontu: {address}",
+    "queueClear": "Fronta je prázdná. Nic na vás nečeká.",
+    "fullHouse": "Všichni na místě. Nikdo z vašeho týmu nebude příští týden pryč."
+  },
+  "leaveFeed": {
+    "away": "Nepřítomnost"
   }
 }

@@ -609,6 +609,28 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The roles that would invite and suspend the app's staff (`people:@:manage`). Absent when none. */
+  peopleGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
+  /** The roles that would make the accountant's leave report (`leave:@:report`). Absent when none. */
+  leaveReportGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /**
    * The roles that would hold a right on the app's own labels
    * (`shipping:@:book`, `:cancel`, `:customs`), one entry per role and right.

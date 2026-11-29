@@ -19,7 +19,7 @@
  */
 import type { ReadLimit, RolePermission, TableActions } from '@adminium/meta';
 
-import { grantMatches, isGranted } from './permissions.js';
+import { grantApplies, isGranted } from './permissions.js';
 
 export type { ReadLimit };
 
@@ -50,15 +50,15 @@ export function readLimitOfRow(row: RolePermission): ReadLimit | null {
  * limited read there, and a person who also holds an unlimited read there.
  */
 export function readLimitOf(
-  set: { superAdmin?: boolean; readLimits?: ReadLimits | undefined },
+  set: { superAdmin?: boolean; readLimits?: ReadLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableId: string,
 ): ReadonlySet<string> | null {
   if (set.superAdmin === true || set.readLimits === undefined) return null;
   const permission = `table:${connectionId}:${tableId}:read`;
-  const matching = set.readLimits.limited.filter((entry) => grantMatches(entry.grant, permission));
+  const matching = set.readLimits.limited.filter((entry) => grantApplies(entry.grant, permission, set.named));
   if (matching.length === 0) return null;
-  if (isGranted(set.readLimits.unlimited, permission)) return null;
+  if (isGranted(set.readLimits.unlimited, permission, set.named)) return null;
   return new Set(matching.flatMap((entry) => entry.limit.readable));
 }
 
@@ -68,7 +68,7 @@ export function readLimitOf(
  * Empty for nearly everyone.
  */
 export function readLimitsOn(
-  set: { superAdmin?: boolean; readLimits?: ReadLimits | undefined },
+  set: { superAdmin?: boolean; readLimits?: ReadLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableIds: Iterable<string>,
 ): Map<string, ReadonlySet<string>> {

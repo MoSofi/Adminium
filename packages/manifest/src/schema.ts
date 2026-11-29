@@ -28,6 +28,8 @@ import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAd
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
 import { bookingIssues, bookingSchema } from './booking.js';
 import { connectedAccountsIssues, connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
+import { LEAVE_DECIDED } from './leave-shape.js';
+import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
@@ -40,7 +42,9 @@ import { pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, chatKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
-import { belongsIssues, belongsSchema, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
+import { personImportIssues, personImportSchema } from './person-import.js';
+import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
+import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
 import { conditionIssues, stateConditionSchema, statesIssues, statesSchema, type States } from './states.js';
 import { embedIssues, frontendEmbedSchema } from './embed.js';
 import { MOMENT_LIMITS, clockTimeSchema, momentIssues, momentSchema, settingRefSchema } from './refs.js';
@@ -72,6 +76,9 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
+import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
+import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
+import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
@@ -669,7 +676,7 @@ export const columnRulesSchema = z
      * when that row's column changes later (an extra's nights follow its stay's).
      */
     copy: z
-      .object({ via: refSchema, from: refSchema, mode: z.enum(['default', 'always']).optional(), follow: z.literal(true).optional() })
+      .object({ via: refSchema, from: refSchema, mode: z.enum(['default', 'always']).optional(), follow: z.literal(true).optional(), clearsWithLink: z.literal(true).optional() })
       .strict()
       .optional(),
     /**
@@ -873,6 +880,15 @@ export const columnRulesSchema = z
          * A date or a timestamptz column only.
          */
         notEarlier: z.literal(true).optional(),
+        /**
+         * Fired again when a followed copy rewrites the date it counts from
+         * (a checklist task's due date, when its list's start date moves),
+         * in the same write, except on a row whose `unless` column is filled
+         * (a task already done keeps its dates). An `addDays` stamp whose
+         * date is a copy that follows its row only. Without it, a follow
+         * works the formulas out again and fires no stamp.
+         */
+        follows: z.object({ unless: refSchema.optional() }).strict().optional(),
       })
       .strict()
       .optional(),
@@ -1279,6 +1295,8 @@ export const requiredTableSchema = z
     booking: bookingSchema.optional(),
     /** A row takes a resource for a time: no two overlap, and it lies within the resource's hours (see `occupies.ts`). */
     occupies: occupiesSchema.optional(),
+    /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
+    leave: leaveSchema.optional(),
     /** Each row may connect its own outside account through the named add-ons (see `connected-accounts.ts`). */
     connectedAccounts: connectedAccountsSchema.optional(),
     /** States, the moves between them, locks and no-delete (see `states.ts`). */
@@ -1331,6 +1349,14 @@ export const requiredTableSchema = z
     belongs: belongsSchema.optional(),
     /** Rows read by the people they belong to and by nobody and nothing else: no rule, public entry, document or export. */
     private: z.literal(true).optional(),
+    /** Read only by a role that names this table: a wildcard grant, of any role, reaches nothing here (see `roles.ts`). */
+    access: z.literal('named').optional(),
+    /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
+    readLog: z.object({ subject: refSchema }).strict().optional(),
+    /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
+    fromTemplate: fromTemplateSchema.optional(),
+    /** Each morning its holders are told how many rows run out within `days`, and the first date: a read-logged table only (see `expiry-notice.ts`). */
+    expiryNotice: expiryNoticeSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
@@ -1372,6 +1398,10 @@ export const requiredTableSchema = z
   .refine((t) => t.capacity === undefined || t.booking === undefined, {
     message: 'a table has a capacity or a booking rule, not both',
     path: ['booking'],
+  })
+  .refine((t) => t.leave === undefined || (t.capacity === undefined && t.booking === undefined && t.occupies === undefined), {
+    message: 'a leave table places its own rows: it has no capacity, booking or occupies rule',
+    path: ['leave'],
   })
   .refine((t) => (t.builtOn === undefined) === (t.part === undefined), {
     message: 'a table built on a shape names the part it is, and only such a table does',
@@ -1671,6 +1701,10 @@ export const roleSchema = z
     permissions: z.array(z.string().min(1)).optional(),
     /** Opens the app's own screens and never the dashboard (a till cashier). */
     screensOnly: z.boolean().optional(),
+    /** The role the app's people door gives, before a person's first day or from it (`staff-accounts.ts`). */
+    invitedByApp: invitedByAppSchema.optional(),
+    /** Held by whoever a staff column of a table names, and by nobody else (`staff-accounts.ts`). */
+    followsFrom: followsFromSchema.optional(),
     /** Per table, what the role's update there may write (roles.ts). */
     limits: roleLimitsSchema.optional(),
     /** Grants on tables of add-ons the app names (roles.ts): live while that add-on is connected to the app. */
@@ -2760,6 +2794,10 @@ export function appReferenceIssues(
           if (kept !== null) out.push({ path: here('copy', 'from'), message: `"${via.references}.${rules.copy.from}" is ${kept}, so no column copies it` });
         }
         if (rules.copy.follow === true) out.push(...followIssues(m.requiredSchema.tables, table, column.ref, rules.copy, here));
+        if (rules.copy.clearsWithLink === true) {
+          if (rules.copy.mode !== 'always' || rules.copy.follow !== true) out.push({ path: here('copy', 'clearsWithLink'), message: 'a copy that empties with its link always wins and follows its row: "mode": "always" and "follow": true' });
+          if (column.nullable !== true) out.push({ path: here('copy', 'clearsWithLink'), message: `"${table.ref}.${column.ref}" must be nullable to empty with its link` });
+        }
         // A copy may read through a link another copy fills, never round in a loop.
         const seen = new Set([column.ref]);
         for (let via: string | undefined = rules.copy.via; via !== undefined; via = table.columns.find((x) => x.ref === via)?.rules?.copy?.via) {
@@ -2861,6 +2899,15 @@ export function appReferenceIssues(
           out.push({ path: here('stamp', 'notEarlier'), message: 'a stamp kept from moving earlier needs a date or timestamptz column' });
         }
         const set = stamp.set;
+        if (stamp.follows !== undefined) {
+          // Fired again by a follow: only a date counted from a copy that follows its row, which is what a follow rewrites.
+          const date = typeof set === 'object' && 'addDays' in set ? index.column(table.ref, set.addDays.date) : undefined;
+          if (!(typeof set === 'object' && 'addDays' in set)) out.push({ path: here('stamp', 'follows'), message: 'a stamp fired again by a follow is a date counted from another ("addDays")' });
+          else if (date !== undefined && date.rules?.copy?.follow !== true) out.push({ path: here('stamp', 'follows'), message: `"${table.ref}.${set.addDays.date}" is not a copy that follows its row, so no follow rewrites it` });
+          const unless = stamp.follows.unless;
+          if (unless !== undefined && !has(table.ref, unless)) out.push({ path: here('stamp', 'follows', 'unless'), message: `"${table.ref}" has no column "${unless}"` });
+          else if (unless === column.ref) out.push({ path: here('stamp', 'follows', 'unless'), message: 'a stamp is kept by another column, not its own' });
+        }
         // A strict stamp is the server's on every write: a staff writer's own word (`byOrigin` with no `staff`) would be theirs.
         if (stamp.strict === true && typeof set === 'object' && 'byOrigin' in set && set.byOrigin.staff === undefined) {
           out.push({ path: here('stamp', 'strict'), message: 'a strict stamp is always the server\'s, so a staff write says its value too (byOrigin.staff)' });
@@ -3254,12 +3301,19 @@ export function appReferenceIssues(
       );
     }
     if (table.capacity !== undefined) out.push(...capacityIssues(table, table.capacity, index, at));
+    if (table.fromTemplate !== undefined) out.push(...fromTemplateIssues(table, table.fromTemplate, m.requiredSchema.tables, m.kind ?? 'app', at));
     if (table.booking !== undefined) {
       out.push(...bookingIssues(table, table.booking, index, at));
       // The late flag is Adminium's to set.
       if (table.booking.cancel?.flag !== undefined) decide(table.ref, table.booking.cancel.flag);
       // So is whether it picked the person.
       if (table.booking.anyone?.flag !== undefined) decide(table.ref, table.booking.anyone.flag);
+    }
+    if (table.leave !== undefined) {
+      const leaveContext = { tables: m.requiredSchema.tables, roles: m.roles ?? [], publicAccess: m.publicAccess ?? [], automations: m.automations ?? [], formulaColumns } as unknown as LeaveContext;
+      out.push(...leaveIssues(table as unknown as Parameters<typeof leaveIssues>[0], table.leave, leaveContext, at));
+      // What a request's state and count are is the engine's to say.
+      for (const column of LEAVE_DECIDED) decide(table.ref, column);
     }
     if (table.connectedAccounts !== undefined) {
       out.push(...connectedAccountsIssues(table, table.connectedAccounts, index, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), at));
@@ -3367,11 +3421,15 @@ export function appReferenceIssues(
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.private === true).map((table) => table.ref)));
   out.push(...storedTotalIssues(m.requiredSchema.tables as never, (m.roles ?? []) as never));
   out.push(...privateShapeIssues(m.requiredSchema.tables as never));
+  out.push(...namedAccessIssues(m.requiredSchema.tables));
+  out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
+  // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
+  if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
   // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
   if (m.kind === 'add-on') {
     m.requiredSchema.tables.forEach((table, t) => {
-      for (const key of ['belongs', 'private'] as const) {
+      for (const key of ['belongs', 'private', 'access', 'readLog'] as const) {
         if (table[key] !== undefined) out.push({ path: ['requiredSchema', 'tables', t, key], message: `"${key}" is not read on an add-on's table yet` });
       }
       table.columns.forEach((column, c) => {
@@ -3490,33 +3548,66 @@ export function settingReferences(m: {
   return out;
 }
 
-/**
- * A setting is read from a table holding ONE row — or it reads whichever row
- * the database returns first (another guest's arrival time). One-row: the
- * app's settings table (its outbox's `settings.table`), or a table standing
- * alone — no foreign key of its own, none of another table pointing at it,
- * and no states, limits or bookings, as a venue's rules are kept. Anything
- * else is refused; and on the server a table found holding more rows is read
- * as having no setting at all.
- */
-function settingTableIssues(m: {
+/** What {@link oneRowTables} and the settings check read of a manifest: loose, so the server can ask a stored one. */
+type OneRowManifest = {
   requiredSchema: { tables: readonly RequiredTableShape[] };
   publicAccess?: readonly unknown[] | undefined;
   publicKeys?: unknown;
   outbox?: { settings?: { table: string } | undefined } | undefined;
   addOn?: { settingsTable?: string | undefined } | undefined;
-}): ReferenceIssue[] {
+};
+
+/**
+ * Whether a manifest may read settings from a table: the app's settings
+ * table (its outbox's `settings.table`) and an add-on's `settingsTable` by
+ * their own word (the install makes the row, and it may link to others), or a
+ * table standing alone — no foreign key of its own, none of another table
+ * pointing at it, and no states, limits or bookings, as a venue's rules are
+ * kept.
+ */
+function oneRowOf(m: OneRowManifest): (ref: string) => boolean {
   const tables = m.requiredSchema.tables;
   const settingsTable = m.outbox?.settings?.table;
-  const oneRow = (ref: string): boolean => {
-    // An add-on's settings table is one row by its own word: the install makes the row, and it may link to others.
+  return (ref) => {
     if (ref === settingsTable || ref === m.addOn?.settingsTable) return true;
     const table = tables.find((t) => t.ref === ref);
     if (table === undefined) return true; // a table the manifest lacks is refused where the rule is checked
-    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined) return false;
+    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined) return false;
     if (table.columns.some((column) => column.type === 'fk')) return false;
     return !tables.some((other) => other.columns.some((column) => column.type === 'fk' && column.references === ref));
   };
+}
+
+/**
+ * The tables a manifest keeps to ONE row, by its own refs: its settings table
+ * (`outbox.settings.table`), an add-on's `settingsTable`, and every other
+ * table one of its settings is read from (which the check below lets through
+ * only when it stands alone). A second row in any of them makes the readers
+ * disagree on which row is "the" settings, so the server refuses a create
+ * there while the table holds a row (`crud/write-service.ts`). A table the
+ * manifest does not declare is left out.
+ */
+export function oneRowTables(m: OneRowManifest): string[] {
+  const declared = new Set(m.requiredSchema.tables.map((table) => table.ref));
+  const oneRow = oneRowOf(m);
+  const out = new Set<string>();
+  const settingsTable = m.outbox?.settings?.table;
+  if (settingsTable !== undefined) out.add(settingsTable);
+  if (m.addOn?.settingsTable !== undefined) out.add(m.addOn.settingsTable);
+  for (const ref of settingReferences(m)) if (oneRow(ref.table)) out.add(ref.table);
+  return [...out].filter((ref) => declared.has(ref));
+}
+
+/**
+ * A setting is read from a table holding ONE row — or it reads whichever row
+ * the database returns first (another guest's arrival time). One-row: the
+ * app's settings table (its outbox's `settings.table`), or a table standing
+ * alone ({@link oneRowOf}). Anything else is refused; and on the server a
+ * create in a one-row table that already holds its row is refused, and every
+ * reader takes the row with the lowest key (`crud/settings-row.ts`).
+ */
+function settingTableIssues(m: OneRowManifest): ReferenceIssue[] {
+  const oneRow = oneRowOf(m);
   return settingReferences(m)
     .filter((ref) => !oneRow(ref.table))
     .map((ref) => ({
@@ -3968,6 +4059,7 @@ export interface RequiredTableShape {
   capacity?: Capacity | undefined;
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
+  leave?: z.infer<typeof leaveSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;
   states?: States | undefined;
   builtOn?: string | undefined;
@@ -3977,6 +4069,10 @@ export interface RequiredTableShape {
   review?: z.infer<typeof reviewSchema> | undefined;
   belongs?: z.infer<typeof belongsSchema> | undefined;
   private?: true | undefined;
+  access?: 'named' | undefined;
+  readLog?: { subject: string } | undefined;
+  fromTemplate?: FromTemplate | undefined;
+  expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
 }
 
@@ -4112,6 +4208,12 @@ export const appManifestSchema = z
     people: peopleSchema.optional(),
     /** Where the app keeps what a carrier needs of an order (see `shipping.ts`). Without it, no real carrier is called for this app. */
     shipping: shippingSchema.optional(),
+    /** The table of the app's own staff, and which account each row is (see `staff-accounts.ts`). */
+    staffAccounts: staffAccountsSchema.optional(),
+    /** How one file builds each of those people's rows (see `person-import.ts`). */
+    personImport: personImportSchema.optional(),
+    /** What the app keeps, for how long, and what happens then (see `record-classes.ts`). */
+    recordClasses: recordClassesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
     /** A self-made app's icon, a lucide name (see `saved-apps.ts`). */
@@ -4126,11 +4228,14 @@ export const appManifestSchema = z
   .refine(compatibilityWindowOrdered, { ...WINDOW_MESSAGE, path: [...WINDOW_MESSAGE.path] })
   .refine(sidesAreDistinct, { ...SIDES_MESSAGE, path: [...SIDES_MESSAGE.path] })
   .superRefine((m, ctx) => {
+    for (const issue of staffAccountsIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of personImportIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of phoneSideIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of embedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4333,6 +4438,7 @@ export function installsLikeAnApp(m: Manifest): boolean {
       table.capacity !== undefined ||
       table.booking !== undefined ||
       table.occupies !== undefined ||
+      table.leave !== undefined ||
       table.unique !== undefined ||
       table.indexes !== undefined ||
       table.postings !== undefined ||
@@ -4928,6 +5034,10 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
   const settingsOf = new Set([m.key, ...(m.addOns?.suggests ?? []).map((need) => need.key)]);
   (m.roles ?? []).forEach((role, r) => {
     if (role.screensOnly !== undefined) out.push({ path: ['roles', r, 'screensOnly'], message: 'an add-on has no screens outside the dashboard, so its roles are never screensOnly' });
+    if (role.invitedByApp !== undefined) out.push({ path: ['roles', r, 'invitedByApp'], message: 'who gets an account is said by an app\'s roles, never an add-on\'s' });
+    if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
+    if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
+    if ((role.permissions ?? []).includes('leave:@:report')) out.push({ path: ['roles', r, 'permissions'], message: '"leave:@:report" is given by an app\'s role, never an add-on\'s' });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];
       const [resource, ref, action] = grant.split(':');

@@ -36,7 +36,7 @@ export interface ExportOptions {
 }
 
 export interface ExportSource {
-  kind: 'table' | 'view' | 'page';
+  kind: 'table' | 'view' | 'page' | 'leave-report';
   table?: string | null | undefined;
   viewId?: string | null | undefined;
   filters?: unknown[] | undefined;

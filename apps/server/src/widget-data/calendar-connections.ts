@@ -25,7 +25,7 @@ export type ShapedConnections =
   | { shape: 'single-metric'; value: number }
   | { shape: 'categorical'; items: { key: string; label: string; value: number }[]; total: number };
 
-const NOT_HERE = ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'people', 'daysSince', 'team', 'occupancy'] as const;
+const NOT_HERE = ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'people', 'daysSince', 'team', 'occupancy', 'leave'] as const;
 
 export async function answerCalendarConnections(input: {
   descriptor: QueryDescriptor;

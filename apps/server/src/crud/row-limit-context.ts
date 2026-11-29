@@ -15,7 +15,7 @@ import { venueClock } from './venue-time.js';
 
 export async function rowLimitContextOf(
   meta: MetaDb,
-  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach'>,
+  set: Pick<PermissionSet, 'superAdmin' | 'rowLimits' | 'reach' | 'named'>,
   connectionId: string,
   model: Pick<EffectiveModel, 'tables' | 'relations' | 'dialect'>,
   now: Date = new Date(),

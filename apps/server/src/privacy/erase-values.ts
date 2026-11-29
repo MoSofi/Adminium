@@ -32,6 +32,9 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 /** The reserved domain an erased unique address is written on. */
 export const ERASED_DOMAIN = 'erased.invalid';
 
+/** An address on that domain: an erased account's, or an erased row's. Nobody types one in, and no account with one comes back. */
+export const isErasedAddress = (email: string): boolean => email.trim().toLowerCase().endsWith(`@${ERASED_DOMAIN}`);
+
 /** What a column is to the person: their address, their name, another field of theirs, or their details kept as JSON. */
 export type ErasedRole = 'email' | 'name' | 'other' | 'json';
 

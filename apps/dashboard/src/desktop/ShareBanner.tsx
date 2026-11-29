@@ -9,10 +9,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { RadioTower } from 'lucide-react';
 
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { getDesktopApi } from '../lib/desktop-runtime.js';
 
 export function ShareBanner(): ReactNode {
+  // Mounted inside the desktop app only, in a boundary of its own.
+  useCommonWords();
   const project = getDesktopApi()?.project;
   const [shared, setShared] = useState(false);
   useEffect(() => {

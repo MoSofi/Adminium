@@ -409,6 +409,21 @@ describe('undo store', () => {
     expect(store.consume('undo_ffffffffffffffffffffffffffffffff')).toEqual({ status: 'unknown' });
   });
 
+  it('reads a token without spending it, and spends it once', () => {
+    const store = new UndoStore(() => 1_000_000);
+    const { token } = store.issue(entry);
+    const seen = store.peek(token);
+    if (seen.status !== 'ok') throw new Error('expected a live token');
+    expect(store.peek(token).status).toBe('ok');
+    expect(store.take(token, seen.entry)).toBe(true);
+    expect(store.take(token, seen.entry)).toBe(false);
+    expect(store.peek(token)).toEqual({ status: 'unknown' });
+    // An entry from another token does not spend this one.
+    const other = store.issue(entry);
+    expect(store.take(other.token, seen.entry)).toBe(false);
+    expect(store.peek(other.token).status).toBe('ok');
+  });
+
   it('rowsEqual normalizes dates and bigints', () => {
     const a = { at: new Date('2026-01-01T00:00:00Z'), n: 1n };
     const b = { at: '2026-01-01T00:00:00.000Z', n: '1' };

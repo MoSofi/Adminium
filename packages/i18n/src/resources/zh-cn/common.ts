@@ -43,7 +43,13 @@ export default {
       "submit": "登录",
       "invalid": "邮箱或密码不正确。",
       "rateLimited": "尝试次数过多——请一分钟后再试。",
-      "failed": "登录失败。请检查网络连接后重试。"
+      "failed": "登录失败。请检查网络连接后重试。",
+      "identifier": "邮箱或登录名",
+      "identifierInvalid": "请输入您的邮箱或登录名。",
+      "invalidIdentifier": "登录名或邮箱与密码不匹配。",
+      "passwordSetSubtitleName": "请使用您的邮箱或登录名以及刚设置的密码登录。",
+      "haveCode": "有代码？",
+      "idle": "由于一段时间未使用，您已被退出登录。屏幕上没有留下任何内容。"
     },
     "forgot": {
       "title": "重置密码",
@@ -59,7 +65,10 @@ export default {
       "smtpUnconfigured": "此 Adminium 未配置邮件服务器，无法发送重置链接。请让管理员为你重置密码。",
       "subtitle": "输入你的邮箱地址，我们会给你发送重置链接。",
       "sentBody": "我们已将重置链接发送至 {email}，链接将在 15 分钟后失效。",
-      "resendHint": "没有收到？"
+      "resendHint": "没有收到？",
+      "subtitleName": "请输入您的邮箱或登录名。",
+      "nameSentTitle": "接下来",
+      "nameSentBody": "如果该账户有邮箱地址，重置链接正在发送。如果您使用登录名且没有邮箱，请向工作单位索取新的登录链接。"
     },
     "reset": {
       "title": "设置密码",
@@ -101,6 +110,32 @@ export default {
       "signedInAs": "已登录为 {name}",
       "codeInvalid": "该验证码无效。请尝试应用中最新的验证码。"
     }
+  },
+  "slipCode": {
+    "title": "输入您的代码",
+    "subtitle": "代码在工作单位给您的纸条上。",
+    "label": "代码",
+    "invalid": "请输入纸条上的代码。",
+    "submit": "继续",
+    "back": "返回登录",
+    "failedTitle": "此代码无效",
+    "failedBody": "请与纸条核对。如果仍然无效，请向工作单位索取新的代码。"
+  },
+  "confirmPerson": {
+    "title": "这是您的员工记录吗？",
+    "checking": "正在确认登录身份…",
+    "signedOutBody": "请使用您自己的账户登录后回答。在此之前不会有任何更改。",
+    "signIn": "登录",
+    "signedInBody": "您当前以 {name} 的身份登录。选择“是”后，您工作单位的一条员工记录将关联到此账户。请仅在工作单位要求时这样做。",
+    "confirm": "是的，这是我",
+    "otherAccount": "使用其他账户",
+    "doneTitle": "已完成关联",
+    "doneBody": "您的员工记录现已归属此账户。",
+    "deadTitle": "此链接无效",
+    "deadBody": "链接可能已过期、已被使用、已被新链接取代，或属于其他账户。请向工作单位索取新链接，或使用其他账户登录。",
+    "failed": "操作未成功，请重试。",
+    "retry": "重试",
+    "continue": "继续"
   },
   "nav": {
     "home": "首页",
@@ -145,6 +180,7 @@ export default {
     "emptyPartsOff": "目前没有为你开启的内容。请联系管理员。",
     "teams": "团队",
     "otherDatabases": "其他数据库",
+    "recordKeeping": "记录保管",
     "texts": "短信"
   },
   "apps": {
@@ -368,7 +404,8 @@ export default {
       "failedBody": "不显示列表，以免被误认为已筛选的列表。",
       "showAll": "显示完整列表",
       "group": "来自链接的筛选"
-    }
+    },
+    "settingsLoading": "正在加载设置"
   },
   "mutation": {
     "created": "记录已创建",
@@ -1513,7 +1550,7 @@ export default {
     },
     "settings": {
       "title": "设置",
-      "description": "分组的偏好设置行，含开关与输入项。"
+      "description": "以表单显示一条记录的设置。"
     },
     "directory": {
       "title": "通讯录",

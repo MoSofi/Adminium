@@ -8,6 +8,7 @@
  * Requires `system:audit:read` (meta closed-set key `audit.read`).
  */
 import { workspaceScope } from '../../workspaces/list-filter.js';
+import { throughLoggedDoor } from '../../crud/read-log-door.js';
 import type { RowLimitContext } from '../../crud/row-limit.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { reachOfRequest } from '../../crud/row-reach-request.js';
@@ -20,6 +21,7 @@ import type { SnapshotView } from '../../crud/identifiers.js';
 import { readableImage, readViewOf } from '../../crud/read-view.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
+import { permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
 import { cursorText } from '../../security/nul-bytes.js';
 import {
   auditEntryReply,
@@ -123,17 +125,53 @@ async function limitsOf(request: FastifyRequest): Promise<Limited> {
   return out;
 }
 
-/** The names an entry's table may be kept under (`entityTable`) that this reader reaches only in part, per connection. */
-function tablesInPart(limited: Limited): { connectionId: string; tables: string[] | 'all' }[] {
+/** Whether a reader reaches only part of a table. A read-logged one is judged as its door would: an entry opens no row. */
+const readInPart = (rows: RowLimitContext, table: { id: string; readLog?: unknown }): boolean =>
+  rowTestOf(table.readLog === undefined ? rows : throughLoggedDoor(rows, table.id), table.id, 'read') !== null;
+
+/**
+ * The named tables a reader does not hold the very `read` of, per connection,
+ * in every spelling an entry may keep them under. An Admin's wildcard and
+ * `audit.read` show nothing of them: an entry holds a row's images.
+ */
+function namedOutOfReach(set: PermissionSet): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  // Spellings of one table share a bare name: an id (`public.letters`) and the name a file may keep (`letters`).
+  const groups = new Map<string, string[]>();
+  for (const key of set.named ?? []) {
+    const at = key.indexOf(':');
+    const table = key.slice(at + 1);
+    const group = `${key.slice(0, at)}:${table.slice(table.lastIndexOf('.') + 1)}`;
+    groups.set(group, [...(groups.get(group) ?? []), table]);
+  }
+  for (const [group, spellings] of groups) {
+    const connectionId = group.slice(0, group.indexOf(':'));
+    const holds = (table: string): boolean => permissionSetAllows(set, `table:${connectionId}:${table}:read`);
+    const ids = spellings.filter((table) => table.includes('.'));
+    const hidden = ids.length === 0 ? spellings.filter((table) => !holds(table)) : ids.filter((table) => !holds(table));
+    // The bare name stands for every table of that name: shown only to somebody who holds them all.
+    if (ids.length > 0 && hidden.length > 0) hidden.push(...spellings.filter((table) => !table.includes('.')));
+    if (hidden.length === 0) continue;
+    const known = out.get(connectionId) ?? new Set<string>();
+    for (const table of hidden) known.add(auditEntityKeyPart(table));
+    out.set(connectionId, known);
+  }
+  return out;
+}
+
+/** The names an entry's table may be kept under (`entityTable`) that this reader does not read whole, per connection. */
+function tablesInPart(limited: Limited, named: ReadonlyMap<string, ReadonlySet<string>>): { connectionId: string; tables: string[] | 'all' }[] {
   const out: { connectionId: string; tables: string[] | 'all' }[] = [];
-  for (const [connectionId, reach] of limited) {
-    if (reach === null) continue;
+  for (const connectionId of new Set([...limited.keys(), ...named.keys()])) {
+    const reach = limited.get(connectionId) ?? null;
     // Somebody something could limit, on a schema that cannot be read: nothing of that connection's tables.
-    if (reach === 'unreadable') out.push({ connectionId, tables: 'all' });
-    else {
-      const tables = reach.view.model.tables.filter((table) => rowTestOf(reach.rows, table.id, 'read') !== null).map((table) => auditEntityKeyPart(table.id));
-      if (tables.length > 0) out.push({ connectionId, tables });
+    if (reach === 'unreadable') {
+      out.push({ connectionId, tables: 'all' });
+      continue;
     }
+    const part = reach === null ? [] : reach.view.model.tables.filter((table) => readInPart(reach.rows, table)).map((table) => auditEntityKeyPart(table.id));
+    const tables = [...new Set([...part, ...(named.get(connectionId) ?? [])])];
+    if (tables.length > 0) out.push({ connectionId, tables });
   }
   return out;
 }
@@ -149,7 +187,7 @@ function tablesInPart(limited: Limited): { connectionId: string; tables: string[
  * so they are neither counted nor paged over; this takes out the few that
  * name a table only in what changed.
  */
-function withoutRowsOutOfReach(limited: Limited, entries: AuditEntryDto[]): AuditEntryDto[] {
+function withoutRowsOutOfReach(limited: Limited, named: ReadonlyMap<string, ReadonlySet<string>>, entries: AuditEntryDto[]): AuditEntryDto[] {
   const tableOf = (value: unknown): string | null => (typeof value === 'object' && value !== null && typeof (value as { table?: unknown }).table === 'string' ? (value as { table: string }).table : null);
   const out: AuditEntryDto[] = [];
   for (const entry of entries) {
@@ -157,6 +195,8 @@ function withoutRowsOutOfReach(limited: Limited, entries: AuditEntryDto[]): Audi
     const changes = entry.changes as { before?: unknown; after?: unknown } | null;
     const connectionId = typeof entity?.connectionId === 'string' ? entity.connectionId : entry.connectionId;
     const tables = [tableOf(entity), tableOf(changes?.before), tableOf(changes?.after)].filter((table): table is string => table !== null);
+    const hidden = connectionId === null ? undefined : named.get(connectionId);
+    if (hidden !== undefined && tables.some((table) => hidden.has(auditEntityKeyPart(table)))) continue;
     const reach = connectionId === null ? null : (limited.get(connectionId) ?? null);
     if (tables.length === 0 || reach === null) {
       out.push(entry);
@@ -165,7 +205,7 @@ function withoutRowsOutOfReach(limited: Limited, entries: AuditEntryDto[]): Audi
     if (reach === 'unreadable') continue;
     const whole = tables.every((name) => {
       const table = reach.view.linkTable(name) ?? reach.view.linkTable(reach.view.model.tables.find((one) => one.name === name)?.id ?? '');
-      return table !== null && rowTestOf(reach.rows, table.id, 'read') === null;
+      return table !== null && !readInPart(reach.rows, { id: table.id, readLog: table.table.readLog });
     });
     if (whole) out.push(entry);
   }
@@ -215,7 +255,8 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
       if (scope !== undefined && scope.size === 0) return { entries: [], nextCursor: null };
 
       const limited = await limitsOf(request);
-      const inPart = tablesInPart(limited);
+      const named = namedOutOfReach(await app.rbac.resolve(request));
+      const inPart = tablesInPart(limited, named);
       const base = () => {
         let q = meta.db.selectFrom('adminium_audit_log').selectAll();
         if (actorId !== undefined) q = q.where('actorId', '=', actorId);
@@ -264,7 +305,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         more = rows.length > limit;
         const page = rows.slice(0, limit);
         const last = page[page.length - 1];
-        const visible = withoutRowsOutOfReach(limited, page.map((row) => toDto(row as AuditRow)));
+        const visible = withoutRowsOutOfReach(limited, named, page.map((row) => toDto(row as AuditRow)));
         const room = limit - shown.length;
         shown.push(...visible.slice(0, room));
         // Cut short with entries to spare: the next page starts after the last one answered.
@@ -292,10 +333,11 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         .executeTakeFirst();
       if (row === undefined) throw new NotFoundError('Audit entry not found.', { id: request.params.id });
       const limited = await limitsOf(request);
-      const inPart = tablesInPart(limited);
+      const named = namedOutOfReach(await app.rbac.resolve(request));
+      const inPart = tablesInPart(limited, named);
       // An entry about a record of a table the reader reaches only in part, as the list leaves it out.
       const ofRecord = row.connectionId !== null && row.entityTable !== null && inPart.some((one) => one.connectionId === row.connectionId && (one.tables === 'all' || one.tables.includes(row.entityTable as string)));
-      const [entry] = ofRecord ? [] : await asReadBy(request, withoutRowsOutOfReach(limited, [toDto(row as AuditRow)]));
+      const [entry] = ofRecord ? [] : await asReadBy(request, withoutRowsOutOfReach(limited, named, [toDto(row as AuditRow)]));
       // An entry of a table whose rows the reader reaches only in part is, for them, not there.
       if (entry === undefined) throw new NotFoundError('Audit entry not found.', { id: request.params.id });
       return entry;

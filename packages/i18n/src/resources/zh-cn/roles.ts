@@ -96,7 +96,8 @@ export default {
     "textsReply": "回复客户短信",
     "shippingManage": "设置配送",
     "privacyManage": "查找、下载和管理某人的数据",
-    "privacyPeople": "查找、下载并删除某人的数据"
+    "privacyPeople": "查找、下载并删除某人的数据",
+    "privacyRecords": "查看保留内容和打开记录,并设置删除保留"
   },
   "rename": {
     "failed": "无法重命名该角色",

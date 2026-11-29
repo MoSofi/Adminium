@@ -25,6 +25,8 @@ export interface CreateSessionInput {
   userAgent?: string | null;
   /** "Keep me signed in" — decides the cookie's `Max-Age`. Default true. */
   persistent?: boolean;
+  /** This session's own idle limit in ms; absent, the server's. */
+  idleMs?: number | null;
 }
 
 export function sessionsRepo(meta: MetaDb) {
@@ -42,8 +44,11 @@ export function sessionsRepo(meta: MetaDb) {
         userAgent: input.userAgent ?? null,
         revokedAt: null,
         persistent: writeBool(meta, input.persistent ?? true),
+        idleMs: input.idleMs ?? null,
       };
-      await db.insertInto('adminium_sessions').values(row).execute();
+      // Left out when empty: a store on an older wave (a migration's own test) has no such column.
+      const { idleMs, ...always } = row;
+      await db.insertInto('adminium_sessions').values(idleMs === null ? always : row).execute();
       return row;
     },
 
@@ -88,14 +93,15 @@ export function sessionsRepo(meta: MetaDb) {
 
     /**
      * Throttled `last_seen_at` bump: writes only when the previous value is at
-     * least {@link SESSION_TOUCH_INTERVAL_MS} old. Returns true when written.
+     * least `interval` old ({@link SESSION_TOUCH_INTERVAL_MS} unless a session
+     * with a short idle limit needs it sooner). Returns true when written.
      */
-    async touch(sessionId: string, at: number = Date.now()): Promise<boolean> {
+    async touch(sessionId: string, at: number = Date.now(), interval: number = SESSION_TOUCH_INTERVAL_MS): Promise<boolean> {
       const res = await db
         .updateTable('adminium_sessions')
         .set({ lastSeenAt: at })
         .where('id', '=', sessionId)
-        .where('lastSeenAt', '<=', at - SESSION_TOUCH_INTERVAL_MS)
+        .where('lastSeenAt', '<=', at - interval)
         .executeTakeFirst();
       return Number(res.numUpdatedRows) === 1;
     },

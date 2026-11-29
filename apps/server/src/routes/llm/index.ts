@@ -27,6 +27,7 @@
  * {@link LlmRoutesDeps}.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { reachOfRequest } from '../../crud/row-reach-request.js';
 import { parseDatabaseModel, type DatabaseModel } from '@adminium/engine';
@@ -308,7 +309,7 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
     if (run.createdBy !== null && run.createdBy === actorIdOf(request)) return run;
     const reach = await reachOfRequest(meta, request, run.connectionId);
     if (reach === null) return run;
-    if (reach === 'unreadable' || reach.view.model.tables.some((table) => table.private !== true && rowTestOf(reach.rows, table.id, 'read') !== null)) return gone();
+    if (reach === 'unreadable' || reach.view.model.tables.some((table) => !closedToOthers(table) && rowTestOf(reach.rows, table.id, 'read') !== null)) return gone();
     return run;
   }
 
@@ -756,7 +757,9 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
       '/llm/runs/:id/undo/:token',
       { preHandler: guard, schema: { params: runUndoParams, response: { 200: runUndoReply } } },
       async (request) => {
-        const consumed = undoStore.consume(request.params.token);
+        // Read, not spent: only an undo that will go ahead uses the token up (`take`, below).
+        const { token } = request.params;
+        const consumed = undoStore.peek(token);
         if (consumed.status === 'unknown') {
           throw new NotFoundError('Unknown or already-used undo token.', { runId: request.params.id });
         }
@@ -770,6 +773,9 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
         // Only the user who applied the run may undo it (mirrors the CRUD undo).
         if (entry.userId !== null && entry.userId !== actorIdOf(request)) {
           throw new ForbiddenError('Only the user who applied this run can undo it.', 'FORBIDDEN', {});
+        }
+        if (!undoStore.take(token, entry)) {
+          throw new NotFoundError('Unknown or already-used undo token.', { runId: request.params.id });
         }
         await applyService.undoApply(entry.undo);
         await app.rbac.audit(request, {

@@ -1056,6 +1056,14 @@ export default {
     "notice": "Ouvrez ce lien en étant connecté à ce compte. Il ne fonctionne qu’une fois et expire dans {expiresInHours} heures. Si vous ne connaissez pas ce compte, ignorez cet e-mail : rien ne change.",
     "subject": "Confirmez votre nouvelle adresse de connexion à {appName}"
   },
+  "personLinkConfirm": {
+    "action": "Oui, c’est moi",
+    "heading": "Est-ce bien vous ?",
+    "intro": "Bonjour {name}, {appName} a une fiche du personnel à votre nom et souhaite la relier au compte avec lequel vous vous connectez en tant que {email}.",
+    "name": "Confirmer qu’une fiche du personnel est la vôtre",
+    "notice": "Ouvrez ce lien en étant connecté à ce compte. Il ne fonctionne qu’une fois et expire dans {expiresInDays} jours. Si ce n’est pas vous, ignorez cet e-mail et rien ne changera.",
+    "subject": "Confirmez votre fiche du personnel sur {appName}"
+  },
   "textMarketingConfirm": {
     "name": "Confirmer les SMS promotionnels",
     "subject": "Confirmez les offres par SMS de {business}",
@@ -1076,5 +1084,121 @@ export default {
       "alone": "{business} : ce numéro n'est pas consulté."
     },
     "test": "SMS de test envoyé par Adminium. Votre connexion SMS fonctionne."
+  },
+  "leaveExpiry": {
+    "yearly": {
+      "carryAndLapse": "Il vous reste {left, plural, one {# jour} other {# jours}} de {year}. Jusqu’à {carry, plural, one {# jour est reporté} other {# jours sont reportés}} jusqu’au {carryUntil}, et ceux que vous n’aurez pas pris d’ici là pourront être perdus. Les {atRisk, plural, one {# autre jour peut} other {# autres jours peuvent}} être perdus après le {yearEnd} : merci de les prendre d’ici là.",
+      "carryOnly": "Il vous reste {left, plural, one {# jour} other {# jours}} de {year}. Ils sont reportés jusqu’au {carryUntil}. Ceux que vous n’aurez pas pris d’ici là pourront être perdus.",
+      "lapseOnly": "Il vous reste {left, plural, one {# jour} other {# jours}} de {year}. Merci de les prendre d’ici le {yearEnd}, sinon ils pourront être perdus."
+    },
+    "fresh": "Il vous reste encore {left, plural, one {# jour} other {# jours}} de {year}. Merci de les prendre d’ici le {takeBy}, sinon ils pourront être perdus.",
+    "keep": "Merci de conserver cet e-mail. C’est la trace écrite de cet avis."
+  },
+  "leaveLimits": {
+    "englandWales": {
+      "irregularHours": "Ne convient pas aux salariés à horaires irréguliers ou à l’année partielle : leurs congés s’acquièrent à 12,07 % des heures travaillées, ce que ce modèle ne compte pas.",
+      "firstYear": "Donne d’emblée à un nouvel arrivant ses jours de l’année, au prorata. La règle selon laquelle un salarié acquiert un douzième par mois pendant sa première année est laissée à la politique.",
+      "leaveYear": "L’année de congés va de janvier à décembre. Une année de congés qui commence un autre jour (souvent le 1er avril) n’est pas prise en charge.",
+      "carry": "Reporte de lui-même jusqu’à 5 jours jusqu’au 31 mars. Les jours qu’une personne n’a pas pu prendre pour maladie ou congé familial ne sont reportés que si les RH enregistrent un motif.",
+      "sickPay": "Enregistre les arrêts maladie mais ne calcule pas l’indemnité légale de maladie (Statutory Sick Pay).",
+      "toil": "Le repos compensateur n’a pas de règle légale : tout repos compensateur (TOIL) relève de la seule politique.",
+      "holidayPay": "Ne calcule aucune indemnité de congés : ni la moyenne sur 52 semaines pour une rémunération variable, ni le paiement des jours non pris au départ. Le relevé de départ donne les jours."
+    },
+    "germany": {
+      "sixDays": "Compte en semaines de cinq jours : 20 jours légaux. Une personne qui travaille six jours par semaine a droit à 24 selon la loi, ce que ce modèle ne calcule pas.",
+      "waiting": "Ne retient pas les jours d’un nouvel arrivant pendant la période d’attente de six mois (Wartezeit) : ils peuvent être pris dès le premier jour.",
+      "extraByLaw": "N’ajoute pas les jours que d’autres lois ou accords accordent : 5 de plus pour une personne lourdement handicapée (SGB IX, article 208), davantage pour les jeunes (JArbSchG), ou ceux d’une convention collective (Tarifvertrag). Fixez-les dans la politique.",
+      "extraLikeStatutory": "Traite les jours supplémentaires comme les jours légaux : ils ne sont perdus qu’après un avis et sont conservés pendant une maladie. Un contrat peut en décider autrement.",
+      "carry": "Ne reporte rien de lui-même. Les jours reportés jusqu’au 31 mars pour des raisons urgentes de service ou personnelles (BUrlG, article 7) demandent un motif enregistré par les RH.",
+      "holidays": "Reprend les jours fériés de chaque site, qui varient selon le Land, depuis le module des jours fériés : il ne tient pas de calendrier propre.",
+      "pay": "Ne calcule ni l’indemnité de congés (la moyenne sur 13 semaines), ni la prime de vacances (Urlaubsgeld), ni le paiement des jours non pris au départ (Urlaubsabgeltung). Le relevé de départ donne les jours."
+    },
+    "us": {
+      "noFloor": "Il n’existe pas de minimum fédéral : les jours par an sont ceux de la politique, 15 tant que les RH n’ont pas confirmé un chiffre.",
+      "sickLeave": "Enregistre les congés maladie, mais pas les lois des États ou des villes sur les congés maladie payés : ce qui s’acquiert, est plafonné et est reporté.",
+      "noCap": "Ne plafonne pas ce qui s’accumule et ne laisse rien expirer. Une politique avec un plafond, ou avec des jours perdus en fin d’année (certains États l’interdisent), n’est pas prise en charge.",
+      "payout": "Ne calcule pas le paiement des jours non pris au départ, que certains États imposent. Le relevé de départ donne les jours.",
+      "earning": "Acquiert les jours mois par mois, pas selon les heures travaillées.",
+      "family": "Ne compte ni les 12 semaines de congé non payé et protégé prévues par le FMLA, ni les congés familiaux des États."
+    },
+    "france": {
+      "units": "Compte en jours ouvrés d’une semaine de cinq jours : 25 par an, et non 30 jours ouvrables comptés du lundi au samedi.",
+      "fractionnement": "N’ajoute pas le ou les deux jours de fractionnement dus quand une partie du congé principal est prise hors de la période du 1er mai au 31 octobre. Ajoutez-les à la main.",
+      "absences": "Acquiert le taux plein pour chaque mois d’emploi : ne réduit pas ce qui est acquis pendant un arrêt maladie (2 jours ouvrables par mois) ni pendant les autres absences non assimilées à du travail effectif.",
+      "takingPeriod": "Garde les jours d’une période de référence jusqu’au 31 décembre qui suit sa fin et reporte le reste au 31 mai. Une entreprise qui fixe une autre période de prise doit vérifier ses dates.",
+      "sickness": "Ne compte pas les 15 mois dont dispose une personne de retour d’arrêt maladie pour prendre ses jours, à partir de l’information reçue à son retour. Enregistrez un motif de report."
+    },
+    "denmark": {
+      "fifthWeek": "Ne reporte pas la cinquième semaine d’office : la reporter à la période de congé suivante exige un accord écrit avant le 31 décembre. Enregistrez-le comme motif de report, pour les seuls jours au-delà de 20.",
+      "hindrance": "Ne reporte pas les jours qu’un empêchement (maladie, congé parental) a empêché de prendre. Enregistrez un motif de report, jusqu’à quatre semaines.",
+      "holidayPay": "Ne calcule aucune indemnité de congé : ni ce qui est versé au fonds de congés du marché du travail, ni ce qui est payé pour la cinquième semaine.",
+      "partMonths": "Acquiert pour chaque mois d’emploi et répartit un mois incomplet au prorata des jours calendaires. Ne distingue pas le congé payé de l’indemnité de congé.",
+      "feriefridage": "Compte les jours ajoutés par un accord (feriefridage) avec les congés, selon les mêmes règles. Les règles propres de l’accord ne sont pas modélisées."
+    },
+    "czechia": {
+      "hours": "Compte en jours sur une semaine régulière. Le Code du travail compte le congé en heures : pour des postes de durée inégale ou un horaire irrégulier, ce préréglage ne convient pas.",
+      "weeksWorked": "Compte chaque semaine d’emploi comme travaillée. Les semaines que le Code du travail ne compte pas (congé sans solde, absence injustifiée, maladie ou autre absence au-delà de 20 semaines) acquièrent quand même du congé ici, et les semaines au-delà de 52 n’ajoutent rien.",
+      "publicEmployers": "N’impose pas leurs 5 semaines (25 jours) aux employeurs publics ni leurs 8 aux enseignants : saisissez le chiffre.",
+      "rounding": "Arrondit au millième de jour supérieur, et non à l’heure entière suivante.",
+      "carry": "Reporte tout le reste jusqu’à la fin de l’année suivante. Le Code du travail ne fixe aucune date de fin du droit : consultez votre conseiller avant de laisser des jours reportés se perdre."
+    }
+  },
+  "signInIssued": {
+    "body": "Les RH ont créé un nouvel accès à votre compte, et il a servi à définir votre mot de passe. Si ce n’était pas vous, prévenez les RH ou la personne qui gère les comptes ici.",
+    "title": "Les RH ont émis une connexion pour vous le {date}"
+  },
+  "leaveFigures": {
+    "weeks": {
+      "approved": "Approuvée",
+      "waiting": "En attente"
+    },
+    "closing": {
+      "carries": "Report",
+      "wouldLapse": "Expireraient",
+      "noNotice": "Sans expiration (pas d’avis)",
+      "away": "Sans expiration (absence)"
+    },
+    "teams": {
+      "none": "Sans équipe"
+    },
+    "tiles": {
+      "people": "Personnes",
+      "active": "En poste",
+      "joining": "Arrivée",
+      "leaving": "Départ",
+      "awayToday": "Absences du jour",
+      "waiting": "En attente de décision",
+      "waitingManager": "Chez un·e responsable",
+      "waitingHr": "Chez les RH",
+      "waitingChange": "Modifications demandées",
+      "taken": "Pris, jours",
+      "booked": "Posés, jours",
+      "pending": "En attente, jours"
+    },
+    "needsYou": {
+      "what": "Quoi",
+      "contested": "Jours disputés",
+      "atHr": "En attente chez les RH",
+      "notices": "Avis de fin d’année",
+      "starts": "Arrivées",
+      "lastDay": "Dernier jour",
+      "confidential": "Documents confidentiels arrivant à échéance"
+    }
+  },
+  "leaveWeekly": {
+    "heading": "Absents la semaine prochaine · {range}",
+    "range": "du {first} au {last}",
+    "line": "{name} : {days}",
+    "morning": "{day} (matin)",
+    "afternoon": "{day} (après-midi)",
+    "why": "Vous recevez cette note une fois par semaine parce que des personnes de votre équipe vous sont rattachées. Elle dit qui est absent, jamais pourquoi.",
+    "decisions": "Décisions en attente · {count}",
+    "decision": "Absence · {dates} · {days, plural, one {# jour} other {# jours}}",
+    "openQueue": "Ouvrir la file : {address}",
+    "queueClear": "File vide. Rien ne vous attend.",
+    "fullHouse": "Équipe au complet. Personne de votre équipe n’est absent la semaine prochaine."
+  },
+  "leaveFeed": {
+    "away": "Absence"
   }
 } as const;

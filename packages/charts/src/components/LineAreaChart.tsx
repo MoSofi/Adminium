@@ -10,6 +10,7 @@ import type { PointerEvent, ReactNode } from 'react';
 
 import { areaPath, linePath, nearestIndexByX } from '../geometry/lineArea.js';
 import { categoricalPointScale, linearYScale, timeScale } from '../geometry/scales.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { extent, niceTicks } from '../utils/stats.js';
 import { formatCompact, formatShortDate } from '../utils/format.js';
@@ -173,6 +174,7 @@ export function LineAreaChart({
                   x={xFor(data[0] as LineAreaPoint)}
                   y={innerHeight + 15}
                   textAnchor={isTime || !rtl ? 'start' : 'end'}
+                  {...physicalTextProps(rtl)}
                 >
                   {formatX((data[0] as LineAreaPoint).x)}
                 </text>
@@ -181,6 +183,7 @@ export function LineAreaChart({
                   x={xFor(data.at(-1) as LineAreaPoint)}
                   y={innerHeight + 15}
                   textAnchor={isTime || !rtl ? 'end' : 'start'}
+                  {...physicalTextProps(rtl)}
                 >
                   {formatX((data.at(-1) as LineAreaPoint).x)}
                 </text>

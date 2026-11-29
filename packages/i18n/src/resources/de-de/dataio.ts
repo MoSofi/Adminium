@@ -96,7 +96,10 @@ export default {
     "statusExpired": "Abgelaufen",
     "emptyTitle": "Noch keine Exporte",
     "emptyBody": "Oben einen anfordern — Artefakte erscheinen hier mit ihrem Status.",
-    "new": "Neuer Export"
+    "new": "Neuer Export",
+    "leaveReport": {
+      "sampleSkipped": "{count, plural, one {# Zeile zu einer Beispielperson wurde weggelassen. In dieser Datei stehen nur echte Mitarbeitende.} other {# Zeilen zu Beispielpersonen wurden weggelassen. In dieser Datei stehen nur echte Mitarbeitende.}}"
+    }
   },
   "builder": {
     "title": "Neuer Export",
@@ -296,6 +299,67 @@ export default {
     },
     "toast": {
       "started": "Export gestartet"
+    }
+  },
+  "recordsStatement": {
+    "period": {
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
+      "months": "{count, plural, one {# Monat} other {# Monate}}",
+      "years": "{count, plural, one {# Jahr} other {# Jahre}}"
+    },
+    "keep": {
+      "from": "{period} ab {column}",
+      "untilDeleted": "Bis jemand es löscht",
+      "untilRead": "Bis zum Lesen, danach noch {period}",
+      "session": "Bis Sie sich abmelden, höchstens {period}",
+      "floor": "{period}, und nie weniger als ein Jahr, solange Einträge protokolliert werden"
+    },
+    "then": {
+      "delete": "Danach gelöscht",
+      "empty": "Danach werden {columns} geleert, der Rest bleibt",
+      "bundle": "Danach mit seinem Urlaubsjahr gelöscht"
+    },
+    "law": {
+      "tax": "Das Steuerrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
+      "health": "Das Gesundheitsrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
+      "contract": "Das Vertragsrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
+      "safety": "Das Arbeitsschutzrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen."
+    },
+    "readers": {
+      "qualified": "{role} ({limits})",
+      "none": "Keine Rolle liest es",
+      "private": "Nur die Person, um die es geht",
+      "you": "Sie",
+      "maker": "Wer die Datei erstellt hat"
+    },
+    "limits": {
+      "own": "die eigenen Einträge",
+      "team": "die Einträge des eigenen Teams",
+      "some": "einige Einträge",
+      "columns": "einige Spalten"
+    },
+    "table": {
+      "named": "Nur eine Rolle, die diese Tabelle ausdrücklich nennt, kann sie lesen.",
+      "logged": "Jedes Öffnen wird im Leseprotokoll vermerkt."
+    },
+    "server": {
+      "activity-log": "Das Aktivitätsprotokoll: wer einen Eintrag geändert hat, und wann",
+      "read-log": "Das Leseprotokoll: wer einen protokollierten Eintrag geöffnet hat, und wann",
+      "sign-ins": "Anmeldungen an den Bildschirmen der App: wann, ohne Adresse oder Gerät",
+      "notifications": "Hinweise an Sie, und wann Sie sie gelesen haben",
+      "sessions": "Ihre angemeldeten Sitzungen",
+      "exports": "Dateien, die Mitarbeitende aus einer Tabelle exportieren"
+    },
+    "always": {
+      "top-administrator": "Die Person, die diesen Server betreibt, kann technisch alles öffnen. Jedes Mal, wenn sie über Adminium einen protokollierten Eintrag öffnet, wird das im Leseprotokoll vermerkt.",
+      "outside-the-log": "Wer direkten Zugriff auf die Datenbank oder die Festplatte des Servers hat, liegt außerhalb dessen, was eine App protokollieren kann.",
+      "holds": "Ein Eintrag, der zurückgehalten wird, bleibt über seine Frist hinaus bestehen, bis die Zurückhaltung aufgehoben wird.",
+      "away-colleagues": "Während Sie abwesend sind, sehen Kolleginnen und Kollegen nur, dass Sie abwesend sind, und nur bis heute. Den Grund sehen sie nie.",
+      "away-planned": "Freie Tage, die noch nicht begonnen haben, sehen Kolleginnen und Kollegen als „Abwesend“.",
+      "away-managers": "Ihre Führungskraft und die Personalabteilung sehen die vollständigen Daten und die Art.",
+      "account-number": "Führungskräfte sehen auf den Einträgen ihrer Mitarbeitenden eine interne Kontonummer. Sie nennt niemanden und öffnet nichts.",
+      "exports-name-no-row": "Ein Export nennt keinen Eintrag, daher wird er bei einer Löschung nicht durchsucht. Er wird gelöscht, wenn seine Frist endet."
     }
   }
 } as const;

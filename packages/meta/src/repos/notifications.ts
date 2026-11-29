@@ -15,6 +15,8 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumNotificationsTable } from '../schema/tables.js';
+import { holdsNothing, refIsHeld, sweepKeeping } from './held-sweep.js';
+import type { HeldKeys } from './holds.js';
 import { DAY_MS, affected, packJson, readJsonOrNull } from './util.js';
 
 export interface Notification {
@@ -37,6 +39,8 @@ export interface CreateNotificationInput {
   kind: string;
   /** Defaults to the system actor label (ia-mapping keeper). */
   actorLabel?: string | undefined;
+  /** The account `actorLabel` names, when a person did it: their erasure finds the notice by it. */
+  actorId?: string | null | undefined;
   title: string;
   body?: string | null | undefined;
   entity?: Record<string, unknown> | null | undefined;
@@ -83,6 +87,7 @@ export function notificationsRepo(meta: MetaDb) {
         userId: input.userId,
         kind: input.kind,
         actorLabel: input.actorLabel ?? SYSTEM_ACTOR_LABEL,
+        actorId: input.actorId ?? null,
         title: input.title,
         body: input.body ?? null,
         entity: input.entity === null || input.entity === undefined ? null : packJson(input.entity),
@@ -91,6 +96,7 @@ export function notificationsRepo(meta: MetaDb) {
         createdAt: at,
       };
       await db.insertInto('adminium_notifications').values(row).execute();
+      // The actor's account stays in the store: a notice is shown with the name alone.
       return decode(row as Selectable<AdminiumNotificationsTable>);
     },
 
@@ -162,12 +168,27 @@ export function notificationsRepo(meta: MetaDb) {
      * counted from when it was read. An unread notice has a NULL `read_at`, so
      * it is never swept: nobody has seen it yet.
      */
-    async gc(at: number, days: number): Promise<number> {
-      const res = await db
-        .deleteFrom('adminium_notifications')
-        .where('readAt', '<', at - days * DAY_MS)
-        .executeTakeFirst();
-      return affected(res.numDeletedRows);
+    async gc(at: number, days: number, held?: HeldKeys): Promise<number> {
+      const cutoff = at - days * DAY_MS;
+      if (held === undefined || holdsNothing(held)) {
+        const res = await db.deleteFrom('adminium_notifications').where('readAt', '<', cutoff).executeTakeFirst();
+        return affected(res.numDeletedRows);
+      }
+      return sweepKeeping({
+        read: (after, limit) => {
+          const page = db.selectFrom('adminium_notifications').select(['id', 'userId', 'entity']).where('readAt', '<', cutoff);
+          return (after === null ? page : page.where('id', '>', after)).orderBy('id').limit(limit).execute();
+        },
+        keep: (row) => {
+          if (held.users.has(row.userId)) return true;
+          try {
+            return refIsHeld(held, readJsonOrNull<Record<string, unknown>>(row.entity));
+          } catch {
+            return true;
+          }
+        },
+        remove: async (ids) => affected((await db.deleteFrom('adminium_notifications').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows),
+      });
     },
   };
 }

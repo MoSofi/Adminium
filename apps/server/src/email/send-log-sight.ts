@@ -20,9 +20,10 @@
  * the fields the reader sees on every row of the run, so a masked reader
  * cannot find a person by typing their address.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import type { MetaDb } from '@adminium/meta';
 
-import { UNMASK_PERMISSION } from '../crud/mask.js';
+import { unmaskAllows } from '../crud/mask.js';
 import { readViewOf } from '../crud/read-view.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { peopleTablesOf } from '../people/tables-of.js';
@@ -52,13 +53,13 @@ export async function personSightOf(meta: MetaDb, set: PermissionSet, connection
   }
   const wholeTable = whole.linkTable(tableId);
   if (wholeTable === null) return NONE;
-  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || wholeTable.table.private === true) return NONE;
+  if (!permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read`) || closedToOthers(wholeTable.table)) return NONE;
   const declared = await peopleTablesOf(meta).of(connectionId, whole.model, wholeTable.id);
   if (declared === null || declared.email === null) return NONE;
   const table = readViewOf(whole, set).linkTable(wholeTable.id) ?? wholeTable;
   const email = table.columns.get(declared.email);
   if (email === undefined || email.secret || email.unreadable === true) return NONE;
-  const canReadPii = permissionSetAllows(set, UNMASK_PERMISSION) || permissionSetAllows(set, `table:${connectionId}:${wholeTable.id}:read_pii`);
+  const canReadPii = unmaskAllows(set, connectionId, wholeTable.id);
   const address = shown(email, canReadPii);
   // The name the log keeps came from the declared name column; with none declared, it goes with the address.
   const name = declared.name === null ? address : shown(table.columns.get(declared.name), canReadPii);

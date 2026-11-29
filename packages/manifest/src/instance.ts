@@ -55,6 +55,7 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'sign-in-code',
   'email-changed',
   'email-change-confirm',
+  'person-link-confirm',
   'sign-in-link',
   'details-deleted',
   'payment-link',

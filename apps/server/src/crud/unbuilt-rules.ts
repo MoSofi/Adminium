@@ -143,6 +143,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'email.onlyWith',
   'email.onlyWithout',
   'outbox.pages.app',
+  // Stamped when the relay accepts a mail, emptied by a bounce (outbox/sender.ts).
+  'outbox.relayAcceptedAt',
   // Rows found by a table and a row: an add-on's rows for an order, listed in mail and in a document.
   'rows.pair',
   // A row opened by its own code: a code of another length is refused before the lookup, and a miss is held against the cards' count.
@@ -201,6 +203,26 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // both inside that same test, on every door that carries it.
   'rows.several',
   'listing.while',
+  // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
+  'belongs.identity',
+  // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
+  'roles.peopleManage',
+  'roles.leaveReport',
+  // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
+  'changes.notLoop',
+  // A copy emptied when its link is (`crud/decided-columns.ts`).
+  'copy.clearsWithLink',
+  // A date a followed copy moves, worked out again in the follow (`crud/follow.ts`).
+  'stamp.follows',
+  // A row made from a template gets the template's tasks in the same write (`crud/from-template.ts`).
+  'table.fromTemplate',
+  // A read-logged table's rows counted each morning, the count logged and told to its holders (`privacy/records-expiring.ts`).
+  'table.expiryNotice',
+  // The app's table of people and the roles its door gives: read by the door (`people-accounts/`).
+  'staffAccounts',
+  'roles.invitedByApp',
+  // A role held by whoever a staff column names (`people-accounts/reconcile.ts`).
+  'roles.followsFrom',
   // A record's button that hands its row to anybody a role could not otherwise name.
   'states.handOver',
   // …and the old owner's child rows it moves in the same write, each as its own update (routes/data/index.ts carriedChildren).
@@ -213,6 +235,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'app.seeds',
   // A row takes a resource for a time: no two overlap, within the resource's hours; held by the lock a booking's write holds.
   'table.occupies',
+  // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
+  'table.leave',
+  // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
+  'table.leave.absenceByTeam',
   // A running number a sample's rows may take: only the check of a sample file reads the mark, the write path already numbers them.
   'sequence.sample',
   // The parts of an app: a switch per part, read wherever something of a part is served or run.
@@ -287,6 +313,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Rows read by the people they belong to and by nothing else: not in the view a rule, a public door, a kiosk's key or an owner's
   // code reads through, and refused by name as a file out, a file in, a scheduled report and a document.
   'table.private',
+  // What an app keeps and for how long: read by the nightly sweep (retention/record-classes.ts).
+  'app.recordClasses',
+  // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
+  'table.access',
+  'table.readLog',
   // A row hung on a private row, read and written by the people that private row names (crud/row-limit.ts someone()).
   'belongs.throughPrivate',
   // A shape-built table's create held to a condition on a column the app added (shapes.ts createDifferences).
@@ -556,6 +587,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'outbox.settings.textName',
   'outbox.recipient.textPhone',
   'outbox.columns.textReason',
+  // A file of people at the app's people door: each person written whole with their parts, then managers set and roles brought in line.
+  'personImport',
 ];
 
 /**

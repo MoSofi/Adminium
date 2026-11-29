@@ -939,6 +939,10 @@ export interface AppInstallPlan {
   privacyGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would refund the app's own online payments (`payments:@:refund`), each ticked on the check. */
   refundGrants?: { role: string; roleName: string; added?: true }[];
+  /** The roles that would invite and suspend the app's staff (`people:@:manage`). `added`, on an update's check: as above. */
+  peopleGrants?: { role: string; roleName: string; added?: true }[];
+  /** The roles that would make the accountant's leave report (`leave:@:report`). `added`, on an update's check: as above. */
+  leaveReportGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would hold a right on the app's own labels, one entry per role and right. */
   shippingGrants?: { role: string; roleName: string; action: 'book' | 'cancel' | 'customs'; added?: true }[];
   /**

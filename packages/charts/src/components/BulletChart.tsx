@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 
 import { layoutBullet } from '../geometry/bullet.js';
 import type { BulletInput } from '../geometry/bullet.js';
+import { physicalTextProps } from '../hooks/useRtl.js';
 import type { ChartDir } from '../hooks/useRtl.js';
 import { formatCompact } from '../utils/format.js';
 import { truncateToWidth } from '../utils/text.js';
@@ -118,6 +119,7 @@ export function BulletChart({
                     x={labelEdge}
                     y={midY}
                     textAnchor={rtl ? 'end' : 'start'}
+                    {...physicalTextProps(rtl)}
                   >
                     {shortLabel !== row.label && <title>{row.label}</title>}
                     {shortLabel}
@@ -128,6 +130,7 @@ export function BulletChart({
                     x={valueEdge}
                     y={midY}
                     textAnchor={rtl ? 'start' : 'end'}
+                    {...physicalTextProps(rtl)}
                   >
                     {formatValue(row.measure)}
                   </text>

@@ -28,6 +28,54 @@ const signInLabels: SignInFormLabels = {
   hidePassword: 'Hide password',
 };
 
+describe('a sign-in name', () => {
+  it('SignInForm takes a bare name once told to', async () => {
+    const onSubmit = vi.fn();
+    render(<SignInForm identifier labels={{ ...signInLabels, email: 'Email or sign-in name' }} onSubmit={onSubmit} />);
+    const field = screen.getByLabelText('Email or sign-in name');
+    expect(field.getAttribute('type')).toBe('text');
+    expect(field.getAttribute('autocomplete')).toBe('username');
+    await userEvent.type(field, ' noa.hughes ');
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(onSubmit).toHaveBeenCalledWith({ email: 'noa.hughes', password: 'secret-pass', remember: false });
+  });
+
+  it('SignInForm still asks for something', async () => {
+    const onSubmit = vi.fn();
+    render(<SignInForm identifier labels={signInLabels} onSubmit={onSubmit} />);
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText(signInLabels.emailInvalid)).toBeDefined();
+  });
+
+  it('SignInForm without it refuses a bare name, as it always has', async () => {
+    const onSubmit = vi.fn();
+    render(<SignInForm labels={signInLabels} onSubmit={onSubmit} />);
+    expect(screen.getByLabelText('Email').getAttribute('type')).toBe('email');
+    await userEvent.type(screen.getByLabelText('Email'), 'noa.hughes');
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('ForgotPasswordForm takes a bare name once told to, and refuses one without it', async () => {
+    const labels: ForgotPasswordFormLabels = { title: 'Reset', email: 'Who', submit: 'Send', emailInvalid: 'Say who.' };
+    const told = vi.fn();
+    const { unmount } = render(<ForgotPasswordForm identifier labels={labels} onSubmit={told} />);
+    await userEvent.type(screen.getByLabelText('Who'), 'noa.hughes');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(told).toHaveBeenCalledWith({ email: 'noa.hughes' });
+    unmount();
+    const plain = vi.fn();
+    render(<ForgotPasswordForm labels={labels} onSubmit={plain} />);
+    await userEvent.type(screen.getByLabelText('Who'), 'noa.hughes');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(plain).not.toHaveBeenCalled();
+  });
+});
+
 describe('SignInForm', () => {
   it('renders accessible fields and heading', () => {
     render(<SignInForm labels={signInLabels} onSubmit={() => {}} />);

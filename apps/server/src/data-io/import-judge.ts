@@ -46,7 +46,7 @@ import { sql, type Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor, type FieldIssues } from '../crud/column-rules.js';
 import type { ResolvedColumn, ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import { UNMASK_PERMISSION, type Row } from '../crud/mask.js';
+import { unmaskAllows, type Row } from '../crud/mask.js';
 import { assertImportReadable, readViewOf } from '../crud/read-view.js';
 import { rowLimitContextForUser, rowLimitContextOf, rowTestOf, venueDayOf } from '../crud/row-limit-context.js';
 import { assertNotPrivate, writerReaches, type RowLimitContext, type RowTest } from '../crud/row-limit.js';
@@ -186,6 +186,8 @@ export interface ImportJudge {
   parse: (mapped: readonly MappedColumn[], record: readonly string[], rowNumber: number) => { line: ImportLine; issues: null } | { line: null; issues: CellIssue[] };
   /** Each line's verdict, in order. */
   lines: (items: readonly ImportLine[], opts: JudgeOptions) => Promise<LineVerdict[]>;
+  /** What one row names, judged for its requester as a line's row is: the rows it links to, the people it names. Throws its refusal. */
+  vet: (values: Row, before: Row | null) => Promise<void>;
 }
 
 /** Resolve the mapping into (csv column index → resolved target column). */
@@ -197,6 +199,8 @@ function resolveMapping(header: readonly string[], mapping: DataImport['mapping'
     if (entry.to === null) continue; // "Don't import"
     // A code (a shared link's token) is Adminium's to make, never a file's to bring.
     if (table.table.columns.find((column) => column.name === entry.to)?.code !== undefined) continue;
+    // Which account a row is, too: only that person's own invitation says so, never a file.
+    if ((table.table.belongs ?? []).some((way) => 'column' in way && way.column === entry.to && way.identity === true)) continue;
     const index = byName.get(entry.from.trim());
     if (index === undefined) {
       throw new Error(`mapped source column ${JSON.stringify(entry.from)} is not in the file header`);
@@ -223,7 +227,7 @@ const keyOf = (value: unknown): string => (value instanceof Date ? value.toISOSt
  * compare the other way (`COLLATE NOCASE`, a `_bin` collation) is judged by
  * its engine's habit here, and by the database itself when the import runs.
  */
-function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string | undefined): (value: unknown) => string {
+export function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string | undefined): (value: unknown) => string {
   const type = (dbType ?? '').toLowerCase();
   const loose = column !== null && column.textish && (dialect === 'mysql' ? !/binary|blob/.test(type) : dialect === 'postgres' ? type.includes('citext') : false);
   if (!loose) return keyOf;
@@ -232,7 +236,7 @@ function sameAs(dialect: Dialect, column: ResolvedColumn | null, dbType: string 
 
 /** A row the table's rules refused: its field and the reason. */
 /** The refusals of a column's guard (`crud/change-guards.ts`) and of a reach's `notBy` (`crud/row-writes.ts`). */
-const GUARD_REASONS: ReadonlySet<string> = new Set(['change-from', 'change-while', 'change-by', 'change-not-by', 'not-by']);
+const GUARD_REASONS: ReadonlySet<string> = new Set(['change-from', 'change-while', 'change-by', 'change-not-by', 'change-loop', 'not-by']);
 
 function refusedBy(fieldIssues: FieldIssues | null): LineVerdict {
   const [column, issue] = Object.entries(fieldIssues ?? {})[0] ?? ['', null];
@@ -332,7 +336,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
     // …and an update taken away ends its changing of rows.
     assertUpsertUpdates(permissionSetAllows(permissions, `table:${row.connectionId}:${table.id}:update`), mode, row.connectionId, table.id);
     readView = readViewOf(view, permissions);
-    const canReadPii = permissionSetAllows(permissions, UNMASK_PERMISSION) || permissionSetAllows(permissions, `table:${row.connectionId}:${table.id}:read_pii`);
+    const canReadPii = unmaskAllows(permissions, row.connectionId, table.id);
     assertImportReadable(readView, table.id, row.mapping.columns, matchColumn, updateLimitOf(permissions, row.connectionId, table.id)?.writable ?? null, canReadPii);
     assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table.id, row.mapping.columns);
   } else {
@@ -734,6 +738,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
       return issues.length > 0 ? { line: null, issues } : { line: { rowNumber, values: normalizeText(rules, values), raw: [...record] }, issues: null };
     },
     lines,
+    vet: judge,
   };
 }
 

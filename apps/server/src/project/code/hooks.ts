@@ -19,6 +19,7 @@
  * ceiling the write is refused, which stops a hook that triggers itself.
  */
 
+import { closedToOthers } from '../../connections/closed-to-others.js';
 import { MAX_AUTOMATION_HOPS } from '../../automations/matcher.js';
 import type { Row } from '../../crud/mask.js';
 import {
@@ -164,7 +165,7 @@ export function createHookRunner(deps: HookRunnerDeps): RecordHooks {
     );
     if (candidates.length === 0) return { key: '', hooks: [] };
     // A private table's rows are handed to no code: a hook is the owner's, not one of the two people a row belongs to.
-    if ((target.table.table as { private?: true } | undefined)?.private === true) return { key: '', hooks: [] };
+    if (closedToOthers(target.table.table as { private?: true; readLog?: unknown } | undefined)) return { key: '', hooks: [] };
     const key = await deps.keyOf(target.connectionId);
     if (key === null) return { key: '', hooks: [] };
     return {

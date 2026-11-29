@@ -109,10 +109,10 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/add-ons/*` | 47 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
-| `/api/v1/apps/*` | 76 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest |
+| `/api/v1/apps/*` | 85 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest |
 | `/api/v1/assistant/*` | 13 | The page assistant — open a session on a page, ask it something, read what the turn came back with, and act on the draft it proposed. Every route needs the assistant permission; saving what it drafts additionally needs the same permission the page’s own save needs. The assistant reads; nothing it does writes a record on its own. |
 | `/api/v1/audit/*` | 2 | The audit log — list and read single entries |
-| `/api/v1/auth/*` | 12 | Login, logout, session listing, 2FA enrolment, password change and reset |
+| `/api/v1/auth/*` | 13 | Login, logout, session listing, 2FA enrolment, password change and reset |
 | `/api/v1/automation-runs/*` | 3 | Every execution of a rule — the last seven days, the three status filters, one run’s full step-by-step trace, and today’s counters |
 | `/api/v1/automations/*` | 9 | Automation rules — the trigger, the steps and the branches between them; the tables, columns, templates and roles a rule can name; the 30-day counters the cards show; and a dry run that walks the flow without executing anything |
 | `/api/v1/bootstrap` | 1 | Everything the dashboard needs on first paint, in one call |
@@ -145,9 +145,10 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/jobs/*` | 4 | Background jobs — enqueue, poll, cancel |
 | `/api/v1/landing/*` | 7 | A landing pages add-on, for staff: a page drafted by Milo on the person’s own allowance (no rows, every block marked, never published); the live forms a Form block may show and the live pages a form may end on; the name and steps of the rule a funnel names; a page’s own pictures; and what the editor’s page settings say (reach, notice, the pages hosts and a page’s addresses). The install is named as the add-on kit names it: the X-Adminium-Install header, else ?connectionId= |
 | `/api/v1/leads/*` | 8 | Finding companies, for staff of an add-on that finds them: search a register, look up one company, add found companies, fill in a company's details, and find and keep the people who work there — every write made as the person asking; where each filled field of a company came from, while it still holds what was filled; and the mail a found person is sent, drawn for a made-up person and never sent |
+| `/api/v1/leave/*` | 37 | One door to leave data on an app’s leave table: a request’s card for whoever has a part in it, deciding one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo) |
 | `/api/v1/ledgers/*` | 4 | The rules that hand rows to an add-on's ledger (stock, gift cards) — which tables post into it, whether each rule runs, how many rows hold something under it and how many saves wait to be worked out; the tables and columns a new rule may be drawn from; making the ledger's items from a table's rows; and recording the saves let through while the add-on could not be asked. Reading needs a session and the connection; the two runs need the grant that changes what a table's columns mean. A rule itself is stored under /connections/:id/tables/:table/postings. |
 | `/api/v1/llm/*` | 18 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
-| `/api/v1/me/*` | 16 | The signed-in user — profile, preferences, notifications, saved layouts |
+| `/api/v1/me/*` | 18 | The signed-in user — profile, preferences, notifications, saved layouts |
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
@@ -156,7 +157,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
-| `/api/v1/privacy/*` | 25 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
+| `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
 | `/api/v1/public/*` | 44 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
@@ -278,7 +279,16 @@ DELETE /api/v1/api-keys/{id}
 ### `/apps`
 
 ```http
+GET /api/v1/apps/{key}/people/access
+POST /api/v1/apps/{key}/people/invite
+POST /api/v1/apps/{key}/people/claim-me
+POST /api/v1/apps/{key}/people/{row}/suspend
+POST /api/v1/apps/{key}/people/{row}/sign-in-link
+POST /api/v1/apps/{key}/people/import
+GET /api/v1/apps/{key}/people/import/{id}/preview
+POST /api/v1/apps/{key}/people/import/{id}/run
 POST /api/v1/apps/{key}/documents/render
+GET /api/v1/apps/{key}/records-statement
 POST /api/v1/apps/upload-workspace
 GET /api/v1/apps/workspace-files
 GET /api/v1/apps/workspace/{id}/install
@@ -385,6 +395,7 @@ GET /api/v1/audit/{id}
 
 ```http
 POST /api/v1/auth/login
+GET /api/v1/auth/sign-in-options
 POST /api/v1/auth/2fa/verify
 POST /api/v1/auth/logout
 GET /api/v1/auth/session
@@ -807,6 +818,48 @@ GET /api/v1/leads/{key}/notes
 GET /api/v1/leads/{key}/tell-preview
 ```
 
+### `/leave`
+
+```http
+POST /api/v1/leave/{connectionId}/{table}/{id}/cancel
+POST /api/v1/leave/{connectionId}/{table}/{id}/withdraw
+POST /api/v1/leave/{connectionId}/{table}/{id}/change/ask
+POST /api/v1/leave/{connectionId}/{table}/{id}/change/decide
+POST /api/v1/leave/{connectionId}/{table}/{id}/decide
+POST /api/v1/leave/{connectionId}/{table}/{id}/back-early/ask
+POST /api/v1/leave/{connectionId}/{table}/{id}/back-early/confirm
+POST /api/v1/leave/{connectionId}/{table}/{id}/sick/extend
+POST /api/v1/leave/{connectionId}/{table}/{id}/sick/end
+POST /api/v1/leave/{connectionId}/{table}/{id}/sick/confirm-return
+POST /api/v1/leave/{connectionId}/{table}/sick
+POST /api/v1/leave/{connectionId}/{table}/record-past
+POST /api/v1/leave/{connectionId}/notices/{id}/read
+POST /api/v1/leave/{connectionId}/expiry/{id}/seen
+GET /api/v1/leave/{connectionId}/{table}/queue
+GET /api/v1/leave/{connectionId}/{table}/team
+GET /api/v1/leave/{connectionId}/{table}/away
+POST /api/v1/leave/{connectionId}/{table}/contested/preview
+POST /api/v1/leave/{connectionId}/{table}/contested/apply
+GET /api/v1/leave/{connectionId}/{table}/{id}/card
+GET /api/v1/leave/{connectionId}/covers
+POST /api/v1/leave/{connectionId}/covers
+DELETE /api/v1/leave/{connectionId}/covers/{id}
+GET /api/v1/leave/{connectionId}/setup
+GET /api/v1/leave/{connectionId}/absence-by-team
+GET /api/v1/leave/{connectionId}/feed
+POST /api/v1/leave/{connectionId}/feed/renew
+POST /api/v1/leave/{connectionId}/runs
+GET /api/v1/leave/{connectionId}/runs/{id}
+POST /api/v1/leave/{connectionId}/runs/{id}/apply
+POST /api/v1/leave/{connectionId}/runs/{id}/undo
+POST /api/v1/leave/{connectionId}/expiry/{id}/send
+POST /api/v1/leave/{connectionId}/expiry/{id}/fresh
+GET /api/v1/leave/{connectionId}/{table}/state
+POST /api/v1/leave/{connectionId}/accountant-report
+GET /api/v1/leave/{connectionId}/accountant-report/{id}
+GET /api/v1/leave/{connectionId}/accountant-report/{id}/download
+```
+
 ### `/ledgers`
 
 ```http
@@ -844,9 +897,11 @@ POST /api/v1/llm/yours-assist/undo
 ```http
 GET /api/v1/me
 PATCH /api/v1/me
+POST /api/v1/me/sign-in-issued/dismiss
 POST /api/v1/me/email/confirm
 GET /api/v1/me/prefs
 PATCH /api/v1/me/prefs
+POST /api/v1/me/person-link/confirm
 GET /api/v1/me/notifications
 POST /api/v1/me/notifications/{id}/read
 POST /api/v1/me/notifications/read-all
@@ -987,6 +1042,17 @@ GET /api/v1/presence
 ### `/privacy`
 
 ```http
+GET /api/v1/privacy/records/classes
+PUT /api/v1/privacy/records/server/{key}
+PUT /api/v1/privacy/records/classes/{app}/{key}
+GET /api/v1/privacy/records/people
+GET /api/v1/privacy/records/holds
+POST /api/v1/privacy/records/holds
+POST /api/v1/privacy/records/holds/{id}/lift
+GET /api/v1/privacy/records/log
+POST /api/v1/privacy/records/log/export
+GET /api/v1/privacy/records/sweep
+POST /api/v1/privacy/records/sweep/retry
 GET /api/v1/privacy/notice
 PUT /api/v1/privacy/notice
 GET /api/v1/privacy/notice/public
@@ -1012,6 +1078,10 @@ POST /api/v1/privacy/erase
 POST /api/v1/privacy/phone/erase/preview
 POST /api/v1/privacy/phone/exports
 POST /api/v1/privacy/phone/erase
+GET /api/v1/privacy/staff
+POST /api/v1/privacy/staff/erase/preview
+POST /api/v1/privacy/staff/erase
+POST /api/v1/privacy/staff/exports
 ```
 
 ### `/project`

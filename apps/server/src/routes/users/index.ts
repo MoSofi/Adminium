@@ -23,28 +23,29 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
 import {
   emailChangesRepo,
+  isNoMailbox,
   passwordResetsRepo,
   rolesRepo,
   sessionsRepo,
-  settingsRepo,
   usersRepo,
   type Role,
   type User,
+  holdsRepo,
 } from '@adminium/meta';
+import { recordKept } from '../../retention/holds.js';
 
-import { USER_INVITE_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
-import { recipientLocale, translatorFor } from '../../i18n/server-i18n.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { getPrincipal, type RbacPrincipal } from '../../rbac/principal.js';
 import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
-import { linkOrigin } from '../../security/public-origin.js';
+import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { toUserView } from '../auth/handlers.js';
+import { assertNotFollowing } from '../../people-accounts/guard.js';
+import { isErasedAddress } from '../../privacy/erase-values.js';
 import { roleGiving } from '../roles/role-giving.js';
-import { accountKeyAuditEntries, revokeAccountKeys } from './account-keys.js';
-import { INVITE_TOKEN_TTL_MS, mintInvite, type MintedInvite } from './invite.js';
+import { mintInvite, queueInviteMail, type MintedInvite } from './invite.js';
 import { cursorText } from '../../security/nul-bytes.js';
 import {
   userDeleteQuery,
@@ -55,6 +56,7 @@ import {
   userListQuery,
   userListReply,
   userPatchBody,
+  userReadReply,
   userReply,
   userRolesPutBody,
   type UserDto,
@@ -94,6 +96,16 @@ function actingUserId(request: FastifyRequest): string | null {
     : null;
 }
 
+/** The domain sign-in names are kept under: nobody claims one by typing it. */
+function assertNotReservedAddress(email: string): void {
+  if (isNoMailbox(email) || isErasedAddress(email)) throw new ValidationFailedError('That address is reserved. Use a real one.', { field: 'email', reason: 'ADDRESS_RESERVED' });
+}
+
+/** An erased account stays as the erasure left it: never renamed, re-roled or made active again. */
+function assertNotErased(user: User): void {
+  if (isErasedAddress(user.email)) throw new ConflictError('This account was erased. It cannot be changed or used again.', 'CONFLICT', { reason: 'ACCOUNT_ERASED', userId: user.id });
+}
+
 export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
   const { meta } = app.rbac;
   const users = usersRepo(meta);
@@ -107,115 +119,18 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
    */
   const emailSecret = app.authContext?.env.ADMINIUM_SECRET;
 
-  /**
-   * Stops an account in one transaction with its API keys (`account-keys.ts`):
-   * no moment where the person is stopped and a key of theirs still works, and
-   * no key revoked for a stop that did not happen. Then what is open closes.
-   */
-  async function stopAccount(request: FastifyRequest, user: User, how: 'suspend' | 'delete', at: number): Promise<void> {
-    await meta.db.transaction().execute(async (trx) => {
-      const inTransaction = { ...meta, db: trx };
-      // First: a key being made for this person waits for the stop, and then sees it (`POST /api-keys`). SQLite has one writer.
-      const held = trx.selectFrom('adminium_users').select('id').where('id', '=', user.id);
-      await (meta.dialect === 'sqlite' ? held : held.forUpdate()).execute();
-      const keys = await revokeAccountKeys(inTransaction, user.id, at);
-      // What they could still use or hand on: their own reset links, invitations they issued, and connect links they made.
-      const resets = passwordResetsRepo(inTransaction);
-      await resets.retireFor([user.id], at);
-      const invited = await trx
-        .selectFrom('adminium_user_roles as granted')
-        .innerJoin('adminium_users as person', 'person.id', 'granted.userId')
-        .select('person.id')
-        .where('granted.grantedBy', '=', user.id)
-        .where('person.status', '=', 'invited')
-        .execute();
-      await resets.retireFor([...new Set(invited.map((person) => person.id))], at, 'invite');
-      const links = await trx.selectFrom('adminium_connect_links').select('id').where('createdBy', '=', user.id).execute();
-      if (links.length > 0) {
-        const ids = links.map((link) => link.id);
-        await trx.deleteFrom('adminium_oauth_flows').where('linkId', 'in', ids).execute();
-        await trx.deleteFrom('adminium_connect_links').where('id', 'in', ids).execute();
-      }
-      if (how === 'delete') await trx.deleteFrom('adminium_users').where('id', '=', user.id).execute();
-      else {
-        await usersRepo(inTransaction).updateStatus(user.id, 'suspended', at);
-        await sessionsRepo(inTransaction).revokeAllForUser(user.id, at);
-      }
-      // In the transaction: after a removal for good, this is all that says whose a key was.
-      for (const entry of accountKeyAuditEntries(user, keys)) await app.rbac.audit(request, entry, inTransaction);
-    });
-    closeConnections(user.id);
-  }
+  /** Stopped as this request: its audit entries name the caller. */
+  const stopAccount = (request: FastifyRequest, user: User, how: 'suspend' | 'delete', at: number): Promise<void> =>
+    stopAccountAs({ meta, closeConnections, audit: (entry, on) => app.rbac.audit(request, entry, on) }, user, how, at);
 
   /** Ends a person's open sockets and streams (`jobs/register.ts`); a server with no realtime has none. */
   const closeConnections = (userId: string): void => {
     (app as unknown as { closeUserConnections?: (id: string) => number }).closeUserConnections?.(userId);
   };
 
-  /**
-   * Queue the invitation mail. Returns whether it was QUEUED — not whether it
-   * arrived; the relay owns that, and the job's retry/dead-letter state is
-   * where an operator watches it. Never throws: the activation link in the
-   * reply is the fallback, so a broken mail path must not fail the invite that
-   * already created the user row.
-   */
-  /**
-   * Who the invitation says it is from. An API-key principal is nobody's
-   * session user (`actingUserId` returns null there), and a suspended or
-   * deleted actor can vanish between the invite and the send — so this always
-   * resolves to a printable noun rather than risking the empty string, which
-   * would ship "  invited you to join Acme" to a stranger. The fallback is
-   * translated into the RECIPIENT's locale, not the actor's.
-   */
-  async function inviterNameFor(request: FastifyRequest, recipientId: string): Promise<string> {
-    const actorId = actingUserId(request);
-    if (actorId !== null) {
-      const actor = await users.findById(actorId);
-      const name = actor?.name.trim() ?? '';
-      if (name !== '') return name;
-    }
-    // i18next binds `t` during init, so destructuring it is safe (same note as
-    // `email/builtins.ts`).
-    const { t } = await translatorFor(meta, recipientId);
-    return t('email:userInvite.inviterFallback', { defaultValue: 'An administrator' });
-  }
-
-  async function deliverInvite(
-    request: FastifyRequest,
-    user: User,
-    invite: MintedInvite,
-  ): Promise<boolean> {
-    try {
-      const queued = await enqueueEmail(
-        {
-          meta,
-          ...(emailSecret === undefined ? {} : { secret: emailSecret }),
-          logger: request.log,
-        },
-        {
-          to: user.email,
-          templateKey: USER_INVITE_TEMPLATE_KEY,
-          account: true,
-          locale: await recipientLocale(meta, user.id),
-          // Names come from BUILTIN_EMAIL_TEMPLATE_VARS['user-invite'].
-          vars: {
-            appName: await settingsRepo(meta).get('branding.appName'),
-            name: user.name,
-            email: user.email,
-            inviterName: await inviterNameFor(request, user.id),
-            // Not the caller's `Origin`: an API key can send any it likes, and
-            // the activation token would go to that host (security/public-origin.ts).
-            activationUrl: `${await linkOrigin(meta, request)}${invite.activationPath}`,
-          },
-          counts: { expiresInDays: Math.round(INVITE_TOKEN_TTL_MS / 86_400_000) },
-        },
-      );
-      return queued !== null;
-    } catch (error) {
-      request.log.warn({ err: error, userId: user.id }, 'could not queue the invitation email');
-      return false;
-    }
-  }
+  /** Queued as this request's actor; whether it was QUEUED, never whether it arrived (`invite.ts`). */
+  const deliverInvite = (request: FastifyRequest, user: User, invite: MintedInvite): Promise<boolean> =>
+    queueInviteMail({ meta, ...(emailSecret === undefined ? {} : { secret: emailSecret }) }, request, user, invite, actingUserId(request));
 
   const giving = roleGiving(app);
   const guarded = { preHandler: app.rbac.require(PERMISSIONS.usersManage) };
@@ -393,6 +308,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
     { ...guarded, schema: { body: userInviteBody, response: { 201: userInviteReply } } },
     async (request, reply) => {
       const { email, name } = request.body;
+      assertNotReservedAddress(email);
       const roleIds = request.body.roleIds ?? [];
       if (roleIds.length > 0 && !(await request.can(PERMISSIONS.rolesManage))) {
         throw new ForbiddenError('Assigning roles requires the roles permission.', 'FORBIDDEN', {
@@ -405,6 +321,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
       const granted = await resolveRoles(roleIds);
+      await assertNotFollowing(meta, granted);
       // Checked before the row exists — a refused invite leaves nothing behind.
       for (const role of granted) await giving.assertMayHandle(request, role);
 
@@ -440,8 +357,11 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get(
     '/users/:id',
-    { ...guarded, schema: { params: userIdParams, response: { 200: userReply } } },
-    async (request) => dtoFor(await mustFindUser(request.params.id)),
+    { ...guarded, schema: { params: userIdParams, response: { 200: userReadReply } } },
+    async (request) => {
+      const user = await mustFindUser(request.params.id);
+      return { ...(await dtoFor(user)), accessEndsAt: user.accessEndsAt };
+    },
   );
 
   app.patch(
@@ -451,6 +371,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = await mustFindUser(request.params.id);
       await assertMayActOnAccount(request, user);
       assertNotSample(user);
+      assertNotErased(user);
       const { name, email } = request.body;
       /** `null` when the body omits status or restates the current one. */
       const status =
@@ -463,6 +384,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       if (email !== undefined) {
         const next = email.trim().toLowerCase();
         if (next !== user.email) {
+          assertNotReservedAddress(next);
           await giving.assertHoldsAccount(request, user.id, await roles.rolesForUser(user.id));
           const taken = await users.findByEmail(next);
           if (taken !== null && taken.id !== user.id) {
@@ -537,6 +459,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       assertNotSample(user);
       assertNotSelf(request, user, permanent ? 'delete' : 'suspend');
       await assertNotLastSuperAdmin(user);
+      if (permanent && (await holdsRepo(meta).active()).some((hold) => hold.userId === user.id)) throw recordKept();
       // Their rows go to whoever the caller names, now that every guard on the account has passed and before it changes:
       // a hand-over the server then refused the removal for would be rows moved for nothing, and it cannot be undone.
       const decorated = app as unknown as {
@@ -607,10 +530,12 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = await mustFindUser(request.params.id);
       await assertMayActOnAccount(request, user);
       assertNotSample(user);
+      assertNotErased(user);
       const after = await resolveRoles(request.body.roleIds);
       const before = await roles.rolesForUser(user.id);
       // What this changes, in either direction: a role somebody keeps is not handed out again.
       const moved = [...after.filter((role) => !before.some((held) => held.id === role.id)), ...before.filter((role) => !after.some((kept) => kept.id === role.id))];
+      await assertNotFollowing(meta, moved);
       for (const role of moved) await giving.assertMayHandle(request, role);
       await assertKeepsLastSuperAdmin(user, before, after);
 
@@ -622,10 +547,13 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const role of after) {
         await roles.assignToUser(user.id, role.id, actingUserId(request), now);
       }
+      // A console role never ends by a date, or the date could lock out whoever runs this server.
+      if (after.some((role) => role.appKey === null)) await users.setAccessEnd(user.id, null, now);
       // An invitation opens the account as it now stands: one given more is invited again.
-      if (user.status === 'invited' && after.some((role) => !before.some((held) => held.id === role.id))) {
-        await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');
-      }
+      const given = after.some((role) => !before.some((held) => held.id === role.id));
+      if (user.status === 'invited' && given) await passwordResetsRepo(meta).retireFor([user.id], now, 'invite');
+      // A link HR holds for an active account opens it as it stood when issued: whatever the status, given more, it is gone.
+      if (given) await passwordResetsRepo(meta).retireFor([user.id], now, 'issued');
 
       await app.rbac.audit(request, {
         category: 'rbac',

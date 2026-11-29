@@ -51,8 +51,9 @@ import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
-import { fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
+import { assertNotPrivate, fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
+import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
 import { assertLinksReached, assertLinksToUnreadTables, assertListedCanOpen, assertNoUnreachedChildren, assertStaffColumns, linkRefused, reachedKeys, type LinkWriter, type StaffWriteOptions } from '../../crud/row-writes.js';
 import { applyLookupMask, fetchLookupValues } from '../../crud/lookups.js';
 import { presentOnly } from '../../crud/present-only.js';
@@ -97,6 +98,7 @@ import {
   emitRecordEvent,
   invalidateWidgetData,
   publishChildWrite,
+  tellRulesOfCreated,
   type RecordWriteAction,
 } from '../../crud/after-record-write.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
@@ -123,6 +125,7 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
+import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
 import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
 import { refusalTableOf } from '../../crud/refusal-table.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -184,6 +187,7 @@ import {
   recordOneByOneBody,
   recordOneByOneReply,
   recordCreateBody,
+  recordDryRunBody,
   recordDryRunReply,
   recordDeleteBody,
   recordDeleteQuery,
@@ -546,8 +550,22 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     };
     /** The requests whose reply is one written row: a create, a change, a record's button. */
     const answersRow = new WeakSet<FastifyRequest>();
+    /** A read-logged table's row in a write's reply: its key alone. Every write route answers through here, a delete and a button included. */
+    const keyOfLogged = (table: ResolvedTable, row: unknown): unknown => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
+      return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
+    };
     app.addHook('preSerialization', async (request, _reply, payload) => {
       const ctx = limitedOf.get(request);
+      // Only the logged doors show a logged row, and a write is not one of them.
+      if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
+        const reply = payload as { data?: unknown; children?: unknown };
+        return {
+          ...reply,
+          ...('data' in reply ? { data: Array.isArray(reply.data) ? reply.data.map((row) => keyOfLogged(ctx.table, row)) : keyOfLogged(ctx.table, reply.data) } : {}),
+          ...('children' in reply ? { children: {} } : {}),
+        };
+      }
       const data = (payload as { data?: unknown } | null)?.data;
       if (ctx === undefined || !answersRow.has(request) || typeof data !== 'object' || data === null || Array.isArray(data)) return payload;
       const told = await toldRow(ctx, data as Row);
@@ -893,6 +911,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      */
     async function tellChildMentions(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
       for (const event of events) if (event.action === 'create' && event.row !== null) await tellMentionsOf(request, ctx, event.table, null, event.row);
+    }
+
+    /**
+     * The rows a save made under its record, told to their own tables' create
+     * rules as the record is told to its own: a joiner's employment made on
+     * HR's one-save form starts the joining checklist as one made on its own
+     * does. A dashboard write's, so they wait out the undo window with it and
+     * an undo drops them. A changed or removed line is the parent's change.
+     */
+    async function tellChildRules(ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
+      for (const event of events) if (event.action === 'create' && event.row !== null) await tellRulesOfCreated(app, { connectionId: ctx.connectionId, table: event.table, row: event.row, origin: 'dashboard' });
     }
 
     /**
@@ -1480,6 +1509,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         root,
         context,
         mode,
+        ...(mode === 'save' ? { leaveDoor: true as const } : {}),
         // A row that takes a resource for a time, sent alone with a retry key: placed under its lock, as a create with no key is.
         placeRoot: guards.retry !== undefined,
         checks: rules.checks,
@@ -1980,6 +2010,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ctx,
           request.query,
         );
+        // A read-logged table opens here, for this table alone: its lookups and figures stay behind the wall.
+        const logged = ctx.table.table.readLog !== undefined;
         const listed = await runList({
           db: ctx.db,
           view: ctx.view,
@@ -1987,12 +2019,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           params: request.query,
           canReadPii: ctx.unmasked,
           dialect: ctx.dialect,
-          rowTest: rowTestOf(ctx.rows, ctx.table.id, 'read') ?? undefined,
+          rowTest: rowTestOf(logged ? throughLoggedDoor(ctx.rows, ctx.table.id) : ctx.rows, ctx.table.id, 'read') ?? undefined,
           lookups,
           measures,
           requiredColumns,
           derivedFields: fields,
         });
+        // Before the reply: a log that cannot be written answers 503, and the page is not sent.
+        if (logged) await logOpens(meta, request, await opensOfPage(ctx.db, ctx.connectionId, ctx.table, listed.data, 'list'));
         // A SQLite source's times as instants, as every reader elsewhere gets them.
         const read = ctx.dialect === 'sqlite' ? listed.data.map((row) => staffInstants(row, ctx.readTable, ctx.dialect)) : listed.data;
         return { ...listed, data: presentOnly(read, request.query.presentOnly) };
@@ -2007,7 +2041,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         await app.rbac.resolve(request); // 401 without a principal
         const actor = principalId(request);
-        const result = undoStore.consume(request.params.token);
+        // Read, not spent: only an undo that will go ahead uses the token up (`spend`, below).
+        const { token } = request.params;
+        const result = undoStore.peek(token);
         if (result.status === 'unknown') {
           throw new NotFoundError('Unknown or already-used undo token.', {});
         }
@@ -2025,6 +2061,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             permission,
           });
         }
+        const spend = (): void => {
+          if (!undoStore.take(token, entry)) throw new NotFoundError('Unknown or already-used undo token.', {});
+        };
         const view = await viewFor(entry.connectionId);
         const table = view.table(entry.tableId);
         const { db, dialect } = await manager.data(entry.connectionId);
@@ -2053,11 +2092,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         // A status move the app lists an undo for is taken back by that move: judged, stamped and told like any.
-        if (entry.moveBack !== undefined) return undoByMove(request, undone, entry, entry.moveBack);
+        if (entry.moveBack !== undefined) {
+          spend();
+          return undoByMove(request, undone, entry, entry.moveBack);
+        }
         // A token issued before the table kept states: the rule decides now.
         if (takesStateBack(undone, entry.children, entry.links)) {
           throw new ConflictError('This record moves through states, so a change to it cannot be undone.', 'CONFLICT', { reason: 'UNDO_STATES' });
         }
+        spend();
         const context = requestWriteContext(request, 'undo');
         const hookAction = UNDO_WRITE[entry.action];
         // Before hooks judge the restore like any other write, before the
@@ -2140,18 +2183,23 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * must never happen: `onUndo` flips the ones still pending to skipped
          * and cancels their jobs. An `update` undo is NOT included — the row
          * still exists and its rule (if any) fired on a change that has now
-         * been reversed by a second change, which is itself an event.
+         * been reversed by a second change, which is itself an event. The
+         * rows such a save made below the record are, as a create's are: the
+         * undo takes them away.
          */
-        if (app.hasDecorator('automations') && entry.action !== 'update') {
-          const images = entry.action === 'create' ? entry.after : entry.before;
-          await app.automations.onUndo(
-            images.map((row) => ({
+        if (app.hasDecorator('automations')) {
+          const images = entry.action === 'create' ? entry.after : entry.action === 'delete' ? entry.before : [];
+          // …and the rows below it the undone save made, which the undo took away: their rules were told of them too.
+          const madeBelow = undoneChildren.filter((moved) => moved.action === 'delete').flatMap((moved) => moved.rows.map((row) => ({ table: moved.target.table, row: row.record })));
+          await app.automations.onUndo([
+            ...images.map((row) => ({
               connectionId: entry.connectionId,
               table: entry.tableId,
               pk: Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]])),
               label: '',
             })),
-          );
+            ...madeBelow.map(({ table: of, row }) => ({ connectionId: entry.connectionId, table: of.id, pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), label: '' })),
+          ]);
         }
         await writes.afterEach(hookAction, target, context, written);
         return { restoredIds };
@@ -3239,8 +3287,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
         const pk = parseRecordId(ctx.table, request.params.recordId);
-        const row = await startRow(ctx, pk, 'read');
+        const logged = ctx.table.table.readLog !== undefined;
+        const row = await startRow(logged ? { ...ctx, rows: throughLoggedDoor(ctx.rows, ctx.table.id) } : ctx, pk, 'read');
         if (row === undefined) throw new NotFoundError('Record not found.', { pk });
+        if (logged) await logOpens(meta, request, [openOfStoredRow(ctx.connectionId, ctx.table, row, 'record')]);
         let data = staffRow(ctx.dialect, row, ctx.readTable, ctx.unmasked);
         const { lookups, measures, fields } = await projectionsFor(request, ctx, request.query);
         if (lookups.length > 0) {
@@ -3291,6 +3341,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const ctx = asReader(await contextFor(request, 'read'));
+        // Answered over every row where a rule takes the times, so it would read past the log.
+        if (ctx.table.table.readLog !== undefined) assertNotPrivate(ctx.table, 'no calendar reads its times');
         const query = request.query;
         const { exclude: excludeId, ...rest } = query;
         const columns = availabilityColumns(ctx.view, ctx.table, rest, ctx.unmasked);
@@ -3669,6 +3721,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: tree.outcome.postings, origin: 'dashboard', request });
           // The parent the new row moved (`moveOnCreate`): announced as a change of its own, after the row's.
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: tree.outcome.effects, origin: 'dashboard', request });
+          // The rows a template gave it, announced as a tree's rows are.
+          for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
+          await tellChildRules(ctx, tree.events);
           const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
           return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });
         }
@@ -3680,8 +3735,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             target: ctx.target,
             values,
             context,
+            leaveDoor: true,
             recheck: (final) => assertFileColumns(ctx, final),
             mapError: (error) => mapDbError(error, ctx.table),
+            // The rows a template gave it, announced as a tree's rows are.
+            announceChild: async (table, row) => {
+              publishChildWrite(app, { connectionId: ctx.connectionId, table, action: 'create', pk: Object.fromEntries(table.primaryKey.map((c) => [c, row[c]])), row });
+              await tellRulesOfCreated(app, { connectionId: ctx.connectionId, table, row, origin: 'dashboard' });
+            },
             announce: async (row, written, posted, adjusted) => {
               const pk = Object.fromEntries(ctx.table.primaryKey.map((c) => [c, row[c]]));
               told = postingAnswers(posted);
@@ -3727,6 +3788,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: tree.outcome.effects, origin: 'dashboard', request });
             for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
             await tellChildMentions(request, ctx, tree.events);
+            await tellChildRules(ctx, tree.events);
             await auditLinks(request, ctx, recordRef(ctx, pk), tree.links);
             const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
             return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });
@@ -3846,6 +3908,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
         for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
         await tellChildMentions(request, ctx, childEvents);
+        await tellChildRules(ctx, childEvents);
         await auditLinks(request, ctx, recordRef(ctx, pk), written);
         await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }]);
         // The reply is the row as stored, its own totals settled after the commit.
@@ -3865,10 +3928,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       '/data/:connectionId/:table/dry-run',
       {
         config: { audit: auditExempt('a quote writes nothing: its transaction is always rolled back') },
-        schema: { params: dataTableParams, body: recordCreateBody, response: { 200: recordDryRunReply } },
+        schema: { params: dataTableParams, body: recordDryRunBody, response: { 200: recordDryRunReply } },
       },
       async (request) => {
         const ctx = await contextFor(request, 'create');
+        // Only a leave request is quoted as a change of one it names.
+        if (request.body.changing !== undefined && ctx.table.table?.leave === undefined) throw new ValidationFailedError('Only a leave request is quoted as a change.', { fields: { changing: { code: 'not-allowed' } } });
         const sentChildren = await childrenByRelation(ctx, request.body.children);
         // A price check goes with a save: a quote shows the figures and checks none.
         if (request.body.expect !== undefined) throw quoteChecksNoPrice();
@@ -3878,6 +3943,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A quote copies from the rows it names as a save would: judged first, as a save is.
         await judgeWrite(ctx, ctx.table.id, values, null);
         const context = requestWriteContext(request, 'dashboard');
+        // A leave request is quoted by the pure read: no transaction, no lock, nothing written and rolled back.
+        const leaveRule = ctx.table.table?.leave;
+        if (leaveRule !== undefined) {
+          if (writes.leave === undefined) throw new RuleNotBuiltError(ctx.table.id, 'leave');
+          return { data: null, children: {}, leave: await writes.leave.quote(ctx.target, context, leaveRule, values, request.body.changing === undefined ? undefined : { changing: String(request.body.changing) }) };
+        }
         const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
         const tree = await staffTree(request, ctx, context, values, [], children, sentChildren ?? {}, 'dry');
         const shown: Record<string, { data: Row; children?: Record<string, { data: Row }[]> }[]> = {};
@@ -3886,7 +3957,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const at = row.node.at;
           if (at.length === 0) continue;
           // A child table's own columns are shown as a read of it would show them.
-          const data = staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
+          // …and a read-logged child, by its key alone: this reply is no door of its log.
+          const data = row.node.target.table.table.readLog !== undefined
+            ? (keyOfLogged(row.node.target.table, row.record) as Row)
+            : staffRow(ctx.dialect, row.record, ctx.readView.linkTable(row.node.target.table.id) ?? row.node.target.table, false);
           if (at.length === 2) {
             const entry = { data };
             (shown[String(at[0])] ??= [])[Number(at[1])] = entry;
@@ -4198,6 +4272,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
               await keepChildRemovals(request, ctx, childEvents);
               await tellChildMentions(request, ctx, childEvents);
+              await tellChildRules(ctx, childEvents);
               // The rows the record's and its child rows' moves moved too, as changes of their own.
               await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: [...(result.effects ?? []), ...childEffects], origin: 'dashboard', request });
               await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
@@ -4295,6 +4370,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
       await keepChildRemovals(request, ctx, childEvents);
       await tellChildMentions(request, ctx, childEvents);
+      await tellChildRules(ctx, childEvents);
       // The rows the record's and its child rows' moves moved too, as changes of their own.
       await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
       await auditLinks(request, ctx, recordRef(ctx, pk), written);

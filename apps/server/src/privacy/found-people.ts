@@ -140,7 +140,7 @@ export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
     let view: SnapshotView;
     try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
     } catch {
       continue;
     }
@@ -268,7 +268,7 @@ export async function findFoundPersonRows(deps: FoundPeopleDeps, input: { connec
   if (stored.length === 0) return null;
   let view: SnapshotView;
   try {
-    view = await loadSnapshotView(deps.meta, input.connectionId, { forOthers: true });
+    view = await loadSnapshotView(deps.meta, input.connectionId, { forPrivacy: true });
   } catch {
     return null;
   }

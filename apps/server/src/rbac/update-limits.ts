@@ -36,7 +36,7 @@ import type { RolePermission, TableActions, UpdateLimit } from '@adminium/meta';
 
 import { sameValue as sameWrittenValue } from '../crud/write-values.js';
 import { ForbiddenError } from '../errors.js';
-import { grantMatches, isGranted } from './permissions.js';
+import { grantApplies, isGranted } from './permissions.js';
 
 export type { UpdateLimit };
 
@@ -115,15 +115,15 @@ export function mergeLimits(limits: readonly UpdateLimit[]): MergedLimit {
  * person who also holds an unlimited update there.
  */
 export function updateLimitOf(
-  set: { superAdmin?: boolean; updateLimits?: UpdateLimits | undefined },
+  set: { superAdmin?: boolean; updateLimits?: UpdateLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableId: string,
 ): UpdateLimit | null {
   if (set.superAdmin === true || set.updateLimits === undefined) return null;
   const permission = `table:${connectionId}:${tableId}:update`;
-  const matching = set.updateLimits.limited.filter((entry) => grantMatches(entry.grant, permission));
+  const matching = set.updateLimits.limited.filter((entry) => grantApplies(entry.grant, permission, set.named));
   if (matching.length === 0) return null;
-  if (isGranted(set.updateLimits.unlimited, permission)) return null;
+  if (isGranted(set.updateLimits.unlimited, permission, set.named)) return null;
   return mergeLimits(matching.map((entry) => entry.limit));
 }
 
@@ -144,15 +144,15 @@ export function createLimitOfRow(row: RolePermission): UpdateLimit | null {
 
 /** The limit this person's create on one table is held to, or null (as {@link updateLimitOf}). */
 export function createLimitOf(
-  set: { superAdmin?: boolean; createLimits?: UpdateLimits | undefined },
+  set: { superAdmin?: boolean; createLimits?: UpdateLimits | undefined; named?: ReadonlySet<string> | undefined },
   connectionId: string,
   tableId: string,
 ): UpdateLimit | null {
   if (set.superAdmin === true || set.createLimits === undefined) return null;
   const permission = `table:${connectionId}:${tableId}:create`;
-  const matching = set.createLimits.limited.filter((entry) => grantMatches(entry.grant, permission));
+  const matching = set.createLimits.limited.filter((entry) => grantApplies(entry.grant, permission, set.named));
   if (matching.length === 0) return null;
-  if (isGranted(set.createLimits.unlimited, permission)) return null;
+  if (isGranted(set.createLimits.unlimited, permission, set.named)) return null;
   return mergeLimits(matching.map((entry) => entry.limit));
 }
 

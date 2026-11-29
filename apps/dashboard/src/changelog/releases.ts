@@ -67,6 +67,46 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.81',
+    date: '2026-11-29',
+    title: 'Leave in your calendar, three more countries, and a note for managers',
+    summary:
+      'A person can add their own days away to their calendar, leave has presets for France, Denmark and Czechia, managers get a weekly note of who is away, and HR can read absence by team when the app switches it on.',
+    changes: [
+      { tag: 'New', text: '\u201cAdd to your calendar\u201d: a private link to a person\u2019s own days away, each \u201cAway\u201d in their language and nothing more. Renew it and the old link stops at once; it stops by itself when their access ends.' },
+      { tag: 'New', text: 'Leave presets for France, Denmark and Czechia, each saying what it does not model, with leave years that start in June or September posted against their own year.' },
+      { tag: 'New', text: 'A weekly team note on Friday morning in each manager\u2019s own time zone: who of their team is away next week, and the decisions waiting for them.' },
+      { tag: 'New', text: 'HR\u2019s absence-by-team report, behind a setting of the app. While it is off, the Overview\u2019s figure by team says it is switched off instead of showing a number.' },
+    ],
+  },
+  {
+    version: '0.3.80',
+    date: '2026-11-28',
+    title: 'What a staff app needs: leave, people and records',
+    summary:
+      'An app can now run a company’s leave, its staff accounts and its records: one leave door with decisions and balances, staff accounts that follow the app’s people, named and read-logged tables, record keeping with holds, and erasure by account.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'The sign-in limit changed on every install: one network address can now try up to 60 different names a minute, where it had 5 attempts in all. Each name keeps its 5 a minute, and two-factor its own 5.',
+        'Someone holding two roles of one app may now write any person or link into the rows a role without a row limit writes; before, their narrower role applied. One-role users and reads are unchanged.',
+        'A table’s create rules now also run for rows made below a record in one save, for rows added below a record when it changes, and for every person a file brings in.',
+        'On SQLite, date, time and timestamp columns refuse blank text and text that is no date, as Postgres and MySQL always did.',
+        'If you set retention.documentsDays, issued documents older than that lose their stored file in the nightly sweep; the row and number stay.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'A leave table with one door: requests, two-step decisions, covers, changes, cancelling, coming back early, sickness a day at a time, and past days recorded, each person seeing only what their part allows.' },
+      { tag: 'New', text: 'Balances as dated lots from one core shared with an app’s demo, with England and Wales, Germany and US presets that say what they don’t model, and HR’s year close, recounts, changes of terms, leavers, closures and opening balances, each previewed and undone newest first.' },
+      { tag: 'New', text: 'Staff accounts that follow an app’s people: invitations, printed sign-in slips for people with no mailbox, suspension, access that ends on a set day, a Starter who becomes an Employee on their first day, and people brought in from a file.' },
+      { tag: 'New', text: 'Named-access and read-logged tables, record classes with holds, Record keeping in the console, an accountant’s leave report with its own grant, and finding, exporting and erasing a staff person by their account.' },
+      { tag: 'New', text: 'An app’s page says first when its customers cannot use it, and the Settings template draws a table as one record.' },
+      { tag: 'Improved', text: 'An app’s settings table keeps one row, and every reader takes the same row.' },
+      { tag: 'Fixed', text: 'A refused undo no longer uses up its token, for a record or an assistant run.' },
+      { tag: 'Fixed', text: 'Thirteen chart widgets keep their labels on the card in right-to-left languages.' },
+    ],
+  },
+  {
     version: '0.3.79',
     date: '2026-11-27',
     title: 'The Designer on a live server, and apps from a site template',

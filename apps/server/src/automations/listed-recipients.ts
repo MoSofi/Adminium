@@ -22,6 +22,7 @@
  * names a table the record's table does not list people through fails by
  * name: that is the rule being wrong, not the row being empty.
  */
+import { closedToOthers } from '../connections/closed-to-others.js';
 import { usersRepo } from '@adminium/meta';
 import { sql, type SqlBool } from 'kysely';
 
@@ -60,7 +61,7 @@ export async function listedIdsOf(ctx: Pick<ActionContext, 'meta' | 'source' | '
   const list = source.view.model.tables.find((candidate) => candidate.id === through.table);
   if (list === undefined) throw new ActionFailure(`${listed} is no longer in this database, so this step has nobody to tell.`);
   // Kept out of every rule: a private table's rows are read by the people they belong to, on the screen.
-  if (list.private === true) throw new ActionFailure(`${listed} is private, and no rule reads it.`);
+  if (closedToOthers(list)) throw new ActionFailure(`${listed} is ${list.private === true ? 'private' : 'read-logged'}, and no rule reads it.`);
   const on = through.on ?? (source.table.primaryKey.length === 1 ? source.table.primaryKey[0] : undefined);
   const has = (table: EffectiveTable, column: string | undefined) => column !== undefined && table.columns.some((candidate) => candidate.name === column);
   if (on === undefined || !has(list, through.link) || !has(list, through.user)) throw new ActionFailure(`${listed} no longer lists people against ${source.table.id} as it did, so this step has nobody to tell.`);

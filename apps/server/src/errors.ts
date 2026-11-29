@@ -10,6 +10,7 @@
 
 /** Canonical error codes relevant to the M2 skeleton. */
 export type ErrorCode =
+  | 'LEAVE_DOOR_ONLY'
   | 'VALIDATION_FAILED'
   | 'UNAUTHENTICATED'
   | 'SESSION_EXPIRED'
@@ -175,7 +176,8 @@ export class ForbiddenError extends AppError {
       | 'SOURCE_READ_REFUSED'
       // Someone whose every role opens only an app's own screens.
       | 'APP_SCREENS_ONLY'
-      | 'PAYMENT_REFUND_NOT_ALLOWED' = 'FORBIDDEN',
+      | 'PAYMENT_REFUND_NOT_ALLOWED'
+      | 'LEAVE_DOOR_ONLY' = 'FORBIDDEN',
     details?: unknown,
   ) {
     super(403, code, message, details);
@@ -251,6 +253,8 @@ export class ConflictError extends AppError {
       | 'NIGHTLY_RATE_UNREADABLE'
       // More child rows follow the changed row than one write moves (`details.table`, `count`).
       | 'FOLLOW_TOO_MANY'
+      // A create in a table an app keeps to one row (its settings) that already holds it (`details.table`).
+      | 'ONE_ROW_TABLE'
       // A desk's save came to another figure than the price it showed (`details.column`, `total`): nothing kept.
       | 'PRICE_CHANGED'
       // An add-on with tables, several databases, and none named: `details.connections` lists them.
