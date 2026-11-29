@@ -33,6 +33,7 @@ export {
   PHONE_KIND,
   PHONE_SIDE,
   FIRST_PARTY_PUBLISHER_ID,
+  LOCAL_KEY_PREFIX,
   LOCAL_PUBLISHER_ID,
   manifestSchema,
   appManifestSchema,

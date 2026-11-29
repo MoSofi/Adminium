@@ -115,7 +115,8 @@
       "accountsNotSetUp": "غير مُعد",
       "accountsCount": "متصل: {connected}",
       "accountsBoth": "متصل: {connected} · بحاجة لإعادة الربط: {reconnect}",
-      "accountsOpen": "فتح"
+      "accountsOpen": "فتح",
+      "uploadNotLocal": "رُفعت هذه الإضافة باسم قد تحمله إضافة من الكتالوج. ما زالت تعمل. لتحديثها، ارفعها بالناشر \"local\" وبمفتاح يبدأ بـ \"local-\"."
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

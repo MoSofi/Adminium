@@ -125,7 +125,8 @@ export default {
       "accountsNotSetUp": "Nicht eingerichtet",
       "accountsCount": "{connected} verbunden",
       "accountsBoth": "{connected} verbunden · {reconnect} neu zu verbinden",
-      "accountsOpen": "Öffnen"
+      "accountsOpen": "Öffnen",
+      "uploadNotLocal": "Dieses Add-on wurde unter einem Namen hochgeladen, den auch ein Add-on aus dem Katalog tragen könnte. Es funktioniert weiter. Um es zu aktualisieren, lade es mit dem Herausgeber „local“ und einem Schlüssel hoch, der mit „local-“ beginnt."
     },
     "job": {
       "body": "Wird geladen und geprüft. Installiert wird erst auf Ihr Wort.",

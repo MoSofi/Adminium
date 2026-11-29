@@ -146,6 +146,14 @@ export const FIRST_PARTY_PUBLISHER_ID = 'adminium';
  */
 export const LOCAL_PUBLISHER_ID = 'local';
 
+/**
+ * The key prefix of a package made on this install and put there from a file.
+ * An uploaded add-on carries the publisher `local` and a key that starts with
+ * this, so no upload can take a catalogue add-on's key; the prefix belongs to
+ * the publisher `local` alone, and a catalogue never delivers it.
+ */
+export const LOCAL_KEY_PREFIX = 'local-';
+
 export const publisherSchema = z
   .object({
     id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/, 'publisher id must be ^[a-z][a-z0-9-]{1,39}$'),

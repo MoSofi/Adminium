@@ -146,6 +146,12 @@ export const addOnDto = z.object({
    * older server.
    */
   notLoaded: z.array(z.object({ reason: z.string(), contract: z.string().nullable() })).optional(),
+  /**
+   * Uploaded as a file before uploads had to be `local` with a `local-` key
+   * (O18), and not a package Adminium vouches for: it keeps working, and
+   * Studio says to upload it again under a `local-` key. Absent otherwise.
+   */
+  uploadedNotLocal: z.literal(true).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
   connectionExpiresAt: z.number().nullable(),
   attachments: z.array(addOnAttachmentDto),

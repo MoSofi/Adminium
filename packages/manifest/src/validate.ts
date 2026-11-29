@@ -8,6 +8,7 @@
 
 import {
   FIRST_PARTY_PUBLISHER_ID,
+  LOCAL_KEY_PREFIX,
   LOCAL_PUBLISHER_ID,
   RESERVED_KEYS,
   addOnIssues,
@@ -44,8 +45,8 @@ export interface ValidateManifestOptions {
   /**
    * Allow the publisher `local`: an app made on this install and installed
    * from a file. Narrower than the option above on purpose — it lets exactly
-   * one id through, and never for an add-on, whose server half would run in
-   * the host process.
+   * one id through. An add-on may always carry it, with a `local-` key and no
+   * server part; the doors keep it to uploads.
    */
   allowLocalPublisher?: boolean;
   /** Installed app keys, so an add-on's `attaches` can be checked. */
@@ -290,12 +291,34 @@ export function validateManifest(
   const issues: ManifestIssue[] = [];
 
   const publisher = manifest.publisher.id;
+  /*
+   * THE PUBLISHER `local` ON AN ADD-ON: one made here and uploaded as a file.
+   * Its key starts `local-`, so it can never take a catalogue add-on's key,
+   * and it carries no server part: nothing of it runs inside Adminium. Which
+   * door it came by (an upload, never a catalogue) is the door's to check.
+   */
+  const localKey = manifest.key.startsWith(LOCAL_KEY_PREFIX);
+  if (localKey && publisher !== LOCAL_PUBLISHER_ID) {
+    issues.push({
+      path: 'key',
+      message: `a key that starts "${LOCAL_KEY_PREFIX}" belongs to a package made on this install: its publisher must be "${LOCAL_PUBLISHER_ID}"`,
+    });
+  }
   if (publisher === LOCAL_PUBLISHER_ID && manifest.kind === 'add-on') {
     // Before the third-party option, which would otherwise let it through.
-    issues.push({
-      path: 'publisher.id',
-      message: `an add-on cannot carry the publisher "${LOCAL_PUBLISHER_ID}"`,
-    });
+    if (!localKey) {
+      issues.push({
+        path: 'key',
+        message: `an add-on with the publisher "${LOCAL_PUBLISHER_ID}" needs a key that starts "${LOCAL_KEY_PREFIX}"`,
+      });
+    }
+    const block = manifest.addOn as { provides?: readonly unknown[]; events?: readonly { server?: unknown }[] };
+    if ((block.provides ?? []).length > 0 || (block.events ?? []).some((event) => event.server !== undefined)) {
+      issues.push({
+        path: 'addOn',
+        message: `an add-on with the publisher "${LOCAL_PUBLISHER_ID}" runs nothing inside Adminium: it may not provide a contract or an event's server half`,
+      });
+    }
   } else if (publisher === LOCAL_PUBLISHER_ID && !(opts.allowThirdPartyPublishers ?? false)) {
     if (!(opts.allowLocalPublisher ?? false)) {
       issues.push({

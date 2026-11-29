@@ -115,7 +115,8 @@
       "accountsNotSetUp": "Not set up",
       "accountsCount": "{connected} connected",
       "accountsBoth": "{connected} connected · {reconnect} to reconnect",
-      "accountsOpen": "Open"
+      "accountsOpen": "Open",
+      "uploadNotLocal": "This add-on was uploaded under a name a catalogue add-on could have. It keeps working. To update it, upload it with the publisher “local” and a key that starts “local-”."
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

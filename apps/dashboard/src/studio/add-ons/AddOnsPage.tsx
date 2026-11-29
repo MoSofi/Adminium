@@ -1244,6 +1244,17 @@ export function AddOnsPage() {
                     </p>
                   )}
 
+                  {/* An upload from before uploads had to be `local` (O18): it keeps working, and the owner is told what to do. */}
+                  {addOn.uploadedNotLocal === true && (
+                    <p role="note" data-part="add-on-upload-not-local" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {t(
+                        'studio:addOns.installed.uploadNotLocal',
+                        'This add-on was uploaded under a name a catalogue add-on could have. It keeps working. To update it, upload it with the publisher “local” and a key that starts “local-”.',
+                      )}
+                    </p>
+                  )}
+
                   <EgressLines addOn={addOn} />
 
                   {(addOn.usedBy ?? []).length === 0 ? null : <UsedByLine uses={addOn.usedBy ?? []} />}

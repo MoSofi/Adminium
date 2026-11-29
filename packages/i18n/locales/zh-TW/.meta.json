@@ -26459,6 +26459,10 @@
     "status": "mt",
     "srcHash": "30c97da55b02"
   },
+  "studio.addOns.installed.uploadNotLocal": {
+    "status": "mt",
+    "srcHash": "07c0d0242f61"
+  },
   "studio.addOns.job.body": {
     "status": "src",
     "srcHash": "90c8658f3c9d"

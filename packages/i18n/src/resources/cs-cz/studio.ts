@@ -125,7 +125,8 @@ export default {
       "accountsNotSetUp": "Nenastaveno",
       "accountsCount": "Připojeno: {connected}",
       "accountsBoth": "Připojeno: {connected} · znovu připojit: {reconnect}",
-      "accountsOpen": "Otevřít"
+      "accountsOpen": "Otevřít",
+      "uploadNotLocal": "Tento doplněk byl nahrán pod názvem, který by mohl mít doplněk z katalogu. Dál funguje. Chcete-li ho aktualizovat, nahrajte ho s vydavatelem „local“ a klíčem, který začíná na „local-“."
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

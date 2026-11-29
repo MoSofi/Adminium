@@ -64,6 +64,8 @@
 
 import { PAYMENT_PROVIDER_CONTRACT, SLOT_REGISTRY, sourceConsentLines } from '@adminium/add-on-contracts';
 import {
+  LOCAL_KEY_PREFIX,
+  LOCAL_PUBLISHER_ID,
   compareSemver,
   installsLikeAnApp,
   isAddOnManifest,
@@ -134,7 +136,7 @@ import {
   type OAuthConnect,
   type OAuthFlowStore,
 } from '../../add-ons/oauth.js';
-import { VOUCHED_CONTRACTS, type AddOnRuntimeState } from '../../add-ons/runtime.js';
+import { VOUCHED_CONTRACTS, packageVouched, type AddOnRuntimeState } from '../../add-ons/runtime.js';
 import type { AddOnSchemaTarget } from '../../add-ons/schema-target.js';
 import { packageIsInStore } from '../../add-ons/store.js';
 import type { AddOnStore, StagedPackage } from '../../add-ons/store.js';
@@ -764,6 +766,12 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       })),
       // What the last load left out of this add-on's code, so the page says it rather than only the server's log.
       notLoaded: (deps.runtime?.()?.problems ?? []).filter((problem) => problem.addOnKey === manifest.key).map((problem) => ({ reason: problem.reason, contract: problem.contract ?? null })),
+      // An upload from before O18 under another publisher's name, with bytes nobody vouches for: kept, and said.
+      // (A catalogue download records its hash since 0.3.18 and the build's own are pinned, so an unvouched one came from a file.)
+      ...(manifest.publisher.id !== LOCAL_PUBLISHER_ID &&
+      !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
+        ? { uploadedNotLocal: true as const }
+        : {}),
       connectionExpiresAt: credential?.expiresAt ?? null,
       attachments: installed.attachments.map((a) => ({
         attachedTo: a.attachedTo,
@@ -904,6 +912,9 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   ): Promise<{ staged: StagedPackage; name: string }> {
     // The catalogue and the image's bundle only, while the operator keeps uploads off (`trial/own-code.ts`).
     refuseOwnCode('packageUploads');
+    // Read before the unpack: `identify` is synchronous, and decides before a byte is written.
+    const trust = await trustSources(deps.meta);
+    const installedVersions = new Set((await manifests.list('add-on')).map((one) => `${one.row.manifestKey}@${one.row.version}`));
     // An object, not a `let`: TypeScript cannot see an assignment made inside
     // the callback, and would read a `let` as never assigned below it.
     const read: { manifest?: AddOnManifest } = {};
@@ -950,6 +961,28 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
                 `server is ${serverVersion}. Upgrade Adminium before uploading it.`,
               { reason: 'REQUIRES_NEWER_ADMINIUM', minAdminiumVersion: minimum, serverVersion },
             );
+          }
+          /*
+           * AN UPLOAD IS `local`, WITH A `local-` KEY (O18). A file can claim
+           * any key and any publisher, so an upload that says `adminium` could
+           * take a catalogue add-on's key. It keeps that identity only when
+           * Adminium vouches for these very bytes (the build's own, the
+           * catalogue's, or a developer's key outside production), or when it
+           * is a version installed here being put back after a redeploy lost
+           * its files, so what was installed keeps working. Decided here,
+           * before a byte is written: a refused upload replaces nothing.
+           */
+          if (manifest.publisher.id !== LOCAL_PUBLISHER_ID) {
+            const vouched = deciderTrusted({ key: manifest.key, version: manifest.version, integrity: expectedIntegrity }, trust);
+            const putBack = installedVersions.has(`${manifest.key}@${manifest.version}`);
+            if (!vouched && !putBack) {
+              throw new ValidationFailedError(
+                `"${manifest.key}" says its publisher is "${manifest.publisher.id}", and Adminium can't vouch for these bytes. ` +
+                  `An add-on you upload carries the publisher "${LOCAL_PUBLISHER_ID}" and a key that starts "${LOCAL_KEY_PREFIX}" ` +
+                  `(for example "${LOCAL_KEY_PREFIX}${manifest.key.replace(/^local-/, '')}"); a catalogue add-on installs from the catalogue.`,
+                { reason: 'UPLOAD_NOT_LOCAL', key: manifest.key, version: manifest.version },
+              );
+            }
           }
           return { key: manifest.key, version: manifest.version };
         },
@@ -1495,13 +1528,6 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           request.user?.id ?? null,
           request.user?.email ?? 'unknown',
         );
-        /*
-         * The INSTALLED version, uploaded again, is how an operator puts back
-         * files the data directory lost (a redeploy on a host with no disk).
-         * The files are served again at once; a server half only loads on a
-         * rebuild, so rebuild here rather than leave it off until something
-         * unrelated triggers one.
-         */
         // key-wide: whether this version is the one installed, on any database (one version per server).
         const installed = (await manifests.listByKey(staged.key)).find((one) => one.row.version === staged.version) ?? null;
         if (installed !== null && installed.row.version === staged.version) {

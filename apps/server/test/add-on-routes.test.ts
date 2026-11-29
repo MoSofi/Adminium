@@ -1888,8 +1888,69 @@ describe('acquisition routes', () => {
       });
     }
 
+    /** Vouch for these bytes, as a bundled pin or a catalogue download would: an upload under a catalogue name needs it (O18). */
+    async function vouch(tarball: Uint8Array, key = 'holiday-calendars', version = '1.0.0'): Promise<void> {
+      const trust = ((await settingsRepo(meta).get('addOns.deciderTrust')) ?? {}) as Record<string, string>;
+      await settingsRepo(meta).set('addOns.deciderTrust', { ...trust, [`${key}@${version}`]: sha512Integrity(tarball) });
+    }
+
+    /** A package made here: the publisher `local` and a `local-` key, with nothing that runs inside Adminium. */
+    function localTarball(key = 'local-studio-look', over: Record<string, unknown> = {}): Uint8Array {
+      return packageTarball({
+        'manifest.json': JSON.stringify({ ...manifestFor('holiday-calendars'), key, publisher: { id: 'local', name: 'Studio' }, ...over }),
+        'package.json': JSON.stringify({ name: key }),
+        'dist/client.js': 'export const register = () => {};',
+      });
+    }
+
+    it('takes an add-on made here (publisher local, a local- key) without anyone vouching for it', async () => {
+      const app = await buildApp();
+      const res = await sideload(app, localTarball());
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({ key: 'local-studio-look', version: '1.0.0' });
+      await expect(store.verifyTree('local-studio-look', '1.0.0')).resolves.toBeDefined();
+      await app.close();
+    });
+
+    it('refuses an upload under another publisher that nobody vouches for, and takes it back out of the store', async () => {
+      const app = await buildApp();
+      const res = await sideload(app, tarballFor('holiday-calendars'));
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error).toMatchObject({ details: { reason: 'UPLOAD_NOT_LOCAL', key: 'holiday-calendars', version: '1.0.0' } });
+      expect(res.json().error.message).toContain('"local-holiday-calendars"');
+      expect(await store.keys()).toEqual([]);
+      await app.close();
+    });
+
+    it('refuses a local- key under another publisher, and the publisher local with a catalogue key', async () => {
+      const app = await buildApp();
+      const squat = await sideload(app, localTarball('local-studio-look', { publisher: { id: 'adminium', name: 'Adminium' } }));
+      expect(squat.statusCode).toBe(422);
+      const unprefixed = await sideload(app, localTarball('holiday-calendars'));
+      expect(unprefixed.statusCode).toBe(422);
+      expect(await store.keys()).toEqual([]);
+      await app.close();
+    });
+
+    it('puts back an upload from before the rule under its old name, and says so on its row', async () => {
+      const app = await buildApp();
+      const tarball = tarballFor('holiday-calendars');
+      await vouch(tarball);
+      expect((await sideload(app, tarball)).statusCode).toBe(200);
+      expect((await app.inject({ method: 'POST', url: '/api/v1/add-ons', payload: { key: 'holiday-calendars', version: '1.0.0', attachTo: ['printing'] } })).statusCode).toBe(200);
+      const row = async () => ((await app.inject({ method: 'GET', url: '/api/v1/add-ons' })).json() as { addOns: { key: string; uploadedNotLocal?: true }[] }).addOns.find((one) => one.key === 'holiday-calendars');
+      expect((await row())?.uploadedNotLocal).toBeUndefined();
+      // Nobody vouches any more: the installed upload keeps working, can be put back, and Studio says so.
+      await settingsRepo(meta).set('addOns.deciderTrust', {});
+      expect((await row())?.uploadedNotLocal).toBe(true);
+      const again = await sideload(app, tarball);
+      expect(again.statusCode, again.body).toBe(200);
+      await app.close();
+    });
+
     it('verifies and unpacks a correct tarball, with no network involved', async () => {
       const app = await buildApp();
+      await vouch(tarballFor('holiday-calendars'));
       const res = await sideload(app, tarballFor('holiday-calendars'));
       expect(res.statusCode, res.body).toBe(200);
       // Named by its own manifest: nothing in the request said which add-on.
@@ -1904,7 +1965,7 @@ describe('acquisition routes', () => {
       await app.close();
     });
 
-    it('keeps a package whose code would decide inside a save, and says at once that the code will not run', async () => {
+    it('takes a package whose code would decide inside a save only when its bytes are vouched for, and says when they stop being', async () => {
       const app = await buildApp();
       const manifest = manifestFor('holiday-calendars') as unknown as { addOn: { provides: unknown[] } };
       manifest.addOn.provides = [{ contract: 'posting-rows', version: 1, server: 'dist/server.js' }];
@@ -1913,11 +1974,11 @@ describe('acquisition routes', () => {
         'package.json': JSON.stringify({ name: '@adminiumjs/add-on-holiday-calendars' }),
         'dist/server.js': 'module.exports = { rows: function () { return { rows: [] }; } };',
       });
+      // Under a catalogue name, and nobody vouches for it: refused, and nothing is kept (O18).
       const res = await sideload(app, tarball);
       expect(res.statusCode, res.body).toBe(422);
-      expect(res.json()).toMatchObject({ error: { code: 'ADD_ON_UNTRUSTED', details: { key: 'holiday-calendars', version: '1.0.0', stored: true } } });
-      // Stored, as it said: the same bytes are there to install, with that code left out.
-      await expect(store.verifyTree('holiday-calendars', '1.0.0')).resolves.toMatchObject({ integrity: sha512Integrity(tarball) });
+      expect(res.json()).toMatchObject({ error: { details: { reason: 'UPLOAD_NOT_LOCAL', key: 'holiday-calendars', version: '1.0.0' } } });
+      expect(await store.keys()).toEqual([]);
 
       // The same package, once somebody vouches for its bytes, is an ordinary upload.
       await settingsRepo(meta).set('addOns.deciderTrust', { 'holiday-calendars@1.0.0': sha512Integrity(tarball) });
@@ -1938,7 +1999,7 @@ describe('acquisition routes', () => {
       await app.close();
     });
 
-    it('keeps a package whose provider or event code nobody vouches for, and says at once that the code will not run', async () => {
+    it('refuses a package whose provider or event code nobody vouches for, and takes it once vouched for', async () => {
       const app = await buildApp();
       for (const [key, block] of [
         ['holiday-calendars', { provides: [{ contract: 'document-render', version: 1, server: 'dist/server.js' }] }],
@@ -1947,14 +2008,10 @@ describe('acquisition routes', () => {
         const manifest = manifestFor(key) as unknown as { addOn: Record<string, unknown> };
         Object.assign(manifest.addOn, block);
         const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'package.json': JSON.stringify({ name: `@adminiumjs/add-on-${key}` }), 'dist/server.js': 'export {};' });
-        // Stored, and said in the reply: a harness or a person that uploads it is told, and nothing is refused.
+        // Under a catalogue name, and nobody vouches for it: refused (O18).
         const res = await sideload(app, tarball);
-        expect(res.statusCode, res.body).toBe(200);
-        expect(res.json()).toMatchObject({ key, version: '1.0.0', providerWillNotRun: true });
-        const plan = await app.inject({ method: 'GET', url: `/api/v1/add-ons/${key}/plan` });
-        expect(plan.statusCode, plan.body).toBe(200);
-        expect(plan.json()).toMatchObject({ providerWillNotRun: true });
-        expect(plan.json()).not.toHaveProperty('codeWillNotRun');
+        expect(res.statusCode, res.body).toBe(422);
+        expect(res.json()).toMatchObject({ error: { details: { reason: 'UPLOAD_NOT_LOCAL', key } } });
         // Vouched for: an ordinary upload, and the plan says nothing.
         await settingsRepo(meta).set('addOns.deciderTrust', { [`${key}@1.0.0`]: sha512Integrity(tarball) });
         const vouched = await sideload(app, tarball);
@@ -1969,6 +2026,7 @@ describe('acquisition routes', () => {
     it('lists the code the last load left out of an installed add-on, and why', async () => {
       let problems: AddOnRuntimeState['problems'] = [];
       const app = await buildApp([], undefined, { runtime: () => ({ providers: new Map(), slots: new Map(), conflicts: [], deciders: new Map(), problems }) });
+      await vouch(tarballFor('holiday-calendars'));
       expect((await sideload(app, tarballFor('holiday-calendars'))).statusCode).toBe(200);
       expect((await app.inject({ method: 'POST', url: '/api/v1/add-ons', payload: { key: 'holiday-calendars', version: '1.0.0', attachTo: ['printing'] } })).statusCode).toBe(200);
       const listed = async () => ((await app.inject({ method: 'GET', url: '/api/v1/add-ons' })).json() as { addOns: { key: string; notLoaded?: unknown }[] }).addOns.find((one) => one.key === 'holiday-calendars');
@@ -1990,6 +2048,7 @@ describe('acquisition routes', () => {
       // its manifest does not declare. The bundle URL is built from the MANIFEST
       // key, so that install served no bundle at all.
       const app = await buildApp();
+      await vouch(tarballFor('holiday-calendars'));
       const staged = (await sideload(app, tarballFor('holiday-calendars'))).json() as {
         key: string;
         version: string;
@@ -2015,6 +2074,7 @@ describe('acquisition routes', () => {
       // and a server half only loads again on a rebuild.
       const app = await buildApp();
       const tarball = tarballFor('holiday-calendars');
+      await vouch(tarball);
       expect((await sideload(app, tarball)).statusCode).toBe(200);
       expect(rebuilds, 'staged but not installed: there is nothing to load').toBe(0);
       const installed = await app.inject({
@@ -2038,6 +2098,7 @@ describe('acquisition routes', () => {
 
     it('does not rebuild for an upload of a version that is not the installed one', async () => {
       const app = await buildApp();
+      await vouch(tarballFor('holiday-calendars'));
       expect((await sideload(app, tarballFor('holiday-calendars'))).statusCode).toBe(200);
       const installed = await app.inject({
         method: 'POST',
@@ -2052,6 +2113,7 @@ describe('acquisition routes', () => {
         'package.json': JSON.stringify({ name: '@adminiumjs/add-on-holiday-calendars' }),
         'dist/client.js': 'export const register = () => {};',
       });
+      await vouch(newer, 'holiday-calendars', '1.1.0');
       const staged = await sideload(app, newer);
       expect(staged.statusCode, staged.body).toBe(200);
       expect(staged.json()).toMatchObject({ key: 'holiday-calendars', version: '1.1.0' });
@@ -2162,7 +2224,8 @@ describe('acquisition routes', () => {
         ]),
       );
 
-      // Asserting what the manifest actually says is simply an upload.
+      // Asserting what the manifest actually says is simply an upload (of bytes Adminium vouches for).
+      await vouch(tarball);
       const right = await sideload(app, tarball, { key: 'holiday-calendars', version: '1.0.0' });
       expect(right.statusCode, right.body).toBe(200);
       await app.close();

@@ -534,6 +534,13 @@ describe('AddOnsPage', () => {
       expect(screen.getByText(/Install it from the catalogue to use it/)).toBeTruthy();
     });
 
+    it('warns on the row of an add-on uploaded under a catalogue-like name before uploads had to be local', async () => {
+      await renderPage({ installed: [makeAddOn({ uploadedNotLocal: true })] });
+      const note = await screen.findByText(/uploaded under a name a catalogue add-on could have/);
+      expect(note.closest('[data-part="add-on-upload-not-local"]')).not.toBeNull();
+      expect(screen.getByText(/a key that starts “local-”/)).toBeTruthy();
+    });
+
     it('says part of an installed add-on’s code did not load for any other reason', async () => {
       await renderPage({ installed: [makeAddOn({ notLoaded: [{ reason: 'IMPORT_FAILED', contract: 'document-render@1' }] })] });
       expect(await screen.findByText('Part of its code did not load. The server’s log says why.')).toBeTruthy();

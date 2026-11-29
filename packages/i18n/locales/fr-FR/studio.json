@@ -115,7 +115,8 @@
       "accountsNotSetUp": "Non configuré",
       "accountsCount": "{connected} connecté(s)",
       "accountsBoth": "{connected} connecté(s) · {reconnect} à reconnecter",
-      "accountsOpen": "Ouvrir"
+      "accountsOpen": "Ouvrir",
+      "uploadNotLocal": "Cette extension a été téléversée sous un nom qu’une extension du catalogue pourrait porter. Elle continue de fonctionner. Pour la mettre à jour, téléversez-la avec l’éditeur « local » et une clé qui commence par « local- »."
     },
     "job": {
       "body": "Récupération et vérification. Rien n’est installé sans votre accord.",

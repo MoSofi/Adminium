@@ -362,12 +362,35 @@ describe('add-on pages (51a)', () => {
     expect(result.ok, JSON.stringify(result)).toBe(true);
   });
 
-  it('never carries the publisher "local", whatever the caller allows', () => {
-    const addOn = { ...DHL, publisher: { id: 'local', name: 'Local' } };
-    for (const opts of [{ allowLocalPublisher: true }, { allowThirdPartyPublishers: true }, {}]) {
-      const r = validateManifest(addOn, opts);
+  describe('the publisher "local": an add-on made here and uploaded as a file', () => {
+    const made = (over: Record<string, unknown> = {}) => {
+      const { provides: _provides, ...block } = DHL.addOn as Record<string, unknown>;
+      return { ...DHL, key: 'local-studio-look', publisher: { id: 'local', name: 'Studio' }, addOn: block, ...over };
+    };
+
+    it('is accepted with a local- key and no server part, whatever the caller allows', () => {
+      for (const opts of [{}, { allowLocalPublisher: true }, { allowThirdPartyPublishers: true }]) {
+        const r = validateManifest(made(), opts);
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+      }
+    });
+
+    it('needs a key that starts local-', () => {
+      const r = validateManifest(made({ key: 'shipping-dhl' }));
       expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.issues).toContainEqual(expect.objectContaining({ path: 'publisher.id', message: expect.stringContaining('add-on') }));
-    }
+      if (!r.ok) expect(r.issues).toContainEqual(expect.objectContaining({ path: 'key', message: expect.stringContaining('local-') }));
+    });
+
+    it('runs nothing inside Adminium: no contract and no event server half', () => {
+      const r = validateManifest({ ...DHL, key: 'local-carrier', publisher: { id: 'local', name: 'Local' } });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.issues).toContainEqual(expect.objectContaining({ path: 'addOn', message: expect.stringContaining('runs nothing inside Adminium') }));
+    });
+
+    it('owns the local- prefix: no other publisher may take it', () => {
+      const r = validateManifest({ ...made(), publisher: { id: 'adminium', name: 'Adminium' } });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.issues).toContainEqual(expect.objectContaining({ path: 'key', message: expect.stringContaining('publisher must be "local"') }));
+    });
   });
 });

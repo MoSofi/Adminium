@@ -115,7 +115,8 @@
       "accountsNotSetUp": "未设置",
       "accountsCount": "已连接 {connected} 人",
       "accountsBoth": "已连接 {connected} 人 · {reconnect} 人需重新连接",
-      "accountsOpen": "打开"
+      "accountsOpen": "打开",
+      "uploadNotLocal": "此附加组件上传时使用了目录中的附加组件也可能使用的名称。它仍可正常使用。如需更新，请以发布者“local”和以“local-”开头的键重新上传。"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

@@ -125,7 +125,8 @@ export default {
       "accountsNotSetUp": "未設定",
       "accountsCount": "已連結 {connected} 人",
       "accountsBoth": "已連結 {connected} 人 · {reconnect} 人需重新連結",
-      "accountsOpen": "開啟"
+      "accountsOpen": "開啟",
+      "uploadNotLocal": "此附加元件上傳時使用了目錄中的附加元件也可能使用的名稱。它仍可正常使用。如需更新，請以發布者「local」和以「local-」開頭的鍵重新上傳。"
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

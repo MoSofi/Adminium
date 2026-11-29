@@ -39,6 +39,7 @@ import {
   type CatalogClient,
   type CatalogEntry,
 } from '../add-ons/catalog.js';
+import { LOCAL_KEY_PREFIX, LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import { recordDeciderTrust } from '../add-ons/decider-trust.js';
 import type { AddOnStore } from '../add-ons/store.js';
 import { APP_VERSION } from '../version.js';
@@ -261,6 +262,18 @@ export async function downloadAddOnRelease(deps: AddOnAcquireDeps, payload: AddO
     throw err;
   }
 
+  /*
+   * A CATALOGUE NEVER DELIVERS A PACKAGE MADE HERE. The publisher `local` and
+   * a `local-` key are for an add-on put on this install from a file (O18); a
+   * download that claims either is passing for one, and is taken back out of
+   * the store before anything records trust in it.
+   */
+  if (await claimsLocal(deps.store, key, version)) {
+    await deps.store.removeVersion(key, version);
+    await audit(deps, 'add-on.verify-refused', key, { version, reason: 'LOCAL_FROM_CATALOG' }, payload.userId);
+    throw new AddOnCatalogError('LOCAL_FROM_CATALOG', `${label} says it was made locally, which a catalogue download never is`);
+  }
+
   // The store has just checked these bytes against the catalogue's own hash: its deciding code may run.
   await recordDeciderTrust(deps.meta, { key, version, integrity: staged.tree.integrity });
   ctx.progress(100, { step: 'staged', message: `${label} is ready to install` });
@@ -393,4 +406,15 @@ export async function enqueueCatalogRefresh(
     // covers the periodic tick, this covers the button racing the tick.
     dedupeKey: CATALOG_REFRESH_KIND,
   });
+}
+
+/** Does the staged package claim the publisher `local` or a `local-` key? Unreadable counts as no: install refuses that itself. */
+async function claimsLocal(store: AddOnStore, key: string, version: string): Promise<boolean> {
+  if (key.startsWith(LOCAL_KEY_PREFIX)) return true;
+  try {
+    const document = JSON.parse((await store.readFile(key, version, 'manifest.json')).toString('utf8')) as { key?: unknown; publisher?: { id?: unknown } };
+    return document.publisher?.id === LOCAL_PUBLISHER_ID || (typeof document.key === 'string' && document.key.startsWith(LOCAL_KEY_PREFIX));
+  } catch {
+    return false;
+  }
 }

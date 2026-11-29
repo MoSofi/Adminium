@@ -115,7 +115,8 @@
       "accountsNotSetUp": "Ikke sat op",
       "accountsCount": "{connected} forbundet",
       "accountsBoth": "{connected} forbundet · {reconnect} skal forbindes igen",
-      "accountsOpen": "Åbn"
+      "accountsOpen": "Åbn",
+      "uploadNotLocal": "Denne tilføjelse blev uploadet under et navn, som en tilføjelse fra kataloget kunne have. Den virker stadig. For at opdatere den skal du uploade den med udgiveren “local” og en nøgle, der begynder med “local-”."
     },
     "job": {
       "body": "Fetching and verifying. Nothing is installed until you say so.",

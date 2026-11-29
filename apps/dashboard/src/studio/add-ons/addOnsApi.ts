@@ -78,6 +78,8 @@ export interface AddOnDto {
    * package). Absent from an older server.
    */
   notLoaded?: { reason: string; contract: string | null }[];
+  /** Uploaded as a file under another publisher's name before uploads had to be `local` (O18); absent otherwise. */
+  uploadedNotLocal?: true;
   connectionExpiresAt: number | null;
   attachments: AddOnAttachment[];
   slots: { slot: string; client: string; order: number }[];
