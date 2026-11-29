@@ -4,6 +4,7 @@
  * Max manages Ann and Bob; Hana is HR; Sheffield's calendar is confirmed for
  * 2026 and 2027; the clock is pinned to Tuesday 17 November 2026.
  */
+import { LEAVE_TEAM_MIN } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 
 import type { TableLeaveRule } from '../src/connections/effective-schema.js';
@@ -151,6 +152,7 @@ export function withTeamReportSwitch(doc: Doc): Doc {
   tables.push({ ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'absence_by_team_on', type: 'bool', default: false }] });
   const requests = tables.find((table) => table['ref'] === 'leave_requests')!;
   requests['leave'] = { ...(requests['leave'] as Doc), absenceByTeam: { table: 'settings', column: 'absence_by_team_on' } };
+  doc['compatibility'] = { ...(doc['compatibility'] as Doc), minAdminiumVersion: LEAVE_TEAM_MIN };
   return doc;
 }
 

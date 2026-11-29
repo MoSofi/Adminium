@@ -13,7 +13,7 @@
  * It reads the plain document, not the typed manifest, so the schema file may
  * import it without the two files importing each other.
  */
-import { LEAVE_MIN } from './leave-shape.js';
+import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -124,6 +124,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'belongs.throughPrivate',
   'belongs.identity',
   'table.leave',
+  'table.leave.absenceByTeam',
   'staffAccounts',
   'personImport',
   'roles.invitedByApp',
@@ -824,6 +825,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'belongs.identity': LEAVE_MIN,
   // A table of leave requests: counted days, dated lots and the kept tables only Adminium writes.
   'table.leave': LEAVE_MIN,
+  // The setting that switches HR's absence-by-team report on, and the Overview's figure by team with it.
+  'table.leave.absenceByTeam': LEAVE_TEAM_MIN,
   // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
   staffAccounts: LEAVE_MIN,
   // One file builds each person's rows: the people door's import.
@@ -1109,6 +1112,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
+    if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });
     if (table['removal'] !== undefined) out.push({ word: 'table.removal', path: `${at}.removal` });
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });

@@ -237,6 +237,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.occupies',
   // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
   'table.leave',
+  // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
+  'table.leave.absenceByTeam',
   // A running number a sample's rows may take: only the check of a sample file reads the mark, the write path already numbers them.
   'sequence.sample',
   // The parts of an app: a switch per part, read wherever something of a part is served or run.

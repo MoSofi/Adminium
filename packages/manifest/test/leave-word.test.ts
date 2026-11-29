@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { LEAVE_DECIDED, LEAVE_MIN, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { LEAVE_DECIDED, LEAVE_MIN, LEAVE_TEAM_MIN, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
 import { leaveManifest, leaveTables, refOf, requestTable, type Doc } from './leave-fixture.js';
 
 const messages = (document: Doc): string[] => {
@@ -41,8 +41,13 @@ describe('the leave word', () => {
 
   it('takes the absence-by-team switch as a yes-or-no setting of a table that is not a leave table', () => {
     const settings: Doc = { ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'absence_by_team_on', type: 'bool', default: false }, { ref: 'company_name', type: 'text', maxLength: 80, nullable: true }] };
-    const on = (absenceByTeam: unknown, extra: Doc[] = [settings]) => leaveManifest({ tables: [...withRequest((table) => ({ ...table, leave: { ...(table['leave'] as Doc), absenceByTeam } })), ...extra] });
+    const on = (absenceByTeam: unknown, floor: string = LEAVE_TEAM_MIN) => leaveManifest({ floor, tables: [...withRequest((table) => ({ ...table, leave: { ...(table['leave'] as Doc), absenceByTeam } })), settings] });
     expect(messages(on({ table: 'settings', column: 'absence_by_team_on' }))).toEqual([]);
+    // The switch came a release after the word: a floor at the word's own release is refused, and names the cure.
+    expect(WORD_FLOORS['table.leave.absenceByTeam']).toBe(LEAVE_TEAM_MIN);
+    expect(installFloorWords(on({ table: 'settings', column: 'absence_by_team_on' }))).toContainEqual({ word: 'table.leave.absenceByTeam', path: 'requiredSchema.tables.0.leave.absenceByTeam' });
+    expect(installFloorWords(leaveManifest()).map((one) => one.word)).not.toContain('table.leave.absenceByTeam');
+    said(on({ table: 'settings', column: 'absence_by_team_on' }, LEAVE_MIN), `set it to ${LEAVE_TEAM_MIN} or later`);
     said(on({ table: 'nowhere', column: 'absence_by_team_on' }), '"nowhere" is not a table of this app');
     said(on({ table: 'settings', column: 'absent' }), '"settings" has no column "absent"');
     said(on({ table: 'settings', column: 'company_name' }), '"settings.company_name" switches the report on or off: make it bool');
