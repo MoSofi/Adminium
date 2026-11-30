@@ -2128,6 +2128,37 @@ export interface AdminiumConsentLogTable {
   confirmedAt: Ts | null;
 }
 
+/**
+ * A public tick waiting for its confirmation (0160): whose it is, what the
+ * log keeps once it is confirmed (the tick's own words, address and browser),
+ * and the click's moment and browser.
+ */
+export interface AdminiumConsentConfirmationsTable {
+  id: Id;
+  connectionId: Id;
+  personTable: string;
+  personKey: string;
+  addressHash: string;
+  keyVersion: number;
+  purpose: string;
+  entryTable: string | null;
+  entryKey: string | null;
+  entryColumn: string | null;
+  detail: string | null;
+  wording: string;
+  wordingVersion: string;
+  language: string;
+  ip: string | null;
+  userAgent: string | null;
+  /** `waiting` (made, no mail yet) | `sent` | `confirmed` | `void`. */
+  state: string;
+  tickedAt: Ts;
+  sentAt: Ts | null;
+  confirmedAt: Ts | null;
+  confirmedIp: string | null;
+  confirmedUserAgent: string | null;
+}
+
 // wave 0066 — the stop list
 
 /** One stopped address (0066): its keyed hash, and its address encrypted until its person is erased. */
@@ -3109,6 +3140,7 @@ export interface MetaDB {
   adminium_removed_rows: AdminiumRemovedRowsTable;
   adminium_address_keys: AdminiumAddressKeysTable;
   adminium_consent_log: AdminiumConsentLogTable;
+  adminium_consent_confirmations: AdminiumConsentConfirmationsTable;
   adminium_stop_list: AdminiumStopListTable;
   adminium_email_notice_endpoints: AdminiumEmailNoticeEndpointsTable;
   adminium_email_dkim_keys: AdminiumEmailDkimKeysTable;
@@ -3310,4 +3342,5 @@ export const META_TABLE_NAMES = [
   'adminium_text_thread_messages',
   'adminium_text_reply_switches',
   'adminium_text_auto_answers',
+  'adminium_consent_confirmations',
 ] as const satisfies readonly (keyof MetaDB)[];
