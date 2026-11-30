@@ -395,6 +395,9 @@
                         }
                       ]
                     },
+                    "packageReview": {
+                      "type": "boolean"
+                    },
                     "offByOperator": {
                       "type": "object",
                       "properties": {
@@ -650,6 +653,7 @@
                     "connect",
                     "trial",
                     "ownDatabase",
+                    "packageReview",
                     "offByOperator"
                   ],
                   "additionalProperties": false
@@ -166357,6 +166361,35 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "review": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "refused",
+                            "unreviewed"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
                     "key": {
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9-]{1,79}$"
@@ -180454,6 +180487,35 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "review": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "refused",
+                            "unreviewed"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
                     "key": {
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9-]{1,79}$"
