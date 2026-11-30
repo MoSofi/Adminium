@@ -85,7 +85,8 @@ for (const [dialect, reachable] of LEGS) {
       const updated = await s.send('owner', 'POST', '/api/v1/apps/shop/update', {});
       expect(updated.statusCode, updated.body).toBe(200);
     };
-    const categories = async () => (await s.rows('select id, slug, name, position from shop_categories order by position')).map((row) => ({ ...row, id: Number(row['id']), position: Number(row['position']) }));
+    const categories = async (): Promise<(Record<string, unknown> & { id: number; position: number })[]> =>
+      (await s.rows('select id, slug, name, position from shop_categories order by position')).map((row) => ({ ...row, id: Number(row['id']), position: Number(row['position']) }));
     const links = async () => {
       const bySlug = new Map((await categories()).map((row) => [row.id, row['slug']]));
       const rows = await s.rows('select id, category_id, category_name from shop_products order by id');
