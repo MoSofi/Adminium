@@ -303,9 +303,10 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
       forget();
       // Refused and installed nowhere: the bytes go. An installed one stays, held, for its admins to uninstall (its tables are theirs).
       if (state === 'refused') {
+        // key-wide: installed on any database keeps the bytes.
         const installed = await meta.db
           .selectFrom('adminium_manifests')
-          .select('id')
+          .select('version')
           .where('kind', '=', row.kind)
           .where('manifestKey', '=', row.key)
           .where('version', '=', row.version)

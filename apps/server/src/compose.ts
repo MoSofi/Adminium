@@ -5591,6 +5591,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   const customerMounts = async (appKey: string): Promise<string[]> => {
     if (!app.surfaces.some((surface) => surface.appKey === appKey && surface.side === 'customer')) return [];
+    // key-wide: every install of the app, each one's customer mount.
     const rows = await meta.db.selectFrom('adminium_manifests').select(['instanceSlug']).where('kind', '=', 'app').where('manifestKey', '=', appKey).where('status', '=', 'installed').execute();
     return rows.map((row) => (row.instanceSlug === '' ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${row.instanceSlug}/customer/`)).sort();
   };
