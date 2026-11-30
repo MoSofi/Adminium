@@ -43,7 +43,7 @@ export interface CreatePublicChallengeInput {
   /** A sign-in link's token, as its SHA-256; absent for a code alone. */
   tokenHash?: string | null;
   /** The customer surface a sign-in link was asked for; absent or null is surface one. */
-  surface?: string | null;
+  surface?: string | null | undefined;
 }
 
 /** The purpose of an address's count of codes typed today (see `chargeDailyTry`). */

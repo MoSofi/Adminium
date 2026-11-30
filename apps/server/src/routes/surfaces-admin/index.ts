@@ -28,15 +28,25 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   connectionTenantConfig,
+  CUSTOMER_SURFACES_MOST,
+  customerSurfaceId,
+  MAIN_SURFACE,
   manifestsRepo,
   publicKeysRepo,
+  readJson,
   settingsRepo,
+  surfaceMembersRepo,
   userPrefsRepo,
+  type CustomerSurfaceSetting,
   type MetaDb,
 } from '@adminium/meta';
 
+import { hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
+import { skinBlockOf } from '../../skins/state.js';
+import { customerSurfaceOf, customerSurfacesOf, hostsOfSurface, primaryHostIn, slugOfAddress } from '../../surfaces/customer-surfaces.js';
+
 import { audited } from '../../audit/coverage.js';
-import { ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { splitInstallKey } from '../../installs/resolve.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { normalizeHost } from '../../security/csrf.js';
@@ -72,12 +82,21 @@ import {
   surfacePlacementParams,
   surfacePlacementReply,
   surfacesListReply,
+  customerSurfacesBody,
+  customerSurfacesReply,
+  surfaceMemberBody,
+  surfaceMemberIdParams,
+  surfaceMemberParams,
+  surfaceMemberReply,
+  surfaceMembersReply,
   type SurfaceDomainTargetDto,
   type SurfaceSummaryDto,
 } from './schema.js';
 
 export interface SurfacesAdminRoutesDeps {
   meta: MetaDb;
+  /** What an invited address is keyed by: the same keyed hash a customer's session carries. */
+  addressSecret?: Buffer | undefined;
   /** The live forms, by the add-on that holds them: the home picker of a pages host lists their addresses. */
   liveForms?: (() => Promise<readonly { addOn: string; slug: string }[]>) | undefined;
   /** The live landing pages, by the add-on that holds them: listed beside the forms. */
@@ -95,6 +114,7 @@ function editorMap(current: SurfaceSettings): Record<string, SurfaceDomainTarget
 export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPluginAsyncZod {
   const settings = settingsRepo(deps.meta);
   const keys = publicKeysRepo(deps.meta);
+  const members = surfaceMembersRepo(deps.meta);
 
   return async (app) => {
     const readSettings = async (): Promise<SurfaceSettings> =>
@@ -470,6 +490,210 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
           changes: { before: { domains: editorMap(current) }, after: { domains: after } },
         });
         return { domains: after };
+      },
+    );
+
+    /* ------------------------------------------------- customer surfaces */
+
+    /** A copy's install id, or a 404 when the copy is not installed: surfaces are an install's. */
+    const installOfCopy = async (param: string): Promise<{ key: string; address: string; installId: string; slug: string }> => {
+      const copy = await copyOf(param);
+      const current = await readSettings();
+      const known = current.installs?.[copy.address];
+      const row = known !== undefined ? null : await deps.meta.db.selectFrom('adminium_manifests').select(['id']).where('manifestKey', '=', copy.key).where('kind', '=', 'app').where('instanceSlug', '=', slugOfAddress(copy.address)).executeTakeFirst();
+      const installId = known?.id ?? row?.id;
+      if (installId === undefined) throw new NotFoundError(`${copy.key} is not installed, so it has no customer surfaces.`, { appKey: param });
+      return { ...copy, installId, slug: slugOfAddress(copy.address) };
+    };
+
+    /** The skin packages attached to one install, first attached first: what a surface may wear. */
+    const skinsOf = async (appKey: string, installId: string): Promise<{ key: string; name: string }[]> => {
+      const rows = await deps.meta.db
+        .selectFrom('adminium_manifest_attachments as a')
+        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+        .select(['m.manifestKey as key', 'm.manifest'])
+        .where('a.attachedTo', '=', appKey)
+        .where('a.hostInstall', '=', installId)
+        .where('m.kind', '=', 'add-on')
+        .orderBy('a.createdAt', 'asc')
+        .orderBy('m.manifestKey', 'asc')
+        .execute();
+      return rows.flatMap((row) => {
+        const document = readJson<{ name?: unknown } | null>(row.manifest);
+        if (skinBlockOf(document) === null) return [];
+        return [{ key: row.key, name: typeof document?.name === 'string' && document.name !== '' ? document.name : row.key }];
+      });
+    };
+
+    const surfacesReply = async (copy: { key: string; address: string; installId: string; slug: string }, current: SurfaceSettings) => {
+      const counts = await members.counts(copy.installId);
+      return {
+        surfaces: customerSurfacesOf(current, copy.address).map((surface) => ({
+          id: surface.id,
+          name: surface.name,
+          audience: surface.audience,
+          open: surface.open,
+          ...(surface.skin === undefined ? {} : { skin: surface.skin }),
+          domains: hostsOfSurface(current.domains, copy.key, copy.slug, surface.id),
+          primary: primaryHostIn(current.domains, copy.key, copy.slug, surface.id) ?? null,
+          members: counts[surface.id] ?? 0,
+        })),
+        skins: await skinsOf(copy.key, copy.installId),
+        most: CUSTOMER_SURFACES_MOST,
+      };
+    };
+
+    app.get(
+      '/surfaces/:appKey/customer-surfaces',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        schema: { params: surfacePlacementParams, response: { 200: customerSurfacesReply } },
+      },
+      async (request) => surfacesReply(await installOfCopy(request.params.appKey), await readSettings()),
+    );
+
+    /*
+     * The install's customer surfaces, saved whole. Surface one (`main`) is
+     * always there and cannot go; a surface that still has a domain cannot go
+     * either (its hosts would serve nothing), and its group goes with it.
+     */
+    app.put(
+      '/surfaces/:appKey/customer-surfaces',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: surfacePlacementParams, body: customerSurfacesBody, response: { 200: customerSurfacesReply } },
+      },
+      async (request) => {
+        const copy = await installOfCopy(request.params.appKey);
+        const before = await readSettings();
+        const issues: DomainIssue[] = [];
+        const seen = new Set<string>();
+        const skins = new Set((await skinsOf(copy.key, copy.installId)).map((skin) => skin.key));
+        const next: CustomerSurfaceSetting[] = [];
+        for (const entry of request.body.surfaces) {
+          const id = customerSurfaceId.safeParse(entry.id);
+          if (!id.success) {
+            issues.push({ path: entry.id, message: `"${entry.id}" must start with a letter, then lowercase letters, digits and single hyphens.`, code: 'invalid_surface_id' });
+            continue;
+          }
+          if (seen.has(entry.id)) {
+            issues.push({ path: entry.id, message: `"${entry.id}" is listed twice.`, code: 'duplicate_surface' });
+            continue;
+          }
+          seen.add(entry.id);
+          const name = entry.name?.trim() ?? '';
+          if (name === '' && entry.id !== MAIN_SURFACE) {
+            issues.push({ path: entry.id, message: `"${entry.id}" needs a name.`, code: 'surface_name_required' });
+            continue;
+          }
+          if (entry.skin !== undefined && entry.skin !== null && !skins.has(entry.skin)) {
+            issues.push({ path: entry.id, message: `"${entry.skin}" is not a skin package attached to this install.`, code: 'unknown_skin' });
+            continue;
+          }
+          const audience = entry.audience ?? 'open';
+          const stored: CustomerSurfaceSetting = {
+            id: entry.id,
+            ...(name === '' ? {} : { name }),
+            ...(audience === 'open' ? {} : { audience }),
+            ...(entry.open === false ? { off: true as const } : {}),
+            ...(entry.skin === undefined ? {} : { skin: entry.skin }),
+          };
+          // Surface one as it always was is not written down at all.
+          if (entry.id === MAIN_SURFACE && Object.keys(stored).length === 1) continue;
+          next.push(stored);
+        }
+        if (!seen.has(MAIN_SURFACE)) issues.push({ path: MAIN_SURFACE, message: 'Surface one ("main") cannot be removed.', code: 'main_surface_required' });
+        if (seen.size > CUSTOMER_SURFACES_MOST) issues.push({ path: '', message: `An install has at most ${String(CUSTOMER_SURFACES_MOST)} customer surfaces.`, code: 'too_many_surfaces' });
+        const removed = customerSurfacesOf(before, copy.address).filter((surface) => !seen.has(surface.id)).map((surface) => surface.id);
+        for (const id of removed) {
+          const hosts = hostsOfSurface(before.domains, copy.key, copy.slug, id);
+          if (hosts.length > 0) issues.push({ path: id, message: `"${id}" still serves ${hosts.join(', ')}: move or remove those domains first.`, code: 'SURFACE_IN_USE' });
+        }
+        if (issues.length > 0) throw new ValidationFailedError('The customer surfaces did not validate.', { issues });
+
+        const updatedBy = (request as unknown as { user?: { id?: string } }).user?.id ?? null;
+        const apps = await settings.get('surfaces.apps');
+        const own = { ...(apps[copy.address] ?? {}) };
+        if (next.length === 0) delete own.customerSurfaces;
+        else own.customerSurfaces = next;
+        const nextApps = { ...apps };
+        if (Object.keys(own).length === 0) delete nextApps[copy.address];
+        else nextApps[copy.address] = own;
+        await settings.set('surfaces.apps', nextApps, { updatedBy });
+        // A surface that goes takes its group with it.
+        for (const id of removed) await members.removeSurface(copy.installId, id);
+        app.surfaceSettings?.invalidate();
+        const after = await readSettings();
+        await app.rbac.audit(request, {
+          category: 'system',
+          action: 'surfaces.customer',
+          changes: { before: { appKey: copy.address, surfaces: apps[copy.address]?.customerSurfaces ?? [] }, after: { appKey: copy.address, surfaces: next } },
+        });
+        return surfacesReply(copy, after);
+      },
+    );
+
+    /*
+     * A SURFACE'S GROUP: the addresses invited to it. The public API reads it
+     * on every request of a surface open to a group, so taking someone off
+     * shuts the surface to them on their very next request.
+     */
+    const surfaceOfCopy = async (param: string, surfaceId: string) => {
+      const copy = await installOfCopy(param);
+      if (customerSurfaceOf(await readSettings(), copy.address, surfaceId) === null) throw new NotFoundError(`${copy.key} has no customer surface "${surfaceId}".`, { appKey: param, surface: surfaceId });
+      return copy;
+    };
+    const memberDto = (member: { id: string; email: string; invitedAt: number }) => ({ id: member.id, email: member.email, invitedAt: member.invitedAt });
+
+    app.get(
+      '/surfaces/:appKey/customer-surfaces/:surface/members',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        schema: { params: surfaceMemberParams, response: { 200: surfaceMembersReply } },
+      },
+      async (request) => {
+        const copy = await surfaceOfCopy(request.params.appKey, request.params.surface);
+        return { members: (await members.list(copy.installId, request.params.surface)).map(memberDto) };
+      },
+    );
+
+    app.post(
+      '/surfaces/:appKey/customer-surfaces/:surface/members',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: surfaceMemberParams, body: surfaceMemberBody, response: { 200: surfaceMemberReply } },
+      },
+      async (request) => {
+        const copy = await surfaceOfCopy(request.params.appKey, request.params.surface);
+        if (deps.addressSecret === undefined) throw new AppError(503, 'SURFACE_INVITES_UNAVAILABLE', 'Invitations are not available on this server.');
+        const email = normaliseAddress(request.body.email);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+          throw new ValidationFailedError('That is not an e-mail address.', { issues: [{ path: 'email', message: 'Type an e-mail address.', code: 'invalid_email' }] });
+        }
+        const invitedBy = (request as unknown as { user?: { id?: string } }).user?.id ?? null;
+        const made = await members.add({ installId: copy.installId, surface: request.params.surface, addressHash: hashAddress(deps.addressSecret, email), email, invitedBy });
+        if (made.created) {
+          await app.rbac.audit(request, { category: 'system', action: 'surfaces.member.invited', changes: { after: { appKey: copy.address, surface: request.params.surface, member: made.member.id } } });
+        }
+        return { member: memberDto(made.member), created: made.created };
+      },
+    );
+
+    app.delete(
+      '/surfaces/:appKey/customer-surfaces/:surface/members/:id',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: surfaceMemberIdParams, response: { 200: surfaceMembersReply } },
+      },
+      async (request) => {
+        const copy = await surfaceOfCopy(request.params.appKey, request.params.surface);
+        const gone = await members.remove(copy.installId, request.params.surface, request.params.id);
+        if (gone === null) throw new NotFoundError('That address is not on this surface’s list.', { id: request.params.id });
+        await app.rbac.audit(request, { category: 'system', action: 'surfaces.member.removed', changes: { before: { appKey: copy.address, surface: request.params.surface, member: gone.id } } });
+        return { members: (await members.list(copy.installId, request.params.surface)).map(memberDto) };
       },
     );
   };

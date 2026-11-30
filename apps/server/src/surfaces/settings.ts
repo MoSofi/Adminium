@@ -29,7 +29,7 @@
  * instance was in before anyone attached a domain, and is always recoverable.
  */
 
-import { settingsRepo, type ManifestStatus, type MetaDb } from '@adminium/meta';
+import { settingsRepo, type CustomerSurfaceSetting, type ManifestStatus, type MetaDb } from '@adminium/meta';
 
 import type { SurfaceSide } from '../cli/surfaces-root.js';
 
@@ -40,6 +40,10 @@ export interface DomainMapping {
   side: SurfaceSide;
   /** The instance this host serves; absent is the app's own mount. */
   instance?: string | undefined;
+  /** The customer surface this host serves; absent is surface one, `main`. */
+  surface?: string | undefined;
+  /** The host a customer surface's mail links use. */
+  primary?: true | undefined;
 }
 
 /** A host that serves the add-on pages (`/x/…`), and where `/` sends a visitor. */
@@ -59,6 +63,8 @@ export interface SurfaceSettings {
       instances?: { slug: string; connectionId: string }[] | undefined;
       /** Sides switched off: not served, and their pages say "not available". */
       off?: SurfaceSide[] | undefined;
+      /** The install's customer surfaces (see `customer-surfaces.ts`). */
+      customerSurfaces?: CustomerSurfaceSetting[] | undefined;
     }
   >;
   domains: Record<string, DomainMapping>;

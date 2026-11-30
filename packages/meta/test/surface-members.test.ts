@@ -96,6 +96,29 @@ for (const dialect of TEST_DIALECTS.filter((d) => d.available)) {
       });
     });
 
+    it('reads every session and domain from before surfaces as surface one', async () => {
+      let db: TestDb | null = null;
+      try {
+        db = await dialect.make();
+        const meta = db.meta;
+        await applyMigrations(meta.db, { dialect: meta.dialect, migrations: ALL_MIGRATIONS.filter((m) => m.name < '0155_customer_surfaces') });
+        const { connectionId } = await installOf(meta);
+        const scope = await publicScopesRepo(meta).create({ connectionId, side: 'customer', name: 'shop', timezone: 'UTC', document: '{}' });
+        const key = await publicKeysRepo(meta).create({ name: 'shop', prefix: 'adm_pub_y', tokenHash: 'kh', tokenEncrypted: 'ke', scopeId: scope.id, side: 'customer' });
+        await meta.db.insertInto('adminium_public_sessions').values({ id: 'pss_before', keyId: key.id, tokenHash: 'before', grants: '{}', expiresAt: Date.now() + 60_000, createdAt: Date.now(), lastSeenAt: null, level: 'verified', kind: 'link', subject: null, endedAt: null, endedReason: null } as never).execute();
+        await settingsRepo(meta).set('surfaces.domains', { 'shop.example': { appKey: 'maker', side: 'customer' } });
+        await applyMigrations(meta.db, { dialect: meta.dialect, migrations: ALL_MIGRATIONS });
+        const row = await publicSessionsRepo(meta).findByTokenHash('before');
+        expect(row).toMatchObject({ kind: 'link', level: 'verified' });
+        expect(row?.surface ?? null).toBeNull();
+        expect((await settingsRepo(meta).get('surfaces.domains'))['shop.example']).toEqual({ appKey: 'maker', side: 'customer' });
+        // Run again: the wave is a no-op the second time.
+        await applyMigrations(meta.db, { dialect: meta.dialect, migrations: ALL_MIGRATIONS });
+      } finally {
+        await db?.destroy();
+      }
+    });
+
     it('stores a surface list and a domain’s surface in the settings', async () => {
       await withDb(async (meta) => {
         const settings = settingsRepo(meta);

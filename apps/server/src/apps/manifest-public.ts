@@ -386,6 +386,8 @@ function definitionOf(
         }),
     ...(entry.pictures === undefined ? {} : { pictures: [...entry.pictures] }),
     ...(entry.assets === undefined ? {} : { assets: [...entry.assets] }),
+    // Open on every customer surface, a closed one too (the legal pages, "Cancel a contract").
+    ...(entry.everySurface === true ? { every_surface: true } : {}),
     // An add-on's entry held to the app whose key serves it.
     ...(entry.appColumn === undefined ? {} : { app_column: entry.appColumn }),
     ...(entry.heldBy === undefined ? {} : { held_by: entry.heldBy.address, ...(entry.heldBy.from === undefined ? {} : { held_from: entry.heldBy.from }) }),

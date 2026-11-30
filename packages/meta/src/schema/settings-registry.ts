@@ -142,7 +142,8 @@ export type SurfaceAudience = (typeof SURFACE_AUDIENCES)[number];
 
 export interface CustomerSurfaceSetting {
   id: string;
-  name: string;
+  /** The owner's name for it. Absent only on surface one: the app's own name is used. */
+  name?: string | undefined;
   /** Absent is `open`. */
   audience?: SurfaceAudience | undefined;
   /** Switched off: only what an app keeps open on every surface answers. */
@@ -154,7 +155,7 @@ export interface CustomerSurfaceSetting {
 export const customerSurfaceSchema = z
   .object({
     id: customerSurfaceId,
-    name: z.string().trim().min(1).max(CUSTOMER_SURFACE_NAME_MOST),
+    name: z.string().trim().min(1).max(CUSTOMER_SURFACE_NAME_MOST).optional(),
     audience: z.enum(SURFACE_AUDIENCES).optional(),
     off: z.literal(true).optional(),
     skin: z.string().min(1).max(80).nullable().optional(),

@@ -56,7 +56,6 @@ import type { AddOnSchemaTarget } from './schema-target.js';
 import type { AddOnStore } from './store.js';
 import { APP_VERSION } from '../version.js';
 import { fitProblem } from '@adminium/skin-kit';
-import { skinBlockOf } from '../skins/state.js';
 
 /** The host a stock deployment's own pages hang off — the dashboard's rail. */
 export const DASHBOARD_HOST = 'dashboard';
@@ -334,34 +333,6 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
 }
 
 /**
- * A skin package already attached to this install of the app, other than
- * `key`: one skin package per install. Null when there is none.
- */
-export async function otherSkinOn(meta: MetaDb, target: AttachTarget, key: string): Promise<string | null> {
-  if (target.hostInstall === '') return null;
-  const rows = await meta.db
-    .selectFrom('adminium_manifest_attachments as a')
-    .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
-    .select(['m.manifestKey as key', 'm.manifest'])
-    .where('a.attachedTo', '=', target.key)
-    .where('a.hostInstall', '=', target.hostInstall)
-    .where('m.kind', '=', 'add-on')
-    .execute();
-  return rows.find((row) => row.key !== key && skinBlockOf(readJson<unknown>(row.manifest)) !== null)?.key ?? null;
-}
-
-/** Refuse a second skin package on one install of an app. */
-async function refuseSecondSkin(meta: MetaDb, manifest: AddOnManifest, targets: readonly AttachTarget[]): Promise<void> {
-  if ((manifest.addOn as { skin?: unknown }).skin === undefined) return;
-  for (const target of targets) {
-    const other = await otherSkinOn(meta, target, manifest.key);
-    if (other !== null) {
-      throw new ValidationFailedError(`"${target.key}" already wears the skin package "${other}" there. Detach it first: one skin package per shop.`, { code: 'SKIN_ALREADY_ATTACHED', other });
-    }
-  }
-}
-
-/**
  * What installing `manifest` on these hosts would do, with the attach checks
  * as plan problems — so the consent dialog and an app's install check both
  * show a refusal before anyone agrees to anything.
@@ -621,7 +592,6 @@ export async function placeAddOnInstall(
     const host = scopeKey === SERVER_SCOPE ? copies.find((one) => one.row.instanceSlug === '') : copies.find((one) => one.row.scopeKey === scopeKey);
     return { key, hostInstall: host?.row.id ?? '' };
   });
-  await refuseSecondSkin(deps.meta, manifest, attach);
   return { scopeKey, slug, existing, attach };
 }
 
@@ -1584,7 +1554,6 @@ export async function attachAddOn(
   const { manifest } = parseAddOnDocument(installed.document, input.key, hosts, 'installed');
   const problems = hostProblems(manifest, hosts);
   refuseUnlessInstallable(input.key, { problems, installable: problems.length === 0 }, 'attached');
-  await refuseSecondSkin(deps.meta, manifest, [target]);
 
   // Installed before its tables were recorded: where it lives is found out now, starting with this app's database.
   await adoptAddOnTables(deps, { installed, manifest, prefer: [host.connectionId ?? null], connectionId: input.connectionId, actor: input.actor });

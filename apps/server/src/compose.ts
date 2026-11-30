@@ -313,6 +313,7 @@ import { announceEffects } from './states/effects.js';
 import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
+import { customerHostIn } from './public-api/guest-base.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
 import { createSwitches } from './public-api/switches.js';
 import { withOutboxMoves } from './outbox/moves.js';
@@ -1697,7 +1698,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
       const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
-      return Object.entries(settings.domains).find(([, target]) => target.appKey === appKey && target.side === 'customer' && target.instance === undefined)?.[0];
+      return customerHostIn(settings.domains, appKey);
     },
     // The app's staff side on its own host, for a notice's link to the desk.
     staffHostFor: async (appKey) => {
@@ -3397,7 +3398,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // The host editor's home picker lists the live forms' addresses.
-      await api.register(surfacesAdminRoutes({ meta, liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
+      await api.register(surfacesAdminRoutes({ meta, addressSecret: addressKey(env.ADMINIUM_SECRET), liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
       // A file a stranger sent with a form, opened by staff who read its answer.
       await api.register(formsFilesRoutes({ uploads: publicUploads, storage, forms: formsFiles, reachesRecord: fileRecordCheck(meta, manager) }));
       // Installing an app. Registered on the same

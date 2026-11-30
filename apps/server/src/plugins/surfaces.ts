@@ -113,6 +113,7 @@ import { renderMovedPage, renderNotFoundPage, renderUnavailablePage, type MovedP
 import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
+import { customerSurfaceOf, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 
 /** The folder a shop's own skin files are served under, beside its customer mount. */
@@ -636,6 +637,20 @@ async function installOfMount(meta: MetaDb, settings: SurfaceSettings, appKey: s
   return (await query.where('manifestKey', '=', appKey).where('kind', '=', 'app').where('instanceSlug', '=', addressSlug).executeTakeFirst()) ?? null;
 }
 
+/**
+ * Whether an install's app keeps anything open on every customer surface (its
+ * legal pages, "Cancel a contract"): a surface switched off is then still
+ * served, so the app can draw "closed" with those pages reachable.
+ */
+async function keepsPagesOpen(meta: MetaDb, settings: SurfaceSettings, appKey: string, slug: string | null): Promise<boolean> {
+  const install = await installOfMount(meta, settings, appKey, slug);
+  if (install === null) return false;
+  const row = await meta.db.selectFrom('adminium_manifests').select('manifest').where('id', '=', install.id).executeTakeFirst();
+  const document = row === undefined ? null : readJson<{ publicAccess?: unknown }>(row.manifest);
+  const entries = Array.isArray(document?.publicAccess) ? (document.publicAccess as { everySurface?: unknown }[]) : [];
+  return entries.some((entry) => entry?.everySurface === true);
+}
+
 export const surfacesPlugin = fp<SurfacesPluginOptions>(
   async (app, opts) => {
     const surfaces = opts.surfaces ?? [];
@@ -818,6 +833,22 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
             throw new AppUnavailableError(surface.appKey, availability, surface.side);
           }
         }
+        /*
+         * A CUSTOMER SURFACE THAT IS CLOSED: its host names a surface the
+         * install no longer has, or the owner switched it off and the app keeps
+         * nothing open on every surface (no legal pages to show). A page load
+         * gets the guest "isn't available" page; the app's own calls are
+         * refused by the public API.
+         */
+        if (surface.side === 'customer' && cache !== null && opts.metaDb !== undefined && isDocumentNavigation(request)) {
+          const settings = await cache.read();
+          const id = surfaceIdForHost(settings, address, request.host, normalizeHost);
+          const onSurface = id === null ? null : customerSurfaceOf(settings, address, id);
+          if (onSurface === null || (!onSurface.open && !(await keepsPagesOpen(opts.metaDb, settings, surface.appKey, slug)))) {
+            await sendUnavailablePage(opts.metaDb, surface, 'side-off', settings, request, reply);
+            return true;
+          }
+        }
         if (surface.side !== 'staff') return false;
         if (request.user !== null && request.session !== null) {
           /*
@@ -985,13 +1016,30 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const metaDb = opts.metaDb;
       const crypto = opts.crypto;
       if (metaDb === undefined || crypto === undefined) return null;
+      /*
+       * WHICH CUSTOMER SURFACE this config is for: the host's, else surface
+       * one. A host whose surface is gone serves nothing at all — never
+       * surface one's shop in its place.
+       */
+      const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
+      const surface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
+      if (surface === null) throw new AppError(503, 'SURFACE_CLOSED', 'This shop is closed.', { appKey, ...(slug === null ? {} : { instance: slug }) });
       const keys = publicKeysRepo(metaDb);
-      // A bound instance narrows the lookup to its own database; the app's own
-      // mount keeps the "newest key for this app" rule it has always had.
+      const owner = await installOfMount(metaDb, settings, appKey, slug);
+      /*
+       * THE INSTALL'S OWN KEY, NEVER ANOTHER'S. A bound instance narrows the
+       * lookup to its own database; an install with none bound reads the keys
+       * it made itself. Only an app with no install at all (a directory
+       * surface) keeps the "newest key for this app" rule.
+       */
+      const ownKeys = owner === null ? null : (await keys.listManagedBy(appKey, owner.id)).filter((made) => made.purpose === CUSTOMER_KEY_PURPOSE && made.kind === 'browser');
+      const now = Date.now();
       const key =
-        connectionId === null
-          ? await keys.newestLiveByApp(appKey, 'customer')
-          : await keys.newestLiveByAppAndConnection(appKey, 'customer', connectionId);
+        connectionId !== null
+          ? await keys.newestLiveByAppAndConnection(appKey, 'customer', connectionId)
+          : ownKeys !== null
+            ? (ownKeys.find((made) => made.revokedAt === null && (made.expiresAt === null || made.expiresAt > now)) ?? null)
+            : await keys.newestLiveByApp(appKey, 'customer');
       const shared = await sharedLinkKeysFor(appKey, connectionId);
       /*
        * AN APP WHOSE ONLY PUBLIC DOOR IS A SHARED LINK (a quote its customer
@@ -1001,7 +1049,14 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * key as its key (the first by name where there are several). That key
        * opens one row to whoever holds a link, and nothing without one.
        */
-      const linkOnly = key === null ? Object.keys(shared).sort()[0] : undefined;
+      /*
+       * Only an app that never had a customer key here is served a link's key
+       * in its place: one whose customer key was revoked is CLOSED, never
+       * opened through another key.
+       */
+      const hadCustomerKey = key !== null || (ownKeys ?? []).length > 0;
+      const linkOnly = key === null && !hadCustomerKey ? Object.keys(shared).sort()[0] : undefined;
+      if (key === null && hadCustomerKey) throw new AppError(503, 'SURFACE_CLOSED', 'This shop is closed.', { appKey, ...(slug === null ? {} : { instance: slug }) });
       if (key === null && linkOnly === undefined) {
         throw new NotFoundError('No live publishable key is bound to this surface.', {
           appKey,
@@ -1016,9 +1071,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const install = await installOfMount(metaDb, settings, appKey, slug);
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
-      const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request);
+      const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
       return {
         baseUrl: '',
+        // Which of the install's customer surfaces this is: its id names the app's own content and look for it.
+        surface: surfaceConfigEntry(settings, address, surface),
         ...(install === null ? {} : { installId: install.id, slug: install.slug }),
         publishableKey: key === null ? shared[linkOnly as string]! : openPublishableKey(crypto, key.tokenEncrypted),
         appName,
@@ -1041,28 +1098,36 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * now, nothing stored). Its files are served beside this mount, so a
      * partner's shop on its own domain reads them from that domain.
      */
-    async function skinPackageOf(appKey: string, hostInstall: string | null): Promise<{ key: string; version: string; document: unknown } | null> {
+    async function skinPackageOf(appKey: string, hostInstall: string | null, pick?: string | null): Promise<{ key: string; version: string; document: unknown } | null> {
       const metaDb = opts.metaDb;
-      if (metaDb === undefined || hostInstall === null) return null;
+      if (metaDb === undefined || hostInstall === null || pick === null) return null;
       const rows = await metaDb.db
         .selectFrom('adminium_manifest_attachments as a')
         .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
-        .select(['m.manifestKey as key', 'm.version', 'm.manifest'])
+        .select(['m.manifestKey as key', 'm.version', 'm.manifest', 'a.createdAt'])
         .where('a.attachedTo', '=', appKey)
         .where('a.hostInstall', '=', hostInstall)
         .where('a.disabledAt', 'is', null)
         .where('m.kind', '=', 'add-on')
         .where('m.status', '=', 'installed')
+        .orderBy('a.createdAt', 'asc')
+        .orderBy('m.manifestKey', 'asc')
         .execute();
       const skins = rows.map((row) => ({ key: row.key, version: row.version, document: readJson<unknown>(row.manifest) })).filter((row) => skinBlockOf(row.document) !== null);
-      // One skin package per install: two attached at once is a state attach refuses, so neither is served.
-      return skins.length === 1 ? skins[0]! : null;
+      /*
+       * A surface that names a package wears it while it is attached to THIS
+       * install and on; never another's in its place. One that names none
+       * wears the install's: the skin package attached first, so attaching a
+       * second changes no surface until one picks it.
+       */
+      if (pick !== undefined) return skins.find((skin) => skin.key === pick) ?? null;
+      return skins[0] ?? null;
     }
 
-    async function skinStateFor(appKey: string, hostInstall: string | null) {
+    async function skinStateFor(appKey: string, hostInstall: string | null, pick?: string | null) {
       const files = opts.skinFiles;
       if (files === undefined) return null;
-      const pkg = await skinPackageOf(appKey, hostInstall);
+      const pkg = await skinPackageOf(appKey, hostInstall, pick);
       if (pkg === null) return null;
       const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
       const contract = surface === undefined ? null : await servedContract(surface.root);
@@ -1070,8 +1135,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return verdict === null ? null : { pkg, verdict };
     }
 
-    async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest): Promise<SkinConfigEntry | null> {
-      const state = await skinStateFor(appKey, hostInstall);
+    async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest, surface: CustomerSurface): Promise<SkinConfigEntry | null> {
+      const state = await skinStateFor(appKey, hostInstall, surface.skin);
       if (state === null || !state.verdict.ok) return null;
       // Where this config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`.
       const mapped = domainMappingFor(settings, request.host, normalizeHost);
@@ -1450,7 +1515,12 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (slug !== null && connectionForMount(settings, appKey, slug) === null) return missing();
       if (await app.surfaceGate(surface, request, reply, slug)) return reply;
       const install = await installOfMount(opts.metaDb, settings, appKey, slug);
-      const state = await skinStateFor(appKey, install?.id ?? null);
+      // The skin of the surface this host serves: a file of another surface's package is no file here.
+      const address = addressForMount(settings, appKey, slug);
+      const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
+      const onSurface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
+      if (onSurface === null) return missing();
+      const state = await skinStateFor(appKey, install?.id ?? null, onSurface.skin);
       const type = skinContentType(file);
       if (state === null || !state.verdict.ok || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
       let bytes: Buffer;

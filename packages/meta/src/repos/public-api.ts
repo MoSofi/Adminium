@@ -688,7 +688,7 @@ export interface CreatePublicSessionInput {
   /** What the session is about — for a claim, the claimed row. */
   subject?: string | null;
   /** The customer surface it is opened on; absent or null is surface one. */
-  surface?: string | null;
+  surface?: string | null | undefined;
 }
 
 export function publicSessionsRepo(meta: MetaDb) {
