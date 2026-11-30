@@ -38,6 +38,12 @@ export const FILE_COLUMN_EARLIER_MAX_BYTES = 25 * 1024 * 1024;
  */
 export const SMS_WORDS_FLOOR = '0.3.76';
 
+/**
+ * The first Adminium that holds a public tick for its confirmation mail
+ * (`publicAccess[].consent.confirm`). If the release number moves, this line moves.
+ */
+export const CONSENT_CONFIRM_FLOOR = '0.3.83';
+
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
   'pages',
@@ -382,6 +388,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'emailTemplate.calendar',
   'publicAccess.consent.no',
   'payments.refundOnStaff',
+  // A public tick that counts only once the person confirms it by a click in a mail (double opt-in).
+  'publicAccess.consent.confirm',
   // Bookings out to, and busy times in from, each person's connected calendar.
   'table.booking.sync',
   'addOn.reviews',
@@ -820,6 +828,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'emailTemplate.calendar': '0.3.71',
   'publicAccess.consent.no': '0.3.71',
   'payments.refundOnStaff': '0.3.71',
+  'publicAccess.consent.confirm': CONSENT_CONFIRM_FLOOR,
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
   'belongs.identity': LEAVE_MIN,
@@ -1050,6 +1059,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   list(document['publicAccess']).forEach((entry, e) => {
     if (isDoc(entry) && entry['pay'] !== undefined) out.push({ word: 'publicAccess.pay', path: `publicAccess.${String(e)}.pay` });
     if (isDoc(entry) && isDoc(entry['consent']) && entry['consent']['means'] !== undefined) out.push({ word: 'publicAccess.consent.no', path: `publicAccess.${String(e)}.consent.means` });
+    if (isDoc(entry) && isDoc(entry['consent']) && entry['consent']['confirm'] !== undefined) out.push({ word: 'publicAccess.consent.confirm', path: `publicAccess.${String(e)}.consent.confirm` });
     if (isDoc(entry) && entry['textConsent'] !== undefined) out.push({ word: 'publicAccess.textConsent', path: `publicAccess.${String(e)}.textConsent` });
     if (isDoc(entry) && entry['requirePayments'] !== undefined) out.push({ word: 'publicAccess.requirePayments', path: `publicAccess.${String(e)}.requirePayments` });
     // A choice in the settings row that must hold one of some values.

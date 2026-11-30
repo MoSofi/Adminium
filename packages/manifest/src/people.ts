@@ -98,6 +98,9 @@ export type KeptByLawReason = (typeof KEPT_BY_LAW_REASONS)[number];
 /** The longest consent sentence, in characters, and the highest version it may have. */
 export const CONSENT_WORDING_MAX = 500;
 
+/** A consent tick's `confirm` that asks only where the business's country expects a confirmed yes. */
+export const CONFIRM_BY_COUNTRY = 'by-country';
+
 /** A public entry's consent tick: the row's bool, the purpose, and the sentence shown with its version (see `public-access.ts`). */
 export const publicConsentSchema = z
   .object({
@@ -109,6 +112,14 @@ export const publicConsentSchema = z
      * yes is not: it can only stop mail, and the person may switch it back on where they are signed in.
      */
     means: z.enum(['yes', 'no']).optional(),
+    /**
+     * A ticked yes counts only once the person confirms it by a click in a
+     * mail (double opt-in). `true`: always. `by-country`: where the business
+     * is in a country that expects it (Germany), as the database's time zone
+     * tells, and wherever no time zone is set. Until the click nothing is
+     * logged and the tick's column stays off.
+     */
+    confirm: z.union([z.literal(true), z.literal(CONFIRM_BY_COUNTRY)]).optional(),
     wording: z
       .object({
         version: z.number().int().min(1).max(9999),
@@ -564,8 +575,14 @@ export function publicConsentIssues<C extends PeopleColumn>(
     if (consent.means === 'no' && entry.table === person && (m.people ?? []).some((declared) => declared.table === person && declared.consent?.column === consent.column)) {
       out.push({ path: at('column'), message: `"${entry.table}.${consent.column}" says yes to "${consent.purpose}" for this person, so it cannot also be a box that says no: give the box a column of its own` });
     }
-    if (!(m.people ?? []).some((declared) => declared.table === person && declared.kind === 'people')) {
+    const declared = (m.people ?? []).find((one) => one.table === person && one.kind === 'people');
+    if (declared === undefined) {
       out.push({ path: at(), message: `a tick is kept for a person: "${person}" is not one of the app's people tables (people), and the entry finds no other (identity, claimedBy)` });
+    }
+    if (consent.confirm !== undefined) {
+      // Confirmed by a click in a mail: only a yes, and only for a person with an address to mail.
+      if (consent.means === 'no') out.push({ path: at('confirm'), message: 'a box that says no is never confirmed: a no can only stop mail' });
+      else if (declared !== undefined && declared.email === undefined) out.push({ path: at('confirm'), message: `the confirmation is mailed to the person: "${person}" names no address ("email" in people)` });
     }
   });
   return out;
