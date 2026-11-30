@@ -1186,6 +1186,20 @@ export function AddOnsPage() {
         onUpgrade={askUpdate}
       />
 
+      {(catalog.refusedUploads ?? []).length === 0 ? null : (
+        <Alert tone="danger" role="status" data-part="add-on-upload-refused" title={t('studio:addOns.refused.title', 'Refused by the server operator’s check')}>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {(catalog.refusedUploads ?? []).map((one) => (
+              <li key={`${one.key}@${one.version}`}>
+                {one.reason === null
+                  ? t('studio:addOns.refused.line', '{key} {version} was refused and removed.', { key: one.key, version: one.version })
+                  : t('studio:addOns.refused.lineWithReason', '{key} {version} was refused and removed: {reason}', { key: one.key, version: one.version, reason: one.reason })}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
       <SideloadCard busy={busy} off={uploadsOff} onUpload={(file, input) => run(() => uploadAddOn(file, input))} />
 
       <Card>

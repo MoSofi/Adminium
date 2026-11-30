@@ -24,6 +24,9 @@ import BetterSqlite3 from 'better-sqlite3';
 import { connectionsRepo, createSqliteMetaDb, firstRun, jobsRepo, manifestsRepo, packageReviewsRepo, publicKeysRepo, publicScopesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { MARKETPLACE_FORMAT } from '@adminium/manifest';
+
+import { publishedReleases } from '../src/add-ons/catalog.js';
 import { createPackageReviews, PREVIEW_COOKIE, type PackageReviews } from '../src/add-ons/package-review.js';
 import { createAddOnStore, sha512Integrity, type AddOnStore } from '../src/add-ons/store.js';
 import { buildServer } from '../src/app.js';
@@ -207,6 +210,7 @@ describe('uploads the server operator checks', () => {
 
   it('on an ordinary server holds nothing, keeps no rows, and takes server code as before', async () => {
     const r = await routes({});
+    expect(((await r.app.inject({ method: 'GET', url: '/api/v1/add-ons/catalog' })).json() as { refusedUploads?: unknown }).refusedUploads).toBeUndefined();
     const res = await r.upload(localTarball());
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().review).toBeUndefined();
@@ -260,6 +264,13 @@ describe('uploads the server operator checks', () => {
     expect(install.statusCode).toBe(409);
     expect(install.json().error.message).toContain('A sign-in form for a bank.');
     await expect(reviews.verdict(row!.id, { verdict: 'pass', sha512: sha512Integrity(tarball), reason: null }, REQUEST)).rejects.toMatchObject({ details: { reason: 'REVIEW_DECIDED' } });
+    // The page tells the admin why it is gone, in the operator's words.
+    const browse = (await r.app.inject({ method: 'GET', url: '/api/v1/add-ons/catalog' })).json() as { refusedUploads?: { key: string; version: string; reason: string | null }[] };
+    expect(browse.refusedUploads).toEqual([expect.objectContaining({ key: 'local-studio-look', version: '1.0.0', reason: 'A sign-in form for a bank.' })]);
+    // Uploaded and checked again since: the notice is gone.
+    const again = await r.upload(tarball);
+    expect(again.json().review).toMatchObject({ state: 'pending' });
+    expect(((await r.app.inject({ method: 'GET', url: '/api/v1/add-ons/catalog' })).json() as { refusedUploads?: unknown[] }).refusedUploads).toEqual([]);
     await r.close();
   });
 
@@ -482,6 +493,63 @@ for (const engine of META_ENGINES) {
 }
 
 // ── the ticket's clock, the operator endpoint, the event, the archive ───────
+
+describe('a catalogue add-on installed before downloads recorded their hash', () => {
+  it('is served when its bytes are the release the catalogue publishes, and held with other bytes', async () => {
+    const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+    await firstRun(meta);
+    const dataDir = await mkdtemp(join(tmpdir(), 'package-review-catalogue-'));
+    try {
+      const store = createAddOnStore({ dataDir });
+      const published = packageTarball({ 'manifest.json': JSON.stringify({ ...localManifest('holiday-calendars'), publisher: { id: 'adminium', name: 'Adminium' } }), 'dist/client.js': 'export {};' });
+      await store.stage({ key: 'holiday-calendars', version: '1.0.0', tarball: published, expectedIntegrity: sha512Integrity(published) });
+      // The feed the server last fetched, as a catalogue download is checked against: no trust recorded for these bytes.
+      await store.writeCatalogCache({ format: MARKETPLACE_FORMAT, generatedAt: '2026-11-30T00:00:00Z', addOns: [{ key: 'holiday-calendars', version: '1.0.0', integrity: sha512Integrity(published) }] }, Date.now());
+      const reviews = createPackageReviews({ meta, on: true, perDay: 10, stores: { 'add-on': store, app: store }, catalogue: publishedReleases(store) });
+      expect(await reviews.held('add-on', 'holiday-calendars', '1.0.0')).toBeNull();
+      expect(await packageReviewsRepo(meta).list()).toEqual([expect.objectContaining({ key: 'holiday-calendars', state: 'passed', source: 'catalogue', sha512: sha512Integrity(published) })]);
+      // Never as trust for code that decides: only a verdict.
+      expect(await (await import('@adminium/meta')).settingsRepo(meta).get('addOns.deciderTrust')).toEqual({});
+      expect(await reviews.sweep([{ kind: 'add-on', key: 'holiday-calendars', version: '1.0.0' }])).toBe(0);
+
+      // The same key and version with other bytes: not the catalogue's, held and told.
+      const other = packageTarball({ 'manifest.json': JSON.stringify({ ...localManifest('holiday-calendars'), publisher: { id: 'adminium', name: 'Adminium' } }), 'dist/client.js': 'export const x = 1;' });
+      await store.stage({ key: 'holiday-calendars', version: '1.0.0', tarball: other, expectedIntegrity: sha512Integrity(other) });
+      reviews.forget();
+      expect(await reviews.held('add-on', 'holiday-calendars', '1.0.0')).toMatchObject({ state: 'unreviewed' });
+      expect(await reviews.sweep([{ kind: 'add-on', key: 'holiday-calendars', version: '1.0.0' }])).toBe(1);
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+      await meta.db.destroy();
+    }
+  });
+});
+
+describe('a kept copy of passed bytes', () => {
+  it('is passed with them, and a copy of bytes nobody passed is not', async () => {
+    const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+    await firstRun(meta);
+    const dataDir = await mkdtemp(join(tmpdir(), 'package-review-copy-'));
+    try {
+      const store = createAddOnStore({ dataDir });
+      const reviews = createPackageReviews({ meta, on: true, perDay: 10, stores: { 'add-on': store, app: store } });
+      const passed = await reviews.recordUpload({ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-tree', userId: null });
+      await packageReviewsRepo(meta).decide(passed!.id, { state: 'passed', reason: null });
+      expect(await reviews.carryPass({ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', treeSha512: 'sha512-tree', copySha512: 'sha512-copy' })).toBe(true);
+      expect((await packageReviewsRepo(meta).ofVersion('add-on', 'local-fern-skin', '1.0.0')).find((row) => row.sha512 === 'sha512-copy')).toMatchObject({ state: 'passed', source: 'installed' });
+      // Bytes that are only waiting: their copy waits too.
+      await reviews.recordUpload({ kind: 'add-on', key: 'local-kiln-skin', version: '1.0.0', sha512: 'sha512-waiting', userId: null });
+      expect(await reviews.carryPass({ kind: 'add-on', key: 'local-kiln-skin', version: '1.0.0', treeSha512: 'sha512-waiting', copySha512: 'sha512-kiln-copy' })).toBe(false);
+      expect((await packageReviewsRepo(meta).ofVersion('add-on', 'local-kiln-skin', '1.0.0')).map((row) => row.sha512)).toEqual(['sha512-waiting']);
+      // Review off: nothing is written.
+      const off = createPackageReviews({ meta, on: false, perDay: 10, stores: { 'add-on': store, app: store } });
+      expect(await off.carryPass({ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', treeSha512: 'sha512-tree', copySha512: 'sha512-other' })).toBe(false);
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+      await meta.db.destroy();
+    }
+  });
+});
 
 describe('the preview ticket', () => {
   it('expires unopened, and its preview ends with its time', async () => {

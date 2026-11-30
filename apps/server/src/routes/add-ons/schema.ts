@@ -650,6 +650,12 @@ export const catalogBrowseReply = z.object({
   onlineEnabled: z.boolean(),
   /** Whether the list is being fetched right now: a page that opens before the first fetch has answered reads again. */
   refreshing: z.boolean(),
+  /**
+   * Uploads the server's operator refused in the last 30 days, newest first,
+   * with its words; their files are gone. Only where the operator checks
+   * uploads (`ADMINIUM_PACKAGE_REVIEW=operator`).
+   */
+  refusedUploads: z.array(z.object({ key: z.string(), version: z.string(), reason: z.string().nullable(), decidedAt: z.number() })).optional(),
 });
 
 export const refreshCatalogReply = z.object({ jobId: z.string() });

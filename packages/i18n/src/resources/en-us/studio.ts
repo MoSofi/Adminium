@@ -162,6 +162,11 @@ export default {
       "save": "Save settings",
       "title": "Settings"
     },
+    "refused": {
+      "title": "Refused by the server operator’s check",
+      "line": "{key} {version} was refused and removed.",
+      "lineWithReason": "{key} {version} was refused and removed: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",

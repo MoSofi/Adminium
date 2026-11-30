@@ -152,6 +152,11 @@
       "save": "Enregistrer les réglages",
       "title": "Réglages"
     },
+    "refused": {
+      "title": "Refusé par la vérification de l’opérateur du serveur",
+      "line": "{key} {version} a été refusé et supprimé.",
+      "lineWithReason": "{key} {version} a été refusé et supprimé : {reason}"
+    },
     "sideload": {
       "file": "Fichier du paquet (.tgz)",
       "hint": "Pour un serveur sans internet. Vérifié exactement comme un téléchargement, il lui faut donc l’empreinte fournie.",

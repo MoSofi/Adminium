@@ -1412,6 +1412,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           onlineEnabled: online,
           // The list is being asked for now (the server just started, or someone pressed "Check for newer"): the page reads again.
           refreshing: online && (await jobsRepo(deps.meta).active(CATALOG_REFRESH_KIND)) !== null,
+          // Uploads the server's operator refused lately, with its words: the page tells the admin why they are gone.
+          ...(reviews.on ? { refusedUploads: (await reviews.recentRefusals()).filter((one) => one.kind === 'add-on').map(({ key, version, reason, decidedAt }) => ({ key, version, reason, decidedAt })) } : {}),
         };
       },
     );

@@ -187,6 +187,8 @@ export interface CatalogBrowse {
   onlineEnabled: boolean;
   /** The list is being fetched right now: the page reads again until it is not. */
   refreshing?: boolean;
+  /** Uploads the server's operator refused lately, with its words; their files are gone. */
+  refusedUploads?: { key: string; version: string; reason: string | null; decidedAt: number }[];
 }
 
 /** Mirrors `installPlanDto` — the consent dialog's document. */

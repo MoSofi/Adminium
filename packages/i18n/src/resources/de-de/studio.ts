@@ -162,6 +162,11 @@ export default {
       "save": "Einstellungen speichern",
       "title": "Einstellungen"
     },
+    "refused": {
+      "title": "Von der Prüfung des Serverbetreibers abgelehnt",
+      "line": "{key} {version} wurde abgelehnt und entfernt.",
+      "lineWithReason": "{key} {version} wurde abgelehnt und entfernt: {reason}"
+    },
     "sideload": {
       "file": "Paketdatei (.tgz)",
       "hint": "Für einen Server ohne Internet. Wird genau wie ein Download geprüft und braucht daher den mitgelieferten Hash.",

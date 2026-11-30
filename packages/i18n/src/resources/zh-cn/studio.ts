@@ -162,6 +162,11 @@ export default {
       "save": "保存设置",
       "title": "设置"
     },
+    "refused": {
+      "title": "被服务器运营方的检查拒绝",
+      "line": "{key} {version} 已被拒绝并删除。",
+      "lineWithReason": "{key} {version} 已被拒绝并删除：{reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",

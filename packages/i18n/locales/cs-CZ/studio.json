@@ -152,6 +152,11 @@
       "save": "Uložit nastavení",
       "title": "Nastavení"
     },
+    "refused": {
+      "title": "Odmítnuto kontrolou provozovatele serveru",
+      "line": "{key} {version} byl odmítnut a odstraněn.",
+      "lineWithReason": "{key} {version} byl odmítnut a odstraněn: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",

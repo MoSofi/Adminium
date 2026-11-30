@@ -162,6 +162,11 @@ export default {
       "save": "Gem indstillinger",
       "title": "Indstillinger"
     },
+    "refused": {
+      "title": "Afvist af serveroperatørens tjek",
+      "line": "{key} {version} blev afvist og fjernet.",
+      "lineWithReason": "{key} {version} blev afvist og fjernet: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",

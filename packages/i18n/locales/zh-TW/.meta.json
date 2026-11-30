@@ -26603,6 +26603,18 @@
     "status": "mt",
     "srcHash": "3b2433cdb654"
   },
+  "studio.addOns.refused.line": {
+    "status": "mt",
+    "srcHash": "f7c90a27765c"
+  },
+  "studio.addOns.refused.lineWithReason": {
+    "status": "mt",
+    "srcHash": "40f4473dbaf6"
+  },
+  "studio.addOns.refused.title": {
+    "status": "mt",
+    "srcHash": "92d866bebaa6"
+  },
   "studio.addOns.settings.badJson": {
     "status": "mt",
     "srcHash": "9852d5ae6823"
