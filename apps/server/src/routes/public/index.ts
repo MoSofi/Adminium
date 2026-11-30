@@ -1528,7 +1528,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * nothing on the trade shop's host. Then the surface's audience is held
      * against this session, its group read now, so leaving it bites at once.
      */
-    const onSurface = key.managedBy === null || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
+    // The shop's own key only: a row's link is its own pass, a kiosk's key its staff member's, a phone app's no web shop's.
+    const shopKey = key.managedBy !== null && key.purpose === CUSTOMER_KEY_PURPOSE && key.requiresStaff === null && key.kind === 'browser';
+    const onSurface = !shopKey || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
     if (onSurface !== null) {
       requestSurfaces.set(request, onSurface);
       if (session !== null && (session.surface ?? MAIN_SURFACE) !== onSurface.id) {
