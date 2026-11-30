@@ -10,10 +10,11 @@ What is in it:
 
 | Import | Runs in | What |
 |---|---|---|
-| `@adminiumjs/skin-kit` | Node and browsers | the `skin.json` envelope and block vocabulary, `validateSkin(skinJson, contract)`, the token set and its value grammars, the AA contrast checks, contract helpers (`parseContract`, `fits`, `diffContracts`) |
+| `@adminiumjs/skin-kit` | Node and browsers | the `skin.json` envelope and block vocabulary, `validateSkin(skinJson, contract)`, the token set and its value grammars, the AA contrast checks, contract helpers (`parseContract`, `fits`, `diffContracts`), the page vocabulary (`validatePage`) |
 | `@adminiumjs/skin-kit/loader` | browsers | `loadSkin` (2.5 s budget, integrity-checked fetches, the CSS filter through the browser's own parser), `applySkin`, `?skin=off` |
-| `@adminiumjs/skin-kit/react` | browsers | `SkinProvider` and `SkinSlot`: each slot drawn from its block tree in its own error boundary, the app's own controls placed but never changed |
+| `@adminiumjs/skin-kit/react` | browsers | `SkinProvider` and `SkinSlot`: each slot drawn from its block tree in its own error boundary, the app's own controls placed but never changed; `PageView`, `SkinPage` and `skinPages` for pages (kit 1.1) |
 | `@adminiumjs/skin-kit/testing` | Node | `checkSkin`, `checkSkinCss` (Playwright), `assertAdditive` for an app's released contracts, and the hostile cases every app should refuse |
+| `@adminiumjs/skin-kit/page.css` | browsers | the look of a page drawn by `PageView`, on the shared tokens |
 
 ## Checking a skin before you upload it
 
@@ -41,5 +42,13 @@ Every problem names its place: `skin.json › home.featured › c.1: unknown pro
   `url()`, no fixed position, no custom properties. Anything else is dropped and reported.
 - The app's controls (search, basket, sign-in, menu…) are placed by area and kept whole; prices and totals use
   the app's own faces; the legal links under the footer are the app's.
+
+## Pages (kit 1.1)
+
+An app whose contract says `"pages": { "prefix": "/p/" }` shows pages: a Landing page the owner made on the
+dashboard (read from the app's `_pages/` folder) and a skin's own pages (`pages` in `skin.json`, a skin written
+for kit 1.1). Both are the Landing pages' blocks without the form, checked by `validatePage` and drawn by
+`PageView`: text as text, links only through the app's router, pictures only from the addresses the app gives.
+A skin written for kit 1.0 keeps fitting an app at 1.1.
 
 Adminium's guide: https://adminium.dev/guides/shop-skins/

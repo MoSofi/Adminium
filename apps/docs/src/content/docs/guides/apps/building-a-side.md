@@ -379,6 +379,50 @@ already. A customer side needs nothing more either: the key its config hands it 
 copy. A config from a server older than per-database installs carries no `installId`; send no
 header then.
 
+## Showing pages in a customer side
+
+A customer side can show the live Landing pages of the install it belongs to, inside its own header and footer.
+Its `surface-config.json` says where to read them, only while a Landing pages add-on is attached to this copy of
+the app, switched on, on its database:
+
+```json
+"pages": { "base": "/apps/maker/customer/_pages/", "list": "/apps/maker/customer/_pages/index.json" }
+```
+
+- `GET {list}` answers `{ "pages": [{ "address", "title", "language" }] }`, by address: what a nav or footer
+  link may name.
+- `GET {base}<address>` answers one page as data: `address`, `title`, `description`, `language`, `dir`,
+  `blocks` (the Landing blocks, with no Form block and no button to one), `pictures` (each picture's file id →
+  its address under `base`) and `links` (each linked page's key → its address, or `null` while it isn't live).
+  A draft, a page switched off, another database's page or an address nobody has answers one same `404`.
+- Both are `no-store`: read the list again when the tab is shown again, and the page when it is opened.
+
+No `pages` entry (an older server, no pages add-on): show no pages. Draw a page with the skin kit's renderer,
+which checks it again and draws every text as text, links only through your router and pictures only from
+`pictures`:
+
+```tsx
+import { PageView } from '@adminiumjs/skin-kit/react';
+import '@adminiumjs/skin-kit/page.css';
+
+<PageView
+  page={doc}
+  kind="served"
+  language={doc.language}
+  dir={doc.dir}
+  pictureUrl={(file) => doc.pictures[file] ?? null}
+  pageRoute={(key) => (doc.links[key] ? `page:${doc.links[key]}` : null)}
+  renderLink={({ to, external, className, children }) => (external ? <a href={to} className={className} rel="noopener noreferrer">{children}</a> : <ShopLink route={to} className={className}>{children}</ShopLink>)}
+  renderIcon={(name, className) => <Icon name={name} className={className} />}
+  fallback={<NotAvailable />}
+/>
+```
+
+A side whose skin contract says `"pages": { "prefix": "/p/" }` (kit 1.1) shows pages at that prefix, and a
+skin's own pages there too: `SkinPage` draws one inside a `SkinProvider`, and `skinPages(runtime)` lists them
+for the nav. When both have an address, show the Landing page. The page view is a free screen: never list it
+among the contract's rules screens.
+
 ## The venue's clock and money
 
 Times belong to the venue, not to whoever is reading. A staff session carries `timezone` (an IANA
