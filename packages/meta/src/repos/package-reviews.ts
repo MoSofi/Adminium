@@ -23,7 +23,8 @@ export const PACKAGE_REVIEW_KINDS = ['add-on', 'app'] as const;
 export type PackageReviewKind = (typeof PACKAGE_REVIEW_KINDS)[number];
 export const PACKAGE_REVIEW_STATES = ['pending', 'passed', 'refused'] as const;
 export type PackageReviewState = (typeof PACKAGE_REVIEW_STATES)[number];
-export type PackageReviewSource = 'upload' | 'installed';
+/** `upload`: a person's upload. `installed`: found installed with no verdict, or a kept copy of passed bytes. `catalogue`: bytes the catalogue publishes for that release. */
+export type PackageReviewSource = 'upload' | 'installed' | 'catalogue';
 
 export interface PackageReview {
   id: string;
@@ -61,7 +62,7 @@ function toReview(row: Row): PackageReview {
     version: row.version,
     sha512: row.sha512,
     state: row.state === 'passed' ? 'passed' : row.state === 'refused' ? 'refused' : 'pending',
-    source: row.source === 'installed' ? 'installed' : 'upload',
+    source: row.source === 'installed' ? 'installed' : row.source === 'catalogue' ? 'catalogue' : 'upload',
     reason: row.reason ?? null,
     uploadedBy: row.uploadedBy ?? null,
     createdAt: Number(row.createdAt),
@@ -76,12 +77,14 @@ export interface NewPackageReview {
   sha512: string;
   source: PackageReviewSource;
   uploadedBy?: string | null;
+  /** `passed` for bytes already vouched for by a verdict or the catalogue; `pending` otherwise. */
+  state?: 'pending' | 'passed';
 }
 
 export function packageReviewsRepo(meta: MetaDb) {
   const { db } = meta;
   return {
-    /** A new `pending` row. */
+    /** A new row: `pending`, or `passed` (decided as it is made) when `state` says so. */
     async create(input: NewPackageReview, at: number = Date.now()): Promise<PackageReview> {
       if (input.key.length > PACKAGE_REVIEW_KEY_WIDTH || input.version.length > PACKAGE_REVIEW_VERSION_WIDTH || input.sha512.length > PACKAGE_REVIEW_SHA_WIDTH) {
         throw new Error('A package review value is longer than its column.');
@@ -92,12 +95,12 @@ export function packageReviewsRepo(meta: MetaDb) {
         packageKey: input.key,
         version: input.version,
         sha512: input.sha512,
-        state: 'pending',
+        state: input.state ?? 'pending',
         source: input.source,
         reason: null,
         uploadedBy: input.uploadedBy ?? null,
         createdAt: at,
-        decidedAt: null,
+        decidedAt: input.state === 'passed' ? at : null,
       };
       await db.insertInto('adminium_package_reviews').values(row).execute();
       return toReview(row);
