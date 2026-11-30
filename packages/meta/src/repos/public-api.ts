@@ -687,6 +687,8 @@ export interface CreatePublicSessionInput {
   kind?: string;
   /** What the session is about — for a claim, the claimed row. */
   subject?: string | null;
+  /** The customer surface it is opened on; absent or null is surface one. */
+  surface?: string | null;
 }
 
 export function publicSessionsRepo(meta: MetaDb) {
@@ -706,6 +708,7 @@ export function publicSessionsRepo(meta: MetaDb) {
         subject: input.subject ?? null,
         endedAt: null,
         endedReason: null,
+        surface: input.surface ?? null,
       };
       await db.insertInto('adminium_public_sessions').values(row).execute();
       return row;
