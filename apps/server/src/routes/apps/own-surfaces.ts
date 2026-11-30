@@ -24,6 +24,7 @@ import { auditRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
+import { isDetached } from '../../apps/forks.js';
 import { FOLDER_SOURCE } from '../../apps/install-service.js';
 import { collectKnownSecrets } from '../../apps/save/gates/secrets.js';
 import type { AppStore } from '../../apps/store.js';
@@ -68,6 +69,7 @@ function editableRefusal(reason: EditableRefusal, key: string, installs: number 
     FOLDER_EXISTS: `apps/${key}/ already exists here. Rename or remove that folder first.`,
     SEVERAL_INSTALLS: `"${key}" is installed on ${String(installs ?? 2)} databases. Remove the others first.`,
     FROM_FOLDER: `"${key}" already comes from the project folder (apps/${key}/).`,
+    NOT_YOURS: `"${key}" takes its publisher's updates. Make your own copy of it first; then its screens can be made editable here.`,
   };
   return new ValidationFailedError(said[reason], { reason, ...(installs === undefined ? {} : { installs }) });
 }
@@ -187,7 +189,8 @@ export function ownSurfaceRoutes(deps: OwnSurfaceRoutesDeps): FastifyPluginAsync
           throw new ValidationFailedError(`This file of "${key}" carries no source, so there is nothing to make editable.`, { reason: 'NO_SOURCE' });
         }
         if (state.state === 'refused' || deps.projectRoot === null) throw editableRefusal(state.reason ?? 'NO_PROJECT', key, state.installs);
-        const { files } = await copySourceToFolder(deps.store, deps.projectRoot, key, install.row.version);
+        // A detached copy's folder says it is the owner's (`apps/forks.ts`).
+        const { files } = await copySourceToFolder(deps.store, deps.projectRoot, key, install.row.version, { asOwn: isDetached(install) });
         // From now on the app is the folder's: the project's reconcile applies it, and uploads of the key are refused.
         await manifests.setSource(install.row.id, FOLDER_SOURCE);
         await audit(request, 'app.made-editable', { key, version: install.row.version, folder: state.folder, files });

@@ -109,6 +109,17 @@ const itemBase = {
   lastUpdatedAt: z.string(),
   file: z.object({ size: z.number().int().nonnegative(), publishedAt: z.string().nullable() }).nullable().default(null),
   newerRelease: z.object({ version, minAdminiumVersion: version }).optional(),
+  /**
+   * What each release changed, newest first: a line per version and whether it
+   * fixes a security problem. A display fact, read by the page of an install
+   * that is the owner's own copy ("what changed since you forked"); a list this
+   * server cannot read is dropped rather than costing the item its place.
+   */
+  changes: z
+    .array(z.object({ version, line: localized, security: z.boolean().optional() }))
+    .max(200)
+    .optional()
+    .catch(undefined),
 };
 
 export const addOnItemWireSchema = z.object({

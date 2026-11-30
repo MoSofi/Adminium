@@ -1247,6 +1247,13 @@ export const appCatalogEntry = z.object({
    * first is the way to it, and the page says so rather than offering it.
    */
   cannotUpdate: z.object({ version: z.string(), updatesFrom: z.string() }).nullable(),
+  /**
+   * The owner's own copy of an installed app (`apps/forks.ts`): `app` when the
+   * whole app is detached (no update is offered, nor a newer Adminium's
+   * release), `customer` when only its customer screens are the owner's build
+   * (the app's updates are offered as before). Null otherwise. From 0.3.83.
+   */
+  forked: z.enum(['app', 'customer']).nullable().optional(),
   /** `coming-soon`: the site lists it and there is nothing to download yet. */
   availability: z.enum(['installable', 'coming-soon']),
   /** The catalog's icon: its tint and the icon's SVG path data. Null when only the disk knows the row. */

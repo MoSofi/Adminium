@@ -112,6 +112,7 @@ import type { ConsentService } from '../consent/index.js';
 import { writeManifestSeeds } from './manifest-seeds.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { createRemovals } from './removal.js';
+import { forkOf, heldPublisherOf, type ForkBuilds } from './forks.js';
 import { surfacesOfInstalled, type InstalledApps } from './installed.js';
 import {
   materialiseManifestPages,
@@ -213,6 +214,8 @@ export interface AppRoutesDeps {
   files?: AppFiles | undefined;
   /** The live installed set; refreshed after every install and uninstall. */
   installed: InstalledApps;
+  /** The owners' own customer builds (`apps/forks.ts`): an uninstall removes the install's. */
+  forkBuilds?: ForkBuilds | undefined;
   /** Told when an install answers whether maps are shown, so the answer counts at once. */
   mapsAnswered?: (() => void) | undefined;
   /** Encrypt/decrypt closures over `ADMINIUM_SECRET`; routes never see the key. */
@@ -3356,8 +3359,25 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * the real app (uploaded before the real one was installed) would
      * otherwise take its place here, where the upload's check never ran.
      */
+    /*
+     * AN OWN COPY RUNS ONCE PER SERVER: a detached app, or one whose
+     * customer screens are the owner's build, is the only install of its key
+     * (one bundle per key is served). Installing over that same install is
+     * held to its publisher below; a copy on another database is refused.
+     */
+    const forkedElsewhere = others.find((other) => forkOf(other) !== null);
+    if (forkedElsewhere !== undefined) {
+      const where = (await connectionsRepo(deps.meta, deps.credentialCrypto).findById(forkedElsewhere.row.scopeKey))?.name ?? forkedElsewhere.row.scopeKey;
+      await auditAppEvent('app.verify-refused', { key, version, reason: 'FORKED' }, userId, userLabel, actor.kind);
+      throw new ConflictError(
+        `"${manifest.name}" on ${where} is your own copy, which runs on one database only. Uninstall it there first to install the app again.`,
+        'CONFLICT',
+        { reason: 'FORKED', connectionId: forkedElsewhere.row.scopeKey },
+      );
+    }
     for (const held of [...(prior === undefined ? [] : [prior]), ...others]) {
-      const changed = publisherChangeRefusal(manifest, publisherIdOf(held.document));
+      // A detached copy is held to `local`: the owner's own files go over it, the publisher's never again.
+      const changed = publisherChangeRefusal(manifest, heldPublisherOf(held));
       if (changed !== null) {
         await auditAppEvent('app.verify-refused', { key, version, reason: 'PUBLISHER_CHANGED' }, userId, userLabel, actor.kind);
         throw changed;
@@ -3872,7 +3892,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     }
     refusePlannedOnly(manifest, `"${key}"`);
 
-    const changed = publisherChangeRefusal(manifest, publisherIdOf(installed.document));
+    // A detached copy takes no update from its publisher: it is held to `local`, the owner's own files.
+    const changed = publisherChangeRefusal(manifest, heldPublisherOf(installed));
     if (changed !== null) {
       await auditAppEvent('app.verify-refused', { key, version: to, from, reason: 'PUBLISHER_CHANGED' }, userId, userLabel, actor.kind);
       throw changed;
