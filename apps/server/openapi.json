@@ -167523,7 +167523,8 @@
                                         "enum-values",
                                         "add-unique",
                                         "add-index",
-                                        "add-link"
+                                        "add-link",
+                                        "drop-unique"
                                       ]
                                     },
                                     "column": {
