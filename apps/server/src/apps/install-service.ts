@@ -108,6 +108,7 @@ import type { InstallActor, InstallCore, InstallHost } from '../add-ons/install-
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { addedDerivedColumns, fillDerivedColumns, type DerivedFillResult } from './derived-fill.js';
 import { addedCarries, carryPeople } from './people-carry.js';
+import { addedRetirements, retireColumns } from './retired-columns.js';
 import type { ConsentService } from '../consent/index.js';
 import { writeManifestSeeds } from './manifest-seeds.js';
 import { ownsBlocks } from './owns-blocks.js';
@@ -2766,7 +2767,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     if (installed === undefined) throw new NotFoundError(`"${key}" is not installed.`);
     const from = installed.row.version;
 
-    let stage: 'check' | 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'derived-columns' | 'people-carry' | 'finish' | 'pages' = 'check';
+    let stage: 'check' | 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'retired-columns' | 'derived-columns' | 'people-carry' | 'finish' | 'pages' = 'check';
     let derived: Awaited<ReturnType<typeof fillAddedDerived>> = undefined;
     const stopped = (error: unknown): AppError => {
       const message = error instanceof Error ? error.message : String(error);
@@ -2881,6 +2882,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           access.onChange?.();
         }
       }
+      // A column this manifest no longer declares: made optional, and turned into links, once.
+      stage = 'retired-columns';
+      if (connectionId !== null) await retireAdded(manifest, installed.document, connectionId, names, host, actor);
       // What this manifest works out that the one before did not, filled for the rows already there.
       stage = 'derived-columns';
       if (connectionId !== null) derived = await fillAddedDerived(manifest, installed.document, connectionId, userId, names, host);
@@ -4066,7 +4070,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         attached: [...(addOnsDone?.attached ?? []), ...done.attached],
       };
     };
-    let stage: 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'derived-columns' | 'people-carry' | 'finish' = 'add-ons';
+    let stage: 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'retired-columns' | 'derived-columns' | 'people-carry' | 'finish' = 'add-ons';
     let derived: Awaited<ReturnType<typeof fillAddedDerived>> = undefined;
     try {
       await runSteps(earlySteps);
@@ -4114,6 +4118,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           access.onChange?.();
         }
       }
+      // A column this version no longer declares: made optional, and turned into links, once.
+      stage = 'retired-columns';
+      if (connectionId !== null) await retireAdded(manifest, installed.document, connectionId, names, host, actor);
       // What this version works out that the one before did not, filled for the rows already there.
       stage = 'derived-columns';
       if (connectionId !== null) derived = await fillAddedDerived(manifest, installed.document, connectionId, userId, names, host);
@@ -4428,6 +4435,64 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const result = await carryPeople({ consent: deps.consent, manifest, steps, connectionId, view, db: source.db, dialect: source.dialect, names: real });
     host.log.info({ app: manifest.key, ...result }, 'carried over once: the do-not-email list and the consent columns');
+  }
+
+  /**
+   * THE COLUMNS THIS VERSION RETIRES that the one before did not
+   * (`retired-columns.ts`): made optional, the linked table's rows written
+   * while it is empty, and each row linked by its old value. A stage of an
+   * update or an apply, before the derived columns and before the new
+   * version is recorded; finishing the update again writes nothing twice.
+   */
+  async function retireAdded(manifest: Manifest, previous: unknown, connectionId: string, names: Readonly<Record<string, string>> | undefined, host: InstallHost, actor: InstallActor): Promise<void> {
+    const steps = addedRetirements(previous, manifest);
+    if (steps.length === 0) return;
+    const target = deps.schemaTarget;
+    if (target?.data === undefined) {
+      host.log.warn({ app: manifest.key, retired: steps.length }, 'the columns this version retires were left as they were: no database handle is wired into the install here');
+      return;
+    }
+    // The new version's rules first: the rows written below are checked as a create, by the table's own rules.
+    if (steps.some((step) => step.retired.link?.rows !== undefined)) await writeManifestRules({ meta: deps.meta, manifest, connectionId, createdBy: actor.id, refuse: false });
+    const source = (await target.data(connectionId)) as { db: Parameters<typeof retireColumns>[0]['db']; dialect: Parameters<typeof retireColumns>[0]['dialect'] };
+    const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
+    const superAdmin = await actor.superAdmin();
+    const locale = (await userPrefsRepo(deps.meta).resolve(actor.id)).locale;
+    const result = await retireColumns({
+      steps,
+      view: await loadSnapshotView(deps.meta, connectionId, { lists: true }),
+      db: source.db,
+      dialect: source.dialect,
+      names: real,
+      relax: async (table, column) => {
+        const edit = (model: DatabaseModel): EditBody => {
+          const live = model.tables.find((candidate) => candidate.id === table.id);
+          const kept = live?.columns.find((candidate) => candidate.name === column);
+          if (live === undefined || kept === undefined || kept.nullable || kept.default !== null || live.primaryKey.includes(column)) return { alterColumns: [] };
+          return { alterColumns: [{ table: live.id, column, nullable: true }] };
+        };
+        const plan = await target.planEdit(connectionId, edit, { superAdmin });
+        if (plan.steps.length === 0) return false;
+        if (plan.refusals.length > 0) throw new Error(`"${table.name}.${column}" could not be made optional: ${plan.refusals.map((refusal) => refusal.message).join(' ')}`);
+        await target.edit(connectionId, edit, { superAdmin, createdBy: actor.id });
+        return true;
+      },
+      writeRows: async (table, rows) => {
+        const written = await writeManifestSeeds({
+          meta: deps.meta,
+          manifest: { ...manifest, seeds: [{ table, rows: rows.map((row) => ({ ...row })) }] } as Manifest,
+          names: real,
+          view: await loadSnapshotView(deps.meta, connectionId, { lists: true }),
+          source: source as Parameters<typeof writeManifestSeeds>[0]['source'],
+          actor: actor.id === null ? null : { id: actor.id, label: actor.label },
+          locale,
+          readFile: () => Promise.reject(new Error('the rows a retired column writes are the manifest\'s own: there is no file to read')),
+          only: new Set([table]),
+        });
+        return written.written[table] ?? 0;
+      },
+    });
+    host.log.info({ app: manifest.key, ...result }, 'retired columns: made optional, rows written and links made once');
   }
 
   /** The rules an update wrote before its fill, and those its pages' write wrote after: one count for the reply. */
