@@ -117,7 +117,7 @@ export interface PackageReviewsOptions {
   on: boolean;
   /** `ADMINIUM_PACKAGE_UPLOADS_PER_DAY`. */
   perDay: number;
-  stores: Record<PackageReviewKind, Pick<AddOnStore, 'dirFor'>>;
+  stores: Record<PackageReviewKind, Pick<AddOnStore, 'dirFor' | 'removeVersion'>>;
   now?: () => number;
 }
 
@@ -207,8 +207,11 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
   async function heldNow(kind: PackageReviewKind, key: string, version: string): Promise<Held | null> {
     const sha512 = await integrityOf(kind, key, version);
     const rows = await r().ofVersion(kind, key, version);
-    // No pin to read: what was installed cannot be told from what is on disk, so it is held.
-    if (sha512 === null) return { state: 'unreviewed', reviewId: rows[0]?.id ?? null, reason: null };
+    // No pin to read: what was installed cannot be told from what is on disk, so it is held (said as refused when it was, and removed).
+    if (sha512 === null) {
+      const newest = rows[0];
+      return newest?.state === 'refused' ? { state: 'refused', reviewId: newest.id, reason: newest.reason } : { state: 'unreviewed', reviewId: newest?.id ?? null, reason: null };
+    }
     if (await vouched(kind, key, version, sha512)) return null;
     const mine = rows.filter((row) => row.sha512 === sha512);
     if (mine.some((row) => row.state === 'passed')) return null;
@@ -298,6 +301,19 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
       }
       const after = (await r().get(id)) as PackageReview;
       forget();
+      // Refused and installed nowhere: the bytes go. An installed one stays, held, for its admins to uninstall (its tables are theirs).
+      if (state === 'refused') {
+        const installed = await meta.db
+          .selectFrom('adminium_manifests')
+          .select('id')
+          .where('kind', '=', row.kind)
+          .where('manifestKey', '=', row.key)
+          .where('version', '=', row.version)
+          .executeTakeFirst();
+        if (installed === undefined && (await integrityOf(row.kind, row.key, row.version)) === row.sha512) {
+          await opts.stores[row.kind].removeVersion(row.key, row.version).catch(() => undefined);
+        }
+      }
       // A preview of a decided package ends now.
       for (const [token, session] of sessions) if (session.reviewId === id) sessions.delete(token);
       await auditRepo(meta).append({
@@ -365,5 +381,5 @@ export const NO_PACKAGE_REVIEWS: PackageReviews = createPackageReviews({
   meta: null as unknown as MetaDb,
   on: false,
   perDay: 0,
-  stores: { 'add-on': { dirFor: () => '' }, app: { dirFor: () => '' } },
+  stores: { 'add-on': { dirFor: () => '', removeVersion: async () => undefined }, app: { dirFor: () => '', removeVersion: async () => undefined } },
 });

@@ -34,6 +34,7 @@ import { AppError, errorEnvelope, UnauthorizedError } from '../src/errors.js';
 import { buildOperatorEndpoint } from '../src/operator/endpoint.js';
 import { createOperatorEvents, OPERATOR_EVENT_JOB_KIND } from '../src/operator/events.js';
 import { operatorPackages } from '../src/operator/packages.js';
+import { buildPublicContent } from '../src/operator/public-content.js';
 import { generatePublishableKey, sealPublishableKey } from '../src/public-api/keys.js';
 import { addOnRoutes } from '../src/routes/add-ons/index.js';
 import { forgetSkinVerdicts } from '../src/skins/state.js';
@@ -249,6 +250,7 @@ describe('uploads the server operator checks', () => {
     const [row] = await packageReviewsRepo(meta).list();
     const refused = await reviews.verdict(row!.id, { verdict: 'refuse', sha512: sha512Integrity(tarball), reason: 'A sign-in form for a bank.' }, REQUEST);
     expect(refused).toMatchObject({ state: 'refused', reason: 'A sign-in form for a bank.' });
+    expect(await store.versions('local-studio-look')).toEqual([]);
     const install = await r.install('local-studio-look', '1.0.0');
     expect(install.statusCode).toBe(409);
     expect(install.json().error.message).toContain('A sign-in form for a bank.');
@@ -521,7 +523,7 @@ describe('the operator endpoint\'s package routes', () => {
       token: TOKEN,
       holds: { publicPages: () => ({ hidden: false, reason: null, changedAt: null }) } as never,
       status: async () => ({}) as never,
-      publicContent: async () => ({ at: 0, sides: [], forms: [], pages: [] }),
+      publicContent: async () => ({ at: 0, sides: [], forms: [], pages: [], packages: [{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-x', attachedTo: ['shop'], held: true, files: [], truncated: false }] }),
       reinstall: async () => ({ reinstalled: [], present: [], failed: [] }),
       packages: operatorPackages({ reviews, list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }), get: (id) => packageReviewsRepo(meta).get(id), manifestOf: async () => skinManifest(), customerMounts: async () => ['/apps/shop/customer/'], previewOrigin: null }),
       logger,
@@ -529,6 +531,7 @@ describe('the operator endpoint\'s package routes', () => {
     const call = (method: 'GET' | 'POST', url: string, payload?: object) => endpoint.inject({ method, url: `/api/v1/operator${url}`, headers: { authorization: `Bearer ${TOKEN}` }, ...(payload === undefined ? {} : { payload }) });
     try {
       expect((await call('GET', '/packages?state=pending')).json().data).toEqual([expect.objectContaining({ id: row!.id, key: 'local-fern-skin', state: 'pending' })]);
+      expect((await call('GET', '/public-content')).json().data.packages).toEqual([expect.objectContaining({ key: 'local-fern-skin', held: true, attachedTo: ['shop'] })]);
       expect((await call('POST', `/packages/${row!.id}/preview`)).json().error.details).toMatchObject({ reason: 'NO_PREVIEW_ORIGIN' });
       expect((await call('POST', `/packages/${row!.id}/verdict`, { verdict: 'refuse', sha512: row!.sha512 })).statusCode).toBe(422);
       const passed = await call('POST', `/packages/${row!.id}/verdict`, { verdict: 'pass', sha512: row!.sha512 });
@@ -561,6 +564,29 @@ describe('the package.uploaded event', () => {
     } finally {
       await meta.db.destroy();
     }
+  });
+});
+
+describe('the public content the operator reads', () => {
+  it('lists each skin attached to a customer side with its files, the text of its text files, and whether it is held', async () => {
+    const files: Record<string, string> = { 'manifest.json': '{"key":"local-fern-skin"}', 'skin.json': '{"name":"Fern"}', 'img/hero.webp': 'RIFF' };
+    const content = await buildPublicContent({
+      surfaces: () => [],
+      forms: null,
+      packages: {
+        list: async () => [{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-x', attachedTo: ['shop'], held: true }],
+        paths: async () => Object.keys(files),
+        read: async (_kind, _key, _version, path) => Buffer.from(files[path]!),
+      },
+    });
+    expect(content.packages).toHaveLength(1);
+    const [pkg] = content.packages!;
+    expect(pkg).toMatchObject({ key: 'local-fern-skin', held: true, attachedTo: ['shop'], truncated: false });
+    expect(pkg!.files.find((file) => file.path === 'skin.json')?.text).toBe('{"name":"Fern"}');
+    expect(pkg!.files.find((file) => file.path === 'img/hero.webp')).toMatchObject({ bytes: 4 });
+    expect(pkg!.files.find((file) => file.path === 'img/hero.webp')?.text).toBeUndefined();
+    // Without a source, the document is as it always was.
+    expect((await buildPublicContent({ surfaces: () => [], forms: null })).packages).toBeUndefined();
   });
 });
 

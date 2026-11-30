@@ -118,6 +118,21 @@ const publicContentReply = z.object({
         links: z.array(z.string()),
       }),
     ),
+    /** The skin packages attached to customer sides, with their files (`operator/public-content.ts`). */
+    packages: z
+      .array(
+        z.object({
+          kind: z.enum(['add-on', 'app']),
+          key: z.string(),
+          version: z.string(),
+          sha512: z.string().nullable(),
+          attachedTo: z.array(z.string()),
+          held: z.boolean(),
+          files: z.array(publicFile),
+          truncated: z.boolean(),
+        }),
+      )
+      .optional(),
   }),
 });
 
