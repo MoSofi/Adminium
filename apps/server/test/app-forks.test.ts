@@ -237,9 +237,13 @@ for (const [dialect, available] of ENGINES) {
       await h.deps.store.removeVersion(KEY, '0.2.9');
       const newer = await uploadApp(shopManifest('0.3.0'));
       expect(reasonOf(newer)).toBe('PUBLISHER_CHANGED');
+      await h.deps.installed.refresh();
+      expect(h.deps.installed.current().some((surface) => surface.appKey === KEY)).toBe(false);
       const same = await uploadApp(shopManifest('0.2.9'));
       expect(same.statusCode, same.body).toBe(200);
       expect(await h.deps.store.versions(KEY)).toEqual(['0.2.9']);
+      // Served again at once.
+      expect(h.deps.installed.current().some((surface) => surface.appKey === KEY && surface.side === 'customer')).toBe(true);
       expect((await state()).app?.version).toBe('0.2.9');
       // With its files back, the publisher's file is refused again.
       expect(reasonOf(await uploadApp(shopManifest('0.2.9')))).toBe('PUBLISHER_CHANGED');

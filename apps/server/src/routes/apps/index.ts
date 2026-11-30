@@ -339,7 +339,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
      * assignment made inside a callback, and would read a `let` as never
      * assigned on every line below this call.
      */
-    const read: { manifest?: Manifest } = {};
+    const read: { manifest?: Manifest; puttingBack?: boolean } = {};
     // What is installed, read BEFORE the stage: `identify` runs inside it
     // and cannot wait on the meta store.
     const installedRows = await manifests.list('app');
@@ -443,6 +443,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           }
           // Only against a row that is there: with none, there is nobody to take over from.
           const puttingBack = missingDetached.get(manifest.key) === manifest.version;
+          read.puttingBack = puttingBack;
           const changed = installedPublishers.has(manifest.key) && !puttingBack
             ? publisherChangeRefusal(manifest, installedPublishers.get(manifest.key) ?? null)
             : null;
@@ -529,6 +530,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       userId,
       userLabel,
     );
+
+    // A detached copy's lost files, put back: served again at once, as they were.
+    if (read.puttingBack === true) await deps.installed.refresh();
 
     // Where it goes: nowhere yet, over every copy, or onto a database without one.
     const copies = copiesByKey.get(key) ?? [];
