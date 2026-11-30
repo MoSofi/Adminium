@@ -171,6 +171,7 @@ export default {
         "title": "Nahráno: {name} {version}",
         "body": "Nainstalujte ho ze seznamu výše."
       },
+      "checking": "Provozovatel serveru jej kontroluje. Obvykle to trvá jen pár minut; nainstalujte jej ze seznamu výše, jakmile kontrolou projde.",
       "untrusted": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: jeho část, která rozhoduje při ukládání záznamu, se nespustí.",
       "untrustedCode": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: kód, který spouští uvnitř Adminium, se nespustí. Chcete-li ho používat, nainstalujte ho z katalogu."
     },

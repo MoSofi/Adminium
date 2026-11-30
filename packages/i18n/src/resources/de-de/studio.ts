@@ -171,6 +171,7 @@ export default {
         "title": "{name} {version} hochgeladen",
         "body": "Installieren Sie es über die Liste oben."
       },
+      "checking": "Wird vom Betreiber des Servers geprüft. Das dauert meist nur wenige Minuten; installieren Sie es aus der Liste oben, sobald die Prüfung bestanden ist.",
       "untrusted": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Teil, der beim Speichern eines Datensatzes Entscheidungen trifft, wird nicht ausgeführt.",
       "untrustedCode": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Code, den es in Adminium ausführt, wird nicht ausgeführt. Installieren Sie es aus dem Katalog, um es zu nutzen."
     },

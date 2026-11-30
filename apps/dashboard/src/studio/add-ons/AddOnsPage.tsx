@@ -685,7 +685,13 @@ function SideloadCard({
               version: uploaded.version,
             })}
           >
-            {t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')}
+            {uploaded.review?.state === 'pending' || uploaded.review?.state === 'unreviewed' ? (
+              <span data-part="add-on-upload-checking">
+                {t('studio:addOns.sideload.checking', 'Being checked by the server’s operator. This usually takes a few minutes; install it from the list above once the check passes.')}
+              </span>
+            ) : (
+              t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')
+            )}
             {uploaded.providerWillNotRun === true && (
               <span data-part="add-on-upload-untrusted-code" className="mt-1 flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />

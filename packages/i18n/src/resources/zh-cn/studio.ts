@@ -171,6 +171,7 @@ export default {
         "title": "已上传 {name} {version}",
         "body": "请在上方列表中安装。"
       },
+      "checking": "服务器运营方正在检查。通常只需几分钟；检查通过后，请从上方列表安装。",
       "untrusted": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：其中在保存记录时做出决定的部分不会运行。",
       "untrustedCode": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：它在 Adminium 中运行的代码不会运行。请从目录安装以使用它。"
     },

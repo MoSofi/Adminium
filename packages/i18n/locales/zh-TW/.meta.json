@@ -7671,6 +7671,14 @@
     "status": "mt",
     "srcHash": "95db1dfa1fc0"
   },
+  "common.operatorSwitches.packageRefused": {
+    "status": "mt",
+    "srcHash": "aeb1b4d1b083"
+  },
+  "common.operatorSwitches.packageUnderReview": {
+    "status": "mt",
+    "srcHash": "d3ab027cd806"
+  },
   "common.operatorSwitches.packageUploads": {
     "status": "mt",
     "srcHash": "22a78a2eccbd"
@@ -7698,6 +7706,10 @@
   "common.operatorSwitches.reasonOperatorAiScope": {
     "status": "mt",
     "srcHash": "b351c0511afd"
+  },
+  "common.operatorSwitches.serverCodeUploads": {
+    "status": "mt",
+    "srcHash": "6a7c6ea7ae2b"
   },
   "common.operatorSwitches.sizeCapLimit": {
     "status": "mt",
@@ -7738,6 +7750,10 @@
   "common.operatorSwitches.unlistedHost": {
     "status": "mt",
     "srcHash": "509340360f9d"
+  },
+  "common.operatorSwitches.uploadLimit": {
+    "status": "mt",
+    "srcHash": "051591ebc294"
   },
   "common.operatorSwitches.userMail": {
     "status": "mt",
@@ -26614,6 +26630,10 @@
   "studio.addOns.settings.title": {
     "status": "mt",
     "srcHash": "c7f73bb54d92"
+  },
+  "studio.addOns.sideload.checking": {
+    "status": "mt",
+    "srcHash": "b9424cb3bc51"
   },
   "studio.addOns.sideload.file": {
     "status": "src",

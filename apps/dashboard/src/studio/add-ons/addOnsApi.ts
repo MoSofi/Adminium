@@ -454,6 +454,8 @@ export interface StagedPackage {
   integrity: string;
   /** Nobody vouches for the package: it is stored and installs, and the code it runs inside Adminium does not run. */
   providerWillNotRun?: true;
+  /** Held for the server operator's check: installable once it passes. */
+  review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
 }
 
 /**

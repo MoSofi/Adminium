@@ -161,6 +161,7 @@
         "title": "{name} {version} er uploadet",
         "body": "Installer det fra listen ovenfor."
       },
+      "checking": "Bliver tjekket af serverens operatør. Det tager som regel nogle få minutter; installer den fra listen ovenfor, når tjekket er godkendt.",
       "untrusted": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den del, der træffer afgørelser, mens en post gemmes, bliver ikke kørt.",
       "untrustedCode": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den kode, den kører i Adminium, bliver ikke kørt. Installer den fra kataloget for at bruge den."
     },

@@ -161,6 +161,7 @@
         "title": "Uploaded {name} {version}",
         "body": "Install it from the list above."
       },
+      "checking": "Being checked by the server’s operator. This usually takes a few minutes; install it from the list above once the check passes.",
       "untrusted": "The package is stored and can be installed, but Adminium does not know who made it: the part of it that decides things while a record is saved will not run.",
       "untrustedCode": "The package is stored and can be installed, but Adminium does not know who made it: the code it runs inside Adminium will not run. Install it from the catalogue to use it."
     },
