@@ -21,20 +21,11 @@
  */
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PropSpec, SkinContract } from './contract.js';
-import { PageView } from './page-react.js';
+import { PageView, type SkinLinkProps } from './page-react.js';
 import { BLOCK_TYPES, CONTAINER_TAGS, LIMITS, parseTemplate, specAt, type Block, type SkinPackage } from './validate.js';
 
-export { PageView, type PageViewProps } from './page-react.js';
+export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.js';
 
-/** What a link the skin draws is given; the app draws it with its own router. */
-export interface SkinLinkProps {
-  /** A route id (`shop`), an app-checked target (`https:…`, `mailto:…`), or `#sk-<anchor>`. */
-  to: string;
-  external: boolean;
-  className?: string;
-  label?: string;
-  children: ReactNode;
-}
 
 /** One run of rich text, or a list of them. */
 export interface RichRun {

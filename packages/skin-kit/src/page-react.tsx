@@ -22,7 +22,16 @@
  */
 import { Component, type ReactNode } from 'react';
 import { isPageHref, PAGE_ADDRESS_RE, pageMainHeading, pageParagraphs, validatePage, type PageBlock, type PageBlockOf, type PageDocument, type PageLink, type PagePicture } from './page.js';
-import type { SkinLinkProps } from './react.js';
+
+/** What a link the skin or a page draws is given; the app draws it with its own router. */
+export interface SkinLinkProps {
+  /** A route id (`shop`, `page:<address>`), an app-checked target (`https:…`, `mailto:…`), or `#sk-<anchor>`. */
+  to: string;
+  external: boolean;
+  className?: string;
+  label?: string;
+  children: ReactNode;
+}
 
 export interface PageViewProps {
   /** The page document, as read: checked here before anything is drawn. */
