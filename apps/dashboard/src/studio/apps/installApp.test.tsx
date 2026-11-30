@@ -679,6 +679,22 @@ describe('the table check', () => {
     expect(visits.textContent).toContain('v may no longer hold the same value twice for one proposal_id.');
   });
 
+  it('says a set the new version no longer declares lets a value repeat again, and hides the index made for it', async () => {
+    const dropped = checkPlan();
+    (dropped.tables as Record<string, unknown>[])[1]!.edits = [
+      { kind: 'add-index', column: 'order_id', name: 'ix_shop_order_lines_order_id' },
+      { kind: 'drop-unique', column: 'variant_id', with: ['order_id'] },
+    ];
+    plan = dropped;
+    const user = userEvent.setup();
+    renderWizard();
+    await reachCheck(user);
+    await user.click(screen.getByRole('button', { name: /visits/ }));
+    const visits = screen.getByTestId('check-table-visits');
+    expect(visits.textContent).toContain('variant_id may again hold the same value more than once for one order_id.');
+    expect(visits.textContent).not.toContain('ix_shop_order_lines_order_id');
+  });
+
   it('says a column is linked to the table it names', async () => {
     const linked = checkPlan();
     (linked.tables as Record<string, unknown>[])[1]!.edits = [{ kind: 'add-link', column: 'patient_id', to: 'patients' }];
