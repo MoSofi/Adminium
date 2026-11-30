@@ -260,6 +260,20 @@ export interface PlanContext {
    * (Postgres only): no app's table is made there under a schema it names.
    */
   metaSchema?: string | null | undefined;
+  /**
+   * The manifest of the version installed here, on an update. A set of
+   * columns it kept unique together that this version no longer declares
+   * comes off the app's own table (`drop-unique`), as a table made by this
+   * version would not have it. Absent (an install): nothing comes off.
+   */
+  installed?:
+    | {
+        requiredSchema?:
+          | { tables: readonly { ref: string; unique?: readonly (readonly string[])[] | undefined; shape?: string | undefined; builtOn?: string | undefined }[] }
+          | undefined;
+      }
+    | null
+    | undefined;
 }
 
 export type TableClass = 'new' | 'own-leftover' | 'shared' | 'taken';
@@ -284,6 +298,13 @@ export type PlanEdit =
    * this one, in order).
    */
   | { kind: 'add-index'; column: string; with?: string[]; name: string }
+  /**
+   * A set of columns the installed version kept unique together (`with`:
+   * the columns before this one) that this version no longer declares: the
+   * rule comes off the app's own table, so it holds what a table made by
+   * this version holds. Never a rule the operator made, nor a key.
+   */
+  | { kind: 'drop-unique'; column: string; with: string[] }
   /**
    * The column is declared a link (`fk`) and the table keeps it as a plain
    * value with no foreign key — it was first made a number, or the table was
