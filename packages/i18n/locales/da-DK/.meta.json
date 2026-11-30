@@ -28019,6 +28019,10 @@
     "status": "mt",
     "srcHash": "a227535f74ba"
   },
+  "studio.appPublicAccess.warning.noEmailConfirm": {
+    "status": "mt",
+    "srcHash": "8f06a0c31d32"
+  },
   "studio.appPublicAccess.warning.noEmailSignIn": {
     "status": "mt",
     "srcHash": "321f087632c2"

@@ -1085,6 +1085,7 @@ describe('public access at install', () => {
       warnings: [
         { code: 'NO_EMAIL_SIGN_IN', message: 'server words' },
         { code: 'NO_PUBLIC_ADDRESS', message: 'server words' },
+        { code: 'NO_EMAIL_CONFIRM', message: 'server words' },
       ],
     });
     const user = userEvent.setup();
@@ -1094,6 +1095,7 @@ describe('public access at install', () => {
     expect([...warnings.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Email is not set up, so nobody can be sent a sign-in link.',
       'This app has no public address, so no sign-in link can be sent. Map a domain to its customer side, or set the server’s public address.',
+      'A sign-up here is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.',
     ]);
   });
 

@@ -3762,6 +3762,7 @@ export default {
       "timeZone": "Für diese Datenbank ist keine Zeitzone festgelegt, die die öffentliche API für Datums- und Zeitangaben braucht.",
       "noEmail": "E-Mail ist nicht eingerichtet, daher erhalten Gäste keine Bestätigung.",
       "noEmailSignIn": "E-Mail ist nicht eingerichtet, daher kann niemandem ein Anmeldelink gesendet werden.",
+      "noEmailConfirm": "Eine Anmeldung hier wird per E-Mail bestätigt, und dieser Server kann diese E-Mail noch nicht senden (kein Mailserver oder keine öffentliche Adresse). Bis dahin wird niemand angemeldet.",
       "noPublicAddress": "Diese App hat keine öffentliche Adresse, daher kann kein Anmeldelink gesendet werden. Ordnen Sie ihrer Kundenseite eine Domain zu oder legen Sie die öffentliche Adresse des Servers fest.",
       "currency": "Für diese Datenbank ist keine Währung festgelegt. Beträge der App erscheinen daher im Dashboard in US-Dollar und in ihren E-Mails ohne Währung. Legen Sie eine unter Studio › Verbindungen › Regionale Einstellungen fest."
     },
