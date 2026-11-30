@@ -114,6 +114,8 @@ import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
+import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
+import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
 
 /** The folder a shop's own skin files are served under, beside its customer mount. */
 export const SKIN_FOLDER = '_skin';
@@ -170,7 +172,7 @@ declare module 'fastify' {
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
     customerSurfaceConfig: (appKey: string, request: FastifyRequest) => Promise<Record<string, unknown> | null>;
     /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
-    skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict } | null>;
+    skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict; held: Held | null; preview: boolean } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
     /**
@@ -243,6 +245,25 @@ export interface SurfacesPluginOptions {
    * customer config carries a skin and no skin file is served.
    */
   skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
+  /**
+   * The operator's check of uploaded packages: a held skin is left out of the
+   * config and its files are a 404, except to a preview a one-use ticket
+   * opened on the preview's address. Absent ⇒ nothing is held.
+   */
+  packageReviews?: PackageReviews | undefined;
+  /** Whether a request came in on the preview's own address (`designer/live-preview.ts`). */
+  onPreviewHost?: ((request: FastifyRequest) => boolean) | undefined;
+}
+
+/** The value of one cookie of a request, read from its header. */
+function cookieOf(request: FastifyRequest, name: string): string | null {
+  const header = request.headers.cookie;
+  if (typeof header !== 'string') return null;
+  for (const part of header.split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return null;
 }
 
 /**
@@ -1059,20 +1080,48 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return skins.length === 1 ? skins[0]! : null;
     }
 
-    async function skinStateFor(appKey: string, hostInstall: string | null) {
+    /**
+     * The preview a one-use ticket opened for a held skin of `appKey`: only on
+     * the preview's own address, only with its cookie, only for that app's
+     * customer side, and only while the operator is still checking the same
+     * bytes. Null anywhere else, so a held skin is never served on the
+     * install's own hosts.
+     */
+    async function skinPreviewOf(request: FastifyRequest | null, appKey: string): Promise<PreviewSession | null> {
+      const reviews = opts.packageReviews;
+      if (request === null || reviews === undefined || !reviews.on || opts.onPreviewHost?.(request) !== true) return null;
+      const token = cookieOf(request, PREVIEW_COOKIE);
+      if (token === null || token === '') return null;
+      const session = await reviews.preview(token);
+      return session !== null && session.appKey === appKey ? session : null;
+    }
+
+    async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null) {
       const files = opts.skinFiles;
       if (files === undefined) return null;
-      const pkg = await skinPackageOf(appKey, hostInstall);
+      const preview = await skinPreviewOf(request, appKey);
+      let pkg = await skinPackageOf(appKey, hostInstall);
+      if (preview !== null) {
+        // The held package in place of whatever is attached: what the shop would look like once it passes.
+        try {
+          pkg = { key: preview.key, version: preview.version, document: JSON.parse((await files.readFile(preview.key, preview.version, 'manifest.json')).toString('utf8')) as unknown };
+        } catch {
+          return null;
+        }
+      }
       if (pkg === null) return null;
       const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
       const contract = surface === undefined ? null : await servedContract(surface.root);
       const verdict = await skinVerdict(files, pkg, appKey, contract);
-      return verdict === null ? null : { pkg, verdict };
+      if (verdict === null) return null;
+      const held = preview !== null ? null : ((await opts.packageReviews?.held('add-on', pkg.key, pkg.version)) ?? null);
+      return { pkg, verdict, held, preview: preview !== null };
     }
 
     async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest): Promise<SkinConfigEntry | null> {
-      const state = await skinStateFor(appKey, hostInstall);
-      if (state === null || !state.verdict.ok) return null;
+      const state = await skinStateFor(appKey, hostInstall, request);
+      // Held for the operator's check: the shop draws its own look until the check passes.
+      if (state === null || !state.verdict.ok || state.held !== null) return null;
       // Where this config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`.
       const mapped = domainMappingFor(settings, request.host, normalizeHost);
       const mount = mapped !== null && mapped.appKey === appKey ? '/' : slug === null ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${slug}/customer/`;
@@ -1259,6 +1308,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const out: Record<string, unknown> = {};
       for (const row of rows) {
         if (side === 'customer') {
+          // Held for the operator's check: a visitor's page is not told of it, nor handed its keys.
+          if ((await opts.packageReviews?.held('add-on', row.key, row.version)) != null) continue;
           const keys = await linkKeysOf(row.key, connectionId);
           out[row.key] = { present: true, ...(Object.keys(keys).length === 0 ? {} : { keys }) };
           continue;
@@ -1406,6 +1457,34 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     });
 
     /*
+     * A HELD SKIN'S PREVIEW TICKET, spent: on the preview's own address only
+     * (anywhere else it is no page), once. It sets the preview's cookie for
+     * that app's customer side and sends the renderer on to its first page.
+     * No session is read on that address but the preview user's, so whoever
+     * opens it is a viewer with no role.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET') return;
+      const path = pathOf(request.url);
+      if (!path.startsWith(`${PACKAGE_PREVIEW_PATH}/`)) return;
+      const reviews = opts.packageReviews;
+      const gone = () => reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'This preview link was used already, has expired, or is not one.', request.id));
+      if (reviews === undefined || !reviews.on || opts.onPreviewHost?.(request) !== true) return gone();
+      const ticket = path.slice(PACKAGE_PREVIEW_PATH.length + 1);
+      if (!/^[A-Za-z0-9_-]{20,100}$/.test(ticket)) return gone();
+      const opened = reviews.redeem(ticket);
+      if (opened === null) return gone();
+      const secure = request.protocol === 'https' ? '; Secure' : '';
+      const maxAge = Math.max(1, Math.floor((opened.session.expiresAt - Date.now()) / 1000));
+      return reply
+        .code(303)
+        .header('cache-control', 'no-store')
+        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; SameSite=Lax${secure}`)
+        .header('location', opened.session.path)
+        .send();
+    });
+
+    /*
      * A SHOP'S OWN SKIN FILES, before any page or SPA
      * fallback: `/apps/<key>/[<slug>/]customer/_skin/<pin>/<file>`, and
      * `/_skin/<pin>/<file>` on a host mapped to the shop. Anonymous (a shopper
@@ -1450,9 +1529,9 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (slug !== null && connectionForMount(settings, appKey, slug) === null) return missing();
       if (await app.surfaceGate(surface, request, reply, slug)) return reply;
       const install = await installOfMount(opts.metaDb, settings, appKey, slug);
-      const state = await skinStateFor(appKey, install?.id ?? null);
+      const state = await skinStateFor(appKey, install?.id ?? null, request);
       const type = skinContentType(file);
-      if (state === null || !state.verdict.ok || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
+      if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
       let bytes: Buffer;
       try {
         bytes = (await opts.skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;
@@ -1462,7 +1541,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return reply
         .header('content-type', type)
         .header('x-content-type-options', 'nosniff')
-        .header('cache-control', 'public, max-age=31536000, immutable')
+        // A preview's files are kept by nobody: the check may still refuse them.
+        .header('cache-control', state.preview ? 'no-store' : 'public, max-age=31536000, immutable')
         .header('cross-origin-resource-policy', 'same-origin')
         .header('content-security-policy', "default-src 'none'; sandbox")
         .send(bytes);

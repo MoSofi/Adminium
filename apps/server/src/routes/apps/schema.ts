@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 
+import { packageReviewDto } from '../add-ons/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -52,6 +53,8 @@ export const uploadAppQuery = z.object({
 const appPublisher = z.object({ id: z.string(), name: z.string() });
 
 export const stagedAppReply = z.object({
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): installable once it passes. */
+  review: packageReviewDto.optional(),
   key: appKey,
   version: z.string(),
   /** The manifest's display name, so the operator sees what was read. */

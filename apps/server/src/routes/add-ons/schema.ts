@@ -705,7 +705,16 @@ export const uploadAddOnQuery = z.object({
   expectedSha512: z.string().regex(/^sha512-[A-Za-z0-9+/]+={0,2}$/),
 });
 
+/** The server operator's check of an uploaded package: `pending` until its verdict; `unreviewed` when it was never told. */
+export const packageReviewDto = z.object({
+  id: z.string(),
+  state: z.enum(['pending', 'passed', 'refused', 'unreviewed']),
+  reason: z.string().nullable(),
+});
+
 export const stagedPackageReply = z.object({
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): installable once it passes. */
+  review: packageReviewDto.optional(),
   key: addOnKey,
   version: z.string(),
   /** The manifest's display name, so the operator sees what was read. */

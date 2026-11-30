@@ -50,7 +50,9 @@ import { designSessionCookie, registerDesignMode, type DesignModeOptions } from 
 import { registerSharedHosts, type SharedHostsOptions } from './desktop/shared-hosts.js';
 import { MILO_LOADER_PATH } from './plugins/surface-index.js';
 import { DEV_BUILD_ADDRESS, isHostReservedPath, MAIL_DOOR_PREFIX, PAY_PREFIX, surfacesPlugin } from './plugins/surfaces.js';
+import { createPackageReviews, NO_PACKAGE_REVIEWS } from './add-ons/package-review.js';
 import { createAddOnStore } from './add-ons/store.js';
+import { createAppStore } from './apps/store.js';
 import {
   compileProxyTrust,
   DEFAULT_TRUSTED_PROXIES,
@@ -60,7 +62,7 @@ import { createSetupService } from './setup/service.js';
 import { createUpdateCheckService } from './telemetry/update-check.js';
 import { useOwnCodePolicy } from './trial/own-code.js';
 import { trialPolicy } from './trial/policy.js';
-import { livePreviewOf, registerLivePreview } from './designer/live-preview.js';
+import { livePreviewOf, onPreviewHost, registerLivePreview } from './designer/live-preview.js';
 import { operatorHostsOf, registerOperatorHosts } from './trial/operator-hosts.js';
 import { registerPublicPages } from './trial/public-pages.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
@@ -662,6 +664,17 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // Asked once: a static root without the assistant's loader (an older or a partial build) sends no page a
   // tag for a script that is not there.
   const loaderPresent = opts.staticRoot !== undefined && opts.staticRoot !== '' && existsSync(join(resolve(opts.staticRoot), MILO_LOADER_PATH));
+  // The operator's check of uploaded packages (`add-ons/package-review.ts`): off on an ordinary server.
+  const packageReviews =
+    opts.metaDb === undefined
+      ? NO_PACKAGE_REVIEWS
+      : createPackageReviews({
+          meta: opts.metaDb,
+          on: env.ADMINIUM_PACKAGE_REVIEW === 'operator',
+          perDay: env.ADMINIUM_PACKAGE_UPLOADS_PER_DAY,
+          stores: { 'add-on': createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }), app: createAppStore({ dataDir: env.ADMINIUM_DATA_DIR }) },
+        });
+  app.decorate('packageReviews', packageReviews);
   await app.register(surfacesPlugin, {
     ...(opts.surfaces === undefined ? {} : { surfaces: opts.surfaces }),
     ...(opts.installedApps === undefined ? {} : { installed: opts.installedApps }),
@@ -674,6 +687,9 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
     // A shop's own skin packages are add-ons: their files are read from the add-on store (plan 83 C2).
     skinFiles: createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }),
+    // A skin the operator has not passed is served to nobody, and to its renderer only on the preview's address.
+    packageReviews,
+    onPreviewHost: (request) => onPreviewHost(livePreview, request),
   });
   await app.register(staticPlugin, { root: opts.staticRoot });
 

@@ -66,6 +66,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_calendar_feeds',
   // Push channels: their secrets are this server's, and a copy must not answer for them.
   'adminium_calendar_channels',
+  // The server operator's verdicts on uploaded packages: never a file's word. A restore holds each package again.
+  'adminium_package_reviews',
 ];
 
 /** Staff API keys and the public API's keys. */

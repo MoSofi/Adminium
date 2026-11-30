@@ -135,6 +135,8 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
     trial: trialInfo(env, deps.now?.() ?? Date.now()),
     ownDatabase: ownDatabaseInfo(deps.ownDatabase?.() ?? null),
     offByOperator: offByOperator(env),
+    // Uploads held until the server's operator has checked them (`add-ons/package-review.ts`): Studio says so at the upload.
+    packageReview: env.ADMINIUM_PACKAGE_REVIEW === 'operator',
   };
 }
 

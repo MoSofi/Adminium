@@ -117,6 +117,7 @@ import { CATALOG_REFRESH_KIND } from '../../jobs/add-on-acquire.js';
 import { forgetClosedDoors, loadAppParts, roleIsOffered, switchOf } from '../../rbac/app-parts.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
+import { NO_PACKAGE_REVIEWS, reviewDto } from '../../add-ons/package-review.js';
 import { pickLabel, sameLanguage } from '../../i18n/bcp47.js';
 import { forgetAppSurfaceSettings, instancesOf, NO_SURFACE_SETTINGS, sideOffOf } from '../../surfaces/settings.js';
 import { publicOriginHostOf, validateDomainEntries, validateInstanceEntries } from '../../surfaces/validate.js';
@@ -323,6 +324,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
   }): Promise<z.infer<typeof stagedAppReply>> {
     // The catalogue and the image's bundle only, while the operator keeps uploads off (`trial/own-code.ts`).
     refuseOwnCode('packageUploads');
+    const reviews = deps.packageReviews ?? NO_PACKAGE_REVIEWS;
+    // Each upload the operator checks costs the check: a day's are capped.
+    await reviews.refuseOverCap();
     const { body, asserted, userId, userLabel } = input;
     const source = input.source ?? 'upload';
 
@@ -346,6 +350,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
     const copiesByKey = new Map<string, Awaited<ReturnType<typeof copiesOf>>>();
     for (const keyed of new Set(installedRows.map((installed) => installed.row.manifestKey))) copiesByKey.set(keyed, await copiesOf(keyed));
     const installedVersions = new Map(installedRows.map((installed) => [installed.row.manifestKey, installed.row.version]));
+    // While the operator checks uploads, the bytes of each installed version.
+    const installedBytes = new Map<string, string | null>();
+    if (reviews.on) for (const one of installedRows) installedBytes.set(`${one.row.manifestKey}@${one.row.version}`, await reviews.integrityOf('app', one.row.manifestKey, one.row.version));
     const installedPublishers = new Map(installedRows.map((installed) => [installed.row.manifestKey, publisherIdOf(installed.document)]));
     // Keys an install runs from the project folder, as well as the folders the build lists: a copy made editable here is the folder's at once.
     const folderKeys = new Set(installedRows.filter((installed) => installed.row.source === FOLDER_SOURCE).map((installed) => installed.row.manifestKey));
@@ -453,6 +460,15 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const otherApp = lineageRefusal(manifest, copies) ?? olderVersionRefusal(manifest, copies);
           if (otherApp !== null) throw otherApp;
           const installedVersion = installedVersions.get(manifest.key);
+          // Other bytes under the live version would replace it before the operator's check: a new version, then.
+          const live = installedBytes.get(`${manifest.key}@${manifest.version}`);
+          if (live !== undefined && live !== asserted.expectedSha512) {
+            throw new AppError(409, 'CONFLICT', `"${manifest.key}" ${manifest.version} is installed with other bytes. Give the new bundle a new version, so the installed one stays live while it is checked.`, {
+              reason: 'VERSION_INSTALLED',
+              key: manifest.key,
+              version: manifest.version,
+            });
+          }
           if (installedVersion !== undefined && installedVersion !== manifest.version) {
             const refused = updateRefusal(manifest, installedVersion);
             if (refused !== null) throw refused;
@@ -520,9 +536,12 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
     const taken = new Set(copies.map((copy) => copy.connectionId));
     const databasesFree = (await connectionsRepo(deps.meta, deps.credentialCrypto).list()).filter((connection) => !taken.has(connection.id)).length;
     const route: 'install' | 'update' | 'install-another' = copies.length === 0 ? 'install' : copies.some((copy) => compareSemver(version, copy.version) > 0) ? 'update' : 'install-another';
+    // Held for the operator's check where it is on: a row, told to the operator, or the pass the same bytes had.
+    const review = await reviews.recordUpload({ kind: 'app', key, version, sha512: staged.tree.integrity, userId });
     return {
       key,
       version,
+      ...(review === null ? {} : { review: reviewDto(review) }),
       // Always set here: `identify` ran, or the stage above threw.
       name: read.manifest?.name ?? key,
       ...(read.manifest === undefined ? {} : { publisher: { id: read.manifest.publisher.id, name: read.manifest.publisher.name } }),

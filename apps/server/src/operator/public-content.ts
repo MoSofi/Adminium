@@ -78,11 +78,68 @@ export interface PublicPage {
   links: string[];
 }
 
+/**
+ * A package a customer side draws: a shop's own skin, attached to an app's
+ * customer side. Its files are what a stranger's browser is handed.
+ */
+export interface PublicPackage {
+  kind: 'add-on' | 'app';
+  key: string;
+  version: string;
+  /** `sha512-<base64>` of its tarball, as the store's pin records it; null when the pin cannot be read. */
+  sha512: string | null;
+  /** The apps whose customer side it is attached to. */
+  attachedTo: string[];
+  /** Whether it is held until the server's operator passes these bytes (`add-ons/package-review.ts`). */
+  held: boolean;
+  files: PublicFile[];
+  truncated: boolean;
+}
+
 export interface PublicContent {
   at: number;
   sides: PublicSide[];
   forms: PublicForm[];
   pages: PublicPage[];
+  /** The packages the customer sides draw; absent where nothing tells of them. */
+  packages?: PublicPackage[];
+}
+
+/** The skin packages attached to customer sides, as the content reads them. */
+export interface PublicPackagesSource {
+  list(): Promise<Omit<PublicPackage, 'files' | 'truncated'>[]>;
+  /** A package's file paths, from its store pin. */
+  paths(kind: 'add-on' | 'app', key: string, version: string): Promise<string[]>;
+  read(kind: 'add-on' | 'app', key: string, version: string, path: string): Promise<Buffer>;
+}
+
+/**
+ * A package's files, each with its size and hash, and the text of text files
+ * within `budget` (shared by the caller across everything it sends).
+ */
+export async function packageFiles(paths: readonly string[], read: (path: string) => Promise<Buffer>, budget: { left: number }): Promise<{ files: PublicFile[]; truncated: boolean }> {
+  const files: PublicFile[] = [];
+  let truncated = paths.length > PUBLIC_CONTENT_FILES_MAX;
+  for (const path of [...paths].sort().slice(0, PUBLIC_CONTENT_FILES_MAX)) {
+    let bytes: Buffer;
+    try {
+      bytes = await read(path);
+    } catch {
+      continue;
+    }
+    const file: PublicFile = { path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    if (TEXT_EXTENSIONS.has(extname(path).toLowerCase())) {
+      const take = Math.min(bytes.length, PUBLIC_CONTENT_FILE_TEXT_MAX, budget.left);
+      if (take > 0 || bytes.length === 0) file.text = bytes.subarray(0, take).toString('utf8');
+      budget.left -= take;
+      if (take < bytes.length) {
+        file.truncated = true;
+        truncated = true;
+      }
+    }
+    files.push(file);
+  }
+  return { files, truncated };
 }
 
 /** The live landing pages, as the pages door serves them (`landing/catalog.ts`). */
@@ -105,6 +162,8 @@ export interface PublicContentDeps {
   } | null;
   /** The landing pages strangers can open now; absent or null, none. */
   pages?: PublicPagesSource | null | undefined;
+  /** The skin packages attached to customer sides; absent or null, none listed. */
+  packages?: PublicPackagesSource | null | undefined;
   now?: () => number;
 }
 
@@ -198,5 +257,13 @@ export async function buildPublicContent(deps: PublicContentDeps): Promise<Publi
     const page = await publicPageOf(deps.pages!, slug);
     if (page !== null) pages.push(page);
   }
-  return { at, sides, forms, pages };
+  if (deps.packages == null) return { at, sides, forms, pages };
+  const budget = { left: textLeft };
+  const packages: PublicPackage[] = [];
+  for (const pkg of await deps.packages.list()) {
+    const source = deps.packages;
+    const read = await packageFiles(await source.paths(pkg.kind, pkg.key, pkg.version).catch(() => []), (path) => source.read(pkg.kind, pkg.key, pkg.version, path), budget);
+    packages.push({ ...pkg, ...read });
+  }
+  return { at, sides, forms, pages, packages };
 }

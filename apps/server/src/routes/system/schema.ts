@@ -201,6 +201,11 @@ export const systemInfoReply = z.object({
    * `OFF_BY_OPERATOR` carries in `details.question`. Drawn disabled with the
    * reason, never hidden.
    */
+  /**
+   * `ADMINIUM_PACKAGE_REVIEW=operator`: an uploaded package is held until the
+   * server's operator has checked its bytes, and is installed after that.
+   */
+  packageReview: z.boolean(),
   offByOperator: z.object({
     /** A SQLite file as a source, and making one: the connect wizards' SQLite choice. */
     sqliteSources: settingLockSchema,
