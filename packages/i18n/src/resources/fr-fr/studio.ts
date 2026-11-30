@@ -126,6 +126,8 @@ export default {
       "accountsCount": "{connected} connecté(s)",
       "accountsBoth": "{connected} connecté(s) · {reconnect} à reconnecter",
       "accountsOpen": "Ouvrir",
+      "held": "En cours de vérification par l’opérateur du serveur : les visiteurs ne le reçoivent pas avant que la vérification soit réussie, et seuls les administrateurs de ce serveur voient ses écrans.",
+      "heldRefused": "La vérification de l’opérateur du serveur a refusé ce paquet ; les visiteurs ne le reçoivent donc pas : {reason}",
       "uploadNotLocal": "Cette extension a été téléversée sous un nom qu’une extension du catalogue pourrait porter. Elle continue de fonctionner. Pour la mettre à jour, téléversez-la avec l’éditeur « local » et une clé qui commence par « local- »."
     },
     "job": {

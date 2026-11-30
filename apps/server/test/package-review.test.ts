@@ -172,6 +172,11 @@ describe('uploads the server operator checks', () => {
       await reviews.verdict(row!.id, { verdict: 'pass', sha512, reason: null }, REQUEST);
       const installed = await r.install('local-studio-look', '1.0.0');
       expect(installed.statusCode, installed.body).toBe(200);
+      const listed = async () => ((await r.app.inject({ method: 'GET', url: '/api/v1/add-ons' })).json() as { addOns: { key: string; review?: { state: string } }[] }).addOns.find((one) => one.key === 'local-studio-look');
+      expect((await listed())?.review).toBeUndefined();
+      // The pass taken back: the installed row says it is held, and why.
+      await reviews.verdict(row!.id, { verdict: 'refuse', sha512, reason: 'Changed.' }, REQUEST);
+      expect((await listed())?.review).toMatchObject({ state: 'refused', reason: 'Changed.' });
       await r.close();
     });
 

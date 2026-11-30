@@ -126,6 +126,8 @@ export default {
       "accountsCount": "Připojeno: {connected}",
       "accountsBoth": "Připojeno: {connected} · znovu připojit: {reconnect}",
       "accountsOpen": "Otevřít",
+      "held": "Provozovatel serveru jej kontroluje: návštěvníci jej nedostanou, dokud kontrolou neprojde, a jeho obrazovky vidí jen správci tohoto serveru.",
+      "heldRefused": "Kontrola provozovatele serveru tento balíček odmítla, takže jej návštěvníci nedostanou: {reason}",
       "uploadNotLocal": "Tento doplněk byl nahrán pod názvem, který by mohl mít doplněk z katalogu. Dál funguje. Chcete-li ho aktualizovat, nahrajte ho s vydavatelem „local“ a klíčem, který začíná na „local-“."
     },
     "job": {

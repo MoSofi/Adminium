@@ -99,6 +99,13 @@ export const addOnAttachmentDto = z.object({
   hostInstall: z.string().optional(),
 });
 
+/** The server operator's check of an uploaded package: `pending` until its verdict; `unreviewed` when it was never told. */
+export const packageReviewDto = z.object({
+  id: z.string(),
+  state: z.enum(['pending', 'passed', 'refused', 'unreviewed']),
+  reason: z.string().nullable(),
+});
+
 /**
  * One installed add-on.
  *
@@ -152,6 +159,8 @@ export const addOnDto = z.object({
    * Studio says to upload it again under a `local-` key. Absent otherwise.
    */
   uploadedNotLocal: z.literal(true).optional(),
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): not served to visitors until it passes. Absent otherwise. */
+  review: packageReviewDto.optional(),
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
   skin: z.object({ app: z.string(), contract: z.string() }).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
@@ -703,13 +712,6 @@ export const uploadAddOnQuery = z.object({
   key: addOnKey.optional(),
   version: z.string().min(1).max(64).optional(),
   expectedSha512: z.string().regex(/^sha512-[A-Za-z0-9+/]+={0,2}$/),
-});
-
-/** The server operator's check of an uploaded package: `pending` until its verdict; `unreviewed` when it was never told. */
-export const packageReviewDto = z.object({
-  id: z.string(),
-  state: z.enum(['pending', 'passed', 'refused', 'unreviewed']),
-  reason: z.string().nullable(),
 });
 
 export const stagedPackageReply = z.object({

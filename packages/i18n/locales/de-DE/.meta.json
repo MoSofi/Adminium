@@ -26419,6 +26419,14 @@
     "status": "mt",
     "srcHash": "94f5a84fa81b"
   },
+  "studio.addOns.installed.held": {
+    "status": "mt",
+    "srcHash": "cfe4cd07b384"
+  },
+  "studio.addOns.installed.heldRefused": {
+    "status": "mt",
+    "srcHash": "3ac45941ef55"
+  },
   "studio.addOns.installed.missing": {
     "status": "mt",
     "srcHash": "92185dc52f71"

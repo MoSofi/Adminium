@@ -126,6 +126,8 @@ export default {
       "accountsCount": "{connected} verbunden",
       "accountsBoth": "{connected} verbunden · {reconnect} neu zu verbinden",
       "accountsOpen": "Öffnen",
+      "held": "Wird vom Betreiber des Servers geprüft: Besucher bekommen es erst, wenn die Prüfung bestanden ist, und seine Ansichten sehen nur die Admins dieses Servers.",
+      "heldRefused": "Die Prüfung des Serverbetreibers hat dieses Paket abgelehnt, daher bekommen Besucher es nicht: {reason}",
       "uploadNotLocal": "Dieses Add-on wurde unter einem Namen hochgeladen, den auch ein Add-on aus dem Katalog tragen könnte. Es funktioniert weiter. Um es zu aktualisieren, lade es mit dem Herausgeber „local“ und einem Schlüssel hoch, der mit „local-“ beginnt."
     },
     "job": {

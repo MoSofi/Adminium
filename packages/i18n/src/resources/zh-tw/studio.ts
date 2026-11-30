@@ -126,6 +126,8 @@ export default {
       "accountsCount": "已連結 {connected} 人",
       "accountsBoth": "已連結 {connected} 人 · {reconnect} 人需重新連結",
       "accountsOpen": "開啟",
+      "held": "伺服器營運方正在檢查：檢查通過前不會提供給訪客，只有此伺服器的管理員能看到它的頁面。",
+      "heldRefused": "伺服器營運方的檢查拒絕了此套件，因此不會提供給訪客：{reason}",
       "uploadNotLocal": "此附加元件上傳時使用了目錄中的附加元件也可能使用的名稱。它仍可正常使用。如需更新，請以發布者「local」和以「local-」開頭的鍵重新上傳。"
     },
     "job": {

@@ -1254,6 +1254,16 @@ export function AddOnsPage() {
                   {/* A shop's own skin package: whether each shop it dresses wears it, and why not. */}
                   {!addOn.missing && addOn.skin !== undefined && <SkinPackageState addOnKey={addOn.key} />}
 
+                  {/* Held for the server operator's check: visitors are not served it until the check passes. */}
+                  {addOn.review !== undefined && (
+                    <p role="note" data-part="add-on-held" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {addOn.review.state === 'refused'
+                        ? t('studio:addOns.installed.heldRefused', 'The server operator’s check refused this package, so visitors are not served it: {reason}', { reason: addOn.review.reason ?? '' })
+                        : t('studio:addOns.installed.held', 'Being checked by the server’s operator: visitors are not served it until the check passes, and only this server’s admins see its screens.')}
+                    </p>
+                  )}
+
                   {/* An upload from before uploads had to be `local`: it keeps working, and the owner is told what to do. */}
                   {addOn.uploadedNotLocal === true && (
                     <p role="note" data-part="add-on-upload-not-local" className="flex items-start gap-2 text-xs text-fg">

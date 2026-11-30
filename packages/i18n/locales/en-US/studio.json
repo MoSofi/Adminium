@@ -116,6 +116,8 @@
       "accountsCount": "{connected} connected",
       "accountsBoth": "{connected} connected · {reconnect} to reconnect",
       "accountsOpen": "Open",
+      "held": "Being checked by the server’s operator: visitors are not served it until the check passes, and only this server’s admins see its screens.",
+      "heldRefused": "The server operator’s check refused this package, so visitors are not served it: {reason}",
       "uploadNotLocal": "This add-on was uploaded under a name a catalogue add-on could have. It keeps working. To update it, upload it with the publisher “local” and a key that starts “local-”."
     },
     "job": {

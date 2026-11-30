@@ -127,7 +127,7 @@ import {
   DASHBOARD_HOST,
 } from '../../add-ons/install.js';
 import { DECIDER_CONTRACTS, deciderTrusted } from '../../add-ons/decide.js';
-import { NO_PACKAGE_REVIEWS, reviewDto, type PackageReviews } from '../../add-ons/package-review.js';
+import { heldDto, NO_PACKAGE_REVIEWS, reviewDto, type PackageReviews } from '../../add-ons/package-review.js';
 import { trustSources } from '../../add-ons/decider-trust.js';
 import { servedContract, skinBlockOf, skinVerdict } from '../../skins/state.js';
 import type { InstallCore } from '../../add-ons/install-core.js';
@@ -793,6 +793,11 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
         ? { uploadedNotLocal: true as const }
         : {}),
+      // Held for the server operator's check: visitors are not served it, and its code reaches only this server's admins.
+      ...(await (async () => {
+        const held = await reviews.held('add-on', manifest.key, installed.row.version);
+        return held === null ? {} : { review: heldDto(held) };
+      })()),
       ...((): { skin?: { app: string; contract: string } } => {
         const skin = skinBlockOf(installed.document);
         return skin === null ? {} : { skin: { app: skin.of.app, contract: skin.of.contract } };

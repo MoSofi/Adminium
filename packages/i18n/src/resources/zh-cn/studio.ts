@@ -126,6 +126,8 @@ export default {
       "accountsCount": "已连接 {connected} 人",
       "accountsBoth": "已连接 {connected} 人 · {reconnect} 人需重新连接",
       "accountsOpen": "打开",
+      "held": "服务器运营方正在检查：检查通过前不会提供给访客，只有此服务器的管理员能看到它的页面。",
+      "heldRefused": "服务器运营方的检查拒绝了此包，因此不会提供给访客：{reason}",
       "uploadNotLocal": "此附加组件上传时使用了目录中的附加组件也可能使用的名称。它仍可正常使用。如需更新，请以发布者“local”和以“local-”开头的键重新上传。"
     },
     "job": {

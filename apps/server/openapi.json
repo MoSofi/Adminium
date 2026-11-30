@@ -180728,6 +180728,35 @@
                             true
                           ]
                         },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "skin": {
                           "type": "object",
                           "properties": {
@@ -181650,6 +181679,35 @@
                             true
                           ]
                         },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "skin": {
                           "type": "object",
                           "properties": {
@@ -182156,6 +182214,35 @@
                               true
                             ]
                           },
+                          "review": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "passed",
+                                  "refused",
+                                  "unreviewed"
+                                ]
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "state",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          },
                           "skin": {
                             "type": "object",
                             "properties": {
@@ -182651,6 +182738,35 @@
                           "enum": [
                             true
                           ]
+                        },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         },
                         "skin": {
                           "type": "object",
@@ -184175,6 +184291,35 @@
                             true
                           ]
                         },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "skin": {
                           "type": "object",
                           "properties": {
@@ -184890,6 +185035,35 @@
                             true
                           ]
                         },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "skin": {
                           "type": "object",
                           "properties": {
@@ -185493,6 +185667,35 @@
                             true
                           ]
                         },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "skin": {
                           "type": "object",
                           "properties": {
@@ -185980,6 +186183,35 @@
                           "enum": [
                             true
                           ]
+                        },
+                        "review": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "passed",
+                                "refused",
+                                "unreviewed"
+                              ]
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "state",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         },
                         "skin": {
                           "type": "object",
