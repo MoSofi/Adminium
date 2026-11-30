@@ -31,6 +31,7 @@
 | `references/errors/staff-and-api-key-write-codes--switched-off-by-the-server-s-operator.md` | Staff and API-key write codes — Switched off by the server's operator | 5609 |
 | `references/errors/codes-met-outside-a-request--an-email-that-is-not-sent.md` | Codes met outside a request — An email that is not sent | 758 |
 | `references/errors/codes-met-outside-a-request--an-app-s-install-check.md` | Codes met outside a request — An app's install check | 3098 |
+| `references/errors/codes-met-outside-a-request--an-app-s-public-access-warnings.md` | Codes met outside a request — An app's public access warnings | 1473 |
 | `references/errors/codes-met-outside-a-request--uploading-installing-and-updating-an-app.md` | Codes met outside a request — Uploading, installing and updating an app | 4274 |
 | `references/errors/codes-met-outside-a-request--an-app-on-several-databases.md` | Codes met outside a request — An app on several databases | 1717 |
 | `references/errors/codes-met-outside-a-request--the-app-s-page.md` | Codes met outside a request — The app's page | 629 |
