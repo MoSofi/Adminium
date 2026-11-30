@@ -3639,7 +3639,10 @@ export default {
       "addOnUnnamed": "An add-on set up by {actor}",
       "installFailed": "An install by {actor} did not finish",
       "updateFailed": "An update by {actor} did not finish",
-      "other": "Changed by {actor}"
+      "other": "Changed by {actor}",
+      "forked": "Made into your own copy by {actor}",
+      "customerForked": "Customer screens made your own by {actor}",
+      "customerBuild": "A build of the customer screens uploaded by {actor}"
     },
     "danger": "Danger zone",
     "disabledNote": "The app is switched off. Enable brings back exactly what was there.",
@@ -6371,10 +6374,62 @@ export default {
       "action": "Make it editable here",
       "confirmTitle": "Make {app} editable here?",
       "confirmBody": "Its source is copied to {folder} so the Designer can change it. From then on the app comes from that folder: newer files of it can't be uploaded here.",
-      "confirm": "Make it editable"
+      "confirm": "Make it editable",
+      "notYours": "{app} takes its publisher’s updates. Make your own copy of it first; then its screens can be made editable here."
     },
     "data": {
       "before": "{count, plural, one {# table} other {# tables}}. {before} of them were here before the app."
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} is installed on more than one database. An own copy runs on one: remove the others first.",
+        "unfinished": "{app} is part way through an install or an update. Finish it first."
+      },
+      "stops": {
+        "updates": "Every update of {app}, new features included",
+        "security": "Security fixes: you apply them yourself, or not at all",
+        "customerUpdates": "Updates to the customer screens: new pages and fixes reach your copy only if you build them in",
+        "customerSecurity": "Security fixes to the customer screens: you apply them yourself",
+        "publicApi": "A change to the app’s public API can break your screens"
+      },
+      "made": "{app} is your own copy now",
+      "madeCustomer": "The customer screens of {app} are your own now",
+      "title": "Make your own copy of {app}?",
+      "customerTitle": "Make the customer screens of {app} your own?",
+      "body": "Your copy starts from {version} and runs on your own server. From then on it is yours to change and to look after.",
+      "customerBody": "Your own build of the customer screens is served in place of those of {app} {version}. The rest of the app keeps its updates.",
+      "skinFirst": "A skin changes the look and keeps every update: Settings › Look",
+      "stopsTitle": "What stops",
+      "returnTitle": "Returning is a migration.",
+      "returnBody": "To go back to {app} later, your data is moved across and your changes are left behind.",
+      "returnCustomer": "To go back to the screens of {app}, uninstall your copy and install the app again.",
+      "typeName": "Type {name} to accept",
+      "keep": "Keep taking updates",
+      "keepCustomer": "Keep the app’s screens",
+      "confirm": "Make my own copy",
+      "confirmCustomer": "Make them my own",
+      "pill": "Your own copy of {app} {version} · takes no updates",
+      "versionLine": "Forked {date} from {version}",
+      "versionLineNow": "Version {current} · forked {date} from {version}",
+      "changesTitle": "What changed since you forked",
+      "changesSince": "You forked on {date} from {app} {version}.",
+      "changesNone": "Nothing new from {app} since then.",
+      "changesMissed": "In {app}, not in your copy",
+      "securityFix": "Security fix",
+      "noNotes": "No notes for this release.",
+      "buildDone": "Your build of the customer screens is served now",
+      "customerCardTitle": "Your own customer screens",
+      "customerOffer": "Serve your own build of the customer screens in place of those of {app}. The rest of the app keeps its updates.",
+      "customerAction": "Make them my own",
+      "customerPill": "Your own since {version} · these screens take no updates",
+      "noBuild": "Customers see the screens of {app} until you upload your build.",
+      "buildLine": "Serving your build: {files, plural, one {# file} other {# files}}, {size}, uploaded {when} by {who}.",
+      "buildMissing": "Your build is not on this server: customers see the screens of {app}. Upload it again.",
+      "buildHow": "Build the customer side, pack the folder holding customer/ with npm pack, and upload the .tgz.",
+      "source": "The source of {app} {version}:",
+      "upload": "Upload your build",
+      "uploadAgain": "Upload a new build",
+      "action": "Make your own copy"
     }
   },
   "publicWider": {

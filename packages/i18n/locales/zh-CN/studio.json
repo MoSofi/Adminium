@@ -3629,7 +3629,10 @@
       "addOnUnnamed": "{actor} 设置了一个扩展",
       "installFailed": "{actor} 的安装未完成",
       "updateFailed": "{actor} 的更新未完成",
-      "other": "由 {actor} 更改"
+      "other": "由 {actor} 更改",
+      "forked": "由 {actor} 变为自有副本",
+      "customerForked": "由 {actor} 将客户界面变为自有",
+      "customerBuild": "由 {actor} 上传了客户界面的构建"
     },
     "danger": "危险操作",
     "disabledNote": "应用已关闭。启用后将完全恢复原样。",
@@ -6319,7 +6322,8 @@
       "folderExists": "{folder} 在这里已存在。请先重命名或移除该文件夹。",
       "noProject": "编辑界面需要项目文件夹。用 Designer 打开这台服务器即可创建一个。",
       "severalInstalls": "{app} 安装在 {count, plural, other {# 个数据库}}上。请先移除其他的。",
-      "title": "编辑这些界面"
+      "title": "编辑这些界面",
+      "notYours": "{app} 接收其发布方的更新。请先创建自有副本；之后才能在此处将其界面设为可编辑。"
     },
     "look": {
       "body": "于 {date} 从文件应用：{parts}。",
@@ -6365,6 +6369,57 @@
     },
     "data": {
       "before": "{count, plural, other {共 # 张表}}，其中 {before} 张在应用之前就已存在。"
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} 安装在多个数据库上。自有副本只能运行在一个数据库上：请先移除其他副本。",
+        "unfinished": "{app} 正在安装或更新中。请先完成。"
+      },
+      "stops": {
+        "updates": "{app} 的所有更新，包括新功能",
+        "security": "安全修复：由您自行应用，否则不会应用",
+        "customerUpdates": "客户界面的更新：新页面和修复只有在您自行加入后才会进入您的副本",
+        "customerSecurity": "客户界面的安全修复：由您自行应用",
+        "publicApi": "应用公共 API 的变更可能导致您的界面出错"
+      },
+      "made": "{app} 现在是您自己的副本",
+      "madeCustomer": "{app} 的客户界面现在归您所有",
+      "title": "创建 {app} 的自有副本？",
+      "customerTitle": "将 {app} 的客户界面变为您自己的？",
+      "body": "您的副本从 {version} 开始，运行在您自己的服务器上。此后由您自行修改和维护。",
+      "customerBody": "将以您自己构建的客户界面替代 {app} {version} 的客户界面。应用的其余部分继续接收更新。",
+      "skinFirst": "皮肤可改变外观并保留所有更新：设置 › 外观",
+      "stopsTitle": "将停止的内容",
+      "returnTitle": "回退意味着迁移。",
+      "returnBody": "日后若要回到 {app}，您的数据会被迁移过去，您的修改不会保留。",
+      "returnCustomer": "若要回到 {app} 的界面，请卸载您的副本并重新安装该应用。",
+      "typeName": "输入 {name} 以确认",
+      "keep": "继续接收更新",
+      "keepCustomer": "保留应用的界面",
+      "confirm": "创建我的副本",
+      "confirmCustomer": "变为我自己的",
+      "pill": "您自有的 {app} {version} 副本 · 不接收更新",
+      "versionLine": "于 {date} 从 {version} 分出",
+      "versionLineNow": "版本 {current} · 于 {date} 从 {version} 分出",
+      "changesTitle": "分出后的变化",
+      "changesSince": "您于 {date} 从 {app} {version} 分出。",
+      "changesNone": "此后 {app} 没有新内容。",
+      "changesMissed": "在 {app} 中，但不在您的副本中",
+      "securityFix": "安全修复",
+      "noNotes": "此版本没有说明。",
+      "buildDone": "现在正在提供您构建的客户界面",
+      "customerCardTitle": "您自己的客户界面",
+      "customerOffer": "以您自己构建的客户界面替代 {app} 的客户界面。应用的其余部分继续接收更新。",
+      "customerAction": "变为我自己的",
+      "customerPill": "自 {version} 起归您所有 · 这些界面不接收更新",
+      "noBuild": "在您上传构建之前，客户看到的是 {app} 的界面。",
+      "buildLine": "正在提供您的构建：{files} 个文件，{size}，由 {who} 于 {when} 上传。",
+      "buildMissing": "您的构建不在此服务器上：客户看到的是 {app} 的界面。请重新上传。",
+      "buildHow": "构建客户端，用 npm pack 打包包含 customer/ 的文件夹，然后上传 .tgz 文件。",
+      "source": "{app} {version} 的源代码：",
+      "upload": "上传您的构建",
+      "uploadAgain": "上传新的构建",
+      "action": "创建自有副本"
     }
   },
   "publicWider": {

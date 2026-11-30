@@ -24,12 +24,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
-import { MARKETPLACE_FORMAT } from '@adminium/manifest';
+import { MARKETPLACE_FORMAT, appItemWireSchema, parseShelf } from '@adminium/manifest';
 import { auditRepo, createSqliteMetaDb, dumpMetaTable, firstRun, loadMetaDump, manifestsRepo, metaColumnKinds, readAppFork, relocatableTables } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { sanitizeDump } from '../src/archive/policy.js';
+import { appCatalogFromShelf, appCatalogSchema } from '../src/apps/catalog.js';
 import { FORK_BUILDS_DIR, readCustomerBuild } from '../src/apps/forks.js';
 import { appForkRoutes } from '../src/routes/apps/forks.js';
 import { ownSurfaceRoutes } from '../src/routes/apps/own-surfaces.js';
@@ -432,6 +433,39 @@ for (const [dialect, available] of ENGINES) {
     }, 120_000);
   });
 }
+
+describe('the catalogue’s lines per release', () => {
+  it('are kept from the shelf, a security fix said and nothing else added', () => {
+    const shelf = parseShelf(appItemWireSchema, {
+      format: MARKETPLACE_FORMAT,
+      generatedAt: '2026-11-30T00:00:00Z',
+      items: [
+        {
+          kind: 'app',
+          key: KEY,
+          availability: 'installable',
+          name: { en: NAME },
+          tagline: { en: 'x' },
+          author: { name: 'Adminium' },
+          links: { page: 'https://adminium.dev/marketplace/maker-shop/' },
+          lastUpdatedAt: '2026-11-30T00:00:00Z',
+          release: { version: '0.3.1', integrity: `sha512-${'A'.repeat(86)}==`, categories: [], capabilities: [], publisher: 'Adminium', sides: ['customer'], minAdminiumVersion: '0.3.0', addOns: { requires: [], suggests: [], features: [] } },
+          changes: [
+            { version: '0.3.1', line: { en: 'A fix' }, security: true },
+            { version: '0.3.0', line: { en: 'Gift cards' }, security: false },
+          ],
+        },
+      ],
+    });
+    const catalog = appCatalogFromShelf(shelf!);
+    expect(catalog.apps[0]?.changes).toEqual([
+      { version: '0.3.1', line: { en: 'A fix' }, security: true },
+      { version: '0.3.0', line: { en: 'Gift cards' } },
+    ]);
+    // What this server keeps reads back as the catalogue it is.
+    expect(appCatalogSchema.safeParse(catalog).success).toBe(true);
+  });
+});
 
 describe('a customer build, read', () => {
   it('takes the built side and package.json, nothing else, and drops the prefix', () => {

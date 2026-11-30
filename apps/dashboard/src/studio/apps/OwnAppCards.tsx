@@ -586,6 +586,8 @@ export function editableRefusal(state: EditableState, appName: string): string |
       });
     case 'NO_PROJECT':
       return t('studio:apps.editable.noProject', 'Editing screens needs a project folder. Open this server with the Designer to make one.');
+    case 'NOT_YOURS':
+      return t('studio:apps.editable.notYours', '{app} takes its publisher’s updates. Make your own copy of it first; then its screens can be made editable here.', { app: appName });
     default:
       return null;
   }
@@ -641,8 +643,8 @@ export function EditScreensCard({ appKey, appName, serverName, onNotice }: { app
     );
   }
   const refusal = editableRefusal(state, appName);
-  // A server with no project folder: said, with nothing to press (the Designer makes one).
-  const noProject = state.reason === 'NO_PROJECT';
+  // A server with no project folder, or the publisher's app: said, with nothing to press here.
+  const noProject = state.reason === 'NO_PROJECT' || state.reason === 'NOT_YOURS';
   // Refused for a reason the person can fix: shown in the confirm, before anything is pressed.
   return (
     <section className={CARD} data-testid="app-edit-screens">

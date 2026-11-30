@@ -3629,7 +3629,10 @@
       "addOnUnnamed": "Ein Add-on eingerichtet von {actor}",
       "installFailed": "Eine Installation von {actor} wurde nicht abgeschlossen",
       "updateFailed": "Eine Aktualisierung von {actor} wurde nicht abgeschlossen",
-      "other": "Geändert von {actor}"
+      "other": "Geändert von {actor}",
+      "forked": "Zur eigenen Kopie gemacht von {actor}",
+      "customerForked": "Kundenbildschirme übernommen von {actor}",
+      "customerBuild": "Build der Kundenbildschirme hochgeladen von {actor}"
     },
     "danger": "Gefahrenzone",
     "disabledNote": "Die App ist ausgeschaltet. Aktivieren stellt genau das wieder her, was da war.",
@@ -6319,7 +6322,8 @@
       "folderExists": "{folder} gibt es hier schon. Benennen Sie diesen Ordner zuerst um oder entfernen Sie ihn.",
       "noProject": "Zum Bearbeiten von Bildschirmen braucht es einen Projektordner. Öffnen Sie diesen Server mit dem Designer, um einen anzulegen.",
       "severalInstalls": "{app} ist auf {count, plural, one {# Datenbank} other {# Datenbanken}} installiert. Entfernen Sie zuerst die anderen.",
-      "title": "Diese Bildschirme bearbeiten"
+      "title": "Diese Bildschirme bearbeiten",
+      "notYours": "{app} erhält die Updates seines Herausgebers. Legen Sie zuerst eine eigene Kopie an; dann lassen sich die Bildschirme hier bearbeitbar machen."
     },
     "look": {
       "body": "Aus der Datei übernommen am {date}: {parts}.",
@@ -6365,6 +6369,57 @@
     },
     "data": {
       "before": "{count, plural, one {# Tabelle} other {# Tabellen}}. {before} davon waren schon vor der App da."
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} ist auf mehr als einer Datenbank installiert. Eine eigene Kopie läuft auf einer: Entfernen Sie zuerst die anderen.",
+        "unfinished": "{app} ist mitten in einer Installation oder einem Update. Schließen Sie das zuerst ab."
+      },
+      "stops": {
+        "updates": "Jedes Update von {app}, neue Funktionen eingeschlossen",
+        "security": "Sicherheitskorrekturen: Sie spielen sie selbst ein oder gar nicht",
+        "customerUpdates": "Updates der Kundenbildschirme: Neue Seiten und Korrekturen erreichen Ihre Kopie nur, wenn Sie sie selbst einbauen",
+        "customerSecurity": "Sicherheitskorrekturen der Kundenbildschirme: Sie spielen sie selbst ein",
+        "publicApi": "Eine Änderung an der öffentlichen API der App kann Ihre Bildschirme stören"
+      },
+      "made": "{app} ist jetzt Ihre eigene Kopie",
+      "madeCustomer": "Die Kundenbildschirme von {app} gehören jetzt Ihnen",
+      "title": "Eine eigene Kopie von {app} anlegen?",
+      "customerTitle": "Die Kundenbildschirme von {app} zu Ihren eigenen machen?",
+      "body": "Ihre Kopie beginnt mit {version} und läuft auf Ihrem eigenen Server. Ab dann ändern und pflegen Sie sie selbst.",
+      "customerBody": "Ihr eigener Build der Kundenbildschirme wird anstelle derer von {app} {version} ausgeliefert. Der Rest der App bekommt weiter Updates.",
+      "skinFirst": "Ein Skin ändert das Aussehen und behält jedes Update: Einstellungen › Aussehen",
+      "stopsTitle": "Was entfällt",
+      "returnTitle": "Zurück geht es nur per Umzug.",
+      "returnBody": "Um später zu {app} zurückzukehren, werden Ihre Daten übertragen und Ihre Änderungen bleiben zurück.",
+      "returnCustomer": "Um zu den Bildschirmen von {app} zurückzukehren, deinstallieren Sie Ihre Kopie und installieren die App neu.",
+      "typeName": "Geben Sie {name} ein, um zuzustimmen",
+      "keep": "Weiter Updates erhalten",
+      "keepCustomer": "Die Bildschirme der App behalten",
+      "confirm": "Eigene Kopie anlegen",
+      "confirmCustomer": "Zu meinen eigenen machen",
+      "pill": "Ihre eigene Kopie von {app} {version} · erhält keine Updates",
+      "versionLine": "Abgezweigt am {date} von {version}",
+      "versionLineNow": "Version {current} · abgezweigt am {date} von {version}",
+      "changesTitle": "Was sich seit der Abzweigung geändert hat",
+      "changesSince": "Sie haben am {date} von {app} {version} abgezweigt.",
+      "changesNone": "Seitdem nichts Neues von {app}.",
+      "changesMissed": "In {app}, nicht in Ihrer Kopie",
+      "securityFix": "Sicherheitskorrektur",
+      "noNotes": "Keine Hinweise zu dieser Version.",
+      "buildDone": "Ihr Build der Kundenbildschirme wird jetzt ausgeliefert",
+      "customerCardTitle": "Ihre eigenen Kundenbildschirme",
+      "customerOffer": "Liefern Sie Ihren eigenen Build der Kundenbildschirme anstelle derer von {app} aus. Der Rest der App bekommt weiter Updates.",
+      "customerAction": "Zu meinen eigenen machen",
+      "customerPill": "Ihre eigenen seit {version} · diese Bildschirme erhalten keine Updates",
+      "noBuild": "Kunden sehen die Bildschirme von {app}, bis Sie Ihren Build hochladen.",
+      "buildLine": "Ihr Build wird ausgeliefert: {files, plural, one {# Datei} other {# Dateien}}, {size}, hochgeladen {when} von {who}.",
+      "buildMissing": "Ihr Build ist nicht auf diesem Server: Kunden sehen die Bildschirme von {app}. Laden Sie ihn erneut hoch.",
+      "buildHow": "Bauen Sie die Kundenseite, packen Sie den Ordner mit customer/ per npm pack und laden Sie die .tgz hoch.",
+      "source": "Der Quellcode von {app} {version}:",
+      "upload": "Ihren Build hochladen",
+      "uploadAgain": "Neuen Build hochladen",
+      "action": "Eigene Kopie anlegen"
     }
   },
   "publicWider": {

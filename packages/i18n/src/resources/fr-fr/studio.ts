@@ -3639,7 +3639,10 @@ export default {
       "addOnUnnamed": "Un module configuré par {actor}",
       "installFailed": "Une installation par {actor} n’a pas abouti",
       "updateFailed": "Une mise à jour par {actor} n’a pas abouti",
-      "other": "Modifié par {actor}"
+      "other": "Modifié par {actor}",
+      "forked": "Transformée en copie propre par {actor}",
+      "customerForked": "Écrans clients repris par {actor}",
+      "customerBuild": "Build des écrans clients envoyé par {actor}"
     },
     "danger": "Zone de danger",
     "disabledNote": "L’app est désactivée. Activer rétablit exactement ce qui existait.",
@@ -6329,7 +6332,8 @@ export default {
       "folderExists": "{folder} existe déjà ici. Renommez ou retirez d’abord ce dossier.",
       "noProject": "Modifier des écrans demande un dossier de projet. Ouvrez ce serveur avec le Designer pour en créer un.",
       "severalInstalls": "{app} est installée sur {count, plural, one {# base de données} other {# bases de données}}. Retirez d’abord les autres.",
-      "title": "Modifier ces écrans"
+      "title": "Modifier ces écrans",
+      "notYours": "{app} reçoit les mises à jour de son éditeur. Faites d’abord votre propre copie ; ses écrans pourront alors être rendus modifiables ici."
     },
     "look": {
       "body": "Appliqué depuis le fichier le {date} : {parts}.",
@@ -6375,6 +6379,57 @@ export default {
     },
     "data": {
       "before": "{count, plural, one {# table} other {# tables}}. {before} d’entre elles étaient là avant l’app."
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} est installée sur plus d’une base de données. Une copie à vous n’en utilise qu’une : supprimez d’abord les autres.",
+        "unfinished": "{app} est en cours d’installation ou de mise à jour. Terminez-la d’abord."
+      },
+      "stops": {
+        "updates": "Toutes les mises à jour de {app}, nouvelles fonctions comprises",
+        "security": "Les correctifs de sécurité : vous les appliquez vous-même, ou pas du tout",
+        "customerUpdates": "Les mises à jour des écrans clients : nouvelles pages et corrections n’arrivent dans votre copie que si vous les intégrez",
+        "customerSecurity": "Les correctifs de sécurité des écrans clients : vous les appliquez vous-même",
+        "publicApi": "Un changement de l’API publique de l’application peut casser vos écrans"
+      },
+      "made": "{app} est désormais votre propre copie",
+      "madeCustomer": "Les écrans clients de {app} sont désormais les vôtres",
+      "title": "Faire votre propre copie de {app} ?",
+      "customerTitle": "Faire vôtres les écrans clients de {app} ?",
+      "body": "Votre copie part de {version} et tourne sur votre propre serveur. Dès lors, c’est à vous de la modifier et de l’entretenir.",
+      "customerBody": "Votre propre build des écrans clients est servi à la place de ceux de {app} {version}. Le reste de l’application continue de recevoir ses mises à jour.",
+      "skinFirst": "Un habillage change l’apparence et garde toutes les mises à jour : Réglages › Apparence",
+      "stopsTitle": "Ce qui s’arrête",
+      "returnTitle": "Revenir en arrière est une migration.",
+      "returnBody": "Pour revenir plus tard à {app}, vos données sont transférées et vos modifications sont laissées de côté.",
+      "returnCustomer": "Pour revenir aux écrans de {app}, désinstallez votre copie et réinstallez l’application.",
+      "typeName": "Saisissez {name} pour accepter",
+      "keep": "Continuer à recevoir les mises à jour",
+      "keepCustomer": "Garder les écrans de l’application",
+      "confirm": "Faire ma propre copie",
+      "confirmCustomer": "Les faire miens",
+      "pill": "Votre propre copie de {app} {version} · ne reçoit aucune mise à jour",
+      "versionLine": "Copiée le {date} depuis {version}",
+      "versionLineNow": "Version {current} · copiée le {date} depuis {version}",
+      "changesTitle": "Ce qui a changé depuis votre copie",
+      "changesSince": "Vous avez fait votre copie le {date} depuis {app} {version}.",
+      "changesNone": "Rien de nouveau dans {app} depuis.",
+      "changesMissed": "Dans {app}, pas dans votre copie",
+      "securityFix": "Correctif de sécurité",
+      "noNotes": "Aucune note pour cette version.",
+      "buildDone": "Votre build des écrans clients est désormais servi",
+      "customerCardTitle": "Vos propres écrans clients",
+      "customerOffer": "Servez votre propre build des écrans clients à la place de ceux de {app}. Le reste de l’application continue de recevoir ses mises à jour.",
+      "customerAction": "Les faire miens",
+      "customerPill": "Les vôtres depuis {version} · ces écrans ne reçoivent aucune mise à jour",
+      "noBuild": "Les clients voient les écrans de {app} jusqu’à ce que vous envoyiez votre build.",
+      "buildLine": "Votre build est servi : {files, plural, one {# fichier} other {# fichiers}}, {size}, envoyé {when} par {who}.",
+      "buildMissing": "Votre build n’est pas sur ce serveur : les clients voient les écrans de {app}. Envoyez-le de nouveau.",
+      "buildHow": "Construisez la partie client, empaquetez le dossier contenant customer/ avec npm pack et envoyez le .tgz.",
+      "source": "Le code source de {app} {version} :",
+      "upload": "Envoyer votre build",
+      "uploadAgain": "Envoyer un nouveau build",
+      "action": "Faire votre propre copie"
     }
   },
   "publicWider": {
