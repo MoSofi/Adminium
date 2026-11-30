@@ -1034,12 +1034,21 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        */
       const ownKeys = owner === null ? null : (await keys.listManagedBy(appKey, owner.id)).filter((made) => made.purpose === CUSTOMER_KEY_PURPOSE && made.kind === 'browser');
       const now = Date.now();
+      /*
+       * An install that made no customer key of its own may still be served
+       * one an operator bound to the app (no install named on it); never a
+       * key another install made.
+       */
+      const operatorKey = async () => {
+        const bound = await keys.newestLiveByApp(appKey, 'customer');
+        return bound !== null && (owner === null || (bound.installId ?? null) === null || bound.installId === owner.id) ? bound : null;
+      };
       const key =
         connectionId !== null
           ? await keys.newestLiveByAppAndConnection(appKey, 'customer', connectionId)
-          : ownKeys !== null
+          : ownKeys !== null && ownKeys.length > 0
             ? (ownKeys.find((made) => made.revokedAt === null && (made.expiresAt === null || made.expiresAt > now)) ?? null)
-            : await keys.newestLiveByApp(appKey, 'customer');
+            : await operatorKey();
       const shared = await sharedLinkKeysFor(appKey, connectionId);
       /*
        * AN APP WHOSE ONLY PUBLIC DOOR IS A SHARED LINK (a quote its customer

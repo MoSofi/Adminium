@@ -32,6 +32,8 @@ import { ADMIN_EMAIL, ADMIN_NAME, buildAuthApp, login, type AuthTestApp } from '
 import { makeEnv } from './helpers.js';
 
 /** Who the staff config says is signed in: the test's admin, and their write token. */
+/** Surface one as an install that never added another has it: what every config of these apps names. */
+const MAIN_SURFACE_CONFIG = { id: 'main', name: null, audience: 'open', open: true, primary: null };
 const SIGNED_IN = {
   user: { id: expect.any(String) as unknown as string, name: ADMIN_NAME, email: ADMIN_EMAIL },
   // The language they chose in Adminium, and its direction.
@@ -413,13 +415,14 @@ describe('surface-config.json', () => {
     const res = await app.inject({ method: 'GET', url: CONFIG_URL });
     expect(res.statusCode).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.json()).toEqual({ baseUrl: '', publishableKey: newer.token, appName: null, ...NOW });
+    expect(res.json()).toEqual({ baseUrl: '', surface: MAIN_SURFACE_CONFIG, publishableKey: newer.token, appName: null, ...NOW });
 
     // Rotation-by-revocation: the older live key takes over on the next load —
     // zero rebuilds, which is the whole point of serving this (criterion 9).
     await publicKeysRepo(t!.meta).revoke(newer.key.id);
     expect((await app.inject({ method: 'GET', url: CONFIG_URL })).json()).toEqual({
       baseUrl: '',
+      surface: MAIN_SURFACE_CONFIG,
       publishableKey: older.token,
       appName: null,
       ...NOW,
@@ -432,7 +435,7 @@ describe('surface-config.json', () => {
     await setDomains(t!, { [CUSTOMER_HOST]: { appKey: 'clients', side: 'customer' } });
     const res = await get(app, CONFIG_URL, CUSTOMER_HOST);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ baseUrl: '', publishableKey: seeded.token, appName: null, ...NOW });
+    expect(res.json()).toEqual({ baseUrl: '', surface: { ...MAIN_SURFACE_CONFIG, primary: CUSTOMER_HOST }, publishableKey: seeded.token, appName: null, ...NOW });
   });
 
   it('the staff variant carries NO key — that half is still customer-only', async () => {
