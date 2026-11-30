@@ -10,6 +10,7 @@
  * versions and the encryption stay inside.
  */
 import type {
+  ConsentConfirmation,
   ConsentEvent,
   ConsentHow,
   ConsentPerson,
@@ -125,6 +126,38 @@ export interface ConsentColumnTarget {
   keep?: readonly string[] | undefined;
 }
 
+/** A public tick held for its confirmation, as the tick hands it over: the address as typed. */
+export interface ConsentHoldInput {
+  person: ConsentPerson;
+  address: string;
+  purpose: ConsentPurpose;
+  entry: { table: string; key: string; column: string } | null;
+  detail: string | null;
+  wording: { text: string; version: string };
+  language: string;
+  ip: string | null;
+  userAgent: string | null;
+  at?: number | undefined;
+}
+
+/**
+ * The ticks held for a click in a mail (`publicAccess[].consent.confirm`),
+ * kept beside the log: the address by its keyed hash, never in clear.
+ */
+export interface ConsentConfirmations {
+  hold(input: ConsentHoldInput): Promise<ConsentConfirmation>;
+  byId(id: string): Promise<ConsentConfirmation | null>;
+  /** Whether this address is the one the tick was held for (under the key version it was hashed with). */
+  holdsAddress(row: ConsentConfirmation, address: string): Promise<boolean>;
+  markSent(id: string, at?: number): Promise<boolean>;
+  markConfirmed(id: string, from: { ip: string | null; userAgent: string | null }, at?: number): Promise<boolean>;
+  markVoid(id: string): Promise<void>;
+  /** A newer mail went: the person's older links for the purpose stop working. */
+  voidOthers(keep: ConsentConfirmation): Promise<number>;
+  /** Every tick nobody confirmed, held before `before`. */
+  sweep(before: number): Promise<number>;
+}
+
 /** What `applyToColumn` did: wrote the column and its stamps, found it already so, or found no row. */
 export type ApplyColumnResult = 'written' | 'unchanged' | 'missing';
 
@@ -147,8 +180,10 @@ export interface ConsentService {
   markReplied(who: ConsentWho & { staff: StaffMember; at?: number | undefined }): Promise<ConsentEvent>;
   /** When they last replied; null when never. A sequence step re-checks it at its own send time. */
   lastReplied(who: ConsentWho): Promise<number | null>;
-  /** The erasure: every event of the row, and of its address when given. */
+  /** The erasure: every event of the row, and of its address when given, and every tick of theirs held for its confirmation. */
   deleteForPerson(who: ConsentWho): Promise<number>;
+  /** The ticks held for their confirmation. */
+  confirmations: ConsentConfirmations;
   /**
    * The erasure: the entry keeps its hash and loses the address. With
    * `addIfMissing`, an address not on the list is put on it, hash alone,

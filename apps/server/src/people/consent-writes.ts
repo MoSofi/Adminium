@@ -36,6 +36,12 @@
  *    already standing for that person or address, in the log or on the
  *    do-not-email list: it writes nothing and changes no column. A public
  *    write that sets the consent column itself is held to the same rule.
+ *  - A TICK THAT ASKS FOR CONFIRMATION (`consent.confirm`, double opt-in) is
+ *    held by the write (its column stays off) and writes no log row here: it
+ *    is kept with the same words, version, address and browser, and the
+ *    person is mailed a link; the log's yes and the columns follow the click
+ *    (`confirm-tick.ts`). A "no" standing does not stop the mail: the click
+ *    proves the mailbox.
  *  - A BOX THAT SAYS NO ("Don't send me a review request", `consent.means:
  *    no`) writes the person's no the same way. Anybody may give it, proved or
  *    not: a no can only stop mail, and the person switches it back on where
@@ -63,7 +69,7 @@
  * request, before it answers; a log that cannot be written fails the
  * request, as an audit entry that cannot be written does.
  */
-import type { ConsentEvent, ConsentPerson, ConsentSource, MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, type ConsentEvent, type ConsentPerson, type ConsentSource, type MetaDb } from '@adminium/meta';
 
 import { applyConsentToColumn } from '../consent/apply-column.js';
 import { looksLikeAddress, type ConsentService, type ConsentTableSource, type StaffMember } from '../consent/index.js';
@@ -79,6 +85,10 @@ import { parsePhone } from '../phone/index.js';
 import { booleanOf } from '../crud/write-values.js';
 import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
+import { localeOfLanguage } from '../email/audience-table.js';
+import { recipientLocale } from '../i18n/server-i18n.js';
+import { negotiateLocale } from '../plugins/surfaces.js';
+import { asksConfirmation, type HeldTick } from './confirm-tick.js';
 import { declaredPeople, type DeclaredPeopleTable } from './declared.js';
 import { peopleTablesOf, type PeopleTables } from './tables-of.js';
 
@@ -107,6 +117,8 @@ export interface PeopleConsentDeps {
   textAppOf?: TextAppOf | undefined;
   /** The boxes for texts the installed apps' entries draw on a table (`public-api/consent-tick.ts`): a staff change of one's column is recorded. */
   textBoxesOn?: ((target: { connectionId: string; view: SnapshotView; tableId: string }) => Promise<TableTextBox[]>) | undefined;
+  /** A public tick held for its confirmation: kept, and its mail asked for (`people/confirm-tick.ts`). Without it such a tick records nothing. */
+  askToConfirm?: ((tick: HeldTick) => Promise<unknown>) | undefined;
 }
 
 /** What the write path asks of the text consent log. */
@@ -146,6 +158,8 @@ export interface PeopleConsent {
   addressColumnOf(connectionId: string, table: ResolvedTable): Promise<string | null>;
   /** Whether an installed app's entry draws a box for texts on this table: a staff change of its column is told to the text log. */
   hasTextBoxes(target: { connectionId: string; view?: SnapshotView | undefined; table: ResolvedTable }): Promise<boolean>;
+  /** Whether a public tick that asks for confirmation waits for it on this database: always, or by the business's country (its time zone). */
+  holdsTick(connectionId: string, tick: PublicConsentTick): Promise<boolean>;
 }
 
 /** Where a change of the column came from, as the log keeps it. */
@@ -289,10 +303,16 @@ export function createPeopleConsent(deps: PeopleConsentDeps): PeopleConsent {
     };
   }
 
-  /** A public tick on the row written: one log row from the form, then the person's column. */
+  /**
+   * A public tick on the row written: one log row from the form, then the
+   * person's column. A tick the write held for its confirmation (its column
+   * kept off) logs nothing: it is kept with what the log will keep, and the
+   * person is mailed the link that confirms it (`confirm-tick.ts`).
+   */
   async function tick(write: PeopleWrite, given: PublicConsentTick): Promise<void> {
     const { target, record, before } = write;
-    if (booleanOf(record[given.column]) !== true || (before !== null && booleanOf(before[given.column]) === true)) return;
+    const waits = write.tickHeld === true;
+    if (!waits && (booleanOf(record[given.column]) !== true || (before !== null && booleanOf(before[given.column]) === true))) return;
     const theirs = given.person.link === null ? rowKeyOf(target.table, record) : record[given.person.link];
     if (theirs === null || theirs === undefined || theirs === '') return;
     const key = String(theirs);
@@ -305,6 +325,24 @@ export function createPeopleConsent(deps: PeopleConsentDeps): PeopleConsent {
     const language = wordingLanguage(given.wording.text, declared?.language == null ? null : row[declared.language], given.acceptLanguage);
     const person: ConsentPerson = { connectionId: target.connectionId, table: held.table.id, key };
     const address = declared?.email == null ? null : addressIn(row[declared.email]);
+    if (waits) {
+      // Nobody to mail the link to: nothing could prove the yes, so none is kept.
+      if (address === null) return;
+      const own = declared?.language == null ? null : localeOfLanguage(row[declared.language]);
+      const locale = own ?? negotiateLocale(given.acceptLanguage ?? undefined) ?? localeOfLanguage(language) ?? (await recipientLocale(meta, null));
+      await deps.askToConfirm?.({
+        person,
+        address,
+        purpose: given.purpose,
+        entry: { table: target.table.id, key: rowKeyOf(target.table, record), column: given.column },
+        detail: given.form,
+        wording: { text: given.wording.text[language]!, version: `v${String(given.wording.version)} ${language}` },
+        language: locale.replace('_', '-'),
+        ip: given.ip === null ? null : given.ip.slice(0, IP_MAX),
+        userAgent: given.userAgent === null ? null : given.userAgent.slice(0, USER_AGENT_MAX),
+      });
+      return;
+    }
     if (given.means === 'no') {
       // Already their answer: the log is not told twice.
       if ((await consent.stateFor({ person, address }, given.purpose)).state === 'no') return;
@@ -547,6 +585,11 @@ export function createPeopleConsent(deps: PeopleConsentDeps): PeopleConsent {
     async hasTextBoxes(target) {
       if (deps.textBoxesOn === undefined || target.view === undefined) return false;
       return (await deps.textBoxesOn({ connectionId: target.connectionId, view: target.view, tableId: target.table.id })).length > 0;
+    },
+
+    async holdsTick(connectionId, given) {
+      if (given.confirm !== 'by-country') return asksConfirmation(given.confirm, null);
+      return asksConfirmation(given.confirm, (await connectionTenantConfig(meta, connectionId))?.timezone ?? null);
     },
   };
 }

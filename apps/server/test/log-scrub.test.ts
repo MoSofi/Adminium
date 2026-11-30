@@ -157,6 +157,11 @@ describe('scrubUrlForLog', () => {
     expect(scrubUrlForLog('/m/o/')).toBe('/m/o/');
   });
 
+  it('redacts the token of a link that confirms an app\'s public tick', () => {
+    expect(scrubUrlForLog(`/m/s/${TOKEN}`)).toBe(`/m/s/${REDACTED}`);
+    expect(scrubUrlForLog(`/m/s/${TOKEN}?lang=de-DE`)).toBe(`/m/s/${REDACTED}?lang=de-DE`);
+  });
+
   it('redacts a mail or pay token however the router-accepted address is spelled', () => {
     expect(scrubUrlForLog(`/m/%6F/${TOKEN}`)).toBe(`/m/%6F/${REDACTED}`);
     expect(scrubUrlForLog(`/m/%75/${TOKEN}`)).toBe(`/m/%75/${REDACTED}`);

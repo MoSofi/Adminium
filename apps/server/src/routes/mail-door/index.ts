@@ -12,6 +12,8 @@
  *   GET  /m/l/<token>           a counted click link: to the web address it signs, and nowhere else
  *   GET  /m/c/<token>           the sign-up confirm page: the address and one button, never acts on its own
  *   POST /m/c/<token>           the page's form: confirms the sign-up (`forms/confirm.ts`)
+ *   GET  /m/s/<token>           the same page for a tick an app's public entry held for its click
+ *   POST /m/s/<token>           its form: confirms the tick (`people/confirm-tick.ts`)
  *   GET  /m/…                   anything else: "This page isn't available"
  *
  * ─── THE RULES IT KEEPS ────────────────────────────────────────────────────
@@ -43,7 +45,7 @@ import { auditExempt } from '../../audit/coverage.js';
 import { AddressKeysLockedError } from '../../consent/index.js';
 import { MAIL_DOOR_PREFIX } from '../../plugins/surfaces.js';
 import type { UnsubscribeClaim } from '../../email/unsubscribe-token.js';
-import { createMailDoor, type MailDoor, type MailDoorDeps, type UnsubscribeAction } from './door.js';
+import { createMailDoor, type MailDoor, type MailDoorDeps, type SignUpConfirm, type UnsubscribeAction } from './door.js';
 import { renderMailDoorPage, UNSUBSCRIBE_REASONS, type MailDoorView, type UnsubscribeReason } from './page.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -242,53 +244,66 @@ export function mailDoorRoutes(deps: MailDoorDeps): FastifyPluginAsyncZod {
     }
 
     /** The confirm page's own address, with its language kept, for the form to post to. */
-    function confirmActionOf(request: FastifyRequest, token: string): string {
+    function confirmActionOf(request: FastifyRequest, path: 'c' | 's', token: string): string {
       const lang = (request.query as { lang?: unknown } | undefined)?.lang;
-      return `${MAIL_DOOR_PREFIX}/c/${token}${typeof lang === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(lang) ? `?lang=${lang}` : ''}`;
+      return `${MAIL_DOOR_PREFIX}/${path}/${token}${typeof lang === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(lang) ? `?lang=${lang}` : ''}`;
     }
 
-    /** What a confirm link shows, as it stands (the GET, and a POST with nothing left to do). */
-    async function confirmPage(request: FastifyRequest, reply: FastifyReply, token: string): Promise<FastifyReply> {
-      const found = await deps.confirm!.stateOf(token);
-      const state = found.state;
-      if (state.state === 'dead') return send(request, reply, { kind: 'confirmDead' }, 404, null);
-      if (state.state === 'too-old') return send(request, reply, { kind: 'confirmTooOld', website: await websiteOf() }, 200, null);
-      if (state.state === 'already') return send(request, reply, { kind: 'confirmedAlready' }, 200, null);
-      return send(request, reply, { kind: 'confirm', address: state.address, purpose: state.purpose, action: confirmActionOf(request, token) }, 200, null, state.language);
-    }
+    /**
+     * The two confirm pages: a form's sign-up (`/m/c/`, `forms/confirm.ts`) and
+     * an app's public tick held for its click (`/m/s/`, `people/confirm-tick.ts`).
+     * The same page, the same words, the same rules.
+     */
+    const confirmDoors: readonly { door: 'c' | 's'; work: () => SignUpConfirm | undefined; record: string }[] = [
+      { door: 'c', work: () => deps.confirm, record: 'a stranger confirming a sign-up through a mail’s link: the consent log row is the record' },
+      { door: 's', work: () => deps.tickConfirm, record: 'a person confirming the tick they gave on an app’s page through a mail’s link: the consent log row is the record' },
+    ];
 
-    // A GET changes nothing: a link scanner opening the mail confirms nobody.
-    app.get(
-      '/m/c/*',
-      { config: { rateLimitBucket: 'mail-door-page' }, schema: { hide: true, params: tokenParams } },
-      async (request, reply) =>
-        guarded(request, reply, async () => {
-          if (!(await door.reachable()) || deps.confirm === undefined) return unavailable(request, reply);
-          return confirmPage(request, reply, tokenOf(request.params));
-        }),
-    );
+    for (const { door: path, work, record } of confirmDoors) {
+      /** What a confirm link shows, as it stands (the GET, and a POST with nothing left to do). */
+      const confirmPage = async (request: FastifyRequest, reply: FastifyReply, token: string): Promise<FastifyReply> => {
+        const { state } = await work()!.stateOf(token);
+        if (state.state === 'dead') return send(request, reply, { kind: 'confirmDead' }, 404, null);
+        if (state.state === 'too-old') return send(request, reply, { kind: 'confirmTooOld', website: await websiteOf() }, 200, null);
+        if (state.state === 'already') return send(request, reply, { kind: 'confirmedAlready' }, 200, null);
+        return send(request, reply, { kind: 'confirm', address: state.address, purpose: state.purpose, action: confirmActionOf(request, path, token) }, 200, null, state.language);
+      };
 
-    app.post(
-      '/m/c/*',
-      {
-        config: {
-          rateLimitBucket: 'mail-door-act',
-          csrf: 'exempt',
-          audit: auditExempt('a stranger confirming a sign-up through a mail’s link: the consent log row is the record'),
+      // A GET changes nothing: a link scanner opening the mail confirms nobody.
+      app.get(
+        `/m/${path}/*`,
+        { config: { rateLimitBucket: 'mail-door-page' }, schema: { hide: true, params: tokenParams } },
+        async (request, reply) =>
+          guarded(request, reply, async () => {
+            if (!(await door.reachable()) || work() === undefined) return unavailable(request, reply);
+            return confirmPage(request, reply, tokenOf(request.params));
+          }),
+      );
+
+      app.post(
+        `/m/${path}/*`,
+        {
+          config: {
+            rateLimitBucket: 'mail-door-act',
+            csrf: 'exempt',
+            audit: auditExempt(record),
+          },
+          schema: { hide: true, params: tokenParams },
         },
-        schema: { hide: true, params: tokenParams },
-      },
-      async (request, reply) =>
-        guarded(request, reply, async () => {
-          if (!(await door.reachable()) || deps.confirm === undefined) return unavailable(request, reply);
-          const token = tokenOf(request.params);
-          // Only the page's own button confirms.
-          if (formOf(request.body)['act'] !== 'confirm') return confirmPage(request, reply, token);
-          const done = await deps.confirm.confirm(token);
-          if (done.state !== 'done') return confirmPage(request, reply, token);
-          return send(request, reply, { kind: 'confirmed', purpose: done.purpose }, 200, null, done.language);
-        }),
-    );
+        async (request, reply) =>
+          guarded(request, reply, async () => {
+            const confirming = work();
+            if (!(await door.reachable()) || confirming === undefined) return unavailable(request, reply);
+            const token = tokenOf(request.params);
+            // Only the page's own button confirms.
+            if (formOf(request.body)['act'] !== 'confirm') return confirmPage(request, reply, token);
+            const userAgent = request.headers['user-agent'];
+            const done = await confirming.confirm(token, { ip: request.ip === '' ? null : request.ip, userAgent: typeof userAgent === 'string' ? userAgent : null });
+            if (done.state !== 'done') return confirmPage(request, reply, token);
+            return send(request, reply, { kind: 'confirmed', purpose: done.purpose }, 200, null, done.language);
+          }),
+      );
+    }
 
     // Everything else under the door: not here.
     app.get(

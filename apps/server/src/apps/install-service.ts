@@ -159,6 +159,7 @@ import {
   linkKeyOf,
   planPublicEndpoints,
   plannedPublicEndpointsFor,
+  confirmsTicks,
   keepsMoney,
   publicAccessWarnings,
   publicWideningsOf,
@@ -1854,6 +1855,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         keepsMoney(manifest),
         // An app whose only entries open tables to forms serves nothing through the public API.
         planned.length > 0,
+        confirmsTicks(manifest),
       ),
       canGrant: await actor.can(PERMISSIONS.apiKeysManage),
     };

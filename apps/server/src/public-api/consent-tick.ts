@@ -185,6 +185,7 @@ export function createConsentTicks(meta: MetaDb, now: () => number = Date.now): 
         column: consent.column,
         purpose: consent.purpose,
         means: consent.means ?? 'yes',
+        ...(consent.confirm === undefined ? {} : { confirm: consent.confirm }),
         wording: { version: consent.wording.version, text: consent.wording.text },
       };
     },

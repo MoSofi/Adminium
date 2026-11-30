@@ -190,7 +190,7 @@ import { NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
 // every caller still finds them here. `WriteContext` joined them because the
 // outbox's own context (`outbox/context.ts`) is read here and names it.
 export type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
-import type { PeopleOfTable, PeopleWrite } from './write-context.js';
+import type { PeopleOfTable, PeopleWrite, PublicConsentTick } from './write-context.js';
 
 
 /**
@@ -2155,6 +2155,12 @@ export interface PeopleWrites {
   written?(write: PeopleWrite): Promise<void>;
   /** Whether an app's public entry draws a box for texts whose column is on this table (`people/consent-writes.ts`). */
   textBoxesOn?(target: WriteTarget): Promise<boolean>;
+  /**
+   * Whether a public tick that asks for confirmation (`consent.confirm`) is
+   * held on this database now: `true` always, `by-country` by the business's
+   * country. Without it, every tick that asks is held.
+   */
+  holdsTick?(connectionId: string, tick: PublicConsentTick): Promise<boolean>;
 }
 
 /** How many times a create whose generated code collided is tried again. */
@@ -2451,13 +2457,41 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       );
   };
 
+  /** The public ticks a write held for their confirmation: what the consent log is told of the row says so. */
+  const heldTicks = new WeakSet<PublicConsentTick>();
+
+  /**
+   * A PUBLIC TICK HELD FOR ITS CONFIRMATION (`publicAccess[].consent.confirm`).
+   * A stranger's write through the tick's own table that turns its column on
+   * writes it off instead, on every path (a create, a tree, a change, a batch),
+   * so nothing that reads the column (an outbox's `onCreate`, a rule, the
+   * declared consent column's own mirror) takes it for a yes before the person
+   * clicks the link in the mail. A change keeps a yes the row already holds:
+   * there is nothing to ask. The tick is marked held, and the consent log
+   * hears of it as one to confirm (`people/consent-writes.ts`).
+   */
+  const holdTick = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table'>, context: WriteContext, values: Row, stored: () => Promise<Row | null>): Promise<Row> => {
+    const tick = context.consentTick;
+    if (action === 'delete' || context.origin !== 'public' || tick === undefined || tick.confirm === undefined || tick.means !== 'yes' || tick.table !== target.table.id) return values;
+    if (!Object.hasOwn(values, tick.column) || booleanOf(values[tick.column]) !== true) return values;
+    if (opts.people?.holdsTick !== undefined && !(await opts.people.holdsTick(target.connectionId, tick))) return values;
+    if (action === 'update') {
+      const row = await stored();
+      if (row !== null && booleanOf(row[tick.column]) === true) return values;
+    }
+    heldTicks.add(tick);
+    return { ...values, [tick.column]: false };
+  };
+
   /**
    * A write of a landing page, sealed ({@link WriteServiceOptions.landingPages}):
    * the values it may write, with when the page was published set by the
    * engine, or its refusal. Whatever door the write came through; the
    * assistant's door is told apart by the request it carries.
    */
-  const sealLanding = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table' | 'db'>, context: WriteContext, values: Row, stored: () => Promise<Row | null>, seals?: boolean): Promise<Row> => {
+  const sealLanding = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table' | 'db'>, context: WriteContext, given: Row, stored: () => Promise<Row | null>, seals?: boolean): Promise<Row> => {
+    // Every write's given values pass here first: a public tick held for its confirmation leaves its column off.
+    const values = await holdTick(action, target, context, given, stored);
     if (action === 'delete' || !(seals ?? (await sealsLanding(action, target, context)))) return values;
     const column = target.table.columns.get('published_at');
     let judged: { slug: string; own: Row | null } | null = null;
@@ -2604,7 +2638,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /** A row written, told to the consent log (a staff change of a consent column, a public tick): after the statement, before the after hooks. */
   const toldPeople = async (action: WriteAction, target: WriteTarget, context: WriteContext, record: Row | null, before: Row | null): Promise<void> => {
     if (opts.people?.written === undefined || action === 'delete' || record === null) return;
-    await opts.people.written({ action, target, context, record, before });
+    const tick = context.consentTick;
+    const tickHeld = tick !== undefined && tick.table === target.table.id && heldTicks.has(tick);
+    await opts.people.written({ action, target, context, record, before, ...(tickHeld ? { tickHeld } : {}) });
   };
 
   const rulesOf = (target: WriteTarget): TableRules | null => {

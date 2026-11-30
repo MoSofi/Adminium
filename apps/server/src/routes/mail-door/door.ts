@@ -37,7 +37,6 @@ import { emailRunsRepo, emailSendsRepo, isHttpsPageUrl, paymentSettingsRepo, set
 import type { FastifyRequest } from 'fastify';
 
 import type { ConsentService } from '../../consent/index.js';
-import type { FormsConfirm } from '../../forms/confirm.js';
 import { readClickLinkWith, type ClickClaim } from '../../email/click-link.js';
 import { mailDoorReach, storedPublicOrigin } from '../../email/door-reach.js';
 import { mailLinkKeys } from '../../email/link-keys.js';
@@ -48,6 +47,14 @@ import { negotiateLocale } from '../../plugins/surfaces.js';
 import { businessName, privacyNoticeOf } from '../../privacy/business.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../payments/ways.js';
 import { MAIL_DOOR_LANGUAGES, type MailDoorBusiness, type Translate, type UnsubscribeReason } from './page.js';
+
+/** A sign-up confirm page's work: what a link stands for, and the button's press (with the presser's network address and browser). */
+export interface SignUpConfirm {
+  stateOf(token: string): Promise<{
+    state: { state: 'dead' } | { state: 'too-old' } | { state: 'already' } | { state: 'waiting'; address: string; purpose: 'newsletter' | 'surveys'; language: string | null };
+  }>;
+  confirm(token: string, from: { ip: string | null; userAgent: string | null }): Promise<{ state: 'done'; purpose: 'newsletter' | 'surveys'; language: string | null } | { state: 'already' | 'too-old' | 'dead' }>;
+}
 
 export interface MailDoorDeps {
   meta: MetaDb;
@@ -66,7 +73,9 @@ export interface MailDoorDeps {
    */
   mirror?: ((event: ConsentEvent, address: string) => Promise<unknown>) | undefined;
   /** The sign-up confirm page's work (`forms/confirm.ts`); absent, `/m/c/` is "not available". */
-  confirm?: FormsConfirm | undefined;
+  confirm?: SignUpConfirm | undefined;
+  /** The same page's work for a public tick held for its click (`people/confirm-tick.ts`); absent, `/m/s/` is "not available". */
+  tickConfirm?: SignUpConfirm | undefined;
 }
 
 /** Which button, and how it came. */
