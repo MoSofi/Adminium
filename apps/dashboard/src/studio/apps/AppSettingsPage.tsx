@@ -951,6 +951,8 @@ export function activityText(action: string, actor: string, subject?: string): s
       return t('studio:appSettings.activity.customerForked', 'Customer screens made your own by {actor}', { actor });
     case 'app.customer-build':
       return t('studio:appSettings.activity.customerBuild', 'A build of the customer screens uploaded by {actor}', { actor });
+    case 'app.customer-build-refused':
+      return t('studio:appSettings.activity.customerBuildRefused', 'A build of the customer screens by {actor} was refused', { actor });
     default:
       // Never the raw key: `app.add-on-step · owner@…` is the server's word, not a sentence.
       return t('studio:appSettings.activity.other', 'Changed by {actor}', { actor });

@@ -3642,7 +3642,8 @@ export default {
       "other": "Changed by {actor}",
       "forked": "Made into your own copy by {actor}",
       "customerForked": "Customer screens made your own by {actor}",
-      "customerBuild": "A build of the customer screens uploaded by {actor}"
+      "customerBuild": "A build of the customer screens uploaded by {actor}",
+      "customerBuildRefused": "A build of the customer screens by {actor} was refused"
     },
     "danger": "Danger zone",
     "disabledNote": "The app is switched off. Enable brings back exactly what was there.",

@@ -3642,7 +3642,8 @@ export default {
       "other": "由 {actor} 變更",
       "forked": "由 {actor} 變為自有副本",
       "customerForked": "由 {actor} 將客戶畫面變為自有",
-      "customerBuild": "由 {actor} 上傳了客戶畫面的建置"
+      "customerBuild": "由 {actor} 上傳了客戶畫面的建置",
+      "customerBuildRefused": "{actor} 上傳的客戶畫面建置被拒絕"
     },
     "danger": "危險操作",
     "disabledNote": "應用程式已關閉。啟用後將完全恢復原樣。",

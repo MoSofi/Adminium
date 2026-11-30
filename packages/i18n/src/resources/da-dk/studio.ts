@@ -3642,7 +3642,8 @@ export default {
       "other": "Ændret af {actor}",
       "forked": "Gjort til din egen kopi af {actor}",
       "customerForked": "Kundeskærme overtaget af {actor}",
-      "customerBuild": "Build af kundeskærmene uploadet af {actor}"
+      "customerBuild": "Build af kundeskærmene uploadet af {actor}",
+      "customerBuildRefused": "Et build af kundeskærmene fra {actor} blev afvist"
     },
     "danger": "Farezone",
     "disabledNote": "Appen er slået fra. Aktivér bringer præcis det tilbage, der var.",

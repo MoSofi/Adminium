@@ -3632,7 +3632,8 @@
       "other": "Modifié par {actor}",
       "forked": "Transformée en copie propre par {actor}",
       "customerForked": "Écrans clients repris par {actor}",
-      "customerBuild": "Build des écrans clients envoyé par {actor}"
+      "customerBuild": "Build des écrans clients envoyé par {actor}",
+      "customerBuildRefused": "Un build des écrans clients envoyé par {actor} a été refusé"
     },
     "danger": "Zone de danger",
     "disabledNote": "L’app est désactivée. Activer rétablit exactement ce qui existait.",

@@ -3642,7 +3642,8 @@ export default {
       "other": "Geändert von {actor}",
       "forked": "Zur eigenen Kopie gemacht von {actor}",
       "customerForked": "Kundenbildschirme übernommen von {actor}",
-      "customerBuild": "Build der Kundenbildschirme hochgeladen von {actor}"
+      "customerBuild": "Build der Kundenbildschirme hochgeladen von {actor}",
+      "customerBuildRefused": "Ein Build der Kundenbildschirme von {actor} wurde abgelehnt"
     },
     "danger": "Gefahrenzone",
     "disabledNote": "Die App ist ausgeschaltet. Aktivieren stellt genau das wieder her, was da war.",

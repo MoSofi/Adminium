@@ -3642,7 +3642,8 @@ export default {
       "other": "تم التغيير بواسطة {actor}",
       "forked": "حوّله {actor} إلى نسخة خاصة",
       "customerForked": "جعل {actor} شاشات العملاء خاصة",
-      "customerBuild": "رفع {actor} بناءً لشاشات العملاء"
+      "customerBuild": "رفع {actor} بناءً لشاشات العملاء",
+      "customerBuildRefused": "رُفض بناء لشاشات العملاء من {actor}"
     },
     "danger": "منطقة الخطر",
     "disabledNote": "التطبيق متوقف. التفعيل يعيد ما كان موجودًا تمامًا.",

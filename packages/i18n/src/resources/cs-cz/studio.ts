@@ -3642,7 +3642,8 @@ export default {
       "other": "Změnil(a) {actor}",
       "forked": "Převedeno na vlastní kopii: {actor}",
       "customerForked": "Zákaznické obrazovky převzal(a) {actor}",
-      "customerBuild": "Build zákaznických obrazovek nahrál(a) {actor}"
+      "customerBuild": "Build zákaznických obrazovek nahrál(a) {actor}",
+      "customerBuildRefused": "Build zákaznických obrazovek od {actor} byl odmítnut"
     },
     "danger": "Nebezpečná zóna",
     "disabledNote": "Aplikace je vypnutá. Zapnutí vrátí přesně to, co tam bylo.",

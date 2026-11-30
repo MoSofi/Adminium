@@ -28047,6 +28047,10 @@
     "status": "mt",
     "srcHash": "5f6d46a44463"
   },
+  "studio.appSettings.activity.customerBuildRefused": {
+    "status": "mt",
+    "srcHash": "feff140d0719"
+  },
   "studio.appSettings.activity.customerForked": {
     "status": "mt",
     "srcHash": "ff28bc8149a8"

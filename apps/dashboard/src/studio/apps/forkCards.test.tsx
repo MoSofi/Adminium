@@ -276,6 +276,7 @@ describe('words', () => {
     expect(activityText('app.forked', 'Ada')).toBe('Made into your own copy by Ada');
     expect(activityText('app.customer-forked', 'Ada')).toBe('Customer screens made your own by Ada');
     expect(activityText('app.customer-build', 'Ada')).toBe('A build of the customer screens uploaded by Ada');
+    expect(activityText('app.customer-build-refused', 'Ada')).toBe('A build of the customer screens by Ada was refused');
   });
 
   it('says why the publisher’s app is not made editable', () => {

@@ -3632,7 +3632,8 @@
       "other": "由 {actor} 更改",
       "forked": "由 {actor} 变为自有副本",
       "customerForked": "由 {actor} 将客户界面变为自有",
-      "customerBuild": "由 {actor} 上传了客户界面的构建"
+      "customerBuild": "由 {actor} 上传了客户界面的构建",
+      "customerBuildRefused": "{actor} 上传的客户界面构建被拒绝"
     },
     "danger": "危险操作",
     "disabledNote": "应用已关闭。启用后将完全恢复原样。",
