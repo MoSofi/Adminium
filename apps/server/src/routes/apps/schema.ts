@@ -430,12 +430,12 @@ export const appInstallPlanDto = z.object({
         adopted: z.literal(true).optional(),
         edits: z.array(
           z.object({
-            kind: z.enum(['add-column', 'widen', 'set-identity', 'enum-values', 'add-unique', 'add-index', 'add-link']),
+            kind: z.enum(['add-column', 'widen', 'set-identity', 'enum-values', 'add-unique', 'add-index', 'add-link', 'drop-unique']),
             column: z.string(),
             from: z.string().optional(),
             to: z.string().optional(),
             values: z.array(z.string()).optional(),
-            /** `add-unique`: the columns it is unique together with (a parent row), when not alone. */
+            /** `add-unique`: the columns it is unique together with (a parent row), when not alone; `drop-unique`: the ones it no longer is. */
             with: z.array(z.string()).optional(),
             /** `add-unique` of a set the app declares: the rule's own name. */
             name: z.string().optional(),

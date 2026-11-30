@@ -344,6 +344,7 @@ export function editBodyFor(
   const addUniques: NonNullable<EditBody['addUniques']> = [];
   const addIndexes: NonNullable<EditBody['addIndexes']> = [];
   const addForeignKeys: NonNullable<EditBody['addForeignKeys']> = [];
+  const dropUniques: NonNullable<EditBody['dropUniques']> = [];
   for (const table of tables) {
     const spec = manifest.requiredSchema?.tables.find((t) => t.ref === table.ref);
     const id = idOf(model, table.table);
@@ -379,6 +380,13 @@ export function editBodyFor(
         addIndexes.push({ table: id, columns: [...(edit.with ?? []), edit.column], name: edit.name });
         continue;
       }
+      // A set the installed version declared and this one does not: by the name the database keeps it under.
+      if (edit.kind === 'drop-unique') {
+        const columns = [...edit.with, edit.column];
+        const name = liveUniqueName(model, id, columns);
+        if (name !== null) dropUniques.push({ table: id, columns, name });
+        continue;
+      }
       // A set the app declares, by its own name: never merged with a rule on its last column alone.
       if (edit.kind === 'add-unique' && edit.name !== undefined) {
         addUniques.push({ table: id, columns: [...(edit.with ?? []), edit.column], name: edit.name });
@@ -409,7 +417,23 @@ export function editBodyFor(
     ...(addUniques.length === 0 ? {} : { addUniques }),
     ...(addIndexes.length === 0 ? {} : { addIndexes }),
     ...(addForeignKeys.length === 0 ? {} : { addForeignKeys }),
+    ...(dropUniques.length === 0 ? {} : { dropUniques }),
   };
+}
+
+/**
+ * The name a table keeps a set of columns unique under: its unique
+ * constraint's, else a unique index's (never the key's). Null when the
+ * table keeps no such rule — nothing is then dropped.
+ */
+function liveUniqueName(model: DatabaseModel, tableId: string, columns: readonly string[]): string | null {
+  const table = model.tables.find((t) => t.id === tableId);
+  if (table === undefined) return null;
+  const wanted = [...columns].sort().join('\u0000');
+  const same = (set: readonly string[]) => [...set].sort().join('\u0000') === wanted;
+  const constraint = table.uniques.find((unique) => unique.name !== null && same(unique.columns));
+  if (constraint?.name != null) return constraint.name;
+  return table.indexes.find((index) => index.unique && !index.primary && !index.partial && index.expression === null && same(index.columns))?.name ?? null;
 }
 
 /**
@@ -503,6 +527,8 @@ function editWords(edit: InstallTablePlan['edits'][number]): string {
       return `make "${edit.column}" unique`;
     case 'add-index':
       return `index "${edit.column}"`;
+    case 'drop-unique':
+      return `let "${edit.column}" hold the same value twice for one ${edit.with.map((ref) => `"${ref}"`).join(', ')}`;
     case 'add-link':
       return `link "${edit.column}" to "${edit.to}"`;
     default:
@@ -1170,9 +1196,16 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * the plain names over, dropping the prefix it was checked with. What a
      * running install has made is in its records.
      */
-    const installedHere =
-      likeApp &&
-      (await manifests.list(manifest.kind)).some((m) => m.row.manifestKey === manifest.key && m.row.connectionId === connectionId && m.row.status !== 'installing');
+    const hereRows = likeApp
+      ? (await manifests.list(manifest.kind)).filter((m) => m.row.manifestKey === manifest.key && m.row.connectionId === connectionId && m.row.status !== 'installing')
+      : [];
+    const installedHere = hereRows.length > 0;
+    /*
+     * The version installed here, on an update (the install it moves, when
+     * named): a set of columns it kept unique together that this version no
+     * longer declares comes off the app's own table.
+     */
+    const installedDocument = ((updating === undefined ? hereRows[0] : hereRows.find((m) => m.row.id === updating))?.document ?? null) as Manifest | null;
     /*
      * A FRESH INSTALL OF A PREFIXED VERSION STARTS ON ITS OWN TABLES. The
      * tables an unprefixed version left behind when it was uninstalled (kept,
@@ -1289,6 +1322,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
               shares: answers.shares,
               dialect,
               metaSchema: live?.metaSchema,
+              installed: installedDocument,
             },
           )
         : planInstall(manifest, {
