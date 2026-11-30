@@ -1485,8 +1485,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
     const named = new Set(section.tables.flatMap((table) => table.rows.flatMap((row) => Object.entries(row).flatMap(([column, value]) => (ROW_DIRECTIVES.has(column) ? [] : refsIn(value))))));
     const appBundle = await loadBundle(app);
     const appBundleLabels = labelsOf(appBundle);
-    // A starting row of the add-on is there whether its sample is or not: naming one holds nothing back.
-    const seeded = seedLabelsOf(addOn.manifest);
+    // A starting row of the add-on, or of the app, is there whether the add-on's sample is or not: naming one holds nothing back.
+    const seeded = new Set([...seedLabelsOf(addOn.manifest), ...seedLabelsOf(app.manifest)]);
     // The app's own tables only this file fills: their rows in the app's list are this section's, and no other's.
     const elsewhere = new Set(appBundle.tables.map((table) => table.ref));
     const ownTables = new Set(section.tables.filter((table) => table.own === true && !elsewhere.has(table.ref)).map((table) => table.ref));
@@ -1546,6 +1546,9 @@ export function createSampleDataService(deps: SampleDataDeps) {
     if (namesTheirSample && theirs.size === 0) return null;
     for (const [label, key] of theirs) if (!labels.has(label)) labels.set(label, key);
     for (const [label, key] of (await seededLabels(addOn, connectionId, handle)).found) if (!labels.has(label)) labels.set(label, key);
+    // The app's own starting rows too (a product of this file filed under a category the install wrote), as its own sample names them.
+    // One the operator deleted is not in `labels`, so the row naming it is left out.
+    for (const [label, key] of (await seededLabels(app, connectionId, handle)).found) if (!labels.has(label)) labels.set(label, key);
     return {
       // Its files are its own: a label resolves within this file, and the files leave with its rows.
       bundle: { ...section, tables: section.tables.map((table) => ({ ...table, ref: table.own === true ? table.ref : `${addOnKey}:${table.ref}` })) },
