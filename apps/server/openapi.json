@@ -166606,6 +166606,20 @@
                               }
                             ]
                           },
+                          "forked": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "app",
+                                  "customer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "availability": {
                             "type": "string",
                             "enum": [
@@ -179786,6 +179800,419 @@
         }
       }
     },
+    "/api/v1/apps/{key}/fork": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,79}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "app": {
+                          "type": "object",
+                          "properties": {
+                            "allowed": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "OFF_BY_OPERATOR",
+                                "FORK_SUPER_ADMIN",
+                                "FORK_SEVERAL_INSTALLS",
+                                "FORK_OWN_APP",
+                                "FORK_NO_CUSTOMER_SIDE",
+                                "FORK_UNFINISHED",
+                                "ALREADY_FORKED"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "allowed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "allowed": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "OFF_BY_OPERATOR",
+                                "FORK_SUPER_ADMIN",
+                                "FORK_SEVERAL_INSTALLS",
+                                "FORK_OWN_APP",
+                                "FORK_NO_CUSTOMER_SIDE",
+                                "FORK_UNFINISHED",
+                                "ALREADY_FORKED"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "allowed"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "app",
+                        "customer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "app": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "byLabel": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "byLabel",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "byLabel": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            },
+                            "build": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "byLabel": {
+                                      "type": "string"
+                                    },
+                                    "bytes": {
+                                      "type": "number"
+                                    },
+                                    "files": {
+                                      "type": "number"
+                                    },
+                                    "integrity": {
+                                      "type": "string"
+                                    },
+                                    "served": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "byLabel",
+                                    "bytes",
+                                    "files",
+                                    "integrity",
+                                    "served"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "byLabel",
+                            "version",
+                            "build"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "security": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "line",
+                          "security"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "repo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name",
+                    "version",
+                    "offer",
+                    "app",
+                    "customer",
+                    "changes",
+                    "repo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "app",
+                      "customer"
+                    ]
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "confirm"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,79}$"
+                    },
+                    "app": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "byLabel": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "byLabel",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "byLabel": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            },
+                            "build": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "byLabel": {
+                                      "type": "string"
+                                    },
+                                    "bytes": {
+                                      "type": "number"
+                                    },
+                                    "files": {
+                                      "type": "number"
+                                    },
+                                    "integrity": {
+                                      "type": "string"
+                                    },
+                                    "served": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "byLabel",
+                                    "bytes",
+                                    "files",
+                                    "integrity",
+                                    "served"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "byLabel",
+                            "version",
+                            "build"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "app",
+                    "customer"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{key}/fork/customer-build": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/project/apps/{key}/pack": {
       "post": {
         "requestBody": {
@@ -179931,7 +180358,8 @@
                         "NO_PROJECT",
                         "FOLDER_EXISTS",
                         "SEVERAL_INSTALLS",
-                        "FROM_FOLDER"
+                        "FROM_FOLDER",
+                        "NOT_YOURS"
                       ]
                     },
                     "folder": {

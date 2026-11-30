@@ -694,8 +694,35 @@ editable here) answer with `details.reason`:
 | `422` | `FOLDER_EXISTS` | `apps/<key>/` already exists. Rename or remove that folder first. |
 | `422` | `SEVERAL_INSTALLS` | The app is installed on several databases, and a folder app runs once per server. Remove the other copies first. |
 | `422` | `FROM_FOLDER` | The app already comes from the project folder. |
+| `422` | `NOT_YOURS` | The app takes its publisher's updates. Make your own copy of it first (below). From 0.3.83. |
 
 Once an app is editable here, an upload of its key is refused with `details.reason: "KEY_IN_PROJECT"`.
+
+### Your own copy of an app
+
+`POST /api/v1/apps/:key/fork` and `POST /api/v1/apps/:key/fork/customer-build` (from 0.3.83, see
+[Your own copy of an app](/guides/your-own-copy/)) refuse before anything is written. `GET /apps/:key/fork`
+says the same reasons in `offer.app.reason` and `offer.customer.reason`.
+
+| Status | Code | When |
+|---|---|---|
+| `403` | `OFF_BY_OPERATOR`, `details.question: "ownBuilds"` | Trial mode, the hosted profile, or an operator who switched own builds off. The build upload also asks `packageUploads`. |
+| `403` | `FORBIDDEN`, `details.reason: "FORK_SUPER_ADMIN"` | Only a Super Admin makes an own copy or uploads its build. |
+| `409` | `CONFLICT`, `details.reason: "FORK_SEVERAL_INSTALLS"` | The app is installed on more than one database (`details.installs`). An own copy runs on one: remove the others first. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_OWN_APP"` | The app is yours already: it runs from the project folder, or you made it. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_NO_CUSTOMER_SIDE"` | A copy of the customer screens of an app that has none. |
+| `409` | `CONFLICT`, `details.reason: "FORK_UNFINISHED"` | The install, or an update of it, stopped part way. Finish it first. |
+| `409` | `CONFLICT`, `details.reason: "ALREADY_FORKED"` | That kind of copy (`details.kind`) is made already. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_NAME_MISMATCH"` | `confirm` is not the app's name. |
+| `409` | `CONFLICT`, `details.reason: "FORK_NOT_MADE"` | A build was uploaded before the customer screens were made your own. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_BUILD_REFUSED"` | The build was not taken. `details.problem` says why, with `details.path` for a file: `OUTSIDE_SIDE` (not under `customer/`), `HIDDEN_FILE`, `DEPENDENCIES` (`node_modules`), `FILE_TYPE` (not a file a browser loads), `NO_INDEX` (no `customer/index.html`), `NOT_A_BUILD` (no `customer/` at all, or an empty body), or one of the package reader's own (`NOT_GZIP`, `COMPRESSED_TOO_LARGE`, `UNCOMPRESSED_TOO_LARGE`, `PATH_TRAVERSAL`, `FORBIDDEN_ENTRY_TYPE`…). |
+
+Once the whole app is your own copy, the app routes refuse what would put the publisher's app back:
+
+| Status | Code | When |
+|---|---|---|
+| `422` | `VALIDATION_FAILED`, `details.reason: "PUBLISHER_CHANGED"` | An upload, install or update of the publisher's file over your copy. Your own file (publisher `local`) goes over it. The publisher's file of exactly the version you run is taken only to put back files the server lost. |
+| `409` | `CONFLICT`, `details.reason: "FORKED"` | A download from the catalogue (`/apps/download`), or an install of the app on another database (with either kind of copy). |
 
 ### Workspace files
 

@@ -77,7 +77,7 @@ const DESCRIPTIONS = {
     'against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), ' +
     'rename an older install’s tables to the app’s prefix, ' +
     'change one app’s settings, switch it off and on, set its domains and instances, ' +
-    'add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest',
+    'add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them',
   assistant:
     'The page assistant — open a session on a page, ask it something, read what the turn ' +
     'came back with, and act on the draft it proposed. Every route needs the assistant ' +
