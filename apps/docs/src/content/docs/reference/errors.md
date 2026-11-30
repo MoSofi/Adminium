@@ -66,6 +66,9 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `SURFACE_OFF` | 503 | The app is on, but the side of it this key serves is switched off. | none |
 | `PUBLIC_STAFF_REQUIRED` | 403 | A kiosk's key used without its staff member signed in on that screen. | none |
 | `PUBLIC_KEY_OFF` | 503 | A key the app switches in its settings row is off. | none |
+| `SURFACE_CLOSED` | 403 | The customer surface this request is on is switched off, or its host names a surface the install no longer has. Only entries the app keeps open on every surface (`everySurface`) answer. The surface's `surface-config.json` answers `503` with this code when there is nothing to serve at all (its surface is gone, or the install's customer key was revoked). | `surface` |
+| `SURFACE_SIGN_IN_REQUIRED` | 401 | The customer surface is open to signed-in customers (or to a group), and the request has no verified session opened on this surface. Show the sign-in. | `surface` |
+| `SURFACE_NOT_MEMBER` | 403 | The customer surface is open to its invited group, and the signed-in person's address is not on the list. Checked on every request: taking someone off refuses their very next one. | `surface` |
 | `PUBLIC_RATE_LIMITED` | 429 | Over a rate limit, or out of [guesses at a typed code](#a-typed-code). `Retry-After` says when. | none |
 | `PUBLIC_PROOF_REQUIRED` | 403 | The human check is missing, wrong, expired or used, or a batch of creates on an entry that asks for one. | none |
 | `PUBLIC_UPLOAD_REFUSED` | 413, 415, 429, 507, 400 | A guest's file was not taken: too big, not a kind the column takes by its bytes, the address's day spent, no room left for guests' files, or no upload into that column. | `reason`: `too-big`, `kind`, `cap`, `quota`, `column` |
@@ -650,6 +653,30 @@ these refusals with the staff envelope. A refusal said in `details.reason` comes
 | `409` | `CONNECTION_HAS_INSTALLS` | A database connection cannot be deleted while an app is installed on it: "Remove Invoices & Receipts from kiln first." Uninstall the app from it first. |
 | `409` | `CONFLICT`, `details.reason: "INSTALL_OWNS_DATABASE"` | The app's own staff screens, or a later copy's, were given the database another copy of the app is installed on. That copy reads it already. In `PUT /surfaces/instances` the same refusal is a `422` issue with code `INSTALL_OWNS_DATABASE`. |
 | `409` | `CONFLICT`, `details.reason: "INSTANCE_IS_AN_INSTALL"` | An extra instance asked to be adopted as a copy (`/apps/:key/instances/:slug/adopt`) is one already. |
+
+### Customer surfaces
+
+`PUT /surfaces/{appKey}/customer-surfaces` saves an install's customer surfaces whole and answers
+`422` `VALIDATION_FAILED` with `details.issues`, each with one of these codes:
+
+| Issue code | When |
+|---|---|
+| `main_surface_required` | The list leaves out surface one (`main`). It is always there. |
+| `SURFACE_IN_USE` | A surface left out still has a domain. Move or remove its domains first. |
+| `invalid_surface_id` | An id that is not a letter, then lower-case letters, digits and single hyphens (at most 32). |
+| `duplicate_surface` | The same id twice. |
+| `surface_name_required` | A surface other than `main` with no name. |
+| `unknown_skin` | A skin package that is not attached to this install. |
+| `too_many_surfaces` | More than eight surfaces on one install. |
+
+`PUT /surfaces/domains` adds three issue codes for a domain's surface: `unknown_customer_surface`
+(the install has no such surface), `surface_on_staff` (a staff side has no surfaces and no
+primary) and `two_primaries` (two hosts marked primary for one surface).
+
+| Status | Code | When |
+|---|---|---|
+| `404` | `NOT_FOUND` | The app is not installed under that address, or has no such surface, or the member is not on that surface's list. |
+| `503` | `SURFACE_INVITES_UNAVAILABLE` | This server cannot key an invited address (no secret configured for it). |
 
 ### The app's page
 
