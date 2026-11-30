@@ -80,6 +80,7 @@ import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './fro
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
+import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
 import { changeGuardIssues, changeGuardsSchema } from './change-guards.js';
@@ -1389,6 +1390,8 @@ export const requiredTableSchema = z
     expire: expireSchema.optional(),
     /** Who holds a row of value, and when it stops being worth anything: what "delete my details" keeps and for how long (see `holders.ts`). */
     holders: holdersSchema.optional(),
+    /** Columns the app no longer declares, kept in the table: made optional, and turned into links, by the update that brings them (see `retired.ts`). */
+    retired: retiredSchema.optional(),
   })
   .strict()
   .refine(
@@ -4269,6 +4272,7 @@ export const appManifestSchema = z
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     }
     for (const issue of appSeedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of retiredIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of requiredAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of instanceIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4341,6 +4345,7 @@ export const addOnManifestSchema = z
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // From its floor on, an add-on's foreign keys name its own tables only; older manifests keep pointing at the database's.
     for (const issue of hostReferenceIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of retiredIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // Add-ons released before the floor keep the page refs they shipped with.
     if (m.pages !== undefined || compareSemver(m.compatibility.minAdminiumVersion, ADD_ON_INSTALL_FLOOR) >= 0) {
       for (const issue of addOnPageRefIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
