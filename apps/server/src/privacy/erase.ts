@@ -68,7 +68,9 @@
  * of a table the law keeps (an invoice), the documents and payments Adminium
  * keeps, the stores kept for a set time, and the do-not-email entry.
  */
-import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+
+import { addressKey, hashAddress } from '../public-api/claim-code.js';
 import { recordKept } from '../retention/holds.js';
 
 import type { ConsentService } from '../consent/index.js';
@@ -587,6 +589,8 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   let deleted = whole ? await consent.deleteForPerson({ address }) : 0;
   for (const row of people) deleted += await consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
   counts['consent'] = deleted;
+  // Invitations to a customer surface's group: the address goes off every list it was on.
+  if (whole) await surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address));
 
   // 4. Campaign sends, downloads, files on their rows.
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());
