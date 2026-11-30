@@ -177,6 +177,7 @@ import { objectDoorRoutes } from './routes/mail-door/object.js';
 import { landingPagesTable } from './landing/seal.js';
 import { createLandingEndings } from './landing/ending.js';
 import { createLandingCatalog } from './landing/catalog.js';
+import { createShopPages } from './landing/shop-pages.js';
 import { pagePictureOf } from './landing/pictures.js';
 import { pagesDoorRoutes } from './routes/pages-door/index.js';
 import { landingStaffRoutes } from './routes/landing/index.js';
@@ -4559,6 +4560,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       trustProxy: env.ADMINIUM_TRUST_PROXY,
     }),
   );
+  // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).
+  app.decorate('shopPages', createShopPages({ meta, catalog: landingCatalog, storage, views: counting.counter }));
   // A write to a landing pages table or a forms table: what the pages door keeps of a page is read again (`crud/after-record-write.ts`).
   app.decorate('landingDoor', {
     onRecordEvent(event: { connectionId: string; table: { id: string } }) {

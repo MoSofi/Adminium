@@ -86,6 +86,7 @@ import { auditAuth } from '../auth/audit.js';
 import { clearSessionCookie } from '../auth/sessions.js';
 import { resolveLabel, type HostedSurface, type SurfaceSide } from '../cli/surfaces-root.js';
 import { AppError, AppUnavailableError, ForbiddenError, NotFoundError, errorEnvelope } from '../errors.js';
+import { SHOP_PAGES_FOLDER, SHOP_PAGES_LIST, type ShopPages } from '../landing/shop-pages.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47, sameLanguage } from '../i18n/bcp47.js';
@@ -169,6 +170,8 @@ declare module 'fastify' {
     appPaymentsState: (appKey: string, connectionId: string, request: FastifyRequest) => Promise<{ on: boolean; online: boolean; test: boolean; refund: boolean }>;
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
     customerSurfaceConfig: (appKey: string, request: FastifyRequest) => Promise<Record<string, unknown> | null>;
+    /** The live Landing pages an app's customer side shows, per install (`landing/shop-pages.ts`); decorated by compose. */
+    shopPages: ShopPages;
     /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
     skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
@@ -1017,6 +1020,12 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
       const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request);
+      // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
+      const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
+      const pages =
+        install !== null && request.server.hasDecorator('shopPages') && (await request.server.shopPages.serving({ appKey, installId: install.id, connectionId: bound }))
+          ? { base: pagesBase, list: `${pagesBase}${SHOP_PAGES_LIST}` }
+          : null;
       return {
         baseUrl: '',
         ...(install === null ? {} : { installId: install.id, slug: install.slug }),
@@ -1030,6 +1039,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
+        ...(pages === null ? {} : { pages }),
         now: new Date().toISOString(),
       };
     }
@@ -1070,13 +1080,16 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return verdict === null ? null : { pkg, verdict };
     }
 
+    /** Where a customer config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`. */
+    function mountOf(settings: SurfaceSettings, appKey: string, slug: string | null, request: FastifyRequest): string {
+      const mapped = domainMappingFor(settings, request.host, normalizeHost);
+      return mapped !== null && mapped.appKey === appKey ? '/' : slug === null ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${slug}/customer/`;
+    }
+
     async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest): Promise<SkinConfigEntry | null> {
       const state = await skinStateFor(appKey, hostInstall);
       if (state === null || !state.verdict.ok) return null;
-      // Where this config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`.
-      const mapped = domainMappingFor(settings, request.host, normalizeHost);
-      const mount = mapped !== null && mapped.appKey === appKey ? '/' : slug === null ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${slug}/customer/`;
-      return skinEntry(state.pkg, state.verdict, mount);
+      return skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
     }
     app.decorate('skinStateFor', skinStateFor);
 
@@ -1466,6 +1479,59 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         .header('cross-origin-resource-policy', 'same-origin')
         .header('content-security-policy', "default-src 'none'; sandbox")
         .send(bytes);
+    });
+
+    /*
+     * A SHOP'S OWN PAGES, before any page or SPA fallback:
+     * `/apps/<key>/[<slug>/]customer/_pages/…`, and `/_pages/…` on a host
+     * mapped to the shop (`landing/shop-pages.ts`). Anonymous, behind the
+     * customer surface's own gate, and only for the install the address
+     * belongs to; anything else is a 404.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return;
+      const path = pathOf(request.url);
+      const mounted = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer\/_pages\/(.{1,200})$/.exec(path);
+      const rooted = mounted === null ? /^\/_pages\/(.{1,200})$/.exec(path) : null;
+      if (mounted === null && rooted === null) {
+        if (/^\/(?:apps\/[^/]+\/(?:[^/]+\/)?customer\/)?_pages(?:\/|$)/.test(path)) return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        return;
+      }
+      const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+      let appKey: string;
+      let slug: string | null;
+      let rest: string;
+      let base: string;
+      if (mounted !== null) {
+        appKey = mounted[1]!;
+        slug = mounted[2] ?? null;
+        if (slug === 'staff' || slug === 'customer') return;
+        rest = mounted[3]!;
+        base = `/apps/${appKey}/${slug === null ? '' : `${slug}/`}customer/${SHOP_PAGES_FOLDER}/`;
+      } else {
+        const mapping = domainMappingFor(settings, request.host, normalizeHost);
+        // Only a shop's own domain has a pages folder at its root.
+        if (mapping === null || mapping.side !== 'customer') return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        appKey = mapping.appKey;
+        slug = mapping.instance ?? null;
+        rest = rooted![1]!;
+        base = `/${SHOP_PAGES_FOLDER}/`;
+      }
+      const missing = () => reply.code(404).header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      if (surface === undefined || opts.metaDb === undefined || !app.hasDecorator('shopPages')) return missing();
+      const connectionId = connectionForMount(settings, appKey, slug);
+      if (slug !== null && connectionId === null) return missing();
+      if (await app.surfaceGate(surface, request, reply, slug)) return reply;
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const bound = connectionId ?? (slug === null ? await installConnectionOf(opts.metaDb, appKey) : null);
+      let named: string;
+      try {
+        named = decodeURIComponent(rest);
+      } catch {
+        return missing();
+      }
+      return app.shopPages.answer(request, reply, install === null ? null : { appKey, installId: install.id, connectionId: bound }, named, base);
     });
 
     app.addHook('onRequest', async (request, reply) => {
