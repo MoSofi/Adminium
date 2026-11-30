@@ -9,8 +9,11 @@
  * Pure.
  */
 
-/** The block vocabulary and envelope this package speaks. */
-export const KIT_VERSION = '1.0';
+/**
+ * The block vocabulary and envelope this package speaks. 1.1 added pages: a
+ * skin's own pages and an app's contract's page prefix.
+ */
+export const KIT_VERSION = '1.1';
 
 const VERSION_RE = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 

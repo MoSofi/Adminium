@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { validateSkin, type SkinProblem } from '../src/validate.js';
 import { FERNLIGHT, FERNLIGHT_FILES } from './fixtures/fernlight.js';
 import { SHOP_CONTRACT } from './fixtures/shop-contract.js';
+import { SHOP_CONTRACT_PAGES, SKIN_STORY, SKIN_VISITING, STORY_FILES } from './fixtures/our-story.js';
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 type Doc = Record<string, any>;
@@ -27,8 +28,8 @@ describe('validateSkin', () => {
   });
 
   describe('the envelope', () => {
-    it('refuses an unknown key, and names pages as a later kit', () => {
-      expect(refused((s) => { s.pages = {}; })).toContainEqual(expect.stringContaining('pages arrive in a later kit'));
+    it('refuses an unknown key, and pages in a skin written for kit 1.0', () => {
+      expect(refused((s) => { s.pages = {}; })).toContainEqual('skin.json › pages: pages need kit 1.1: say "kit": "1.1"');
       expect(refused((s) => { s.script = 'x'; })).toContainEqual('skin.json › script: unknown key');
     });
     it('refuses a skin for another app, a newer contract or another kit', () => {
@@ -183,5 +184,58 @@ describe('validateSkin', () => {
       expect(refused((s) => { s.styles.header = 'css/other.css'; })).toContainEqual(expect.stringContaining('"css/other.css" is not declared by the package'));
       expect(refused((s) => { s.styles.header = 'img/studio.webp'; })).toContainEqual('skin.json › styles › header: is a .css file of the package');
     });
+  });
+});
+
+describe('pages in a skin (kit 1.1)', () => {
+  const FILES = [...FERNLIGHT_FILES, ...STORY_FILES];
+  /** Fernlight at kit 1.1 with two pages, for the demo shop at 1.1. */
+  const paged = (): Doc => ({ ...(clone(FERNLIGHT) as Doc), kit: '1.1', of: { app: 'demo-shop', contract: '1.1' }, pages: { 'our-story': clone(SKIN_STORY), visiting: clone(SKIN_VISITING) } });
+  const checkPaged = (skin: unknown, files: readonly string[] = FILES) => validateSkin(skin, SHOP_CONTRACT_PAGES, { files });
+  const pagedRefused = (change: (skin: Doc) => void, files: readonly string[] = FILES) => {
+    const skin = paged();
+    change(skin);
+    const result = checkPaged(skin, files);
+    expect(result.ok, 'the change should be refused').toBe(false);
+    return messages(result.problems);
+  };
+
+  it('takes a skin\'s own pages for an app that shows pages', () => {
+    const result = checkPaged(paged());
+    expect(messages(result.problems)).toEqual([]);
+    expect(result.skin?.pages?.['our-story']?.title).toBe('Our story');
+  });
+
+  it('keeps an old skin fitting the new app: Fernlight 1.0 on a contract at kit 1.1 with pages', () => {
+    expect(messages(validateSkin(FERNLIGHT, SHOP_CONTRACT_PAGES, { files: FERNLIGHT_FILES }).problems)).toEqual([]);
+  });
+
+  it('refuses a 1.1 skin for an app whose contract says kit 1.0, as that app\'s own browser would', () => {
+    const skin = paged();
+    delete skin.pages;
+    skin.of.contract = '1.0';
+    expect(messages(check(skin).problems)).toEqual(['skin.json › kit: the skin\'s kit 1.1 needs a newer app: this one speaks 1.0']);
+  });
+
+  it('refuses pages for an app that shows none', () => {
+    const skin = paged();
+    const contract = { ...SHOP_CONTRACT_PAGES };
+    delete contract.pages;
+    expect(messages(validateSkin(skin, contract, { files: FILES }).problems)).toEqual(['skin.json › pages: demo-shop shows no pages of a skin']);
+  });
+
+  it('never puts a page where a route, a screen, a legal page or a sign-in goes', () => {
+    for (const address of ['about', 'basket', 'checkout', 'terms', 'legal-notice', 'sign-in', 'Our-Story', 'a/b']) {
+      expect(pagedRefused((s) => { s.pages[address] = clone(SKIN_VISITING); }), address).toEqual([`skin.json › pages › ${address}: is not an address a page may have (lower-case words and dashes; never a route, a screen, a legal page or a sign-in)`]);
+    }
+  });
+
+  it('checks each page as a skin\'s: declared pictures, the app\'s routes, its own pages', () => {
+    expect(pagedRefused((s) => { s.pages['our-story'].blocks[3].picture.file = 'img/missing.webp'; })).toEqual(['skin.json › pages › our-story › blocks.3.picture.file: file "img/missing.webp" is not declared by the package']);
+    expect(pagedRefused((s) => { s.pages['our-story'].blocks[9].link.to = 'checkout'; })).toEqual(['skin.json › pages › our-story › blocks.9.link.to: to "checkout" is not a route this app has']);
+    expect(pagedRefused((s) => { delete s.pages.visiting; })).toEqual(['skin.json › pages › our-story › blocks.10.link.key: key "visiting" is not one of the skin\'s pages']);
+    expect(pagedRefused((s) => { s.pages.visiting = 'x'; })).toEqual(['skin.json › pages › visiting: a page is { v, title, description, picture?, blocks }']);
+    expect(pagedRefused((s) => { s.pages = []; })).toEqual(['skin.json › pages: pages maps up to 24 addresses to a page']);
+    expect(pagedRefused((s) => { s.pages = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`page-${String(i)}`, clone(SKIN_VISITING)])); })).toEqual(['skin.json › pages: pages maps up to 24 addresses to a page']);
   });
 });
