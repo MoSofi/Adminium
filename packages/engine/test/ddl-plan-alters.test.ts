@@ -611,3 +611,52 @@ describe('applyRenames covers the reference-rewriting paths', () => {
     expect(applied[0]?.to).toBe('u');
   });
 });
+
+/*
+ * MySQL indexes a foreign key's column with an index that leads with it and
+ * refuses to drop that one while no other does (error 1553). A unique set made
+ * with the table is that index for its first column, so taking the set off
+ * goes after the plain index this change adds in its place.
+ */
+describe('planAlters — a unique a link is indexed by, on MySQL', () => {
+  const columns = [
+    col({ name: 'id', logicalType: 'integer', isPrimaryKey: true, nullable: false }),
+    col({ name: 'order_id', logicalType: 'integer', nullable: false }),
+    col({ name: 'variant_id', logicalType: 'integer', nullable: false }),
+  ];
+  const link = fk({
+    id: 'fk:public.lines(order_id)->public.orders(id)',
+    from: { tableId: 'public.lines', columns: ['order_id'] },
+    to: { tableId: 'public.orders', columns: ['id'] },
+    constraintName: 'fk_lines_order_id',
+  });
+  const orders = tbl({ name: 'orders' });
+  const lines = tbl({
+    name: 'lines',
+    columns,
+    uniques: [{ name: 'uq_lines_order_id_variant_id', columns: ['order_id', 'variant_id'] }],
+    indexes: [idx('uq_lines_order_id_variant_id', ['order_id', 'variant_id'], true)],
+  });
+  const without = tbl({ name: 'lines', columns, indexes: [idx('ix_lines_order_id', ['order_id'])] });
+  const my = { dialect: 'mysql' as Dialect, serverVersion: '8.4.0' };
+
+  it('adds the plain index first, then drops the set', () => {
+    const plan = planDdl({ ...my, actual: model([orders, lines], [link]), desired: [without], desiredRelations: [link] });
+    expect(plan.steps.map((s) => [s.kind, s.constraint])).toEqual([
+      ['add-index', 'ix_lines_order_id'],
+      ['drop-unique', 'uq_lines_order_id_variant_id'],
+    ]);
+  });
+
+  it('keeps drops first on Postgres, and where no link leads with the set', () => {
+    const plan = planDdl({ ...pg, actual: model([orders, lines], [link]), desired: [without], desiredRelations: [link] });
+    expect(kinds(plan)).toEqual(['drop-unique', 'add-index']);
+    const plain = planDdl({ ...my, actual: model([orders, lines]), desired: [without] });
+    expect(kinds(plain)).toEqual(['drop-unique', 'add-index']);
+  });
+
+  it('keeps the drop first when the link goes too', () => {
+    const unlinked = planDdl({ ...my, actual: model([orders, lines], [link]), desired: [without], desiredRelations: [] });
+    expect(kinds(unlinked)).toEqual(['drop-fk', 'drop-unique', 'add-index']);
+  });
+});

@@ -419,7 +419,13 @@ export function planDdl(input: PlanInput): Omit<DdlPlan, 'checksum'> {
       desiredFks: desiredRelations.filter((r) => r.from.tableId === desired.id),
     });
     if (isEmptyDefinitionDiff(diff)) continue;
-    planAlters(diff, actual, desired, ctxFor(desired.id), push, warnings);
+    // The columns a foreign key of the table leads with: on MySQL an index must keep leading with each.
+    const linkedLeads = new Set(
+      input.actual.relations
+        .filter((r) => r.kind === 'declared-fk' && r.from.tableId === desired.id)
+        .flatMap((r) => (r.from.columns[0] === undefined ? [] : [r.from.columns[0]])),
+    );
+    planAlters(diff, actual, desired, ctxFor(desired.id), push, warnings, linkedLeads);
   }
 
   // --- 4. drops, in the mirror order ---------------------------------------
@@ -469,9 +475,30 @@ function planAlters(
   ctx: HazardContext,
   push: (made: { step: DdlStep; needsRebuild: boolean }) => DdlStep,
   warnings: { message: string; table: string | null }[],
+  /** The columns the table's foreign keys lead with. */
+  linkedLeads: ReadonlySet<string> = new Set(),
 ): void {
   const id = diff.tableId;
   const lite = ctx.dialect === 'sqlite';
+  /*
+   * MySQL indexes a foreign key's column with an index that leads with it,
+   * and refuses to drop the one that does while no other does (error 1553):
+   * a unique made with the table is that index for its first column. Such a
+   * rule (or index) going is dropped AFTER the indexes this change adds, so
+   * the one that takes its place is there first. Not when an added rule takes
+   * its very name: that one can only be made once it is gone.
+   */
+  const addedNames = new Set([...diff.uniquesAdded.map((u) => u.name), ...diff.indexesAdded.map((i) => i.name)].filter((name): name is string => name !== null && name !== undefined));
+  // A link this change drops needs no index; a rule over a column it drops goes before the column does.
+  const unlinked = new Set(diff.fksRemoved.flatMap((fk) => (fk.columns[0] === undefined ? [] : [fk.columns[0]])));
+  const servesLink = (columns: readonly string[], name: string | null | undefined): boolean =>
+    ctx.dialect === 'mysql' &&
+    columns[0] !== undefined &&
+    linkedLeads.has(columns[0]) &&
+    !unlinked.has(columns[0]) &&
+    !columns.some((column) => diff.removedColumns.includes(column)) &&
+    (name === null || name === undefined || !addedNames.has(name));
+  const lateDrops: { step: DdlStep; needsRebuild: boolean }[] = [];
 
   /**
    * On SQLite, any step the classifier marks `needsRebuild` collapses into ONE
@@ -502,7 +529,9 @@ function planAlters(
   }
   for (const u of diff.uniquesRemoved) {
     // Its own name travels with the step, as a dropped index's does: the compiler must never guess one.
-    emit(make('drop-unique', id, ctx, { constraint: u.name ?? null, summary: `Drop unique constraint on ${u.columns.join(', ')}` }));
+    const made = make('drop-unique', id, ctx, { constraint: u.name ?? null, summary: `Drop unique constraint on ${u.columns.join(', ')}` });
+    if (servesLink(u.columns, u.name)) lateDrops.push(made);
+    else emit(made);
   }
   for (const c of diff.checksRemoved) {
     emit(
@@ -515,7 +544,9 @@ function planAlters(
   }
   for (const i of diff.indexesRemoved) {
     // The index's own name travels with the step: the compiler must never guess one.
-    emit(make('drop-index', id, ctx, { constraint: i.name ?? null, summary: `Drop index ${i.name ?? i.columns.join(', ')}` }));
+    const made = make('drop-index', id, ctx, { constraint: i.name ?? null, summary: `Drop index ${i.name ?? i.columns.join(', ')}` });
+    if (servesLink(i.columns, i.name)) lateDrops.push(made);
+    else emit(made);
   }
   if (diff.pkChanged !== null && diff.pkChanged.from.length > 0) {
     emit(make('drop-pk', id, ctx, { summary: `Drop primary key (${diff.pkChanged.from.join(', ')})` }));
@@ -690,6 +721,8 @@ function planAlters(
           }),
     );
   }
+  // The rules and indexes a link's column was indexed by, once what replaces them is there.
+  for (const made of lateDrops) emit(made);
   for (const fk of diff.fksAdded) {
     /*
      * A link on a column this same change ADDS, nullable with no default, is

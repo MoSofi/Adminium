@@ -320,6 +320,17 @@ export const schemaEditSchema = z.strictObject({
     .max(20)
     .optional(),
   /**
+   * Rules that no two rows hold the same values in several columns together,
+   * taken off tables that exist: each by the table, the columns it covers and
+   * the name the database keeps it under (a constraint's, or a unique
+   * index's). An app's update takes off a set its installed version declared
+   * and the new one does not. Never the table's key.
+   */
+  dropUniques: z
+    .array(z.strictObject({ table: z.string().min(1), columns: z.array(identifierSchema).min(2).max(6), name: z.string().min(1).max(128) }))
+    .max(20)
+    .optional(),
+  /**
    * Links a column that is already there to another table's key: the foreign
    * key a table made with the column would carry (an app's `ticket_id` first
    * made as a plain number, then declared a link). The rows there must
@@ -411,7 +422,7 @@ export interface EditValidationContext {
   maxIdentifierLength: number;
   /** The active snapshot, already override-applied. */
   actual: (Pick<TableModel, 'id' | 'schema' | 'name' | 'kind' | 'system' | 'columns' | 'primaryKey'> &
-    Partial<Pick<TableModel, 'checks'>>)[];
+    Partial<Pick<TableModel, 'checks' | 'uniques' | 'indexes'>>)[];
   /**
    * True when Adminium's own meta tables live in THIS database — the condition
    * that makes the `adminium_` namespace reachable through a source connection
@@ -1033,6 +1044,28 @@ export function validateSchemaEdit(edit: SchemaEdit, ctx: EditValidationContext)
     if (unknown.length > 0) push({ code: 'UNKNOWN_COLUMN', message: `${JSON.stringify(table.id)} has no column ${JSON.stringify(unknown.join(', '))} to index`, ...where });
     if (new Set(entry.columns).size !== entry.columns.length) push({ code: 'DUPLICATE_COLUMN', message: 'an index names each column once', ...where });
     checkIdentifier(entry.name, where);
+  }
+
+  // --- dropUniques ---------------------------------------------------------
+  for (const entry of edit.dropUniques ?? []) {
+    if (refuseProtected(entry.table)) continue;
+    const table = byId.get(entry.table) ?? byName.get(entry.table);
+    if (table === undefined) continue;
+    const where = { table: entry.table, column: entry.columns.at(-1)! };
+    const wanted = [...entry.columns].sort().join('\u0000');
+    const same = (columns: readonly string[]) => [...columns].sort().join('\u0000') === wanted;
+    // The rule by its name, over exactly these columns: a constraint, or a unique index that is not the key.
+    const kept =
+      (table.uniques ?? []).some((unique) => unique.name === entry.name && same(unique.columns)) ||
+      (table.indexes ?? []).some((index) => index.name === entry.name && index.unique && !index.primary && same(index.columns));
+    if (!kept) {
+      push({ code: 'UNKNOWN_COLUMN', message: `${JSON.stringify(table.id)} keeps no unique rule ${JSON.stringify(entry.name)} on ${entry.columns.join(', ')}`, ...where });
+    } else if (same(table.primaryKey)) {
+      push({ code: 'COLUMN_IN_USE', message: `${entry.columns.join(', ')} is the key of ${JSON.stringify(table.id)} and stays unique`, ...where });
+    }
+    if ((edit.addUniques ?? []).some((other) => (other.table === table.id || other.table === table.name) && other.name === entry.name)) {
+      push({ code: 'DUPLICATE_COLUMN', message: `${JSON.stringify(entry.name)} is both dropped and added in this edit`, ...where });
+    }
   }
 
   // --- addForeignKeys ------------------------------------------------------
