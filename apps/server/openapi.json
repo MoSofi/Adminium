@@ -180311,6 +180311,36 @@
                     },
                     "refreshing": {
                       "type": "boolean"
+                    },
+                    "refusedUploads": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decidedAt": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "version",
+                          "reason",
+                          "decidedAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [

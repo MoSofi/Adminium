@@ -355,7 +355,10 @@ package's files.
 ### `GET /api/v1/operator/packages`
 
 The reviews, newest first; `?state=pending` for those waiting. Each:
-`{ "id", "kind", "key", "version", "sha512", "state": "pending" | "passed" | "refused", "source": "upload" | "installed", "reason", "createdAt", "decidedAt" }`.
+`{ "id", "kind", "key", "version", "sha512", "state": "pending" | "passed" | "refused", "source": "upload" | "installed", "reason", "createdAt", "decidedAt" }`. `source` is `upload`, `installed`
+(found installed at start with no verdict, or a kept copy of bytes you passed, passed with them), or
+`catalogue` (an installed add-on whose bytes are the release the catalogue publishes: passed
+without your check, never held).
 
 ### `POST /api/v1/operator/packages/<id>/verdict`
 
