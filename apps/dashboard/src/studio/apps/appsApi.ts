@@ -1090,12 +1090,12 @@ export interface PlannedAppTable {
   /** From an earlier install that used the table it found rather than making it. */
   adopted?: true;
   edits: {
-    kind: 'add-column' | 'widen' | 'set-identity' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link';
+    kind: 'add-column' | 'widen' | 'set-identity' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link' | 'drop-unique';
     column: string;
     from?: string;
     to?: string;
     values?: string[];
-    /** `add-unique`: the columns it must be unique together with. */
+    /** `add-unique`: the columns it must be unique together with; `drop-unique`: the ones it no longer is. */
     with?: string[];
     /** `add-unique` of a set, `add-index`: the rule's own name. */
     name?: string;

@@ -801,6 +801,7 @@
         "enumValues": "{column} akzeptiert zusätzlich {values}.",
         "addUnique": "{column} darf denselben Wert nicht mehr zweimal enthalten.",
         "addUniqueWith": "{column} darf pro {with} denselben Wert nicht mehr zweimal enthalten.",
+        "dropUniqueWith": "{column} darf pro {with} wieder mehrmals denselben Wert enthalten.",
         "addLink": "{column} wird mit {to} verknüpft: Es darf nur auf eine vorhandene Zeile verweisen.",
         "noLoss": "Keine Spalte wird entfernt und keine Daten gehen verloren.",
         "reuseNote": "Die App liest und schreibt die vorhandenen Zeilen.",

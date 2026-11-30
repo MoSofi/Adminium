@@ -524,6 +524,14 @@ function EditsNote({ table }: { table: PlannedAppTable }) {
                 )
               : edit.kind === 'add-link'
                 ? withMono('studio:hostedApps.install.check.addLink', '{column} is linked to {to}: it may only name a row that is there.', 'column', edit.column, { to: edit.to ?? '' })
+              : edit.kind === 'drop-unique'
+                ? withMono(
+                    'studio:hostedApps.install.check.dropUniqueWith',
+                    '{column} may again hold the same value more than once for one {with}.',
+                    'column',
+                    edit.column,
+                    { with: (edit.with ?? []).join(', ') },
+                  )
               : edit.kind === 'add-unique'
                 ? edit.with === undefined || edit.with.length === 0
                   ? withMono('studio:hostedApps.install.check.addUnique', '{column} may no longer hold the same value twice.', 'column', edit.column)
