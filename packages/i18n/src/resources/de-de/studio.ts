@@ -3586,6 +3586,39 @@ export default {
       "title": "Diese Seite ist nicht verfügbar."
     }
   },
+  "surfacesCard": {
+    "title": "Kundenseiten",
+    "alwaysOpen": "Die Rechtstexte und „Vertrag widerrufen“ bleiben auf jeder Seite erreichbar, auch auf einer geschlossenen.",
+    "state": {
+      "open": "Offen",
+      "signedIn": "Nur angemeldet",
+      "group": "Nur Gruppe",
+      "closed": "Geschlossen"
+    },
+    "domains": "Domains",
+    "noDomain": "Noch keine Domain. Fügen Sie unter „Gehostete Apps“ eine hinzu und verschieben Sie sie dann hierher.",
+    "primary": "Hauptdomain · für Links in E-Mails",
+    "makePrimary": "Zur Hauptdomain machen",
+    "moveLabel": "Seite für {host}",
+    "audience": "Wer sie öffnen kann",
+    "audienceOpen": "Für alle offen",
+    "audienceSignedIn": "Angemeldete Kunden",
+    "audienceGroup": "Eingeladene Kunden",
+    "skin": "Skin",
+    "skinInstall": "Wie die Installation",
+    "skinNone": "Das eigene Aussehen des Shops",
+    "alwaysHere": "Hier immer offen: die Rechtstexte und „Vertrag widerrufen“.",
+    "closedStill": "Geschlossen, aber weiter offen: die Rechtstexte und „Vertrag widerrufen“.",
+    "remove": "Seite entfernen",
+    "members": "Eingeladen ({n})",
+    "membersHelp": "Sie melden sich mit der eingeladenen Adresse auf der Domain dieser Seite an. Wer entfernt wird, kommt sofort nicht mehr hinein.",
+    "removeMember": "{email} entfernen",
+    "inviteLabel": "Per E-Mail einladen",
+    "invite": "Einladen",
+    "addLabel": "Seite hinzufügen",
+    "addPlaceholder": "Handel",
+    "add": "Hinzufügen"
+  },
   "appSettings": {
     "notInstalled": "Diese App ist nicht installiert",
     "backToApps": "Zurück zu den Apps",

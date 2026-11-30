@@ -3576,6 +3576,39 @@
       "title": "Cette page n’est pas disponible."
     }
   },
+  "surfacesCard": {
+    "title": "Espaces clients",
+    "alwaysOpen": "Les pages légales et « Résilier un contrat » restent accessibles sur chaque espace, même fermé.",
+    "state": {
+      "open": "Ouvert",
+      "signedIn": "Clients connectés",
+      "group": "Groupe uniquement",
+      "closed": "Fermé"
+    },
+    "domains": "Domaines",
+    "noDomain": "Aucun domaine pour l’instant. Ajoutez-en un dans Applications hébergées, puis déplacez-le ici.",
+    "primary": "Principal · utilisé dans les liens des e-mails",
+    "makePrimary": "Rendre principal",
+    "moveLabel": "Espace de {host}",
+    "audience": "Qui peut l’ouvrir",
+    "audienceOpen": "Ouvert à tous",
+    "audienceSignedIn": "Clients connectés",
+    "audienceGroup": "Clients invités",
+    "skin": "Skin",
+    "skinInstall": "Comme l’installation",
+    "skinNone": "L’apparence propre à la boutique",
+    "alwaysHere": "Toujours ouvert ici : les pages légales et « Résilier un contrat ».",
+    "closedStill": "Fermé, mais toujours ouvert : les pages légales et « Résilier un contrat ».",
+    "remove": "Supprimer l’espace",
+    "members": "Invités ({n})",
+    "membersHelp": "Ils se connectent avec l’adresse invitée, sur le domaine de cet espace. Retirer quelqu’un lui ferme l’accès aussitôt.",
+    "removeMember": "Retirer {email}",
+    "inviteLabel": "Inviter par e-mail",
+    "invite": "Inviter",
+    "addLabel": "Ajouter un espace",
+    "addPlaceholder": "Professionnels",
+    "add": "Ajouter"
+  },
   "appSettings": {
     "notInstalled": "Cette app n’est pas installée",
     "backToApps": "Retour aux apps",

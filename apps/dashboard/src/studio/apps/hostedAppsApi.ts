@@ -19,6 +19,10 @@ export interface SurfaceAppTarget {
   side: SurfaceSide;
   /** Which instance this host serves; absent is the app's own mount. */
   instance?: string;
+  /** Which customer surface of the install this host serves; absent is surface one. */
+  surface?: string;
+  /** The host the surface's mail links use. */
+  primary?: true;
 }
 
 /** A host mapped to the add-on pages a stranger sees (`/x/…`): `/` sends a visitor to `home`. */
@@ -149,6 +153,10 @@ export interface DomainRow {
   side: SurfaceSide;
   /** Instance this host serves; `''` is the app's own mount. */
   instance: string;
+  /** The customer surface it serves; `''` is surface one. Set on the app page's surfaces card, carried here. */
+  surface?: string;
+  /** The surface's mail links use this host. */
+  primary?: boolean;
   /** The pages host's home page; `''` until one is picked. */
   home: string;
 }
@@ -183,6 +191,9 @@ export function domainsFromRows(rows: readonly DomainRow[]): Record<string, Surf
       // Omitted rather than empty: absent IS "the app's own mount", and the
       // server's schema takes no empty string for a slug.
       ...(row.instance === '' ? {} : { instance: row.instance }),
+      // A customer side's surface and primary, kept as the surfaces card set them.
+      ...(row.side !== 'customer' || row.surface === undefined || row.surface === '' ? {} : { surface: row.surface }),
+      ...(row.side === 'customer' && row.primary === true ? { primary: true as const } : {}),
     };
   }
   return out;
@@ -240,4 +251,119 @@ export function instancesFromRows(rows: InstanceRow[]): Record<string, SurfaceIn
     (map[row.appKey] ??= []).push({ slug: row.slug.trim(), connectionId: row.connectionId });
   }
   return map;
+}
+
+/* --- customer surfaces ----------------------------------------------------- */
+
+export type SurfaceAudience = 'open' | 'signed-in' | 'group';
+
+/** One customer surface of an install, as the surfaces card shows it. */
+export interface CustomerSurfaceDto {
+  id: string;
+  /** The owner's name; null for surface one when none was given (the app's own name shows). */
+  name: string | null;
+  audience: SurfaceAudience;
+  open: boolean;
+  /** A skin package key; null for the shop's own look; absent for the install's own. */
+  skin?: string | null;
+  /** Its hosts, the primary first. */
+  domains: string[];
+  primary: string | null;
+  members: number;
+}
+
+export interface CustomerSurfacesReply {
+  surfaces: CustomerSurfaceDto[];
+  skins: { key: string; name: string }[];
+  most: number;
+}
+
+/** What a save sends for one surface: everything but what the server works out. */
+export interface CustomerSurfaceInput {
+  id: string;
+  name?: string | null;
+  audience?: SurfaceAudience;
+  open?: boolean;
+  skin?: string | null;
+}
+
+export interface SurfaceMemberDto {
+  id: string;
+  email: string;
+  invitedAt: number;
+}
+
+export const customerSurfacesKey = (address: string) => ['surfaces', 'customer', address] as const;
+
+export function customerSurfacesQuery(address: string) {
+  return queryOptions({
+    queryKey: customerSurfacesKey(address),
+    queryFn: () => api.get<CustomerSurfacesReply>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces`),
+  });
+}
+
+/** The install's customer surfaces, saved whole: one left out goes (surface one never does). */
+export function saveCustomerSurfaces(address: string, surfaces: readonly CustomerSurfaceInput[]): Promise<CustomerSurfacesReply> {
+  return api.put<CustomerSurfacesReply>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces`, { surfaces });
+}
+
+/** What a save sends for a surface as the server listed it. */
+export function surfaceInput(surface: CustomerSurfaceDto): CustomerSurfaceInput {
+  return {
+    id: surface.id,
+    ...(surface.name === null ? {} : { name: surface.name }),
+    audience: surface.audience,
+    open: surface.open,
+    ...(surface.skin === undefined ? {} : { skin: surface.skin }),
+  };
+}
+
+export const surfaceMembersKey = (address: string, surface: string) => ['surfaces', 'customer', address, 'members', surface] as const;
+
+export function surfaceMembersQuery(address: string, surface: string) {
+  return queryOptions({
+    queryKey: surfaceMembersKey(address, surface),
+    queryFn: () => api.get<{ members: SurfaceMemberDto[] }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/members`),
+  });
+}
+
+export function inviteSurfaceMember(address: string, surface: string, email: string): Promise<{ member: SurfaceMemberDto; created: boolean }> {
+  return api.post<{ member: SurfaceMemberDto; created: boolean }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/members`, { email });
+}
+
+export function removeSurfaceMember(address: string, surface: string, id: string): Promise<{ members: SurfaceMemberDto[] }> {
+  return api.delete<{ members: SurfaceMemberDto[] }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/members/${id}`);
+}
+
+/**
+ * The domain map with one host moved to a surface (`''` is surface one) or
+ * made its surface's primary: every other host of that surface loses the
+ * mark, so mail links name one host.
+ */
+export function domainsWith(
+  domains: Record<string, SurfaceDomainTarget>,
+  host: string,
+  change: { surface?: string; primary?: true },
+): Record<string, SurfaceDomainTarget> {
+  const target = domains[host];
+  if (target === undefined || isPagesTarget(target)) return domains;
+  const surface = change.surface ?? target.surface ?? '';
+  const moved: SurfaceAppTarget = { appKey: target.appKey, side: target.side, ...(target.instance === undefined ? {} : { instance: target.instance }), ...(surface === '' || surface === 'main' ? {} : { surface }) };
+  const sameSurface = (other: SurfaceAppTarget) => other.appKey === moved.appKey && other.side === moved.side && (other.instance ?? '') === (moved.instance ?? '') && (other.surface ?? 'main') === (moved.surface ?? 'main');
+  const out: Record<string, SurfaceDomainTarget> = {};
+  for (const [name, other] of Object.entries(domains)) {
+    if (name === host) {
+      // Moved to another surface it starts as no surface's primary; made primary, it is.
+      out[name] = change.primary === true ? { ...moved, primary: true } : change.surface === undefined && target.primary === true ? { ...moved, primary: true } : moved;
+      continue;
+    }
+    if (change.primary === true && !isPagesTarget(other) && other.primary === true && sameSurface(other)) {
+      const { primary: _primary, ...rest } = other;
+      void _primary;
+      out[name] = rest;
+      continue;
+    }
+    out[name] = other;
+  }
+  return out;
 }

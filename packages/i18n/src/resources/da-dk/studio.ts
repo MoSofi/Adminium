@@ -3586,6 +3586,39 @@ export default {
       "title": "Denne side er ikke tilgængelig."
     }
   },
+  "surfacesCard": {
+    "title": "Kundeflader",
+    "alwaysOpen": "De juridiske sider og “Fortryd en aftale” er åbne på alle flader, også en lukket.",
+    "state": {
+      "open": "Åben",
+      "signedIn": "Kun loggede ind",
+      "group": "Kun gruppe",
+      "closed": "Lukket"
+    },
+    "domains": "Domæner",
+    "noDomain": "Intet domæne endnu. Tilføj et under Hostede apps, og flyt det så hertil.",
+    "primary": "Primært · bruges i links i e-mails",
+    "makePrimary": "Gør primært",
+    "moveLabel": "Flade for {host}",
+    "audience": "Hvem kan åbne den",
+    "audienceOpen": "Åben for alle",
+    "audienceSignedIn": "Kunder, der er logget ind",
+    "audienceGroup": "Inviterede kunder",
+    "skin": "Skin",
+    "skinInstall": "Som installationen",
+    "skinNone": "Butikkens eget udseende",
+    "alwaysHere": "Altid åbent her: de juridiske sider og “Fortryd en aftale”.",
+    "closedStill": "Lukket, men stadig åbent: de juridiske sider og “Fortryd en aftale”.",
+    "remove": "Fjern flade",
+    "members": "Inviterede ({n})",
+    "membersHelp": "De logger ind med den inviterede adresse på denne flades domæne. Fjerner du nogen, lukkes den for dem med det samme.",
+    "removeMember": "Fjern {email}",
+    "inviteLabel": "Invitér via e-mail",
+    "invite": "Invitér",
+    "addLabel": "Tilføj en flade",
+    "addPlaceholder": "Forhandlere",
+    "add": "Tilføj"
+  },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",
     "backToApps": "Tilbage til apps",

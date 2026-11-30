@@ -3586,6 +3586,39 @@ export default {
       "title": "Tato stránka není dostupná."
     }
   },
+  "surfacesCard": {
+    "title": "Zákaznické prostory",
+    "alwaysOpen": "Právní stránky a „Odstoupit od smlouvy“ zůstávají otevřené na každém prostoru, i na zavřeném.",
+    "state": {
+      "open": "Otevřeno",
+      "signedIn": "Jen přihlášení",
+      "group": "Jen skupina",
+      "closed": "Zavřeno"
+    },
+    "domains": "Domény",
+    "noDomain": "Zatím žádná doména. Přidejte ji v Hostovaných aplikacích a pak ji přesuňte sem.",
+    "primary": "Hlavní · použitá v odkazech v e-mailech",
+    "makePrimary": "Nastavit jako hlavní",
+    "moveLabel": "Prostor pro {host}",
+    "audience": "Kdo jej může otevřít",
+    "audienceOpen": "Otevřeno všem",
+    "audienceSignedIn": "Přihlášení zákazníci",
+    "audienceGroup": "Pozvaní zákazníci",
+    "skin": "Vzhled",
+    "skinInstall": "Stejně jako instalace",
+    "skinNone": "Vlastní vzhled obchodu",
+    "alwaysHere": "Zde vždy otevřeno: právní stránky a „Odstoupit od smlouvy“.",
+    "closedStill": "Zavřeno, ale stále otevřeno: právní stránky a „Odstoupit od smlouvy“.",
+    "remove": "Odebrat prostor",
+    "members": "Pozvaní ({n})",
+    "membersHelp": "Přihlašují se pozvanou adresou na doméně tohoto prostoru. Odebraný člověk ztratí přístup okamžitě.",
+    "removeMember": "Odebrat {email}",
+    "inviteLabel": "Pozvat e-mailem",
+    "invite": "Pozvat",
+    "addLabel": "Přidat prostor",
+    "addPlaceholder": "Velkoobchod",
+    "add": "Přidat"
+  },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",
     "backToApps": "Zpět na aplikace",

@@ -3586,6 +3586,39 @@ export default {
       "title": "此页面不可用。"
     }
   },
+  "surfacesCard": {
+    "title": "客户界面",
+    "alwaysOpen": "法律页面和“撤销合同”在每个界面上都保持开放，即使界面已关闭。",
+    "state": {
+      "open": "开放",
+      "signedIn": "仅限已登录",
+      "group": "仅限群组",
+      "closed": "已关闭"
+    },
+    "domains": "域名",
+    "noDomain": "还没有域名。请先在“托管应用”中添加，再移到这里。",
+    "primary": "主域名 · 用于邮件链接",
+    "makePrimary": "设为主域名",
+    "moveLabel": "{host} 的界面",
+    "audience": "谁可以打开",
+    "audienceOpen": "对所有人开放",
+    "audienceSignedIn": "已登录的客户",
+    "audienceGroup": "受邀客户",
+    "skin": "外观",
+    "skinInstall": "与安装相同",
+    "skinNone": "商店自己的外观",
+    "alwaysHere": "此处始终开放：法律页面和“撤销合同”。",
+    "closedStill": "已关闭，但仍开放：法律页面和“撤销合同”。",
+    "remove": "移除界面",
+    "members": "已邀请（{n}）",
+    "membersHelp": "他们使用受邀地址在此界面的域名上登录。移除某人后，此界面会立即对其关闭。",
+    "removeMember": "移除 {email}",
+    "inviteLabel": "通过邮件邀请",
+    "invite": "邀请",
+    "addLabel": "添加界面",
+    "addPlaceholder": "批发",
+    "add": "添加"
+  },
   "appSettings": {
     "notInstalled": "此应用未安装",
     "backToApps": "返回应用",
