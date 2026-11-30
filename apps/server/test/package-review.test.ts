@@ -40,6 +40,7 @@ import { forgetSkinVerdicts } from '../src/skins/state.js';
 import { useOwnCodePolicy } from '../src/trial/own-code.js';
 import { ORDINARY_POLICY, trialPolicy } from '../src/trial/policy.js';
 import { packageTarball } from './app-bundle-helpers.js';
+import { installHarness } from './app-install-harness.js';
 import { makeEnv } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -267,6 +268,34 @@ describe('uploads the server operator checks', () => {
     const open = await routes({}, 0);
     expect((await open.upload(localTarball('local-three'))).statusCode).toBe(200);
     await open.close();
+  });
+});
+
+describe('an uploaded app bundle the operator checks', () => {
+  it('is held from install until its bytes pass, and then installs', async () => {
+    let reviews: PackageReviews | null = null;
+    const harness = await installHarness('sqlite', {
+      packageReviews: (meta, store) => (reviews = createPackageReviews({ meta, on: true, perDay: 10, stores: { 'add-on': store, app: store } })),
+    });
+    try {
+      const manifest = {
+        kind: 'app', manifestVersion: 1, key: 'sample-desk', name: 'Sample Desk', version: '1.0.0', publisher: { id: 'local', name: 'A studio' }, license: 'MIT',
+        description: { key: 'd', fallback: 'A desk.' }, categories: ['operations'], compatibility: { minAdminiumVersion: '0.1.0', engines: ['postgres', 'mysql', 'sqlite'] },
+        requiredSchema: { tables: [{ ref: 'tickets', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'title', type: 'text', maxLength: 80 }] }] },
+        pages: [{ ref: 'desk-tickets', template: 'page-crud', title: { key: 't', fallback: 'Tickets' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'tickets' } }],
+        frontends: [{ side: 'staff', kind: 'spa' }],
+      };
+      const held = await harness.install(manifest);
+      expect(held.statusCode, held.body).toBe(409);
+      expect((held.json() as unknown as { error: { code: string } }).error.code).toBe('PACKAGE_UNDER_REVIEW');
+      const [row] = await packageReviewsRepo(harness.meta).list();
+      expect(row).toMatchObject({ kind: 'app', key: 'sample-desk', version: '1.0.0', state: 'pending' });
+      await reviews!.verdict(row!.id, { verdict: 'pass', sha512: row!.sha512, reason: null }, REQUEST);
+      const installed = await harness.install(manifest);
+      expect(installed.statusCode, installed.body).toBe(200);
+    } finally {
+      await harness.close();
+    }
   });
 });
 

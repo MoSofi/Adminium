@@ -97,6 +97,8 @@ export interface HarnessOptions {
   can?: (permission: string) => boolean;
   /** More routes beside the app routes, built from the same deps (signed in the same way). */
   routes?: (deps: AppRoutesDeps) => readonly FastifyPluginAsyncZod[];
+  /** The operator's check of uploaded packages, over the harness's own meta store and app store. */
+  packageReviews?: (meta: MetaDb, store: AppRoutesDeps['store']) => NonNullable<AppRoutesDeps['packageReviews']>;
 }
 
 const memoryFiles = {
@@ -182,6 +184,7 @@ export async function installHarness(dialect: Dialect, options: HarnessOptions =
   const appDeps: AppRoutesDeps = {
     meta,
     store,
+    ...(options.packageReviews === undefined ? {} : { packageReviews: options.packageReviews(meta, store) }),
     files: appFiles,
     installed: createInstalledApps({
       store,
