@@ -23,10 +23,11 @@
  * A stage of an update and of a folder apply, after the tables (the link
  * column and the linked table are there) and before the derived columns (a
  * copy read through the new link is worked out from the links made here),
- * before the new version is recorded. Run on the update that brings it: one
- * the version before already declared is not run again. Run twice (an update
- * finished again) it writes nothing more. A fresh install never runs it: the
- * app's `seeds` say what a new install starts with.
+ * before the new version is recorded. Run on the update that first retires the
+ * column: one the version before already retired is not run again, whatever
+ * its entry says now. Run twice (an update finished again) it writes nothing
+ * more. A fresh install never runs it: the app's `seeds` say what a new
+ * install starts with.
  *
  * The links are written directly, in one transaction of the app's database,
  * never through a save: nobody changed the row, so no stamp moves and no rule
@@ -82,11 +83,17 @@ function retiredOf(document: unknown): { table: string; retired: RetiredColumn; 
   });
 }
 
-/** The retired columns this version declares that the version before did not. */
+/**
+ * The columns this version retires that the version before did not. By the
+ * table and the column alone: a later version that changes the entry (its
+ * rows, its link) does not run it again, so a product the owner took out of
+ * its category since is never filed back.
+ */
 export function addedRetirements(previous: unknown, manifest: Manifest): RetiredStep[] {
-  const before = new Set(retiredOf(previous).map(({ table, retired }) => canonicalJson({ table, retired })));
+  const key = (table: string, retired: RetiredColumn): string => canonicalJson({ table, column: retired.column });
+  const before = new Set(retiredOf(previous).map(({ table, retired }) => key(table, retired)));
   return retiredOf(manifest)
-    .filter(({ table, retired }) => !before.has(canonicalJson({ table, retired })))
+    .filter(({ table, retired }) => !before.has(key(table, retired)))
     .map(({ table, retired, columns }) => {
       const to = retired.link === undefined ? undefined : (columns ?? []).find((column) => column.ref === retired.link!.to);
       return { table, retired, linked: typeof to?.references === 'string' ? to.references : null };

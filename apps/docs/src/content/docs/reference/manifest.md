@@ -2576,7 +2576,7 @@ own categories) is the usual case:
 | `link.by` | with `link` | The column of the table `to` points at that an old value is compared with: its key, or a `unique` column. |
 | `link.rows` | no | 1–200 rows written into that table while it is empty. A value is a plain value or `{ "@t": { "en-US": "…", … } }` (US English among the languages), as in [`seeds`](#seeds-and-widgets); each row carries its `by` value as a plain text or number, no two the same. |
 
-The update that first declares an entry, and only that one:
+The update that first retires a column, and only that one (a later version that changes the entry does not run it again):
 
 1. **Makes the column optional**, where it requires a value and has no default: Postgres drops NOT
    NULL, MySQL modifies the column with its own type, SQLite rebuilds the table. The values it

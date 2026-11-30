@@ -140,6 +140,10 @@ for (const [dialect, reachable] of LEGS) {
     it('run twice, writes no row twice and moves no link set by hand', async () => {
       const steps = addedRetirements(app('0.1.0'), app('0.1.1') as unknown as Manifest);
       expect(steps.map((step) => [step.table, step.retired.column, step.linked])).toEqual([['products', 'category', 'categories']]);
+      // A later version whose entry for the same column says something else does not run it again.
+      const changed = JSON.parse(JSON.stringify(app('0.1.2'))) as { requiredSchema: { tables: { ref: string; retired?: { link: { rows: unknown[] } }[] }[] } };
+      changed.requiredSchema.tables.find((table) => table.ref === 'products')!.retired![0]!.link.rows.splice(2);
+      expect(addedRetirements(app('0.1.1'), changed as unknown as Manifest)).toEqual([]);
       const { db, dialect: engine } = await s.manager.data(s.connectionId);
       const coasters = (await categories())[0]!.id;
       await s.rows(`update shop_products set category_id = ${String(coasters)} where id = 12`);
