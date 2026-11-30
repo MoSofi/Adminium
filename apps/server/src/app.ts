@@ -51,6 +51,7 @@ import { registerSharedHosts, type SharedHostsOptions } from './desktop/shared-h
 import { MILO_LOADER_PATH } from './plugins/surface-index.js';
 import { DEV_BUILD_ADDRESS, isHostReservedPath, MAIL_DOOR_PREFIX, PAY_PREFIX, surfacesPlugin } from './plugins/surfaces.js';
 import { createPackageReviews, NO_PACKAGE_REVIEWS } from './add-ons/package-review.js';
+import { publishedReleases } from './add-ons/catalog.js';
 import { createAddOnStore } from './add-ons/store.js';
 import { createAppStore } from './apps/store.js';
 import {
@@ -673,6 +674,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
           on: env.ADMINIUM_PACKAGE_REVIEW === 'operator',
           perDay: env.ADMINIUM_PACKAGE_UPLOADS_PER_DAY,
           stores: { 'add-on': createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }), app: createAppStore({ dataDir: env.ADMINIUM_DATA_DIR }) },
+          // A catalogue add-on installed before downloads recorded their hash is the catalogue's: never held.
+          catalogue: publishedReleases(createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR })),
         });
   app.decorate('packageReviews', packageReviews);
   await app.register(surfacesPlugin, {

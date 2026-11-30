@@ -56,6 +56,8 @@ export const PREVIEW_TICKET_MS = 5 * 60_000;
 export const PREVIEW_SESSION_MS = 15 * 60_000;
 /** The preview's cookie. */
 export const PREVIEW_COOKIE = 'adminium_package_preview';
+/** How long Studio keeps telling the admin of a refused upload. */
+export const REFUSED_NOTICE_MS = 30 * 24 * 60 * 60 * 1000;
 /** How long an answer of {@link PackageReviews.held} is kept before it is read again. */
 const HELD_MEMO_MS = 30_000;
 
@@ -118,6 +120,13 @@ export interface PackageReviewsOptions {
   /** `ADMINIUM_PACKAGE_UPLOADS_PER_DAY`. */
   perDay: number;
   stores: Record<PackageReviewKind, Pick<AddOnStore, 'dirFor' | 'removeVersion'>>;
+  /**
+   * The add-on releases the catalogue publishes, `key@version` → `sha512-…`,
+   * as this server last fetched them (the cached feed a catalogue download is
+   * checked against). An installed add-on whose bytes are a published release
+   * is the catalogue's, and is never held. Absent: none known.
+   */
+  catalogue?: (() => Promise<ReadonlyMap<string, string>>) | undefined;
   now?: () => number;
 }
 
@@ -137,8 +146,21 @@ export interface PackageReviews {
    * review off, or when its bytes are vouched for.
    */
   recordUpload(input: { kind: PackageReviewKind; key: string; version: string; sha512: string; userId: string | null }): Promise<PackageReview | null>;
+  /**
+   * A kept copy repacked from a tree whose bytes the operator passed: its own
+   * hash is passed too (the same files), so a package put back from it after a
+   * redeploy is served at once. Nothing with review off, or when the tree's
+   * bytes have no pass.
+   */
+  carryPass(input: { kind: PackageReviewKind; key: string; version: string; treeSha512: string; copySha512: string }): Promise<boolean>;
   /** Installed packages that are held and were never told: a `pending` row each, told. Returns how many. */
   sweep(installed: readonly { kind: PackageReviewKind; key: string; version: string }[]): Promise<number>;
+  /**
+   * Uploads the operator refused in the last {@link REFUSED_NOTICE_MS} whose
+   * version was not checked again since: what Studio tells the admin, with the
+   * operator's words. Empty with review off.
+   */
+  recentRefusals(): Promise<{ kind: PackageReviewKind; key: string; version: string; reason: string | null; decidedAt: number }[]>;
   /** The newest row for a package version's current bytes; null when none. */
   reviewOf(kind: PackageReviewKind, key: string, version: string): Promise<PackageReview | null>;
   /** The operator's verdict, bound to the bytes it read. */
@@ -204,8 +226,30 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
     return (await r().ofVersion('app', key, version)).length === 0;
   }
 
+  /**
+   * Bytes the catalogue publishes for this release: recorded as a passed
+   * review from the catalogue (never as trust for deciding code), once.
+   * Covers a catalogue add-on installed before downloads recorded their hash.
+   */
+  async function catalogueRelease(kind: PackageReviewKind, key: string, version: string, sha512: string): Promise<boolean> {
+    if (kind !== 'add-on' || opts.catalogue === undefined) return false;
+    let published: string | undefined;
+    try {
+      published = (await opts.catalogue()).get(`${key}@${version}`);
+    } catch {
+      return false;
+    }
+    if (published !== sha512) return false;
+    const rows = await r().ofVersion(kind, key, version);
+    if (!rows.some((row) => row.sha512 === sha512 && row.state === 'passed')) {
+      await r().create({ kind, key, version, sha512, source: 'catalogue', state: 'passed' }, now());
+    }
+    return true;
+  }
+
   async function heldNow(kind: PackageReviewKind, key: string, version: string): Promise<Held | null> {
     const sha512 = await integrityOf(kind, key, version);
+    if (sha512 !== null && (await catalogueRelease(kind, key, version, sha512))) return null;
     const rows = await r().ofVersion(kind, key, version);
     // No pin to read: what was installed cannot be told from what is on disk, so it is held (said as refused when it was, and removed).
     if (sha512 === null) {
@@ -269,6 +313,17 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
       await told(row);
       return row;
     },
+    async carryPass(input) {
+      if (!on) return false;
+      const rows = await r().ofVersion(input.kind, input.key, input.version);
+      if (!rows.some((row) => row.sha512 === input.treeSha512 && row.state === 'passed')) return false;
+      if (rows.some((row) => row.sha512 === input.copySha512 && row.state === 'passed')) return true;
+      // A refusal of the copy's bytes stands: a pass of the original does not undo it.
+      if (rows.some((row) => row.sha512 === input.copySha512 && row.state === 'refused')) return false;
+      await r().create({ kind: input.kind, key: input.key, version: input.version, sha512: input.copySha512, source: 'installed', state: 'passed' }, now());
+      forget();
+      return true;
+    },
     async sweep(installed) {
       if (!on) return 0;
       let count = 0;
@@ -276,6 +331,7 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
         const sha512 = await integrityOf(pkg.kind, pkg.key, pkg.version);
         if (sha512 === null) continue;
         if (await vouched(pkg.kind, pkg.key, pkg.version, sha512)) continue;
+        if (await catalogueRelease(pkg.kind, pkg.key, pkg.version, sha512)) continue;
         const rows = (await r().ofVersion(pkg.kind, pkg.key, pkg.version)).filter((row) => row.sha512 === sha512);
         if (rows.length > 0) continue;
         const row = await r().create({ kind: pkg.kind, key: pkg.key, version: pkg.version, sha512, source: 'installed' }, now());
@@ -283,6 +339,19 @@ export function createPackageReviews(opts: PackageReviewsOptions): PackageReview
         count += 1;
       }
       return count;
+    },
+    async recentRefusals() {
+      if (!on) return [];
+      const since = now() - REFUSED_NOTICE_MS;
+      const newest = new Map<string, PackageReview>();
+      // Newest first: the first row seen for a version is its latest word.
+      for (const row of await r().list({ limit: 500 })) {
+        const id = `${row.kind}:${row.key}@${row.version}`;
+        if (!newest.has(id)) newest.set(id, row);
+      }
+      return [...newest.values()]
+        .filter((row) => row.state === 'refused' && row.source === 'upload' && (row.decidedAt ?? 0) >= since)
+        .map((row) => ({ kind: row.kind, key: row.key, version: row.version, reason: row.reason, decidedAt: row.decidedAt ?? row.createdAt }));
     },
     async reviewOf(kind, key, version) {
       const sha512 = await integrityOf(kind, key, version);

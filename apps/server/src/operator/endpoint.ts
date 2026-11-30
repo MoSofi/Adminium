@@ -152,7 +152,7 @@ const packageReview = z.object({
   version: z.string(),
   sha512: z.string(),
   state: z.enum(PACKAGE_REVIEW_STATES),
-  source: z.enum(['upload', 'installed']),
+  source: z.enum(['upload', 'installed', 'catalogue']),
   reason: z.string().nullable(),
   createdAt: z.number(),
   decidedAt: z.number().nullable(),

@@ -75,6 +75,9 @@ async function stageTree(files: Record<string, string>): Promise<void> {
   });
 }
 
+/** What the copies asked the operator's check to carry over. */
+let carried: { kind: string; key: string; version: string; treeSha512: string; copySha512: string }[] = [];
+
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'package-copies-'));
   store = createAddOnStore({ dataDir: join(root, 'data') });
@@ -83,6 +86,7 @@ beforeEach(async () => {
   destinationId = 'dst_remote';
   recorded = [];
   logs = [];
+  carried = [];
 
   copies = createPackageCopies({
     files: {
@@ -128,6 +132,13 @@ beforeEach(async () => {
     log: (level, message) => logs.push({ level, message }),
     // Trust is its own suite's subject (`door-restore-trust.test.ts`): here nothing is trusted.
     trust: { kept: async () => undefined, original: async () => false, record: async () => undefined },
+    // The operator's pass is its own suite's subject (`package-review.test.ts`): here what is asked of it is recorded.
+    reviews: {
+      carryPass: async (input) => {
+        carried.push(input);
+        return true;
+      },
+    },
   });
 });
 
@@ -146,6 +157,8 @@ describe('keeping a copy', () => {
     expect(objects.size).toBe(1);
     // Both columns, in one write: half a copy cannot be acted on.
     expect(recorded).toEqual([{ id: 'mft_01', copy: { fileId: kept?.fileId, integrity: kept?.integrity } }]);
+    // The operator's pass of the tree's bytes is offered to the copy: the same files under another hash.
+    expect(carried).toEqual([{ kind: 'add-on', key: 'render-kit', version: '1.0.0', treeSha512: (await store.verifyTree('render-kit', '1.0.0')).integrity, copySha512: kept?.integrity }]);
   });
 
   it('keeps nothing when the only destination is the disk being emptied', async () => {

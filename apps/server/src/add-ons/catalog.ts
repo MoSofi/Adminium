@@ -401,6 +401,27 @@ export function unavailableRefusal(
  * parse alone would report; and a v2 row carries no `minAdminiumVersion`, so
  * reading one would mean either inventing a floor or reinstating the hole.
  */
+/**
+ * The releases the cached catalogue publishes, `key@version` → its integrity:
+ * the same rows a catalogue download is checked against. Read again only when
+ * the cache was fetched anew; empty without a readable cache.
+ */
+export function publishedReleases(store: { readCatalogCache(): Promise<{ fetchedAt: number; document: unknown } | null> }): () => Promise<ReadonlyMap<string, string>> {
+  let kept: { fetchedAt: number; releases: ReadonlyMap<string, string> } | null = null;
+  return async () => {
+    const cached = await store.readCatalogCache();
+    if (cached === null || !isCurrentCatalogFormat(cached.document)) return new Map();
+    if (kept?.fetchedAt === cached.fetchedAt) return kept.releases;
+    const releases = new Map<string, string>();
+    for (const row of (cached.document as { addOns: unknown[] }).addOns) {
+      const entry = row as { key?: unknown; version?: unknown; integrity?: unknown };
+      if (typeof entry.key === 'string' && typeof entry.version === 'string' && typeof entry.integrity === 'string') releases.set(`${entry.key}@${entry.version}`, entry.integrity);
+    }
+    kept = { fetchedAt: cached.fetchedAt, releases };
+    return releases;
+  };
+}
+
 export function isCurrentCatalogFormat(document: unknown): boolean {
   return (
     typeof document === 'object' &&

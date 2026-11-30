@@ -5066,6 +5066,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       });
 
       let restoredApp = false;
@@ -5568,6 +5569,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       }).keep(installed),
     log: (message, data) => app.log.warn(data, message),
   });
