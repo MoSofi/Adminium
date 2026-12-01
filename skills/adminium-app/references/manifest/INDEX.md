@@ -63,7 +63,7 @@
 | `references/manifest/whose-a-row-is.md` | Whose a row is | 7636 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7680 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 1960 |
-| `references/manifest/roles.md` | Roles | 7200 |
+| `references/manifest/roles.md` | Roles | 7329 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 4198 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 3087 |
 | `references/manifest/settings.md` | Settings | 1211 |
@@ -90,6 +90,6 @@
 | `references/manifest/texts--texttemplates.md` | Texts — textTemplates | 2108 |
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3006 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
-| `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 898 |
+| `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 
 More: `references/manifest/INDEX-2.md`

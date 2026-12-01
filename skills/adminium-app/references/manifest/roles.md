@@ -39,8 +39,9 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
 role's table and row limits. It is how a shop's owner answers a customer's request without being
-the Super Admin. It reaches only the apps whose roles give it to the person: those apps' people
-tables, the copies they declare (with the add-on rows those copies' links reach) and their
+the Super Admin. It reaches only the installs whose roles give it to the person, never another
+install of the same app on the server (from 0.3.84; one app installed on two databases is two
+businesses): those installs' people tables, the copies they declare (with the add-on rows those copies' links reach) and their
 outboxes, the consent rows about those rows, and what Adminium keeps about them (campaign mail,
 documents, payments, rule runs, notifications and files of those rows). Never another app's people,
 never the do-not-email list or a forms add-on's answers (the server's), never a store that only
