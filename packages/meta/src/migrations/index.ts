@@ -156,7 +156,7 @@ import { up as up0155 } from './0155_consent_confirmations.js';
 import { up as up0156 } from './0156_package_reviews.js';
 import { up as up0157 } from './0157_customer_surfaces.js';
 import { up as up0158 } from './0158_row_surfaces.js';
-import { up as up0158f } from './0158_app_forks.js';
+import { up as up0159 } from './0159_app_forks.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -300,5 +300,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0156_package_reviews', up: up0156 },
   { name: '0157_customer_surfaces', up: up0157 },
   { name: '0158_row_surfaces', up: up0158 },
-  { name: '0158_app_forks', up: up0158f },
+  { name: '0159_app_forks', up: up0159 },
 ];

@@ -179,7 +179,7 @@ export interface AppForkBuild {
 }
 
 /**
- * The owner's own copy of an installed app (wave 0158). `app`: the whole
+ * The owner's own copy of an installed app (wave 0159). `app`: the whole
  * app, detached in place; it takes no update from its publisher. `customer`:
  * the customer screens only, served from `build` once one is uploaded; the
  * rest of the app keeps its updates.

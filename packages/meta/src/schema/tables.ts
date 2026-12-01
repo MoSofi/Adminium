@@ -1245,7 +1245,7 @@ export interface AdminiumManifestsTable {
   installedAt: Ts;
   updatedAt: Ts;
   /**
-   * The owner's own copy (wave 0158): `{ app?, customer? }`, each saying who
+   * The owner's own copy (wave 0159): `{ app?, customer? }`, each saying who
    * made it, when and from which version, and for the customer screens the
    * build that serves them. Null while the install follows its publisher.
    * Read with `readAppFork`.
