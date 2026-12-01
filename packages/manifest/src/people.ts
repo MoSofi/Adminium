@@ -115,9 +115,9 @@ export const publicConsentSchema = z
     /**
      * A ticked yes counts only once the person confirms it by a click in a
      * mail (double opt-in). `true`: always. `by-country`: where the business
-     * is in a country that expects it (Germany), as the database's time zone
-     * tells, and wherever no time zone is set. Until the click nothing is
-     * logged and the tick's column stays off.
+     * is in the EU or the EEA, by the country its owner set, else by the
+     * database's time zone, else always. Until the click nothing is logged
+     * and the tick's column stays off.
      */
     confirm: z.union([z.literal(true), z.literal(CONFIRM_BY_COUNTRY)]).optional(),
     wording: z

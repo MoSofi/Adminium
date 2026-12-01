@@ -3,8 +3,8 @@
  * DOUBLE OPT-IN FOR A PUBLIC TICK: a yes an app's public entry asks to be
  * confirmed (`publicAccess[].consent.confirm`) counts only once the person
  * presses Confirm in a mail. Germany expects it of a newsletter yes; an app
- * may ask it everywhere (`true`) or where the business is in such a country
- * (`by-country`, `asksConfirmation`).
+ * may ask it everywhere (`true`) or where the business is in the EU or the
+ * EEA (`by-country`, `asksConfirmation`).
  *
  * ─── The tick ─────────────────────────────────────────────────────────────
  * The write that carries it keeps the tick's column off (`crud/write-service.ts`
@@ -82,24 +82,43 @@ const IP_CAP_PURPOSE = 'tick-confirm-ip';
 
 /**
  * The countries whose businesses ask a newsletter yes confirmed by a click in
- * a mail, by the time zones a database there is set to. A list for a legal
- * review to grow, as the texts' own (`sms/consent/rules.ts`).
+ * a mail: every country of the EU and the EEA. Germany's courts require it;
+ * elsewhere in the EU and EEA it is how a business proves a yes the GDPR asks
+ * it to prove, so it is asked there too. A list for a legal review to change.
  */
-export const DOUBLE_OPT_IN_ZONES: ReadonlyMap<string, string> = new Map([
-  ['Europe/Berlin', 'DE'],
-  ['Europe/Busingen', 'DE'],
+export const DOUBLE_OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+  // The EEA beyond the EU.
+  'IS', 'LI', 'NO',
 ]);
 
 /**
- * Whether a tick that says `confirm` waits for its click on a database set to
- * this time zone: `true` always; `by-country` where the zone is one of a
- * country that expects it, and where no zone is set (a confirmation never
- * breaks the law; skipping one may).
+ * The time zones of those countries (the IANA zones whose country is one of
+ * them, the EU's outermost regions included): what tells a business's country
+ * when its owner has set none.
  */
-export function asksConfirmation(confirm: true | 'by-country' | undefined, timezone: string | null | undefined): boolean {
+export const DOUBLE_OPT_IN_ZONES: ReadonlySet<string> = new Set([
+  'Europe/Vienna', 'Europe/Brussels', 'Europe/Sofia', 'Europe/Zagreb', 'Asia/Nicosia', 'Asia/Famagusta', 'Europe/Nicosia', 'Europe/Prague', 'Europe/Copenhagen',
+  'Europe/Tallinn', 'Europe/Helsinki', 'Europe/Mariehamn', 'Europe/Paris', 'Europe/Berlin', 'Europe/Busingen', 'Europe/Athens', 'Europe/Budapest', 'Europe/Dublin',
+  'Europe/Rome', 'Europe/Riga', 'Europe/Vilnius', 'Europe/Luxembourg', 'Europe/Malta', 'Europe/Amsterdam', 'Europe/Warsaw', 'Europe/Lisbon', 'Atlantic/Azores',
+  'Atlantic/Madeira', 'Europe/Bucharest', 'Europe/Bratislava', 'Europe/Ljubljana', 'Europe/Madrid', 'Africa/Ceuta', 'Atlantic/Canary', 'Europe/Stockholm',
+  'America/Guadeloupe', 'America/Martinique', 'America/Cayenne', 'America/Marigot', 'Indian/Reunion', 'Indian/Mayotte',
+  'Atlantic/Reykjavik', 'Europe/Vaduz', 'Europe/Oslo',
+]);
+
+/**
+ * Whether a tick that says `confirm` waits for its click: `true` always;
+ * `by-country` where the business is in the EU or the EEA. The business's
+ * country is the one its owner set (the pay page's shop country); with none
+ * set, the database's time zone tells it; with neither, it waits (a
+ * confirmation never breaks the law; skipping one may).
+ */
+export function asksConfirmation(confirm: true | 'by-country' | undefined, business: { country: string | null; timezone: string | null | undefined }): boolean {
   if (confirm === undefined) return false;
   if (confirm === true) return true;
-  return timezone === null || timezone === undefined || timezone === '' || DOUBLE_OPT_IN_ZONES.has(timezone);
+  if (business.country !== null) return DOUBLE_OPT_IN_COUNTRIES.has(business.country);
+  const zone = business.timezone;
+  return zone === null || zone === undefined || zone === '' || DOUBLE_OPT_IN_ZONES.has(zone);
 }
 
 export interface TickConfirmDeps {

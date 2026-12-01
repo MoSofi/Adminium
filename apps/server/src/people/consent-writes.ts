@@ -88,6 +88,7 @@ import { normaliseAddress } from '../public-api/claim-code.js';
 import { localeOfLanguage } from '../email/audience-table.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
+import { businessCountry } from '../privacy/business.js';
 import { asksConfirmation, type HeldTick } from './confirm-tick.js';
 import { declaredPeople, type DeclaredPeopleTable } from './declared.js';
 import { peopleTablesOf, type PeopleTables } from './tables-of.js';
@@ -158,7 +159,7 @@ export interface PeopleConsent {
   addressColumnOf(connectionId: string, table: ResolvedTable): Promise<string | null>;
   /** Whether an installed app's entry draws a box for texts on this table: a staff change of its column is told to the text log. */
   hasTextBoxes(target: { connectionId: string; view?: SnapshotView | undefined; table: ResolvedTable }): Promise<boolean>;
-  /** Whether a public tick that asks for confirmation waits for it on this database: always, or by the business's country (its time zone). */
+  /** Whether a public tick that asks for confirmation waits for it on this database: always, or by the business's country (else the database's time zone). */
   holdsTick(connectionId: string, tick: PublicConsentTick): Promise<boolean>;
 }
 
@@ -588,8 +589,9 @@ export function createPeopleConsent(deps: PeopleConsentDeps): PeopleConsent {
     },
 
     async holdsTick(connectionId, given) {
-      if (given.confirm !== 'by-country') return asksConfirmation(given.confirm, null);
-      return asksConfirmation(given.confirm, (await connectionTenantConfig(meta, connectionId))?.timezone ?? null);
+      if (given.confirm !== 'by-country') return asksConfirmation(given.confirm, { country: null, timezone: null });
+      const country = await businessCountry(meta);
+      return asksConfirmation(given.confirm, { country, timezone: country === null ? ((await connectionTenantConfig(meta, connectionId))?.timezone ?? null) : null });
     },
   };
 }

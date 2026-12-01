@@ -77,6 +77,18 @@ export async function businessName(meta: MetaDb, opts: { origin?: string | null 
   return pickBusinessName({ ...parts, origin });
 }
 
+const payPageCountrySchema = z.object({ shopCountry: z.string().regex(/^[A-Z]{2}$/).nullable().optional() }).passthrough();
+
+/**
+ * The business's own country (ISO 3166-1 alpha-2), as its owner set it: the
+ * pay page's shop country (Studio → Payments → the pay page). Null while it
+ * is not set, or not readable.
+ */
+export async function businessCountry(meta: MetaDb): Promise<string | null> {
+  const page = await paymentSettingsRepo(meta).get(PAY_PAGE_SETTINGS_DOC, payPageCountrySchema).catch(() => null);
+  return page?.shopCountry ?? null;
+}
+
 /** The privacy notice: whose it is (the setting alone, never a fallback) and where it is; each null while not set. */
 export interface PrivacyNotice {
   businessName: string | null;
