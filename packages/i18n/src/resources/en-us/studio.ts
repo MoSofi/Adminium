@@ -4759,6 +4759,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Consent history",
+        "consentConfirmations": "Sign-ups confirmed by e-mail, or waiting for it",
         "stopList": "Do-not-email list",
         "campaignMail": "Campaign e-mails",
         "campaignFailures": "Campaign sends that failed",
@@ -4814,6 +4815,7 @@ export default {
         "copy": "{count, plural, one {# copy} other {# copies}} in {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} in {label}",
         "consent": "{count, plural, one {# consent entry} other {# consent entries}}",
+        "consentConfirmations": "{count, plural, one {# sign-up confirmed by e-mail, or waiting for it} other {# sign-ups confirmed by e-mail, or waiting for it}}",
         "campaignMail": "{count, plural, one {# campaign e-mail} other {# campaign e-mails}}",
         "files": "{count, plural, one {# file} other {# files}}",
         "answers": "{count, plural, one {# form answer} other {# form answers}} in {label}",

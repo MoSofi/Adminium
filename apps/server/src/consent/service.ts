@@ -213,6 +213,8 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
       markVoid: (id) => held.markVoid(id),
       voidOthers: (keep) => held.voidOthers(keep),
       sweep: (before) => held.sweep(before),
+      listFor: async (who) => held.listFor(await subjectOf(who)),
+      deleteFor: async (who) => held.deleteForPerson(await subjectOf(who)),
     },
 
     async eraseDisplay(address, opts = {}) {

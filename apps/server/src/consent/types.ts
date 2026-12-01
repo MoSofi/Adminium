@@ -156,6 +156,10 @@ export interface ConsentConfirmations {
   voidOthers(keep: ConsentConfirmation): Promise<number>;
   /** Every tick nobody confirmed, held before `before`. */
   sweep(before: number): Promise<number>;
+  /** A person's held ticks, any state, by their row or their address (under every key version): their data's download and the erasure's preview. */
+  listFor(who: ConsentWho): Promise<ConsentConfirmation[]>;
+  /** The erasure: a person's held ticks, by their row or their address. Answers how many went. */
+  deleteFor(who: ConsentWho): Promise<number>;
 }
 
 /** What `applyToColumn` did: wrote the column and its stamps, found it already so, or found no row. */

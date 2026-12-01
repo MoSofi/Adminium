@@ -4759,6 +4759,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Historie souhlasu",
+        "consentConfirmations": "Přihlášení potvrzená e-mailem nebo čekající na potvrzení",
         "stopList": "Seznam „Neposílat e-maily“",
         "campaignMail": "E-maily kampaní",
         "campaignFailures": "Neúspěšná odeslání kampaní",
@@ -4814,6 +4815,7 @@ export default {
         "copy": "{count, plural, one {# kopie} few {# kopie} many {# kopie} other {# kopií}} v {label}",
         "outbox": "{count, plural, one {# e-mail} few {# e-maily} many {# e-mailu} other {# e-mailů}} v {label}",
         "consent": "{count, plural, one {# záznam souhlasu} few {# záznamy souhlasu} many {# záznamu souhlasu} other {# záznamů souhlasu}}",
+        "consentConfirmations": "{count, plural, one {# přihlášení potvrzené e-mailem nebo čekající na potvrzení} few {# přihlášení potvrzená e-mailem nebo čekající na potvrzení} many {# přihlášení potvrzeného e-mailem nebo čekajícího na potvrzení} other {# přihlášení potvrzených e-mailem nebo čekajících na potvrzení}}",
         "campaignMail": "{count, plural, one {# e-mail kampaně} few {# e-maily kampaní} many {# e-mailu kampaní} other {# e-mailů kampaní}}",
         "files": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}}",
         "answers": "{count, plural, one {# odpověď z formuláře} few {# odpovědi z formulářů} many {# odpovědi z formulářů} other {# odpovědí z formulářů}} v {label}",

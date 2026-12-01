@@ -20,16 +20,23 @@
  *    too old, changed or erased says so and confirms nobody.
  *  - The write answers the same whatever the address: new, known, confirmed,
  *    stopped.
- *  - "By country": held where the database's time zone is Germany's, logged at
- *    once elsewhere.
+ *  - "By country": held where the business is in the EU or the EEA: by the
+ *    country its owner set (the pay page's), else by the database's time zone.
+ *  - A person's data lists their held ticks, with the address and browser they
+ *    came from, and the erasure's preview counts exactly what it deletes.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { parseDatabaseModel } from '@adminium/engine';
-import { consentConfirmationsRepo, consentLogRepo, settingsRepo, snapshotsRepo } from '@adminium/meta';
+import { consentConfirmationsRepo, consentLogRepo, paymentSettingsRepo, settingsRepo, snapshotsRepo } from '@adminium/meta';
 
 import { publicAccessWarnings } from '../src/apps/manifest-public.js';
 import { createConsentService } from '../src/consent/index.js';
+import type { FileStore } from '../src/files/store.js';
+import { erasePerson, previewErasure } from '../src/privacy/erase.js';
+import { PAY_PAGE_SETTINGS_DOC } from '../src/privacy/business.js';
+import { findPerson } from '../src/privacy/sources.js';
+import { payPageSchema } from '../src/routes/payments/ways.js';
 import { TICK_CONFIRM_JOB, TICK_CONFIRM_MAILS_PER_IP_HOUR } from '../src/people/confirm-tick.js';
 import { makeTickConfirmToken, tickConfirmKey, TICK_CONFIRM_MS } from '../src/people/confirm-tick-token.js';
 import { TEST_SECRET } from './helpers.js';
@@ -341,5 +348,65 @@ describe.each(LEGS)('a tick that waits for its click — %s', (dialect, availabl
     } finally {
       await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
     }
+  });
+
+  it.skipIf(!available)('"by country": the business\'s own country decides before the time zone', async () => {
+    const page = (shopCountry: string | null) => paymentSettingsRepo(h.meta).set(PAY_PAGE_SETTINGS_DOC, payPageSchema, { shopName: 'Fieldmail Kitchen', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry, showLines: false });
+    const tick = async (email: string) => {
+      const placed = await order({ email, name: 'Someone' });
+      const id = (placed.json() as { data: { id: number } }).data.id;
+      const session = await g.signIn(email);
+      const patched = await g.request('PATCH', `/records/${h.real('orders')}_verified/${String(id)}`, { session, payload: { values: { opt_in: true } } });
+      expect(patched.statusCode, patched.body).toBe(200);
+      return customerOf(email);
+    };
+    try {
+      // A shop in the US on a Berlin clock: its country says no confirmation is asked.
+      await page('US');
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/Berlin' }).where('id', '=', h.connectionId).execute();
+      const quin = await tick('quin@fieldmail.io');
+      expect((await logOf(quin['id'])).map((row) => [row.state, row.confirmedAt])).toEqual([['yes', null]]);
+      expect(await heldOf(quin['id'])).toEqual([]);
+      // A shop in France on a London clock: the country asks, whatever the clock.
+      await page('FR');
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
+      const rae = await tick('rae@fieldmail.io');
+      expect(await logOf(rae['id'])).toEqual([]);
+      expect((await heldOf(rae['id'])).map((row) => row.state)).toEqual(['waiting']);
+      await drain();
+    } finally {
+      await paymentSettingsRepo(h.meta).remove(PAY_PAGE_SETTINGS_DOC);
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
+    }
+  });
+
+  it.skipIf(!available)('a person\'s data lists their held ticks, and the erasure\'s preview counts exactly what it deletes', async () => {
+    const service = consent();
+    // One confirmed, one waiting, one never mailed (ticked again the same day).
+    expect((await order({ email: 'uma@fieldmail.io', name: 'Uma', opt_in: true }, { address: '203.0.113.88' })).statusCode).toBe(201);
+    expect(await drain()).toEqual(['sent']);
+    expect((await page('POST', tokenIn((await confirmMails('uma@fieldmail.io'))[0]!), 'act=confirm')).statusCode).toBe(200);
+    expect((await order({ email: 'uma@fieldmail.io', name: 'Uma', opt_in: true }, { address: '203.0.113.89' })).statusCode).toBe(201);
+    expect(await drain()).toEqual(['already-confirmed']);
+    const uma = await customerOf('uma@fieldmail.io');
+    expect((await heldOf(uma['id'])).map((row) => row.state)).toEqual(['confirmed', 'void']);
+
+    const found = await findPerson({ meta: h.meta, manager: h.manager, consent: service }, 'Uma@Fieldmail.io');
+    const source = found.sources.find((one) => one.kind === 'consent-confirmations')!;
+    expect(source).toMatchObject({ group: 'agreed', count: 2 });
+    expect(source.rows.map((row) => [row['state'], row['ip'], row['wording']])).toEqual([
+      ['void', '203.0.113.89', 'Envoyez-moi les nouveaux plats'],
+      ['confirmed', '203.0.113.88', 'Envoyez-moi les nouveaux plats'],
+    ]);
+    expect(source.rows[1]!['confirmedFromIp']).toBe('198.51.100.20');
+
+    const storage = { remove: async () => undefined, driverFor: async () => ({ remove: async () => undefined }) } as unknown as FileStore;
+    const deps = { meta: h.meta, manager: h.manager, consent: service, storage, secret: TEST_SECRET, signIns: async () => undefined };
+    const preview = await previewErasure(deps, 'uma@fieldmail.io');
+    expect(preview.goes.find((one) => one.kind === 'consent-confirmations')?.count).toBe(2);
+    const done = await erasePerson(deps, 'uma@fieldmail.io');
+    expect(done.counts['consent-confirmations']).toBe(2);
+    expect(await heldOf(uma['id'])).toEqual([]);
+    expect(await service.confirmations.listFor({ address: 'uma@fieldmail.io' })).toEqual([]);
   });
 });

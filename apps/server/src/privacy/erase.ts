@@ -14,7 +14,8 @@
  *     taken back (the public door's address watch, told the address is gone);
  *  3. their consent rows are deleted, by their rows and by the address under
  *     every key version (no log row is written for the consent column the
- *     erasure empties: it is the log that goes);
+ *     erasure empties: it is the log that goes), and so are their ticks held
+ *     for a click in a mail (`people/confirm-tick.ts`), counted apart;
  *  4. their campaign sends lose the address and the name, campaign runs'
  *     failure lists their entries, and a send's reason or a job's last error
  *     that holds the address is emptied; their downloads
@@ -223,7 +224,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -419,6 +420,14 @@ async function consentIds(consent: ConsentService, address: string, people: read
   return ids.size;
 }
 
+/** Their ticks held for a click in a mail: by the address, and by each of their rows, as the erasure deletes them. */
+async function heldTickIds(consent: ConsentService, address: string, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
+  const ids = new Set<string>();
+  if (byAddress) for (const one of await consent.confirmations.listFor({ address })) ids.add(one.id);
+  for (const row of people) for (const one of await consent.confirmations.listFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } })) ids.add(one.id);
+  return ids.size;
+}
+
 /** What an erasure of this address would do, and what it would leave (nothing is written). */
 export async function previewErasure(deps: EraseDeps, rawAddress: string, scope?: EraseScope): Promise<ErasePreview> {
   return previewTarget(deps, searchAddress(rawAddress), undefined, scope);
@@ -472,6 +481,8 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const texts = deps.texts === undefined ? null : await countTexts(deps, deps.texts, rows, phone, whole);
   const consent = (await consentIds(deps.consent, address, people, byAddress)) + (texts?.consentRows ?? 0);
   if (consent > 0) goes.push({ kind: 'consent', count: consent });
+  const ticks = await heldTickIds(deps.consent, address, people, byAddress);
+  if (ticks > 0) goes.push({ kind: 'consent-confirmations', count: ticks });
   const textRecords = (texts?.inboundEvents ?? 0) + (texts?.deliveries ?? 0) + (texts?.marketing ?? 0) + (texts?.conversations ?? 0);
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
   const visits = byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0;
@@ -583,7 +594,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
 
-  // 3. Their consent rows.
+  // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
+  let ticks = whole ? await consent.confirmations.deleteFor({ address }) : 0;
+  for (const row of people) ticks += await consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
+  if (ticks > 0) counts['consent-confirmations'] = ticks;
   let deleted = whole ? await consent.deleteForPerson({ address }) : 0;
   for (const row of people) deleted += await consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
   counts['consent'] = deleted;

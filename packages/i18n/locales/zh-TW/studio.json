@@ -4749,6 +4749,7 @@
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "同意記錄",
+        "consentConfirmations": "已透過電子郵件確認或等待確認的訂閱",
         "stopList": "禁止寄送郵件名單",
         "campaignMail": "活動郵件",
         "campaignFailures": "寄送失敗的活動郵件",
@@ -4804,6 +4805,7 @@
         "copy": "{label} 中的 {count, plural, other {# 份副本}}",
         "outbox": "{label} 中的 {count, plural, other {# 封郵件}}",
         "consent": "{count, plural, other {# 筆同意記錄}}",
+        "consentConfirmations": "{count, plural, other {# 筆已透過電子郵件確認或等待確認的訂閱}}",
         "campaignMail": "{count, plural, other {# 封活動郵件}}",
         "files": "{count, plural, other {# 個檔案}}",
         "answers": "{label} 中的 {count, plural, other {# 筆表單回覆}}",

@@ -4759,6 +4759,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Verlauf der Einwilligung",
+        "consentConfirmations": "Per E-Mail bestätigte oder noch zu bestätigende Anmeldungen",
         "stopList": "Liste „Keine E-Mails“",
         "campaignMail": "Kampagnen-E-Mails",
         "campaignFailures": "Fehlgeschlagene Kampagnen-Sendungen",
@@ -4814,6 +4815,7 @@ export default {
         "copy": "{count, plural, one {# Kopie} other {# Kopien}} in {label}",
         "outbox": "{count, plural, one {# E-Mail} other {# E-Mails}} in {label}",
         "consent": "{count, plural, one {# Einwilligungseintrag} other {# Einwilligungseinträge}}",
+        "consentConfirmations": "{count, plural, one {# per E-Mail bestätigte oder noch zu bestätigende Anmeldung} other {# per E-Mail bestätigte oder noch zu bestätigende Anmeldungen}}",
         "campaignMail": "{count, plural, one {# Kampagnen-E-Mail} other {# Kampagnen-E-Mails}}",
         "files": "{count, plural, one {# Datei} other {# Dateien}}",
         "answers": "{count, plural, one {# Formularantwort} other {# Formularantworten}} in {label}",

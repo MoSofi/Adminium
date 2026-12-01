@@ -4759,6 +4759,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Samtykkehistorik",
+        "consentConfirmations": "Tilmeldinger bekræftet via e-mail eller som venter på det",
         "stopList": "Listen „Ingen e-mails“",
         "campaignMail": "Kampagne-e-mails",
         "campaignFailures": "Kampagneudsendelser, der fejlede",
@@ -4814,6 +4815,7 @@ export default {
         "copy": "{count, plural, one {# kopi} other {# kopier}} i {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} i {label}",
         "consent": "{count, plural, one {# samtykkepost} other {# samtykkeposter}}",
+        "consentConfirmations": "{count, plural, one {# tilmelding bekræftet via e-mail eller som venter på det} other {# tilmeldinger bekræftet via e-mail eller som venter på det}}",
         "campaignMail": "{count, plural, one {# kampagne-e-mail} other {# kampagne-e-mails}}",
         "files": "{count, plural, one {# fil} other {# filer}}",
         "answers": "{count, plural, one {# formularsvar} other {# formularsvar}} i {label}",

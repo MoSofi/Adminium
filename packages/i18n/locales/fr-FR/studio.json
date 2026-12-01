@@ -4749,6 +4749,7 @@
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Historique du consentement",
+        "consentConfirmations": "Inscriptions confirmées par e-mail, ou en attente de confirmation",
         "stopList": "Liste « Pas d’e-mail »",
         "campaignMail": "E-mails de campagne",
         "campaignFailures": "Envois de campagne échoués",
@@ -4804,6 +4805,7 @@
         "copy": "{count, plural, one {# copie} other {# copies}} dans {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} dans {label}",
         "consent": "{count, plural, one {# entrée de consentement} other {# entrées de consentement}}",
+        "consentConfirmations": "{count, plural, one {# inscription confirmée par e-mail, ou en attente} other {# inscriptions confirmées par e-mail, ou en attente}}",
         "campaignMail": "{count, plural, one {# e-mail de campagne} other {# e-mails de campagne}}",
         "files": "{count, plural, one {# fichier} other {# fichiers}}",
         "answers": "{count, plural, one {# réponse à un formulaire} other {# réponses à des formulaires}} dans {label}",

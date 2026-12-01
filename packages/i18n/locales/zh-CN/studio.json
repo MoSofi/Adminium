@@ -4749,6 +4749,7 @@
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "同意记录",
+        "consentConfirmations": "已通过电子邮件确认或等待确认的订阅",
         "stopList": "禁止发送邮件名单",
         "campaignMail": "活动邮件",
         "campaignFailures": "发送失败的活动邮件",
@@ -4804,6 +4805,7 @@
         "copy": "{label} 中的 {count, plural, other {# 份副本}}",
         "outbox": "{label} 中的 {count, plural, other {# 封邮件}}",
         "consent": "{count, plural, other {# 条同意记录}}",
+        "consentConfirmations": "{count, plural, other {# 条已通过电子邮件确认或等待确认的订阅}}",
         "campaignMail": "{count, plural, other {# 封活动邮件}}",
         "files": "{count, plural, other {# 个文件}}",
         "answers": "{label} 中的 {count, plural, other {# 条表单回答}}",
