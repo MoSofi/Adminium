@@ -531,6 +531,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'shipping.customs.refunded',
   // A person's copy erased with them even from a row the law keeps, such as a phone on an order (privacy/erase-rows.ts).
   'people.copyEvenIfKept',
+  // A person's copy reached through its row's parent rows, such as the words on a line of their order (privacy/copy-rows.ts).
+  'people.copyThroughParents',
   // A record action the generated record page shows on a kind of declared table, and the notes under the fields a
   // source filled (leads/record-actions.ts, routes/leads/notes.ts).
   'addOn.slots.on',

@@ -144,6 +144,8 @@ function onlyTheseRows(found: PersonRows, rows: readonly TheirRow[]): PersonRows
   const databases = found.databases
     .map((database) => ({
       ...database,
+      // Their own rows alone: no copy, so none reached through a parent either.
+      chainLinks: [],
       sources: database.sources
         .filter((source) => source.kind === 'people')
         .map((source) => ({ ...source, rows: source.rows.filter((row) => wanted.has(`${source.connectionId}\u0000${source.table.id}\u0000${row.key}`)) }))
@@ -304,6 +306,8 @@ function copyLinks(rows: PersonRows): CopyLink[] {
       }
       for (const link of byLink.values()) out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: link.columns, parentTable: source.table.id, parentKeys });
     }
+    // A copy reached through a parent of theirs: removed while it linked to that parent (an order line off their order).
+    out.push(...(database.chainLinks ?? []));
   }
   return out;
 }
