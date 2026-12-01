@@ -314,6 +314,7 @@ import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCr
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { customerHostIn } from './public-api/guest-base.js';
+import { sendSurfaceInvite } from './public-api/surface-invite.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
 import { createSwitches } from './public-api/switches.js';
 import { withOutboxMoves } from './outbox/moves.js';
@@ -3398,7 +3399,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // The host editor's home picker lists the live forms' addresses.
-      await api.register(surfacesAdminRoutes({ meta, addressSecret: addressKey(env.ADMINIUM_SECRET), liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
+      await api.register(surfacesAdminRoutes({ meta, addressSecret: addressKey(env.ADMINIUM_SECRET), invite: (input) => sendSurfaceInvite({ meta, manager, views: publicViews, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET), addressSecret: addressKey(env.ADMINIUM_SECRET) }, input), liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
       // A file a stranger sent with a form, opened by staff who read its answer.
       await api.register(formsFilesRoutes({ uploads: publicUploads, storage, forms: formsFiles, reachesRecord: fileRecordCheck(meta, manager) }));
       // Installing an app. Registered on the same

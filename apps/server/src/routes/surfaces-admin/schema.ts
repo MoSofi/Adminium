@@ -234,6 +234,11 @@ export const customerSurfacesBody = z.object({
 export const surfaceMemberDto = z.object({ id: z.string(), email: z.string(), invitedAt: z.number().int() });
 export const surfaceMembersReply = z.object({ members: z.array(surfaceMemberDto) });
 export const surfaceMemberBody = z.object({ email: z.string().trim().min(3).max(254) }).strict();
-export const surfaceMemberReply = z.object({ member: surfaceMemberDto, created: z.boolean() });
+export const surfaceMemberReply = z.object({
+  member: surfaceMemberDto,
+  created: z.boolean(),
+  /** What became of the invitation's e-mail: sent, held by the per-address caps, or why none could go. */
+  mail: z.enum(['sent', 'held', 'no-key', 'no-sign-in', 'no-address', 'no-mail']),
+});
 export const surfaceMemberParams = z.object({ appKey: z.string().min(1).max(160), surface: z.string().min(1).max(32) });
 export const surfaceMemberIdParams = surfaceMemberParams.extend({ id: z.string().min(1).max(64) });

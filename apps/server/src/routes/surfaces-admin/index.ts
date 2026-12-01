@@ -42,6 +42,8 @@ import {
 } from '@adminium/meta';
 
 import { hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
+import type { InviteMail, SurfaceInviteInput } from '../../public-api/surface-invite.js';
+import { recipientLocale } from '../../i18n/server-i18n.js';
 import { skinBlockOf } from '../../skins/state.js';
 import { customerSurfaceOf, customerSurfacesOf, hostsOfSurface, primaryHostIn, slugOfAddress } from '../../surfaces/customer-surfaces.js';
 
@@ -97,6 +99,8 @@ export interface SurfacesAdminRoutesDeps {
   meta: MetaDb;
   /** What an invited address is keyed by: the same keyed hash a customer's session carries. */
   addressSecret?: Buffer | undefined;
+  /** Sends an invitation's e-mail (`public-api/surface-invite.ts`); absent, an invite sends nothing. */
+  invite?: ((input: SurfaceInviteInput) => Promise<InviteMail>) | undefined;
   /** The live forms, by the add-on that holds them: the home picker of a pages host lists their addresses. */
   liveForms?: (() => Promise<readonly { addOn: string; slug: string }[]>) | undefined;
   /** The live landing pages, by the add-on that holds them: listed beside the forms. */
@@ -677,7 +681,20 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         if (made.created) {
           await app.rbac.audit(request, { category: 'system', action: 'surfaces.member.invited', changes: { after: { appKey: copy.address, surface: request.params.surface, member: made.member.id } } });
         }
-        return { member: memberDto(made.member), created: made.created };
+        // The invitation, in the inviter's language, to the surface's own domain: sent again when the address was on the list already.
+        const surface = customerSurfaceOf(await readSettings(), copy.address, request.params.surface);
+        const mail =
+          deps.invite === undefined || surface === null
+            ? 'no-mail'
+            : await deps.invite({
+                appKey: copy.key,
+                installId: copy.installId,
+                slug: copy.slug,
+                surface: { id: surface.id, name: surface.name ?? appNameOf(await readSettings(), copy.address, null) },
+                email,
+                locale: await recipientLocale(deps.meta, invitedBy),
+              });
+        return { member: memberDto(made.member), created: made.created, mail };
       },
     );
 

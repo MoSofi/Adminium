@@ -470,11 +470,30 @@ export async function openLink(input: {
   identity: LinkIdentity;
   found: { db: Kysely<SourceDatabase>; view: SnapshotView; table: ResolvedTable; timezone: string; dialect: Parameters<typeof compileFilter>[1]['dialect'] };
   now: number;
-}): Promise<{ challenge: PublicChallenge; person: Row } | null> {
+}): Promise<{ challenge: PublicChallenge; person: Row } | { challenge: PublicChallenge; person: Row | null; invited: string } | null> {
   const challenge = await publicChallengesRepo(input.deps.meta).findByTokenHash(hashLinkToken(input.token));
-  if (challenge === null || !OPENING_PURPOSES.has(challenge.purpose) || challenge.keyId !== input.keyId) return null;
+  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
   if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
+  if (challenge.purpose === INVITE_LINK_PURPOSE) return inviteOfChallenge(input, challenge);
   return personOfChallenge(input, challenge);
+}
+
+/** An invitation's purpose (`surface-invite.ts`): it carries an address, and opens for someone not on file yet. */
+const INVITE_LINK_PURPOSE = 'invite';
+
+/**
+ * The address an invitation was sent to, and the person on file with it, or
+ * none yet: the continue makes them. Null when the sealed address no longer
+ * hashes to what the challenge was made for.
+ */
+async function inviteOfChallenge(
+  input: { deps: Pick<SignInLinkDeps, 'crypto' | 'addressSecret'>; identity: LinkIdentity; found: { db: Kysely<SourceDatabase>; view: SnapshotView; table: ResolvedTable; timezone: string; dialect: Parameters<typeof compileFilter>[1]['dialect'] } },
+  challenge: PublicChallenge,
+): Promise<{ challenge: PublicChallenge; person: Row | null; invited: string } | null> {
+  const address = openPointer(input.deps.crypto, challenge.newDestinationEnc);
+  if (typeof address !== 'string' || hashAddress(input.deps.addressSecret, address) !== challenge.destinationHash) return null;
+  const person = await personByAddress({ ...input.found, identity: input.identity, address, addressSecret: input.deps.addressSecret });
+  return { challenge, person, invited: address };
 }
 
 /** The person a link challenge opens, while the address it was sent to is still theirs. */
