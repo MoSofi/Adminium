@@ -365,6 +365,28 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
   }
 
   /**
+   * The installs among `installIds` that may serve pages now: installed
+   * landing pages add-ons with their pages table, vouched for, oldest first.
+   * Whether each is switched on is the caller's to ask (per place it is
+   * attached to: `shop-pages.ts` asks it of one app install).
+   */
+  async function servingAmong(installIds: readonly string[]): Promise<LandingAddOn[]> {
+    if (installIds.length === 0) return [];
+    const out: LandingAddOn[] = [];
+    for (const addOn of await landingAddOns()) {
+      if (installIds.includes(addOn.installId) && (await deps.vouched({ key: addOn.addOn, version: addOn.version, manifest: addOn.manifest }))) out.push(addOn);
+    }
+    return out;
+  }
+
+  /** One add-on's live page at a slug, judged whole as the door judges it (see the header); null when it has none it may serve. */
+  async function liveOf(addOn: LandingAddOn, slug: string): Promise<LivePage | null> {
+    if (!isLandingSlug(slug)) return null;
+    const row = await readRow(addOn, { slug, live: true });
+    return row === null ? null : judged(addOn, row, slug);
+  }
+
+  /**
    * A landing pages add-on by its key, for staff: installed with its pages
    * table, whether or not it is switched on or vouched for; on the install
    * `installId` names, when given. Never cached.
@@ -394,6 +416,8 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
     liveSlugs,
     livePagesOf,
     liveByKey,
+    servingAmong,
+    liveOf,
     formBlockOn,
     forStaff,
     pageByKey,

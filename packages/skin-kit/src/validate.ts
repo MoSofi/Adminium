@@ -15,14 +15,18 @@
  *    picture only through `src`, a link target only through `to`);
  *  - hosts: only the slot's own, never repeated, never under `each` or `when`,
  *    every required group present;
- *  - limits on depth, size and count.
+ *  - limits on depth, size and count;
+ *  - pages (kit 1.1): only for an app whose contract shows pages, each a
+ *    page document (`page.ts`) at an address no rules screen, route or legal
+ *    page goes by, its pictures the package's own files.
  *
  * Every problem names its place ("skin.json › home.featured › c.1: unknown
  * prop `badge`", comp map CD26), so the owner can fix it.
  *
  * Pure.
  */
-import { contractProblems, reservedFamilies, sameSpec, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
+import { contractProblems, PAGES_KIT, reservedFamilies, sameSpec, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
+import { isPageAddress, pageProblems, PAGES_MAX, type PageDocument } from './page.js';
 import { aaFailures, COLOR_TOKENS, FAMILY_RE, familyKey, needsBothThemes, resolveTokens, SKIN_TOKENS, tokenValueProblem, type ResolvedTokens, type ThemeTokens } from './tokens.js';
 import { fitProblem, KIT_VERSION } from './version.js';
 
@@ -98,7 +102,7 @@ export function sizeCap(path: string): number {
   return SIZE_CAPS.image;
 }
 
-const ENVELOPE_KEYS = ['kit', 'of', 'name', 'defaultLanguage', 'tokens', 'faces', 'words', 'slots', 'styles'] as const;
+const ENVELOPE_KEYS = ['kit', 'of', 'name', 'defaultLanguage', 'tokens', 'faces', 'words', 'slots', 'styles', 'pages'] as const;
 const CLASS_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const AREA_RE = /^[a-z][a-z0-9-]{0,23}$/;
 const LOOP_RE = /^[a-z][a-zA-Z0-9]{0,15}$/;
@@ -158,6 +162,8 @@ export interface SkinPackage {
   words?: Record<string, Record<string, string>>;
   slots: Record<string, Block>;
   styles?: Record<string, string>;
+  /** Kit 1.1: the skin's own pages, by address (shown at the contract's page prefix). */
+  pages?: Record<string, PageDocument>;
 }
 
 export interface SkinProblem {
@@ -489,10 +495,14 @@ export function validateSkin(input: unknown, contract: SkinContract, options: Va
   const contractIssues = contractProblems(contract);
   if (contractIssues.length > 0) return { ok: false, problems: contractIssues.map((p) => ({ path: `contract › ${p.path}`, message: p.message })) };
   if (!isRecord(input)) return { ok: false, problems: [{ path: ROOT, message: 'must be an object' }] };
-  for (const key of Object.keys(input)) if (!(ENVELOPE_KEYS as readonly string[]).includes(key)) problem(at(key), key === 'pages' ? 'pages arrive in a later kit (with Landing pages in the shop)' : 'unknown key');
+  for (const key of Object.keys(input)) if (!(ENVELOPE_KEYS as readonly string[]).includes(key)) problem(at(key), 'unknown key');
 
-  // Versions first: a skin for another app or kit is refused before anything else is read.
-  const kitProblem = typeof input['kit'] === 'string' ? fitProblem('the skin\'s kit', KIT_VERSION, input['kit']) : 'kit is the kit version the skin is written for, such as "1.0"';
+  // Versions first: a skin for another app or kit is refused before anything else is read. The skin must fit
+  // the kit this code speaks and the kit the app's contract says it was built with (its own browser checks again).
+  const kitProblem =
+    typeof input['kit'] === 'string'
+      ? (fitProblem('the skin\'s kit', KIT_VERSION, input['kit']) ?? fitProblem('the skin\'s kit', contract.kit, input['kit']))
+      : 'kit is the kit version the skin is written for, such as "1.0"';
   if (kitProblem !== null) return { ok: false, problems: [{ path: at('kit'), message: kitProblem }] };
   const of = input['of'];
   if (!isRecord(of) || typeof of['app'] !== 'string' || typeof of['contract'] !== 'string') return { ok: false, problems: [{ path: at('of'), message: 'of is { app, contract }' }] };
@@ -616,6 +626,28 @@ export function validateSkin(input: unknown, contract: SkinContract, options: Va
         if (typeof file !== 'string' || !file.endsWith('.css') || assetType(file) === null) problem(at('styles', slot), 'is a .css file of the package');
         else if (files !== null && !files.has(file)) problem(at('styles', slot), `"${file}" is not declared by the package`);
       }
+  }
+
+  // Pages (kit 1.1): for an app that shows them, each a page document of the skin's own.
+  const pages = input['pages'];
+  if (pages !== undefined) {
+    if (fitProblem('pages', String(input['kit']), PAGES_KIT) !== null) problem(at('pages'), `pages need kit ${PAGES_KIT}: say "kit": "${PAGES_KIT}"`);
+    else if (contract.pages === undefined) problem(at('pages'), `${contract.app} shows no pages of a skin`);
+    else if (!isRecord(pages) || Object.keys(pages).length > PAGES_MAX) problem(at('pages'), `pages maps up to ${String(PAGES_MAX)} addresses to a page`);
+    else {
+      const addresses = Object.keys(pages);
+      // Never at an address the app's own screens and routes go by: a page can't pass for one.
+      const taken = new Set([...contract.routes, ...contract.screens.rules, ...contract.screens.bare]);
+      for (const [address, page] of Object.entries(pages)) {
+        if (!isPageAddress(address) || taken.has(address)) {
+          problem(at('pages', address), 'is not an address a page may have (lower-case words and dashes; never a route, a screen, a legal page or a sign-in)');
+          continue;
+        }
+        for (const issue of pageProblems(page, { kind: 'skin', routes: contract.routes, addresses, ...(files === null ? {} : { files }) })) {
+          problem(at('pages', address, ...(issue.path === '' ? [] : [issue.path])), issue.message);
+        }
+      }
+    }
   }
 
   if (problems.length > 0) return { ok: false, problems };

@@ -16,6 +16,9 @@
 import { COLOR_TOKENS, DERIVED_TOKENS, type AppAaPair, type Derivation, familyKey } from './tokens.js';
 import { KIT_VERSION, fitProblem, parseVersion } from './version.js';
 
+/** The kit version that added pages. */
+export const PAGES_KIT = '1.1';
+
 /** What a prop holds, and so where a skin may put it. */
 export const PROP_KINDS = ['text', 'figure', 'bool', 'enum', 'image', 'route', 'target', 'anchor', 'icon', 'rich', 'object', 'list'] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
@@ -72,7 +75,22 @@ export interface SkinContract {
   rulesSlots: readonly string[];
   /** Elements the scan checks are present and unhidden. */
   guards?: readonly string[];
+  /**
+   * Kit 1.1: the app shows pages (a Landing page the owner made, a skin's own
+   * page) at `<prefix><address>` (Maker Shop `/p/`). Absent: a skin carries no
+   * pages for this app.
+   */
+  pages?: PagesSpec;
 }
+
+/** Where an app shows pages. */
+export interface PagesSpec {
+  /** The path before a page's address, from the app's mount: `/p/`. */
+  prefix: string;
+}
+
+/** A page prefix: one lower-case word between slashes. */
+export const PAGE_PREFIX_RE = /^\/[a-z][a-z0-9-]{0,15}\/$/;
 
 /** A slot id: dotted lower-case words. */
 export const SLOT_ID_RE = /^[a-z]+(\.[a-z]+)*$/;
@@ -136,7 +154,7 @@ export function parseContract(input: unknown): SkinContract {
 export function contractProblems(input: unknown): ContractProblem[] {
   const out: ContractProblem[] = [];
   if (!isRecord(input)) return [{ path: '', message: 'must be an object' }];
-  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', '$comment'];
+  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', 'pages', '$comment'];
   for (const key of Object.keys(input)) if (!allowed.includes(key)) out.push({ path: key, message: 'unknown field' });
   if (typeof input['app'] !== 'string' || !APP_KEY_RE.test(input['app'])) out.push({ path: 'app', message: 'must be an app key' });
   if (parseVersion(input['contract']) === null) out.push({ path: 'contract', message: 'must be major.minor' });
@@ -209,6 +227,11 @@ export function contractProblems(input: unknown): ContractProblem[] {
   if (rulesSlots === null) out.push({ path: 'rulesSlots', message: 'must list slot ids' });
   else if (slots !== null) for (const s of rulesSlots) if (!(s in slots)) out.push({ path: 'rulesSlots', message: `"${s}" is not a slot` });
   if (input['guards'] !== undefined && (!Array.isArray(input['guards']) || input['guards'].some((g) => typeof g !== 'string'))) out.push({ path: 'guards', message: 'must list selectors' });
+  if (input['pages'] !== undefined) {
+    const pages = input['pages'];
+    if (!isRecord(pages) || Object.keys(pages).some((k) => k !== 'prefix') || typeof pages['prefix'] !== 'string' || !PAGE_PREFIX_RE.test(pages['prefix'])) out.push({ path: 'pages', message: 'must be { prefix: "/p/" }' });
+    if (kitProblem === null && fitProblem('pages', String(input['kit']), PAGES_KIT) !== null) out.push({ path: 'pages', message: `pages need kit ${PAGES_KIT}: the contract says kit ${String(input['kit'])}` });
+  }
   return out;
 }
 

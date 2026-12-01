@@ -78,6 +78,10 @@ export function diffContracts(prev: SkinContract, next: SkinContract): ContractC
   for (const id of Object.keys(next.slots)) if (prev.slots[id] === undefined) out.push({ kind: 'additive', path: `slots.${id}`, what: 'added' });
   // More rules screens draw fewer slots: a skin keeps fitting, so either way is additive for the contract.
   listChanges(prev.rulesSlots, next.rulesSlots, 'rulesSlots', out, 'additive');
+  // Showing pages is new room for a skin; taking them away, or moving them, breaks a skin that carries some.
+  if (prev.pages === undefined && next.pages !== undefined) out.push({ kind: 'additive', path: 'pages', what: `shows pages at ${next.pages.prefix}` });
+  else if (prev.pages !== undefined && next.pages === undefined) out.push({ kind: 'breaking', path: 'pages', what: 'shows no pages' });
+  else if (prev.pages !== undefined && next.pages !== undefined && prev.pages.prefix !== next.pages.prefix) out.push({ kind: 'breaking', path: 'pages.prefix', what: `${prev.pages.prefix} became ${next.pages.prefix}` });
   return out;
 }
 

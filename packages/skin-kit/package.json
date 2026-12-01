@@ -29,10 +29,11 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
-    }
+    },
+    "./page.css": "./dist/page.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/stamp-dist-spdx.mjs",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/page.css', 'dist/page.css')\" && node ../../scripts/stamp-dist-spdx.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --coverage",
@@ -68,5 +69,7 @@
     "LICENSE",
     "README.md"
   ],
-  "sideEffects": false
+  "sideEffects": [
+    "*.css"
+  ]
 }

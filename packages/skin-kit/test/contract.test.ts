@@ -4,6 +4,7 @@ import { contractProblems, parseContract } from '../src/contract.js';
 import { assertAdditive, diffContracts } from '../src/diff.js';
 import { fits } from '../src/version.js';
 import { SHOP_CONTRACT } from './fixtures/shop-contract.js';
+import { SHOP_CONTRACT_PAGES } from './fixtures/our-story.js';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -65,5 +66,23 @@ describe('the contract diff', () => {
     const same = clone(SHOP_CONTRACT) as any;
     same.routes.push('pages');
     expect(() => assertAdditive(SHOP_CONTRACT, same)).toThrow(/without a new minor/);
+  });
+});
+
+describe('pages in a contract (kit 1.1)', () => {
+  it('takes a page prefix at kit 1.1, never at kit 1.0', () => {
+    expect(contractProblems(SHOP_CONTRACT_PAGES)).toEqual([]);
+    expect(contractProblems({ ...SHOP_CONTRACT_PAGES, kit: '1.0' })).toEqual([{ path: 'pages', message: 'pages need kit 1.1: the contract says kit 1.0' }]);
+    for (const pages of [{ prefix: 'p/' }, { prefix: '/p' }, { prefix: '/P/' }, { prefix: '/a/b/' }, { prefix: '/p/', props: {} }, '/p/']) {
+      expect(contractProblems({ ...SHOP_CONTRACT_PAGES, pages }), JSON.stringify(pages)).toEqual([{ path: 'pages', message: 'must be { prefix: "/p/" }' }]);
+    }
+  });
+  it('lets a minor start showing pages, and breaks a skin when they go or move', () => {
+    expect(assertAdditive(SHOP_CONTRACT, SHOP_CONTRACT_PAGES)).toEqual([{ kind: 'additive', path: 'pages', what: 'shows pages at /p/' }]);
+    const gone = { ...SHOP_CONTRACT_PAGES, contract: '1.2' } as any;
+    delete gone.pages;
+    expect(() => assertAdditive(SHOP_CONTRACT_PAGES, gone)).toThrow(/pages shows no pages/);
+    const moved = { ...SHOP_CONTRACT_PAGES, contract: '1.2', pages: { prefix: '/pages/' } };
+    expect(() => assertAdditive(SHOP_CONTRACT_PAGES, moved)).toThrow(/pages.prefix \/p\/ became \/pages\//);
   });
 });

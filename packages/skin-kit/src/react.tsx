@@ -15,20 +15,17 @@
  *    back to the app's own.
  *  - On a bare screen no slot draws; on a rules screen only the contract's
  *    rules slots do.
+ *  - Pages (kit 1.1): `PageView` draws a page document (a Landing page the
+ *    app reads from its `_pages/` folder); `SkinPage` draws one of the skin's
+ *    own pages through the same renderer, on a free screen only.
  */
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PropSpec, SkinContract } from './contract.js';
+import { PageView, type SkinLinkProps } from './page-react.js';
 import { BLOCK_TYPES, CONTAINER_TAGS, LIMITS, parseTemplate, specAt, type Block, type SkinPackage } from './validate.js';
 
-/** What a link the skin draws is given; the app draws it with its own router. */
-export interface SkinLinkProps {
-  /** A route id (`shop`), an app-checked target (`https:…`, `mailto:…`), or `#sk-<anchor>`. */
-  to: string;
-  external: boolean;
-  className?: string;
-  label?: string;
-  children: ReactNode;
-}
+export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.js';
+
 
 /** One run of rich text, or a list of them. */
 export interface RichRun {
@@ -414,4 +411,50 @@ function renderParts(runtime: SkinRuntime, scope: Scope, parts: readonly { text:
       <Fragment key={i}>{content}</Fragment>
     );
   });
+}
+
+/** The skin's own pages, for the app's nav and footer: by address, with each one's title. Empty with no skin, or an app that shows no pages. */
+export function skinPages(runtime: SkinRuntime | null): { address: string; title: string }[] {
+  if (runtime === null || runtime.contract.pages === undefined) return [];
+  return Object.entries(runtime.skin.pages ?? {}).map(([address, page]) => ({ address, title: page.title }));
+}
+
+/**
+ * One of the skin's own pages, at the contract's page prefix, drawn by the
+ * page renderer: pictures from the skin's folder, links among its pages and
+ * the app's routes. `fallback` (the app's "not available") with no skin, a
+ * view that dropped it, a screen that isn't free, an app that shows no
+ * pages, or no page at that address.
+ */
+export function SkinPage({
+  address,
+  language,
+  dir,
+  fallback,
+}: {
+  address: string;
+  /** The page's language and direction: by default the page's own `language`, else the skin's default language, and its direction. */
+  language?: string;
+  dir?: 'ltr' | 'rtl';
+  fallback: ReactNode;
+}): ReactNode {
+  const context = useContext(RuntimeContext);
+  const runtime = context?.runtime ?? null;
+  if (runtime === null || context === null || context.view.dropped || runtime.screen !== 'free' || runtime.contract.pages === undefined) return fallback;
+  const pages = runtime.skin.pages ?? {};
+  if (!Object.hasOwn(pages, address)) return fallback;
+  return (
+    <PageView
+      page={pages[address]}
+      kind="skin"
+      language={language ?? pages[address]?.language ?? runtime.skin.defaultLanguage ?? runtime.language}
+      {...(dir === undefined ? {} : { dir })}
+      pictureUrl={(file) => `${runtime.base}${file}`}
+      pageRoute={(key) => (Object.hasOwn(pages, key) ? `page:${key}` : null)}
+      routes={runtime.contract.routes}
+      renderLink={runtime.renderLink}
+      renderIcon={runtime.renderIcon}
+      fallback={fallback}
+    />
+  );
 }
