@@ -6,10 +6,11 @@
  *
  *  - The shop's config names the folder only while a pages add-on serves
  *    this install; the list says each live page's address, title and
- *    language; a page answers its document as data, its Form blocks and the
- *    buttons to them left out, its links resolved among this install's live
- *    pages, its pictures under the shop's own folder (served as the pages
- *    door serves them), and counts one view.
+ *    language; a page answers exactly the kit's served page document (the
+ *    kit takes it as it is), its Form blocks and the buttons to them left
+ *    out, a link to another page by that page's address here, each picture at
+ *    its address under the shop's own folder (served as the pages door serves
+ *    them), and counts one view.
  *  - A draft, a page switched off, an unknown or reserved address, a copy
  *    that no longer parses or carries a mark, another add-on's page (attached
  *    elsewhere, or never vouched for), an attachment switched off, another
@@ -34,6 +35,7 @@ import { generatePublishableKey, sealPublishableKey } from '../src/public-api/ke
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { VIEW_COUNTS_FLUSH_NAME } from '../src/views/wiring.js';
+import { pageProblems } from '@adminium/skin-kit';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
@@ -93,6 +95,8 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
     await composed.jobs.scheduler.trigger(VIEW_COUNTS_FLUSH_NAME);
     return (await viewDaysRepo(h.meta).read({ installId: installs['landing-pages']!, kind: 'page', things: [String(key)], from: '2000-01-01', to: '2099-12-31' })).reduce((sum, one) => sum + one.views, 0);
   };
+  /** What a write through the data routes raises: the pages read again. */
+  const touched = () => composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } } as never);
   /** Every miss answers the same. */
   const expectMissing = async (url: string, headers: Record<string, string> = {}) => {
     const res = await get(url, headers);
@@ -209,7 +213,7 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
     });
     await setRow('landing-pages', 2, { published: JSON.stringify(doc('Visiting', [{ id: 'v', kind: 'picture', picture: { file: files['visit'], alt: 'The yard' } }])) });
     // A write past the data routes: what is kept is dropped as a write would.
-    composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } });
+    touched();
   }, 300_000);
 
   afterAll(async () => {
@@ -240,28 +244,30 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
     expect((await get('/apps/shop/kiln/customer/_pages/index.json')).json()).toEqual({ pages: [] });
   });
 
-  it.skipIf(!available)('answers a page as data: no form, links resolved here, pictures under the shop\'s folder; and counts one view', async () => {
+  it.skipIf(!available)('answers a page as the kit\'s served page, ready for PageView: no form, pictures at their addresses here, links by address; and counts one view', async () => {
     const before = await viewsOf(1);
     const res = await get(`${BASE}our-story`);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.json() as Doc;
-    expect(body).toMatchObject({ address: 'our-story', title: 'Our story', description: 'Our story: come and see.', language: 'en-GB', dir: 'ltr' });
-    expect(body.picture).toEqual({ file: files['nook'], decorative: true });
-    // The Form block, the button to it and the Hero's button to it are left out; text stays as typed.
-    expect(body.blocks.map((b: Doc) => b.id)).toEqual(['hero', 'words', 'sign', 'theirs', 'next', 'later', 'out']);
-    expect(body.blocks[0]).not.toHaveProperty('button');
+    const at = (file: string) => `${BASE}our-story/pictures/${file}`;
+    // Exactly the kit's shape, and nothing else.
+    expect(Object.keys(body).sort()).toEqual(['blocks', 'description', 'language', 'picture', 'title', 'v']);
+    expect(pageProblems(body, { kind: 'served' })).toEqual([]);
+    expect(body).toMatchObject({ v: 1, title: 'Our story', description: 'Our story: come and see.', language: 'en-GB' });
+    expect(body.picture).toEqual({ file: at(files['nook']!), decorative: true });
+    // The Form block, the button to it, the Hero's button to it and the button to a page that isn't live are left out.
+    expect(body.blocks.map((b: Doc) => b.id)).toEqual(['hero', 'words', 'sign', 'theirs', 'next', 'out']);
+    expect(body.blocks[0]).toEqual({ id: 'hero', kind: 'hero', heading: 'Our story', text: 'A laser and a kiln.', picture: { file: at(files['nook']!), alt: 'A book nook' } });
     expect(body.blocks[1].text).toBe('<script>alert(1)</script>\n\nNell had a kiln.');
+    expect(body.blocks[2].picture).toEqual({ file: at(files['sign']!), alt: 'A slate sign' });
+    expect(body.blocks[3].picture.file).toBe(at(files['visit']!));
+    expect(body.blocks[4]).toEqual({ id: 'next', kind: 'button', label: 'Visiting', link: { kind: 'page', key: 'visiting' } });
+    expect(body.blocks[5].link).toEqual({ kind: 'url', href: 'https://kilns.example/about' });
     expect(JSON.stringify(body)).not.toContain('frm_ask');
-    expect(body.links).toEqual({ '2': 'visiting', '3': null });
-    expect(body.pictures).toEqual({
-      [files['nook']!]: `${BASE}our-story/pictures/${files['nook']!}`,
-      [files['sign']!]: `${BASE}our-story/pictures/${files['sign']!}`,
-      [files['visit']!]: `${BASE}our-story/pictures/${files['visit']!}`,
-    });
     expect(await viewsOf(1)).toBe(before + 1);
-    // Right to left for a page in Arabic.
-    expect((await get(`${BASE}yawm`)).json()).toMatchObject({ language: 'ar-EG', dir: 'rtl' });
+    // Its language says its direction to the kit: Arabic is drawn right to left.
+    expect((await get(`${BASE}yawm`)).json()).toMatchObject({ v: 1, language: 'ar-EG' });
   });
 
   it.skipIf(!available)('serves a picture as the pages door does: only the page\'s own copy that its document names', async () => {
@@ -299,18 +305,19 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
     expect((config.json() as Doc).pages).toEqual({ base: '/_pages/', list: '/_pages/index.json' });
     const page = await get('/_pages/our-story', { host: SHOP });
     expect(page.statusCode, page.body).toBe(200);
-    expect((page.json() as Doc).pictures[files['sign']!]).toBe(`/_pages/our-story/pictures/${files['sign']!}`);
+    expect((page.json() as Doc).blocks[2].picture.file).toBe(`/_pages/our-story/pictures/${files['sign']!}`);
     expect((await get(`/_pages/our-story/pictures/${files['sign']!}`, { host: SHOP })).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('drops a page at once when it is switched off, and its attachment when that is', async () => {
     await setRow('landing-pages', 2, { state: 'off' });
     // Past the data routes the server learns it by the record event the routes raise; else within a few seconds.
-    composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } });
+    touched();
     await expectMissing(`${BASE}visiting`);
-    expect((await get(`${BASE}our-story`)).json().links).toEqual({ '2': null, '3': null });
+    // The button to it goes with it.
+    expect(((await get(`${BASE}our-story`)).json() as Doc).blocks.map((b: Doc) => b.id)).not.toContain('next');
     await setRow('landing-pages', 2, { state: 'live' });
-    composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } });
+    touched();
     expect((await get(`${BASE}visiting`)).statusCode).toBe(200);
 
     const repo = manifestsRepo(h.meta, IDENTITY);
@@ -325,13 +332,13 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
 
   it.skipIf(!available)('shows nothing while the privacy notice is unset', async () => {
     await settingsRepo(h.meta).set('privacy.noticeUrl', null as never, { updatedBy: null });
-    composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } });
+    touched();
     try {
       await expectMissing(`${BASE}our-story`);
       expect((await get(`${BASE}index.json`)).json()).toEqual({ pages: [] });
     } finally {
       await settingsRepo(h.meta).set('privacy.noticeUrl', 'https://birchrow.example/privacy', { updatedBy: null });
-      composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } });
+      touched();
     }
   });
 });

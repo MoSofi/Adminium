@@ -26,14 +26,17 @@
  * install answers (the catalog's order).
  *
  * ─── WHAT A PAGE IS ANSWERED AS ───────────────────────────────────────────
- * Data, never HTML: the kit's page document (`@adminium/skin-kit` `page.ts`),
- * which is the Landing document without its form. A Form block, and every
- * button to "the form on this page", is left out: a form in the shop would
- * need the forms door's whole stranger path in every app, so a page whose
- * point is its form stays at `/x/pages/<address>`. A link to another page is
- * resolved to that page's address among this install's live pages (null
- * when it is not live); an `https:` link is kept as the vocabulary checked
- * it. Each picture's address is under this folder, never under `/x/pages/`
+ * Data, never HTML: exactly the kit's served page document (`@adminium/skin-kit`
+ * `page.ts`), `{ v, title, description, language, picture?, blocks }`, so an
+ * app hands it to the kit's `PageView` as it is read; it is checked with the
+ * kit's own rule before it goes out (one that fails is not available). It is
+ * the Landing document without its form: a Form block, and every button to
+ * "the form on this page", is left out (a form in the shop would need the
+ * forms door's whole stranger path in every app, so a page whose point is
+ * its form stays at `/x/pages/<address>`). A link to another page names that
+ * page's address among this install's live pages; a button to a page that
+ * isn't live here is left out. An `https:` link is kept as the vocabulary
+ * checked it. Each picture's `file` is its address under this folder, never under `/x/pages/`
  * (which answers the first install holding a slug, and only while the
  * outside reaches the server): served exactly as the door serves a live
  * page's picture, the page's own cleaned copy and only one its published
@@ -45,7 +48,8 @@
  * gone on the next read. A page read counts one view, as the door's data read
  * does.
  */
-import { pageLinks, pagePictures, type LandingBlock, type LandingPage } from '@adminium/add-on-contracts/landing';
+import { pageLinks, pagePictures, type LandingBlock, type LandingLink, type LandingPage, type PictureRef } from '@adminium/add-on-contracts/landing';
+import { pageProblems, type PageBlock, type PageDocument, type PagePicture } from '@adminium/skin-kit';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -53,7 +57,6 @@ import { errorEnvelope } from '../errors.js';
 import type { FileStore } from '../files/store.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { matchesTag, pictureHeaders, PICTURE_MAX_BYTES, PICTURE_PIPELINE, readCapped, type PictureMime } from '../public-api/picture.js';
-import { directionOf } from '../routes/x-door/head.js';
 import type { ViewCounter } from '../views/counter.js';
 import { PAGE_CACHE_MS, type LandingAddOn, type LandingCatalog, type LivePage } from './catalog.js';
 import { pagePictureOf } from './pictures.js';
@@ -76,19 +79,54 @@ export interface ShopInstall {
   connectionId: string | null;
 }
 
-/** A page as the shop is answered it. */
-export interface ShopPageDocument {
-  address: string;
-  title: string;
-  description: string;
-  language: string;
-  dir: 'ltr' | 'rtl';
-  picture?: LandingPage['picture'];
-  blocks: LandingBlock[];
-  /** Each picture the page names, by its file id: its address under this folder. */
-  pictures: Record<string, string>;
-  /** Each page a link names, by its row key: its address here, or null while it is not live. */
-  links: Record<string, string | null>;
+/**
+ * The kit's served page document for a page the shop draws: each picture's
+ * file its address (`pictureOf`), each link to another page that page's
+ * address (`addressOf`), a button to a page with none left out.
+ */
+export function servedDocumentOf(page: LandingPage, language: string, pictureOf: (file: string) => string, addressOf: (key: string) => string | null): PageDocument {
+  const picture = (ref: PictureRef): PagePicture => ('alt' in ref ? { file: pictureOf(ref.file), alt: ref.alt } : { file: pictureOf(ref.file), decorative: true });
+  const link = (to: LandingLink) => {
+    if (to.kind === 'url') return to;
+    if (to.kind === 'page') {
+      const address = addressOf(to.key);
+      return address === null ? null : { kind: 'page' as const, key: address };
+    }
+    return null;
+  };
+  const blocks: PageBlock[] = [];
+  for (const block of page.blocks) {
+    switch (block.kind) {
+      case 'hero': {
+        const { button, picture: pic, milo: _milo, ...rest } = block;
+        const to = button === undefined ? null : link(button.link);
+        blocks.push({ ...rest, ...(button !== undefined && to !== null ? { button: { label: button.label, link: to } } : {}), ...(pic === undefined ? {} : { picture: picture(pic) }) });
+        break;
+      }
+      case 'button': {
+        const to = link(block.link);
+        if (to !== null) blocks.push({ id: block.id, kind: 'button', label: block.label, link: to });
+        break;
+      }
+      case 'picture':
+        blocks.push({ id: block.id, kind: 'picture', picture: picture(block.picture) });
+        break;
+      case 'columns':
+        blocks.push({
+          id: block.id,
+          kind: 'columns',
+          columns: block.columns.map((one) => ({ text: one.text, ...(one.heading === undefined ? {} : { heading: one.heading }), ...(one.picture === undefined ? {} : { picture: picture(one.picture) }) })),
+        });
+        break;
+      case 'form':
+        break;
+      default: {
+        const { milo: _milo, ...rest } = block;
+        blocks.push(rest as PageBlock);
+      }
+    }
+  }
+  return { v: 1, title: page.title, description: page.description, language, ...(page.picture === undefined ? {} : { picture: picture(page.picture) }), blocks };
 }
 
 export interface ShopPagesDeps {
@@ -212,26 +250,18 @@ export function createShopPages(deps: ShopPagesDeps) {
     });
   }
 
-  /** One page's document, its pictures' addresses under `base` (the mount's `_pages/`). */
-  async function page(install: ShopInstall, address: string, base: string): Promise<{ document: ShopPageDocument; live: LivePage } | null> {
+  /**
+   * One page's document, as the kit takes a served page: its pictures at their
+   * addresses under `base` (the mount's `_pages/`). Null when there is none,
+   * or (never by the seal's rules) when the kit would refuse it.
+   */
+  async function page(install: ShopInstall, address: string, base: string): Promise<{ document: PageDocument; live: LivePage } | null> {
     const found = await find(install, address);
     if (found === null) return null;
     const { live, page: shown } = found;
     const pictureOf = (file: string) => `${base}${encodeURIComponent(address)}/pictures/${encodeURIComponent(file)}`;
-    return {
-      live,
-      document: {
-        address,
-        title: shown.title,
-        description: shown.description,
-        language: live.language,
-        dir: directionOf(live.language),
-        ...(shown.picture === undefined ? {} : { picture: shown.picture }),
-        blocks: shown.blocks,
-        pictures: Object.fromEntries(pagePictures(shown).map((file) => [file, pictureOf(file)])),
-        links: found.links,
-      },
-    };
+    const document = servedDocumentOf(shown, live.language, pictureOf, (key) => found.links[key] ?? null);
+    return pageProblems(document, { kind: 'served' }).length === 0 ? { live, document } : null;
   }
 
   /** Where a picture of a page shown here is kept: only a file the shown page names, and only its own copy. */

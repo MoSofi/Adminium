@@ -42,7 +42,7 @@ import {
 } from '@adminium/skin-kit';
 import { describe, expect, it } from 'vitest';
 
-import { shopPageOf } from '../src/landing/shop-pages.js';
+import { servedDocumentOf, shopPageOf } from '../src/landing/shop-pages.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- documents built freely
 
@@ -96,7 +96,20 @@ describe('the page vocabulary, written twice', () => {
     const shown = shopPageOf((parsed as { page: LandingPage }).page);
     expect(shown.blocks.map((b) => b.id)).toEqual(['hero', 'h', 't', 'p', 'b', 'u', 'c', 'f', 'q', 'a', 's']);
     expect(shown.blocks[0]).not.toHaveProperty('button');
-    expect(pageProblems(shown, { kind: 'served' })).toEqual([]);
+    const served = servedDocumentOf(shown, 'en-GB', (file) => `/apps/maker/customer/_pages/our-story/pictures/${file}`, (key) => (key === '12' ? 'visiting' : null));
+    expect(pageProblems(served, { kind: 'served' })).toEqual([]);
+    expect(served.picture).toEqual({ file: '/apps/maker/customer/_pages/our-story/pictures/f_share', decorative: true });
+    expect(served.blocks.find((b) => b.id === 'b')).toEqual({ id: 'b', kind: 'button', label: 'Visiting', link: { kind: 'page', key: 'visiting' } });
+    // A button to a page that isn't live here is left out.
+    expect(servedDocumentOf(shown, 'en-GB', (file) => `/p/${file}`, () => null).blocks.map((b) => b.id)).not.toContain('b');
+  });
+
+  it('refuses a picture or a link the shop is never answered', () => {
+    const page = clone(PAGE);
+    page.blocks = [{ id: 'p', kind: 'picture', picture: { file: 'f_sign', alt: 'A sign' } }];
+    // A file id is the Landing page's; the shop is answered an address, so the kit refuses the id.
+    expect(parseLandingPage(page).ok).toBe(true);
+    expect(pageProblems(page, { kind: 'served' }).map((p) => p.path)).toEqual(['picture.file', 'blocks.0.picture.file']);
   });
 
   it('judges each changed page alike', () => {
@@ -107,10 +120,8 @@ describe('the page vocabulary, written twice', () => {
       (p) => { p.blocks[1].text = 'two\nlines'; },
       (p) => { p.blocks[1].text = '   '; },
       (p) => { p.blocks[1].text = '<b>markup is text</b>'; },
-      (p) => { p.blocks[3].picture.file = 'https://evil.example/x.png'; },
       (p) => { p.blocks[3].picture = { file: 'f', alt: 'x', decorative: true }; },
       (p) => { p.blocks[5].link.href = 'http://kilns.example'; },
-      (p) => { p.blocks[4].link.key = 'a b'; },
       (p) => { p.blocks[6].columns = [p.blocks[6].columns[0]]; },
       (p) => { p.blocks[7].items[0].icon = 'skull'; },
       (p) => { p.blocks[9].items = []; },
@@ -128,7 +139,18 @@ describe('the page vocabulary, written twice', () => {
       delete page.blocks[0].button;
       change(page);
       const landing = parseLandingPage(page).ok;
-      const kit = pageProblems(page, { kind: 'served' }).length === 0;
+      // As the shop is answered it: each picture at its address, a link by the page's address.
+      const served = clone(page);
+      const at = (ref: Doc | undefined) => {
+        if (ref !== undefined && typeof ref === 'object' && typeof ref.file === 'string') ref.file = `/p/${ref.file}`;
+      };
+      at(served.picture);
+      for (const b of served.blocks ?? []) {
+        at(b?.picture);
+        for (const c of b?.columns ?? []) at(c?.picture);
+        if (b?.link?.kind === 'page') b.link.key = 'visiting';
+      }
+      const kit = pageProblems(served, { kind: 'served' }).length === 0;
       expect(kit, change.toString()).toBe(landing);
     }
   });

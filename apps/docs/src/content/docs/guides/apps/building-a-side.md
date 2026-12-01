@@ -391,27 +391,25 @@ the app, switched on, on its database:
 
 - `GET {list}` answers `{ "pages": [{ "address", "title", "language" }] }`, by address: what a nav or footer
   link may name.
-- `GET {base}<address>` answers one page as data: `address`, `title`, `description`, `language`, `dir`,
-  `blocks` (the Landing blocks, with no Form block and no button to one), `pictures` (each picture's file id →
-  its address under `base`) and `links` (each linked page's key → its address, or `null` while it isn't live).
-  A draft, a page switched off, another database's page or an address nobody has answers one same `404`.
+- `GET {base}<address>` answers one page exactly as the skin kit's renderer takes it:
+  `{ "v": 1, "title", "description", "language", "picture"?, "blocks" }`. Each picture's `file` is its
+  address under `base`; a button to another page names that page's address (`{ "kind": "page", "key":
+  "visiting" }`); there is no Form block and no button to one, nor a button to a page that isn't live. A
+  draft, a page switched off, another database's page or an address nobody has answers one same `404`.
 - Both are `no-store`: read the list again when the tab is shown again, and the page when it is opened.
 
-No `pages` entry (an older server, no pages add-on): show no pages. Draw a page with the skin kit's renderer,
-which checks it again and draws every text as text, links only through your router and pictures only from
-`pictures`:
+No `pages` entry (an older server, no pages add-on): show no pages. Pass the page to the skin kit's renderer as
+it is read. It checks it again and draws every text as text, links only through your router (another page as
+the route id `page:<address>`), and pictures only from their addresses; its language gives `lang` and the
+direction:
 
 ```tsx
 import { PageView } from '@adminiumjs/skin-kit/react';
 import '@adminiumjs/skin-kit/page.css';
 
 <PageView
-  page={doc}
+  page={await (await fetch(`${config.pages.base}${address}`, { credentials: 'same-origin' })).json()}
   kind="served"
-  language={doc.language}
-  dir={doc.dir}
-  pictureUrl={(file) => doc.pictures[file] ?? null}
-  pageRoute={(key) => (doc.links[key] ? `page:${doc.links[key]}` : null)}
   renderLink={({ to, external, className, children }) => (external ? <a href={to} className={className} rel="noopener noreferrer">{children}</a> : <ShopLink route={to} className={className}>{children}</ShopLink>)}
   renderIcon={(name, className) => <Icon name={name} className={className} />}
   fallback={<NotAvailable />}
