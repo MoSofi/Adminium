@@ -19,8 +19,9 @@
  */
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
-import { reachability, type Reachability } from '../payments/reachability.js';
+import { reachability, type Reachability, type ReachabilityState } from '../payments/reachability.js';
 import { normalizePublicOrigin } from '../security/public-origin.js';
+import { isEmailConfigured } from './send.js';
 
 /** Facts of this server the check reads. */
 export interface MailDoorReachFacts {
@@ -43,8 +44,36 @@ export function mailDoorReachOf(facts: MailDoorReachFacts, publicOrigin: string 
   return reachability({ networkFeatures: facts.networkFeatures, desktop: facts.desktop, trustProxy: facts.trustProxy, publicOrigin, forwarded: false });
 }
 
-/** Whether the door is open now, with the public address the answer is about. */
-export async function mailDoorReach(meta: MetaDb, facts: MailDoorReachFacts): Promise<{ origin: string | null; open: boolean }> {
+/**
+ * Whether the door is open now, with the public address the answer is about
+ * and, when it is shut, why (`not-https`, `this-computer`, `network-off`, …).
+ * The door's pages open on exactly this answer, and every mail whose button
+ * leads to one of them (a sign-up's `/m/c/`, a held tick's `/m/s/`, a text
+ * yes's `/m/t/`: `forms/mail.ts` `confirmMailBlocked`) goes on it too: a
+ * mail whose link cannot open is never sent.
+ */
+export async function mailDoorReach(meta: MetaDb, facts: MailDoorReachFacts): Promise<{ origin: string | null; open: boolean; state: ReachabilityState }> {
   const origin = await storedPublicOrigin(meta);
-  return { origin, open: mailDoorReachOf(facts, origin).state === 'reachable' };
+  const { state } = mailDoorReachOf(facts, origin);
+  return { origin, open: state === 'reachable', state };
+}
+
+/** Why the door is shut, as {@link mailDoorReach} answers it (it never reads the pay page's operator switch or a request's proxy). */
+export type MailDoorShut = Exclude<ReachabilityState, 'reachable' | 'operator-off' | 'proxy-hidden'>;
+
+/**
+ * Why a confirmation mail (its one button opens a page of this door) cannot
+ * go now, said for the owner before it bites (an app's install check,
+ * `NO_EMAIL_CONFIRM`): the door's state when no public address is set or the
+ * door is shut (`not-set`, `not-https`, `this-computer`, `network-off`, …),
+ * else `no-mail-server`; null when it goes. The send side asks the same
+ * questions (`forms/mail.ts` `confirmMailBlocked`).
+ */
+export async function confirmMailReason(meta: MetaDb, secret: string | null, facts: MailDoorReachFacts): Promise<MailDoorShut | 'no-mail-server' | null> {
+  const door = await mailDoorReach(meta, facts);
+  const { state } = door;
+  const shut: MailDoorShut | null = state === 'reachable' || state === 'operator-off' || state === 'proxy-hidden' ? null : state;
+  if (door.origin === null) return shut ?? 'not-set';
+  if (!(await isEmailConfigured(meta, secret))) return 'no-mail-server';
+  return shut;
 }

@@ -1115,6 +1115,22 @@ describe('public access at install', () => {
     ]);
   });
 
+  it('words a sign-up confirmation that could not go by its reason: an http address, network features off', async () => {
+    for (const [reason, words] of [
+      ['not-https', 'A sign-up here is confirmed by email, and this server’s public address is not an https address the internet can reach, so the link in that email would not open. No email goes, and nobody is signed up until it is.'],
+      ['network-off', 'A sign-up here is confirmed by email, and network features are switched off on this server, so the link in that email would not open. No email goes, and nobody is signed up until they are on.'],
+      ['no-mail-server', 'A sign-up here is confirmed by email, and no mail server is set up, so nobody is signed up until one is.'],
+    ] as const) {
+      plan = ready({ warnings: [{ code: 'NO_EMAIL_CONFIRM', message: 'server words', reason }] });
+      const user = userEvent.setup();
+      const view = renderWizard();
+      await reachCheck(user);
+      const warnings = screen.getByTestId('install-public-access').querySelector('[data-role="public-access-warnings"]')!;
+      expect([...warnings.querySelectorAll('li')].map((li) => li.textContent)).toEqual([words]);
+      view.unmount();
+    }
+  });
+
   it('words a claim with no fields to look it up by — a person signed in by a link', async () => {
     plan = ready({
       endpoints: [

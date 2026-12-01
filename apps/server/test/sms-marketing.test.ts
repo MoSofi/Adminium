@@ -145,7 +145,7 @@ describe.each(LEGS)('marketing texts — %s', (dialect, available) => {
     runJobs: () => Promise<string[]>;
   }
 
-  async function wire(options: { sender?: 'number' | 'name'; policy?: unknown } = {}): Promise<Wired & { setSender: (kind: 'number' | 'name') => Promise<void> }> {
+  async function wire(options: { sender?: 'number' | 'name'; policy?: unknown; networkFeatures?: boolean } = {}): Promise<Wired & { setSender: (kind: 'number' | 'name') => Promise<void> }> {
     const provider = stubProvider('twilio', 'unused');
     const sms = createSmsService({ store: memorySmsStore(), secret: TEST_SECRET, fetch: provider.fetchStub, now: () => clock.now, timeoutMs: 30, stopList: { isStopped: (e164) => consent.stop.has(e164, null), recordProviderOptOut: async () => undefined } });
     await sms.connect(TWILIO, null);
@@ -183,6 +183,7 @@ describe.each(LEGS)('marketing texts — %s', (dialect, available) => {
       sendPolicy: async () => options.policy ?? {},
       phoneKeys: textPhoneKeys(meta, TEST_SECRET),
       enqueue,
+      reach: { networkFeatures: options.networkFeatures ?? true, desktop: false, trustProxy: false },
       now: () => clock.now,
     });
     late.marketing = marketing;
@@ -379,6 +380,14 @@ describe.each(LEGS)('marketing texts — %s', (dialect, available) => {
       { host: '127.0.0.1', port: 9, user: 'postmaster', passEncrypted: encryptSecret('not-a-real-password', emailSecretKey(TEST_SECRET)), from: 'Desk <no-reply@stays.example>', secure: false },
       { updatedBy: null },
     );
+    // A public address whose `/m/t/` page could not open (http, this computer, network features off): no mail, no day spent.
+    for (const origin of ['http://stays.example', 'https://127.0.0.1:4600']) {
+      await settingsRepo(h.meta).set('system.publicOrigin', origin, { updatedBy: null });
+      expect(await marketing.confirm.request({ person: person(dora) })).toBe('not-reachable');
+    }
+    await settingsRepo(h.meta).set('system.publicOrigin', 'https://stays.example', { updatedBy: null });
+    expect(await (await wire({ networkFeatures: false })).marketing.confirm.request({ person: person(dora) })).toBe('not-reachable');
+    expect(await h.meta.db.selectFrom('adminium_jobs').select('id').where('kind', '=', 'email.send').execute()).toEqual([]);
     expect(await marketing.confirm.request({ person: person(dora) })).toBe('sent');
     expect(await marketing.confirm.request({ person: person(dora) })).toBe('held');
 

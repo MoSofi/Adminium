@@ -183,6 +183,7 @@ import { addOnGrantsWider, roleTablesAsked, roleTablesChecked, settleRoleTables,
 import { installAppDocuments } from '../documents/app-documents.js';
 import type { AppProfilesResult } from '../documents/app-profiles.js';
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
+import type { MailDoorReachFacts } from '../email/door-reach.js';
 import { EndpointInUse, type EndpointService } from '../public-api/endpoint-service.js';
 import { parseDefinition, printDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import type { SnapshotView } from '../crud/identifiers.js';
@@ -267,6 +268,8 @@ export interface AppRoutesDeps {
         viewFor: (connectionId: string) => Promise<SnapshotView | null>;
         crypto: DsnCrypto;
         origins: readonly string[];
+        /** The facts the mail door's rule reads: the install check says when a tick's confirmation could not open (`NO_EMAIL_CONFIRM`). */
+        reach?: MailDoorReachFacts | undefined;
         onChange?: () => void;
         /** A key revoked here stops at once, not when the resolver's cache (≤ 30 s) expires. */
         invalidateKey?: (keyId: string) => void;
@@ -1897,6 +1900,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         // An app whose only entries open tables to forms serves nothing through the public API.
         planned.length > 0,
         confirmsTicks(manifest),
+        deps.publicAccess?.reach,
       ),
       canGrant: await actor.can(PERMISSIONS.apiKeysManage),
     };

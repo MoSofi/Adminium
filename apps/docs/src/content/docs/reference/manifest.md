@@ -5543,8 +5543,11 @@ set, each as a change of its row: an outbox producer `onChange` (to `true`) and 
 after the click. So a welcome mail belongs on `onChange`, never on an `onCreate` that reads the tick.
 
 The mail is the built-in **Sign-up confirmation** (the one a form's sign-up sends; reword it under
-Email templates). It needs a mail server and the server's public address; without them nothing is
-mailed, nobody is signed up, and the app's install check says so (`NO_EMAIL_CONFIRM`). At most one
+Email templates). It needs a mail server, and the page its button opens (`/m/s/`) must open: the
+server's public address is an `https` address the internet reaches (not `http://`, not `localhost`
+or a private address) and network features are on. Without them nothing is mailed, the tick is
+dropped (nothing logged, its column stays off; the person can tick again once it works), and the
+app's install check says so and why (`NO_EMAIL_CONFIRM`). At most one
 goes to an address a day (a form's sign-ups count too), and ten an hour from one network address;
 none goes to a person whose confirmed yes already stands. The link works for 30 days, and a newer
 mail to the same person retires it. A "no" the person gave earlier, or the do-not-email list, does

@@ -61,7 +61,9 @@ to reply YES by text:
 
 - **With an e-mail address:** Adminium mails them a link, "Confirm marketing texts". The page shows
   their number, masked, and one **Confirm** button. Nothing happens until they press it. At most one
-  mail goes to a number in a day. A mail that cannot be sent cancels the request.
+  mail goes to a number in a day. A mail that cannot be sent cancels the request, and none is sent
+  while the page its link opens could not open (no `https` public address the internet reaches, or
+  network features off): the console says so.
 - **Without one:** a named staff member records that the person confirmed in person or on paper.
 
 A confirmation counts only while the yes still stands: a later no, a STOP or a changed number ends

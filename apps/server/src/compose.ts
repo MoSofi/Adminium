@@ -372,7 +372,7 @@ import { fetchVisible } from './crud/row-limit.js';
 import { rowKeyOf } from './payments/payables.js';
 import { tableIdOrNull } from './installs/table-id.js';
 import { reachability } from './payments/reachability.js';
-import { storedPublicOrigin } from './email/door-reach.js';
+import { storedPublicOrigin, type MailDoorReachFacts } from './email/door-reach.js';
 import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
@@ -2140,6 +2140,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     conversations: textConversationDeps({ meta, manager, hub: jobs.hub }),
   });
   // Marketing texts: their consent and double opt-in, the audience, runs through the one send path (`sms/marketing/`).
+  /**
+   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
+   * open on them, and every confirmation mail whose button leads to one goes
+   * on them too (`forms/mail.ts` `confirmMailBlocked`).
+   */
+  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2158,6 +2164,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     // The mail door's do-not-email list: a confirmation mail never goes to an address on it.
     mailStopped: (address) => consent.stop.has(address),
+    reach: mailDoorFacts,
     logger: app.log,
   });
   textMarketing.registerJobs(jobs.registry);
@@ -2174,6 +2181,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     consent,
     tables: consentTables,
     enqueue: (job) => jobs.enqueue(job),
+    reach: mailDoorFacts,
     logger: app.log,
     announce: async ({ connectionId, table, before, after }) => {
       const pk = Object.fromEntries(table.primaryKey.map((column) => [column, after[column]]));
@@ -3499,6 +3507,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           viewFor: publicViews.viewFor,
           crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           origins: env.ADMINIUM_PUBLIC_API_ORIGINS ?? [],
+          reach: mailDoorFacts,
           onChange: () => {
             apiCatalogue.invalidate();
           },
@@ -4455,6 +4464,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     switches: publicSwitches,
     websites: formsWebsites,
     invitations: surveyInvitations,
+    reach: mailDoorFacts,
     // The files a file question names: attached in the answer's own transaction.
     files: formsFiles,
     hub: () => (app.hasDecorator('realtime') ? app.realtime : undefined),
@@ -4469,7 +4479,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
   await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
   await app.register(
-    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm, tickConfirm }),
+    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), ...mailDoorFacts, confirm: formsConfirm, tickConfirm }),
   );
   /*
    * A PERSON'S ONE ERASURE, for the engine's own callers: the Object page and
@@ -4513,9 +4523,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       meta,
       secret: env.ADMINIUM_SECRET,
       consent,
-      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
-      desktop: env.ADMINIUM_RUNTIME === 'desktop',
-      trustProxy: env.ADMINIUM_TRUST_PROXY,
+      ...mailDoorFacts,
       texts: textMarketing.confirm,
     }),
   );

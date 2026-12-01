@@ -16,8 +16,10 @@
  *    network address and browser; both columns on, announced, so the welcome
  *    is queued after the click and not before.
  *  - Ticking again mails nothing more that day; one network address causes ten
- *    mails an hour at most; a server that cannot mail spends no link; a link
- *    too old, changed or erased says so and confirms nobody.
+ *    mails an hour at most; a server that cannot mail, or whose `/m/s/` page
+ *    could not open (an http or loopback address), spends no link, and its
+ *    install check says why; a link too old, changed or erased says so and
+ *    confirms nobody.
  *  - The write answers the same whatever the address: new, known, confirmed,
  *    stopped.
  *  - "By country": held where the business is in the EU or the EEA: by the
@@ -310,12 +312,52 @@ describe.each(LEGS)('a tick that waits for its click — %s', (dialect, availabl
       const noa = await customerOf('noa@fieldmail.io');
       expect((await heldOf(noa['id'])).map((row) => row.state)).toEqual(['void']);
       expect(await confirmMails('noa@fieldmail.io')).toEqual([]);
-      expect((await publicAccessWarnings(h.meta, h.connectionId, [], false, undefined, false, true, true)).map((one) => one.code)).toContain('NO_EMAIL_CONFIRM');
+      expect((await publicAccessWarnings(h.meta, h.connectionId, [], false, undefined, false, true, true)).find((one) => one.code === 'NO_EMAIL_CONFIRM')?.reason).toBe('no-mail-server');
       expect((await publicAccessWarnings(h.meta, h.connectionId, [], false, undefined, false, true, false)).map((one) => one.code)).not.toContain('NO_EMAIL_CONFIRM');
     } finally {
       await settingsRepo(h.meta).set('email.smtp', smtp as never);
     }
     expect((await publicAccessWarnings(h.meta, h.connectionId, [], false, undefined, false, true, true)).map((one) => one.code)).not.toContain('NO_EMAIL_CONFIRM');
+  });
+
+  it.skipIf(!available)('a server whose /m/s/ page could not open (http, this computer, network off) mails no link, and its install check says why', async () => {
+    const codes = async (reach?: { networkFeatures: boolean; desktop: boolean; trustProxy: boolean }) =>
+      (await publicAccessWarnings(h.meta, h.connectionId, [], false, undefined, false, true, true, reach)).filter((one) => one.code === 'NO_EMAIL_CONFIRM').map((one) => one.reason);
+    const on = { networkFeatures: true, desktop: false, trustProxy: false };
+    try {
+      for (const [origin, reason] of [
+        ['http://shop.example.com', 'not-https'],
+        ['https://127.0.0.1:4600', 'this-computer'],
+        ['http://localhost:4600', 'this-computer'],
+      ] as const) {
+        await settingsRepo(h.meta).set('system.publicOrigin', origin);
+        const email = `door.${reason}.${String(origin.length)}@fieldmail.io`;
+        expect((await order({ email, name: 'Door', opt_in: true })).statusCode).toBe(201);
+        expect(await drain()).toEqual(['not-reachable']);
+        const person = await customerOf(email);
+        // Held, never mailed, never logged: the column stays off and the person may tick again once the page opens.
+        expect((await heldOf(person['id'])).map((row) => row.state)).toEqual(['void']);
+        expect(await confirmMails(email)).toEqual([]);
+        expect(await logOf(person['id'])).toEqual([]);
+        expect(yes(person['opt_in'])).toBe(false);
+        expect(await codes(on)).toEqual([reason]);
+      }
+      // The warning reads the same facts as the page: network features off, or the desktop app, shut it whatever the address.
+      await settingsRepo(h.meta).set('system.publicOrigin', PUBLIC_ORIGIN);
+      expect(await codes(on)).toEqual([]);
+      expect(await codes({ ...on, networkFeatures: false })).toEqual(['network-off']);
+      expect(await codes({ ...on, desktop: true })).toEqual(['desktop']);
+      await settingsRepo(h.meta).unset('system.publicOrigin');
+      expect(await codes(on)).toEqual(['not-set']);
+    } finally {
+      await settingsRepo(h.meta).set('system.publicOrigin', PUBLIC_ORIGIN);
+    }
+    // Back on https with network features on: the mail goes, and its link opens.
+    expect((await order({ email: 'door.open@fieldmail.io', name: 'Door', opt_in: true })).statusCode).toBe(201);
+    expect(await drain()).toEqual(['sent']);
+    const shown = await page('GET', tokenIn((await confirmMails('door.open@fieldmail.io'))[0]!));
+    expect(shown.statusCode).toBe(200);
+    expect(shown.body).toContain('value="confirm"');
   });
 
   it.skipIf(!available)('"by country": logged at once on a database in London, held on one in Berlin; a yes already on is never asked again', async () => {

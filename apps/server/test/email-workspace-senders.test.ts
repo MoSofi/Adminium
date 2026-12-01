@@ -385,7 +385,7 @@ for (const engine of META_ENGINES) {
           return opened(meta, job!.id);
         };
         const confirm = (to: string, connectionId: string | null) =>
-          sendConfirmMail({ meta, secret: TEST_SECRET, caps: { once: async () => true } as never, capKey: Buffer.alloc(32), to, language: 'en-US', name: 'Mo', purpose: 'newsletter', token: 'tok', at: Date.now(), connectionId });
+          sendConfirmMail({ meta, secret: TEST_SECRET, caps: { once: async () => true } as never, capKey: Buffer.alloc(32), to, language: 'en-US', name: 'Mo', purpose: 'newsletter', token: 'tok', at: Date.now(), connectionId, reach: { networkFeatures: true, desktop: false, trustProxy: false } });
         expect(await confirm('mo@clayclub.example', conn.kiln)).toBe('sent');
         const kilnMail = await latest();
         expect(kilnMail).toMatchObject({ from: '"Kiln Street Pottery" <studio@kilnstreet.example>', replyTo: 'hello@kilnstreet.example' });

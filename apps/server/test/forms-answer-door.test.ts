@@ -457,6 +457,11 @@ describe.each(LEGS)('the answer door — %s', (dialect, available) => {
     try {
       // With no public address the door itself is shut: nothing is taken.
       expect((await send('keep-only', { qname: 'Ivo', qemail: 'ivo@x.example', qnews: true })).statusCode).toBe(404);
+      // Nor with one the confirm page (`/m/c/`) could not open on: the form is shut by the same facts, so no mail ever carries a dead link.
+      for (const origin of ['http://forms.example', 'https://127.0.0.1:4600']) {
+        await settingsRepo(h.meta).set('system.publicOrigin', origin, { updatedBy: null });
+        expect((await send('keep-only', { qname: 'Ivo', qemail: 'ivo@x.example', qnews: true })).statusCode).toBe(404);
+      }
     } finally {
       await settingsRepo(h.meta).set('system.publicOrigin', ORIGIN, { updatedBy: null });
     }

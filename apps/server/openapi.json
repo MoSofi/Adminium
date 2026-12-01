@@ -138591,7 +138591,8 @@
                             "no-row",
                             "no-email",
                             "no-public-origin",
-                            "no-mail-server"
+                            "no-mail-server",
+                            "not-reachable"
                           ]
                         }
                       },
@@ -169208,6 +169209,9 @@
                                   },
                                   "message": {
                                     "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -173453,6 +173457,9 @@
                                       },
                                       "message": {
                                         "type": "string"
+                                      },
+                                      "reason": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -173772,6 +173779,9 @@
                                         "type": "string"
                                       },
                                       "message": {
+                                        "type": "string"
+                                      },
+                                      "reason": {
                                         "type": "string"
                                       }
                                     },
