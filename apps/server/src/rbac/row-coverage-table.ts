@@ -851,6 +851,11 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'PUT /api/v1/surfaces/:appKey/placement': noRows('Where an app\'s screens are served.'),
   'PUT /api/v1/surfaces/domains': noRows('Where an app\'s screens are served.'),
   'PUT /api/v1/surfaces/instances': noRows('Where an app\'s screens are served.'),
+  'GET /api/v1/surfaces/:appKey/customer-surfaces': noRows('An install\'s customer surfaces: names, domains, audience and skin.'),
+  'PUT /api/v1/surfaces/:appKey/customer-surfaces': noRows('An install\'s customer surfaces: names, domains, audience and skin.'),
+  'GET /api/v1/surfaces/:appKey/customer-surfaces/:surface/members': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
+  'POST /api/v1/surfaces/:appKey/customer-surfaces/:surface/members': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
+  'DELETE /api/v1/surfaces/:appKey/customer-surfaces/:surface/members/:id': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
   // --- /system
   'GET /api/v1/system/info': noRows('The server\'s own facts.'),
   'GET /api/v1/system/size-caps': noRows('How large a trial\'s databases and files are, not what they hold.'),

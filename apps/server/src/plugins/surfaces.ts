@@ -1032,7 +1032,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * it made itself. Only an app with no install at all (a directory
        * surface) keeps the "newest key for this app" rule.
        */
-      const ownKeys = owner === null ? null : (await keys.listManagedBy(appKey, owner.id)).filter((made) => made.purpose === CUSTOMER_KEY_PURPOSE && made.kind === 'browser');
+      const ownKeys = owner === null ? null : (await keys.listManagedBy(appKey, owner.id)).filter((made) => made.purpose === CUSTOMER_KEY_PURPOSE && storedPageKey(made.kind));
       const now = Date.now();
       /*
        * An install that made no customer key of its own may still be served
