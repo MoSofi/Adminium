@@ -170,3 +170,17 @@ export function mayGoTo(url: string, here: string): boolean {
     return false;
   }
 }
+
+/**
+ * Where the paid page may take the customer back to on its own: this server's
+ * own address (an app served from it), else https. Never another scheme.
+ */
+export function mayGoBack(url: string, here: string): boolean {
+  try {
+    const target = new URL(url, here);
+    if (target.origin === new URL(here).origin) return target.protocol === 'https:' || target.protocol === 'http:';
+    return target.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

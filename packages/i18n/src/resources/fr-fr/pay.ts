@@ -172,5 +172,6 @@ export default {
   "shopFallback": "la boutique",
   "shopFallbackStart": "La boutique",
   "back": "Retour à {app}",
+  "backSoon": "Retour vers {app}…",
   "beside": "Vous pouvez fermer cet onglet et revenir sur le site d’où vous venez."
 } as const;

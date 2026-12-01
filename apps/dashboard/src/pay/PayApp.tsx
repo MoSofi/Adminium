@@ -46,7 +46,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { fetchBack, fetchChallenge, fetchPreview, isPreviewEdit, mayGoTo, openLink, postCheckout, type Credentials, type PayPage, type PayState, type PayWay } from './api.js';
+import { fetchBack, fetchChallenge, fetchPreview, isPreviewEdit, mayGoBack, mayGoTo, openLink, postCheckout, type Credentials, type PayPage, type PayState, type PayWay } from './api.js';
 import { groupedIban, money, shortDate } from './money.js';
 import { solve } from './proof.js';
 import type { PayRoute } from './route.js';
@@ -64,6 +64,9 @@ const BACK_STATES: ReadonlySet<string> = new Set(['paid', 'processing', 'shop-ch
 
 /** In a tab opened beside a frame: the states with nothing left to do here. A declined card can still try again. */
 const BESIDE_DONE: ReadonlySet<string> = new Set(['paid', 'processing', 'shop-checks', 'nothing-due', 'voided']);
+
+/** How long the paid page stays before it takes the customer back to the app the record was paid in. */
+export const BACK_AFTER_MS = 3000;
 
 /** How often the way-back page asks again while the provider has not said. */
 export const BACK_POLL_MS = 3000;
@@ -217,6 +220,18 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
     }, delay);
     return () => window.clearTimeout(timer);
   }, [route, page, asks]);
+
+  // Paid, on the way back from the service: the page says so, then takes the customer back to the
+  // app on its own. Never beside a frame (that tab is closed, not left), never on a link opened again
+  // later, and never while anything is left to do here. The link below stays for a browser that does not move.
+  const goingBack =
+    route.kind === 'back' && !offline && page?.state === 'paid' && page.beside !== true && page.back != null && mayGoBack(page.back.url, window.location.href) ? page.back : null;
+  const goingBackUrl = goingBack?.url ?? null;
+  useEffect(() => {
+    if (goingBackUrl === null) return undefined;
+    const timer = window.setTimeout(() => window.location.replace(goingBackUrl), BACK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [goingBackUrl]);
 
   // The tab says the shop and what is paid, never the software behind it.
   useEffect(() => {
@@ -428,7 +443,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
         ? t('pay:ways.gettingReady', 'Getting ready…')
         : current === null
           ? ''
-          : [current.title, current.paras[0] ?? ''].join(' ').trim();
+          : [current.title, current.paras[0] ?? '', goingBack === null ? '' : t('pay:backSoon', 'Taking you back to {app}…', { app: goingBack.app })].join(' ').trim();
 
   async function copy(label: string, value: string): Promise<void> {
     try {
@@ -725,6 +740,11 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
                   {t('pay:beside', 'You can close this tab and go back to the website you came from.')}
                 </p>
               ) : null}
+              {goingBack === null ? null : (
+                <p className="pp-small" data-testid="pay-going-back">
+                  {t('pay:backSoon', 'Taking you back to {app}…', { app: goingBack.app })}
+                </p>
+              )}
               {page?.back != null && BACK_STATES.has(page.state) ? (
                 <a className="pp-link" href={page.back.url} data-testid="pay-back">
                   <Icon of={ArrowLeft} size={14} flip />
