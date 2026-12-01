@@ -10,7 +10,7 @@
 | `references/guides/building-a-side--the-two-sides-are-not-alike.md` | The two sides are not alike | 792 |
 | `references/guides/building-a-side--a-staff-side.md` | A staff side | 6033 |
 | `references/guides/building-a-side--a-customer-side.md` | A customer side | 5128 |
-| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 3024 |
+| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 3711 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
 | `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 2567 |

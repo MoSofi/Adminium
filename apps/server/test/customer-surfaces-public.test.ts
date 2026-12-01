@@ -27,7 +27,7 @@ import { surfaceInviteSources } from '../src/privacy/sources.js';
 import { addressKey, hashAddress } from '../src/public-api/claim-code.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
-import { SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
+import { SIGN_IN_LINK_JOB_KIND, hashLinkToken } from '../src/public-api/sign-in-link.js';
 import { ACCOUNT_SESSION_IDLE_MS } from '../src/surfaces/customer-surfaces.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -60,6 +60,8 @@ function shopManifest(): Record<string, unknown> {
       { ref: 'deliverables', columns: [id, { ref: 'client_id', type: 'fk', references: 'clients' }, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'products', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+      { ref: 'withdrawals', columns: [id, { ref: 'note', type: 'text', maxLength: 120 }] },
+      { ref: 'enquiries', columns: [id, { ref: 'note', type: 'text', maxLength: 120 }] },
     ]),
     publicAccess: [
       { table: 'clients', methods: ['GET'], select: ['contact_name'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
@@ -68,6 +70,10 @@ function shopManifest(): Record<string, unknown> {
       { table: 'notices', methods: ['GET'], select: ['id', 'title'], everySurface: true },
       { table: 'products', methods: ['GET'], select: ['id', 'title'] },
       { table: 'orders', methods: ['POST'], select: ['id', 'title'], writable: ['title'] },
+      // "Cancel a contract": open on every surface, and asks for the human check.
+      { table: 'withdrawals', methods: ['POST'], select: ['id'], writable: ['note'], everySurface: true, humanCheck: true },
+      // A create that asks for the check and is NOT kept open everywhere.
+      { table: 'enquiries', methods: ['POST'], select: ['id'], writable: ['note'], humanCheck: true },
     ],
     outbox: {
       table: 'messages',
@@ -241,6 +247,63 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     expect(asked.home).toBeUndefined();
   });
 
+  it.skipIf(!available)('spends nothing for a link or its code used on another surface’s address, and sends the page there with it', async () => {
+    await h.meta.db.deleteFrom('adminium_public_challenges').execute();
+    expect((await send('/claim/link', { email: 'ada@example.com' }, 'members.example')).statusCode).toBe(202);
+    // A stranger's address on the same surface: its link is a decoy, never mailed.
+    expect((await send('/claim/link', { email: 'nobody@example.net' }, 'members.example')).statusCode).toBe(202);
+    await drain();
+    const sent = (await mail(h.meta)).filter((m) => m.template === 'sign-in-link' && m.to === 'ada@example.com').at(-1)!;
+    const token = /\/c#([A-Za-z0-9_-]{43})/.exec(sent.text + sent.html)![1]!;
+    const typed = /\b(\d{6})\b/.exec(sent.text)![1]!;
+    const elsewhereReply = { error: { code: 'SURFACE_ELSEWHERE', params: { surface: 'members', home: 'https://members.example' }, message: expect.any(String) } };
+    const sessionCount = async () => (await h.meta.db.selectFrom('adminium_public_sessions').select('id').execute()).length;
+    const sessionsBefore = await sessionCount();
+    for (const host of ['shop.example', undefined, 'trade.example']) {
+      const link = await send('/claim/link/verify', { token }, host, { proof: false });
+      expect(link.statusCode, link.body).toBe(409);
+      expect(link.json()).toEqual(elsewhereReply);
+      // The code from the same mail, typed on the wrong address: the same answer, the code kept.
+      const code = await send('/claim/link/verify', { email: 'ada@example.com', code: typed }, host, { proof: false });
+      expect(code.statusCode, code.body).toBe(409);
+      expect(code.json()).toEqual(elsewhereReply);
+    }
+    // Nothing spent, nobody signed in.
+    expect(await sessionCount()).toBe(sessionsBefore);
+    const real = await h.meta.db.selectFrom('adminium_public_challenges').selectAll().where('tokenHash', '=', hashLinkToken(token)).executeTakeFirstOrThrow();
+    expect(real.consumedAt).toBeNull();
+    // The decoy, given a token and the code a test knows: on the wrong address it answers exactly as the client's link and code do.
+    const decoy = 'd'.repeat(43);
+    const decoyRow = await h.meta.db.selectFrom('adminium_public_challenges').select('id').where('consumedAt', 'is', null).where('purpose', '=', 'link').where('id', '!=', real.id).executeTakeFirstOrThrow();
+    await h.meta.db.updateTable('adminium_public_challenges').set({ tokenHash: hashLinkToken(decoy), codeHash: real.codeHash, createdAt: real.createdAt }).where('id', '=', decoyRow.id).execute();
+    expect((await send('/claim/link/verify', { token: decoy }, 'shop.example', { proof: false })).json()).toEqual(elsewhereReply);
+    expect((await send('/claim/link/verify', { email: 'nobody@example.net', code: typed }, 'shop.example', { proof: false })).json()).toEqual(elsewhereReply);
+    // On its own surface the decoy opens nothing, as any dead link or code; a token that names no link says nothing of a surface.
+    expect(code(await send('/claim/link/verify', { token: decoy }, 'members.example', { proof: false }))).toBe('LINK_EXPIRED');
+    expect(code(await send('/claim/link/verify', { email: 'nobody@example.net', code: typed }, 'members.example', { proof: false }))).toBe('PUBLIC_CODE_EXPIRED');
+    expect(code(await send('/claim/link/verify', { token: 'n'.repeat(43) }, 'shop.example', { proof: false }))).toBe('LINK_EXPIRED');
+    // At home, the same link opens, once.
+    const opened = await send('/claim/link/verify', { token }, 'members.example', { proof: false });
+    expect(opened.statusCode, opened.body).toBe(200);
+    const session = (opened.json() as { data: { session: string; surface: string; home?: string } }).data;
+    expect(session).toMatchObject({ surface: 'members' });
+    expect(session.home).toBeUndefined();
+    expect((await read(ref('products'), 'members.example', session.session)).statusCode).toBe(200);
+    // Spent: on the wrong address a used link, and its code, are as dead as anywhere.
+    expect(code(await send('/claim/link/verify', { token }, 'shop.example', { proof: false }))).toBe('LINK_EXPIRED');
+    expect(code(await send('/claim/link/verify', { email: 'ada@example.com', code: typed }, 'shop.example', { proof: false }))).toBe('PUBLIC_CODE_EXPIRED');
+
+    // A code carried home opens there.
+    await h.meta.db.deleteFrom('adminium_public_challenges').execute();
+    expect((await send('/claim/link', { email: 'ada@example.com' }, 'members.example')).statusCode).toBe(202);
+    await drain();
+    const again = /\b(\d{6})\b/.exec((await mail(h.meta)).filter((m) => m.template === 'sign-in-link' && m.to === 'ada@example.com').at(-1)!.text)![1]!;
+    expect((await send('/claim/link/verify', { email: 'ada@example.com', code: again }, 'shop.example', { proof: false })).statusCode).toBe(409);
+    const home = await send('/claim/link/verify', { email: 'ada@example.com', code: again }, 'members.example', { proof: false });
+    expect(home.statusCode, home.body).toBe(200);
+    expect((home.json() as { data: { surface: string } }).data.surface).toBe('members');
+  });
+
   it.skipIf(!available)('reads a group on every request: an invitation lets in, taking it back shuts at once', async () => {
     const ada = await signIn('trade.example');
     const before = await read(ref('products'), 'trade.example', ada.session);
@@ -273,6 +336,91 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
       // Not even a way in.
       expect(code(await send('/claim/link', { email: 'ada@example.com' }, host))).toBe('SURFACE_CLOSED');
     }
+  });
+
+  /** A write's human check asked on `host` and solved: the proof header. */
+  const writeProof = async (host?: string) => {
+    const res = await served.composed.app.inject({ method: 'GET', url: '/api/v1/public/challenge?purpose=write', remoteAddress: from(), headers: served.headers(undefined, host === undefined ? {} : { host }) });
+    expect(res.statusCode, res.body).toBe(200);
+    const challenge = (res.json() as { data: { id: string; salt: string; difficulty: number } }).data;
+    return `${challenge.id}.${solveProof(challenge.salt, challenge.difficulty)}`;
+  };
+  const create = (table: string, proofHeader: string, host?: string) =>
+    served.composed.app.inject({
+      method: 'POST',
+      url: `/api/v1/public/records/${ref(table)}`,
+      remoteAddress: from(),
+      headers: served.headers(undefined, { 'x-adminium-proof': proofHeader, ...(host === undefined ? {} : { host }) }),
+      payload: { values: { note: `from ${host ?? 'the bare address'}` } },
+    });
+
+  it.skipIf(!available)('takes a cancellation on a closed surface, with a check that spends on nothing else', async () => {
+    for (const host of ['shut.example', 'gone.example']) {
+      // The check for a write is handed out; any other is not (no way in, no upload).
+      for (const purpose of ['claim', 'upload', 'pay-start']) {
+        const refused = await served.composed.app.inject({ method: 'GET', url: `/api/v1/public/challenge?purpose=${purpose}`, remoteAddress: from(), headers: served.headers(undefined, { host }) });
+        expect(refused.statusCode, `${host} ${purpose}`).toBe(403);
+        expect(code(refused)).toBe('SURFACE_CLOSED');
+      }
+      const sent = await create('withdrawals', await writeProof(host), host);
+      expect(sent.statusCode, sent.body).toBe(201);
+      // Solved on the closed surface, spent on an entry that is not kept open everywhere: refused, wherever it is sent.
+      for (const where of [host, 'shop.example', undefined]) {
+        const elsewhere = await create('enquiries', await writeProof(host), where);
+        expect(elsewhere.statusCode, `${host} → ${String(where)}`).toBe(403);
+        expect(code(elsewhere)).toBe(where === host ? 'SURFACE_CLOSED' : 'PUBLIC_PROOF_REQUIRED');
+      }
+      // …and on the open shop, the same proof still sends a cancellation.
+      expect((await create('withdrawals', await writeProof(host), 'shop.example')).statusCode).toBe(201);
+    }
+    // The open shop's own check spends on either, as it always did.
+    expect((await create('enquiries', await writeProof('shop.example'), 'shop.example')).statusCode).toBe(201);
+    expect((await create('withdrawals', await writeProof(), 'shop.example')).statusCode).toBe(201);
+    expect(await h.rows(`select note from ${h.real('enquiries')} where note like 'from shut%' or note like 'from gone%'`)).toEqual([]);
+  });
+
+  it.skipIf(!available)('marks the write check a gated surface hands a visitor it keeps out, and keeps its way in', async () => {
+    for (const host of ['members.example', 'trade.example']) {
+      const kept = await writeProof(host);
+      expect(code(await create('enquiries', kept, 'shop.example'))).toBe('PUBLIC_PROOF_REQUIRED');
+      expect((await create('withdrawals', await writeProof(host), host)).statusCode).toBe(201);
+      // The way in still takes a check asked there.
+      const claim = await served.composed.app.inject({ method: 'GET', url: '/api/v1/public/challenge?purpose=claim', remoteAddress: from(), headers: served.headers(undefined, { host }) });
+      const challenge = (claim.json() as { data: { id: string; salt: string; difficulty: number } }).data;
+      await h.meta.db.deleteFrom('adminium_public_challenges').execute();
+      const asked = await served.composed.app.inject({
+        method: 'POST',
+        url: '/api/v1/public/claim/link',
+        remoteAddress: from(),
+        headers: served.headers(undefined, { host, 'x-adminium-proof': `${challenge.id}.${solveProof(challenge.salt, challenge.difficulty)}` }),
+        payload: { email: 'ada@example.com' },
+      });
+      expect(asked.statusCode, asked.body).toBe(202);
+      // Never mailed: the links of the tests after this one are their own.
+      await h.meta.db.deleteFrom('adminium_jobs').where('kind', '=', SIGN_IN_LINK_JOB_KIND).execute();
+    }
+    // Signed in where the surface lets them in, a visitor's check is an ordinary one.
+    const member = await signIn('members.example');
+    const res = await served.composed.app.inject({ method: 'GET', url: '/api/v1/public/challenge?purpose=write', remoteAddress: from(), headers: served.headers(member.session, { host: 'members.example' }) });
+    const challenge = (res.json() as { data: { id: string; salt: string; difficulty: number } }).data;
+    expect((await create('enquiries', `${challenge.id}.${solveProof(challenge.salt, challenge.difficulty)}`, 'shop.example')).statusCode).toBe(201);
+  });
+
+  it.skipIf(!available)('answers a closed surface’s config with only what stays open everywhere, and no way in', async () => {
+    const config = (host: string) => served.composed.app.inject({ method: 'GET', url: '/api/v1/public/config', remoteAddress: from(), headers: served.headers(undefined, { host }) });
+    const open = (await config('shop.example')).json() as { data: Record<string, unknown> & { refs: Record<string, unknown> } };
+    for (const host of ['shut.example', 'gone.example']) {
+      const res = await config(host);
+      expect(res.statusCode, res.body).toBe(200);
+      const { now: _now, ...data } = (res.json() as { data: Record<string, unknown> & { refs: Record<string, unknown> } }).data;
+      const { now: _openNow, refs: openRefs, ...openRest } = open.data;
+      const kept = Object.fromEntries(Object.entries(openRefs).filter(([, entry]) => (entry as { everySurface?: boolean }).everySurface === true));
+      // The legal pages and the cancellation: the zone, the currency, and nothing of the catalogue or the way in.
+      expect(Object.keys(kept).sort()).toEqual([ref('notices'), ref('withdrawals')].sort());
+      expect(data).toEqual({ ...openRest, claim: null, documents: { create: false }, refs: kept });
+    }
+    // A gated surface answers its whole config, as it did: its page draws the sign-in from it.
+    expect(((await config('members.example')).json() as { data: { claim: unknown } }).data.claim).not.toBeNull();
   });
 
   it.skipIf(!available)('tells the app which surface it is, and serves nothing on a host whose surface is gone', async () => {

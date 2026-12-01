@@ -192,6 +192,8 @@ export const publicConfigReply = z.object({
         pictures: z.array(z.string()).optional(),
         /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
         assets: z.array(z.string()).optional(),
+        /** Answers on every customer surface, a closed one too (the app's legal pages, "Cancel a contract"). */
+        everySurface: z.literal(true).optional(),
       }),
     ),
   }),
@@ -584,6 +586,13 @@ export const PUBLIC_ERROR_CODES = [
   'SURFACE_NOT_MEMBER',
   /** An invitation's customer record could not be made in the app's people table (409): the shop is told in its log. */
   'SURFACE_INVITE_REFUSED',
+  /**
+   * A sign-in link for another customer surface of this install, opened on
+   * this one's address (409): nothing was spent and nobody signed in.
+   * `params.home` is that surface's address and `params.surface` its id: open
+   * the same link there.
+   */
+  'SURFACE_ELSEWHERE',
   /** The claimed person has no address a code could go to (409): ring the desk. */
   'PUBLIC_CLAIM_NO_EMAIL',
   /** Too many wrong codes for this person today (403): the desk can lift it. */

@@ -29,7 +29,7 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
-| `GET` | `/api/v1/public/challenge` |  | 200, 400, 401, 429, 503 |
+| `GET` | `/api/v1/public/challenge` |  | 200, 400, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim` |  | 200, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim/code` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/claim/link` |  | 202, 400, 401, 403, 429, 503 |

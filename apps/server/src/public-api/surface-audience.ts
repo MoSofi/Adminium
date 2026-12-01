@@ -12,6 +12,10 @@ import { MAIN_SURFACE } from '@adminium/meta';
 
 import { addressOfInstall, customerSurfaceOf, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { addressKey, type SurfaceSettings } from '../surfaces/settings.js';
+import type { publicConfigOf } from './scope.js';
+
+/** What `/public/config` answers a page. */
+type PageConfig = ReturnType<typeof publicConfigOf>;
 
 export interface RequestSurface {
   /** The install's address (`<key>` or `<key>~<slug>`). */
@@ -84,3 +88,45 @@ export const AUDIENCE_REFUSALS = {
   'sign-in': { status: 401, code: 'SURFACE_SIGN_IN_REQUIRED', message: 'Sign in to open this shop.' },
   'not-member': { status: 403, code: 'SURFACE_NOT_MEMBER', message: 'This shop is open to invited customers only.' },
 } as const;
+
+/** Of a key's entries, what a closed surface's doors ask of them. */
+interface EntriesOfKey {
+  byRef: ReadonlyMap<string, { everySurface?: boolean | undefined; humanCheck?: boolean | undefined }>;
+}
+
+/**
+ * The doors a closed surface (switched off, or a host whose surface is gone)
+ * still answers, so the entries the app keeps open everywhere can be used
+ * there; every other door of it stays shut:
+ *
+ * - `/public/config`, while the key has an entry kept open everywhere: the
+ *   page draws its closed screen with the shop's zone and those entries
+ *   (the route answers it reduced to them, `everySurfaceConfig`);
+ * - `/public/challenge`, while such an entry asks for the human check
+ *   ("Cancel a contract"): the challenge it hands out is spendable only on an
+ *   entry kept open everywhere (`proof.ts`).
+ *
+ * A surface open only to signed-in or invited customers answers both to
+ * anyone already (they are sign-in doors); there the challenge a visitor it
+ * keeps out asks for a write is marked the same way.
+ *
+ * Null when the route is neither, or the key keeps nothing open that needs it.
+ */
+export function everySurfaceDoor(route: string, scope: EntriesOfKey): 'config' | 'challenge' | null {
+  const entries = [...scope.byRef.values()].filter((entry) => entry.everySurface === true);
+  if (route === '/public/config') return entries.length > 0 ? 'config' : null;
+  if (route === '/public/challenge') return entries.some((entry) => entry.humanCheck === true) ? 'challenge' : null;
+  return null;
+}
+
+/**
+ * The page config a surface that is shut to this visitor answers: the key's
+ * own config with only the entries kept open everywhere, no way in, and no
+ * documents. Nothing an open shop does not already show; less, in fact: the
+ * catalogue's entries a closed shop does not answer are not named.
+ */
+export function everySurfaceConfig(config: PageConfig): PageConfig {
+  const refs: PageConfig['refs'] = {};
+  for (const [ref, entry] of Object.entries(config.refs)) if (entry.everySurface === true) refs[ref] = entry;
+  return { ...config, claim: null, documents: { create: false }, refs };
+}
