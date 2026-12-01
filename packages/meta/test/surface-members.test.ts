@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Customer surfaces in the meta store (0155): the members of a surface's
+ * Customer surfaces in the meta store (0157): the members of a surface's
  * group, and the surface a public session or sign-in link is on.
  *
  * Every bounded column is written at its full width on every available
@@ -115,7 +115,7 @@ for (const dialect of TEST_DIALECTS.filter((d) => d.available)) {
       try {
         db = await dialect.make();
         const meta = db.meta;
-        await applyMigrations(meta.db, { dialect: meta.dialect, migrations: ALL_MIGRATIONS.filter((m) => m.name < '0155_customer_surfaces') });
+        await applyMigrations(meta.db, { dialect: meta.dialect, migrations: ALL_MIGRATIONS.filter((m) => m.name < '0157_customer_surfaces') });
         const { connectionId } = await installOf(meta);
         const scope = await publicScopesRepo(meta).create({ connectionId, side: 'customer', name: 'shop', timezone: 'UTC', document: '{}' });
         const key = await publicKeysRepo(meta).create({ name: 'shop', prefix: 'adm_pub_y', tokenHash: 'kh', tokenEncrypted: 'ke', scopeId: scope.id, side: 'customer' });

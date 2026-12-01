@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0160: a public tick waiting for its confirmation, on every available
+ * Wave 0155: a public tick waiting for its confirmation, on every available
  * dialect. A store from before the wave upgrades with no rows; a row keeps the
  * widest keys and wording its columns allow (PostgreSQL and MySQL enforce the
  * widths, SQLite does not, so this runs on all three); a row moves waiting →
@@ -22,7 +22,7 @@ import {
 import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
 
 const T0 = 1_750_000_000_000;
-const PRE_0160 = ALL_MIGRATIONS.filter((m) => m.name < '0160_consent_confirmations');
+const PRE_0155 = ALL_MIGRATIONS.filter((m) => m.name < '0155_consent_confirmations');
 const CONN = 'con_01J8ME7Q2RZX4V9T6W3YB0KD5N';
 
 const tick = (key: string, over: Partial<ConsentConfirmationInput> = {}): ConsentConfirmationInput => ({
@@ -39,7 +39,7 @@ const tick = (key: string, over: Partial<ConsentConfirmationInput> = {}): Consen
 });
 
 for (const dialect of TEST_DIALECTS) {
-  describe.skipIf(!dialect.available)(`0160_consent_confirmations [${dialect.name}]`, () => {
+  describe.skipIf(!dialect.available)(`0155_consent_confirmations [${dialect.name}]`, () => {
     let t: TestDb;
 
     beforeEach(async () => {
@@ -50,8 +50,8 @@ for (const dialect of TEST_DIALECTS) {
     });
 
     it('upgrades with no rows, then keeps a row at the full width of every column', async () => {
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE_0160 });
-      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS })).applied).toContain('0160_consent_confirmations');
+      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE_0155 });
+      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS })).applied).toContain('0155_consent_confirmations');
       const repo = consentConfirmationsRepo(t.meta);
       const key = 'k'.repeat(CONSENT_CONFIRMATION_KEY_MAX);
       const wide = tick(key, {

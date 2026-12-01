@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0160 — a public tick waiting for its confirmation (double opt-in).
+ * Wave 0155 — a public tick waiting for its confirmation (double opt-in).
  *
  * One row per tick an app's public entry holds for a click in a mail
  * (`publicAccess[].consent.confirm`): whose it is (the person's row, and their

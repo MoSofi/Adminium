@@ -122,7 +122,7 @@ export const ID_PREFIXES = {
   psc: 'adminium_public_scopes',
   pss: 'adminium_public_sessions',
   pch: 'adminium_public_challenges',
-  // wave 0155 — an address invited to a customer surface's group.
+  // wave 0157 — an address invited to a customer surface's group.
   smb: 'adminium_surface_members',
   // Wave 0038. An endpoint is its own object, apart from the scope a key's
   // grants compile into: many keys grant one endpoint, and an endpoint
@@ -222,9 +222,9 @@ export const ID_PREFIXES = {
   ttm: 'adminium_text_thread_messages',
   // wave 0135 — when a number last got the fixed "this number is not read" answer.
   taa: 'adminium_text_auto_answers',
-  // wave 0155 — a package's bytes as told to the server's operator.
+  // wave 0156 — a package's bytes as told to the server's operator.
   pkr: 'adminium_package_reviews',
-  // wave 0160 — a public tick waiting for its confirmation (double opt-in).
+  // wave 0155 — a public tick waiting for its confirmation (double opt-in).
   ccf: 'adminium_consent_confirmations',
 } as const;
 

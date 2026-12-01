@@ -89,7 +89,7 @@ export interface AdminiumHoldsTable {
   liftedAt: number | null;
 }
 
-/** A package's bytes as told to the server's operator, and the operator's verdict on them (0155). */
+/** A package's bytes as told to the server's operator, and the operator's verdict on them (0156). */
 export interface AdminiumPackageReviewsTable {
   id: string;
   /** `add-on` | `app`. */
@@ -1557,11 +1557,11 @@ export interface AdminiumPublicSessionsTable {
   endedAt: Ts | null;
   /** `elsewhere` | `forgotten`, with `endedAt`. */
   endedReason: string | null;
-  /** The customer surface it was opened on (wave 0155); null is surface one, `main`. */
+  /** The customer surface it was opened on (wave 0157); null is surface one, `main`. */
   surface?: string | null;
 }
 
-/** The customer surface a row was made through (wave 0156), when not surface one. */
+/** The customer surface a row was made through (wave 0158), when not surface one. */
 export interface AdminiumRowSurfacesTable {
   connectionId: Id;
   tableRef: string;
@@ -1571,7 +1571,7 @@ export interface AdminiumRowSurfacesTable {
 }
 
 /**
- * One address invited to a customer surface's group (wave 0155), per install.
+ * One address invited to a customer surface's group (wave 0157), per install.
  * `addressHash` is the keyed hash a customer's session carries once it proved
  * that mailbox; the public API reads it on every request of a group's surface.
  */
@@ -1681,7 +1681,7 @@ export interface AdminiumPublicChallengesTable {
   clearedAt: Ts | null;
   /** A sign-in link's token, as its SHA-256 (wave 0044); NULL for a code alone. */
   tokenHash: string | null;
-  /** The customer surface a sign-in link was asked for (wave 0155); null is surface one, `main`. */
+  /** The customer surface a sign-in link was asked for (wave 0157); null is surface one, `main`. */
   surface?: string | null;
 }
 
@@ -2177,7 +2177,7 @@ export interface AdminiumConsentLogTable {
 }
 
 /**
- * A public tick waiting for its confirmation (0160): whose it is, what the
+ * A public tick waiting for its confirmation (0155): whose it is, what the
  * log keeps once it is confirmed (the tick's own words, address and browser),
  * and the click's moment and browser.
  */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * consentConfirmationsRepo — adminium_consent_confirmations (0160): a public
+ * consentConfirmationsRepo — adminium_consent_confirmations (0155): a public
  * tick waiting for the click in its mail.
  *
  * A row moves one way: `waiting` (made by the tick) → `sent` (its mail went)
@@ -19,7 +19,7 @@ import {
   CONSENT_CONFIRMATION_DETAIL_MAX,
   CONSENT_CONFIRMATION_KEY_MAX,
   CONSENT_CONFIRMATION_WORDING_MAX,
-} from '../migrations/0160_consent_confirmations.js';
+} from '../migrations/0155_consent_confirmations.js';
 import type { AdminiumConsentConfirmationsTable, MetaDB } from '../schema/tables.js';
 import type { AddressHash, ConsentPerson, ConsentPurpose, ConsentSubject } from './consent.js';
 import { MetaValidationError } from './util.js';

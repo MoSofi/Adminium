@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0155: package reviews, on every available dialect. A store from before
+ * Wave 0156: package reviews, on every available dialect. A store from before
  * the wave upgrades with no rows; a row holds the longest key, version and
  * sha512 its columns allow (PostgreSQL and MySQL enforce the widths, SQLite
  * does not, so this runs on all three); a verdict is written once, a refusal
@@ -20,10 +20,10 @@ import {
 import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
 
 const T0 = 1_750_000_000_000;
-const PRE_0155 = ALL_MIGRATIONS.filter((m) => m.name < '0155_package_reviews');
+const PRE_0156 = ALL_MIGRATIONS.filter((m) => m.name < '0156_package_reviews');
 
 for (const dialect of TEST_DIALECTS) {
-  describe.skipIf(!dialect.available)(`0155_package_reviews [${dialect.name}]`, () => {
+  describe.skipIf(!dialect.available)(`0156_package_reviews [${dialect.name}]`, () => {
     let t: TestDb;
 
     beforeEach(async () => {
@@ -34,8 +34,8 @@ for (const dialect of TEST_DIALECTS) {
     });
 
     it('upgrades with no rows, then keeps a row at the full width of every column', async () => {
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE_0155 });
-      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS })).applied).toContain('0155_package_reviews');
+      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE_0156 });
+      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS })).applied).toContain('0156_package_reviews');
       const repo = packageReviewsRepo(t.meta);
       expect(await repo.list()).toEqual([]);
 

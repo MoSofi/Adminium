@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * surfaceMembersRepo — adminium_surface_members (0155): the addresses invited
+ * surfaceMembersRepo — adminium_surface_members (0157): the addresses invited
  * to a customer surface's group, per install. `isMember` is on the public
  * API's path (one read of the unique index per request of a group's surface).
  */

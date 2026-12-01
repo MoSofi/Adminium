@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * packageReviewsRepo — adminium_package_reviews (0155): a package's bytes as
+ * packageReviewsRepo — adminium_package_reviews (0156): a package's bytes as
  * told to the server's operator, and the verdict on them.
  *
  * Written by the upload doors (a new row, `pending`), the start-up sweep (an
@@ -14,7 +14,7 @@ import {
   PACKAGE_REVIEW_REASON_MAX,
   PACKAGE_REVIEW_SHA_WIDTH,
   PACKAGE_REVIEW_VERSION_WIDTH,
-} from '../migrations/0155_package_reviews.js';
+} from '../migrations/0156_package_reviews.js';
 import { affected } from './util.js';
 
 export { PACKAGE_REVIEW_KEY_WIDTH, PACKAGE_REVIEW_REASON_MAX, PACKAGE_REVIEW_SHA_WIDTH, PACKAGE_REVIEW_VERSION_WIDTH };
