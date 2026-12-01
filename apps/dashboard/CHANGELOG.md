@@ -1,5 +1,22 @@
 # @adminium/dashboard
 
+## 0.3.84
+
+### Patch Changes
+
+- ec63c14: **One app installed for several businesses: each owner reaches their own customers alone.** The same app may be installed once per database, and a server can run one shop per database, each its own business (`shop` and `shop~b`). An app role's `privacy:@:people` reached every install of the app's key, so the owner of one shop could find, download and erase another shop's customers. It now reaches the install whose role gives it: a privacy scope is a set of installs (the role's install), the people tables, copies, outboxes and reviews read are that install's, and a role of an app whose install is gone reaches nothing. A role made on the Team page that carries `privacy.people`, and `privacy.manage`, still reach the whole workspace.
+  
+  Customers' texts followed the app key as well: a role with `texts:@:read` read every install's conversations. A text, its conversation, its delivery, a record's text consent and the "replies read" switch now name their app by the install's grant key, as shipping's grants do: the bare key for the install that owns the bare addresses, `<key>~<slug>` for a later one. An app role is given `texts:<grant key>:read|reply`. Meta wave `0160_texts_per_install` moves a later install's role grants, deliveries (by the database their report goes back to), conversations (by their record's database, else by the deliveries they carry) and replies switch to its own key; anything it cannot tell apart stays with the bare install. On a server with one install of each app nothing changes. The three columns that hold the key grow from 64 to 120 characters on PostgreSQL and MySQL. A role made on the Team page that was given `texts:<key>:read` by hand now reads the bare install's conversations; a later install's are `texts:<key>~<slug>:read`. Studio's "Replies by app" lists each install, a later one as "Shop · b". The texts console's deliveries list for a desk with `privacy.people` follows the same installs.
+  
+  The app's refund right (`payments:<key>:refund`) and connected-account rights (`accounts:<key>:…`) keep their key: every refund and every connected-account route asks first for the record's table grant on its own database, which an install's role holds on its own database alone. A test now holds that on SQLite, PostgreSQL and MySQL with two installs of one app.
+- @adminium/add-on-contracts@0.3.84
+  - @adminium/charts@0.3.84
+  - @adminium/engine@0.3.84
+  - @adminium/i18n@0.3.84
+  - @adminium/tokens@0.3.84
+  - @adminium/ui@0.3.84
+  - @adminium/widgets@0.3.84
+
 ## 0.3.83
 
 ### Patch Changes
