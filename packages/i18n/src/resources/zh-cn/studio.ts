@@ -6473,7 +6473,7 @@ export default {
       "customerAction": "变为我自己的",
       "customerPill": "自 {version} 起归您所有 · 这些界面不接收更新",
       "noBuild": "在您上传构建之前，客户看到的是 {app} 的界面。",
-      "buildLine": "正在提供您的构建：{files} 个文件，{size}，由 {who} 于 {when} 上传。",
+      "buildLine": "正在提供您的构建：{files, plural, other {# 个文件}}，{size}，由 {who} 于 {when} 上传。",
       "buildMissing": "您的构建不在此服务器上：客户看到的是 {app} 的界面。请重新上传。",
       "buildHow": "构建客户端，用 npm pack 打包包含 customer/ 的文件夹，然后上传 .tgz 文件。",
       "source": "{app} {version} 的源代码：",

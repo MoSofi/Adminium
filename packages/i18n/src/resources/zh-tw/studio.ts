@@ -6473,7 +6473,7 @@ export default {
       "customerAction": "變為我自己的",
       "customerPill": "自 {version} 起歸您所有 · 這些畫面不接收更新",
       "noBuild": "在您上傳建置之前，客戶看到的是 {app} 的畫面。",
-      "buildLine": "正在提供您的建置：{files} 個檔案，{size}，由 {who} 於 {when} 上傳。",
+      "buildLine": "正在提供您的建置：{files, plural, other {# 個檔案}}，{size}，由 {who} 於 {when} 上傳。",
       "buildMissing": "您的建置不在此伺服器上：客戶看到的是 {app} 的畫面。請重新上傳。",
       "buildHow": "建置客戶端，用 npm pack 打包包含 customer/ 的資料夾，然後上傳 .tgz 檔案。",
       "source": "{app} {version} 的原始碼：",
