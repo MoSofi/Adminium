@@ -122,6 +122,8 @@ export const ID_PREFIXES = {
   psc: 'adminium_public_scopes',
   pss: 'adminium_public_sessions',
   pch: 'adminium_public_challenges',
+  // wave 0155 — an address invited to a customer surface's group.
+  smb: 'adminium_surface_members',
   // Wave 0038. An endpoint is its own object, apart from the scope a key's
   // grants compile into: many keys grant one endpoint, and an endpoint
   // outlives every key that ever granted it.

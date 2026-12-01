@@ -93,7 +93,9 @@ export type SourceKind =
   | 'found-people-mail'
   | 'found-people-fields'
   /** A reviews add-on's reviews one of their rows left. */
-  | 'reviews';
+  | 'reviews'
+  /** The customer surfaces their address was invited to. */
+  | 'surface-invites';
 
 export type KeptByLawReason = 'tax' | 'health' | 'contract' | 'safety';
 
@@ -150,7 +152,7 @@ export interface StaysItem {
   label?: string | undefined;
 }
 
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites';
 
 export interface GoesItem {
   kind: GoesKind;

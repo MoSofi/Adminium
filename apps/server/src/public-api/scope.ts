@@ -571,6 +571,8 @@ const resourceSchema = z
     pictures: z.array(columnSchema).min(1).max(4).optional(),
     /** File columns of product assets any visitor's browser may load, through the rows this resource reads (`GET /public/assets`). */
     assets: z.array(columnSchema).min(1).max(8).optional(),
+    /** Open on every customer surface of the app, a closed one too: what a shop must keep reachable. */
+    everySurface: z.literal(true).optional(),
   })
   .strict();
 
@@ -813,6 +815,8 @@ export interface CompiledResource {
   pictures?: readonly string[] | undefined;
   /** File columns of product assets any visitor's browser may load (`routes/public/assets.ts`). */
   assets?: readonly string[] | undefined;
+  /** Answers on every customer surface, whatever its audience, and on one switched off. */
+  everySurface?: boolean | undefined;
 }
 
 export interface CompiledScope {
@@ -1658,6 +1662,7 @@ export function compileScope(
       unlockBy: r.unlockBy === undefined ? null : { ...r.unlockBy, ...(r.unlockBy.where === undefined ? {} : { where: r.unlockBy.where.map((w) => ({ ...w })) }) },
       pictures: [...(r.pictures ?? [])],
       assets: [...(r.assets ?? [])],
+      everySurface: r.everySurface === true,
     });
   }
 
@@ -2026,6 +2031,8 @@ function projectResource(r: CompiledResource): {
   pictures?: string[];
   /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
   assets?: string[];
+  /** Answers on every customer surface, a closed one too. */
+  everySurface?: true;
 } {
   // Copied, not aliased: this object is serialized straight onto the wire, and
   // handing out the compiled scope's own arrays would let a serializer or a
@@ -2057,6 +2064,7 @@ function projectResource(r: CompiledResource): {
     ...(r.unlockBy === undefined || r.unlockBy === null ? {} : { unlock: true as const }),
     ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { pictures: [...r.pictures] }),
     ...(r.assets === undefined || r.assets.length === 0 ? {} : { assets: [...r.assets] }),
+    ...(r.everySurface === true ? { everySurface: true as const } : {}),
   };
 }
 

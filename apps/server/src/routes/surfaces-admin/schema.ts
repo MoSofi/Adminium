@@ -22,6 +22,10 @@ export const surfaceAppTarget = z.object({
   side: surfaceSide,
   /** Which instance this host serves; absent is the app's own mount. */
   instance: z.string().min(1).max(32).optional(),
+  /** Which customer surface of the install this host serves; absent is surface one (`main`). */
+  surface: z.string().min(1).max(32).optional(),
+  /** The host the surface's mail links use. */
+  primary: z.literal(true).optional(),
 });
 
 /**
@@ -185,3 +189,56 @@ export const surfaceConnectionReply = z.object({
   appKey: z.string(),
   connectionId: z.string().nullable(),
 });
+
+/* ------------------------------------------------------- customer surfaces */
+
+export const customerSurfaceDto = z.object({
+  id: z.string(),
+  /** The owner's name; null for surface one when none was given (the app's own name shows). */
+  name: z.string().nullable(),
+  audience: z.enum(['open', 'signed-in', 'group']),
+  open: z.boolean(),
+  /** A skin package key; null for the shop's own look; absent for the install's own. */
+  skin: z.string().nullable().optional(),
+  /** Its hosts, the primary first. */
+  domains: z.array(z.string()),
+  primary: z.string().nullable(),
+  /** How many addresses are invited to its group. */
+  members: z.number().int(),
+});
+
+export const customerSurfacesReply = z.object({
+  surfaces: z.array(customerSurfaceDto),
+  /** The skin packages attached to this install, for each surface's Skin select. */
+  skins: z.array(z.object({ key: z.string(), name: z.string() })),
+  most: z.number().int(),
+});
+
+export const customerSurfacesBody = z.object({
+  surfaces: z
+    .array(
+      z
+        .object({
+          id: z.string().min(1).max(32),
+          name: z.string().max(60).nullable().optional(),
+          audience: z.enum(['open', 'signed-in', 'group']).optional(),
+          open: z.boolean().optional(),
+          skin: z.string().min(1).max(80).nullable().optional(),
+        })
+        .strict(),
+    )
+    .min(1)
+    .max(8),
+});
+
+export const surfaceMemberDto = z.object({ id: z.string(), email: z.string(), invitedAt: z.number().int() });
+export const surfaceMembersReply = z.object({ members: z.array(surfaceMemberDto) });
+export const surfaceMemberBody = z.object({ email: z.string().trim().min(3).max(254) }).strict();
+export const surfaceMemberReply = z.object({
+  member: surfaceMemberDto,
+  created: z.boolean(),
+  /** What became of the invitation's e-mail: sent, held by the per-address caps, or why none could go. */
+  mail: z.enum(['sent', 'held', 'no-key', 'no-sign-in', 'no-address', 'no-mail']),
+});
+export const surfaceMemberParams = z.object({ appKey: z.string().min(1).max(160), surface: z.string().min(1).max(32) });
+export const surfaceMemberIdParams = surfaceMemberParams.extend({ id: z.string().min(1).max(64) });

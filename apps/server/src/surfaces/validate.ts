@@ -9,6 +9,7 @@ import { connectionTenantConfig, surfaceInstanceSlug, type MetaDb } from '@admin
 import type { HostedSurface, SurfaceSide } from '../cli/surfaces-root.js';
 import { normalizeHost } from '../security/csrf.js';
 import { normalizePublicOrigin } from '../security/public-origin.js';
+import { MAIN_SURFACE, addressOfMapping, customerSurfaceOf } from './customer-surfaces.js';
 import { instancesOf, type DomainMapping, type SurfaceSettings } from './settings.js';
 
 export interface DomainIssue {
@@ -49,7 +50,7 @@ export function hostIssueFor(host: string): string | null {
  * the sign-in page and the `/reset/…` an invitation or a reset links to.
  */
 export function validateDomainEntries(
-  entries: Readonly<Record<string, { appKey: string; side: SurfaceSide; instance?: string | undefined }>>,
+  entries: Readonly<Record<string, { appKey: string; side: SurfaceSide; instance?: string | undefined; surface?: string | undefined; primary?: true | undefined }>>,
   ctx: {
     requestHost: string;
     surfaces: readonly HostedSurface[];
@@ -122,11 +123,39 @@ export function validateDomainEntries(
       });
       continue;
     }
+    /*
+     * A CUSTOMER SURFACE named here must be one the install has: a host
+     * pointed at a surface nobody made would serve nothing, or another
+     * surface's shop. A staff side has no surfaces.
+     */
+    const surfaceId = target.surface === undefined || target.surface === MAIN_SURFACE ? undefined : target.surface;
+    if ((surfaceId !== undefined || target.primary === true) && target.side !== 'customer') {
+      issues.push({ path: host, message: `"${host}" serves the staff side: only a customer side has surfaces and a primary domain.`, code: 'surface_on_staff' });
+      continue;
+    }
+    if (surfaceId !== undefined && customerSurfaceOf(ctx.settings, addressOfMapping(ctx.settings, target), surfaceId) === null) {
+      issues.push({ path: host, message: `"${target.appKey}" has no customer surface "${surfaceId}".`, code: 'unknown_customer_surface' });
+      continue;
+    }
     normalized[key] = {
       appKey: target.appKey,
       side: target.side,
       ...(target.instance === undefined ? {} : { instance: target.instance }),
+      ...(surfaceId === undefined ? {} : { surface: surfaceId }),
+      ...(target.primary === true ? { primary: true as const } : {}),
     };
+  }
+  // One primary domain per surface: its mail links name one host.
+  const primaries = new Map<string, string>();
+  for (const [host, target] of Object.entries(normalized)) {
+    if (target.primary !== true) continue;
+    const surfaceKey = `${target.appKey}|${target.instance ?? ''}|${target.surface ?? MAIN_SURFACE}`;
+    const earlier = primaries.get(surfaceKey);
+    if (earlier !== undefined) {
+      issues.push({ path: host, message: `"${host}" and "${earlier}" are both marked primary for one surface: its mail links use one.`, code: 'two_primaries' });
+      continue;
+    }
+    primaries.set(surfaceKey, host);
   }
   return { normalized, issues };
 }

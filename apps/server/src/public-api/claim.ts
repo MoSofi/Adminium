@@ -71,6 +71,8 @@ export interface PublicSessionContext {
   kind?: string | undefined;
   /** When it was opened (ms): a link's session proves the mailbox as recently as this. */
   openedAt?: number | undefined;
+  /** The customer surface it was opened on; null or absent is surface one. */
+  surface?: string | null | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {

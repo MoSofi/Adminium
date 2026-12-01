@@ -3595,6 +3595,42 @@ export default {
       "title": "此页面不可用。"
     }
   },
+  "surfacesCard": {
+    "title": "客户界面",
+    "alwaysOpen": "法律页面和“撤销合同”在每个界面上都保持开放，即使界面已关闭。",
+    "state": {
+      "open": "开放",
+      "signedIn": "仅限已登录",
+      "group": "仅限群组",
+      "closed": "已关闭"
+    },
+    "domains": "域名",
+    "noDomain": "还没有域名。请先在“托管应用”中添加，再移到这里。",
+    "primary": "主域名 · 用于邮件链接",
+    "makePrimary": "设为主域名",
+    "moveLabel": "{host} 的界面",
+    "audience": "谁可以打开",
+    "audienceOpen": "对所有人开放",
+    "audienceSignedIn": "已登录的客户",
+    "audienceGroup": "受邀客户",
+    "skin": "外观",
+    "skinInstall": "与安装相同",
+    "skinNone": "商店自己的外观",
+    "alwaysHere": "此处始终开放：法律页面和“撤销合同”。",
+    "closedStill": "已关闭，但仍开放：法律页面和“撤销合同”。",
+    "remove": "移除界面",
+    "members": "已邀请（{n}）",
+    "membersHelp": "他们使用受邀地址在此界面的域名上登录。移除某人后，此界面会立即对其关闭。",
+    "removeMember": "移除 {email}",
+    "inviteLabel": "通过邮件邀请",
+    "invite": "邀请",
+    "addLabel": "添加界面",
+    "addPlaceholder": "批发",
+    "add": "添加",
+    "inviteSent": "已向 {email} 发送邀请。",
+    "inviteHeld": "{email} 已在名单上。刚刚已向此地址发送了多封邀请，因此这次没有发送邮件。",
+    "inviteNoMail": "{email} 已在名单上，但无法发送邀请邮件。请检查此界面是否有域名、应用是否通过邮件让客户登录，以及邮件是否已设置。"
+  },
   "appSettings": {
     "notInstalled": "此应用未安装",
     "backToApps": "返回应用",
@@ -4784,7 +4820,8 @@ export default {
         "invitations": "调查邀请",
         "answerFiles": "随表单回答发送的文件",
         "reviews": "评价",
-        "shippingLabels": "包裹和面单"
+        "shippingLabels": "包裹和面单",
+        "surfaceInvites": "客户界面邀请"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
@@ -4834,7 +4871,8 @@ export default {
         "textRecords": "{count, plural, other {# 条短信记录}}",
         "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
         "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
-        "shippingLabels": "{count, plural, other {# 个运单面单文件}}"
+        "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
+        "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}"
       },
       "stays": {
         "forGood": "永久保留。",

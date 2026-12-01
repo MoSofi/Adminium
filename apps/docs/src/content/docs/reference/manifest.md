@@ -5102,6 +5102,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
 | `pictures` | no | 1–4 image columns any visitor may see. See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
+| `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |
 | `pagination` | no | A self-made app's only: `{ "defaultLimit", "maxLimit", "order"? }`, 1–200 rows a page, the default no longer than the longest, and `order` as `column.asc` or `column.desc`. Needs Adminium 0.3.49. |

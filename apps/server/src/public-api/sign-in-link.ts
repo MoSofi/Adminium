@@ -41,6 +41,7 @@ import {
   publicScopesRepo,
   settingsRepo,
   connectionTenantConfig,
+  customerSurfaceId,
   type MetaDb,
   type PublicChallenge,
 } from '@adminium/meta';
@@ -56,6 +57,7 @@ import { SIGN_IN_LINK_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { appContact } from '../outbox/sender.js';
 import { CODE_TRIES, DAY_MS, codeBinding, codeMatches, hashAddress, hashCode, newCode, normaliseAddress } from './claim-code.js';
+import { MAIN_SURFACE } from '../surfaces/customer-surfaces.js';
 import { guestBaseOfKey } from './guest-base.js';
 import { mandatoryAt } from './relative-filters.js';
 import type { PublicViews } from './runtime.js';
@@ -314,7 +316,8 @@ export async function scopeOfKey(meta: MetaDb, views: PublicViews, keyId: string
 /* ------------------------------------------------------------ the job */
 
 export const signInLinkJobSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('start'), keyId: z.string().min(1).max(64), address: z.string().min(1).max(4096), locale: z.string().min(2).max(16) }).strict(),
+  // `surface`: the customer surface the link was asked on, whose primary host the link names (absent: surface one).
+  z.object({ mode: z.literal('start'), keyId: z.string().min(1).max(64), address: z.string().min(1).max(4096), locale: z.string().min(2).max(16), surface: customerSurfaceId.optional() }).strict(),
   z.object({ mode: z.literal('resend'), keyId: z.string().min(1).max(64), tokenHash: z.string().regex(/^[0-9a-f]{64}$/), locale: z.string().min(2).max(16) }).strict(),
 ]);
 export type SignInLinkJob = z.infer<typeof signInLinkJobSchema>;
@@ -333,8 +336,8 @@ export interface SignInLinkDeps {
 }
 
 /** The payload of a link asked for by address: the address sealed, never plain in the queue. */
-export function startPayload(crypto: DsnCrypto, keyId: string, address: string, locale: string): SignInLinkJob {
-  return { mode: 'start', keyId, address: crypto.encrypt(address.trim()), locale };
+export function startPayload(crypto: DsnCrypto, keyId: string, address: string, locale: string, surface: string = MAIN_SURFACE): SignInLinkJob {
+  return { mode: 'start', keyId, address: crypto.encrypt(address.trim()), locale, ...(surface === MAIN_SURFACE ? {} : { surface }) };
 }
 
 /**
@@ -363,6 +366,8 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
   let address: string;
   let known: Row | null = null;
   let resent = false;
+  // A resent link names the surface its first one did.
+  let surface = job.mode === 'start' ? (job.surface ?? MAIN_SURFACE) : MAIN_SURFACE;
   if (job.mode === 'start') {
     address = deps.crypto.decrypt(job.address);
   } else {
@@ -375,6 +380,7 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
     if (earlier === null || !OPENING_PURPOSES.has(earlier.purpose) || earlier.keyId !== keyed.keyId) return;
     const pointer = openPointer(deps.crypto, earlier.newDestinationEnc);
     if (pointer === null || !(await challenges.takeResend(earlier.id, LINK_RESEND_WITHIN_MS, now))) return;
+    surface = earlier.surface ?? MAIN_SURFACE;
     const row = await personByKey({ ...found, value: pointer });
     const current = row?.[identity.email];
     if (row === null || typeof current !== 'string' || hashAddress(deps.addressSecret, current) !== earlier.destinationHash) return;
@@ -409,6 +415,7 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
       newDestinationEnc: sealPointer(deps.crypto, person === null ? null : person[identity.column]),
       subject,
       tokenHash: hash,
+      ...(surface === MAIN_SURFACE ? {} : { surface }),
     },
     now,
   );
@@ -420,7 +427,8 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
    * afterwards — a code typed, a link peeked — tells a client from a stranger.
    */
   // The install the key was made for: a later install's link opens its own guest side, at its own address.
-  const base = await guestBaseOfKey({ meta: deps.meta, hostFor: deps.hostFor }, keyed);
+  // A link names its surface: it opens that surface's primary host, never the host it was asked on.
+  const base = await guestBaseOfKey({ meta: deps.meta, hostFor: deps.hostFor }, keyed, surface);
   const to = person[identity.email];
   if (base === null || typeof to !== 'string') {
     deps.logger?.warn({ keyId: keyed.keyId, app: keyed.managedBy }, 'sign-in link not sent: the app has no public address');
@@ -462,11 +470,30 @@ export async function openLink(input: {
   identity: LinkIdentity;
   found: { db: Kysely<SourceDatabase>; view: SnapshotView; table: ResolvedTable; timezone: string; dialect: Parameters<typeof compileFilter>[1]['dialect'] };
   now: number;
-}): Promise<{ challenge: PublicChallenge; person: Row } | null> {
+}): Promise<{ challenge: PublicChallenge; person: Row } | { challenge: PublicChallenge; person: Row | null; invited: string } | null> {
   const challenge = await publicChallengesRepo(input.deps.meta).findByTokenHash(hashLinkToken(input.token));
-  if (challenge === null || !OPENING_PURPOSES.has(challenge.purpose) || challenge.keyId !== input.keyId) return null;
+  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
   if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
+  if (challenge.purpose === INVITE_LINK_PURPOSE) return inviteOfChallenge(input, challenge);
   return personOfChallenge(input, challenge);
+}
+
+/** An invitation's purpose (`surface-invite.ts`): it carries an address, and opens for someone not on file yet. */
+const INVITE_LINK_PURPOSE = 'invite';
+
+/**
+ * The address an invitation was sent to, and the person on file with it, or
+ * none yet: the continue makes them. Null when the sealed address no longer
+ * hashes to what the challenge was made for.
+ */
+async function inviteOfChallenge(
+  input: { deps: Pick<SignInLinkDeps, 'crypto' | 'addressSecret'>; identity: LinkIdentity; found: { db: Kysely<SourceDatabase>; view: SnapshotView; table: ResolvedTable; timezone: string; dialect: Parameters<typeof compileFilter>[1]['dialect'] } },
+  challenge: PublicChallenge,
+): Promise<{ challenge: PublicChallenge; person: Row | null; invited: string } | null> {
+  const address = openPointer(input.deps.crypto, challenge.newDestinationEnc);
+  if (typeof address !== 'string' || hashAddress(input.deps.addressSecret, address) !== challenge.destinationHash) return null;
+  const person = await personByAddress({ ...input.found, identity: input.identity, address, addressSecret: input.deps.addressSecret });
+  return { challenge, person, invited: address };
 }
 
 /** The person a link challenge opens, while the address it was sent to is still theirs. */

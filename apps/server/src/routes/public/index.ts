@@ -41,13 +41,18 @@ import {
   publicSessionsRepo,
   rolesRepo,
   settingsRepo,
+  surfaceMembersRepo,
+  rowSurfacesRepo,
+  MAIN_SURFACE,
 } from '@adminium/meta';
 
 import { SELF_ORIGIN_SENTINEL, type Env } from '../../config/env.js';
 import { AppError, ConnectionDisabledError, ValidationFailedError } from '../../errors.js';
-import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest } from '../../security/csrf.js';
+import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest, normalizeHost } from '../../security/csrf.js';
 import { NulInRequest } from '../../security/nul-bytes.js';
 import { availabilityOf } from '../../surfaces/settings.js';
+import { ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS, audienceRefusal, customerSurfaceOf } from '../../surfaces/customer-surfaces.js';
+import { AUDIENCE_REFUSALS, SIGN_IN_DOORS, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
 import { blankOwnCopies, ownCopyTables } from '../../privacy/forget-copies.js';
@@ -127,6 +132,7 @@ import {
   linkIdentityOf,
   linkSubject,
   openLink,
+  personByAddress,
   personByKey,
   personOfChallenge,
   registerSignInLinkJob,
@@ -993,6 +999,28 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const keys = publicKeysRepo(meta);
   const sessions = publicSessionsRepo(meta);
   const challenges = publicChallengesRepo(meta);
+  const surfaceMembers = surfaceMembersRepo(meta);
+  /** The customer surface each request on an app's key is on, as the gate found it. */
+  const requestSurfaces = new WeakMap<FastifyRequest, RequestSurface>();
+  const rowSurfaces = rowSurfacesRepo(meta);
+  /**
+   * A row a guest made on a surface other than surface one, recorded by its
+   * table and key (`adminium_row_surfaces`): the outbox reads it to link the
+   * mail about the row to that surface's own domain. A row of a composite key
+   * is not recorded, and its links go to surface one.
+   */
+  const stampRowSurface = async (request: FastifyRequest, connectionId: string, table: ResolvedTable, row: Row): Promise<void> => {
+    const surface = surfaceOfRequest(request);
+    const [key, ...more] = table.primaryKey;
+    const value = key === undefined ? undefined : row[key];
+    if (surface === undefined || more.length > 0 || (typeof value !== 'string' && typeof value !== 'number')) return;
+    await rowSurfaces.stamp({ connectionId, tableRef: table.id, rowKey: String(value) }, surface);
+  };
+  /** The surface a session opened by this request is on: what it is a session on, and only there. */
+  const surfaceOfRequest = (request: FastifyRequest): string | undefined => {
+    const id = requestSurfaces.get(request)?.id;
+    return id === undefined || id === MAIN_SURFACE ? undefined : id;
+  };
   const proofs = publicProofsRepo(meta);
   const proofSecret = proofKey(env.ADMINIUM_SECRET);
   // The emailed code's keys, each derived for its own use from the server's secret.
@@ -1477,8 +1505,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (row !== null && live && row.keyId === key.keyId && row.endedAt === null) {
         const grant = parseGrant(row.grants);
         const openedAt = Number(row.createdAt);
-        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt };
-        if (grant !== null && row.kind === 'link') slidesFrom = openedAt;
+        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null };
+        if (grant !== null && (row.kind === 'link' || row.kind === 'account')) slidesFrom = openedAt;
       } else if (row !== null && live && row.keyId === key.keyId && typeof row.endedReason === 'string') {
         /*
          * A session its person ended from another device (or ended by
@@ -1508,6 +1536,44 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     if (session !== null && session.kind === 'claim' && !(await foundSessionStillTheirs(key, session))) {
       if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
       session = null;
+    }
+
+    /*
+     * THE SURFACE AND ITS AUDIENCE, on every request. A session is a session
+     * only on the surface it was opened on: one from the open shop opens
+     * nothing on the trade shop's host. Then the surface's audience is held
+     * against this session, its group read now, so leaving it bites at once.
+     */
+    // The shop's own key only: a row's link is its own pass, a kiosk's key its staff member's, a phone app's no web shop's.
+    const shopKey = key.managedBy !== null && key.purpose === CUSTOMER_KEY_PURPOSE && key.requiresStaff === null && servedToPages(key.kind);
+    const onSurface = !shopKey || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
+    if (onSurface !== null) {
+      requestSurfaces.set(request, onSurface);
+      if (session !== null && (session.surface ?? MAIN_SURFACE) !== onSurface.id) {
+        session = null;
+        slidesFrom = null;
+      }
+      const named = (request.params as { ref?: unknown } | undefined)?.ref;
+      const everySurface = typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true;
+      // The route as registered, without the API's own prefix (`/api/v1`).
+      const route = (request.routeOptions.url ?? '').replace(/^\/api\/v\d+(?=\/public\/)/, '');
+      const refusal =
+        onSurface.surface === null
+          ? everySurface
+            ? null
+            : 'closed'
+          : await audienceRefusal({
+              surface: onSurface.surface,
+              everySurface,
+              signInDoor: SIGN_IN_DOORS.has(route),
+              session: session === null ? null : { level: session.level, addr: typeof session.grant.addr === 'string' ? session.grant.addr : null },
+              isMember: async (addressHash) => onSurface.installId !== null && (await surfaceMembers.isMember(onSurface.installId, onSurface.id, addressHash)),
+            });
+      if (refusal !== null) {
+        const said = AUDIENCE_REFUSALS[refusal];
+        fail(reply, said.status, said.code, said.message, { surface: onSurface.id });
+        return null;
+      }
     }
 
     /*
@@ -1601,8 +1667,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
         session = null;
       } else {
-        // A link's session lasts half an hour from the last request, and never past its cap.
-        void (slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + LINK_SESSION_IDLE_MS, slidesFrom + LINK_SESSION_MAX_MS), at));
+        // A link's session lasts half an hour from the last request, and never past its cap; an account's, two weeks and sixty days.
+        const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
+        void (slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + idle, slidesFrom + most), at));
       }
     }
 
@@ -2865,6 +2932,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       row: Row,
       shareLink: { column: string; key: string; addOn?: string | undefined },
       carried: { token: string; expiresAt: number } | null,
+      surface: string | undefined,
     ): Promise<{ key: string; token: string; session?: string; expiresAt?: number } | null> => {
       const token = row[shareLink.column];
       if (typeof token !== 'string' || token === '') return null;
@@ -2876,7 +2944,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const minted = generatePublicSessionToken();
       const expiresAt = now + CLAIM_SESSION_TTL_MS;
       await sessions.create(
-        { keyId: linkKey.keyId, tokenHash: minted.tokenHash, expiresAt, kind: 'token', ...(linkKey.own ? { level: 'verified' } : {}), ...ownLinkSession(linkKey, ok, table, row, shareLink.column) },
+        { keyId: linkKey.keyId, tokenHash: minted.tokenHash, expiresAt, kind: 'token', ...(linkKey.own ? { level: 'verified' } : {}), ...ownLinkSession(linkKey, ok, table, row, shareLink.column), surface },
         now,
       );
       return { ...answer, session: minted.token, expiresAt };
@@ -3490,6 +3558,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (told?.some((one) => one.reason === 'not-valid') === true) guesses.missed(request);
         return reply.code(200).send({ data, children, capacity, exact, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, outcome.adjusted, { tree: outcome.rows })), ...(await paidAs(found, view, outcome)) });
       }
+      // Made through a surface other than surface one: the mail about it links to that surface's own domain.
+      await stampRowSurface(request, ok.key.connectionId, table, outcome.root);
       // The person the address made, heard of once the whole write has committed.
       const made = madePerson as Row | null;
       if (made !== null && people !== null) await announcePerson(request, ok, people.table, made, finder!.identityRef);
@@ -3502,7 +3572,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       const rank = await rankOf(found, outcome.root);
       // The new row's own link, answered this once (a retry answers the rows, never the link).
-      const link = shareLink === null ? null : await ownLinkOf(ok, view, table, outcome.root, shareLink, carried);
+      const link = shareLink === null ? null : await ownLinkOf(ok, view, table, outcome.root, shareLink, carried, surfaceOfRequest(request));
       // An entry that answers the pay link: the new row's, when its app takes payments online now; else none, and the app shows its other ways.
       // A rehearsal's order that could not be entered as a sample row gets no link at all: never a live one, and a test one only on a sample row.
       const payUrl = rehearsedBy !== null && !rootRehearsed ? null : await payUrlOf(request, ok, table, outcome.root, resource.pay === true, rehearsedBy);
@@ -3711,6 +3781,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const inserted = made.row;
         // Made: the guest's files are the row's own now.
         await held.adopt([{ table: found.table, record: inserted }]);
+        // Made through a surface other than surface one: the mail about it links to that surface's own domain.
+        await stampRowSurface(request, ok.key.connectionId, found.table, inserted);
 
         // The guest's confirmation, when the endpoint sends one. Queued, never
         // awaited on SMTP, and never a reason to fail the booking just made.
@@ -4740,6 +4812,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           expiresAt,
           // The person, by their row: what ends every session of theirs when their address changes.
           subject: subjectOf(ok.key.connectionId, found.table.id, grant.column, grant.value),
+          surface: surfaceOfRequest(request),
         });
         await auditWrite(request, ok, 'public.claim', { ref: claim.ref });
         return reply.send({ data: { session: minted.token, expiresAt } });
@@ -5082,6 +5155,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // The owner's own link (emailed only to the row's own address, or handed once to whoever made it): verified.
           ...(ok.key.scope.claim?.own === true ? { level: 'verified' } : {}),
           subject: subjectOf(ok.key.connectionId, found.table.id, grant.column, grant.value),
+          surface: surfaceOfRequest(request),
         });
         await auditWrite(request, ok, 'public.claim.token', { ref: claim.ref });
         return reply.send({ data: { session: minted.token, expiresAt, ...(ok.key.scope.claim?.own === true ? { level: 'verified' as const } : {}) } });
@@ -5105,7 +5179,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * set up, and a public address to point it at. Asked the same way for
      * every request, before anything about an address; `null` has answered.
      */
-    const linkReady = async (reply: FastifyReply, ok: { key: ResolvedKey }): Promise<{ identity: LinkIdentity; base: string | null } | null> => {
+    const linkReady = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey }): Promise<{ identity: LinkIdentity; base: string | null } | null> => {
       const identity = linkIdentityOf(ok.key.scope);
       // A sign-in link is opened by a web page with the page's own key: a phone app signs people in with a code.
       if (identity === null || isPhoneAppKey(ok.key.kind)) {
@@ -5116,8 +5190,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A sign-in link cannot be sent right now. Get in touch instead.');
         return null;
       }
-      // The key's own install: a later install's link opens its own guest side, not the bare install's.
-      const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key);
+      // The key's own install: a later install's link opens its own guest side, not the bare install's; of this request's surface.
+      const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, requestSurfaces.get(request)?.id);
       return { identity, base };
     };
 
@@ -5163,6 +5237,54 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return { db: handle.db, dialect: handle.dialect, view, table, timezone: ok.key.scope.timezone };
     };
 
+    /** An invitation opens only while its address is on its surface's list; any other link always may. */
+    const stillInvited = async (opened: { challenge: { keyId: string; surface?: string | null | undefined; destinationHash: string } } & ({ invited: string } | object)): Promise<boolean> => {
+      if (!('invited' in opened)) return true;
+      // The install the invitation's key was made for: its list, never another install's.
+      const installId = (await publicKeysRepo(meta).findById(opened.challenge.keyId))?.installId ?? null;
+      return installId !== null && (await surfaceMembers.isMember(installId, opened.challenge.surface ?? MAIN_SURFACE, opened.challenge.destinationHash));
+    };
+
+    /**
+     * The customer record of an invited address the shop has none for: made
+     * through the sign-in identity's table as a guest's first order makes one
+     * (the same checks, the same lock on the address), or the one another
+     * request made a moment before. Null has answered.
+     */
+    const makeInvitedPerson = async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      ok: { key: ResolvedKey; session: PublicSessionContext | null },
+      identity: LinkIdentity,
+      found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
+      address: string,
+    ): Promise<Row | null> => {
+      const target: WriteTarget = { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone };
+      const context = await publicWriteContext(request, ok);
+      const rights = privilegesOf(await manager.tablePrivilegesById(ok.key.connectionId), found.table.id);
+      const once = () => withNamedLocks(target, personLocks(target, found.table.id, address), (tdb) => resolvePerson({ writes, identity: { ...target, db: tdb, rights }, email: identity.email, address, fill: {}, context }));
+      let made;
+      try {
+        try {
+          made = await once();
+        } catch (error) {
+          if (!(error instanceof PersonRaced)) throw error;
+          made = await once();
+        }
+      } catch (error) {
+        request.log.warn({ err: error, keyId: ok.key.keyId }, 'an invited customer could not be made');
+        fail(reply, 409, 'SURFACE_INVITE_REFUSED', 'Your customer record could not be made. Ask the shop.');
+        return null;
+      }
+      if (made.made !== null) await announcePerson(request, ok, found.table, made.made, identity.ref);
+      const person = await personByAddress({ ...found, identity, address, addressSecret });
+      if (person === null) {
+        fail(reply, 409, 'SURFACE_INVITE_REFUSED', 'Your customer record could not be made. Ask the shop.');
+        return null;
+      }
+      return person;
+    };
+
     /** A session for the person a link opened: verified from the start, pinned to their row. */
     const openLinkSession = async (
       request: FastifyRequest,
@@ -5172,14 +5294,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
       person: Row,
       how: 'link' | 'code',
+      linkSurface: string | null,
     ): Promise<FastifyReply> => {
       const table = found.table;
       const value = person[identity.column];
       const email = person[identity.email];
       if (value === null || value === undefined || typeof email !== 'string') return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+      /*
+       * THE LINK'S SURFACE, not the host it was opened on: the session is a
+       * session there. On a surface that is not open to everyone it is an
+       * ACCOUNT, which lasts weeks rather than half an hour.
+       */
+      const surfaceId = linkSurface ?? MAIN_SURFACE;
+      const on = requestSurfaces.get(request);
+      const settings = request.server.surfaceSettings == null ? null : await request.server.surfaceSettings.read();
+      const surface = on === undefined || settings === null ? null : customerSurfaceOf(settings, on.address, surfaceId);
+      const account = surface !== null && surface.audience !== 'open';
       const minted = generatePublicSessionToken();
       const now = Date.now();
-      const expiresAt = now + LINK_SESSION_IDLE_MS;
+      const expiresAt = now + (account ? ACCOUNT_SESSION_IDLE_MS : LINK_SESSION_IDLE_MS);
       // The address it was opened for rides in the session, and is asked again as it is used.
       const addr = hashAddress(addressSecret, email);
       await sessions.create(
@@ -5189,9 +5322,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           grants: JSON.stringify({ ref: identity.ref, column: identity.column, value, addr }),
           expiresAt,
           level: 'verified',
-          kind: 'link',
+          kind: account ? 'account' : 'link',
           // The person, by their row: what ends every session of theirs when their address changes.
           subject: subjectOf(ok.key.connectionId, table.id, identity.column, value),
+          ...(surfaceId === MAIN_SURFACE ? {} : { surface: surfaceId }),
         },
         now,
       );
@@ -5206,8 +5340,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await sessions.remove(minted.tokenHash);
         return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
       }
-      await auditWrite(request, ok, 'public.claim.link.verified', { ref: identity.ref, how });
-      return reply.send({ data: { session: minted.token, expiresAt, level: 'verified' as const } });
+      await auditWrite(request, ok, 'public.claim.link.verified', { ref: identity.ref, how, ...(surfaceId === MAIN_SURFACE ? {} : { surface: surfaceId }) });
+      // Where the session is a session: a page that opened the link on another surface's host goes there.
+      const home = on === undefined || on.id === surfaceId ? null : await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, surfaceId);
+      return reply.send({ data: { session: minted.token, expiresAt, level: 'verified' as const, surface: surfaceId, ...(home === null ? {} : { home }) } });
     };
 
     app.post(
@@ -5222,7 +5358,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-link', { proof: 'claim' });
         if (ok === null) return reply;
-        const ready = await linkReady(reply, ok);
+        const ready = await linkReady(request, reply, ok);
         if (ready === null) return reply;
         const address = request.body.email;
         // The shape of an address only: nothing about whose it is.
@@ -5234,7 +5370,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           await auditWrite(request, ok, 'public.claim.link.no-address', { ref: ready.identity.ref });
           return reply.code(202).send(answer);
         }
-        await queueLinkWork(startPayload(addressCrypto, ok.key.keyId, address, await linkLocale(request, request.body.lang)));
+        await queueLinkWork(startPayload(addressCrypto, ok.key.keyId, address, await linkLocale(request, request.body.lang), surfaceOfRequest(request)));
         return reply.code(202).send(answer);
       },
     );
@@ -5252,7 +5388,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // "Email me a new link": a link asked for like any other, to that link's own address only.
         const ok = await gate(request, reply, 'public-link', { proof: 'claim' });
         if (ok === null) return reply;
-        const ready = await linkReady(reply, ok);
+        const ready = await linkReady(request, reply, ok);
         if (ready === null) return reply;
         if (ready.base !== null) {
           await queueLinkWork({ mode: 'resend', keyId: ok.key.keyId, tokenHash: hashLinkToken(request.body.token), locale: await linkLocale(request, undefined) });
@@ -5283,7 +5419,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const found = await linkFound(reply, ok, identity);
         if (found === null) return reply;
         const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: request.body.token, identity, found, now: Date.now() });
-        if (opened === null) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+        if (opened === null || !(await stillInvited(opened))) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+        // An invitation for someone the shop has no record of yet greets nobody by name.
+        if (opened.person === null) return reply.send({ data: { firstName: '' } });
         const declared = await declaredNameColumn(meta, found.view, ok.key, found.table);
         return reply.send({ data: { firstName: firstNameOf(opened.person, identity, found.table, declared) } });
       },
@@ -5295,7 +5433,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         config: { rateLimitBucket: 'public', audit: audited('rbac') },
         schema: {
           body: linkVerifyBody,
-          response: { 200: linkVerifyReply, 401: publicErrorReply, 403: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+          response: { 200: linkVerifyReply, 401: publicErrorReply, 403: publicErrorReply, 409: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
         },
       },
       async (request, reply) => {
@@ -5310,11 +5448,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
         if ('token' in body) {
           const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: body.token, identity, found, now });
-          // Used once: a second press, or a second tab, finds it used.
-          if (opened === null || !(await challenges.consume(opened.challenge.id, now))) {
+          // Used once: a second press, or a second tab, finds it used. An invitation only while its address is still on the list.
+          if (opened === null || !(await stillInvited(opened)) || !(await challenges.consume(opened.challenge.id, now))) {
             return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
           }
-          return openLinkSession(request, reply, ok, identity, found, opened.person, 'link');
+          let person = opened.person;
+          if (person === null && 'invited' in opened) {
+            // Invited, and not on file yet: their customer record is made (or found, made a moment ago) through the app's own sign-in identity.
+            const made = await makeInvitedPerson(request, reply, ok, identity, found, opened.invited);
+            if (made === null) return reply;
+            person = made;
+          }
+          if (person === null) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+          return openLinkSession(request, reply, ok, identity, found, person, 'link', opened.challenge.surface ?? null);
         }
 
         /*
@@ -5337,7 +5483,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (tried.outcome === 'wrong') return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That code isn’t right.', { triesLeft: tried.triesLeft });
         const opened = await personOfChallenge({ deps: linkDeps, identity, found }, tried.challenge);
         if (opened === null) return fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code has expired. Ask for a new link.');
-        return openLinkSession(request, reply, ok, identity, found, opened.person, 'code');
+        return openLinkSession(request, reply, ok, identity, found, opened.person, 'code', tried.challenge.surface ?? null);
       },
     );
 

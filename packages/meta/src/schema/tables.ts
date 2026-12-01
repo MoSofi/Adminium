@@ -1557,6 +1557,32 @@ export interface AdminiumPublicSessionsTable {
   endedAt: Ts | null;
   /** `elsewhere` | `forgotten`, with `endedAt`. */
   endedReason: string | null;
+  /** The customer surface it was opened on (wave 0155); null is surface one, `main`. */
+  surface?: string | null;
+}
+
+/** The customer surface a row was made through (wave 0156), when not surface one. */
+export interface AdminiumRowSurfacesTable {
+  connectionId: Id;
+  tableRef: string;
+  rowKey: string;
+  surface: string;
+  createdAt: Ts;
+}
+
+/**
+ * One address invited to a customer surface's group (wave 0155), per install.
+ * `addressHash` is the keyed hash a customer's session carries once it proved
+ * that mailbox; the public API reads it on every request of a group's surface.
+ */
+export interface AdminiumSurfaceMembersTable {
+  id: Id;
+  installId: Id;
+  surface: string;
+  addressHash: string;
+  email: string;
+  invitedBy: Id | null;
+  invitedAt: Ts;
 }
 
 /**
@@ -1655,6 +1681,8 @@ export interface AdminiumPublicChallengesTable {
   clearedAt: Ts | null;
   /** A sign-in link's token, as its SHA-256 (wave 0044); NULL for a code alone. */
   tokenHash: string | null;
+  /** The customer surface a sign-in link was asked for (wave 0155); null is surface one, `main`. */
+  surface?: string | null;
 }
 
 /** An installed app's outbox (wave 0042), its table names made real. */
@@ -3094,6 +3122,8 @@ export interface MetaDB {
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
+  adminium_surface_members: AdminiumSurfaceMembersTable;
+  adminium_row_surfaces: AdminiumRowSurfacesTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -3287,6 +3317,8 @@ export const META_TABLE_NAMES = [
   'adminium_public_keys',
   'adminium_public_sessions',
   'adminium_public_challenges',
+  'adminium_surface_members',
+  'adminium_row_surfaces',
   'adminium_public_proofs',
   'adminium_public_endpoints',
   'adminium_public_request_stats',

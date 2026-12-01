@@ -48,11 +48,12 @@
  * lower case on both sides; nothing else is folded.
  */
 import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type Outbox } from '@adminium/manifest';
-import { appOutboxesRepo, appTablesRepo, manifestsRepo, realTableOf, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, manifestsRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import { looksLikeAddress, type ConsentEvent, type ConsentService } from '../consent/index.js';
 import type { ConsentConfirmation } from '@adminium/meta';
+import { addressKey, hashAddress } from '../public-api/claim-code.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -528,8 +529,46 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   // ── the people a source found: by the rows of theirs, and by the address their tell mails went to ──
   if (whole) sources.push(...foundPeopleSources(await findFoundPeopleRows(deps, address, theirs, ROWS_MAX)));
 
+  // ── the customer surfaces their address was invited to: each invitation is the membership ──
+  if (whole && deps.secret !== undefined) sources.push(...(await surfaceInviteSources(meta, deps.secret, address)));
+
   // ── what Adminium keeps itself ────────────────────────────────────────────
   sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows), parcelRows })));
 
   return { address, person, sources, lawLinked, loggedRows, parcelRows };
+}
+
+/**
+ * The customer surfaces an address was invited to, by the keyed hash of the
+ * address (`adminium_surface_members`): one row per invitation, which is the
+ * person's place in that surface's group. An erasure takes every one.
+ */
+export async function surfaceInviteSources(meta: MetaDb, secret: string, address: string): Promise<FoundSource[]> {
+  const invites = await surfaceMembersRepo(meta).findByAddress(hashAddress(addressKey(secret), address));
+  if (invites.length === 0) return [];
+  const installs = await meta.db
+    .selectFrom('adminium_manifests')
+    .select(['id', 'manifestKey', 'instanceSlug'])
+    .where('id', 'in', [...new Set(invites.map((one) => one.installId))])
+    .execute();
+  const appOf = (installId: string) => {
+    const install = installs.find((one) => one.id === installId);
+    return install === undefined ? null : install.instanceSlug === '' ? install.manifestKey : `${install.manifestKey}~${install.instanceSlug}`;
+  };
+  return [
+    {
+      id: 'surface-invites',
+      kind: 'surface-invites',
+      group: 'held',
+      connectionId: null,
+      table: null,
+      app: null,
+      ref: null,
+      label: null,
+      keptByLaw: null,
+      count: invites.length,
+      keys: invites.slice(0, ROWS_MAX).map((one) => one.id),
+      rows: invites.slice(0, ROWS_MAX).map((one) => ({ app: appOf(one.installId), surface: one.surface, email: one.email, invitedAt: new Date(one.invitedAt).toISOString() })),
+    },
+  ];
 }

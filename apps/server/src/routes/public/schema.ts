@@ -576,6 +576,14 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_STAFF_REQUIRED',
   /** A key the app switched off in its settings row (the kiosk switch) (503). */
   'PUBLIC_KEY_OFF',
+  /** The customer surface this request is on is switched off, or gone (403): only what the app keeps open everywhere answers. */
+  'SURFACE_CLOSED',
+  /** The customer surface is open to signed-in customers only, and this request has no signed-in session there (401). */
+  'SURFACE_SIGN_IN_REQUIRED',
+  /** The customer surface is open to its invited group only, and this signed-in person is not on its list (403). */
+  'SURFACE_NOT_MEMBER',
+  /** An invitation's customer record could not be made in the app's people table (409): the shop is told in its log. */
+  'SURFACE_INVITE_REFUSED',
   /** The claimed person has no address a code could go to (409): ring the desk. */
   'PUBLIC_CLAIM_NO_EMAIL',
   /** Too many wrong codes for this person today (403): the desk can lift it. */
@@ -700,6 +708,10 @@ export const linkVerifyReply = z.object({
     session: z.string(),
     expiresAt: z.number().int(),
     level: z.literal('verified'),
+    /** The customer surface the session is on: the one the link was asked on. */
+    surface: z.string().optional(),
+    /** That surface's address, when the link was opened on another surface's host: the page goes there. */
+    home: z.string().optional(),
   }),
 });
 

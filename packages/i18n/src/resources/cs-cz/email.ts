@@ -880,6 +880,16 @@ export default {
     "notice": "Pokud jste o něj nežádali, můžete tento e-mail ignorovat: bez něj se nikdo nepřihlásí.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Pozvánka do obchodu",
+    "subject": "Jste pozváni do {surfaceName}",
+    "preheader": "Odkaz funguje jednou, po dobu {days} dní.",
+    "heading": "Jste pozváni do {surfaceName}",
+    "intro": "{appName} vám otevřel tento obchod. Stiskněte tlačítko a přihlaste se. Odkaz funguje jednou, po dobu {days} dní.",
+    "action": "Otevřít obchod",
+    "notice": "Pokud jste to nečekali, můžete tento e-mail ignorovat.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Údaje smazány",
     "subject": "Vaše údaje u {appName} byly smazány",

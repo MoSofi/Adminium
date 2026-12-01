@@ -36,5 +36,7 @@ export interface SignInLinkMinter {
      * in the link's fragment and checks it against the app's routes again.
      */
     to?: string;
+    /** The customer surface the link signs in on, when not surface one: the one the message's row was made through. */
+    surface?: string;
   }): Promise<string | null>;
 }

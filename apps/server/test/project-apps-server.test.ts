@@ -237,7 +237,8 @@ describe('a folder app’s public access on a server with no config file to say 
     expect(await liveKeys()).toEqual([]);
     expect(await publicEndpointsRepo(meta).listByConnection(install.mainId)).toEqual([]);
     expect((await again.get('/api/v1/apps/repairs/settings')).json<SettingsView>().publicAccess).toMatchObject({ granted: false, decides: 'person' });
-    if (canBuildSides) expect((await again.get('/apps/repairs/customer/surface-config.json')).status).toBe(404);
+    // Its key was taken back, so the shop is closed: never opened through another key.
+    if (canBuildSides) expect((await again.get('/apps/repairs/customer/surface-config.json')).status).toBe(503);
   });
 
   it('leaves the say with adminium.config.ts in a project that has one', async () => {

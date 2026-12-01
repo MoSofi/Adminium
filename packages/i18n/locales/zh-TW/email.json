@@ -870,6 +870,16 @@
     "notice": "如果不是你本人要求的，可以忽略這封郵件：沒有它，任何人都無法登入。",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "商店邀請",
+    "subject": "您受邀造訪 {surfaceName}",
+    "preheader": "連結僅能使用一次，有效期 {days} 天。",
+    "heading": "您受邀造訪 {surfaceName}",
+    "intro": "{appName} 已為您開放此商店。請按下按鈕登入。連結僅能使用一次，有效期 {days} 天。",
+    "action": "開啟商店",
+    "notice": "如果您沒有預期收到此郵件，可以忽略它。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "資料已刪除",
     "subject": "您在 {appName} 的資料已刪除",

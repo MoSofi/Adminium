@@ -105,6 +105,7 @@ export { SampleDataBanner } from './SampleData.js';
 export { FeaturePageNotice } from './FeaturePageNotice.js';
 export { customerTrouble } from './CustomerTroubleNotice.js';
 import { AppPartsCard } from './AppPartsCard.js';
+import { CustomerSurfacesCard } from './CustomerSurfacesCard.js';
 import { CustomerTroubleNotice, customerTrouble } from './CustomerTroubleNotice.js';
 import { FolderAccessCard } from './FolderAccessCard.js';
 import { AppIcon, CARD, CardTitle, workspacesHolding, workspacesOf } from './appPageParts.js';
@@ -390,6 +391,8 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
           {app.sides.length === 0 ? null : (
             <ScreensCard app={app} settings={settings} busy={patch.isPending} onPatch={(change) => patch.mutate(change)} onChanged={refresh} />
           )}
+          {/* An app with a customer side: the shops it serves its customers, each with its domains, audience and skin. */}
+          {app.sides.some((side) => side.side === 'customer') ? <CustomerSurfacesCard address={addressOf(app)} appName={name} /> : null}
           {/* An app of the folder, where no config file says who may have public access: a person allows it here. */}
           {fromFolder && settings.publicAccess?.decides === 'person' ? <FolderAccessCard appKey={app.key} onChanged={refresh} onNotice={setNotice} /> : null}
           <EditScreensCard appKey={app.key} appName={name} serverName={serverName} onNotice={setNotice} />

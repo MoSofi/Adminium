@@ -880,6 +880,16 @@ export default {
     "notice": "Hvis du ikke har bedt om det, kan du se bort fra denne e-mail: ingen kan logge ind uden den.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation til en butik",
+    "subject": "Du er inviteret til {surfaceName}",
+    "preheader": "Linket virker én gang i {days} dage.",
+    "heading": "Du er inviteret til {surfaceName}",
+    "intro": "{appName} har åbnet denne butik for dig. Tryk på knappen for at logge ind. Linket virker én gang i {days} dage.",
+    "action": "Åbn butikken",
+    "notice": "Hvis du ikke ventede dette, kan du se bort fra denne e-mail.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Oplysninger slettet",
     "subject": "Dine oplysninger hos {appName} er slettet",

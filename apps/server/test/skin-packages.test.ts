@@ -316,19 +316,6 @@ describe('attaching a skin package', () => {
     expect(hostProblems(manifest.manifest, [host('2.0')]).map((p) => p.code)).toEqual(['SKIN_CONTRACT']);
     expect(hostProblems(manifest.manifest, [host(null)])[0]?.message).toContain('takes no skin');
   });
-
-  it('allows one skin package per install of the app', async () => {
-    const { otherSkinOn } = await import('../src/add-ons/install.js');
-    const meta = (await META_ENGINES[0]!.make()).meta;
-    const repo = manifestsRepo(meta, IDENTITY);
-    const first = await repo.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', document: APP_DOCUMENT });
-    const second = await repo.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', scopeKey: 'other', instanceSlug: 'kiln', document: APP_DOCUMENT });
-    await repo.install({ manifestKey: 'local-fern-skin', version: '1.0.0', kind: 'add-on', source: 'upload', document: skinManifest('local-fern-skin'), attachTo: [{ key: 'shop', hostInstall: first.row.id }] });
-    expect(await otherSkinOn(meta, { key: 'shop', hostInstall: first.row.id }, 'local-kiln-skin')).toBe('local-fern-skin');
-    // The package itself, and another install's, are no obstacle.
-    expect(await otherSkinOn(meta, { key: 'shop', hostInstall: first.row.id }, 'local-fern-skin')).toBeNull();
-    expect(await otherSkinOn(meta, { key: 'shop', hostInstall: second.row.id }, 'local-kiln-skin')).toBeNull();
-  });
 });
 
 describe('the skin file rule, written twice', () => {

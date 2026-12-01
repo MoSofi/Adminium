@@ -3585,6 +3585,42 @@
       "title": "Denne side er ikke tilgængelig."
     }
   },
+  "surfacesCard": {
+    "title": "Kundeflader",
+    "alwaysOpen": "De juridiske sider og “Fortryd en aftale” er åbne på alle flader, også en lukket.",
+    "state": {
+      "open": "Åben",
+      "signedIn": "Kun loggede ind",
+      "group": "Kun gruppe",
+      "closed": "Lukket"
+    },
+    "domains": "Domæner",
+    "noDomain": "Intet domæne endnu. Tilføj et under Hostede apps, og flyt det så hertil.",
+    "primary": "Primært · bruges i links i e-mails",
+    "makePrimary": "Gør primært",
+    "moveLabel": "Flade for {host}",
+    "audience": "Hvem kan åbne den",
+    "audienceOpen": "Åben for alle",
+    "audienceSignedIn": "Kunder, der er logget ind",
+    "audienceGroup": "Inviterede kunder",
+    "skin": "Skin",
+    "skinInstall": "Som installationen",
+    "skinNone": "Butikkens eget udseende",
+    "alwaysHere": "Altid åbent her: de juridiske sider og “Fortryd en aftale”.",
+    "closedStill": "Lukket, men stadig åbent: de juridiske sider og “Fortryd en aftale”.",
+    "remove": "Fjern flade",
+    "members": "Inviterede ({n})",
+    "membersHelp": "De logger ind med den inviterede adresse på denne flades domæne. Fjerner du nogen, lukkes den for dem med det samme.",
+    "removeMember": "Fjern {email}",
+    "inviteLabel": "Invitér via e-mail",
+    "invite": "Invitér",
+    "addLabel": "Tilføj en flade",
+    "addPlaceholder": "Forhandlere",
+    "add": "Tilføj",
+    "inviteSent": "Invitation sendt til {email}.",
+    "inviteHeld": "{email} er på listen. Der er lige sendt flere invitationer til denne adresse, så ingen e-mail blev sendt denne gang.",
+    "inviteNoMail": "{email} er på listen, men ingen invitation kunne sendes. Tjek at denne flade har et domæne, at appen logger kunder ind via e-mail, og at e-mail er sat op."
+  },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",
     "backToApps": "Tilbage til apps",
@@ -4774,7 +4810,8 @@
         "invitations": "Invitationer til undersøgelser",
         "answerFiles": "Filer sendt med formularsvar",
         "reviews": "Anmeldelser",
-        "shippingLabels": "Pakker og labels"
+        "shippingLabels": "Pakker og labels",
+        "surfaceInvites": "Invitationer til kundeflader"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
@@ -4824,7 +4861,8 @@
         "textRecords": "{count, plural, one {# sms-registrering} other {# sms-registreringer}}",
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
-        "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}"
+        "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
+        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",

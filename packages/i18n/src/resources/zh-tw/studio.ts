@@ -3595,6 +3595,42 @@ export default {
       "title": "此頁面無法使用。"
     }
   },
+  "surfacesCard": {
+    "title": "客戶介面",
+    "alwaysOpen": "法律頁面和「撤銷合約」在每個介面上都保持開放，即使介面已關閉。",
+    "state": {
+      "open": "開放",
+      "signedIn": "僅限已登入",
+      "group": "僅限群組",
+      "closed": "已關閉"
+    },
+    "domains": "網域",
+    "noDomain": "還沒有網域。請先在「託管應用」中新增，再移到這裡。",
+    "primary": "主要網域 · 用於郵件連結",
+    "makePrimary": "設為主要網域",
+    "moveLabel": "{host} 的介面",
+    "audience": "誰可以開啟",
+    "audienceOpen": "對所有人開放",
+    "audienceSignedIn": "已登入的客戶",
+    "audienceGroup": "受邀客戶",
+    "skin": "外觀",
+    "skinInstall": "與安裝相同",
+    "skinNone": "商店自己的外觀",
+    "alwaysHere": "此處始終開放：法律頁面和「撤銷合約」。",
+    "closedStill": "已關閉，但仍開放：法律頁面和「撤銷合約」。",
+    "remove": "移除介面",
+    "members": "已邀請（{n}）",
+    "membersHelp": "他們使用受邀地址在此介面的網域上登入。移除某人後，此介面會立即對其關閉。",
+    "removeMember": "移除 {email}",
+    "inviteLabel": "透過郵件邀請",
+    "invite": "邀請",
+    "addLabel": "新增介面",
+    "addPlaceholder": "批發",
+    "add": "新增",
+    "inviteSent": "已向 {email} 寄出邀請。",
+    "inviteHeld": "{email} 已在名單上。剛剛已向此地址寄出多封邀請，因此這次沒有寄出郵件。",
+    "inviteNoMail": "{email} 已在名單上，但無法寄出邀請郵件。請檢查此介面是否有網域、應用程式是否透過郵件讓客戶登入，以及郵件是否已設定。"
+  },
   "appSettings": {
     "notInstalled": "此應用程式未安裝",
     "backToApps": "返回應用程式",
@@ -4784,7 +4820,8 @@ export default {
         "invitations": "問卷邀請",
         "answerFiles": "隨表單回覆傳送的檔案",
         "reviews": "評價",
-        "shippingLabels": "包裹與託運標籤"
+        "shippingLabels": "包裹與託運標籤",
+        "surfaceInvites": "客戶介面邀請"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 列}}",
@@ -4834,7 +4871,8 @@ export default {
         "textRecords": "{count, plural, other {# 筆簡訊記錄}}",
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
-        "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}"
+        "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
+        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}"
       },
       "stays": {
         "forGood": "永久保留。",

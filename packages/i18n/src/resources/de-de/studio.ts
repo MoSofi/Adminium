@@ -3595,6 +3595,42 @@ export default {
       "title": "Diese Seite ist nicht verfügbar."
     }
   },
+  "surfacesCard": {
+    "title": "Kundenseiten",
+    "alwaysOpen": "Die Rechtstexte und „Vertrag widerrufen“ bleiben auf jeder Seite erreichbar, auch auf einer geschlossenen.",
+    "state": {
+      "open": "Offen",
+      "signedIn": "Nur angemeldet",
+      "group": "Nur Gruppe",
+      "closed": "Geschlossen"
+    },
+    "domains": "Domains",
+    "noDomain": "Noch keine Domain. Fügen Sie unter „Gehostete Apps“ eine hinzu und verschieben Sie sie dann hierher.",
+    "primary": "Hauptdomain · für Links in E-Mails",
+    "makePrimary": "Zur Hauptdomain machen",
+    "moveLabel": "Seite für {host}",
+    "audience": "Wer sie öffnen kann",
+    "audienceOpen": "Für alle offen",
+    "audienceSignedIn": "Angemeldete Kunden",
+    "audienceGroup": "Eingeladene Kunden",
+    "skin": "Skin",
+    "skinInstall": "Wie die Installation",
+    "skinNone": "Das eigene Aussehen des Shops",
+    "alwaysHere": "Hier immer offen: die Rechtstexte und „Vertrag widerrufen“.",
+    "closedStill": "Geschlossen, aber weiter offen: die Rechtstexte und „Vertrag widerrufen“.",
+    "remove": "Seite entfernen",
+    "members": "Eingeladen ({n})",
+    "membersHelp": "Sie melden sich mit der eingeladenen Adresse auf der Domain dieser Seite an. Wer entfernt wird, kommt sofort nicht mehr hinein.",
+    "removeMember": "{email} entfernen",
+    "inviteLabel": "Per E-Mail einladen",
+    "invite": "Einladen",
+    "addLabel": "Seite hinzufügen",
+    "addPlaceholder": "Handel",
+    "add": "Hinzufügen",
+    "inviteSent": "Einladung an {email} gesendet.",
+    "inviteHeld": "{email} steht auf der Liste. An diese Adresse gingen gerade mehrere Einladungen, daher wurde diesmal keine E-Mail gesendet.",
+    "inviteNoMail": "{email} steht auf der Liste, aber es konnte keine Einladung gesendet werden. Prüfen Sie, ob diese Seite eine Domain hat, die App Kunden per E-Mail anmeldet und E-Mail eingerichtet ist."
+  },
   "appSettings": {
     "notInstalled": "Diese App ist nicht installiert",
     "backToApps": "Zurück zu den Apps",
@@ -4784,7 +4820,8 @@ export default {
         "invitations": "Umfrageeinladungen",
         "answerFiles": "Mit Formularantworten gesendete Dateien",
         "reviews": "Bewertungen",
-        "shippingLabels": "Pakete und Etiketten"
+        "shippingLabels": "Pakete und Etiketten",
+        "surfaceInvites": "Einladungen zu Kundenseiten"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
@@ -4834,7 +4871,8 @@ export default {
         "textRecords": "{count, plural, one {# Textnachrichten-Eintrag} other {# Textnachrichten-Einträge}}",
         "foundPeople": "{count, plural, one {# Eintrag} other {# Einträge}} darüber, wo die Person gefunden wurde, in {label}, mit den E-Mails, die es ihr sagten",
         "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen",
-        "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}"
+        "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
+        "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",

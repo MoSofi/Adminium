@@ -120,6 +120,49 @@ export const surfaceInstanceSlug = z
   });
 
 /**
+ * A customer surface's id: what a domain, a session, a sign-in link and an
+ * app's own per-surface settings name it by. `main` is surface one, which
+ * every install has.
+ */
+export const customerSurfaceId = z
+  .string()
+  .min(1)
+  .max(32)
+  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'must start with a letter, then lowercase letters, digits and single hyphens');
+
+/** The id of surface one: an install's customer side as it always was. */
+export const MAIN_SURFACE = 'main';
+/** The most customer surfaces one install may have, surface one included. */
+export const CUSTOMER_SURFACES_MOST = 8;
+/** The longest name an owner may give a surface. */
+export const CUSTOMER_SURFACE_NAME_MOST = 60;
+/** Who may open a customer surface. */
+export const SURFACE_AUDIENCES = ['open', 'signed-in', 'group'] as const;
+export type SurfaceAudience = (typeof SURFACE_AUDIENCES)[number];
+
+export interface CustomerSurfaceSetting {
+  id: string;
+  /** The owner's name for it. Absent only on surface one: the app's own name is used. */
+  name?: string | undefined;
+  /** Absent is `open`. */
+  audience?: SurfaceAudience | undefined;
+  /** Switched off: only what an app keeps open on every surface answers. */
+  off?: true | undefined;
+  /** A skin package attached to this install; null is none; absent is the install's own. */
+  skin?: string | null | undefined;
+}
+
+export const customerSurfaceSchema = z
+  .object({
+    id: customerSurfaceId,
+    name: z.string().trim().min(1).max(CUSTOMER_SURFACE_NAME_MOST).optional(),
+    audience: z.enum(SURFACE_AUDIENCES).optional(),
+    off: z.literal(true).optional(),
+    skin: z.string().min(1).max(80).nullable().optional(),
+  })
+  .strict();
+
+/**
  * True when `value` is a web address a stranger's browser opens safely:
  * `https://`, a host, no user name or password in it.
  */
@@ -389,6 +432,8 @@ export const SETTINGS_REGISTRY = {
         instances?: { slug: string; connectionId: string }[] | undefined;
         /** Sides switched off: not served, and their pages say "not available". */
         off?: ('staff' | 'customer')[] | undefined;
+        /** The install's customer surfaces beyond (or describing) surface one, `main`. */
+        customerSurfaces?: CustomerSurfaceSetting[] | undefined;
       }
     >
   >(
@@ -420,13 +465,18 @@ export const SETTINGS_REGISTRY = {
           .max(2)
           .refine((list) => new Set(list).size === list.length, { message: 'each side once' })
           .optional(),
+        customerSurfaces: z
+          .array(customerSurfaceSchema)
+          .max(CUSTOMER_SURFACES_MOST)
+          .refine((list) => new Set(list.map((surface) => surface.id)).size === list.length, { message: 'each surface id once' })
+          .optional(),
       }),
     ),
     {},
     'Per-app surface placement, display name, connection binding, extra instances and switched-off sides',
   ),
   'surfaces.domains': def<
-    Record<string, { appKey: string; side: 'staff' | 'customer'; instance?: string | undefined }>
+    Record<string, { appKey: string; side: 'staff' | 'customer'; instance?: string | undefined; surface?: string | undefined; primary?: true | undefined }>
   >(
     z.record(
       z.string(),
@@ -441,6 +491,13 @@ export const SETTINGS_REGISTRY = {
          * bundle to work it out.
          */
         instance: surfaceInstanceSlug.optional(),
+        /*
+         * Which of the install's CUSTOMER surfaces this host serves. Absent is
+         * surface one (`main`), which is what every mapping from before
+         * surfaces means. `primary` marks the host a surface's mail links use.
+         */
+        surface: customerSurfaceId.optional(),
+        primary: z.literal(true).optional(),
       }),
     ),
     {},

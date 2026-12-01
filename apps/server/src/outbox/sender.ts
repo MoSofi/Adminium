@@ -153,7 +153,7 @@ import {
   type Outbox,
   type OutboxProducer,
 } from '@adminium/manifest';
-import { CUSTOMER_KEY_PURPOSE, addOnSettingsRepo, appOutboxesRepo, appTablesRepo, connectionTenantConfig, filesRepo, jobsRepo, overridesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type RecordRef } from '@adminium/meta';
+import { CUSTOMER_KEY_PURPOSE, MAIN_SURFACE, addOnSettingsRepo, rowSurfacesRepo, appOutboxesRepo, appTablesRepo, connectionTenantConfig, filesRepo, jobsRepo, overridesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type RecordRef } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
@@ -959,9 +959,27 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return marketingKit;
   };
 
-  /** Where an install's guest side lives: its own host, else the server's public address, else nowhere. */
-  async function guestBase(appKey: string, slug = ''): Promise<string | null> {
-    return guestBaseOf({ meta: deps.meta, hostFor: deps.hostFor }, appKey, slug);
+  /** Where an install's guest side lives: its own host, else the server's public address, else nowhere; of one customer surface, its primary host. */
+  async function guestBase(appKey: string, slug = '', surface: string = MAIN_SURFACE): Promise<string | null> {
+    return guestBaseOf({ meta: deps.meta, hostFor: deps.hostFor }, appKey, slug, surface);
+  }
+
+  /**
+   * The customer surface a message is about: the one the row its links name
+   * was made through (`adminium_row_surfaces`), the producer's own link
+   * first; surface one when none was recorded.
+   */
+  async function surfaceOfMessage(box: LiveOutbox, view: SnapshotView, outboxTable: string, row: Row, first?: string): Promise<string> {
+    const links = Object.entries(box.definition.links ?? {});
+    const ordered = [...links.filter(([, column]) => column === first), ...links.filter(([, column]) => column !== first)];
+    for (const [, column] of ordered) {
+      const value = row[column];
+      const tableId = referenced(view, outboxTable, column);
+      if (tableId === undefined || (typeof value !== 'string' && typeof value !== 'number')) continue;
+      const surface = await rowSurfacesRepo(deps.meta).surfaceOf({ connectionId: box.connectionId, tableRef: tableId, rowKey: String(value) });
+      if (surface !== null) return surface;
+    }
+    return MAIN_SURFACE;
   }
 
   /** The address slug of an outbox's install: `''` for the one with the bare addresses. */
@@ -1163,7 +1181,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     // No address to link to leaves the link out, rather than printing its placeholder.
     // The install's own addresses: a later install's guests and staff are at its slug.
     const slug = await slugOfInstall(box.row.manifestId);
-    const base = await guestBase(box.appKey, slug);
+    // The surface the row was made through: its own domain's links, never surface one's.
+    const base = await guestBase(box.appKey, slug, await surfaceOfMessage(box, view, ctx.outbox.id, row));
     const pages = box.definition.pages;
     vars['manage_url'] = base === null ? '' : `${base}${pages?.manage ?? '/'}`;
     vars['booking_url'] = base === null ? '' : `${base}${pages?.booking ?? '/'}`;
@@ -1448,7 +1467,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
    */
   async function signInLink(
     box: LiveOutbox,
-    ctx: { db: Kysely<SourceDatabase>; view: SnapshotView; now: number },
+    ctx: { db: Kysely<SourceDatabase>; view: SnapshotView; now: number; outbox: ResolvedTable },
     row: Row,
     to: string,
     addressed: Addressed | null,
@@ -1467,7 +1486,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const key = ctx.view.table(recipient.table).primaryKey[0];
     const id = key === undefined ? undefined : identity[key];
     if (key === undefined || (typeof id !== 'string' && typeof id !== 'number')) return none;
-    const base = await guestBase(box.appKey, await slugOfInstall(box.row.manifestId));
+    // The surface the message's row was made through: the link signs in there, on its own domain.
+    const surface = await surfaceOfMessage(box, ctx.view, ctx.outbox.id, row, producer?.link);
+    const base = await guestBase(box.appKey, await slugOfInstall(box.row.manifestId), surface);
     if (base === null) return none;
     const target = routeFor(box, (await appFacts(box.row.manifestId)).routes, row, producer);
     try {
@@ -1480,6 +1501,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         base,
         now: ctx.now,
         ...(target === undefined ? {} : { to: target }),
+        ...(surface === MAIN_SURFACE ? {} : { surface }),
       });
       return link === null ? none : { link, to: exact };
     } catch (error) {

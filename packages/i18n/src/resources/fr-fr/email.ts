@@ -880,6 +880,16 @@ export default {
     "notice": "Si vous ne l’avez pas demandé, vous pouvez ignorer cet e-mail : personne ne peut se connecter sans lui.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation à une boutique",
+    "subject": "Vous êtes invité à {surfaceName}",
+    "preheader": "Le lien fonctionne une fois, pendant {days} jours.",
+    "heading": "Vous êtes invité à {surfaceName}",
+    "intro": "{appName} vous a ouvert cette boutique. Appuyez sur le bouton pour vous connecter. Le lien fonctionne une fois, pendant {days} jours.",
+    "action": "Ouvrir la boutique",
+    "notice": "Si vous ne vous y attendiez pas, vous pouvez ignorer cet e-mail.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Données supprimées",
     "subject": "Vos données chez {appName} ont été supprimées",

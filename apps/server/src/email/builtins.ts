@@ -135,6 +135,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    * guest side, and the same sign-in as a code for another device.
    */
   'sign-in-link',
+  // An address invited to a customer surface's group: a link that signs them in there, making their customer record if need be.
+  'surface-invite',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -215,6 +217,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'email-change-confirm': ['appName', 'name', 'email', 'currentEmail', 'confirmUrl', 'expiresInHours'],
   'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
+  'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -293,6 +296,7 @@ const VAR = {
   phoneLine: '{{phoneLine}}',
   contactLine: '{{contactLine}}',
   link: '{{link}}',
+  surfaceName: '{{surfaceName}}',
   days: '{{days}}',
   provider: '{{provider}}',
   account: '{{account}}',
@@ -856,6 +860,35 @@ function signInLinkTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /**
+ * An invitation to a customer surface open to a group: the button signs the
+ * person in on that surface's own domain, as a sign-in link does, and makes
+ * their customer record there when the shop has none yet.
+ */
+function surfaceInviteTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'surface-invite',
+    name: t('email:surfaceInvite.name', { defaultValue: 'Invitation to a shop' }),
+    subject: t('email:surfaceInvite.subject', { surfaceName: VAR.surfaceName, defaultValue: 'You’re invited to {surfaceName}' }),
+    preheader: t('email:surfaceInvite.preheader', { days: VAR.days, defaultValue: 'The link works once, for {days} days.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:surfaceInvite.heading', { surfaceName: VAR.surfaceName, defaultValue: 'You’re invited to {surfaceName}' })),
+      paragraph(
+        'intro',
+        t('email:surfaceInvite.intro', {
+          appName: VAR.appName,
+          days: VAR.days,
+          defaultValue: '{appName} has opened this shop to you. Press the button to sign in. The link works once, for {days} days.',
+        }),
+      ),
+      button(t('email:surfaceInvite.action', { defaultValue: 'Open the shop' }), VAR.link),
+      paragraph('notice', t('email:surfaceInvite.notice', { defaultValue: 'If you weren’t expecting this, you can ignore this email.' })),
+    ],
+    footer: t('email:surfaceInvite.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+/**
  * The sentences the two payment emails fill per send, in the recipient's
  * language: each is a whole sentence or nothing, and the renderer drops a
  * paragraph that fills to nothing. `due` and `left` arrive already written
@@ -1104,6 +1137,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     emailChangeConfirmTemplate(t),
     personLinkConfirmTemplate(t),
     signInLinkTemplate(t),
+    surfaceInviteTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),

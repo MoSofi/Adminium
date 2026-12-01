@@ -3595,6 +3595,42 @@ export default {
       "title": "Tato stránka není dostupná."
     }
   },
+  "surfacesCard": {
+    "title": "Zákaznické prostory",
+    "alwaysOpen": "Právní stránky a „Odstoupit od smlouvy“ zůstávají otevřené na každém prostoru, i na zavřeném.",
+    "state": {
+      "open": "Otevřeno",
+      "signedIn": "Jen přihlášení",
+      "group": "Jen skupina",
+      "closed": "Zavřeno"
+    },
+    "domains": "Domény",
+    "noDomain": "Zatím žádná doména. Přidejte ji v Hostovaných aplikacích a pak ji přesuňte sem.",
+    "primary": "Hlavní · použitá v odkazech v e-mailech",
+    "makePrimary": "Nastavit jako hlavní",
+    "moveLabel": "Prostor pro {host}",
+    "audience": "Kdo jej může otevřít",
+    "audienceOpen": "Otevřeno všem",
+    "audienceSignedIn": "Přihlášení zákazníci",
+    "audienceGroup": "Pozvaní zákazníci",
+    "skin": "Vzhled",
+    "skinInstall": "Stejně jako instalace",
+    "skinNone": "Vlastní vzhled obchodu",
+    "alwaysHere": "Zde vždy otevřeno: právní stránky a „Odstoupit od smlouvy“.",
+    "closedStill": "Zavřeno, ale stále otevřeno: právní stránky a „Odstoupit od smlouvy“.",
+    "remove": "Odebrat prostor",
+    "members": "Pozvaní ({n})",
+    "membersHelp": "Přihlašují se pozvanou adresou na doméně tohoto prostoru. Odebraný člověk ztratí přístup okamžitě.",
+    "removeMember": "Odebrat {email}",
+    "inviteLabel": "Pozvat e-mailem",
+    "invite": "Pozvat",
+    "addLabel": "Přidat prostor",
+    "addPlaceholder": "Velkoobchod",
+    "add": "Přidat",
+    "inviteSent": "Pozvánka odeslána na {email}.",
+    "inviteHeld": "{email} je na seznamu. Na tuto adresu teď odešlo několik pozvánek, proto tentokrát žádný e-mail neodešel.",
+    "inviteNoMail": "{email} je na seznamu, ale pozvánku se nepodařilo odeslat. Zkontrolujte, že tento prostor má doménu, aplikace přihlašuje zákazníky e-mailem a e-mail je nastavený."
+  },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",
     "backToApps": "Zpět na aplikace",
@@ -4784,7 +4820,8 @@ export default {
         "invitations": "Pozvánky do průzkumů",
         "answerFiles": "Soubory odeslané s odpověďmi z formulářů",
         "reviews": "Recenze",
-        "shippingLabels": "Zásilky a štítky"
+        "shippingLabels": "Zásilky a štítky",
+        "surfaceInvites": "Pozvánky do zákaznických prostorů"
       },
       "onList": "ano",
       "rows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
@@ -4834,7 +4871,8 @@ export default {
         "textRecords": "{count, plural, one {# záznam textové zprávy} few {# záznamy textových zpráv} many {# záznamu textových zpráv} other {# záznamů textových zpráv}}",
         "foundPeople": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} o tom, kde byli nalezeni, v {label}, s e-maily, které jim to sdělily",
         "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména",
-        "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}"
+        "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
+        "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",

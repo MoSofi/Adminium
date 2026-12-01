@@ -880,6 +880,16 @@ export default {
     "notice": "If you didn’t ask for it, you can ignore this email: nobody can sign in without it.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation to a shop",
+    "subject": "You’re invited to {surfaceName}",
+    "preheader": "The link works once, for {days} days.",
+    "heading": "You’re invited to {surfaceName}",
+    "intro": "{appName} has opened this shop to you. Press the button to sign in. The link works once, for {days} days.",
+    "action": "Open the shop",
+    "notice": "If you weren’t expecting this, you can ignore this email.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Details deleted",
     "subject": "Your details at {appName} were deleted",

@@ -104,6 +104,33 @@ management happens on the admin host. A customer domain has no sign-in at all: i
 public API. And because the dashboard still serves normally on every unmapped host, a mistaken
 mapping is always recoverable from the host you did not map.
 
+## Several customer surfaces
+
+One install of a shop can answer as several shops: the open shop on `shop.example.com`, a trade
+shop on `trade.example.com` for invited buyers, a members' shop for signed-in customers. They
+share the app, its data and its one key; each has its own domains, its own audience and its own
+skin. Set them up on the app's page in Studio, on the **Customer surfaces** card:
+
+1. **Add a surface** and name it. Surface one (the shop as it always was) is always there.
+2. Attach its domain here on **Hosted apps** as usual, then move it to the surface with the
+   domain's **Surface** select. **Make primary** picks the host its e-mail links use (sign-in
+   links, an order's link). With no primary marked, the first host of the surface is used.
+3. **Who can open it**: everyone, signed-in customers, or invited customers. Invite by e-mail
+   address: the person gets an invitation in your language, with a link to the surface's primary
+   domain that works once, for seven days. Continuing it signs them in there, and makes their
+   customer record when the shop has none yet. Taking someone off shuts the surface to them on
+   their very next request, and their unused invitation stops working.
+4. Mail about a row a customer made on a surface (an order on the trade shop) links to that
+   surface's primary domain.
+5. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same
+   as the install.
+6. The switch closes a surface. Its legal pages and "Cancel a contract" stay open on every
+   surface, closed or not, when the app marks them so.
+
+A domain belongs to one surface of one install, so two databases on one server never share a
+surface or a skin. A domain whose surface is removed by hand serves the "not available" page,
+never another surface's shop. Removing a surface that still has a domain is refused.
+
 ## When the app is switched off or removed
 
 A mapped domain never falls back to the dashboard:

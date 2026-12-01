@@ -3585,6 +3585,42 @@
       "title": "This page is unavailable."
     }
   },
+  "surfacesCard": {
+    "title": "Customer surfaces",
+    "alwaysOpen": "The legal pages and “Cancel a contract” stay open on every surface, even a closed one.",
+    "state": {
+      "open": "Open",
+      "signedIn": "Signed-in only",
+      "group": "Group only",
+      "closed": "Closed"
+    },
+    "domains": "Domains",
+    "noDomain": "No domain yet. Add one on Hosted apps, then move it here.",
+    "primary": "Primary · used in e-mail links",
+    "makePrimary": "Make primary",
+    "moveLabel": "Surface for {host}",
+    "audience": "Who can open it",
+    "audienceOpen": "Open to everyone",
+    "audienceSignedIn": "Signed-in customers",
+    "audienceGroup": "Invited customers",
+    "skin": "Skin",
+    "skinInstall": "Same as the install",
+    "skinNone": "The shop’s own look",
+    "alwaysHere": "Always open here: the legal pages and “Cancel a contract”.",
+    "closedStill": "Closed, but still open: the legal pages and “Cancel a contract”.",
+    "remove": "Remove surface",
+    "members": "Invited ({n})",
+    "membersHelp": "They sign in with the address invited, on this surface’s domain. Taking someone off shuts it to them at once.",
+    "removeMember": "Take {email} off",
+    "inviteLabel": "Invite by e-mail",
+    "invite": "Invite",
+    "addLabel": "Add a surface",
+    "addPlaceholder": "Trade",
+    "add": "Add",
+    "inviteSent": "Invitation sent to {email}.",
+    "inviteHeld": "{email} is on the list. Several invitations went to this address just now, so no e-mail went this time.",
+    "inviteNoMail": "{email} is on the list, but no invitation e-mail could go. Check that this surface has a domain, the app signs customers in by e-mail, and e-mail is set up."
+  },
   "appSettings": {
     "notInstalled": "This app is not installed",
     "backToApps": "Back to apps",
@@ -4774,7 +4810,8 @@
         "invitations": "Survey invitations",
         "answerFiles": "Files sent with form answers",
         "reviews": "Reviews",
-        "shippingLabels": "Parcels and labels"
+        "shippingLabels": "Parcels and labels",
+        "surfaceInvites": "Invitations to customer surfaces"
       },
       "onList": "yes",
       "rows": "{count, plural, one {# row} other {# rows}}",
@@ -4824,7 +4861,8 @@
         "textRecords": "{count, plural, one {# text message record} other {# text message records}}",
         "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
         "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name",
-        "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}"
+        "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
+        "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}"
       },
       "stays": {
         "forGood": "Kept for good.",

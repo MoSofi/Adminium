@@ -55,6 +55,7 @@ import {
   PASSWORD_RESET_TEMPLATE_KEY,
   USER_INVITE_TEMPLATE_KEY,
   PERSON_LINK_CONFIRM_TEMPLATE_KEY,
+  SURFACE_INVITE_TEMPLATE_KEY,
 } from '../src/email/send.js';
 
 const RESET_URL = 'https://admin.example.com/reset?token=abc123&x=1';
@@ -465,6 +466,7 @@ describe('built-in coverage', () => {
         ACCOUNT_CONNECTED_TEMPLATE_KEY,
         TEXT_MARKETING_CONFIRM_TEMPLATE_KEY,
         PERSON_LINK_CONFIRM_TEMPLATE_KEY,
+        SURFACE_INVITE_TEMPLATE_KEY,
       ].sort(),
     );
     expect(builtins().map((tpl) => tpl.key).sort()).toEqual([...BUILTIN_EMAIL_TEMPLATE_KEYS].sort());
