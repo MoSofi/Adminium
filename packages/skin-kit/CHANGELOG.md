@@ -1,5 +1,11 @@
 # @adminium/skin-kit
 
+## 0.3.83
+
+### Patch Changes
+
+- 2003ed4: **A shop can show your Landing pages inside itself.** An app's customer side can now read the live pages of the Landing pages add-on attached to its own install, as data, beside its skin: `surface-config.json` names the folder (`pages: { base, list }`) while such an add-on is switched on there, the list says each live page's address, title and language, and a page answers exactly the skin kit's page document (`{ v, title, description, language, picture?, blocks }`, which the kit's `PageView` takes as it is read): each picture at its address in the shop's own folder (served as the pages door serves them), each link to another page by that page's address among the install's live pages. A draft, a page switched off, another database's page or an address nobody has answers one same 404, and nothing is shown until the privacy notice is set. Inside the shop a page has no form: a Form block and the buttons to it are left out, and such a page stays at its own address under `/x/pages/`. The skin kit speaks vocabulary 1.1: `PageView` draws a page in the app's tokens, in its own language and direction (text as text, links only through the app's router, pictures only from the addresses the server gives, its look in `@adminiumjs/skin-kit/page.css`), an app's contract can say where it shows pages (`pages: { prefix: "/p/" }`), and a skin written for kit 1.1 can carry pages of its own in the same blocks (`pages` in `skin.json`), never at an address a route, a screen, a legal page or a sign-in goes by. A skin must now also fit the kit its app's contract was built with; skins written for kit 1.0 keep fitting.
+
 ## 0.3.82
 
 ### Patch Changes

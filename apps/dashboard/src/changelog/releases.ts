@@ -67,6 +67,22 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.83',
+    date: '2026-12-01',
+    title: 'Several shops on one install, own copies of an app, and uploads the operator checks',
+    summary:
+      'One install of an app can answer as several shops, each with its own domains, audience and skin. You can make an editable copy of an installed app. A server’s operator can check uploaded packages before visitors are served them, and a newsletter tick can wait for a click in an e-mail.',
+    changes: [
+      { tag: 'New', text: 'Customer surfaces: an open shop, a trade shop for invited buyers and a members’ shop on one install, sharing its data. Each has its own domains, audience, skin and switch; a shop’s legal pages stay open on every one.' },
+      { tag: 'New', text: 'An own copy of an installed app: make it editable as your own, with its updates from the publisher left behind.' },
+      { tag: 'New', text: 'Double opt-in for a public consent tick: the tick waits for a click in an e-mail, by the business’s country across the EU and EEA, or always.' },
+      { tag: 'New', text: 'A shop can show your Landing pages inside itself, drawn in its own look.' },
+      { tag: 'Security', text: 'The server’s operator can check uploaded apps and add-ons before they are served; a held package is shown only to a one-use preview.' },
+      { tag: 'Improved', text: 'An app update can retire a column and turn its values into links, and take off a unique set its new version no longer declares.' },
+      { tag: 'Improved', text: 'A person’s data can be found and erased through a row’s parents, so words on an order line go with the customer.' },
+    ],
+  },
+  {
     version: '0.3.82',
     date: '2026-11-30',
     title: 'A shop\u2019s own skin, and uploads that can\u2019t pass for the catalogue',
