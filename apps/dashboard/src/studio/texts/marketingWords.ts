@@ -156,6 +156,8 @@ export function confirmRequestWords(outcome: ConfirmRequestOutcome): string {
       return t('studio:texts.mkt.confirm.noOrigin', 'This server has no public address, so the link in the e-mail couldn’t open. Ask them in person.');
     case 'no-mail-server':
       return t('studio:texts.mkt.confirm.noMail', 'No mail server is set up, so no e-mail can go. Ask them in person.');
+    case 'not-reachable':
+      return t('studio:texts.mkt.confirm.notReachable', 'This server can’t be reached from the internet at an https address (or network features are off), so the link in the e-mail couldn’t open. No e-mail went. Ask them in person.');
     default:
       return t('studio:texts.mkt.confirm.notSent', 'No confirmation e-mail went. Ask them in person.');
   }

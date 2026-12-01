@@ -963,7 +963,8 @@ export interface AppInstallPlan {
     opensWithoutStaff?: string[];
     /** An update's check, for an app with a phone side: its phone app has a key, would be given one, or the operator took it back. */
     phoneKey?: 'held' | 'made' | 'withheld';
-    warnings: { code: string; message: string }[];
+    /** `reason`: `NO_EMAIL_CONFIRM` only, why the confirmation mail cannot go (`no-mail-server`, `not-https`, `network-off`, …). */
+    warnings: { code: string; message: string; reason?: string }[];
     /** Making the app's key needs the API keys permission. */
     canGrant: boolean;
   };

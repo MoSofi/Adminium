@@ -28095,6 +28095,26 @@
     "status": "mt",
     "srcHash": "8f06a0c31d32"
   },
+  "studio.appPublicAccess.warning.noEmailConfirmAddress": {
+    "status": "mt",
+    "srcHash": "9fb5e54738cb"
+  },
+  "studio.appPublicAccess.warning.noEmailConfirmDesktop": {
+    "status": "mt",
+    "srcHash": "d6129ba10b17"
+  },
+  "studio.appPublicAccess.warning.noEmailConfirmHttps": {
+    "status": "mt",
+    "srcHash": "adedf830a459"
+  },
+  "studio.appPublicAccess.warning.noEmailConfirmMail": {
+    "status": "mt",
+    "srcHash": "651fafcaf29a"
+  },
+  "studio.appPublicAccess.warning.noEmailConfirmNetwork": {
+    "status": "mt",
+    "srcHash": "cb83cbdc326c"
+  },
   "studio.appPublicAccess.warning.noEmailSignIn": {
     "status": "mt",
     "srcHash": "321f087632c2"
@@ -48414,6 +48434,10 @@
   "studio.texts.mkt.confirm.notNeeded": {
     "status": "mt",
     "srcHash": "fd5da7458777"
+  },
+  "studio.texts.mkt.confirm.notReachable": {
+    "status": "mt",
+    "srcHash": "05d5dad33495"
   },
   "studio.texts.mkt.confirm.notSent": {
     "status": "mt",
