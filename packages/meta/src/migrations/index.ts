@@ -153,6 +153,7 @@ import { up as up0152 } from './0152_sweep_runs.js';
 import { up as up0153 } from './0153_record_periods.js';
 import { up as up0154 } from './0154_audit_short_keep.js';
 import { up as up0155 } from './0155_customer_surfaces.js';
+import { up as up0156 } from './0156_row_surfaces.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -293,4 +294,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0153_record_periods', up: up0153 },
   { name: '0154_audit_short_keep', up: up0154 },
   { name: '0155_customer_surfaces', up: up0155 },
+  { name: '0156_row_surfaces', up: up0156 },
 ];

@@ -19,6 +19,7 @@ import {
   publicKeysRepo,
   publicScopesRepo,
   publicSessionsRepo,
+  rowSurfacesRepo,
   settingsRepo,
   surfaceMembersRepo,
   type MetaDb,
@@ -93,6 +94,19 @@ for (const dialect of TEST_DIALECTS.filter((d) => d.available)) {
         expect(old.kind).toBe('claim');
         await publicChallengesRepo(meta).create({ keyId: key.id, ref: 'customers', destinationHash: 'd', codeHash: 'c', expiresAt: Date.now() + 60_000, sessionId: null, purpose: 'link', subject: null, tokenHash: 'lt', surface: LONGEST_ID });
         expect((await publicChallengesRepo(meta).findByTokenHash('lt'))?.surface).toBe(LONGEST_ID);
+      });
+    });
+
+    it('records the surface a row was made through, at full width, once', async () => {
+      await withDb(async (meta) => {
+        const { connectionId } = await installOf(meta);
+        const rows = rowSurfacesRepo(meta);
+        const row = { connectionId, tableRef: 't'.repeat(200), rowKey: 'k'.repeat(200) };
+        expect(await rows.surfaceOf(row)).toBeNull();
+        await rows.stamp(row, LONGEST_ID);
+        await rows.stamp(row, 'other');
+        expect(await rows.surfaceOf(row)).toBe(LONGEST_ID);
+        expect(await rows.surfaceOf({ ...row, rowKey: '1' })).toBeNull();
       });
     });
 

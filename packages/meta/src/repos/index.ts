@@ -34,6 +34,7 @@ export { refIsHeld } from './held-sweep.js';
 export * from './sweep-runs.js';
 export * from './record-periods.js';
 export * from './surface-members.js';
+export * from './row-surfaces.js';
 export * from './notification-prefs.js';
 export * from './scheduled-reports.js';
 export * from './email-templates.js';

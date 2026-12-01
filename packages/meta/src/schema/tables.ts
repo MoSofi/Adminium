@@ -1541,6 +1541,15 @@ export interface AdminiumPublicSessionsTable {
   surface?: string | null;
 }
 
+/** The customer surface a row was made through (wave 0156), when not surface one. */
+export interface AdminiumRowSurfacesTable {
+  connectionId: Id;
+  tableRef: string;
+  rowKey: string;
+  surface: string;
+  createdAt: Ts;
+}
+
 /**
  * One address invited to a customer surface's group (wave 0155), per install.
  * `addressHash` is the keyed hash a customer's session carries once it proved
@@ -3062,6 +3071,7 @@ export interface MetaDB {
   adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_surface_members: AdminiumSurfaceMembersTable;
+  adminium_row_surfaces: AdminiumRowSurfacesTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -3255,6 +3265,7 @@ export const META_TABLE_NAMES = [
   'adminium_public_sessions',
   'adminium_public_challenges',
   'adminium_surface_members',
+  'adminium_row_surfaces',
   'adminium_public_proofs',
   'adminium_public_endpoints',
   'adminium_public_request_stats',
