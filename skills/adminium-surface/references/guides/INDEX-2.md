@@ -4,6 +4,9 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/guest-uploads--related.md` | Related | 476 |
+| `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
+| `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |
 | `references/guides/roles-and-staff-access--the-roles-an-app-brings.md` | The roles an app brings | 1326 |
 | `references/guides/roles-and-staff-access--personal-data.md` | Personal data | 1375 |
 | `references/guides/roles-and-staff-access--edits-limited-to-some-columns.md` | Edits limited to some columns | 2384 |

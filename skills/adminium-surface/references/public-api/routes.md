@@ -35,7 +35,7 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/claim/link` |  | 202, 400, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim/link/peek` |  | 200, 401, 403, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/link/resend` |  | 202, 401, 403, 429, 503 |
-| `POST` | `/api/v1/public/claim/link/verify` |  | 200, 401, 403, 410, 429, 503 |
+| `POST` | `/api/v1/public/claim/link/verify` |  | 200, 401, 403, 409, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/token` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/verify` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `GET` | `/api/v1/public/config` |  | 200, 401, 403, 429, 503 |

@@ -10,8 +10,10 @@
 | `references/guides/building-a-side--the-two-sides-are-not-alike.md` | The two sides are not alike | 792 |
 | `references/guides/building-a-side--a-staff-side.md` | A staff side | 6033 |
 | `references/guides/building-a-side--a-customer-side.md` | A customer side | 5128 |
+| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 3024 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
+| `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 2567 |
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
 | `references/guides/building-a-side--looking-at-a-side-without-adminium.md` | Looking at a side without Adminium | 1224 |
 | `references/guides/building-a-side--what-a-served-screen-may-not-load.md` | What a served screen may not load | 783 |
@@ -84,8 +86,5 @@
 | `references/guides/guest-uploads--when-a-file-is-refused.md` | When a file is refused | 1046 |
 | `references/guides/guest-uploads--tiff-and-svg.md` | TIFF and SVG | 629 |
 | `references/guides/guest-uploads--the-owner-s-limits.md` | The owner's limits | 1052 |
-| `references/guides/guest-uploads--related.md` | Related | 476 |
-| `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
-| `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |
 
 More: `references/guides/INDEX-2.md`
