@@ -45,7 +45,7 @@
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
-| `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1055 |
+| `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1254 |
 | `references/manifest/requiredschema--shared-tables.md` | requiredSchema — Shared tables | 1948 |
 | `references/manifest/requiredschema--tables-built-on-an-add-on-s-shape.md` | requiredSchema — Tables built on an add-on's shape | 5018 |
 | `references/manifest/parts.md` | Parts | 6422 |
@@ -91,6 +91,6 @@
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 898 |
 | `references/manifest/people.md` | People | 979 |
-| `references/manifest/people-2.md` | People (part 2) | 7753 |
+| `references/manifest/people-2.md` | People (part 2) | 7098 |
 
 More: `references/manifest/INDEX-2.md`

@@ -14,7 +14,9 @@
 (a signed agreement) and `safety` (a certificate, an incident). When a person's data is erased,
 the rows of such a table are left as they are, a [copy of the person](https://docs.adminium.dev/reference/manifest/#people) on them included,
 and the erasure lists them under "What stays" with the reason, in the reader's language. Their
-copies are still found and exported with the person.
+copies are still found and exported with the person. A copy declared `"evenIfKept": true` goes
+all the same, and only that copy: the words a buyer had printed on a line of a kept order,
+reached through the order (`"via": ["order_id", "customer_id"]`).
 
 `keep` is not [`states.noDelete`](https://docs.adminium.dev/reference/manifest/#states): that refuses a delete of a row in some states (a sent
 invoice is voided, not deleted) and says nothing of the law. Needs Adminium 0.3.38.
