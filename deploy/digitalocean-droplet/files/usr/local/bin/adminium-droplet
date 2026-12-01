@@ -127,11 +127,29 @@ cmd_backup() {
   if [ -f "$DATA_DIR/meta.db" ]; then
     sqlite3 "$DATA_DIR/meta.db" ".backup '$dest/meta.db'"
   fi
-  # Your data.
-  compose exec -T data-db pg_dump -U app -d app --format=custom >"$dest/app.dump"
+  # Your data: every database on the bundled PostgreSQL, each in its own
+  # <name>.dump. Not only `app`: a database a connection made in Studio (a
+  # shop's own) lives here too, and a backup that named `app` alone left it out.
+  local db databases
+  databases=$(compose exec -T data-db psql -U app -d app -Atc \
+    "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1") ||
+    die "could not list the databases"
+  while IFS= read -r db; do
+    db=${db%$'\r'}
+    [ -n "$db" ] || continue
+    # </dev/null: `compose exec` reads its input, and would take the rest of the list.
+    compose exec -T data-db pg_dump -U app -d "$db" --format=custom </dev/null >"$dest/$(printf '%s' "$db" | tr -c 'A-Za-z0-9._-' '_').dump" ||
+      die "could not back up the database $db"
+  done <<<"$databases"
+  # The roles those databases belong to, so each restores as it was.
+  compose exec -T data-db pg_dumpall -U app --globals-only >"$dest/globals.sql" || die "could not back up the database roles"
   # Files, installed apps and add-ons (everything in the data folder except
   # the live database files and Adminium's own pre-upgrade snapshots).
-  tar -C "$DATA_DIR" --exclude='./meta.db*' --exclude='./backups' -czf "$dest/data.tar.gz" .
+  # Exit 1 is tar's "a file changed as it was read" (Adminium writes while it
+  # runs): the archive is whole all the same. Anything higher is a failure.
+  local status=0
+  tar -C "$DATA_DIR" --exclude='./meta.db*' --exclude='./backups' -czf "$dest/data.tar.gz" . || status=$?
+  [ "$status" -le 1 ] || die "could not archive $DATA_DIR (tar exit $status)"
   # The secret: without it the meta store is unreadable.
   cp "$ENV_FILE" "$dest/env"
   chmod -R go-rwx "$dest"
