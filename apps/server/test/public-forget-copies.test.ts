@@ -7,7 +7,9 @@
  *    own row, and nothing else on the row moves;
  *  - a row that holds the same typed address with no link, and another
  *    customer's row, stay as they are;
- *  - a table the law keeps stays whole;
+ *  - a table the law keeps stays whole, but for a copy declared `evenIfKept`,
+ *    one on its own row or on a row reached through its parent (a receipt's
+ *    line, through the receipt);
  *  - no rule, mail or hook runs for the rows blanked;
  *  - an app without the word behaves as before.
  */
@@ -16,6 +18,9 @@ import { auditRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+
+// A copy reached through its parent row is read from the release to come.
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.3.83' }));
 
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady, shopManifest } from './person-fixture.js';
@@ -39,7 +44,17 @@ function shop(word: boolean): Doc {
       { ref: 'buyer_phone', type: 'text', maxLength: 32, nullable: true },
     ],
   });
-  (manifest['compatibility'] as Doc)['minAdminiumVersion'] = '0.3.74';
+  tables.push({
+    ref: 'receipt_lines',
+    keep: { law: 'tax' },
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'receipt_id', type: 'fk', references: 'receipts', nullable: true },
+      { ref: 'price', type: 'int', nullable: true },
+      { ref: 'words', type: 'text', maxLength: 40, nullable: true },
+    ],
+  });
+  (manifest['compatibility'] as Doc)['minAdminiumVersion'] = '0.3.83';
   (manifest['outbox'] as Doc)['classes'] = { 'order-placed': 'service' };
   manifest['people'] = [
     {
@@ -53,6 +68,7 @@ function shop(word: boolean): Doc {
         { table: 'orders', column: 'note', holds: 'details', via: 'customer_id' },
         { table: 'receipts', column: 'buyer_email', holds: 'email', via: 'customer_id' },
         { table: 'receipts', column: 'buyer_phone', holds: 'details', via: 'customer_id', evenIfKept: true },
+        { table: 'receipt_lines', column: 'words', holds: 'details', via: ['receipt_id', 'customer_id'], evenIfKept: true },
       ],
     },
   ];
@@ -114,6 +130,13 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     const [unlinked] = await on.h.rows(`select id from ${on.h.real('orders')} where name = 'Someone Else'`);
     ids['unlinked'] = Number(unlinked!['id']);
     await on.h.rows(`insert into ${on.h.real('receipts')} (customer_id, buyer_email, buyer_phone) values (${String(ids['lea'])}, 'lea@fieldmail.io', '+49 30 1234567')`);
+    // Her receipt's line holds the words she had printed; so does Max's.
+    const [max] = await on.h.rows(`select id from ${on.h.real('customers')} where email = 'max@fieldmail.io'`);
+    await on.h.rows(`insert into ${on.h.real('receipts')} (customer_id, buyer_email) values (${String(max!['id'])}, 'max@fieldmail.io')`);
+    for (const [who, words] of [[ids['lea'], 'LEA'], [Number(max!['id']), 'MAX']] as const) {
+      const [receipt] = await on.h.rows(`select id from ${on.h.real('receipts')} where customer_id = ${String(who)}`);
+      await on.h.rows(`insert into ${on.h.real('receipt_lines')} (receipt_id, price, words) values (${String(receipt!['id'])}, 1200, '${words}')`);
+    }
     const session = await on.g.signIn('lea@fieldmail.io');
     const gone = await on.g.request('DELETE', '/account', { session });
     expect(gone.statusCode, gone.body).toBe(200);
@@ -156,6 +179,14 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     const [row] = await on.h.rows(`select buyer_email, buyer_phone from ${on.h.real('receipts')} where customer_id = ${String(ids['lea'])}`);
     expect(row!['buyer_email']).toBe('lea@fieldmail.io');
     expect(row!['buyer_phone']).toBeNull();
+  });
+
+  it.skipIf(!available)("empties the words on her receipt's line, reached through the receipt, and leaves Max's", async () => {
+    const lines = await on.h.rows(`select price, words from ${on.h.real('receipt_lines')}`);
+    expect(lines.map((line) => [Number(line['price']), line['words']]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))).toEqual([
+      [1200, 'MAX'],
+      [1200, null],
+    ]);
   });
 
   it.skipIf(!available)('empties their own row as before', async () => {
@@ -201,6 +232,8 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     const id = await order(off, 'nia@fieldmail.io', 'Nia Holt', 'Quiet table');
     const [nia] = await off.h.rows(`select id from ${off.h.real('customers')} where email = 'nia@fieldmail.io'`);
     await off.h.rows(`insert into ${off.h.real('receipts')} (customer_id, buyer_email, buyer_phone) values (${String(nia!['id'])}, 'nia@fieldmail.io', '+49 30 7654321')`);
+    const [niaReceipt] = await off.h.rows(`select id from ${off.h.real('receipts')} where customer_id = ${String(nia!['id'])}`);
+    await off.h.rows(`insert into ${off.h.real('receipt_lines')} (receipt_id, price, words) values (${String(niaReceipt!['id'])}, 900, 'NIA')`);
     const session = await off.g.signIn('nia@fieldmail.io');
     const gone = await off.g.request('DELETE', '/account', { session });
     expect(gone.statusCode, gone.body).toBe(200);
@@ -209,5 +242,7 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     // A copy marked to go in any case goes all the same, and only that one.
     const [receipt] = await off.h.rows(`select buyer_email, buyer_phone from ${off.h.real('receipts')} where customer_id = ${String(nia!['id'])}`);
     expect([receipt!['buyer_email'], receipt!['buyer_phone']]).toEqual(['nia@fieldmail.io', null]);
+    const [line] = await off.h.rows(`select price, words from ${off.h.real('receipt_lines')} where receipt_id = ${String(niaReceipt!['id'])}`);
+    expect([Number(line!['price']), line!['words']]).toEqual([900, null]);
   });
 });

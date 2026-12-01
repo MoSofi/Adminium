@@ -35,6 +35,15 @@
  * with `from` reaches the add-on's rows one or two links further (a design's
  * versions, and their files), the same way.
  *
+ * A copy whose `via` is a chain (`path`) is reached through its row's
+ * parents: an order line is theirs because its order links to one of their
+ * rows. Each link is checked against the database's own foreign keys, and
+ * the row is found by one condition that walks them back to their keys
+ * (`chainLeadsTo`). A parent link that is empty, or that names another
+ * person's row, finds nothing. On such a row only the chained copies are
+ * theirs: it names nobody itself, so none of its personal columns go. It is
+ * the same source as the table's other copies, one row once.
+ *
  * Never a key, never a link, never a column another table's link points at,
  * never a secret. Reads only.
  */
@@ -145,6 +154,73 @@ async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, condi
   return (await query.execute()) as Row[];
 }
 
+/** One link of a copy's chain, as the database holds it: the table it is a column of, the column, and the key of the table it points at. */
+export interface ChainStep {
+  table: ResolvedTable;
+  column: string;
+  to: ResolvedTable;
+  key: string;
+}
+
+/**
+ * A chained copy's links, checked against the database's own foreign keys:
+ * each to the next table of its path, the last to the person's table, each
+ * by a one-column key. Null when one does not hold (a link the operator
+ * dropped, a table renamed): such a copy finds nothing, never something else.
+ */
+export function chainOf(view: SnapshotView, path: NonNullable<DeclaredCopy['path']>, personTable: string, tableOf: (id: string) => ResolvedTable | null): ChainStep[] | null {
+  if (path.length === 0) return null;
+  const steps: ChainStep[] = [];
+  for (const [k, step] of path.entries()) {
+    const table = tableOf(step.table);
+    const target = foreignKeyOf(view, step.table, step.column);
+    const next = k === path.length - 1 ? personTable : path[k + 1]!.table;
+    if (table === null || target === null || target.table.id !== next) return null;
+    steps.push({ table, column: step.column, to: target.table, key: target.key });
+  }
+  return steps;
+}
+
+/**
+ * The condition, on the first table of a chain, that its links lead to one
+ * of `keys` on the last table they point at:
+ * `order_id in (select id from orders where customer_id in (…))`. A link
+ * that is empty matches nothing.
+ */
+export function chainLeadsTo(steps: readonly ChainStep[], keys: readonly unknown[]): ReturnType<typeof sql<boolean>> {
+  const last = steps[steps.length - 1]!;
+  const lists = inList(last.column, keys);
+  let condition = lists.length === 0 ? sql<boolean>`1 = 0` : sql<boolean>`(${sql.join(lists, sql` or `)})`;
+  for (let at = steps.length - 2; at >= 0; at -= 1) {
+    const step = steps[at]!;
+    condition = sql<boolean>`${sql.ref(step.column)} in (select ${sql.ref(step.key)} from ${sql.table(step.to.id)} where ${condition})`;
+  }
+  return condition;
+}
+
+/** The key values of the first parent a chain passes (an order line's orders), of those that lead to one of `keys`. */
+export async function chainParentKeys(db: Kysely<SourceDatabase>, steps: readonly ChainStep[], keys: readonly unknown[]): Promise<unknown[]> {
+  if (steps.length < 2 || keys.length === 0) return [];
+  const first = steps[0]!;
+  const rows = (await db
+    .selectFrom(first.to.id as never)
+    .select(sql.ref(first.key).as('key') as never)
+    .where(chainLeadsTo(steps.slice(1), keys))
+    .execute()) as { key: unknown }[];
+  return rows.map((row) => row.key).filter(isSet);
+}
+
+/** The groups of a person's chained copies: one table, one chain. */
+export function chainedGroups(copies: readonly DeclaredCopy[]): DeclaredCopy[][] {
+  const out = new Map<string, DeclaredCopy[]>();
+  for (const copy of copies) {
+    if (copy.path === undefined) continue;
+    const group = `${copy.table}\u0000${copy.path.map((step) => `${step.table}.${step.column}`).join('\u0000')}`;
+    out.set(group, [...(out.get(group) ?? []), copy]);
+  }
+  return [...out.values()];
+}
+
 /** The phone columns of a table, as the schema reads them. */
 export function phoneColumnsOf(table: ResolvedTable): string[] {
   return table.table.columns.filter((column) => column.semantics?.primary === 'phone' && table.columns.get(column.name)?.secret !== true).map((column) => column.name);
@@ -204,7 +280,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
   const { db, view, address, pks, limit } = input;
   const pkSet = new Set(pks.map((pk) => String(pk)));
   const byTable = new Map<string, DeclaredCopy[]>();
-  for (const copy of input.copies) if (copy.through === undefined) byTable.set(copy.table, [...(byTable.get(copy.table) ?? []), copy]);
+  for (const copy of input.copies) if (copy.through === undefined && copy.path === undefined) byTable.set(copy.table, [...(byTable.get(copy.table) ?? []), copy]);
 
   // Their numbers: their own rows' phone columns, then the phone copies a link or the address finds.
   const phones: string[] = [];
@@ -255,6 +331,35 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
         const theirs = judge(held.table, row, held.copies, pkSet, address, phones, held.links);
         if (theirs !== null) held.rows.set(theirs.key, theirs);
       }
+    }
+  }
+
+  // Copies reached through their rows' parents (an order line, through its order): only the chained copies of such a row.
+  for (const copies of input.ownTable === null || pks.length === 0 ? [] : chainedGroups(input.copies)) {
+    const table = input.tableOf(copies[0]!.table);
+    const steps = table === null || table.primaryKey.length === 0 ? null : chainOf(view, copies[0]!.path!, input.ownTable!.id, input.tableOf);
+    if (table === null || steps === null) continue;
+    let held = tables.find((one) => one.table.id === table.id);
+    if (held === undefined) tables.push((held = { table, copies: [], links: linkColumnsOf(view, table.id), rows: new Map() }));
+    held.copies.push(...copies);
+    const columns = new Map<string, ErasedRole>();
+    for (const copy of copies) {
+      const resolved = table.columns.get(copy.column);
+      if (resolved === undefined || resolved.isPrimaryKey || resolved.secret || held.links.has(copy.column)) continue;
+      columns.set(copy.column, roleOf(copy));
+    }
+    const link = steps[0]!.column;
+    for (const row of await rowsWhere(db, table, [chainLeadsTo(steps, pks)], limit)) {
+      const key = rowKeyOf(table, row);
+      const theirs = held.rows.get(key);
+      // Reached by its own link or the address too: one row, its columns together.
+      if (theirs !== undefined) {
+        for (const [column, role] of columns) if (!theirs.columns.has(column)) theirs.columns.set(column, role);
+        if (!theirs.links.includes(link)) theirs.links.push(link);
+        continue;
+      }
+      if (limit !== undefined && held.rows.size >= limit) break;
+      held.rows.set(key, { key, row, columns: new Map(columns), links: [link] });
     }
   }
 

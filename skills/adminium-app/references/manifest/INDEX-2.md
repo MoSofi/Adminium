@@ -4,7 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/people-3.md` | People (part 3) | 731 |
+| `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
 | `references/manifest/shipping.md` | Shipping | 5707 |

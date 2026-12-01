@@ -317,6 +317,56 @@ describe('the people an app keeps', () => {
     expect(issuesOf(withPeople(contacts({ copies: [{ table: 'quotes', column: 'to_name', holds: 'name' }, { table: 'quotes', column: 'to_name', holds: 'name' }] })))).toContain('"quotes.to_name" is listed twice');
   });
 
+  describe('a copy reached through its row\'s parents', () => {
+    /** The note on a quote is the contact's because the quote's deal is theirs; a message's words because its quote's deal is. */
+    const chained = (one: Doc, floor = '0.3.83') => {
+      const doc = withPeople(contacts({ copies: [one] }));
+      doc.compatibility.minAdminiumVersion = floor;
+      return doc;
+    };
+    const note = (via: unknown, more: Doc = {}) => chained({ table: 'quotes', column: 'note', holds: 'details', via, ...more });
+
+    it('follows one or two parents to the person, and asks for the release that reads it', () => {
+      expect(issuesOf(note(['deal_id', 'contact_id'], { evenIfKept: true }))).toBe('');
+      expect(issuesOf(chained({ table: 'messages', column: 'error', holds: 'details', via: ['quote_id', 'deal_id', 'contact_id'] }))).toBe('');
+      expect(words(note(['deal_id', 'contact_id']))).toContain('people.copyThroughParents');
+      expect(words(withPeople(contacts()))).not.toContain('people.copyThroughParents');
+      expect(issuesOf(chained({ table: 'quotes', column: 'note', holds: 'details', via: ['deal_id', 'contact_id'] }, '0.3.82'))).toContain('"people.copyThroughParents" is read by Adminium 0.3.83 and later');
+    });
+
+    it('takes two or three links, and a plain one as the string it always was', () => {
+      expect(issuesOf(note(['deal_id']))).toContain('people.0.copies.0.via');
+      expect(issuesOf(note(['quote_id', 'deal_id', 'contact_id', 'contact_id']))).toContain('people.0.copies.0.via');
+      expect(issuesOf(note('contact_id'))).toBe('');
+    });
+
+    it('ends at the person, passing each table once and the person\'s table only at the end', () => {
+      // A first link straight to the person is the plain `via`: a longer chain would reach the rows of whoever that one names.
+      expect(issuesOf(note(['contact_id', 'nope']))).toContain('"quotes.contact_id" links to "contacts" already: end "via" there');
+      // The last link leads elsewhere.
+      const elsewhere = chained({ table: 'messages', column: 'error', holds: 'details', via: ['quote_id', 'deal_id'] });
+      expect(issuesOf(elsewhere)).toContain('"quotes.deal_id" links to "deals", not to "contacts": the last link of "via" leads to the person');
+      // Each link is a link of the table reached so far.
+      expect(issuesOf(note(['nope', 'contact_id']))).toContain('"quotes" has no column "nope"');
+      expect(issuesOf(note(['deal_id', 'name']))).toContain('"deals.name" is not a link to "contacts"');
+      expect(issuesOf(note(['stage', 'contact_id']))).toContain('"quotes.stage" is not a link to the row it belongs to');
+      // Back to a table already passed: a cycle.
+      const cycle = note(['deal_id', 'quote_id', 'contact_id']);
+      cycle.requiredSchema.tables.find((table) => table.ref === 'deals')!.columns.push({ ref: 'quote_id', type: 'fk', references: 'quotes', nullable: true });
+      expect(issuesOf(cycle)).toContain('"deals.quote_id" leads back to "quotes": a chain passes each table once');
+    });
+
+    it('is a copy on a table of the app\'s own: an add-on\'s copy keeps its "table.column" link', () => {
+      const doc = chained({ addOn: 'customiser', table: 'designs', column: 'values', holds: 'details', via: ['deal_id', 'contact_id'] });
+      expect(issuesOf(doc)).toContain('a copy on an add-on\'s table is reached through the app\'s link into it, as "table.column"');
+    });
+
+    it('satisfies "delete my details" with its copies, as a copy kept through a link', () => {
+      const doc = note(['deal_id', 'contact_id'], { evenIfKept: true });
+      expect(issuesOf(doc)).toBe('');
+    });
+  });
+
   it('is written in people.json in an app folder', () => {
     const doc = withPeople(contacts());
     const files = splitManifest(doc);
@@ -432,6 +482,22 @@ describe('the Sales CRM as released, and as K6 and K9 will declare it', () => {
     expect(copies.some((copy) => copy.table === 'quotes')).toBe(false);
     expect(copies.some((copy) => copy.table === 'sign_offs')).toBe(true);
     expect(issuesOf(left)).toBe('');
+  });
+
+  it('left without a part a chained copy passes through, the copy goes; one whose links all stay is kept', () => {
+    const doc = declared() as Doc & { compatibility: { minAdminiumVersion: string }; people: { copies: Doc[] }[] };
+    doc.compatibility.minAdminiumVersion = '0.3.83';
+    doc.people[0]!.copies.push(
+      { table: 'visit_notes', column: 'said', holds: 'details', via: ['visit_id', 'contact_id'], evenIfKept: true },
+      { table: 'follow_ups', column: 'text', holds: 'details', via: ['job_id', 'deal_id', 'contact_id'] },
+    );
+    expect(issuesOf(doc)).toBe('');
+    const left = withoutModules(doc, ['jobs']) as Doc & { people: { table: string; copies?: { table: string }[] }[] };
+    const copies = left.people.find((entry) => entry.table === 'contacts')?.copies ?? [];
+    expect(copies.some((copy) => copy.table === 'follow_ups')).toBe(false);
+    expect(copies.some((copy) => copy.table === 'visit_notes')).toBe(true);
+    // The jobs part is a dependency of others in this fixture: only the people are judged here.
+    expect(issuesOf(left).split('\n').filter((line) => line.startsWith('people'))).toEqual([]);
   });
 
   it('refuses the CRM\'s people when the address differs from its outbox\'s', () => {

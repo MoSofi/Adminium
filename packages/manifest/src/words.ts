@@ -427,6 +427,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'people.lead',
   // A person's copy on a kept table that is not part of the record, erased with them all the same.
   'people.copyEvenIfKept',
+  // A person's copy on a row reached through its parent rows (an order line, through its order).
+  'people.copyThroughParents',
   // A record action Adminium's own record page shows on a kind of declared table (a companies table's "Fill in details").
   'addOn.slots.on',
   // Where an app's orders keep what a carrier needs: without it, the engine calls no real carrier for the app.
@@ -789,6 +791,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'addOn.leads': '0.3.66',
   'people.lead': '0.3.66',
   'people.copyEvenIfKept': '0.3.74',
+  // A release before refuses a list as a copy's link.
+  'people.copyThroughParents': '0.3.83',
   'addOn.slots.on': '0.3.66',
   'shipping': '0.3.72',
   // A release before refuses the key.
@@ -1030,6 +1034,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(copy) && copy['holds'] === 'details') out.push({ word: 'people.copyDetails', path: `people.${String(e)}.copies.${String(c)}.holds` });
         if (isDoc(copy) && copy['from'] !== undefined) out.push({ word: 'people.addOnCopyFrom', path: `people.${String(e)}.copies.${String(c)}.from` });
         if (isDoc(copy) && copy['evenIfKept'] !== undefined) out.push({ word: 'people.copyEvenIfKept', path: `people.${String(e)}.copies.${String(c)}.evenIfKept` });
+        if (isDoc(copy) && Array.isArray(copy['via'])) out.push({ word: 'people.copyThroughParents', path: `people.${String(e)}.copies.${String(c)}.via` });
       });
       if (isDoc(entry) && entry['lead'] !== undefined) out.push({ word: 'people.lead', path: `people.${String(e)}.lead` });
       if (isDoc(entry) && entry['phone'] !== undefined) out.push({ word: 'people.phone', path: `people.${String(e)}.phone` });

@@ -14,6 +14,10 @@
  * key, a link or a secret. A table the law keeps stays whole, but for a copy
  * declared `evenIfKept`, which goes whether or not the app says `forget.copies`.
  *
+ * A copy reached through its row's parents (an order line, through their
+ * order) is found the same way: by the chain of links from its row to their
+ * key, checked against the database's foreign keys, and only its own columns.
+ *
  * The writes are direct, inside the transaction that empties the person's own
  * row: all of it happens or none does. Not a save: a save would judge the
  * booking again, move or lock on a state, stamp, mail and fire the app's rules.
@@ -29,17 +33,21 @@ import type { Row } from '../crud/mask.js';
 import type { DeclaredCopy } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { linkColumnsOf } from './copy-rows.js';
+import { chainLeadsTo, chainOf, linkColumnsOf, type ChainStep } from './copy-rows.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
 import { keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
 
-/** One table's copies kept through one link to the person. */
+/** One table's copies kept through one link to the person, or through one chain of links (`chain`, whose first link is `via`). */
 export interface OwnCopyTable {
   table: ResolvedTable;
   via: string;
+  chain?: ChainStep[];
   columns: Map<string, ErasedRole>;
 }
+
+/** The rows of the table that are the person's: by its link, or by its chain. */
+const theirsBy = (held: OwnCopyTable, personKey: unknown) => (held.chain === undefined ? sql<boolean>`${sql.ref(held.via)} = ${personKey as never}` : chainLeadsTo(held.chain, [personKey]));
 
 const roleOf = (copy: DeclaredCopy): ErasedRole => (copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other');
 
@@ -57,16 +65,19 @@ export async function ownCopyTables(meta: MetaDb, connectionId: string, view: Sn
   for (const entry of declared) {
     for (const copy of entry.copies) {
       // A copy on an add-on's table is reached through the app's own line: the add-on keeps it, and other people's lines may name it.
-      if (copy.via === null || copy.through !== undefined || (!every && copy.evenIfKept !== true)) continue;
+      if ((copy.via === null && copy.path === undefined) || copy.through !== undefined || (!every && copy.evenIfKept !== true)) continue;
       const table = tableOf(view, copy.table);
       if (table === null || table.primaryKey.length === 0 || (kept.has(table.id) && copy.evenIfKept !== true)) continue;
-      // Only a link that really points at the person's table.
-      const linked = view.model.relations.some((relation) => relation.from.tableId === table.id && relation.to.tableId === person.id && relation.from.columns.length === 1 && relation.from.columns[0] === copy.via);
-      if (!linked) continue;
+      // Only links that really point at the person's table: their own, or each of a chain's in turn.
+      const chain = copy.path === undefined ? null : chainOf(view, copy.path, person.id, (id) => tableOf(view, id));
+      const via = chain === null ? copy.via : chain[0]!.column;
+      if (copy.path !== undefined && chain === null) continue;
+      const linked = chain !== null || view.model.relations.some((relation) => relation.from.tableId === table.id && relation.to.tableId === person.id && relation.from.columns.length === 1 && relation.from.columns[0] === copy.via);
+      if (!linked || via === null) continue;
       const column = table.columns.get(copy.column);
       if (column === undefined || column.isPrimaryKey || column.secret || linkColumnsOf(view, table.id).has(copy.column)) continue;
-      const key = `${table.id}\u0000${copy.via}`;
-      const held = out.get(key) ?? { table, via: copy.via, columns: new Map<string, ErasedRole>() };
+      const key = `${table.id}\u0000${chain === null ? via : copy.path!.map((step) => `${step.table}.${step.column}`).join('\u0000')}`;
+      const held = out.get(key) ?? { table, via, ...(chain === null ? {} : { chain }), columns: new Map<string, ErasedRole>() };
       held.columns.set(copy.column, roleOf(copy));
       out.set(key, held);
     }
@@ -78,15 +89,16 @@ export async function ownCopyTables(meta: MetaDb, connectionId: string, view: Sn
 export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<{ table: string; key: string }[]> {
   if (personKey === null || personKey === undefined) return [];
   const changed: { table: string; key: string }[] = [];
-  for (const { table, via, columns } of tables) {
-    const rows = (await db.selectFrom(table.id as never).selectAll().where(sql.ref(via), '=', personKey as never).execute()) as Row[];
+  for (const held of tables) {
+    const { table, columns } = held;
+    const rows = (await db.selectFrom(table.id as never).selectAll().where(theirsBy(held, personKey)).execute()) as Row[];
     for (const row of rows) {
       const { values } = blankRow(table, row, columns, dialect, erasedName, new Map());
       if (Object.keys(values).length === 0) continue;
       let update = db.updateTable(table.id as never).set(values as never);
       for (const [column, value] of Object.entries(pkOf(table, row))) update = update.where(sql.ref(column), '=', value as never);
       // Still theirs at the moment of the write.
-      update = update.where(sql.ref(via), '=', personKey as never);
+      update = update.where(theirsBy(held, personKey));
       await update.execute();
       changed.push({ table: table.id, key: rowKeyOf(table, row) });
     }
