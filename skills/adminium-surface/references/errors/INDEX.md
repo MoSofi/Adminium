@@ -39,6 +39,7 @@
 | `references/errors/codes-met-outside-a-request--the-app-s-page.md` | Codes met outside a request — The app's page | 629 |
 | `references/errors/codes-met-outside-a-request--saving-an-app.md` | Codes met outside a request — Saving an app | 1771 |
 | `references/errors/codes-met-outside-a-request--packing-a-project-app-and-making-one-editable.md` | Codes met outside a request — Packing a project app, and making one editable | 1847 |
+| `references/errors/codes-met-outside-a-request--your-own-copy-of-an-app.md` | Codes met outside a request — Your own copy of an app | 2975 |
 | `references/errors/codes-met-outside-a-request--workspace-files.md` | Codes met outside a request — Workspace files | 3410 |
 | `references/errors/codes-met-outside-a-request--workspaces-and-their-senders.md` | Codes met outside a request — Workspaces and their senders | 1117 |
 | `references/errors/codes-met-outside-a-request--installing-updating-and-removing-an-add-on.md` | Codes met outside a request — Installing, updating and removing an add-on | 2633 |

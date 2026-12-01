@@ -180993,6 +180993,18 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "catalog": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "skins": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [

@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4129 entries. */
+/** `namespace:key` — 4139 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1941,6 +1941,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:addOns.plan.needsColumns',
   'studio:addOns.plan.willCreate',
   'studio:addOns.public.askTitle',
+  'studio:addOns.refused.title',
   'studio:addOns.settings.notHere',
   'studio:addOns.settings.pageNamed',
   'studio:addOns.settings.pageTitle',
@@ -2835,6 +2836,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.person.kind.campaignFailures',
   'studio:privacy.person.kind.campaignMail',
   'studio:privacy.person.kind.consent',
+  'studio:privacy.person.kind.consentConfirmations',
   'studio:privacy.person.kind.documents',
   'studio:privacy.person.kind.files',
   'studio:privacy.person.kind.invitations',
@@ -2845,6 +2847,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.person.kind.reviews',
   'studio:privacy.person.kind.shippingLabels',
   'studio:privacy.person.kind.stopList',
+  'studio:privacy.person.kind.surfaceInvites',
   'studio:privacy.person.openLabel',
   'studio:privacy.phone.downloadLabel',
   'studio:privacy.phone.eraseLabel',
@@ -3344,6 +3347,13 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:storage.test.ok',
   'studio:storage.test.unreachable',
   'studio:storage.title',
+  'studio:surfacesCard.addLabel',
+  'studio:surfacesCard.addPlaceholder',
+  'studio:surfacesCard.audience',
+  'studio:surfacesCard.inviteLabel',
+  'studio:surfacesCard.moveLabel',
+  'studio:surfacesCard.removeMember',
+  'studio:surfacesCard.skin',
   'studio:tables.emptyTitle',
   'studio:tables.highVolume',
   'studio:tables.listLabel',
