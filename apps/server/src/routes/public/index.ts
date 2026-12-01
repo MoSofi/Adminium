@@ -5463,24 +5463,30 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const now = Date.now();
         const body = request.body;
 
-        if ('token' in body) {
-          /*
-           * A link for another of this install's surfaces, opened on this
-           * one's address: a session opened here would be no session where
-           * it is one, and the link spent. So nothing is spent and nobody
-           * signed in: the page is told where the link opens (`home`, that
-           * surface's address) and takes the same link there. Decided on the
-           * link's challenge alone, before its person is read, so a decoy's
-           * link answers exactly as a client's does.
-           */
+        /*
+         * A link (or its code) for another of this install's surfaces, used
+         * on this one's address: a session opened here would be no session
+         * where it is one, and the link spent. So nothing is spent and nobody
+         * signed in: the page is told where the link opens (`home`, that
+         * surface's address) and takes the same link, or code, there.
+         * Decided on the link's challenge alone, before its person is read,
+         * so a decoy's link answers exactly as a client's does. Null: use it
+         * here (the same surface, a key with no surfaces, or a surface with
+         * no address to send anyone to, as before).
+         */
+        const elsewhereOf = async (challenge: { surface?: string | null | undefined }): Promise<{ surface: string; home: string } | null> => {
           const on = requestSurfaces.get(request);
-          const live = on === undefined ? null : await liveLinkChallenge({ meta, keyId: ok.key.keyId, token: body.token, now });
-          const linkSurface = live?.surface ?? MAIN_SURFACE;
-          if (on !== undefined && live !== null && linkSurface !== on.id) {
-            const home = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, linkSurface);
-            // A surface with no address to send anyone to: opened here, as before.
-            if (home !== null) return fail(reply, 409, 'SURFACE_ELSEWHERE', 'This link opens on another address of this shop: open it there.', { surface: linkSurface, home });
-          }
+          const linkSurface = challenge.surface ?? MAIN_SURFACE;
+          if (on === undefined || linkSurface === on.id) return null;
+          const home = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, linkSurface);
+          return home === null ? null : { surface: linkSurface, home };
+        };
+        const sendElsewhere = (to: { surface: string; home: string }) => fail(reply, 409, 'SURFACE_ELSEWHERE', 'This link opens on another address of this shop: open it there.', to);
+
+        if ('token' in body) {
+          const live = requestSurfaces.get(request) === undefined ? null : await liveLinkChallenge({ meta, keyId: ok.key.keyId, token: body.token, now });
+          const elsewhere = live === null ? null : await elsewhereOf(live);
+          if (elsewhere !== null) return sendElsewhere(elsewhere);
           const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: body.token, identity, found, now });
           // Used once: a second press, or a second tab, finds it used. An invitation only while its address is still on the list.
           if (opened === null || !(await stillInvited(opened)) || !(await challenges.consume(opened.challenge.id, now))) {
@@ -5510,9 +5516,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return fail(reply, 403, 'PUBLIC_CLAIM_LOCKED', 'Too many tries today. Use the link in the email instead.');
         }
         const open = await challenges.openLinks(subject, ok.key.keyId, now);
-        const tried = open.length === 0 ? ({ outcome: 'expired' } as const) : await tryLinkCode({ meta, codeSecret, open, code: body.code, now });
+        // The right code of a link for another surface is kept unused, and the page sent there (`elsewhereOf`).
+        const held: { to: { surface: string; home: string } | null } = { to: null };
+        const keep = async (matched: { surface?: string | null | undefined }) => {
+          held.to = await elsewhereOf(matched);
+          return held.to !== null;
+        };
+        const tried = open.length === 0 ? ({ outcome: 'expired' } as const) : await tryLinkCode({ meta, codeSecret, open, code: body.code, now, keep });
         // A right code is no wrong one: the day's count is given back.
-        if (tried.outcome === 'right') await challenges.refundDailyTry(subject, now);
+        if (tried.outcome === 'right' || tried.outcome === 'kept') await challenges.refundDailyTry(subject, now);
+        if (tried.outcome === 'kept') return held.to === null ? fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code has expired. Ask for a new link.') : sendElsewhere(held.to);
         if (tried.outcome === 'expired') return fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code has expired. Ask for a new link.');
         if (tried.outcome === 'wrong') return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That code isn’t right.', { triesLeft: tried.triesLeft });
         const opened = await personOfChallenge({ deps: linkDeps, identity, found }, tried.challenge);

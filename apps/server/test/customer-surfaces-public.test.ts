@@ -247,7 +247,7 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     expect(asked.home).toBeUndefined();
   });
 
-  it.skipIf(!available)('spends nothing for a link opened on another surface’s address, and sends the page there with it', async () => {
+  it.skipIf(!available)('spends nothing for a link or its code used on another surface’s address, and sends the page there with it', async () => {
     await h.meta.db.deleteFrom('adminium_public_challenges').execute();
     expect((await send('/claim/link', { email: 'ada@example.com' }, 'members.example')).statusCode).toBe(202);
     // A stranger's address on the same surface: its link is a decoy, never mailed.
@@ -255,23 +255,32 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     await drain();
     const sent = (await mail(h.meta)).filter((m) => m.template === 'sign-in-link' && m.to === 'ada@example.com').at(-1)!;
     const token = /\/c#([A-Za-z0-9_-]{43})/.exec(sent.text + sent.html)![1]!;
-    const sessionsBefore = (await h.meta.db.selectFrom('adminium_public_sessions').select('id').execute()).length;
+    const typed = /\b(\d{6})\b/.exec(sent.text)![1]!;
+    const elsewhereReply = { error: { code: 'SURFACE_ELSEWHERE', params: { surface: 'members', home: 'https://members.example' }, message: expect.any(String) } };
+    const sessionCount = async () => (await h.meta.db.selectFrom('adminium_public_sessions').select('id').execute()).length;
+    const sessionsBefore = await sessionCount();
     for (const host of ['shop.example', undefined, 'trade.example']) {
-      const elsewhere = await send('/claim/link/verify', { token }, host, { proof: false });
-      expect(elsewhere.statusCode, elsewhere.body).toBe(409);
-      expect(elsewhere.json()).toEqual({ error: { code: 'SURFACE_ELSEWHERE', params: { surface: 'members', home: 'https://members.example' }, message: expect.any(String) } });
+      const link = await send('/claim/link/verify', { token }, host, { proof: false });
+      expect(link.statusCode, link.body).toBe(409);
+      expect(link.json()).toEqual(elsewhereReply);
+      // The code from the same mail, typed on the wrong address: the same answer, the code kept.
+      const code = await send('/claim/link/verify', { email: 'ada@example.com', code: typed }, host, { proof: false });
+      expect(code.statusCode, code.body).toBe(409);
+      expect(code.json()).toEqual(elsewhereReply);
     }
     // Nothing spent, nobody signed in.
-    expect((await h.meta.db.selectFrom('adminium_public_sessions').select('id').execute()).length).toBe(sessionsBefore);
-    // The decoy, given a token a test knows: it answers on the wrong address exactly as the client's link does.
+    expect(await sessionCount()).toBe(sessionsBefore);
+    const real = await h.meta.db.selectFrom('adminium_public_challenges').selectAll().where('tokenHash', '=', hashLinkToken(token)).executeTakeFirstOrThrow();
+    expect(real.consumedAt).toBeNull();
+    // The decoy, given a token and the code a test knows: on the wrong address it answers exactly as the client's link and code do.
     const decoy = 'd'.repeat(43);
-    const decoyRow = await h.meta.db.selectFrom('adminium_public_challenges').select('id').where('consumedAt', 'is', null).where('id', '!=', (await h.meta.db.selectFrom('adminium_public_challenges').select('id').where('tokenHash', '=', hashLinkToken(token)).executeTakeFirstOrThrow()).id).executeTakeFirstOrThrow();
-    await h.meta.db.updateTable('adminium_public_challenges').set({ tokenHash: hashLinkToken(decoy) }).where('id', '=', decoyRow.id).execute();
-    const decoyThere = await send('/claim/link/verify', { token: decoy }, 'shop.example', { proof: false });
-    expect(decoyThere.statusCode).toBe(409);
-    expect(decoyThere.json()).toEqual({ error: { code: 'SURFACE_ELSEWHERE', params: { surface: 'members', home: 'https://members.example' }, message: expect.any(String) } });
-    // On its own surface the decoy opens nothing, as any dead link; a token that names no link says nothing of a surface.
+    const decoyRow = await h.meta.db.selectFrom('adminium_public_challenges').select('id').where('consumedAt', 'is', null).where('purpose', '=', 'link').where('id', '!=', real.id).executeTakeFirstOrThrow();
+    await h.meta.db.updateTable('adminium_public_challenges').set({ tokenHash: hashLinkToken(decoy), codeHash: real.codeHash, createdAt: real.createdAt }).where('id', '=', decoyRow.id).execute();
+    expect((await send('/claim/link/verify', { token: decoy }, 'shop.example', { proof: false })).json()).toEqual(elsewhereReply);
+    expect((await send('/claim/link/verify', { email: 'nobody@example.net', code: typed }, 'shop.example', { proof: false })).json()).toEqual(elsewhereReply);
+    // On its own surface the decoy opens nothing, as any dead link or code; a token that names no link says nothing of a surface.
     expect(code(await send('/claim/link/verify', { token: decoy }, 'members.example', { proof: false }))).toBe('LINK_EXPIRED');
+    expect(code(await send('/claim/link/verify', { email: 'nobody@example.net', code: typed }, 'members.example', { proof: false }))).toBe('PUBLIC_CODE_EXPIRED');
     expect(code(await send('/claim/link/verify', { token: 'n'.repeat(43) }, 'shop.example', { proof: false }))).toBe('LINK_EXPIRED');
     // At home, the same link opens, once.
     const opened = await send('/claim/link/verify', { token }, 'members.example', { proof: false });
@@ -280,8 +289,19 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     expect(session).toMatchObject({ surface: 'members' });
     expect(session.home).toBeUndefined();
     expect((await read(ref('products'), 'members.example', session.session)).statusCode).toBe(200);
-    // Spent: on the wrong address a used link is as dead as anywhere.
+    // Spent: on the wrong address a used link, and its code, are as dead as anywhere.
     expect(code(await send('/claim/link/verify', { token }, 'shop.example', { proof: false }))).toBe('LINK_EXPIRED');
+    expect(code(await send('/claim/link/verify', { email: 'ada@example.com', code: typed }, 'shop.example', { proof: false }))).toBe('PUBLIC_CODE_EXPIRED');
+
+    // A code carried home opens there.
+    await h.meta.db.deleteFrom('adminium_public_challenges').execute();
+    expect((await send('/claim/link', { email: 'ada@example.com' }, 'members.example')).statusCode).toBe(202);
+    await drain();
+    const again = /\b(\d{6})\b/.exec((await mail(h.meta)).filter((m) => m.template === 'sign-in-link' && m.to === 'ada@example.com').at(-1)!.text)![1]!;
+    expect((await send('/claim/link/verify', { email: 'ada@example.com', code: again }, 'shop.example', { proof: false })).statusCode).toBe(409);
+    const home = await send('/claim/link/verify', { email: 'ada@example.com', code: again }, 'members.example', { proof: false });
+    expect(home.statusCode, home.body).toBe(200);
+    expect((home.json() as { data: { surface: string } }).data.surface).toBe('members');
   });
 
   it.skipIf(!available)('reads a group on every request: an invitation lets in, taking it back shuts at once', async () => {

@@ -318,12 +318,13 @@ legal pages; and when one of them asks for the human check, `/public/challenge?p
 answers too, with a proof that is spent only on an entry kept open everywhere. A session is a
 session only on the surface it was opened on, and a sign-in on a surface that is not open is an
 account that lasts two weeks from its last use (at most sixty days). A sign-in link names the
-surface it was asked on and opens that surface's primary host. Opened on another surface's
-address, `POST /public/claim/link/verify` spends nothing and signs nobody in: it answers
-`409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address) and `params.surface`.
-Send the page to `<home>/c#<token>`, the same link, where it opens. The public client's
-`openLink` throws that as a `PublicApiError` whose `elsewhere` holds both, and answers the
-session's `surface` when it opens.
+surface it was asked on and opens that surface's primary host. Opened (or its code typed) on another
+surface's address, `POST /public/claim/link/verify` spends nothing and signs nobody in: it
+answers `409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address) and
+`params.surface`. Send the page to `<home>/c#<token>`, the same link, where it opens (or to
+`home`, to type the same code there). The public client's `openLink` and `verifyLinkCode`
+throw that as a `PublicApiError` whose `elsewhere` holds both; `openLink` answers the session's
+`surface` when it opens.
 
 An invitation to a group is the same link (`/c#<token>`): the page's usual peek and continue
 open it. Peek answers an empty `firstName` for someone the shop has no record of yet, and the

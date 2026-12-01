@@ -539,7 +539,13 @@ export async function tryLinkCode(input: {
   open: readonly PublicChallenge[];
   code: string;
   now: number;
-}): Promise<{ outcome: 'right'; challenge: PublicChallenge } | { outcome: 'wrong'; triesLeft: number } | { outcome: 'expired' }> {
+  /**
+   * Asked of the right code's link before it is used: true keeps it unused
+   * and answers `kept` (a link for another customer surface, typed on this
+   * one's address). Asked of the link alone, before its person is read.
+   */
+  keep?: (matched: PublicChallenge) => Promise<boolean>;
+}): Promise<{ outcome: 'right'; challenge: PublicChallenge } | { outcome: 'kept'; challenge: PublicChallenge } | { outcome: 'wrong'; triesLeft: number } | { outcome: 'expired' }> {
   const challenges = publicChallengesRepo(input.meta);
   const charged: { challenge: PublicChallenge; tries: number }[] = [];
   for (const challenge of input.open) {
@@ -555,5 +561,6 @@ export async function tryLinkCode(input: {
   // A code out of tries takes no more (`charge` refuses it), but its LINK is not
   // used up: guessing at a person's code must never void the link in their mailbox.
   if (matched === null) return { outcome: 'wrong', triesLeft: Math.max(CODE_TRIES - Math.min(...charged.map((c) => c.tries)), 0) };
+  if (input.keep !== undefined && (await input.keep(matched))) return { outcome: 'kept', challenge: matched };
   return (await challenges.consume(matched.id, input.now)) ? { outcome: 'right', challenge: matched } : { outcome: 'expired' };
 }
