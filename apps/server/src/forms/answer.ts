@@ -83,6 +83,7 @@ import type { LiveForm } from './catalog.js';
 import type { FormsFiles, QuestionFiles } from './files.js';
 import { isNamedSurvey, type OpenInvitation, type SurveyInvitations } from './invitation.js';
 import { confirmAddressHash, confirmKey, makeConfirmToken } from './confirm-token.js';
+import type { MailDoorReachFacts } from '../email/door-reach.js';
 import { alertLimit, answerReaders, formsMailBlocked, holdersOf, sendConfirmMail, tellStaff, toldBy, type AnswersAt } from './mail.js';
 import { openedTable, type FormsScopes, type FormsTable } from './scope.js';
 import { businessToday } from './view.js';
@@ -205,6 +206,8 @@ export interface AnswerDoorDeps {
   websites: ListedWebsites;
   /** A named survey's invitations: found by token, spent by the answer. */
   invitations: SurveyInvitations;
+  /** The facts the mail door's rule reads: a sign-up's confirmation goes only while its `/m/c/` page opens. */
+  reach: MailDoorReachFacts;
   /** The strangers' files a file question names: attached to the answer in its transaction. */
   files?: Pick<FormsFiles, 'attachToAnswer' | 'detachAnswer'> | undefined;
   hub?: () => NotificationPublisher | undefined;
@@ -569,7 +572,7 @@ export function createAnswerDoor(deps: AnswerDoorDeps) {
       const askToConfirm = async (to: string) => {
         const install = String((await settingsRepo(meta).get('system.instanceId')) ?? '');
         const token = makeConfirmToken(confirmSecret, install, { addOn: live.addOn, form: live.id, answer: answerId, purpose: tick.purpose, issuedAt: at, addressHash: confirmAddressHash(confirmSecret, to) });
-        await sendConfirmMail({ meta, secret: deps.secret, caps, capKey: capSecret, to, language: body.language, name: checked.name, purpose: tick.purpose, token, at, logger: request.log, connectionId: live.connectionId }).catch((error: unknown) => {
+        await sendConfirmMail({ meta, secret: deps.secret, caps, capKey: capSecret, to, language: body.language, name: checked.name, purpose: tick.purpose, token, at, logger: request.log, connectionId: live.connectionId, reach: deps.reach }).catch((error: unknown) => {
           request.log.warn({ err: error, form: live.id }, 'forms door: the confirmation mail could not be queued');
         });
       };

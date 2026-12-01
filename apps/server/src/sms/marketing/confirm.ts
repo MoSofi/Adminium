@@ -36,8 +36,10 @@
  * its keyed hash, as the forms' own confirmation mail counts it, and a mail
  * that could not be queued still counts. An address on the do-not-email list
  * gets none. A mail needs this server's public address and a mail server, as
- * every mail a stranger causes does (`forms/mail.ts`); without them nothing is
- * queued, and the console says so. None goes at all while marketing texts are
+ * every mail a stranger causes does (`forms/mail.ts`), and the `/m/t/` page its
+ * button opens must open (`confirmMailBlocked`: an `https` address the outside
+ * reaches, network features on); without them nothing is queued, and the
+ * console says so. None goes at all while marketing texts are
  * not offered (`availability.ts`).
  *
  * It goes as service mail: it is the one message that asks for consent, so it
@@ -57,12 +59,12 @@ import { fetchByPk } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { localeOfLanguage } from '../../email/audience-table.js';
 import { translatorForLocale } from '../../email/builtins.js';
-import { storedPublicOrigin } from '../../email/door-reach.js';
+import { storedPublicOrigin, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { postalAddressOf } from '../../email/sender/marketing-settings.js';
 import { enqueueEmail, TEXT_MARKETING_CONFIRM_TEMPLATE_KEY, type EmailLogger } from '../../email/send.js';
 import { resolveMailSender } from '../../email/workspace-sender.js';
 import { createFormCaps } from '../../forms/caps.js';
-import { firstNameOf, formsMailBlocked } from '../../forms/mail.js';
+import { confirmMailBlocked, firstNameOf, type ConfirmMailBlock } from '../../forms/mail.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { pkOfRowKey } from '../../payments/payables.js';
 import { peopleTablesOf } from '../../people/tables-of.js';
@@ -101,6 +103,8 @@ export interface TextConfirmDeps {
    * Absent, nothing is known to be stopped.
    */
   mailStopped?: ((address: string) => Promise<boolean>) | undefined;
+  /** The facts the mail door's rule reads: no mail goes while its `/m/t/` page cannot open. */
+  reach: MailDoorReachFacts;
   logger?: EmailLogger | undefined;
   now?: (() => number) | undefined;
 }
@@ -152,7 +156,9 @@ export type ConfirmRequestOutcome =
   /** Their row holds no e-mail address: ask them in person. */
   | 'no-email'
   | 'no-public-origin'
-  | 'no-mail-server';
+  | 'no-mail-server'
+  /** A public address is set, but the `/m/t/` page the mail's button opens could not open (an `http://` or loopback address, network features off). */
+  | 'not-reachable';
 
 export type ConfirmOutcome = 'confirmed' | 'already' | 'not-needed' | 'no-consent' | 'stopped' | 'no-phone' | 'no-row' | 'superseded';
 
@@ -254,8 +260,8 @@ export function createTextConfirm(deps: TextConfirmDeps) {
   }
 
   /** The mail itself (see the header). Answers whether it was queued. */
-  async function mail(input: { to: string; locale: string; name: string | null; masked: string; token: string; connectionId: string }): Promise<'sent' | 'no-public-origin' | 'no-mail-server'> {
-    const blocked = await formsMailBlocked(meta, deps.secret);
+  async function mail(input: { to: string; locale: string; name: string | null; masked: string; token: string; connectionId: string }): Promise<'sent' | ConfirmMailBlock> {
+    const blocked = await confirmMailBlocked(meta, deps.secret, deps.reach);
     if (blocked !== null) return blocked;
     const origin = await storedPublicOrigin(meta);
     if (origin === null) return 'no-public-origin';
@@ -296,8 +302,8 @@ export function createTextConfirm(deps: TextConfirmDeps) {
     const at = now();
     const hashes = await deps.phoneKeys.all(number.e164);
     if ((await store.confirmations.latestFor(hashes, at - DAY_MS)) !== null) return 'held';
-    // A server that cannot mail spends nobody's day: what it says is what is wrong.
-    const blocked = await formsMailBlocked(meta, deps.secret);
+    // A server that cannot mail, or whose link could not open, spends nobody's day: what it says is what is wrong.
+    const blocked = await confirmMailBlocked(meta, deps.secret, deps.reach);
     if (blocked !== null) return blocked;
     if (!(await takeAddress(facts.email, at))) return 'held';
     const locale = facts.locale ?? (await recipientLocale(meta, null));

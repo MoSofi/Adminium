@@ -25,13 +25,23 @@
  * ticker's language, with one button to `/m/s/<token>`. None goes:
  *  - while a confirmed yes already stands for the person (nothing to ask);
  *  - while this server cannot send mail a stranger causes (no public address,
- *    no mail server: the app's install check says so beforehand);
+ *    no mail server), or while the page the mail's button opens could not
+ *    open (`forms/mail.ts` `confirmMailBlocked`, the mail door's own rule:
+ *    an `http://` or loopback address, network features off, the desktop
+ *    app). The app's install check says so beforehand (`NO_EMAIL_CONFIRM`);
  *  - past {@link TICK_CONFIRM_MAILS_PER_IP_HOUR} an hour from one network
  *    address, the tick's own (a /64 for IPv6);
  *  - past one a day to one mailbox, counted with a form's sign-ups under the
  *    same mark (`forms/mail.ts`), so ticking again and again sends one.
  * A held tick whose mail did not go can never be confirmed (`void`); one whose
- * mail went retires the person's older links for the purpose.
+ * mail went retires the person's older links for the purpose. A tick voided
+ * because the server could not mail it, or because its page could not open,
+ * is not kept for later: nothing is logged and its column stays off, as for
+ * any unconfirmed tick, and the person may tick again once the server is
+ * fixed. Sending it later would mail people days or weeks after they ticked
+ * (on a test server, people nobody meant to mail), and refusing the write
+ * would fail the whole order or booking for one box: the owner is warned
+ * before install instead.
  *
  * ─── The page ─────────────────────────────────────────────────────────────
  * A GET shows the address and one button, and changes nothing (link scanners
@@ -60,9 +70,10 @@ import { looksLikeAddress, type ConsentService, type ConsentTableSource } from '
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
+import type { MailDoorReachFacts } from '../email/door-reach.js';
 import type { EmailLogger } from '../email/send.js';
 import { createFormCaps } from '../forms/caps.js';
-import { formsMailBlocked, sendConfirmMail } from '../forms/mail.js';
+import { confirmMailBlocked, sendConfirmMail } from '../forms/mail.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { pkOfRowKey } from '../payments/payables.js';
 import { capKey, HOUR_MS } from '../public-api/anonymous-caps.js';
@@ -129,6 +140,8 @@ export interface TickConfirmDeps {
   tables: ConsentTableSource;
   people?: PeopleTables | undefined;
   enqueue: (job: { kind: string; payload: Record<string, unknown>; runAt?: number; maxAttempts?: number }) => Promise<unknown>;
+  /** The facts the mail door's rule reads: no mail goes while its `/m/s/` page cannot open. */
+  reach: MailDoorReachFacts;
   /** A row the click changed, told as a change of it (an app's outbox, its rules, open screens). */
   announce?: ((change: { connectionId: string; table: ResolvedTable; before: Row; after: Row }) => Promise<void>) | undefined;
   logger?: EmailLogger | undefined;
@@ -157,7 +170,8 @@ export type TickConfirmState =
   | { state: 'waiting'; address: string; purpose: ConsentPurpose; language: string | null };
 
 /** What the job did with a held tick. */
-export type TickMailOutcome = 'sent' | 'gone' | 'already-confirmed' | 'moved' | 'blocked' | 'held-ip' | 'held-address';
+/** `blocked`: no public address or no mail server; `not-reachable`: the `/m/s/` page could not open. */
+export type TickMailOutcome = 'sent' | 'gone' | 'already-confirmed' | 'moved' | 'blocked' | 'not-reachable' | 'held-ip' | 'held-address';
 
 const jobPayloadSchema = z.object({ id: z.string().min(1).max(64) }).strict();
 
@@ -221,10 +235,12 @@ export function createTickConfirm(deps: TickConfirmDeps) {
       await consent.confirmations.markVoid(id);
       return 'already-confirmed';
     }
-    // A server that cannot mail spends nobody's hour or day.
-    if ((await formsMailBlocked(meta, deps.secret)) !== null) {
+    // A server that cannot mail, or whose link could not open, spends nobody's hour or day.
+    const blocked = await confirmMailBlocked(meta, deps.secret, deps.reach);
+    if (blocked !== null) {
       await consent.confirmations.markVoid(id);
-      return 'blocked';
+      deps.logger?.warn({ confirmation: id, blocked }, 'a public tick waiting for its click was not mailed: this server cannot send its confirmation');
+      return blocked === 'not-reachable' ? 'not-reachable' : 'blocked';
     }
     const at = now();
     if (!(await takeIp(held.ip, at))) {
@@ -247,6 +263,7 @@ export function createTickConfirm(deps: TickConfirmDeps) {
       ...(deps.logger === undefined ? {} : { logger: deps.logger }),
       connectionId: held.person.connectionId,
       page: tickConfirmUrl,
+      reach: deps.reach,
     });
     if (sent !== 'sent') {
       await consent.confirmations.markVoid(id);

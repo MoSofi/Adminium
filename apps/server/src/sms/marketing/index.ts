@@ -14,6 +14,7 @@ import { z } from 'zod';
 
 import type { ConnectionManager } from '../../connections/manager.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
+import type { MailDoorReachFacts } from '../../email/door-reach.js';
 import type { EmailLogger } from '../../email/send.js';
 import type { JobRegistry } from '../../jobs/registry.js';
 import type { TrialPolicy } from '../../trial/policy.js';
@@ -59,6 +60,8 @@ export interface TextMarketingDeps {
   viewFor?: ((connectionId: string) => Promise<SnapshotView | null>) | undefined;
   /** Whether an e-mail address is on the do-not-email list: no confirmation mail goes to it. */
   mailStopped?: ((address: string) => Promise<boolean>) | undefined;
+  /** The facts the mail door's rule reads: a confirmation mail goes only while its `/m/t/` page opens. */
+  reach: MailDoorReachFacts;
   logger?: EmailLogger | undefined;
   now?: (() => number) | undefined;
 }
@@ -78,7 +81,7 @@ export interface TextMarketing {
 
 export function createTextMarketing(deps: TextMarketingDeps): TextMarketing {
   const operator = (question: 'smsProviders' | 'marketingCampaigns') => deps.policy.allows(question);
-  const confirm = createTextConfirm({ meta: deps.meta, secret: deps.secret, consent: deps.consent, store: deps.store, phoneKeys: deps.phoneKeys, manager: deps.manager, country: deps.country, viewFor: deps.viewFor, mailStopped: deps.mailStopped, logger: deps.logger, now: deps.now });
+  const confirm = createTextConfirm({ meta: deps.meta, secret: deps.secret, consent: deps.consent, store: deps.store, phoneKeys: deps.phoneKeys, manager: deps.manager, country: deps.country, viewFor: deps.viewFor, mailStopped: deps.mailStopped, reach: deps.reach, logger: deps.logger, now: deps.now });
   const runs = createTextRuns({
     meta: deps.meta,
     secret: deps.secret,

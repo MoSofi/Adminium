@@ -42,6 +42,7 @@ import {
 
 import { SELF_ORIGIN_SENTINEL } from '../config/env.js';
 import type { PublicWidening } from '../add-ons/public-wider.js';
+import { confirmMailReason, type MailDoorReachFacts, type MailDoorShut } from '../email/door-reach.js';
 import { isEmailConfigured } from '../email/send.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { copyPlainText } from '../public-api/anonymous-caps.js';
@@ -111,12 +112,34 @@ export interface PlannedPublicEndpoint {
   definition: PublicEndpointDefinition | null;
 }
 
+/** Why a confirmation mail cannot go: see {@link PublicAccessPlan}'s `reason`. */
+export type ConfirmMailReason = MailDoorShut | 'no-mail-server';
+
+/** The reason in the server's own English (the studio words it in the reader's language). */
+const CONFIRM_MAIL_WHY: Readonly<Record<ConfirmMailReason, string>> = {
+  'no-mail-server': 'no mail server is set up',
+  'not-set': 'no public address is set',
+  'not-https': 'its public address is not https, so the link in the email would not open',
+  'this-computer': 'its public address points at this computer, so the link in the email would not open',
+  'private-network': 'its public address is on a private network, so the link in the email would not open',
+  'dot-local': 'its public address is a .local name, so the link in the email would not open',
+  'network-off': 'network features are switched off, so the link in the email would not open',
+  desktop: 'the desktop app cannot be reached from the internet, so the link in the email would not open',
+};
+
 export interface PublicAccessPlan {
   endpoints: PlannedPublicEndpoint[];
   /** What would stop the key working, though the install goes ahead. */
   warnings: {
     code: 'PUBLIC_API_OFF' | 'ORIGIN_SELF_MISSING' | 'NO_TIME_ZONE' | 'NO_CURRENCY' | 'NO_EMAIL' | 'NO_EMAIL_SIGN_IN' | 'NO_PUBLIC_ADDRESS' | 'NO_EMAIL_CONFIRM';
     message: string;
+    /**
+     * `NO_EMAIL_CONFIRM` only: why the mail cannot go, for the studio to word
+     * (`email/door-reach.ts` `confirmMailReason`): `no-mail-server`, or why the
+     * page its link opens could not open (`not-set`, `not-https`,
+     * `this-computer`, `private-network`, `dot-local`, `network-off`, `desktop`).
+     */
+    reason?: ConfirmMailReason;
   }[];
 }
 
@@ -790,13 +813,20 @@ export async function publicAccessWarnings(
    * its switch nor its origins are said.
    */
   servesPublicApi = true,
-  /** A tick of the app's waits for a click in a mail (`consent.confirm`): the mail needs a mail server and this server's public address. */
+  /**
+   * A tick of the app's waits for a click in a mail (`consent.confirm`): the
+   * mail needs a mail server, and the mail door's page its link opens must
+   * open (an https public address the outside reaches, network features on).
+   */
   confirmsTicks = false,
+  /** The facts the mail door's rule reads; absent (a composition that says none), network features on and not the desktop app. */
+  reach: MailDoorReachFacts = { networkFeatures: true, desktop: false, trustProxy: false },
 ): Promise<PublicAccessPlan['warnings']> {
   const out: PublicAccessPlan['warnings'] = [];
-  // Nobody is signed up until the mail can go: a tick held with no mail to confirm it is never a yes.
-  if (confirmsTicks && (!(await isEmailConfigured(meta, null)) || !(await hasPublicOrigin(meta)))) {
-    out.push({ code: 'NO_EMAIL_CONFIRM', message: 'A sign-up on this app is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.' });
+  // Nobody is signed up until the mail can go and its link can open: a tick held with no mail to confirm it is never a yes.
+  const confirmBlocked = confirmsTicks ? await confirmMailReason(meta, null, reach) : null;
+  if (confirmBlocked !== null) {
+    out.push({ code: 'NO_EMAIL_CONFIRM', reason: confirmBlocked, message: `A sign-up on this app is confirmed by email, and this server cannot send that email yet (${CONFIRM_MAIL_WHY[confirmBlocked]}), so nobody is signed up until it can.` });
   }
   const byLink = signIn?.byLink === true;
   // Its own code when it is the sign-in link that cannot go: the studio words the two apart.

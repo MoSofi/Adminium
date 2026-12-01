@@ -754,7 +754,18 @@ export const appInstallPlanDto = z.object({
        * back and none is made (`withheld`).
        */
       phoneKey: z.enum(['held', 'made', 'withheld']).optional(),
-      warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+      warnings: z.array(
+        z.object({
+          code: z.string(),
+          message: z.string(),
+          /**
+           * `NO_EMAIL_CONFIRM` only: why the confirmation mail cannot go: `no-mail-server`, or why the
+           * page its link opens could not (`not-set`, `not-https`, `this-computer`, `private-network`,
+           * `dot-local`, `network-off`, `desktop`).
+           */
+          reason: z.string().optional(),
+        }),
+      ),
       /** Making the app's key needs `system:api-keys:manage`. */
       canGrant: z.boolean(),
     })

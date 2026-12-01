@@ -7,6 +7,9 @@
  *  - nothing goes while this server's public address (`system.publicOrigin`)
  *    is unset, or no mail server is set up ({@link formsMailBlocked}, which
  *    the form's builder reads to say why); the answer is kept all the same;
+ *  - a confirmation goes only while the mail door's page its button opens
+ *    is open ({@link confirmMailBlocked}: an `https` public address the
+ *    outside reaches, network features on), never with a link that cannot;
  *  - every link is written on the public address, never on the host a
  *    request came to: a forged `Host` changes no link;
  *  - the sign-up confirmation goes as the sender of the workspace the form's
@@ -31,7 +34,7 @@ import type { FormQuestion, FormTickPurpose } from '@adminium/add-on-contracts/f
 import { rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { signUpConfirmLines, translatorForLocale } from '../email/builtins.js';
-import { storedPublicOrigin } from '../email/door-reach.js';
+import { mailDoorReach, storedPublicOrigin, type MailDoorReachFacts } from '../email/door-reach.js';
 import { postalAddressOf } from '../email/sender/marketing-settings.js';
 import { enqueueEmail, isEmailConfigured, SIGN_UP_CONFIRM_TEMPLATE_KEY, type EmailLogger } from '../email/send.js';
 import { resolveMailSender } from '../email/workspace-sender.js';
@@ -66,6 +69,27 @@ export async function formsMailBlocked(meta: MetaDb, secret: string): Promise<Fo
   return null;
 }
 
+/**
+ * Why a confirmation mail cannot go now: {@link FormsMailBlock}, or
+ * `not-reachable`: a public address is set, but the page the mail's button
+ * opens would say "This page isn't available" (an `http://` or loopback
+ * address, network features off, the desktop app; `mailDoorReach` says which).
+ */
+export type ConfirmMailBlock = FormsMailBlock | 'not-reachable';
+
+/**
+ * Whether a mail whose one button opens a page of the mail door (a form's
+ * sign-up, `/m/c/`; an app's held tick, `/m/s/`; a text yes, `/m/t/`) can go
+ * now. The door's own rule (`email/door-reach.ts` `mailDoorReach`), asked
+ * here as the door asks it, so a confirmation is never mailed with a link
+ * that cannot open: the yes it asks for would wait for a click nobody can give.
+ */
+export async function confirmMailBlocked(meta: MetaDb, secret: string, reach: MailDoorReachFacts): Promise<ConfirmMailBlock | null> {
+  const blocked = await formsMailBlocked(meta, secret);
+  if (blocked !== null) return blocked;
+  return (await mailDoorReach(meta, reach)).open ? null : 'not-reachable';
+}
+
 /** The first word of a typed name, when it passes the name rule; null otherwise. */
 export function firstNameOf(name: string | null): string | null {
   if (name === null) return null;
@@ -93,16 +117,19 @@ export interface ConfirmMailInput {
   connectionId?: string | null | undefined;
   /** The page the button opens, on the public address: a form's sign-up page (`/m/c/`) unless another door's is given. */
   page?: ((origin: string, token: string) => string) | undefined;
+  /** The facts the mail door's rule reads: no mail goes while the page its button opens cannot. */
+  reach: MailDoorReachFacts;
 }
 
 /**
  * The sign-up confirmation (see the header). Answers whether it was queued:
- * `blocked` (no public address, no mail server), `held` (one went to this
- * address in the last day), or `sent`.
+ * `blocked` (no public address, no mail server, or the page its button opens
+ * is shut: {@link confirmMailBlocked}), `held` (one went to this address in
+ * the last day), or `sent`.
  */
 export async function sendConfirmMail(input: ConfirmMailInput): Promise<'sent' | 'held' | 'blocked'> {
   const { meta } = input;
-  if ((await formsMailBlocked(meta, input.secret)) !== null) return 'blocked';
+  if ((await confirmMailBlocked(meta, input.secret, input.reach)) !== null) return 'blocked';
   const origin = await storedPublicOrigin(meta);
   if (origin === null) return 'blocked';
   // One a day per address, across every form: the anonymous caps' own spelling of a mailbox.
