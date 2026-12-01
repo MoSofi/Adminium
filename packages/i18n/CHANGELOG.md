@@ -2,6 +2,10 @@
 
 ## 0.3.84
 
+### Patch Changes
+
+- a11a6ab: The pay page's "Taking you back to {app}…" line, in 8 languages.
+
 ## 0.3.83
 
 ### Patch Changes

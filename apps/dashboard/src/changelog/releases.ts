@@ -76,6 +76,8 @@ const RAW: unknown = [
       { tag: 'Security', text: 'A person’s data: an app owner’s search, download and erasure reach their own install of the app, never another install of the same app on this server.' },
       { tag: 'Security', text: 'Customers’ texts belong to the install that sent them. An app role reads and answers its own install’s conversations; texts already kept move to their install when the server updates.' },
       { tag: 'Improved', text: 'Replies by app lists each install of an app on its own line.' },
+      { tag: 'Improved', text: 'After paying online, the buyer is taken back to the app a few seconds after the pay page says the payment arrived.' },
+      { tag: 'Security', text: 'The realtime socket library is updated for an advisory about unbounded pong frames.' },
     ],
   },
   {
