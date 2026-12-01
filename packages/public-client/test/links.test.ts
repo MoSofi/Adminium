@@ -137,6 +137,13 @@ describe('signing in by link', () => {
     expect(new PublicApiError('SURFACE_ELSEWHERE', 409, 'x', undefined, { surface: 'trade' }).elsewhere).toBeNull();
   });
 
+  it('throws a code for another surface as SURFACE_ELSEWHERE too, holding no session', async () => {
+    const { c } = client(() => err(409, 'SURFACE_ELSEWHERE', { surface: 'trade', home: 'https://trade.example' }));
+    const thrown = await c.verifyLinkCode({ email: 'ada@example.com', code: '123456' }).catch((error: unknown) => error);
+    expect(thrown).toMatchObject({ code: 'SURFACE_ELSEWHERE', status: 409, elsewhere: { surface: 'trade', home: 'https://trade.example' } });
+    expect(c.session()).toBeNull();
+  });
+
   it('takes the code on another device: wrong is a result, locked throws', async () => {
     let answer: Response | unknown = err(403, 'PUBLIC_CODE_WRONG', { triesLeft: 3 });
     const { c } = client(() => answer);

@@ -172,10 +172,11 @@ export const PUBLIC_ERROR_CODES = [
    */
   'SURFACE_NOT_MEMBER',
   /**
-   * `openLink` with a sign-in link for another customer surface of this
-   * shop, on this page's address (409). Nothing was spent and nobody signed
-   * in: `error.elsewhere` says where it opens; send the page to
-   * `<home>/c#<token>`, the same link.
+   * `openLink` (or `verifyLinkCode`) with a sign-in link, or its code, for
+   * another customer surface of this shop, on this page's address (409).
+   * Nothing was spent and nobody signed in: `error.elsewhere` says where it
+   * opens; send the page to `<home>/c#<token>`, the same link (or to `home`,
+   * to type the same code there).
    */
   'SURFACE_ELSEWHERE',
   /** An invitation's customer record could not be made (409): the shop's log says why. */
@@ -304,9 +305,10 @@ export class PublicApiError extends Error {
   }
 
   /**
-   * On a `SURFACE_ELSEWHERE` refusal of `openLink`, the customer surface the
-   * link opens on and its address (`home`, an origin with any path, no
-   * trailing `/`): the page goes to `<home>/c#<token>`. Null on any other.
+   * On a `SURFACE_ELSEWHERE` refusal of `openLink` or `verifyLinkCode`, the
+   * customer surface the link opens on and its address (`home`, an origin
+   * with any path, no trailing `/`): the page goes to `<home>/c#<token>`, or
+   * to `home` for the code to be typed there. Null on any other.
    */
   get elsewhere(): LinkElsewhere | null {
     if (this.code !== 'SURFACE_ELSEWHERE') return null;
@@ -1231,7 +1233,10 @@ export interface PublicClient {
   /**
    * The code from the email, typed on another device. A wrong code is an
    * ordinary result, with the tries left; a code path locked for the day
-   * throws `PUBLIC_CLAIM_LOCKED` (the link in the email still works).
+   * throws `PUBLIC_CLAIM_LOCKED` (the link in the email still works). The
+   * code of a link for another customer surface of the shop, typed on this
+   * page's address, throws `SURFACE_ELSEWHERE` having used nothing:
+   * `error.elsewhere.home` is where the same code is typed.
    */
   verifyLinkCode: (input: { email: string; code: string }) => Promise<VerifyCodeResult>;
   /** "Email me a new link", from an old one: to that link's own address, always the same answer. */
