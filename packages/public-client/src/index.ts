@@ -653,6 +653,12 @@ export interface PublicRefConfig {
   pictures?: string[];
   /** File columns of product assets (models, fonts, SVG pieces) any visitor's browser may load: `assetUrls` builds their addresses. */
   assets?: string[];
+  /**
+   * Answers on every customer surface of the app, a closed one too (its legal
+   * pages, "Cancel a contract"). On a closed surface the config names only
+   * these refs.
+   */
+  everySurface?: true;
 }
 
 export interface PublicConfig {
