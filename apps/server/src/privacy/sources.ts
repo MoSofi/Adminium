@@ -10,7 +10,8 @@
  *     `copy-rows.ts` finds them: by a link back to one of the person's rows,
  *     by the address, or by one of their phone numbers;
  *   - the app's own outbox: mail to the address, or to one of their rows;
- *   - the consent log (by the address and by each of their rows) and the
+ *   - the consent log (by the address and by each of their rows), the ticks
+ *     held for a click in a mail (`people/confirm-tick.ts`), and the
  *     do-not-email list, through the consent door (never by reading their
  *     address columns: those hold keyed hashes);
  *   - every installed forms add-on's answers given by the address (a
@@ -51,6 +52,7 @@ import { appOutboxesRepo, appTablesRepo, manifestsRepo, realTableOf, type MetaDb
 import { sql, type Kysely } from 'kysely';
 
 import { looksLikeAddress, type ConsentEvent, type ConsentService } from '../consent/index.js';
+import type { ConsentConfirmation } from '@adminium/meta';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -266,6 +268,28 @@ function consentRow(event: ConsentEvent): Record<string, unknown> {
   });
 }
 
+/** A tick held for its click, as the download writes it: no hash, the words and where it came from, and the click. */
+function confirmationRow(held: ConsentConfirmation): Record<string, unknown> {
+  return plainRow({
+    id: held.id,
+    purpose: held.purpose,
+    state: held.state,
+    detail: held.detail,
+    wording: held.wording.text,
+    wordingVersion: held.wording.version,
+    language: held.language,
+    ip: held.ip,
+    browser: held.userAgent,
+    tickedAt: new Date(held.tickedAt),
+    mailedAt: held.sentAt === null ? null : new Date(held.sentAt),
+    confirmedAt: held.confirmedAt === null ? null : new Date(held.confirmedAt),
+    confirmedFromIp: held.confirmedIp,
+    confirmedFromBrowser: held.confirmedUserAgent,
+    table: held.person.table,
+    row: held.person.key,
+  });
+}
+
 /** "Erased person", in the install's own language: what a name that may not be empty reads from now on. */
 export async function erasedNameOf(meta: MetaDb): Promise<string> {
   const { t } = await translatorFor(meta, null);
@@ -449,6 +473,14 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   if (events.size > 0) {
     const ordered = [...events.values()].sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
     sources.push({ id: 'consent', kind: 'consent', group: 'agreed', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: ordered.length, keys: ordered.map((one) => one.id), rows: ordered.map(consentRow) });
+  }
+  // A tick of theirs held for its click in a mail (any state): the address and the network address it came from.
+  const held = new Map<string, ConsentConfirmation>();
+  if (whole) for (const one of await consent.confirmations.listFor({ address })) held.set(one.id, one);
+  for (const row of peopleRows) for (const one of await consent.confirmations.listFor({ person: row })) held.set(one.id, one);
+  if (held.size > 0) {
+    const ordered = [...held.values()].sort((a, b) => b.tickedAt - a.tickedAt || b.id.localeCompare(a.id));
+    sources.push({ id: 'consent-confirmations', kind: 'consent-confirmations', group: 'agreed', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: ordered.length, keys: ordered.map((one) => one.id), rows: ordered.map(confirmationRow) });
   }
   const stopped = whole ? await consent.stop.entryFor(address) : null;
   if (stopped !== null) {

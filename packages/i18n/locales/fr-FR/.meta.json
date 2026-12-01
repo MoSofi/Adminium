@@ -28019,6 +28019,10 @@
     "status": "mt",
     "srcHash": "a227535f74ba"
   },
+  "studio.appPublicAccess.warning.noEmailConfirm": {
+    "status": "mt",
+    "srcHash": "8f06a0c31d32"
+  },
   "studio.appPublicAccess.warning.noEmailSignIn": {
     "status": "mt",
     "srcHash": "321f087632c2"
@@ -39047,6 +39051,10 @@
     "status": "mt",
     "srcHash": "cab7d21542cb"
   },
+  "studio.privacy.erase.goes.consentConfirmations": {
+    "status": "mt",
+    "srcHash": "a8f15f3dbec3"
+  },
   "studio.privacy.erase.goes.copy": {
     "status": "mt",
     "srcHash": "5b66206f09b8"
@@ -39550,6 +39558,10 @@
   "studio.privacy.person.kind.consent": {
     "status": "mt",
     "srcHash": "9f998ba2b5f8"
+  },
+  "studio.privacy.person.kind.consentConfirmations": {
+    "status": "mt",
+    "srcHash": "3017f13061ee"
   },
   "studio.privacy.person.kind.documents": {
     "status": "src",

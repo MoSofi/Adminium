@@ -78,6 +78,7 @@ const ICONS: Record<SourceKind, LucideIcon> = {
   copy: Copy,
   outbox: Mail,
   consent: BadgeCheck,
+  'consent-confirmations': MailCheck,
   'stop-list': MailX,
   'campaign-mail': Send,
   'campaign-failures': MailWarning,
@@ -111,6 +112,8 @@ function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app'>): strin
   switch (source.kind) {
     case 'consent':
       return t('studio:privacy.person.kind.consent', 'Consent history');
+    case 'consent-confirmations':
+      return t('studio:privacy.person.kind.consentConfirmations', 'Sign-ups confirmed by e-mail, or waiting for it');
     case 'stop-list':
       return t('studio:privacy.person.kind.stopList', 'Do-not-email list');
     case 'campaign-mail':
@@ -164,7 +167,7 @@ function countOf(source: FoundSource): { pre: string; n: string; post: string } 
   const words =
     source.kind === 'people' || source.kind === 'copy'
       ? t('studio:privacy.person.rows', '{count, plural, one {# row} other {# rows}}', { count: source.count })
-      : source.kind === 'consent'
+      : source.kind === 'consent' || source.kind === 'consent-confirmations'
         ? t('studio:privacy.person.entries', '{count, plural, one {# entry} other {# entries}}', { count: source.count })
         : source.kind === 'form-answers'
           ? t('studio:privacy.person.answers', '{count, plural, one {# answer} other {# answers}}', { count: source.count })

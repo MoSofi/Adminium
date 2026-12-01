@@ -197,6 +197,7 @@ describe('the tokens of the other doors in the request log', () => {
     ['an unsubscribe link, its letter encoded', 'GET', `/m/%75/${secret}`, '/m/%75/[REDACTED]'],
     ['a click link, its letter encoded', 'GET', `/m/%6C/${secret}`, '/m/%6C/[REDACTED]'],
     ['a confirm link, its letter encoded', 'GET', `/m/%63/${secret}`, '/m/%63/[REDACTED]'],
+    ['a tick confirm link, pressed', 'POST', `/m/s/${secret}`, '/m/s/[REDACTED]'],
     ['a mail link, its door encoded', 'GET', `/%6D/u/${secret}`, '/%6D/u/[REDACTED]'],
     ['a pay link, its door encoded', 'GET', `/p%61y/${secret}`, '/p%61y/[REDACTED]'],
     ['a pay call, its api encoded', 'GET', `/pay/%61pi/${secret}`, '/pay/%61pi/[REDACTED]'],

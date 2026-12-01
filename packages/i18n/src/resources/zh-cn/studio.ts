@@ -3763,6 +3763,7 @@ export default {
       "timeZone": "此数据库未设置时区，而公开 API 需要时区来处理日期和时间。",
       "noEmail": "尚未设置电子邮件，因此不会向客人发送确认。",
       "noEmailSignIn": "尚未设置电子邮件，因此无法向任何人发送登录链接。",
+      "noEmailConfirm": "此处的订阅需通过电子邮件确认，而此服务器尚无法发送该邮件（没有邮件服务器或没有公共地址），因此在可以发送之前不会有人订阅成功。",
       "noPublicAddress": "此应用没有公开地址，因此无法发送登录链接。请将域名映射到其客户界面，或设置服务器的公开地址。",
       "currency": "此数据库未设置货币，因此应用的金额在仪表盘上以美元显示，在其邮件中不带货币。请在 Studio › 连接 › 区域设置中设置。"
     },
@@ -4759,6 +4760,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "同意记录",
+        "consentConfirmations": "已通过电子邮件确认或等待确认的订阅",
         "stopList": "禁止发送邮件名单",
         "campaignMail": "活动邮件",
         "campaignFailures": "发送失败的活动邮件",
@@ -4814,6 +4816,7 @@ export default {
         "copy": "{label} 中的 {count, plural, other {# 份副本}}",
         "outbox": "{label} 中的 {count, plural, other {# 封邮件}}",
         "consent": "{count, plural, other {# 条同意记录}}",
+        "consentConfirmations": "{count, plural, other {# 条已通过电子邮件确认或等待确认的订阅}}",
         "campaignMail": "{count, plural, other {# 封活动邮件}}",
         "files": "{count, plural, other {# 个文件}}",
         "answers": "{label} 中的 {count, plural, other {# 条表单回答}}",

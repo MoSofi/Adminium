@@ -198,6 +198,13 @@ export interface PublicConsentTick {
   /** What a ticked box says: a yes to the purpose, or the person's no ("Don't send me a review request"). */
   means: 'yes' | 'no';
   purpose: 'newsletter' | 'surveys';
+  /**
+   * The entry asks the yes confirmed by a click in a mail (double opt-in):
+   * always, or where the business's country expects it. A tick it holds
+   * leaves its column off and logs nothing until the click
+   * (`consent/confirm-tick.ts`).
+   */
+  confirm?: true | 'by-country' | undefined;
   /** The sentence shown beside the box, in each language the app wrote it in, and its version. */
   wording: { version: number; text: Readonly<Record<string, string>> };
   /**
@@ -249,6 +256,12 @@ export interface PeopleWrite {
   record: Row;
   /** The row before an update; null for a create. */
   before: Row | null;
+  /**
+   * The public tick this write carried was held for its confirmation: the
+   * write kept its column off, and the consent log hears of it only once the
+   * person presses Confirm in the mail. Set by the write service alone.
+   */
+  tickHeld?: boolean | undefined;
 }
 
 /** The table a write goes to, and the connection it goes through. */

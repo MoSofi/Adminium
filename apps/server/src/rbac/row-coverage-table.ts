@@ -923,6 +923,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'sms.settle': rows('system', 'Ends texts nothing will come back for and writes that to their outbox rows, as the system.'),
   'sms.marketing-run': rows(['list', 'visible'], 'A run\'s people are listed as its sender lists them, and each row is read again through their row test at every batch.'),
   'sms.marketing-confirm': rows('system', 'Reads one person\'s row as the system to mail the confirmation of the marketing yes their own form tick gave.'),
+  'consent.tick-confirm': rows('system', 'Reads one person\'s row as the system to mail the confirmation of the tick they gave on an app\'s public page.'),
   'app.timed-moves': rows('system', 'Moves rows whose time has come, as the system.'),
   'connected-accounts.end': rows('system', 'Ends a connection whose row is gone or switched off: a system job, reading that one row by key.'),
   'calendar.sync-row': rows('system', 'Reads one booking as the system and writes its event to its person\'s own calendar.'),

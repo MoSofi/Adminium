@@ -61,6 +61,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.erase.goes.outbox', '{count, plural, one {# e-mail} other {# e-mails}} in {label}', { count, label });
     case 'consent':
       return t('studio:privacy.erase.goes.consent', '{count, plural, one {# consent entry} other {# consent entries}}', { count });
+    case 'consent-confirmations':
+      return t('studio:privacy.erase.goes.consentConfirmations', '{count, plural, one {# sign-up confirmed by e-mail, or waiting for it} other {# sign-ups confirmed by e-mail, or waiting for it}}', { count });
     case 'campaign-mail':
       return t('studio:privacy.erase.goes.campaignMail', '{count, plural, one {# campaign e-mail} other {# campaign e-mails}}', { count });
     case 'files':

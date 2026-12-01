@@ -12,10 +12,13 @@
  *  - the sign-up confirmation goes as the sender of the workspace the form's
  *    database is in (its name and postal address too), else the server's;
  *  - the sign-up confirmation is service mail in the owner's fixed words (the
- *    built-in `sign-up-confirm`, reworded per language in Email templates);
+ *    built-in `sign-up-confirm`, reworded per language in Email templates),
+ *    for a form's sign-up and for an app's public tick held for its click
+ *    (`people/confirm-tick.ts`) alike;
  *    the one word the stranger typed in it is their first name, and only
  *    when it passes the name rule; at most one a day goes to one address,
- *    across every form, so fifty sign-ups for one address send one;
+ *    across every form and every app's tick, so fifty sign-ups for one
+ *    address send one;
  *  - staff are told in the app (a bell) and by e-mail, with the answers as
  *    plain text: a web address typed in an answer is never made a link.
  *    Staff mail has no class and nothing on the do-not-email list stops it;
@@ -88,6 +91,8 @@ export interface ConfirmMailInput {
   logger?: EmailLogger | undefined;
   /** The database the form writes to: the confirmation goes as its workspace's sender. Absent or null, the server's. */
   connectionId?: string | null | undefined;
+  /** The page the button opens, on the public address: a form's sign-up page (`/m/c/`) unless another door's is given. */
+  page?: ((origin: string, token: string) => string) | undefined;
 }
 
 /**
@@ -117,7 +122,7 @@ export async function sendConfirmMail(input: ConfirmMailInput): Promise<'sent' |
       locale,
       mailClass: 'service',
       sender,
-      vars: { business, greeting: lines.greeting, purposeLine: lines.purposeLine, link: confirmUrl(origin, input.token), postal: sender.postal ?? (await postalAddressOf(meta)) ?? business },
+      vars: { business, greeting: lines.greeting, purposeLine: lines.purposeLine, link: (input.page ?? confirmUrl)(origin, input.token), postal: sender.postal ?? (await postalAddressOf(meta)) ?? business },
       counts: { days: CONFIRM_LINK_DAYS },
     },
   );

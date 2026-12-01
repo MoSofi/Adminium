@@ -115,7 +115,7 @@ export interface PublicAccessPlan {
   endpoints: PlannedPublicEndpoint[];
   /** What would stop the key working, though the install goes ahead. */
   warnings: {
-    code: 'PUBLIC_API_OFF' | 'ORIGIN_SELF_MISSING' | 'NO_TIME_ZONE' | 'NO_CURRENCY' | 'NO_EMAIL' | 'NO_EMAIL_SIGN_IN' | 'NO_PUBLIC_ADDRESS';
+    code: 'PUBLIC_API_OFF' | 'ORIGIN_SELF_MISSING' | 'NO_TIME_ZONE' | 'NO_CURRENCY' | 'NO_EMAIL' | 'NO_EMAIL_SIGN_IN' | 'NO_PUBLIC_ADDRESS' | 'NO_EMAIL_CONFIRM';
     message: string;
   }[];
 }
@@ -741,6 +741,11 @@ export async function publicWideningsOf(
   return out;
 }
 
+/** Whether a tick of an app's public entries waits for a click in a mail (`consent.confirm`). */
+export function confirmsTicks(manifest: Manifest): boolean {
+  return manifest.kind === 'app' && (manifest.publicAccess ?? []).some((entry) => entry.consent?.confirm !== undefined);
+}
+
 /** Whether an app signs its people in by an emailed link. */
 export function signsInByLink(manifest: Manifest): boolean {
   return manifest.kind === 'app' && (manifest.publicAccess ?? []).some((entry) => entry.claim !== undefined && 'verify' in entry.claim && entry.claim.verify === 'email-link');
@@ -783,8 +788,14 @@ export async function publicAccessWarnings(
    * its switch nor its origins are said.
    */
   servesPublicApi = true,
+  /** A tick of the app's waits for a click in a mail (`consent.confirm`): the mail needs a mail server and this server's public address. */
+  confirmsTicks = false,
 ): Promise<PublicAccessPlan['warnings']> {
   const out: PublicAccessPlan['warnings'] = [];
+  // Nobody is signed up until the mail can go: a tick held with no mail to confirm it is never a yes.
+  if (confirmsTicks && (!(await isEmailConfigured(meta, null)) || !(await hasPublicOrigin(meta)))) {
+    out.push({ code: 'NO_EMAIL_CONFIRM', message: 'A sign-up on this app is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.' });
+  }
   const byLink = signIn?.byLink === true;
   // Its own code when it is the sign-in link that cannot go: the studio words the two apart.
   if ((sendsEmail || byLink) && !(await isEmailConfigured(meta, null))) {

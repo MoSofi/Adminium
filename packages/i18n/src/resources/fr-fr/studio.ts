@@ -3763,6 +3763,7 @@ export default {
       "timeZone": "Cette base de données n’a pas de fuseau horaire, dont l’API publique a besoin pour les dates et les heures.",
       "noEmail": "L’e-mail n’est pas configuré : les clients ne recevront pas de confirmation.",
       "noEmailSignIn": "L’e-mail n’est pas configuré : personne ne peut recevoir de lien de connexion.",
+      "noEmailConfirm": "Une inscription ici est confirmée par e-mail, et ce serveur ne peut pas encore envoyer cet e-mail (pas de serveur de messagerie ou pas d’adresse publique) : personne n’est inscrit tant qu’il ne le peut pas.",
       "noPublicAddress": "Cette application n’a pas d’adresse publique : aucun lien de connexion ne peut être envoyé. Associez un domaine à son côté client, ou définissez l’adresse publique du serveur.",
       "currency": "Aucune devise n’est définie pour cette base de données : les montants de l’application s’affichent en dollars américains dans le tableau de bord et sans devise dans ses e-mails. Définissez-en une dans Studio › Connexions › Paramètres régionaux."
     },
@@ -4759,6 +4760,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Historique du consentement",
+        "consentConfirmations": "Inscriptions confirmées par e-mail, ou en attente de confirmation",
         "stopList": "Liste « Pas d’e-mail »",
         "campaignMail": "E-mails de campagne",
         "campaignFailures": "Envois de campagne échoués",
@@ -4814,6 +4816,7 @@ export default {
         "copy": "{count, plural, one {# copie} other {# copies}} dans {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} dans {label}",
         "consent": "{count, plural, one {# entrée de consentement} other {# entrées de consentement}}",
+        "consentConfirmations": "{count, plural, one {# inscription confirmée par e-mail, ou en attente} other {# inscriptions confirmées par e-mail, ou en attente}}",
         "campaignMail": "{count, plural, one {# e-mail de campagne} other {# e-mails de campagne}}",
         "files": "{count, plural, one {# fichier} other {# fichiers}}",
         "answers": "{count, plural, one {# réponse à un formulaire} other {# réponses à des formulaires}} dans {label}",

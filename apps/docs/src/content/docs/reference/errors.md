@@ -618,6 +618,22 @@ sends. The other sentences are in [app emails](/guides/apps/emails/#sending).
 | `REQUIRED_APP_VERSION` | The required app is here at a version outside the range the file asks for. Update it first. |
 | `REQUIRED_APP_TABLE` | The file uses a table of the required app that the required app does not keep on this database. |
 
+### An app's public access warnings
+
+The same check lists, in `publicAccess.warnings`, what would stop the app's public access working
+though the install goes ahead. Each has a `code` and an English `message`; Studio words them itself.
+
+| Code | Meaning |
+|---|---|
+| `PUBLIC_API_OFF` | The public API is switched off, so the app's endpoints answer nothing until it is on. |
+| `ORIGIN_SELF_MISSING` | The allowed origins do not include `self`, so the app's own pages on this server cannot call them. |
+| `NO_TIME_ZONE` | The database has no time zone, which the public API needs for dates and times. |
+| `NO_CURRENCY` | The database has no currency, so the app's money shows in US dollars. |
+| `NO_EMAIL` | Email is not set up, so guests are not sent a confirmation. |
+| `NO_EMAIL_SIGN_IN` | Email is not set up, so nobody can be sent a sign-in link. |
+| `NO_PUBLIC_ADDRESS` | The app has no public address a sign-in link could point at. |
+| `NO_EMAIL_CONFIRM` | A tick of the app waits for a click in an e-mail ([`consent.confirm`](/reference/manifest/#a-tick-confirmed-by-e-mail-double-opt-in)), and this server cannot send that e-mail yet: no mail server, or no public address. Nobody is signed up until it can. |
+
 ### Uploading, installing and updating an app
 
 The app routes (`/api/v1/apps/upload`, `/apps/plan`, `/apps/install`, `/apps/:key/update`) answer

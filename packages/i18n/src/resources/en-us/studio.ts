@@ -3763,6 +3763,7 @@ export default {
       "timeZone": "This database has no time zone set, which the public API needs for dates and times.",
       "noEmail": "Email is not set up, so guests will not be sent a confirmation.",
       "noEmailSignIn": "Email is not set up, so nobody can be sent a sign-in link.",
+      "noEmailConfirm": "A sign-up here is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.",
       "noPublicAddress": "This app has no public address, so no sign-in link can be sent. Map a domain to its customer side, or set the server’s public address.",
       "currency": "This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Studio › Connections › Regional settings."
     },
@@ -4759,6 +4760,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Consent history",
+        "consentConfirmations": "Sign-ups confirmed by e-mail, or waiting for it",
         "stopList": "Do-not-email list",
         "campaignMail": "Campaign e-mails",
         "campaignFailures": "Campaign sends that failed",
@@ -4814,6 +4816,7 @@ export default {
         "copy": "{count, plural, one {# copy} other {# copies}} in {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} in {label}",
         "consent": "{count, plural, one {# consent entry} other {# consent entries}}",
+        "consentConfirmations": "{count, plural, one {# sign-up confirmed by e-mail, or waiting for it} other {# sign-ups confirmed by e-mail, or waiting for it}}",
         "campaignMail": "{count, plural, one {# campaign e-mail} other {# campaign e-mails}}",
         "files": "{count, plural, one {# file} other {# files}}",
         "answers": "{count, plural, one {# form answer} other {# form answers}} in {label}",

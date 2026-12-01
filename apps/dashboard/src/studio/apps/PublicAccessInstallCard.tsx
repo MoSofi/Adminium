@@ -92,6 +92,11 @@ function warningText(code: string, message: string): string {
         'studio:appPublicAccess.warning.noEmailSignIn',
         'Email is not set up, so nobody can be sent a sign-in link.',
       );
+    case 'NO_EMAIL_CONFIRM':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirm',
+        'A sign-up here is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.',
+      );
     case 'NO_PUBLIC_ADDRESS':
       return t(
         'studio:appPublicAccess.warning.noPublicAddress',

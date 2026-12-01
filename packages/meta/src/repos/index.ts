@@ -68,6 +68,7 @@ export * from './payment-readers.js';
 export * from './figma-tokens.js';
 export * from './removed-rows.js';
 export * from './consent.js';
+export * from './consent-confirmations.js';
 export * from './stop-list.js';
 export * from './email-notice-endpoints.js';
 export * from './email-dkim-keys.js';

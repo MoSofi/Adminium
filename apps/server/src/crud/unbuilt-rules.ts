@@ -563,6 +563,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.booking.calendar',
   'emailTemplate.calendar',
   'publicAccess.consent.no',
+  'publicAccess.consent.confirm',
   'payments.refundOnStaff',
   // Bookings out to, and busy times in from, each person's connected calendar (calendar-sync/).
   'table.booking.sync',

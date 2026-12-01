@@ -3763,6 +3763,7 @@ export default {
       "timeZone": "此資料庫未設定時區，而公開 API 需要時區來處理日期與時間。",
       "noEmail": "尚未設定電子郵件，因此不會向客人寄送確認。",
       "noEmailSignIn": "尚未設定電子郵件，因此無法向任何人寄送登入連結。",
+      "noEmailConfirm": "此處的訂閱需透過電子郵件確認，而此伺服器尚無法寄送該郵件（沒有郵件伺服器或沒有公開位址），因此在可以寄送之前不會有人訂閱成功。",
       "noPublicAddress": "此應用程式沒有公開位址，因此無法寄送登入連結。請將網域對應到其客戶畫面，或設定伺服器的公開位址。",
       "currency": "此資料庫未設定貨幣，因此應用程式的金額在儀表板上以美元顯示，在其郵件中不帶貨幣。請在 Studio › 連線 › 區域設定中設定。"
     },
@@ -4759,6 +4760,7 @@ export default {
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "同意記錄",
+        "consentConfirmations": "已透過電子郵件確認或等待確認的訂閱",
         "stopList": "禁止寄送郵件名單",
         "campaignMail": "活動郵件",
         "campaignFailures": "寄送失敗的活動郵件",
@@ -4814,6 +4816,7 @@ export default {
         "copy": "{label} 中的 {count, plural, other {# 份副本}}",
         "outbox": "{label} 中的 {count, plural, other {# 封郵件}}",
         "consent": "{count, plural, other {# 筆同意記錄}}",
+        "consentConfirmations": "{count, plural, other {# 筆已透過電子郵件確認或等待確認的訂閱}}",
         "campaignMail": "{count, plural, other {# 封活動郵件}}",
         "files": "{count, plural, other {# 個檔案}}",
         "answers": "{label} 中的 {count, plural, other {# 筆表單回覆}}",

@@ -305,6 +305,8 @@ import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, re
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
+import { createTickConfirm } from './people/confirm-tick.js';
+import { publishPublicWrite } from './public-api/publish.js';
 import { PAYMENTS_RECORD_PICKUP_CRON, PAYMENTS_RECORD_PICKUP_NAME, pickUpRecordings, registerPaymentsRecordHandler } from './payments/record.js';
 import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, registerOutboxSendHandler } from './outbox/sender.js';
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
@@ -357,7 +359,7 @@ import { createAddOnSchemaTarget } from './add-ons/schema-target.js';
 import { addOnRoutes } from './routes/add-ons/index.js';
 import { readReachedRow } from './crud/row-reached.js';
 import { factsViewFor } from './routes/pages/column-facts.js';
-import { fetchByPk, parseRecordId } from './crud/records.js';
+import { fetchByPk, parseRecordId, pkLabel } from './crud/records.js';
 import { rowLimitContextOf } from './crud/row-limit-context.js';
 import { fetchVisible } from './crud/row-limit.js';
 import { rowKeyOf } from './payments/payables.js';
@@ -1597,6 +1599,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         await accountRoles.written(write);
       },
       textBoxesOn: (target) => (peopleConsent === null ? Promise.resolve(false) : peopleConsent.hasTextBoxes(target)),
+      // A public tick that asks for confirmation: held always, or by the business's country (made below, with the log).
+      holdsTick: (connectionId, tick) => (peopleConsent === null ? Promise.resolve(true) : peopleConsent.holdsTick(connectionId, tick)),
     },
     // An update of a table an app's email watches for a change reads the row first.
     // …and so does one of a table a rule watches for one column's change ("status became paid").
@@ -2153,6 +2157,26 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   textMarketing.registerJobs(jobs.registry);
   const rowApp = appOfRow(meta);
   const tableBoxes = createConsentTicks(meta);
+  /*
+   * A PUBLIC TICK HELD FOR ITS CONFIRMATION (double opt-in): kept, mailed by a
+   * short job, confirmed on the mail door's `/m/s/` page; the click's columns
+   * are announced as changes of their rows, so an app's outbox and rules hear them.
+   */
+  const tickConfirm = createTickConfirm({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    consent,
+    tables: consentTables,
+    enqueue: (job) => jobs.enqueue(job),
+    logger: app.log,
+    announce: async ({ connectionId, table, before, after }) => {
+      const pk = Object.fromEntries(table.primaryKey.map((column) => [column, after[column]]));
+      invalidateWidgetData(app, connectionId, table.id);
+      publishPublicWrite(app.hasDecorator('realtime') ? app.realtime : null, { connectionId, table, action: 'update', pk, row: after });
+      await emitRecordEvent(app, { connectionId, table, action: 'update', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before, after, origin: 'public' });
+    },
+  });
+  tickConfirm.registerJobs(jobs.registry);
   peopleConsent = createPeopleConsent({
     meta,
     consent,
@@ -2163,6 +2187,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     textConsent: sms.consent,
     textCountry: () => sms.readingCountry(),
     textMarketingYes: (person) => textMarketing.afterFormYes(person),
+    // A tick an entry asks to be confirmed: kept, and its mail asked for.
+    askToConfirm: (tick) => tickConfirm.ask(tick),
     textAppOf: rowApp,
     // A staff change of a box's column: the boxes the row's app declares on its table.
     textBoxesOn: async (target) => {
@@ -4412,16 +4438,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     hub: () => (app.hasDecorator('realtime') ? app.realtime : undefined),
     realtime: () => (app.hasDecorator('realtime') ? app.realtime : null),
   });
-  // A sign-up waiting for its click lets go after thirty days; the forms' counts older than any cap reads go too.
+  // A sign-up waiting for its click lets go after thirty days, and so does a public tick nobody confirmed; the forms' counts older than any cap reads go too.
   jobs.scheduler.registerSchedule(FORMS_SWEEP_NAME, FORMS_SWEEP_CRON, async () => {
-    const expired = await formsConfirm.expirePending();
+    const expired = (await formsConfirm.expirePending()) + (await tickConfirm.sweep());
     const pruned = (await formMarksRepo(meta).prune(Date.now() - 2 * DAY_MS)) + (await chatCaps.prune(Date.now()));
     if (expired > 0 || pruned > 0) app.log.info({ expired, pruned }, 'forms sweep');
   });
 
   await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
   await app.register(
-    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm }),
+    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm, tickConfirm }),
   );
   /*
    * A PERSON'S ONE ERASURE, for the engine's own callers: the Object page and

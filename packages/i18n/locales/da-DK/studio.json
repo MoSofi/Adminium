@@ -3753,6 +3753,7 @@
       "timeZone": "Denne database har ingen tidszone, som den offentlige API skal bruge til datoer og tidspunkter.",
       "noEmail": "E-mail er ikke sat op, så gæster får ingen bekræftelse.",
       "noEmailSignIn": "E-mail er ikke sat op, så ingen kan få tilsendt et loginlink.",
+      "noEmailConfirm": "En tilmelding her bekræftes via e-mail, og denne server kan ikke sende den e-mail endnu (ingen mailserver eller ingen offentlig adresse), så ingen bliver tilmeldt, før den kan.",
       "noPublicAddress": "Denne app har ingen offentlig adresse, så der kan ikke sendes et loginlink. Knyt et domæne til dens kundeside, eller angiv serverens offentlige adresse.",
       "currency": "Denne database har ingen valuta, så appens beløb vises i amerikanske dollar på dashboardet og uden valuta i dens e-mails. Vælg en under Studio › Forbindelser › Regionale indstillinger."
     },
@@ -4749,6 +4750,7 @@
       "inApp": "{label} — {app}",
       "kind": {
         "consent": "Samtykkehistorik",
+        "consentConfirmations": "Tilmeldinger bekræftet via e-mail eller som venter på det",
         "stopList": "Listen „Ingen e-mails“",
         "campaignMail": "Kampagne-e-mails",
         "campaignFailures": "Kampagneudsendelser, der fejlede",
@@ -4804,6 +4806,7 @@
         "copy": "{count, plural, one {# kopi} other {# kopier}} i {label}",
         "outbox": "{count, plural, one {# e-mail} other {# e-mails}} i {label}",
         "consent": "{count, plural, one {# samtykkepost} other {# samtykkeposter}}",
+        "consentConfirmations": "{count, plural, one {# tilmelding bekræftet via e-mail eller som venter på det} other {# tilmeldinger bekræftet via e-mail eller som venter på det}}",
         "campaignMail": "{count, plural, one {# kampagne-e-mail} other {# kampagne-e-mails}}",
         "files": "{count, plural, one {# fil} other {# filer}}",
         "answers": "{count, plural, one {# formularsvar} other {# formularsvar}} i {label}",

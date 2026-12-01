@@ -11,6 +11,8 @@ export const SOURCE_KINDS = [
   'copy',
   'outbox',
   'consent',
+  // A tick on an app's public page waiting for, or confirmed by, the click in its mail (`people/confirm-tick.ts`).
+  'consent-confirmations',
   'stop-list',
   'campaign-mail',
   'campaign-failures',
