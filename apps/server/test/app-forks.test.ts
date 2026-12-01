@@ -396,7 +396,8 @@ for (const [dialect, available] of ENGINES) {
       const { h, send } = await harness(dialect, { projectRoot: project });
       const source = { 'source/manifest.json': `${JSON.stringify(shopManifest(), null, 2)}\n`, 'source/customer/src/main.ts': 'export {};\n' };
       expect((await h.install(shopManifest(), {}, { ...SIDES, ...source })).statusCode).toBe(200);
-      expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'offered', folder: `apps/${KEY}/` });
+      // Said to be the publisher's, so the confirm says what stops.
+      expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'offered', folder: `apps/${KEY}/`, catalog: true });
       const made = await send({ method: 'POST', url: `/apps/${KEY}/editable` });
       expect(made.statusCode, made.body).toBe(200);
       const copied = JSON.parse(readFileSync(join(project, 'apps', KEY, 'manifest.json'), 'utf8')) as { publisher: { id: string } };
@@ -410,6 +411,7 @@ for (const [dialect, available] of ENGINES) {
       const source = { 'source/manifest.json': `${JSON.stringify(shopManifest(), null, 2)}\n`, 'source/customer/src/main.ts': 'export {};\n' };
       expect((await h.install(shopManifest(), {}, { ...SIDES, ...source })).statusCode).toBe(200);
       expect((await fork('app')).statusCode).toBe(200);
+      // The owner's own copy now: no warning again.
       expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'offered', folder: `apps/${KEY}/` });
       const made = await send({ method: 'POST', url: `/apps/${KEY}/editable` });
       expect(made.statusCode, made.body).toBe(200);

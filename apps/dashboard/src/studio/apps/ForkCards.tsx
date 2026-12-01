@@ -70,6 +70,36 @@ function stopsOf(kind: ForkKind, appName: string): string[] {
       ];
 }
 
+/**
+ * What stops, in the own-copy warning's words: a skin offered first, the
+ * list, and that returning is a migration. Also said by "Make it editable
+ * here" for an app that still takes its publisher's updates.
+ */
+export function WhatStops({ kind, appName, skinFirst }: { kind: ForkKind; appName: string; skinFirst: boolean }) {
+  return (
+    <>
+      {skinFirst ? <Alert tone="info" icon={<Palette />} title={t('studio:apps.fork.skinFirst', 'A skin changes the look and keeps every update: Settings › Look')} /> : null}
+      <div className="flex flex-col gap-1.5 rounded-[12px] border border-border bg-surface-2 px-3.5 py-3">
+        <span className="text-[12px] font-extrabold text-danger">{t('studio:apps.fork.stopsTitle', 'What stops')}</span>
+        <ul className="flex flex-col gap-1.5" data-testid="fork-stops">
+          {stopsOf(kind, appName).map((line) => (
+            <li key={line} className="flex gap-2 text-[13px] leading-[1.45]">
+              <CircleSlash aria-hidden className="mt-[3px] size-3.5 shrink-0 text-danger" />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-[13px] leading-[1.5]">
+        <b>{t('studio:apps.fork.returnTitle', 'Returning is a migration.')}</b>{' '}
+        {kind === 'app'
+          ? t('studio:apps.fork.returnBody', 'To go back to {app} later, your data is moved across and your changes are left behind.', { app: appName })
+          : t('studio:apps.fork.returnCustomer', 'To go back to the screens of {app}, uninstall your copy and install the app again.', { app: appName })}
+      </p>
+    </>
+  );
+}
+
 /** The warning and the typed name, for either kind of copy. */
 export function ForkDialog({ kind, state, onClose, onMade }: { kind: ForkKind; state: ForkState; onClose: () => void; onMade: (message: string) => void }) {
   const install = useInstallId();
@@ -117,24 +147,7 @@ export function ForkDialog({ kind, state, onClose, onMade }: { kind: ForkKind; s
                 version: state.version,
               })}
         </p>
-        <Alert tone="info" icon={<Palette />} title={t('studio:apps.fork.skinFirst', 'A skin changes the look and keeps every update: Settings › Look')} />
-        <div className="flex flex-col gap-1.5 rounded-[12px] border border-border bg-surface-2 px-3.5 py-3">
-          <span className="text-[12px] font-extrabold text-danger">{t('studio:apps.fork.stopsTitle', 'What stops')}</span>
-          <ul className="flex flex-col gap-1.5" data-testid="fork-stops">
-            {stopsOf(kind, appName).map((line) => (
-              <li key={line} className="flex gap-2 text-[13px] leading-[1.45]">
-                <CircleSlash aria-hidden className="mt-[3px] size-3.5 shrink-0 text-danger" />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-[13px] leading-[1.5]">
-          <b>{t('studio:apps.fork.returnTitle', 'Returning is a migration.')}</b>{' '}
-          {kind === 'app'
-            ? t('studio:apps.fork.returnBody', 'To go back to {app} later, your data is moved across and your changes are left behind.', { app: appName })
-            : t('studio:apps.fork.returnCustomer', 'To go back to the screens of {app}, uninstall your copy and install the app again.', { app: appName })}
-        </p>
+        <WhatStops kind={kind} appName={appName} skinFirst />
         <label htmlFor={fieldId} className="flex flex-col gap-[5px]">
           <span className="text-[12px] font-bold text-fg-muted">
             {t('studio:apps.fork.typeName', 'Type {name} to accept', { name: appName })}

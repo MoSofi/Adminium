@@ -39,6 +39,7 @@ import { dirname, join } from 'node:path';
 import { LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import type { InstalledManifest } from '@adminium/meta';
 
+import { heldPublisherOf } from '../../apps/forks.js';
 import type { AppStore } from '../../apps/store.js';
 import { SEEDS_DIR, SOURCE_DIR, sourceFileOf } from './pack-source.js';
 import { APPS_DIR, appDir } from './read-app.js';
@@ -52,6 +53,14 @@ export interface EditableState {
   folder: string;
   /** With `SEVERAL_INSTALLS`: how many databases have the app. */
   installs?: number;
+  /**
+   * The app is its publisher's and still takes their updates: copied into
+   * the folder it takes none, which the confirm says in the words the
+   * own-copy warning uses. Absent for an app that is the owner's already.
+   */
+  catalog?: true;
+  /** Its customer side takes a skin package: the confirm offers one first. */
+  skins?: true;
 }
 
 export interface EditableInput {
@@ -95,6 +104,13 @@ function ownManifest(bytes: Uint8Array): Uint8Array {
   return Buffer.from(`${JSON.stringify({ ...document, publisher: { ...(document.publisher ?? {}), id: LOCAL_PUBLISHER_ID, name } }, null, 2)}\n`, 'utf8');
 }
 
+/** Whether the app still takes its publisher's updates, and whether its customer side takes a skin. */
+function aboutOf(install: InstalledManifest): Pick<EditableState, 'catalog' | 'skins'> {
+  const frontends = (install.document as { frontends?: unknown } | null)?.frontends;
+  const skins = Array.isArray(frontends) && frontends.some((frontend) => typeof (frontend as { skin?: { contract?: unknown } } | null)?.skin?.contract === 'string');
+  return { ...(heldPublisherOf(install) === LOCAL_PUBLISHER_ID ? {} : { catalog: true as const }), ...(skins ? { skins: true as const } : {}) };
+}
+
 /** Whether "Make it editable here" is offered for this install, and if not, why. */
 export async function editableState(input: EditableInput): Promise<EditableState> {
   const { install } = input;
@@ -102,11 +118,12 @@ export async function editableState(input: EditableInput): Promise<EditableState
   const folder = `${APPS_DIR}/${key}/`;
   if (install.row.source === input.folderSource) return { state: 'refused', reason: 'FROM_FOLDER', folder };
   if ((await packagedSource(input.store, key, install.row.version)).length === 0) return { state: 'none', folder };
-  if (input.projectRoot === null) return { state: 'refused', reason: 'NO_PROJECT', folder };
-  if (existsSync(appDir(input.projectRoot, key))) return { state: 'refused', reason: 'FOLDER_EXISTS', folder };
+  const about = aboutOf(install);
+  if (input.projectRoot === null) return { state: 'refused', reason: 'NO_PROJECT', folder, ...about };
+  if (existsSync(appDir(input.projectRoot, key))) return { state: 'refused', reason: 'FOLDER_EXISTS', folder, ...about };
   const apps = input.installs.filter((one) => one.row.kind === 'app');
-  if (apps.length > 1) return { state: 'refused', reason: 'SEVERAL_INSTALLS', folder, installs: apps.length };
-  return { state: 'offered', folder };
+  if (apps.length > 1) return { state: 'refused', reason: 'SEVERAL_INSTALLS', folder, installs: apps.length, ...about };
+  return { state: 'offered', folder, ...about };
 }
 
 /**

@@ -59,6 +59,8 @@ let calls: Call[];
 let fork: ForkState;
 let updateTo: string | null;
 let forked: 'app' | 'customer' | null;
+let editable: Record<string, unknown>;
+let publisher: InstalledApp['publisher'];
 
 function state(over: Partial<ForkState> = {}): ForkState {
   return {
@@ -80,6 +82,8 @@ beforeEach(async () => {
   fork = state();
   updateTo = '0.3.1';
   forked = null;
+  editable = { state: 'none', folder: 'apps/maker-shop/' };
+  publisher = { id: 'adminium', name: 'Adminium' };
 });
 
 afterEach(() => {
@@ -96,7 +100,7 @@ function stubFetch() {
       const headers = (init?.headers ?? {}) as Record<string, string>;
       calls.push({ method, url, install: headers['x-adminium-install'] ?? null, ...(body === undefined ? {} : { body }) });
       if (url.startsWith('/api/v1/bootstrap')) return Promise.resolve(jsonResponse(200, { data: makeBootstrap({ roles: ['super-admin'] }) }));
-      if (url === '/api/v1/apps' && method === 'GET') return Promise.resolve(jsonResponse(200, { apps: [shop], staged: [] }));
+      if (url === '/api/v1/apps' && method === 'GET') return Promise.resolve(jsonResponse(200, { apps: [{ ...shop, publisher }], staged: [] }));
       if (url === '/api/v1/apps/catalog') {
         return Promise.resolve(
           jsonResponse(200, {
@@ -135,7 +139,7 @@ function stubFetch() {
           fork = { ...fork, customer: { ...(fork.customer ?? { at: 1, byLabel: 'x', version: '0.2.9' }), build: { at: Date.now(), byLabel: 'owner@example.test', bytes: 48_213, files: 12, integrity: 'sha512-x', served: true } } };
           return Promise.resolve(jsonResponse(200, { key, integrity: 'sha512-x', bytes: 48_213, files: 12 }));
         }
-        if (rest === 'editable') return Promise.resolve(jsonResponse(200, { state: 'none', folder: `apps/${key}/` }));
+        if (rest === 'editable') return Promise.resolve(jsonResponse(200, editable));
         if (rest === 'look') return Promise.resolve(jsonResponse(200, { look: null }));
         if (rest === 'after-install') return Promise.resolve(jsonResponse(200, { items: [], hidden: false }));
       }
@@ -267,6 +271,40 @@ describe('an own copy of an app', () => {
     const card = await screen.findByTestId('app-fork-customer');
     expect(within(card).getByRole('alert').textContent).toBe('Your build is not on this server: customers see the screens of Maker Shop. Upload it again.');
     expect(within(card).getByRole('button', { name: 'Upload a new build' })).toBeTruthy();
+  });
+});
+
+describe('making the app editable here', () => {
+  async function openConfirm() {
+    await renderShop();
+    const card = await screen.findByTestId('app-edit-screens');
+    await userEvent.click(within(card).getByRole('button', { name: 'Make it editable here' }));
+    return screen.findByRole('dialog');
+  }
+
+  it('says, for the publisher’s app, what stops in the own-copy warning’s words, and offers a skin first where it takes one', async () => {
+    editable = { state: 'offered', folder: 'apps/maker-shop/', catalog: true, skins: true };
+    const dialog = await openConfirm();
+    const stops = within(within(dialog).getByTestId('fork-stops')).getAllByRole('listitem').map((item) => item.textContent);
+    expect(stops).toEqual(['Every update of Maker Shop, new features included', 'Security fixes: you apply them yourself, or not at all']);
+    expect(within(dialog).getByText('Returning is a migration.')).toBeTruthy();
+    expect(within(dialog).getByText('A skin changes the look and keeps every update: Settings › Look')).toBeTruthy();
+  });
+
+  it('offers no skin for the publisher’s app that takes none', async () => {
+    editable = { state: 'offered', folder: 'apps/maker-shop/', catalog: true };
+    const dialog = await openConfirm();
+    expect(within(dialog).getByTestId('fork-stops')).toBeTruthy();
+    expect(within(dialog).queryByText('A skin changes the look and keeps every update: Settings › Look')).toBeNull();
+  });
+
+  it('keeps the softer words for the owner’s own app', async () => {
+    publisher = { id: 'local', name: 'Fernhill main' };
+    editable = { state: 'offered', folder: 'apps/maker-shop/' };
+    const dialog = await openConfirm();
+    expect(within(dialog).getByText(/Its source is copied to/)).toBeTruthy();
+    expect(within(dialog).queryByTestId('fork-stops')).toBeNull();
+    expect(within(dialog).queryByText('Returning is a migration.')).toBeNull();
   });
 });
 

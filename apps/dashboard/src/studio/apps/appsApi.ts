@@ -581,6 +581,10 @@ export interface EditableState {
   reason?: 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
   folder: string;
   installs?: number;
+  /** The app still takes its publisher's updates: the confirm says what stops. Absent from an older server. */
+  catalog?: true;
+  /** Its customer side takes a skin package: the confirm offers one first. */
+  skins?: true;
 }
 
 export const editableKey = (key: string, install: string | null = null) => ['app-editable', key, install] as const;
