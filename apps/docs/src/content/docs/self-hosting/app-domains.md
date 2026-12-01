@@ -116,11 +116,15 @@ skin. Set them up on the app's page in Studio, on the **Customer surfaces** card
    domain's **Surface** select. **Make primary** picks the host its e-mail links use (sign-in
    links, an order's link). With no primary marked, the first host of the surface is used.
 3. **Who can open it**: everyone, signed-in customers, or invited customers. Invite by e-mail
-   address; a customer signs in with that address on the surface's domain. Taking someone off
-   shuts the surface to them on their very next request.
-4. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same
+   address: the person gets an invitation in your language, with a link to the surface's primary
+   domain that works once, for seven days. Continuing it signs them in there, and makes their
+   customer record when the shop has none yet. Taking someone off shuts the surface to them on
+   their very next request, and their unused invitation stops working.
+4. Mail about a row a customer made on a surface (an order on the trade shop) links to that
+   surface's primary domain.
+5. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same
    as the install.
-5. The switch closes a surface. Its legal pages and "Cancel a contract" stay open on every
+6. The switch closes a surface. Its legal pages and "Cancel a contract" stay open on every
    surface, closed or not, when the app marks them so.
 
 A domain belongs to one surface of one install, so two databases on one server never share a

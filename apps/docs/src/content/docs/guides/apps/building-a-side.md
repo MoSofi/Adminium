@@ -318,6 +318,13 @@ last use (at most sixty days). A sign-in link names the surface it was asked on 
 surface's primary host; `POST /public/claim/link/verify` answers `surface`, and `home` when the
 link was opened on another surface's host (go there with the session).
 
+An invitation to a group is the same link (`/c#<token>`): the page's usual peek and continue
+open it. Peek answers an empty `firstName` for someone the shop has no record of yet, and the
+continue makes their record through the entry that signs people in by e-mail, so that table's
+other columns must allow a row with only the address. A row a customer creates on a surface is
+remembered by the engine, so the outbox's links (`{{manage_url}}`, a sign-in link) for mail about
+it open that surface's primary domain; no column of the app's is needed.
+
 ## Pages and their addresses
 
 A side with more than one page gives each page an address of its own: `/` for the first, `/menu`,
