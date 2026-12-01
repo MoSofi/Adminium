@@ -247,6 +247,7 @@ export {
   type TextTemplateVerdict,
 } from './text-messages.js';
 export { EXPIRE_DAYS_MAX, EXPIRE_DAYS_MIN, expireIssues, expireSchema, type Expire } from './expire.js';
+export { RETIRED_MAX, RETIRED_ROWS_MAX, retiredColumnSchema, retiredIssues, retiredLinkSchema, retiredSchema, type Retired, type RetiredColumn } from './retired.js';
 export { holdersIssues, holdersSchema, type Holders } from './holders.js';
 export {
   MODULE_DEFAULTS,
