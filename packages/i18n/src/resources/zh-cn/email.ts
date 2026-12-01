@@ -880,6 +880,16 @@ export default {
     "notice": "如果不是你本人请求的，可以忽略此邮件：没有它，任何人都无法登录。",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "商店邀请",
+    "subject": "您受邀访问 {surfaceName}",
+    "preheader": "链接仅可使用一次，有效期 {days} 天。",
+    "heading": "您受邀访问 {surfaceName}",
+    "intro": "{appName} 已为您开放此商店。请按下按钮登录。链接仅可使用一次，有效期 {days} 天。",
+    "action": "打开商店",
+    "notice": "如果您没有预期收到此邮件，可以忽略它。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "资料已删除",
     "subject": "您在 {appName} 的资料已删除",

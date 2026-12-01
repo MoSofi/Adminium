@@ -3607,7 +3607,10 @@
     "invite": "Invite",
     "addLabel": "Add a surface",
     "addPlaceholder": "Trade",
-    "add": "Add"
+    "add": "Add",
+    "inviteSent": "Invitation sent to {email}.",
+    "inviteHeld": "{email} is on the list. Several invitations went to this address just now, so no e-mail went this time.",
+    "inviteNoMail": "{email} is on the list, but no invitation e-mail could go. Check that this surface has a domain, the app signs customers in by e-mail, and e-mail is set up."
   },
   "appSettings": {
     "notInstalled": "This app is not installed",
@@ -4796,7 +4799,8 @@
         "invitations": "Survey invitations",
         "answerFiles": "Files sent with form answers",
         "reviews": "Reviews",
-        "shippingLabels": "Parcels and labels"
+        "shippingLabels": "Parcels and labels",
+        "surfaceInvites": "Invitations to customer surfaces"
       },
       "onList": "yes",
       "rows": "{count, plural, one {# row} other {# rows}}",
@@ -4845,7 +4849,8 @@
         "textRecords": "{count, plural, one {# text message record} other {# text message records}}",
         "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
         "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name",
-        "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}"
+        "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
+        "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}"
       },
       "stays": {
         "forGood": "Kept for good.",

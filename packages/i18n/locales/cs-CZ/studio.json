@@ -3607,7 +3607,10 @@
     "invite": "Pozvat",
     "addLabel": "Přidat prostor",
     "addPlaceholder": "Velkoobchod",
-    "add": "Přidat"
+    "add": "Přidat",
+    "inviteSent": "Pozvánka odeslána na {email}.",
+    "inviteHeld": "{email} je na seznamu. Na tuto adresu teď odešlo několik pozvánek, proto tentokrát žádný e-mail neodešel.",
+    "inviteNoMail": "{email} je na seznamu, ale pozvánku se nepodařilo odeslat. Zkontrolujte, že tento prostor má doménu, aplikace přihlašuje zákazníky e-mailem a e-mail je nastavený."
   },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",
@@ -4796,7 +4799,8 @@
         "invitations": "Pozvánky do průzkumů",
         "answerFiles": "Soubory odeslané s odpověďmi z formulářů",
         "reviews": "Recenze",
-        "shippingLabels": "Zásilky a štítky"
+        "shippingLabels": "Zásilky a štítky",
+        "surfaceInvites": "Pozvánky do zákaznických prostorů"
       },
       "onList": "ano",
       "rows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
@@ -4845,7 +4849,8 @@
         "textRecords": "{count, plural, one {# záznam textové zprávy} few {# záznamy textových zpráv} many {# záznamu textových zpráv} other {# záznamů textových zpráv}}",
         "foundPeople": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} o tom, kde byli nalezeni, v {label}, s e-maily, které jim to sdělily",
         "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména",
-        "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}"
+        "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
+        "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",

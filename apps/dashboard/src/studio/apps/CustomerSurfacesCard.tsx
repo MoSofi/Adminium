@@ -300,6 +300,7 @@ function MembersList({ address, surface }: { address: string; surface: string })
   const members = useQuery(surfaceMembersQuery(address, surface));
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [told, setTold] = useState<{ tone: 'pos' | 'warn'; text: string } | null>(null);
   const done = () => {
     setError(null);
     void queryClient.invalidateQueries({ queryKey: surfaceMembersKey(address, surface) });
@@ -307,8 +308,15 @@ function MembersList({ address, surface }: { address: string; surface: string })
   };
   const invite = useMutation({
     mutationFn: (value: string) => inviteSurfaceMember(address, surface, value),
-    onSuccess: () => {
+    onSuccess: (reply) => {
       setEmail('');
+      setTold(
+        reply.mail === 'sent'
+          ? { tone: 'pos', text: t('studio:surfacesCard.inviteSent', 'Invitation sent to {email}.', { email: reply.member.email }) }
+          : reply.mail === 'held'
+            ? { tone: 'warn', text: t('studio:surfacesCard.inviteHeld', '{email} is on the list. Several invitations went to this address just now, so no e-mail went this time.', { email: reply.member.email }) }
+            : { tone: 'warn', text: t('studio:surfacesCard.inviteNoMail', '{email} is on the list, but no invitation e-mail could go. Check that this surface has a domain, the app signs customers in by e-mail, and e-mail is set up.', { email: reply.member.email }) },
+      );
       done();
     },
     onError: (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
@@ -351,6 +359,7 @@ function MembersList({ address, surface }: { address: string; surface: string })
           <UserPlus size={13} aria-hidden="true" /> {t('studio:surfacesCard.invite', 'Invite')}
         </Button>
       </form>
+      {told === null ? null : <Alert tone={told.tone} title={told.text} />}
       {error === null ? null : <Alert tone="danger" title={error} />}
     </div>
   );

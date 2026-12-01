@@ -14,13 +14,19 @@
  * off, or a host whose surface is gone, answers only what stays open
  * everywhere.
  */
-import { publicSessionsRepo, rolesRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { documentSequencesRepo, publicSessionsRepo, rolesRepo, settingsRepo, surfaceMembersRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { emailSecretKey } from '../src/email/config.js';
 import { emailEnvelopeKey } from '../src/email/send.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { createOutboxProducers } from '../src/outbox/producers.js';
+import { createOutboxSender } from '../src/outbox/sender.js';
+import { surfaceInviteSources } from '../src/privacy/sources.js';
+import { addressKey, hashAddress } from '../src/public-api/claim-code.js';
 import { solveProof } from '../src/public-api/proof.js';
+import { createPublicViews } from '../src/public-api/runtime.js';
 import { SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
 import { ACCOUNT_SESSION_IDLE_MS } from '../src/surfaces/customer-surfaces.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
@@ -35,7 +41,21 @@ function shopManifest(): Record<string, unknown> {
     ...invoicingManifest([
       {
         ref: 'clients',
-        columns: [id, { ref: 'contact_name', type: 'text', maxLength: 120 }, { ref: 'email', type: 'text', maxLength: 254, unique: true }],
+        columns: [id, { ref: 'contact_name', type: 'text', maxLength: 120, nullable: true }, { ref: 'email', type: 'text', maxLength: 254, unique: true }],
+      },
+      { ref: 'orders', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+      {
+        ref: 'messages',
+        columns: [
+          id,
+          { ref: 'kind', type: 'enum', enum: ['placed'] },
+          { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
+          { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
+          { ref: 'client_id', type: 'fk', references: 'clients', nullable: true },
+          { ref: 'order_id', type: 'fk', references: 'orders', nullable: true },
+          { ref: 'error', type: 'text', maxLength: 200, nullable: true },
+          { ref: 'sent_at', type: 'timestamptz', nullable: true },
+        ],
       },
       { ref: 'deliverables', columns: [id, { ref: 'client_id', type: 'fk', references: 'clients' }, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
@@ -47,6 +67,18 @@ function shopManifest(): Record<string, unknown> {
       // The shop's legal pages: open on every surface, a closed one too.
       { table: 'notices', methods: ['GET'], select: ['id', 'title'], everySurface: true },
       { table: 'products', methods: ['GET'], select: ['id', 'title'] },
+      { table: 'orders', methods: ['POST'], select: ['id', 'title'], writable: ['title'] },
+    ],
+    outbox: {
+      table: 'messages',
+      columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', sentAt: 'sent_at' },
+      links: { client: 'client_id', order: 'order_id' },
+      recipient: { via: 'client_id', table: 'clients', email: 'email', name: 'contact_name' },
+      pages: { manage: '/orders' },
+      kinds: { placed: 'studio-placed' },
+    },
+    emailTemplates: [
+      { key: 'studio-placed', name: 'placed', locales: { 'en-US': { subject: 'Order {{order.title}}', blocks: [{ block: 'email.text', data: { text: 'See it at {{manage_url}}' } }] } } },
     ],
     frontends: [
       { side: 'staff', kind: 'spa', entry: 'index.html' },
@@ -56,6 +88,9 @@ function shopManifest(): Record<string, unknown> {
 }
 
 const PUBLIC_ORIGIN = 'https://studio.example.com';
+
+/** What a privacy search finds of an address's invitations. */
+const sourcesOf = async (meta: MetaDb, address: string) => (await surfaceInviteSources(meta, TEST_SECRET, address))[0];
 
 async function mail(meta: MetaDb) {
   const jobs = await meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'email.send').orderBy('createdAt').execute();
@@ -300,5 +335,67 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     const unknown = await staff('PUT', '/surfaces/domains', { domains: { ...kept, 'gone.example': { appKey: 'studio', side: 'customer', surface: 'old' } } });
     expect(unknown.statusCode).toBe(422);
     expect(JSON.stringify(unknown.json())).toContain('unknown_customer_surface');
+  });
+
+  it.skipIf(!available)('invites by e-mail to the surface’s primary host, and makes the customer record of someone not on file', async () => {
+    const invited = await staff('POST', '/surfaces/studio/customer-surfaces/trade/members', { email: 'New@Buyers-Co.dev' });
+    expect(invited.statusCode, invited.body).toBe(200);
+    expect(invited.json()).toMatchObject({ created: true, mail: 'sent' });
+    const sent = (await mail(h.meta)).filter((m) => m.template === 'surface-invite' && m.to === 'new@buyers-co.dev').at(-1)!;
+    const url = /(https?:\/\/\S+\/c#[A-Za-z0-9_-]{43})/.exec(sent.text + sent.html)![1]!;
+    expect(url.startsWith('https://trade.example/c#')).toBe(true);
+    expect(sent.text).toContain('Trade');
+    const token = url.slice(-43);
+    // Nobody to greet yet, and nothing spent.
+    expect((await send('/claim/link/peek', { token }, 'trade.example', { proof: false })).json()).toEqual({ data: { firstName: '' } });
+    expect(await h.rows(`select id from ${h.real('clients')} where email = 'new@buyers-co.dev'`)).toEqual([]);
+    const opened = await send('/claim/link/verify', { token }, 'trade.example', { proof: false });
+    expect(opened.statusCode, opened.body).toBe(200);
+    const session = (opened.json() as { data: { session: string; surface: string } }).data;
+    expect(session.surface).toBe('trade');
+    expect(await h.rows(`select email from ${h.real('clients')} where email = 'new@buyers-co.dev'`)).toHaveLength(1);
+    expect((await read(ref('products'), 'trade.example', session.session)).statusCode).toBe(200);
+    // Once.
+    expect(code(await send('/claim/link/verify', { token }, 'trade.example', { proof: false }))).toBe('LINK_EXPIRED');
+
+    // An order placed on the trade shop: its mail links to the trade shop's own domain.
+    const placed = await served.composed.app.inject({ method: 'POST', url: `/api/v1/public/records/${ref('orders')}`, remoteAddress: from(), headers: served.headers(session.session, { host: 'trade.example' }), payload: { values: { title: 'Trade mugs' } } });
+    expect(placed.statusCode, placed.body).toBe(201);
+    const orderId = Number((placed.json() as { data: { id: number } }).data.id);
+    const open = await served.composed.app.inject({ method: 'POST', url: `/api/v1/public/records/${ref('orders')}`, remoteAddress: from(), headers: served.headers(undefined, { host: 'shop.example' }), payload: { values: { title: 'Shop mug' } } });
+    const openId = Number((open.json() as { data: { id: number } }).data.id);
+    const client = Number((await h.rows(`select id from ${h.real('clients')} where email = 'new@buyers-co.dev'`))[0]!['id']);
+    for (const order of [orderId, openId]) await h.rows(`insert into ${h.real('messages')} (kind, status, to_address, client_id, order_id) values ('placed', 'queued', 'new@buyers-co.dev', ${String(client)}, ${String(order)})`);
+    const views = createPublicViews(h.meta);
+    const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
+    const producers = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes });
+    const sender = createOutboxSender({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes, live: () => producers.live(), secret: TEST_SECRET, hostFor: async () => 'shop.example' });
+    expect(await sender.sendApp('studio', Date.now())).toBe(2);
+    const orders = (await mail(h.meta)).filter((m) => m.text.includes('See it at'));
+    expect(orders.map((m) => m.text).join(' | ')).toContain('https://trade.example/orders');
+    expect(orders.find((m) => m.text.includes('https://shop.example/orders'))).toBeDefined();
+  });
+
+  it.skipIf(!available)('opens no invitation once its address is taken off, and holds a fourth mail in fifteen minutes', async () => {
+    const invited = await staff('POST', '/surfaces/studio/customer-surfaces/trade/members', { email: 'gone@trade.example' });
+    const member = (invited.json() as { member: { id: string } }).member;
+    const sent = (await mail(h.meta)).filter((m) => m.template === 'surface-invite' && m.to === 'gone@trade.example').at(-1)!;
+    const token = /\/c#([A-Za-z0-9_-]{43})/.exec(sent.text + sent.html)![1]!;
+    await staff('DELETE', `/surfaces/studio/customer-surfaces/trade/members/${member.id}`);
+    expect(code(await send('/claim/link/verify', { token }, 'trade.example', { proof: false }))).toBe('LINK_EXPIRED');
+    expect(await h.rows(`select id from ${h.real('clients')} where email = 'gone@trade.example'`)).toEqual([]);
+    const outcomes: string[] = [];
+    for (let i = 0; i < 4; i += 1) outcomes.push((await staff('POST', '/surfaces/studio/customer-surfaces/trade/members', { email: 'often@trade.example' })).json<{ mail: string }>().mail);
+    expect(outcomes).toEqual(['sent', 'sent', 'sent', 'held']);
+  });
+
+  it.skipIf(!available)('finds an address’s invitations, and erases as many as it found', async () => {
+    await staff('POST', '/surfaces/studio/customer-surfaces/members/members', { email: 'twice@trade.example' });
+    await staff('POST', '/surfaces/studio/customer-surfaces/trade/members', { email: 'twice@trade.example' });
+    const found = await sourcesOf(h.meta, 'twice@trade.example');
+    expect(found).toMatchObject({ count: 2, rows: expect.arrayContaining([expect.objectContaining({ app: 'studio', surface: 'trade', email: 'twice@trade.example' }), expect.objectContaining({ surface: 'members' })]) });
+    const erased = await surfaceMembersRepo(h.meta).eraseAddress(hashAddress(addressKey(TEST_SECRET), 'twice@trade.example'));
+    expect(erased).toBe(found!.count);
+    expect(await sourcesOf(h.meta, 'twice@trade.example')).toBeUndefined();
   });
 });

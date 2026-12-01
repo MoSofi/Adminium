@@ -327,8 +327,11 @@ export function surfaceMembersQuery(address: string, surface: string) {
   });
 }
 
-export function inviteSurfaceMember(address: string, surface: string, email: string): Promise<{ member: SurfaceMemberDto; created: boolean }> {
-  return api.post<{ member: SurfaceMemberDto; created: boolean }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/members`, { email });
+/** What became of an invitation's e-mail. */
+export type InviteMail = 'sent' | 'held' | 'no-key' | 'no-sign-in' | 'no-address' | 'no-mail';
+
+export function inviteSurfaceMember(address: string, surface: string, email: string): Promise<{ member: SurfaceMemberDto; created: boolean; mail: InviteMail }> {
+  return api.post<{ member: SurfaceMemberDto; created: boolean; mail: InviteMail }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/members`, { email });
 }
 
 export function removeSurfaceMember(address: string, surface: string, id: string): Promise<{ members: SurfaceMemberDto[] }> {

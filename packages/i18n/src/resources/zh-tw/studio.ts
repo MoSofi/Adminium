@@ -3617,7 +3617,10 @@ export default {
     "invite": "邀請",
     "addLabel": "新增介面",
     "addPlaceholder": "批發",
-    "add": "新增"
+    "add": "新增",
+    "inviteSent": "已向 {email} 寄出邀請。",
+    "inviteHeld": "{email} 已在名單上。剛剛已向此地址寄出多封邀請，因此這次沒有寄出郵件。",
+    "inviteNoMail": "{email} 已在名單上，但無法寄出邀請郵件。請檢查此介面是否有網域、應用程式是否透過郵件讓客戶登入，以及郵件是否已設定。"
   },
   "appSettings": {
     "notInstalled": "此應用程式未安裝",
@@ -4806,7 +4809,8 @@ export default {
         "invitations": "問卷邀請",
         "answerFiles": "隨表單回覆傳送的檔案",
         "reviews": "評價",
-        "shippingLabels": "包裹與託運標籤"
+        "shippingLabels": "包裹與託運標籤",
+        "surfaceInvites": "客戶介面邀請"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 列}}",
@@ -4855,7 +4859,8 @@ export default {
         "textRecords": "{count, plural, other {# 筆簡訊記錄}}",
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
-        "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}"
+        "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
+        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}"
       },
       "stays": {
         "forGood": "永久保留。",

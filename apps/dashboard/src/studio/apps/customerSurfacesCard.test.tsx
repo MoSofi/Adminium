@@ -55,7 +55,7 @@ beforeEach(async () => {
       if (url.endsWith('/api/v1/surfaces')) return jsonResponse(200, { surfaces: [], domains, instances: {} });
       if (url.endsWith('/customer-surfaces/trade/members') && method === 'POST') {
         members = [...members, { id: 'smb_2', email: (body as { email: string }).email, invitedAt: 2 }];
-        return jsonResponse(200, { member: members.at(-1), created: true });
+        return jsonResponse(200, { member: members.at(-1), created: true, mail: 'sent' });
       }
       if (url.includes('/customer-surfaces/trade/members/') && method === 'DELETE') {
         members = members.filter((one) => !url.endsWith(one.id));
@@ -144,6 +144,7 @@ describe('the Customer surfaces card', () => {
     await userEvent.type(trade.getByLabelText('Invite by e-mail'), 'second@trade.example');
     await userEvent.click(trade.getByRole('button', { name: 'Invite' }));
     expect(await trade.findByText('second@trade.example')).toBeTruthy();
+    expect(trade.getByText('Invitation sent to second@trade.example.')).toBeTruthy();
     await userEvent.click(trade.getByRole('button', { name: 'Take buyer@trade.example off' }));
     await waitFor(() => expect(trade.queryByText('buyer@trade.example')).toBeNull());
   });

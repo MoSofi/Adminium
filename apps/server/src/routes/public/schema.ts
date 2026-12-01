@@ -582,6 +582,8 @@ export const PUBLIC_ERROR_CODES = [
   'SURFACE_SIGN_IN_REQUIRED',
   /** The customer surface is open to its invited group only, and this signed-in person is not on its list (403). */
   'SURFACE_NOT_MEMBER',
+  /** An invitation's customer record could not be made in the app's people table (409): the shop is told in its log. */
+  'SURFACE_INVITE_REFUSED',
   /** The claimed person has no address a code could go to (409): ring the desk. */
   'PUBLIC_CLAIM_NO_EMAIL',
   /** Too many wrong codes for this person today (403): the desk can lift it. */

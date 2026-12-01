@@ -3617,7 +3617,10 @@ export default {
     "invite": "邀请",
     "addLabel": "添加界面",
     "addPlaceholder": "批发",
-    "add": "添加"
+    "add": "添加",
+    "inviteSent": "已向 {email} 发送邀请。",
+    "inviteHeld": "{email} 已在名单上。刚刚已向此地址发送了多封邀请，因此这次没有发送邮件。",
+    "inviteNoMail": "{email} 已在名单上，但无法发送邀请邮件。请检查此界面是否有域名、应用是否通过邮件让客户登录，以及邮件是否已设置。"
   },
   "appSettings": {
     "notInstalled": "此应用未安装",
@@ -4806,7 +4809,8 @@ export default {
         "invitations": "调查邀请",
         "answerFiles": "随表单回答发送的文件",
         "reviews": "评价",
-        "shippingLabels": "包裹和面单"
+        "shippingLabels": "包裹和面单",
+        "surfaceInvites": "客户界面邀请"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
@@ -4855,7 +4859,8 @@ export default {
         "textRecords": "{count, plural, other {# 条短信记录}}",
         "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
         "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
-        "shippingLabels": "{count, plural, other {# 个运单面单文件}}"
+        "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
+        "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}"
       },
       "stays": {
         "forGood": "永久保留。",

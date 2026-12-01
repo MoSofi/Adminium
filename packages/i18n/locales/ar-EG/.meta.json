@@ -21315,6 +21315,38 @@
     "status": "mt",
     "srcHash": "0f4ffa5ffd55"
   },
+  "email.surfaceInvite.action": {
+    "status": "mt",
+    "srcHash": "4906011ff6ad"
+  },
+  "email.surfaceInvite.footer": {
+    "status": "src",
+    "srcHash": "401110dbbabf"
+  },
+  "email.surfaceInvite.heading": {
+    "status": "mt",
+    "srcHash": "9f17cf9cef90"
+  },
+  "email.surfaceInvite.intro": {
+    "status": "mt",
+    "srcHash": "c542c72e05e1"
+  },
+  "email.surfaceInvite.name": {
+    "status": "mt",
+    "srcHash": "5ac62f726f67"
+  },
+  "email.surfaceInvite.notice": {
+    "status": "mt",
+    "srcHash": "b6cc1967334a"
+  },
+  "email.surfaceInvite.preheader": {
+    "status": "mt",
+    "srcHash": "db341f4c1084"
+  },
+  "email.surfaceInvite.subject": {
+    "status": "mt",
+    "srcHash": "9f17cf9cef90"
+  },
   "email.tabs.campaigns": {
     "status": "mt",
     "srcHash": "01a23a288f60"
@@ -39075,6 +39107,10 @@
     "status": "mt",
     "srcHash": "349b68cd2506"
   },
+  "studio.privacy.erase.goes.surfaceInvites": {
+    "status": "mt",
+    "srcHash": "6c98154470ec"
+  },
   "studio.privacy.erase.goes.textRecords": {
     "status": "mt",
     "srcHash": "36e275159cd4"
@@ -39586,6 +39622,10 @@
   "studio.privacy.person.kind.stopList": {
     "status": "mt",
     "srcHash": "3abaa313fc52"
+  },
+  "studio.privacy.person.kind.surfaceInvites": {
+    "status": "mt",
+    "srcHash": "3248231f76d9"
   },
   "studio.privacy.person.locked": {
     "status": "mt",
@@ -46631,9 +46671,21 @@
     "status": "mt",
     "srcHash": "b136609f0684"
   },
+  "studio.surfacesCard.inviteHeld": {
+    "status": "mt",
+    "srcHash": "7e6d023cb6d3"
+  },
   "studio.surfacesCard.inviteLabel": {
     "status": "mt",
     "srcHash": "06cde8fb001c"
+  },
+  "studio.surfacesCard.inviteNoMail": {
+    "status": "mt",
+    "srcHash": "29a7da894259"
+  },
+  "studio.surfacesCard.inviteSent": {
+    "status": "mt",
+    "srcHash": "0dd246e06e5d"
   },
   "studio.surfacesCard.makePrimary": {
     "status": "mt",

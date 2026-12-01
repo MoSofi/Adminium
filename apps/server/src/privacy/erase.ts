@@ -225,7 +225,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -478,6 +478,9 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
   const visits = byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0;
   if (visits > 0) goes.push({ kind: 'page-visits', count: visits });
+  // Their invitations to customer surfaces, by the address alone.
+  const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
+  if (invites > 0) goes.push({ kind: 'surface-invites', count: invites });
   const sends = (await campaignSendIds(deps.meta, address, people, byAddress)).length;
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
   // Every row of theirs, a kept one too: an order the law keeps stays, and its label is not that record.
@@ -590,7 +593,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   for (const row of people) deleted += await consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
   counts['consent'] = deleted;
   // Invitations to a customer surface's group: the address goes off every list it was on.
-  if (whole) await surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address));
+  if (whole) {
+    const invites = await surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address));
+    if (invites > 0) counts['surface-invites'] = invites;
+  }
 
   // 4. Campaign sends, downloads, files on their rows.
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());

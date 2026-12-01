@@ -3617,7 +3617,10 @@ export default {
     "invite": "Invitér",
     "addLabel": "Tilføj en flade",
     "addPlaceholder": "Forhandlere",
-    "add": "Tilføj"
+    "add": "Tilføj",
+    "inviteSent": "Invitation sendt til {email}.",
+    "inviteHeld": "{email} er på listen. Der er lige sendt flere invitationer til denne adresse, så ingen e-mail blev sendt denne gang.",
+    "inviteNoMail": "{email} er på listen, men ingen invitation kunne sendes. Tjek at denne flade har et domæne, at appen logger kunder ind via e-mail, og at e-mail er sat op."
   },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",
@@ -4806,7 +4809,8 @@ export default {
         "invitations": "Invitationer til undersøgelser",
         "answerFiles": "Filer sendt med formularsvar",
         "reviews": "Anmeldelser",
-        "shippingLabels": "Pakker og labels"
+        "shippingLabels": "Pakker og labels",
+        "surfaceInvites": "Invitationer til kundeflader"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
@@ -4855,7 +4859,8 @@ export default {
         "textRecords": "{count, plural, one {# sms-registrering} other {# sms-registreringer}}",
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
-        "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}"
+        "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
+        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",

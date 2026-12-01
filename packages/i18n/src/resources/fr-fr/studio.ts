@@ -3617,7 +3617,10 @@ export default {
     "invite": "Inviter",
     "addLabel": "Ajouter un espace",
     "addPlaceholder": "Professionnels",
-    "add": "Ajouter"
+    "add": "Ajouter",
+    "inviteSent": "Invitation envoyée à {email}.",
+    "inviteHeld": "{email} est sur la liste. Plusieurs invitations viennent d’être envoyées à cette adresse, aucun e-mail n’est donc parti cette fois.",
+    "inviteNoMail": "{email} est sur la liste, mais aucune invitation n’a pu partir. Vérifiez que cet espace a un domaine, que l’application connecte ses clients par e-mail et que l’e-mail est configuré."
   },
   "appSettings": {
     "notInstalled": "Cette app n’est pas installée",
@@ -4806,7 +4809,8 @@ export default {
         "invitations": "Invitations aux enquêtes",
         "answerFiles": "Fichiers envoyés avec les réponses aux formulaires",
         "reviews": "Avis",
-        "shippingLabels": "Colis et étiquettes"
+        "shippingLabels": "Colis et étiquettes",
+        "surfaceInvites": "Invitations aux espaces clients"
       },
       "onList": "oui",
       "rows": "{count, plural, one {# ligne} other {# lignes}}",
@@ -4855,7 +4859,8 @@ export default {
         "textRecords": "{count, plural, one {# enregistrement de SMS} other {# enregistrements de SMS}}",
         "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
-        "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}"
+        "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
+        "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
