@@ -23151,6 +23151,10 @@
     "status": "mt",
     "srcHash": "59e24217a743"
   },
+  "pay.backSoon": {
+    "status": "mt",
+    "srcHash": "5f0752dd9edc"
+  },
   "pay.bank.accountNumber": {
     "status": "mt",
     "srcHash": "25d74dd58e6d"
