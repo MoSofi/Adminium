@@ -47,6 +47,7 @@ import {
 } from '@adminium/ui';
 import {
   ArrowUpCircle,
+  GitFork,
   Upload,
   CheckCircle2,
   Copy,
@@ -86,6 +87,7 @@ import {
   appOverviewQuery,
   appSettingsKey,
   appSettingsQuery,
+  forkQuery,
   installedAppsQuery,
   patchAppSettings,
   putAppDomains,
@@ -111,6 +113,7 @@ import { FolderAccessCard } from './FolderAccessCard.js';
 import { AppIcon, CARD, CardTitle, workspacesHolding, workspacesOf } from './appPageParts.js';
 import { InstallScope, addressOf, splitAddress, useInstallId } from './installScope.js';
 import { AfterInstallCard, EditScreensCard, LookCard, WhatItAddedCard, monoDigits } from './OwnAppCards.js';
+import { CustomerScreensCard, ForkChangesCard, ForkDialog, ForkedPill, forkOffered, forkedVersionLine } from './ForkCards.js';
 import { RetiredAddress } from '../../apps/RetiredAddress.js';
 import { UninstallAppDialog } from './UninstallAppDialog.js';
 import { UpdateColumnsDialog } from './UpdateColumnsDialog.js';
@@ -209,9 +212,13 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
   const row = catalog.apps.find((candidate) => candidate.key === app.key && candidate.installed);
   const name = settings.name ?? app.name ?? row?.name ?? app.key;
   const disabled = app.status === 'disabled';
-  const updateTo = row?.updateTo ?? null;
-  // An app someone made, installed from its file: no catalogue to update from, a newer file instead.
-  const own = app.publisher?.id === LOCAL_PUBLISHER_ID && app.folder === undefined;
+  // The owner's own copy, and what may be made of one: the server decides (an older server answers nothing).
+  const fork = useQuery({ ...forkQuery(app.key, install), retry: false }).data ?? null;
+  const [forking, setForking] = useState(false);
+  const detached = fork?.app != null || row?.forked === 'app';
+  const updateTo = detached ? null : (row?.updateTo ?? null);
+  // An app someone made, installed from its file: no catalogue to update from, a newer file instead. A detached copy too.
+  const own = (app.publisher?.id === LOCAL_PUBLISHER_ID || detached) && app.folder === undefined;
   const fromFolder = app.folder !== undefined;
   const several = copies.length > 1;
   const database = app.connectionName ?? overview.connection?.name ?? null;
@@ -259,7 +266,9 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
           ? null
           : `${t('studio:apps.copies.on', 'on {database}', { database })}${holders.length === 0 ? '' : ` · ${holders.map((workspace) => workspace.name).join(', ')}`} · `
         : null}
-      {fromFolder ? (
+      {fork?.app != null && !fromFolder ? (
+        forkedVersionLine(fork)
+      ) : fromFolder ? (
         <>
           {t('studio:apps.page.versionOnly', 'Version {version}', { version: app.version })} · <FromFolder appKey={app.key} />
         </>
@@ -293,6 +302,8 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
                 <PauseCircle aria-hidden className="size-3" />
                 {t('studio:appSettings.statusDisabled', 'Disabled')}
               </Badge>
+            ) : fork?.app != null ? (
+              <ForkedPill appName={name} version={fork.app.version} className={STATUS_PILL} />
             ) : updateTo !== null && !own ? (
               <Badge tone="warn" className={STATUS_PILL}>
                 <ArrowUpCircle aria-hidden className="size-3" />
@@ -336,6 +347,13 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
               </a>
             </Button>
           )}
+          {/* The owner's own copy, where the server offers one: a Super Admin, self-hosted, one database. */}
+          {fork !== null && fork.app === null && forkOffered(fork.offer.app) ? (
+            <Button variant="secondary" className={HEADER_BUTTON} onClick={() => setForking(true)}>
+              <GitFork aria-hidden className="size-[15px]" />
+              {t('studio:apps.fork.action', 'Make your own copy')}
+            </Button>
+          ) : null}
           {fromFolder ? null : own ? (
             // An app someone made has no catalogue: a newer version comes as a file. Off, and said why, while the operator keeps uploads off.
             <OperatorOffTip off={uploadsOff} why={t('studio:ownCode.appsOff', 'Uploads are turned off on this server by its operator. Install apps from the catalog.')}>
@@ -369,6 +387,7 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
         </div>
       </header>
 
+      {forking && fork !== null ? <ForkDialog kind="app" state={fork} onClose={() => setForking(false)} onMade={setNotice} /> : null}
       <UpdateConsentDialog state={acquisition} />
       <UpdateColumnsDialog state={acquisition} />
       <AppAcquisitionAlerts state={acquisition} origin="installed" />
@@ -395,7 +414,9 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
           {app.sides.some((side) => side.side === 'customer') ? <CustomerSurfacesCard address={addressOf(app)} appName={name} /> : null}
           {/* An app of the folder, where no config file says who may have public access: a person allows it here. */}
           {fromFolder && settings.publicAccess?.decides === 'person' ? <FolderAccessCard appKey={app.key} onChanged={refresh} onNotice={setNotice} /> : null}
+          {fork === null ? null : <ForkChangesCard state={fork} />}
           <EditScreensCard appKey={app.key} appName={name} serverName={serverName} onNotice={setNotice} />
+          {fork === null ? null : <CustomerScreensCard state={fork} onNotice={setNotice} />}
           {own || several ? (
             <WhatItAddedCard
               overview={overview}
@@ -927,6 +948,14 @@ export function activityText(action: string, actor: string, subject?: string): s
       return t('studio:appSettings.activity.installFailed', 'An install by {actor} did not finish', { actor });
     case 'app.update-failed':
       return t('studio:appSettings.activity.updateFailed', 'An update by {actor} did not finish', { actor });
+    case 'app.forked':
+      return t('studio:appSettings.activity.forked', 'Made into your own copy by {actor}', { actor });
+    case 'app.customer-forked':
+      return t('studio:appSettings.activity.customerForked', 'Customer screens made your own by {actor}', { actor });
+    case 'app.customer-build':
+      return t('studio:appSettings.activity.customerBuild', 'A build of the customer screens uploaded by {actor}', { actor });
+    case 'app.customer-build-refused':
+      return t('studio:appSettings.activity.customerBuildRefused', 'A build of the customer screens by {actor} was refused', { actor });
     default:
       // Never the raw key: `app.add-on-step · owner@…` is the server's word, not a sentence.
       return t('studio:appSettings.activity.other', 'Changed by {actor}', { actor });

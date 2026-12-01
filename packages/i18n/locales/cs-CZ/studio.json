@@ -3674,7 +3674,11 @@
       "addOnUnnamed": "Doplněk – nastavil(a) {actor}",
       "installFailed": "Instalace od {actor} se nedokončila",
       "updateFailed": "Aktualizace od {actor} se nedokončila",
-      "other": "Změnil(a) {actor}"
+      "other": "Změnil(a) {actor}",
+      "forked": "Převedeno na vlastní kopii: {actor}",
+      "customerForked": "Zákaznické obrazovky převzal(a) {actor}",
+      "customerBuild": "Build zákaznických obrazovek nahrál(a) {actor}",
+      "customerBuildRefused": "Build zákaznických obrazovek od {actor} byl odmítnut"
     },
     "danger": "Nebezpečná zóna",
     "disabledNote": "Aplikace je vypnutá. Zapnutí vrátí přesně to, co tam bylo.",
@@ -6415,6 +6419,57 @@
     },
     "data": {
       "before": "{count, plural, one {# tabulka} few {# tabulky} many {# tabulky} other {# tabulek}}. {before} z nich tu byly před aplikací."
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} je nainstalovaná na více než jedné databázi. Vlastní kopie běží na jedné: nejdřív odeberte ostatní.",
+        "unfinished": "{app} je uprostřed instalace nebo aktualizace. Nejdřív ji dokončete."
+      },
+      "stops": {
+        "updates": "Všechny aktualizace aplikace {app}, včetně nových funkcí",
+        "security": "Bezpečnostní opravy: použijete je sami, nebo vůbec",
+        "customerUpdates": "Aktualizace zákaznických obrazovek: nové stránky a opravy se do vaší kopie dostanou, jen když je sami zabudujete",
+        "customerSecurity": "Bezpečnostní opravy zákaznických obrazovek: použijete je sami",
+        "publicApi": "Změna veřejného API aplikace může vaše obrazovky rozbít"
+      },
+      "made": "{app} je teď vaše vlastní kopie",
+      "madeCustomer": "Zákaznické obrazovky aplikace {app} jsou teď vaše",
+      "title": "Vytvořit vlastní kopii aplikace {app}?",
+      "customerTitle": "Převzít zákaznické obrazovky aplikace {app}?",
+      "body": "Vaše kopie začíná od verze {version} a běží na vašem vlastním serveru. Od té chvíle ji měníte a udržujete sami.",
+      "customerBody": "Místo obrazovek aplikace {app} {version} se zobrazuje váš vlastní build zákaznických obrazovek. Zbytek aplikace dál dostává aktualizace.",
+      "skinFirst": "Vzhled (skin) mění podobu a zachovává všechny aktualizace: Nastavení › Vzhled",
+      "stopsTitle": "Co skončí",
+      "returnTitle": "Návrat je migrace.",
+      "returnBody": "Pokud se budete chtít k aplikaci {app} vrátit, vaše data se přenesou a vaše změny zůstanou stranou.",
+      "returnCustomer": "Pro návrat k obrazovkám aplikace {app} odinstalujte svou kopii a aplikaci nainstalujte znovu.",
+      "typeName": "Pro potvrzení napište {name}",
+      "keep": "Dál dostávat aktualizace",
+      "keepCustomer": "Ponechat obrazovky aplikace",
+      "confirm": "Vytvořit vlastní kopii",
+      "confirmCustomer": "Převzít je",
+      "pill": "Vaše vlastní kopie aplikace {app} {version} · nedostává aktualizace",
+      "versionLine": "Odděleno {date} od verze {version}",
+      "versionLineNow": "Verze {current} · odděleno {date} od verze {version}",
+      "changesTitle": "Co se změnilo od oddělení",
+      "changesSince": "Oddělili jste se {date} od {app} {version}.",
+      "changesNone": "Od té doby nic nového v aplikaci {app}.",
+      "changesMissed": "V aplikaci {app}, ne ve vaší kopii",
+      "securityFix": "Bezpečnostní oprava",
+      "noNotes": "K této verzi nejsou poznámky.",
+      "buildDone": "Váš build zákaznických obrazovek se teď zobrazuje",
+      "customerCardTitle": "Vaše vlastní zákaznické obrazovky",
+      "customerOffer": "Zobrazujte místo obrazovek aplikace {app} vlastní build zákaznických obrazovek. Zbytek aplikace dál dostává aktualizace.",
+      "customerAction": "Převzít je",
+      "customerPill": "Vaše od verze {version} · tyto obrazovky nedostávají aktualizace",
+      "noBuild": "Zákazníci vidí obrazovky aplikace {app}, dokud nenahrajete svůj build.",
+      "buildLine": "Zobrazuje se váš build: {files, plural, one {# soubor} few {# soubory} other {# souborů}}, {size}, nahráno {when}, nahrál(a) {who}.",
+      "buildMissing": "Váš build na tomto serveru není: zákazníci vidí obrazovky aplikace {app}. Nahrajte ho znovu.",
+      "buildHow": "Sestavte zákaznickou část, zabalte složku se složkou customer/ příkazem npm pack a nahrajte soubor .tgz.",
+      "source": "Zdrojový kód aplikace {app} {version}:",
+      "upload": "Nahrát váš build",
+      "uploadAgain": "Nahrát nový build",
+      "action": "Vytvořit vlastní kopii"
     }
   },
   "publicWider": {

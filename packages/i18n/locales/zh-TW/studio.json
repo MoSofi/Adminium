@@ -3674,7 +3674,11 @@
       "addOnUnnamed": "{actor} 設定了一個擴充功能",
       "installFailed": "{actor} 的安裝未完成",
       "updateFailed": "{actor} 的更新未完成",
-      "other": "由 {actor} 變更"
+      "other": "由 {actor} 變更",
+      "forked": "由 {actor} 變為自有副本",
+      "customerForked": "由 {actor} 將客戶畫面變為自有",
+      "customerBuild": "由 {actor} 上傳了客戶畫面的建置",
+      "customerBuildRefused": "{actor} 上傳的客戶畫面建置被拒絕"
     },
     "danger": "危險操作",
     "disabledNote": "應用程式已關閉。啟用後將完全恢復原樣。",
@@ -6415,6 +6419,57 @@
     },
     "data": {
       "before": "{count, plural, other {共 # 張資料表}}，其中 {before} 張在應用程式之前就已存在。"
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} 安裝在多個資料庫上。自有副本只能在一個資料庫上執行：請先移除其他副本。",
+        "unfinished": "{app} 正在安裝或更新中。請先完成。"
+      },
+      "stops": {
+        "updates": "{app} 的所有更新，包括新功能",
+        "security": "安全性修正：由您自行套用，否則不會套用",
+        "customerUpdates": "客戶畫面的更新：新頁面和修正只有在您自行加入後才會進入您的副本",
+        "customerSecurity": "客戶畫面的安全性修正：由您自行套用",
+        "publicApi": "應用程式公開 API 的變更可能導致您的畫面出錯"
+      },
+      "made": "{app} 現在是您自己的副本",
+      "madeCustomer": "{app} 的客戶畫面現在歸您所有",
+      "title": "建立 {app} 的自有副本？",
+      "customerTitle": "將 {app} 的客戶畫面變為您自己的？",
+      "body": "您的副本從 {version} 開始，在您自己的伺服器上執行。此後由您自行修改和維護。",
+      "customerBody": "將以您自己建置的客戶畫面取代 {app} {version} 的客戶畫面。應用程式的其餘部分持續接收更新。",
+      "skinFirst": "外觀主題可改變外觀並保留所有更新：設定 › 外觀",
+      "stopsTitle": "將停止的項目",
+      "returnTitle": "回復代表遷移。",
+      "returnBody": "日後若要回到 {app}，您的資料會被遷移過去，您的修改不會保留。",
+      "returnCustomer": "若要回到 {app} 的畫面，請解除安裝您的副本並重新安裝該應用程式。",
+      "typeName": "輸入 {name} 以確認",
+      "keep": "繼續接收更新",
+      "keepCustomer": "保留應用程式的畫面",
+      "confirm": "建立我的副本",
+      "confirmCustomer": "變為我自己的",
+      "pill": "您自有的 {app} {version} 副本 · 不接收更新",
+      "versionLine": "於 {date} 從 {version} 分出",
+      "versionLineNow": "版本 {current} · 於 {date} 從 {version} 分出",
+      "changesTitle": "分出後的變化",
+      "changesSince": "您於 {date} 從 {app} {version} 分出。",
+      "changesNone": "此後 {app} 沒有新內容。",
+      "changesMissed": "在 {app} 中，但不在您的副本中",
+      "securityFix": "安全性修正",
+      "noNotes": "此版本沒有說明。",
+      "buildDone": "現在正在提供您建置的客戶畫面",
+      "customerCardTitle": "您自己的客戶畫面",
+      "customerOffer": "以您自己建置的客戶畫面取代 {app} 的客戶畫面。應用程式的其餘部分持續接收更新。",
+      "customerAction": "變為我自己的",
+      "customerPill": "自 {version} 起歸您所有 · 這些畫面不接收更新",
+      "noBuild": "在您上傳建置之前，客戶看到的是 {app} 的畫面。",
+      "buildLine": "正在提供您的建置：{files} 個檔案，{size}，由 {who} 於 {when} 上傳。",
+      "buildMissing": "您的建置不在此伺服器上：客戶看到的是 {app} 的畫面。請重新上傳。",
+      "buildHow": "建置客戶端，用 npm pack 打包包含 customer/ 的資料夾，然後上傳 .tgz 檔案。",
+      "source": "{app} {version} 的原始碼：",
+      "upload": "上傳您的建置",
+      "uploadAgain": "上傳新的建置",
+      "action": "建立自有副本"
     }
   },
   "publicWider": {

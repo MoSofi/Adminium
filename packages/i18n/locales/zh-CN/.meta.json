@@ -28119,6 +28119,18 @@
     "status": "mt",
     "srcHash": "8237721cf71b"
   },
+  "studio.appSettings.activity.customerBuild": {
+    "status": "mt",
+    "srcHash": "5f6d46a44463"
+  },
+  "studio.appSettings.activity.customerBuildRefused": {
+    "status": "mt",
+    "srcHash": "feff140d0719"
+  },
+  "studio.appSettings.activity.customerForked": {
+    "status": "mt",
+    "srcHash": "ff28bc8149a8"
+  },
   "studio.appSettings.activity.disabled": {
     "status": "mt",
     "srcHash": "db4c91a9c2ff"
@@ -28130,6 +28142,10 @@
   "studio.appSettings.activity.enabled": {
     "status": "mt",
     "srcHash": "7ca3e76db6cb"
+  },
+  "studio.appSettings.activity.forked": {
+    "status": "mt",
+    "srcHash": "96151bbe608c"
   },
   "studio.appSettings.activity.installFailed": {
     "status": "mt",
@@ -28694,6 +28710,186 @@
   "studio.apps.editable.title": {
     "status": "mt",
     "srcHash": "b4453783240a"
+  },
+  "studio.apps.fork.action": {
+    "status": "mt",
+    "srcHash": "79b859b8593f"
+  },
+  "studio.apps.fork.body": {
+    "status": "mt",
+    "srcHash": "dcb39a0e34a8"
+  },
+  "studio.apps.fork.buildDone": {
+    "status": "mt",
+    "srcHash": "d022dfbd6868"
+  },
+  "studio.apps.fork.buildHow": {
+    "status": "mt",
+    "srcHash": "77ceed932cbb"
+  },
+  "studio.apps.fork.buildLine": {
+    "status": "mt",
+    "srcHash": "62327834d6fe"
+  },
+  "studio.apps.fork.buildMissing": {
+    "status": "mt",
+    "srcHash": "08f7058d3de6"
+  },
+  "studio.apps.fork.changesMissed": {
+    "status": "mt",
+    "srcHash": "1f67d0c9d971"
+  },
+  "studio.apps.fork.changesNone": {
+    "status": "mt",
+    "srcHash": "27a0672ca429"
+  },
+  "studio.apps.fork.changesSince": {
+    "status": "mt",
+    "srcHash": "71f6954265da"
+  },
+  "studio.apps.fork.changesTitle": {
+    "status": "mt",
+    "srcHash": "3295a8654114"
+  },
+  "studio.apps.fork.confirm": {
+    "status": "mt",
+    "srcHash": "4e42cd17ab52"
+  },
+  "studio.apps.fork.confirmCustomer": {
+    "status": "mt",
+    "srcHash": "47c4edc24375"
+  },
+  "studio.apps.fork.customerAction": {
+    "status": "mt",
+    "srcHash": "47c4edc24375"
+  },
+  "studio.apps.fork.customerBody": {
+    "status": "mt",
+    "srcHash": "c570c2d38839"
+  },
+  "studio.apps.fork.customerCardTitle": {
+    "status": "mt",
+    "srcHash": "7675974266a6"
+  },
+  "studio.apps.fork.customerOffer": {
+    "status": "mt",
+    "srcHash": "3b32260986ff"
+  },
+  "studio.apps.fork.customerPill": {
+    "status": "mt",
+    "srcHash": "28aa745d7670"
+  },
+  "studio.apps.fork.customerTitle": {
+    "status": "mt",
+    "srcHash": "14794b8a9959"
+  },
+  "studio.apps.fork.keep": {
+    "status": "mt",
+    "srcHash": "ecf670dc9227"
+  },
+  "studio.apps.fork.keepCustomer": {
+    "status": "mt",
+    "srcHash": "3373dbdd408b"
+  },
+  "studio.apps.fork.made": {
+    "status": "mt",
+    "srcHash": "483943d7cbe1"
+  },
+  "studio.apps.fork.madeCustomer": {
+    "status": "mt",
+    "srcHash": "efe79a6077cc"
+  },
+  "studio.apps.fork.noBuild": {
+    "status": "mt",
+    "srcHash": "45539b317c43"
+  },
+  "studio.apps.fork.noNotes": {
+    "status": "mt",
+    "srcHash": "9785a53c460a"
+  },
+  "studio.apps.fork.pill": {
+    "status": "mt",
+    "srcHash": "3192021eba21"
+  },
+  "studio.apps.fork.refused.several": {
+    "status": "mt",
+    "srcHash": "546bed1e1bb5"
+  },
+  "studio.apps.fork.refused.unfinished": {
+    "status": "mt",
+    "srcHash": "9317824ab331"
+  },
+  "studio.apps.fork.returnBody": {
+    "status": "mt",
+    "srcHash": "6270a575d643"
+  },
+  "studio.apps.fork.returnCustomer": {
+    "status": "mt",
+    "srcHash": "0a6f10b54d18"
+  },
+  "studio.apps.fork.returnTitle": {
+    "status": "mt",
+    "srcHash": "45381fd943e5"
+  },
+  "studio.apps.fork.securityFix": {
+    "status": "mt",
+    "srcHash": "13a8f5608d25"
+  },
+  "studio.apps.fork.skinFirst": {
+    "status": "mt",
+    "srcHash": "53e1c0649dc3"
+  },
+  "studio.apps.fork.source": {
+    "status": "mt",
+    "srcHash": "7766d3b1d2ac"
+  },
+  "studio.apps.fork.stops.customerSecurity": {
+    "status": "mt",
+    "srcHash": "9c0acb800fd3"
+  },
+  "studio.apps.fork.stops.customerUpdates": {
+    "status": "mt",
+    "srcHash": "733ce7be4288"
+  },
+  "studio.apps.fork.stops.publicApi": {
+    "status": "mt",
+    "srcHash": "e20563cfbcc2"
+  },
+  "studio.apps.fork.stops.security": {
+    "status": "mt",
+    "srcHash": "75044f199f5e"
+  },
+  "studio.apps.fork.stops.updates": {
+    "status": "mt",
+    "srcHash": "fdfe6aa87cbb"
+  },
+  "studio.apps.fork.stopsTitle": {
+    "status": "mt",
+    "srcHash": "47583d92f67e"
+  },
+  "studio.apps.fork.title": {
+    "status": "mt",
+    "srcHash": "81dc4181c8e9"
+  },
+  "studio.apps.fork.typeName": {
+    "status": "mt",
+    "srcHash": "163ceb78215e"
+  },
+  "studio.apps.fork.upload": {
+    "status": "mt",
+    "srcHash": "910af76a1264"
+  },
+  "studio.apps.fork.uploadAgain": {
+    "status": "mt",
+    "srcHash": "4d55a8ae5843"
+  },
+  "studio.apps.fork.versionLine": {
+    "status": "mt",
+    "srcHash": "afe00967570a"
+  },
+  "studio.apps.fork.versionLineNow": {
+    "status": "mt",
+    "srcHash": "f9e05b2c0727"
   },
   "studio.apps.look.body": {
     "status": "mt",

@@ -24,6 +24,7 @@ import { auditRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
+import { isDetached } from '../../apps/forks.js';
 import { FOLDER_SOURCE } from '../../apps/install-service.js';
 import { collectKnownSecrets } from '../../apps/save/gates/secrets.js';
 import type { AppStore } from '../../apps/store.js';
@@ -187,7 +188,8 @@ export function ownSurfaceRoutes(deps: OwnSurfaceRoutesDeps): FastifyPluginAsync
           throw new ValidationFailedError(`This file of "${key}" carries no source, so there is nothing to make editable.`, { reason: 'NO_SOURCE' });
         }
         if (state.state === 'refused' || deps.projectRoot === null) throw editableRefusal(state.reason ?? 'NO_PROJECT', key, state.installs);
-        const { files } = await copySourceToFolder(deps.store, deps.projectRoot, key, install.row.version);
+        // A detached copy's folder says it is the owner's (`apps/forks.ts`).
+        const { files } = await copySourceToFolder(deps.store, deps.projectRoot, key, install.row.version, { asOwn: isDetached(install) });
         // From now on the app is the folder's: the project's reconcile applies it, and uploads of the key are refused.
         await manifests.setSource(install.row.id, FOLDER_SOURCE);
         await audit(request, 'app.made-editable', { key, version: install.row.version, folder: state.folder, files });

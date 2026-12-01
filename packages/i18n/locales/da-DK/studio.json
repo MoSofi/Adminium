@@ -3674,7 +3674,11 @@
       "addOnUnnamed": "En tilføjelse sat op af {actor}",
       "installFailed": "En installation af {actor} blev ikke færdig",
       "updateFailed": "En opdatering af {actor} blev ikke færdig",
-      "other": "Ændret af {actor}"
+      "other": "Ændret af {actor}",
+      "forked": "Gjort til din egen kopi af {actor}",
+      "customerForked": "Kundeskærme overtaget af {actor}",
+      "customerBuild": "Build af kundeskærmene uploadet af {actor}",
+      "customerBuildRefused": "Et build af kundeskærmene fra {actor} blev afvist"
     },
     "danger": "Farezone",
     "disabledNote": "Appen er slået fra. Aktivér bringer præcis det tilbage, der var.",
@@ -6415,6 +6419,57 @@
     },
     "data": {
       "before": "{count, plural, one {# tabel} other {# tabeller}}. {before} af dem var her før appen."
+    },
+    "fork": {
+      "refused": {
+        "several": "{app} er installeret på mere end én database. En egen kopi kører på én: fjern de andre først.",
+        "unfinished": "{app} er midt i en installation eller en opdatering. Gør den færdig først."
+      },
+      "stops": {
+        "updates": "Alle opdateringer af {app}, nye funktioner inklusive",
+        "security": "Sikkerhedsrettelser: du lægger dem selv ind, eller slet ikke",
+        "customerUpdates": "Opdateringer af kundeskærmene: nye sider og rettelser når kun din kopi, hvis du selv bygger dem ind",
+        "customerSecurity": "Sikkerhedsrettelser af kundeskærmene: du lægger dem selv ind",
+        "publicApi": "En ændring i appens offentlige API kan ødelægge dine skærme"
+      },
+      "made": "{app} er nu din egen kopi",
+      "madeCustomer": "Kundeskærmene i {app} er nu dine egne",
+      "title": "Lav din egen kopi af {app}?",
+      "customerTitle": "Gør kundeskærmene i {app} til dine egne?",
+      "body": "Din kopi starter fra {version} og kører på din egen server. Fra da af er det dig, der ændrer og vedligeholder den.",
+      "customerBody": "Dit eget build af kundeskærmene vises i stedet for dem fra {app} {version}. Resten af appen får fortsat opdateringer.",
+      "skinFirst": "Et skin ændrer udseendet og beholder alle opdateringer: Indstillinger › Udseende",
+      "stopsTitle": "Hvad der stopper",
+      "returnTitle": "At vende tilbage er en flytning.",
+      "returnBody": "For at vende tilbage til {app} senere flyttes dine data over, og dine ændringer bliver tilbage.",
+      "returnCustomer": "For at vende tilbage til skærmene i {app} afinstallerer du din kopi og installerer appen igen.",
+      "typeName": "Skriv {name} for at acceptere",
+      "keep": "Bliv ved med at få opdateringer",
+      "keepCustomer": "Behold appens skærme",
+      "confirm": "Lav min egen kopi",
+      "confirmCustomer": "Gør dem til mine egne",
+      "pill": "Din egen kopi af {app} {version} · får ingen opdateringer",
+      "versionLine": "Kopieret {date} fra {version}",
+      "versionLineNow": "Version {current} · kopieret {date} fra {version}",
+      "changesTitle": "Hvad der er ændret, siden du kopierede",
+      "changesSince": "Du kopierede {date} fra {app} {version}.",
+      "changesNone": "Intet nyt fra {app} siden da.",
+      "changesMissed": "I {app}, ikke i din kopi",
+      "securityFix": "Sikkerhedsrettelse",
+      "noNotes": "Ingen noter til denne version.",
+      "buildDone": "Dit build af kundeskærmene vises nu",
+      "customerCardTitle": "Dine egne kundeskærme",
+      "customerOffer": "Vis dit eget build af kundeskærmene i stedet for dem fra {app}. Resten af appen får fortsat opdateringer.",
+      "customerAction": "Gør dem til mine egne",
+      "customerPill": "Dine egne siden {version} · disse skærme får ingen opdateringer",
+      "noBuild": "Kunderne ser skærmene fra {app}, indtil du uploader dit build.",
+      "buildLine": "Dit build vises: {files, plural, one {# fil} other {# filer}}, {size}, uploadet {when} af {who}.",
+      "buildMissing": "Dit build er ikke på denne server: kunderne ser skærmene fra {app}. Upload det igen.",
+      "buildHow": "Byg kundesiden, pak mappen med customer/ med npm pack, og upload .tgz-filen.",
+      "source": "Kildekoden til {app} {version}:",
+      "upload": "Upload dit build",
+      "uploadAgain": "Upload et nyt build",
+      "action": "Lav din egen kopi"
     }
   },
   "publicWider": {

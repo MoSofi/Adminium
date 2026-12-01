@@ -55,6 +55,12 @@ export interface InstalledAppRef {
   version: string;
   /** The manifest row's status; an `installing` row is not served. Absent = installed. */
   status?: string;
+  /**
+   * The owner's own build of the customer side (`apps/forks.ts`): served in
+   * place of the package's `customer/`, under the same mount. Absent: the
+   * package's own.
+   */
+  customerRoot?: string;
 }
 
 /**
@@ -74,7 +80,7 @@ export function surfacesOfInstalled(files: Pick<AppFiles, 'dirFor'>, ref: Instal
 
   const found: HostedSurface[] = [];
   for (const side of SURFACE_SIDES) {
-    const root = join(dir, side);
+    const root = side === 'customer' && ref.customerRoot !== undefined ? ref.customerRoot : join(dir, side);
     // The `index.html` test, not a directory test — the same rule discovery
     // uses: an empty `customer/` must not register a mount that 404s.
     if (!existsSync(join(root, 'index.html'))) continue;

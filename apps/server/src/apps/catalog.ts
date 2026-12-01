@@ -104,6 +104,10 @@ export const appCatalogEntrySchema = z
       .object({ version: z.string().regex(EXACT_VERSION_PATTERN), minAdminiumVersion: z.string().regex(EXACT_VERSION_PATTERN) })
       .strict()
       .optional(),
+    /** Each release's line, newest first, where the shelf says: "what changed since you forked" on an own copy's page. */
+    changes: z
+      .array(z.object({ version: z.string().regex(EXACT_VERSION_PATTERN), line: localized, security: z.boolean().optional() }).strict())
+      .optional(),
   })
   .strict();
 
@@ -176,6 +180,7 @@ export function appCatalogFromShelf(shelf: ParsedShelf<AppItemWire>): AppCatalog
           suggests: release.addOns.suggests.map((need) => need.key),
         },
         ...(item.newerRelease === undefined ? {} : { newerRelease: item.newerRelease }),
+        ...(item.changes === undefined ? {} : { changes: item.changes.map((change) => ({ version: change.version, line: change.line, ...(change.security === true ? { security: true } : {}) })) }),
         ...(typeof item.links.repo === 'string' && item.links.repo !== '' ? { repo: item.links.repo } : {}),
         ...(firstShot === undefined ? {} : { shot: { src: firstShot.src, label: firstShot.label ?? {} } }),
         ...(typeof item.links.demo === 'string' && item.links.demo !== '' ? { demo: item.links.demo } : {}),

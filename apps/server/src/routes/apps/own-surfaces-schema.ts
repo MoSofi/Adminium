@@ -34,6 +34,10 @@ export const editableReply = z.object({
   folder: z.string(),
   /** With `SEVERAL_INSTALLS`: on how many databases the app is. */
   installs: z.number().int().optional(),
+  /** The app still takes its publisher's updates (from 0.3.83). */
+  catalog: z.literal(true).optional(),
+  /** Its customer side takes a skin package (from 0.3.83). */
+  skins: z.literal(true).optional(),
 });
 
 export const makeEditableReply = z.object({

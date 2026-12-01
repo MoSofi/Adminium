@@ -132,6 +132,23 @@ describe.each([
   });
 });
 
+describe.each([
+  ['trial mode', TRIAL, 'trial-mode'],
+  ['the hosted profile', HOSTED, 'hosted-mode'],
+] as const)('an own copy of an app under %s', { timeout: 60_000 }, (_name, env, reason) => {
+  it('is refused with OFF_BY_OPERATOR before anything is looked up, and so is a build of its customer screens', async () => {
+    const call = await server(env);
+    const made = await call('POST', '/api/v1/apps/maker-shop/fork', { kind: 'app', confirm: 'Maker Shop' });
+    expect(made.status).toBe(403);
+    expect(made.body['error']).toMatchObject({ code: 'OFF_BY_OPERATOR', details: { question: 'ownBuilds', reason } });
+    const customer = await call('POST', '/api/v1/apps/maker-shop/fork', { kind: 'customer', confirm: 'Maker Shop' });
+    expect(customer.status).toBe(403);
+    const build = await call('POST', '/api/v1/apps/maker-shop/fork/customer-build', Buffer.from('not a build'), OCTET);
+    expect(build.status).toBe(403);
+    expect(build.body['error']).toMatchObject({ code: 'OFF_BY_OPERATOR', details: { question: 'ownBuilds', reason } });
+  });
+});
+
 describe('package uploads on an ordinary server', { timeout: 60_000 }, () => {
   it('reach the upload itself, and /system/info says they are taken', async () => {
     const call = await server({ ADMINIUM_SETUP_TOKEN: TOKEN });

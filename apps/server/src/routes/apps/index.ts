@@ -99,6 +99,7 @@ import {
   type UnavailableApp,
 } from '../../apps/catalog.js';
 import { addOnsHereFor, asInstalledHere, partsLeftOut, planModulesOf, planWholeOf, tickedByDefault } from '../../apps/app-modules.js';
+import { forkOf, heldPublisherOf, isDetached } from '../../apps/forks.js';
 import { surfacesOfInstalled } from '../../apps/installed.js';
 import { afterInstallView, rightOf as afterInstallRightOf } from '../../apps/after-install-view.js';
 import { INSTANCE_EVENTS, carriesInstance, instanceValuesNow, undoInstance } from '../../apps/manifest-instance.js';
@@ -342,7 +343,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
      * assignment made inside a callback, and would read a `let` as never
      * assigned on every line below this call.
      */
-    const read: { manifest?: Manifest } = {};
+    const read: { manifest?: Manifest; puttingBack?: boolean } = {};
     // What is installed, read BEFORE the stage: `identify` runs inside it
     // and cannot wait on the meta store.
     const installedRows = await manifests.list('app');
@@ -353,7 +354,19 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
     // While the operator checks uploads, the bytes of each installed version.
     const installedBytes = new Map<string, string | null>();
     if (reviews.on) for (const one of installedRows) installedBytes.set(`${one.row.manifestKey}@${one.row.version}`, await reviews.integrityOf('app', one.row.manifestKey, one.row.version));
-    const installedPublishers = new Map(installedRows.map((installed) => [installed.row.manifestKey, publisherIdOf(installed.document)]));
+    // A detached copy's publisher is `local`: the owner's own (`apps/forks.ts`).
+    const installedPublishers = new Map(installedRows.map((installed) => [installed.row.manifestKey, heldPublisherOf(installed)]));
+    /*
+     * Detached copies, by key, with the version each runs when its files are
+     * not on this server: a restore from an export, or a wiped volume. Its
+     * publisher's package of exactly that version puts the files back; the
+     * record keeps it detached, so this re-attaches nothing.
+     */
+    const detachedKeys = new Set(installedRows.filter((installed) => isDetached(installed)).map((installed) => installed.row.manifestKey));
+    const missingDetached = new Map<string, string>();
+    for (const installed of installedRows) {
+      if (isDetached(installed) && !(await files.has(installed.row.manifestKey, installed.row.version))) missingDetached.set(installed.row.manifestKey, installed.row.version);
+    }
     // Keys an install runs from the project folder, as well as the folders the build lists: a copy made editable here is the folder's at once.
     const folderKeys = new Set(installedRows.filter((installed) => installed.row.source === FOLDER_SOURCE).map((installed) => installed.row.manifestKey));
     // The keys the cached catalogue lists, when there is one: a self-made
@@ -436,13 +449,16 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             );
           }
           // Only against a row that is there: with none, there is nobody to take over from.
-          const changed = installedPublishers.has(manifest.key)
+          const puttingBack = missingDetached.get(manifest.key) === manifest.version;
+          read.puttingBack = puttingBack;
+          const changed = installedPublishers.has(manifest.key) && !puttingBack
             ? publisherChangeRefusal(manifest, installedPublishers.get(manifest.key) ?? null)
             : null;
           if (changed !== null) throw changed;
-          // Another version of this key already in the store (bundled, downloaded, uploaded) decides whose key it is.
+          // Another version of this key already in the store (bundled, downloaded, uploaded) decides whose key it is,
+          // except for a detached copy: the store holds the publisher's file it started from, and the owner's go over it.
           const stagedPublisher = stagedPublishers.get(manifest.key);
-          if (stagedPublisher !== undefined && stagedPublisher !== manifest.publisher.id) {
+          if (!detachedKeys.has(manifest.key) && stagedPublisher !== undefined && stagedPublisher !== manifest.publisher.id) {
             throw new ValidationFailedError(
               `A package of "${manifest.key}" from the publisher "${stagedPublisher}" is already on this server, and this one says ` +
                 `"${manifest.publisher.id}". Discard that package first, or give this app another key.`,
@@ -530,6 +546,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       userId,
       userLabel,
     );
+
+    // A detached copy's lost files, put back: served again at once, as they were.
+    if (read.puttingBack === true) await deps.installed.refresh();
 
     // Where it goes: nowhere yet, over every copy, or onto a database without one.
     const copies = copiesByKey.get(key) ?? [];
@@ -1057,11 +1076,25 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         }
 
         apps.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        /*
+         * AN OWN COPY IS OFFERED NOTHING: a detached app takes no update from
+         * its publisher, from disk or from the catalogue, nor is it told of a
+         * release a newer Adminium could take. One whose customer screens
+         * are the owner's build keeps its updates (the build stays served).
+         */
+        const forkedByKey = new Map<string, 'app' | 'customer'>();
+        for (const installed of rows) {
+          const fork = forkOf(installed);
+          if (fork?.app !== undefined) forkedByKey.set(installed.row.manifestKey, 'app');
+          else if (fork?.customer !== undefined && !forkedByKey.has(installed.row.manifestKey)) forkedByKey.set(installed.row.manifestKey, 'customer');
+        }
         // A status row per copy, one per database.
         const withCopies = [];
         for (const entry of apps) {
           const copies = entry.installed ? await copiesOf(entry.key) : [];
-          withCopies.push({ ...entry, installs: copies.map(({ document: _document, ...copy }) => copy) });
+          const forked = entry.installed ? (forkedByKey.get(entry.key) ?? null) : null;
+          const offers = forked === 'app' ? { updateTo: null, updateStaged: false, needsNewerAdminium: null, cannotUpdate: null } : {};
+          withCopies.push({ ...entry, ...offers, ...(forked === null ? {} : { forked }), installs: copies.map(({ document: _document, ...copy }) => copy) });
         }
         return {
           apps: withCopies,
@@ -1147,6 +1180,10 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             `"${key}" is an app of this project (apps/${key}/). A package of it would never be served.`,
             { reason: 'KEY_IN_PROJECT' },
           );
+        }
+        // A detached copy takes nothing from the catalogue again: a download would only sit in the store.
+        if ((await manifests.listByKey(key)).some((installed) => installed.row.kind === 'app' && isDetached(installed))) {
+          throw new ConflictError(`"${key}" here is your own copy, which takes no update from the catalogue.`, 'CONFLICT', { reason: 'FORKED' });
         }
         if (deps.catalog === undefined || !(await deps.catalog.isEnabled())) {
           throw new ValidationFailedError(
@@ -2674,6 +2711,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
          * list shows and the operator can discard.
          */
         await manifests.uninstall(row.row.id);
+        // The owner's own customer build goes with its install: the row that named it is gone.
+        await deps.forkBuilds?.prune(row.row.id).catch((error: unknown) => request.log.warn({ err: error, key }, 'app uninstalled, but its own customer build was not removed'));
         /*
          * A failed file removal no longer fails the uninstall:
          * the row is already gone, and answering 500 here left the operator

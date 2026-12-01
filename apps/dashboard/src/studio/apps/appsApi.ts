@@ -191,6 +191,8 @@ export interface CatalogApp {
   needsNewerAdminium: { version: string; minAdminiumVersion: string } | null;
   /** A newer release on disk that cannot update the installed version in place (its `updatesFrom` leaves it out). */
   cannotUpdate?: { version: string; updatesFrom: string } | null;
+  /** The owner's own copy: `app` takes no update at all, `customer` serves the owner's customer screens. Absent from an older server. */
+  forked?: 'app' | 'customer' | null;
   /** `coming-soon`: listed by the site, nothing to download yet. */
   availability?: 'installable' | 'coming-soon' | undefined;
   /** The catalogue's icon, as SVG path data; null when only the disk knows the row. */
@@ -579,6 +581,10 @@ export interface EditableState {
   reason?: 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
   folder: string;
   installs?: number;
+  /** The app still takes its publisher's updates: the confirm says what stops. Absent from an older server. */
+  catalog?: true;
+  /** Its customer side takes a skin package: the confirm offers one first. */
+  skins?: true;
 }
 
 export const editableKey = (key: string, install: string | null = null) => ['app-editable', key, install] as const;
@@ -596,6 +602,70 @@ export function makeEditable(key: string, install: string | null = null): Promis
 }
 
 export { packProjectApp, packedFileUrl, type PackedAppFile } from '../../apps/appFilesApi.js';
+
+// ── An own copy ─────────────────────────────────────────────────────────────
+
+/** Why an own copy is not offered. Mirrors `FORK_REFUSALS` (`routes/apps/forks.ts`). */
+export type ForkRefusal = 'OFF_BY_OPERATOR' | 'FORK_SUPER_ADMIN' | 'FORK_SEVERAL_INSTALLS' | 'FORK_OWN_APP' | 'FORK_NO_CUSTOMER_SIDE' | 'FORK_UNFINISHED' | 'ALREADY_FORKED';
+export type ForkKind = 'app' | 'customer';
+
+/** One install's own copy: what is offered, what was made, and what the publisher released since. Mirrors `forkStateReply`. */
+export interface ForkState {
+  key: string;
+  /** The words to type: the app's name. */
+  name: string;
+  version: string;
+  offer: Record<ForkKind, { allowed: boolean; reason?: ForkRefusal }>;
+  app: { at: number; byLabel: string; version: string } | null;
+  customer: {
+    at: number;
+    byLabel: string;
+    version: string;
+    build: { at: number; byLabel: string; bytes: number; files: number; integrity: string; served: boolean } | null;
+  } | null;
+  changes: { version: string; line: string | null; security: boolean }[];
+  repo: string | null;
+}
+
+export const forkKey = (key: string, install: string | null = null) => ['app-fork', key, install] as const;
+
+export function forkQuery(key: string, install: string | null = null) {
+  return queryOptions({
+    queryKey: forkKey(key, install),
+    queryFn: () => api.get<ForkState>(`/api/v1/apps/${encodeURIComponent(key)}/fork`, installOptions(install)),
+  });
+}
+
+/** Make the copy: the whole app detached in place, or its customer screens. `confirm` is the app's name, typed. */
+export function makeFork(key: string, kind: ForkKind, confirm: string, install: string | null = null) {
+  return api.post<Pick<ForkState, 'key' | 'app' | 'customer'>>(`/api/v1/apps/${encodeURIComponent(key)}/fork`, { kind, confirm }, installOptions(install));
+}
+
+/**
+ * Upload the owner's build of the customer screens: the `.tgz` `npm pack`
+ * makes of a folder holding `customer/`. A raw body, as an app's upload is,
+ * with its own CSRF header.
+ */
+export async function uploadCustomerBuild(key: string, file: File | Blob, install: string | null = null): Promise<{ key: string; integrity: string; bytes: number; files: number }> {
+  const response = await fetch(`/api/v1/apps/${encodeURIComponent(key)}/fork/customer-build`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...csrfHeaders(), ...(installOptions(install)?.headers ?? {}) },
+    body: file,
+  });
+  const body = (await response.json().catch(() => null)) as ({ key: string; integrity: string; bytes: number; files: number } & { error?: { code?: unknown; message?: unknown; details?: unknown } }) | null;
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      typeof body?.error?.code === 'string' ? body.error.code : 'UPLOAD_FAILED',
+      typeof body?.error?.message === 'string' ? body.error.message : `Upload failed with status ${String(response.status)}.`,
+      null,
+      body?.error?.details,
+    );
+  }
+  if (body === null) throw new Error('The server returned nothing.');
+  return body;
+}
 
 // ── Sample data ─────────────────────────────────────────────────────────────
 

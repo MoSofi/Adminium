@@ -113,6 +113,29 @@ describe('parseShelf', () => {
     expect(parsed?.items[0]?.art).toEqual({ tint: '#123456', iconPaths: ['M0 0h1'], shots: [] });
   });
 
+  it('reads what each release changed, and drops a list it cannot read without costing the item', () => {
+    const release = {
+      version: '0.3.1',
+      integrity: INTEGRITY,
+      categories: ['operations'],
+      capabilities: [],
+      publisher: 'Adminium',
+      sides: ['staff', 'customer'],
+      minAdminiumVersion: '0.3.0',
+      addOns: { requires: [], suggests: [], features: [] },
+    };
+    const changes = [
+      { version: '0.3.1', line: { en: 'Fixes a way to read another basket', de: 'Behebt…' }, security: true },
+      { version: '0.3.0', line: { en: 'Gift cards' } },
+    ];
+    const parsed = parseShelf(appItemWireSchema, shelf([{ ...addOnItem(), kind: 'app', key: 'maker-shop', release, changes }]));
+    expect(parsed?.skipped).toEqual([]);
+    expect(parsed?.items[0]?.changes).toEqual(changes);
+    const unreadable = parseShelf(appItemWireSchema, shelf([{ ...addOnItem(), kind: 'app', key: 'maker-shop', release, changes: [{ version: 'latest', line: 'x' }] }]));
+    expect(unreadable?.skipped).toEqual([]);
+    expect(unreadable?.items[0]?.changes).toBeUndefined();
+  });
+
   it('is null for a document in any other format, the frozen feeds included', () => {
     expect(parseShelf(addOnItemWireSchema, { schemaVersion: 3, generatedAt: 'x', addOns: [] })).toBeNull();
     expect(parseShelf(addOnItemWireSchema, { format: 'adminium-marketplace/2', generatedAt: 'x', items: [] })).toBeNull();

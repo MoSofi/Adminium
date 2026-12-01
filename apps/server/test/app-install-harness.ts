@@ -19,6 +19,7 @@ import { AdapterRegistry, type AdapterProvider } from '@adminium/engine/adapter'
 import { connectionTenantConfig, createSqliteMetaDb, firstRun, manifestsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { createAppFiles, type FolderApp } from '../src/apps/app-files.js';
+import { createForkBuilds, installedRefOf } from '../src/apps/forks.js';
 import { createInstalledApps } from '../src/apps/installed.js';
 import { createAppSchemaTarget } from '../src/apps/schema-target.js';
 import { createAppStore } from '../src/apps/store.js';
@@ -174,6 +175,7 @@ export async function installHarness(dialect: Dialect, options: HarnessOptions =
     if (can !== undefined) (request as { can?: unknown }).can = async (permission: string) => can(permission);
   });
   const store = createAppStore({ dataDir });
+  const forkBuilds = createForkBuilds({ dataDir });
   const appFiles = createAppFiles({ store, ...(options.folder === undefined ? {} : { folder: options.folder }) });
   const sampleDeps: SampleDataDeps = { meta, manager, store, appFiles, files: memoryFiles };
   const manifests = manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v });
@@ -189,8 +191,10 @@ export async function installHarness(dialect: Dialect, options: HarnessOptions =
     installed: createInstalledApps({
       store,
       files: appFiles,
-      list: async () => (await manifests.list('app')).map((m) => ({ key: m.row.manifestKey, version: m.row.version, status: m.row.status })),
+      // As the server lists them: an install whose customer screens are the owner's build serves that build.
+      list: async () => (await manifests.list('app')).map((m) => installedRefOf(m, forkBuilds)),
     }),
+    forkBuilds,
     credentialCrypto: { encrypt: (v) => v, decrypt: (v) => v },
     directoryKeys: () => [],
     serverVersion: '0.4.0',

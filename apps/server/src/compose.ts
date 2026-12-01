@@ -206,6 +206,7 @@ import { carryOverTrust, trustCarryOverCandidates } from './add-ons/trust-carry-
 import { createPackageCopies } from './add-ons/package-copies.js';
 import { createAppFiles } from './apps/app-files.js';
 import { createInstalledApps } from './apps/installed.js';
+import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
 import { createAppCatalogClient } from './apps/catalog.js';
 import { createAppStore } from './apps/store.js';
@@ -539,6 +540,7 @@ import { appSaveRoutes } from './routes/apps/save.js';
 import { exportEverythingRoutes } from './routes/export/everything.js';
 import { createExportEverything } from './export/everything.js';
 import { archiveSigningKey } from './archive/mac.js';
+import { appForkRoutes } from './routes/apps/forks.js';
 import { ownSurfaceRoutes } from './routes/apps/own-surfaces.js';
 import { publicApiRegistrationBlocked, publicRoutes } from './routes/public/index.js';
 import type { PublicRateLimiter } from './public-api/limiter.js';
@@ -938,6 +940,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * it.
    */
   const appStore = createAppStore({ dataDir: env.ADMINIUM_DATA_DIR });
+  // The owners' own builds of an install's customer screens (`apps/forks.ts`).
+  const forkBuilds = createForkBuilds({ dataDir: env.ADMINIUM_DATA_DIR });
   /*
    * A project folder can carry apps of its own. Their files are the folder's
    * and its build's, never a package in the store, so every reader of an
@@ -979,11 +983,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     list: async () => {
       outboxesChanged();
       publicSidesChanged();
-      return (await appManifests.list('app')).map((installed) => ({
-        key: installed.row.manifestKey,
-        version: installed.row.version,
-        status: installed.row.status,
-      }));
+      return (await appManifests.list('app')).map((installed) => installedRefOf(installed, forkBuilds));
     },
   });
 
@@ -3470,6 +3470,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         store: appStore,
         files: appFiles,
         installed: installedApps,
+        forkBuilds,
         mapsAnswered: () => {
           if (app.hasDecorator('maps')) app.maps.drop();
         },
@@ -3563,6 +3564,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             dialectOf: saveDialectOf,
             displayName: async () => settingsRepo(meta).get('branding.appName'),
           }),
+        }),
+      );
+      // The owner's own copy of an installed app, or of its customer screens, and the build that serves them.
+      await api.register(
+        appForkRoutes({
+          meta,
+          store: appStore,
+          files: appFiles,
+          builds: forkBuilds,
+          installed: installedApps,
+          surfacesChanged: () => app.surfaceSettings?.invalidate(),
         }),
       );
       // An app's own screens as a file: Download of a project app, and Make it editable here of an installed one.
