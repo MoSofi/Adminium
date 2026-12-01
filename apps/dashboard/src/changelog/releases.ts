@@ -67,6 +67,18 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.84',
+    date: '2026-12-01',
+    title: 'Several businesses on one server keep their customers apart',
+    summary:
+      'When one app is installed for several businesses, each on its own database, an owner now finds, downloads, erases and texts their own customers only.',
+    changes: [
+      { tag: 'Security', text: 'A person’s data: an app owner’s search, download and erasure reach their own install of the app, never another install of the same app on this server.' },
+      { tag: 'Security', text: 'Customers’ texts belong to the install that sent them. An app role reads and answers its own install’s conversations; texts already kept move to their install when the server updates.' },
+      { tag: 'Improved', text: 'Replies by app lists each install of an app on its own line.' },
+    ],
+  },
+  {
     version: '0.3.83',
     date: '2026-12-01',
     title: 'Several shops on one install, own copies of an app, and uploads the operator checks',
