@@ -6333,8 +6333,7 @@ export default {
       "folderExists": "{folder} 在这里已存在。请先重命名或移除该文件夹。",
       "noProject": "编辑界面需要项目文件夹。用 Designer 打开这台服务器即可创建一个。",
       "severalInstalls": "{app} 安装在 {count, plural, other {# 个数据库}}上。请先移除其他的。",
-      "title": "编辑这些界面",
-      "notYours": "{app} 接收其发布方的更新。请先创建自有副本；之后才能在此处将其界面设为可编辑。"
+      "title": "编辑这些界面"
     },
     "look": {
       "body": "于 {date} 从文件应用：{parts}。",

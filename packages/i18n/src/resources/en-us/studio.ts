@@ -6375,8 +6375,7 @@ export default {
       "action": "Make it editable here",
       "confirmTitle": "Make {app} editable here?",
       "confirmBody": "Its source is copied to {folder} so the Designer can change it. From then on the app comes from that folder: newer files of it can't be uploaded here.",
-      "confirm": "Make it editable",
-      "notYours": "{app} takes its publisher’s updates. Make your own copy of it first; then its screens can be made editable here."
+      "confirm": "Make it editable"
     },
     "data": {
       "before": "{count, plural, one {# table} other {# tables}}. {before} of them were here before the app."

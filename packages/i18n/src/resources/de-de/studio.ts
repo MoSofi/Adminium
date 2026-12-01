@@ -6333,8 +6333,7 @@ export default {
       "folderExists": "{folder} gibt es hier schon. Benennen Sie diesen Ordner zuerst um oder entfernen Sie ihn.",
       "noProject": "Zum Bearbeiten von Bildschirmen braucht es einen Projektordner. Öffnen Sie diesen Server mit dem Designer, um einen anzulegen.",
       "severalInstalls": "{app} ist auf {count, plural, one {# Datenbank} other {# Datenbanken}} installiert. Entfernen Sie zuerst die anderen.",
-      "title": "Diese Bildschirme bearbeiten",
-      "notYours": "{app} erhält die Updates seines Herausgebers. Legen Sie zuerst eine eigene Kopie an; dann lassen sich die Bildschirme hier bearbeitbar machen."
+      "title": "Diese Bildschirme bearbeiten"
     },
     "look": {
       "body": "Aus der Datei übernommen am {date}: {parts}.",

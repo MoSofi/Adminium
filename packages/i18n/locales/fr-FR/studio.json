@@ -6323,8 +6323,7 @@
       "folderExists": "{folder} existe déjà ici. Renommez ou retirez d’abord ce dossier.",
       "noProject": "Modifier des écrans demande un dossier de projet. Ouvrez ce serveur avec le Designer pour en créer un.",
       "severalInstalls": "{app} est installée sur {count, plural, one {# base de données} other {# bases de données}}. Retirez d’abord les autres.",
-      "title": "Modifier ces écrans",
-      "notYours": "{app} reçoit les mises à jour de son éditeur. Faites d’abord votre propre copie ; ses écrans pourront alors être rendus modifiables ici."
+      "title": "Modifier ces écrans"
     },
     "look": {
       "body": "Appliqué depuis le fichier le {date} : {parts}.",

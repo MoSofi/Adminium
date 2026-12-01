@@ -17,12 +17,9 @@
  *    written over;
  *  - the key is installed on two databases or more (`SEVERAL_INSTALLS`): a
  *    folder holds one app, once per server, and the other copies would be
- *    left with no way to update;
- *  - the app is its publisher's and still takes their updates (`NOT_YOURS`):
- *    copied into the folder it would stop taking them without anyone having
- *    been told so. Making one's own copy first (`apps/forks.ts`) is that
- *    warning; a detached install is offered.
- * A package that carries no source has nothing to offer (`none`).
+ *    left with no way to update.
+ * A package that carries no source has nothing to offer (`none`). A detached
+ * install (`apps/forks.ts`) is offered on the same terms as any other.
  *
  * The folder made from a detached install says it is the owner's: its
  * `manifest.json` names the publisher `local` (the name kept), so the folder
@@ -42,12 +39,11 @@ import { dirname, join } from 'node:path';
 import { LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import type { InstalledManifest } from '@adminium/meta';
 
-import { heldPublisherOf } from '../../apps/forks.js';
 import type { AppStore } from '../../apps/store.js';
 import { SEEDS_DIR, SOURCE_DIR, sourceFileOf } from './pack-source.js';
 import { APPS_DIR, appDir } from './read-app.js';
 
-export type EditableRefusal = 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER' | 'NOT_YOURS';
+export type EditableRefusal = 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
 
 export interface EditableState {
   state: 'offered' | 'refused' | 'none';
@@ -106,7 +102,6 @@ export async function editableState(input: EditableInput): Promise<EditableState
   const folder = `${APPS_DIR}/${key}/`;
   if (install.row.source === input.folderSource) return { state: 'refused', reason: 'FROM_FOLDER', folder };
   if ((await packagedSource(input.store, key, install.row.version)).length === 0) return { state: 'none', folder };
-  if (heldPublisherOf(install) !== LOCAL_PUBLISHER_ID) return { state: 'refused', reason: 'NOT_YOURS', folder };
   if (input.projectRoot === null) return { state: 'refused', reason: 'NO_PROJECT', folder };
   if (existsSync(appDir(input.projectRoot, key))) return { state: 'refused', reason: 'FOLDER_EXISTS', folder };
   const apps = input.installs.filter((one) => one.row.kind === 'app');

@@ -15,8 +15,8 @@
  *  - Each refusal both ways: the operator's switch, anyone but a Super
  *    Admin, a second database, an app already the owner's, one already
  *    forked, and a name typed wrong.
- *  - Make it editable here: refused for the publisher's app until it is the
- *    owner's copy; the folder made from one names the publisher `local`.
+ *  - Make it editable here: as before for the publisher's app, and on a
+ *    detached copy too, whose folder names the publisher `local`.
  *  - The record survives an archive's sanitising and a restore.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -390,18 +390,25 @@ for (const [dialect, available] of ENGINES) {
       expect(reasonOf(await fork('app'))).toBe('FORK_OWN_APP');
     }, 120_000);
 
-    it('makes the publisher’s app editable only once it is the owner’s copy, and the folder names the publisher local', async () => {
+    it('still makes the publisher’s app editable as before, its folder copied as the file carries it', async () => {
+      const project = mkdtempSync(join(tmpdir(), 'app-forks-project-'));
+      folders.push(project);
+      const { h, send } = await harness(dialect, { projectRoot: project });
+      const source = { 'source/manifest.json': `${JSON.stringify(shopManifest(), null, 2)}\n`, 'source/customer/src/main.ts': 'export {};\n' };
+      expect((await h.install(shopManifest(), {}, { ...SIDES, ...source })).statusCode).toBe(200);
+      expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'offered', folder: `apps/${KEY}/` });
+      const made = await send({ method: 'POST', url: `/apps/${KEY}/editable` });
+      expect(made.statusCode, made.body).toBe(200);
+      const copied = JSON.parse(readFileSync(join(project, 'apps', KEY, 'manifest.json'), 'utf8')) as { publisher: { id: string } };
+      expect(copied.publisher.id).toBe('adminium');
+    }, 120_000);
+
+    it('makes a detached copy editable, and its folder names the publisher local', async () => {
       const project = mkdtempSync(join(tmpdir(), 'app-forks-project-'));
       folders.push(project);
       const { h, send, fork } = await harness(dialect, { projectRoot: project });
       const source = { 'source/manifest.json': `${JSON.stringify(shopManifest(), null, 2)}\n`, 'source/customer/src/main.ts': 'export {};\n' };
       expect((await h.install(shopManifest(), {}, { ...SIDES, ...source })).statusCode).toBe(200);
-      expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'refused', reason: 'NOT_YOURS', folder: `apps/${KEY}/` });
-      const early = await send({ method: 'POST', url: `/apps/${KEY}/editable` });
-      expect(early.statusCode, early.body).toBe(422);
-      expect(reasonOf(early)).toBe('NOT_YOURS');
-      expect(existsSync(join(project, 'apps', KEY))).toBe(false);
-
       expect((await fork('app')).statusCode).toBe(200);
       expect(JSON.parse((await send({ method: 'GET', url: `/apps/${KEY}/editable` })).body)).toEqual({ state: 'offered', folder: `apps/${KEY}/` });
       const made = await send({ method: 'POST', url: `/apps/${KEY}/editable` });

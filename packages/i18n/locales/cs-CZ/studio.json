@@ -6323,8 +6323,7 @@
       "folderExists": "{folder} tu už existuje. Nejdřív tu složku přejmenujte nebo odeberte.",
       "noProject": "Úpravy obrazovek potřebují projektovou složku. Otevřete tento server v Designeru, který ji vytvoří.",
       "severalInstalls": "{app} je nainstalovaná na {count, plural, one {# databázi} few {# databázích} many {# databázích} other {# databázích}}. Nejdřív odeberte ostatní.",
-      "title": "Upravit tyto obrazovky",
-      "notYours": "{app} dostává aktualizace od svého vydavatele. Nejdřív vytvořte vlastní kopii; pak půjdou její obrazovky upravovat zde."
+      "title": "Upravit tyto obrazovky"
     },
     "look": {
       "body": "Použito ze souboru {date}: {parts}.",

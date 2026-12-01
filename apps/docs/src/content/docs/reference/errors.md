@@ -694,7 +694,6 @@ editable here) answer with `details.reason`:
 | `422` | `FOLDER_EXISTS` | `apps/<key>/` already exists. Rename or remove that folder first. |
 | `422` | `SEVERAL_INSTALLS` | The app is installed on several databases, and a folder app runs once per server. Remove the other copies first. |
 | `422` | `FROM_FOLDER` | The app already comes from the project folder. |
-| `422` | `NOT_YOURS` | The app takes its publisher's updates. Make your own copy of it first (below). From 0.3.83. |
 
 Once an app is editable here, an upload of its key is refused with `details.reason: "KEY_IN_PROJECT"`.
 

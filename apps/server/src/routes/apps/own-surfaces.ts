@@ -69,7 +69,6 @@ function editableRefusal(reason: EditableRefusal, key: string, installs: number 
     FOLDER_EXISTS: `apps/${key}/ already exists here. Rename or remove that folder first.`,
     SEVERAL_INSTALLS: `"${key}" is installed on ${String(installs ?? 2)} databases. Remove the others first.`,
     FROM_FOLDER: `"${key}" already comes from the project folder (apps/${key}/).`,
-    NOT_YOURS: `"${key}" takes its publisher's updates. Make your own copy of it first; then its screens can be made editable here.`,
   };
   return new ValidationFailedError(said[reason], { reason, ...(installs === undefined ? {} : { installs }) });
 }

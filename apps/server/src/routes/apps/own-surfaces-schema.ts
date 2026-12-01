@@ -29,7 +29,7 @@ export const packAppReply = z.object({
 export const editableReply = z.object({
   /** `offered`: the button is there. `refused`: it is not, and `reason` says why. `none`: the package carries no source. */
   state: z.enum(['offered', 'refused', 'none']),
-  reason: z.enum(['NO_PROJECT', 'FOLDER_EXISTS', 'SEVERAL_INSTALLS', 'FROM_FOLDER', 'NOT_YOURS']).optional(),
+  reason: z.enum(['NO_PROJECT', 'FOLDER_EXISTS', 'SEVERAL_INSTALLS', 'FROM_FOLDER']).optional(),
   /** `apps/<key>/`. */
   folder: z.string(),
   /** With `SEVERAL_INSTALLS`: on how many databases the app is. */

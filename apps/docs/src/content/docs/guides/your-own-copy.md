@@ -42,8 +42,8 @@ forked** lists the publisher's releases since then, with the line the catalogue 
 **Security fix** mark where one was flagged. Applying them is up to you.
 
 When the app's file carries its source (`source/`), **Make it editable here** copies it into your
-project folder, as for an app you made, and the folder's `manifest.json` names the publisher `local`.
-For an app that still takes its publisher's updates this card says to make your own copy first.
+project folder, as for an app you made, and for your own copy the folder's `manifest.json` names the
+publisher `local`, so every file packed from it is yours, never taken for the publisher's.
 
 If the server loses the app's files (a restore from an export, say), upload the publisher's file of the
 version you run to put them back; it stays your copy.

@@ -180351,8 +180351,7 @@
                         "NO_PROJECT",
                         "FOLDER_EXISTS",
                         "SEVERAL_INSTALLS",
-                        "FROM_FOLDER",
-                        "NOT_YOURS"
+                        "FROM_FOLDER"
                       ]
                     },
                     "folder": {

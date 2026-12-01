@@ -578,7 +578,7 @@ export function undoAppLook(key: string, install: string | null = null): Promise
 /** Mirrors `editableReply`: whether "Make it editable here" is offered, and why not. */
 export interface EditableState {
   state: 'offered' | 'refused' | 'none';
-  reason?: 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER' | 'NOT_YOURS';
+  reason?: 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
   folder: string;
   installs?: number;
 }

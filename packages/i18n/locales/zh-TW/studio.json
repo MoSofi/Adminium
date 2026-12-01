@@ -6323,8 +6323,7 @@
       "folderExists": "{folder} 在這裡已存在。請先重新命名或移除該資料夾。",
       "noProject": "編輯畫面需要專案資料夾。用 Designer 開啟這台伺服器即可建立一個。",
       "severalInstalls": "{app} 安裝在 {count, plural, other {# 個資料庫}}上。請先移除其他的。",
-      "title": "編輯這些畫面",
-      "notYours": "{app} 接收其發行者的更新。請先建立自有副本；之後才能在此處將其畫面設為可編輯。"
+      "title": "編輯這些畫面"
     },
     "look": {
       "body": "於 {date} 從檔案套用：{parts}。",

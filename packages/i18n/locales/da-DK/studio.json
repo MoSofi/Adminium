@@ -6323,8 +6323,7 @@
       "folderExists": "{folder} findes allerede her. Omdøb eller fjern den mappe først.",
       "noProject": "Redigering af skærme kræver en projektmappe. Åbn denne server med Designeren for at lave en.",
       "severalInstalls": "{app} er installeret på {count, plural, one {# database} other {# databaser}}. Fjern de andre først.",
-      "title": "Rediger disse skærme",
-      "notYours": "{app} får opdateringer fra sin udgiver. Lav din egen kopi først; så kan skærmene gøres redigerbare her."
+      "title": "Rediger disse skærme"
     },
     "look": {
       "body": "Anvendt fra filen den {date}: {parts}.",

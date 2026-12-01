@@ -17,7 +17,6 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import { activityText } from './AppSettingsPage.js';
-import { editableRefusal } from './OwnAppCards.js';
 import type { ForkState, InstalledApp } from './appsApi.js';
 
 class FakeWebSocket {
@@ -277,11 +276,5 @@ describe('words', () => {
     expect(activityText('app.customer-forked', 'Ada')).toBe('Customer screens made your own by Ada');
     expect(activityText('app.customer-build', 'Ada')).toBe('A build of the customer screens uploaded by Ada');
     expect(activityText('app.customer-build-refused', 'Ada')).toBe('A build of the customer screens by Ada was refused');
-  });
-
-  it('says why the publisher’s app is not made editable', () => {
-    expect(editableRefusal({ state: 'refused', reason: 'NOT_YOURS', folder: 'apps/maker-shop/' }, 'Maker Shop')).toBe(
-      'Maker Shop takes its publisher’s updates. Make your own copy of it first; then its screens can be made editable here.',
-    );
   });
 });
