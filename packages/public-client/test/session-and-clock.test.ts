@@ -78,7 +78,7 @@ describe('a session kept across a reload', () => {
     const changes: (HeldSession | null)[] = [];
     const expiresAt = Date.now() + 120_000;
     const { c } = make(() => ({ data: { session: TOKEN, expiresAt } }), { onSessionChange: (s) => changes.push(s) });
-    expect(await c.openLink('l'.repeat(43))).toBe(true);
+    expect(await c.openLink('l'.repeat(43))).toEqual({ surface: 'main', home: null });
     expect(changes).toEqual([{ token: TOKEN, level: 'verified', expiresAt }]);
     expect(c.session()).toEqual({ token: TOKEN, level: 'verified', expiresAt });
     c.adoptSession({ token: 'u'.repeat(43), expiresAt });

@@ -57,6 +57,19 @@ describe('the link fragment', () => {
   });
 });
 
+describe('a customer surface that keeps the page out', () => {
+  it('throws each of its refusals with its own code, its status and the surface it names', async () => {
+    for (const [status, code] of [
+      [403, 'SURFACE_CLOSED'],
+      [401, 'SURFACE_SIGN_IN_REQUIRED'],
+      [403, 'SURFACE_NOT_MEMBER'],
+    ] as const) {
+      const { c } = client(() => err(status, code, { surface: 'trade' }));
+      await expect(c.list('products'), code).rejects.toMatchObject({ code, status, params: { surface: 'trade' } });
+    }
+  });
+});
+
 describe('signing in by link', () => {
   it('asks for a link by address, and answers what the server answered', async () => {
     const { c, calls } = client(() => json(202, { data: { sentTo: 'a•••@e•••.com' } }));
@@ -94,7 +107,8 @@ describe('signing in by link', () => {
     const { c, calls } = client((url) =>
       url.endsWith('/claim/link/verify') ? { data: { session: 'adm_pubs_1', expiresAt: 42, level: 'verified' } } : { data: [], page: { limit: 50, offset: 0, total: null } },
     );
-    expect(await c.openLink(TOKEN)).toBe(true);
+    // An engine before customer surfaces names none: the session is surface one's.
+    expect(await c.openLink(TOKEN)).toEqual({ surface: 'main', home: null });
     expect(c.session()).toEqual({ token: 'adm_pubs_1', level: 'verified', expiresAt: 42 });
     await c.list('invoices');
     expect(header(calls[1]!.init, 'x-adminium-public-session')).toBe('adm_pubs_1');
@@ -102,6 +116,25 @@ describe('signing in by link', () => {
     expect(await used.openLink(TOKEN)).toBe(false);
     expect(used.isClaimed()).toBe(false);
     await expect(client(() => err(429, 'PUBLIC_RATE_LIMITED')).c.openLink(TOKEN)).rejects.toBeInstanceOf(PublicApiError);
+  });
+
+  it('answers the customer surface a link opened a session on, and its address when the server names one', async () => {
+    const { c } = client(() => ({ data: { session: 'adm_pubs_3', expiresAt: 9, level: 'verified', surface: 'trade', home: 'https://trade.example' } }));
+    expect(await c.openLink(TOKEN)).toEqual({ surface: 'trade', home: 'https://trade.example' });
+    const here = client(() => ({ data: { session: 'adm_pubs_4', expiresAt: 9, level: 'verified', surface: 'trade' } })).c;
+    expect(await here.openLink(TOKEN)).toEqual({ surface: 'trade', home: null });
+  });
+
+  it('throws a link for another surface as SURFACE_ELSEWHERE, holding no session, with where it opens', async () => {
+    const { c } = client(() => err(409, 'SURFACE_ELSEWHERE', { surface: 'trade', home: 'https://trade.example' }));
+    const thrown = await c.openLink(TOKEN).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(PublicApiError);
+    expect(thrown).toMatchObject({ code: 'SURFACE_ELSEWHERE', status: 409 });
+    expect((thrown as PublicApiError).elsewhere).toEqual({ surface: 'trade', home: 'https://trade.example' });
+    expect(c.session()).toBeNull();
+    // Any other refusal says nothing of where.
+    expect(new PublicApiError('LINK_EXPIRED', 410, 'x', undefined, { home: 'https://trade.example', surface: 'trade' }).elsewhere).toBeNull();
+    expect(new PublicApiError('SURFACE_ELSEWHERE', 409, 'x', undefined, { surface: 'trade' }).elsewhere).toBeNull();
   });
 
   it('takes the code on another device: wrong is a result, locked throws', async () => {

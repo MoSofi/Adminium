@@ -153,6 +153,34 @@ export const PUBLIC_ERROR_CODES = [
   'APP_DISABLED',
   'SURFACE_OFF',
   /**
+   * The customer surface this page is on is switched off, or its address
+   * names one the shop no longer has (403). Draw "this shop is closed" with
+   * the legal pages: only the entries the app keeps open on every surface
+   * answer there. `params.surface` names it.
+   */
+  'SURFACE_CLOSED',
+  /**
+   * The customer surface is open to signed-in customers (or to a group), and
+   * this page holds no signed-in session opened on it (401). Show the
+   * sign-in. `params.surface` names it.
+   */
+  'SURFACE_SIGN_IN_REQUIRED',
+  /**
+   * The customer surface is open to its invited customers, and the signed-in
+   * person is not on its list (403): "ask the shop to invite you".
+   * `params.surface` names it.
+   */
+  'SURFACE_NOT_MEMBER',
+  /**
+   * `openLink` with a sign-in link for another customer surface of this
+   * shop, on this page's address (409). Nothing was spent and nobody signed
+   * in: `error.elsewhere` says where it opens; send the page to
+   * `<home>/c#<token>`, the same link.
+   */
+  'SURFACE_ELSEWHERE',
+  /** An invitation's customer record could not be made (409): the shop's log says why. */
+  'SURFACE_INVITE_REFUSED',
+  /**
    * A sign-in link (or a shared link) that cannot open anything any more: used,
    * expired, stopped or taken back (410). Offer "Email me a new link".
    */
@@ -273,6 +301,17 @@ export class PublicApiError extends Error {
       ...(Array.isArray(path) ? { path: path as (string | number)[] } : {}),
       ...(typeof column === 'string' ? { column } : {}),
     };
+  }
+
+  /**
+   * On a `SURFACE_ELSEWHERE` refusal of `openLink`, the customer surface the
+   * link opens on and its address (`home`, an origin with any path, no
+   * trailing `/`): the page goes to `<home>/c#<token>`. Null on any other.
+   */
+  get elsewhere(): LinkElsewhere | null {
+    if (this.code !== 'SURFACE_ELSEWHERE') return null;
+    const { surface, home } = this.params;
+    return typeof surface === 'string' && typeof home === 'string' && home !== '' ? { surface, home } : null;
   }
 
   /** On a `PUBLIC_TOO_EARLY` refusal, the times it carries; null on any other. */
@@ -1034,6 +1073,23 @@ export interface LinkRequested {
 }
 
 /**
+ * A sign-in link opened: the session the client now holds is a session on
+ * `surface` (the customer surface the link was asked on; `main` is surface
+ * one). `home` is that surface's address when the server names one the page
+ * is not on; null otherwise.
+ */
+export interface LinkOpened {
+  surface: string;
+  home: string | null;
+}
+
+/** Where a sign-in link for another customer surface opens: `PublicApiError.elsewhere`. */
+export interface LinkElsewhere {
+  surface: string;
+  home: string;
+}
+
+/**
  * What a sign-in link's page reads from `location.hash`: the token, and where
  * to go once signed in — a path under the app, never a URL.
  */
@@ -1158,10 +1214,14 @@ export interface PublicClient {
    */
   peekLink: (token: string) => Promise<string | null>;
   /**
-   * Continue: use the link, once, and hold a VERIFIED session. False for a
-   * link used, expired or taken back — offer "Email me a new link".
+   * Continue: use the link, once, and hold a VERIFIED session; answers the
+   * customer surface it is a session on (and `home`, when the server names
+   * one). False for a link used, expired or taken back — offer "Email me a
+   * new link". A link for another customer surface of the shop, opened on
+   * this page's address, throws `SURFACE_ELSEWHERE` having spent nothing:
+   * `error.elsewhere.home` is where the same link opens.
    */
-  openLink: (token: string) => Promise<boolean>;
+  openLink: (token: string) => Promise<LinkOpened | false>;
   /**
    * The code from the email, typed on another device. A wrong code is an
    * ordinary result, with the tries left; a code path locked for the day
@@ -1833,12 +1893,13 @@ export function createPublicClient(
 
     async openLink(token) {
       try {
-        const out = await request<{ data: { session: string; expiresAt: number } }>('/api/v1/public/claim/link/verify', {
+        const out = await request<{ data: { session: string; expiresAt: number; surface?: string; home?: string } }>('/api/v1/public/claim/link/verify', {
           method: 'POST',
           body: JSON.stringify({ token }),
         });
         holdSession({ token: out.data.session, level: 'verified', expiresAt: out.data.expiresAt });
-        return true;
+        const { surface, home } = out.data;
+        return { surface: typeof surface === 'string' && surface !== '' ? surface : 'main', home: typeof home === 'string' && home !== '' ? home : null };
       } catch (error) {
         if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return false;
         throw error;
