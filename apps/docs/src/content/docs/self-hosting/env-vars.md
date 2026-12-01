@@ -72,6 +72,8 @@ half-configured and fail later.
 | `ADMINIUM_OPERATOR_TOKEN` | No | *(unset)* | The [operator endpoint](/self-hosting/operator-endpoint/)'s bearer token, and the key [instance events](#adminium_operator_events_url) are signed with: 32 random bytes or more (`openssl rand -hex 32`), one per instance. Needs `ADMINIUM_OPERATOR_LISTEN`, `ADMINIUM_OPERATOR_EVENTS_URL` or both. A secret: takes `_FILE`. |
 | `ADMINIUM_OPERATOR_LISTEN` | No | *(unset)* | `address:port` the [operator endpoint](/self-hosting/operator-endpoint/) listens on, on your own network: `10.0.0.2:4601`. Never `0.0.0.0`, a name, or `PORT`. Needs `ADMINIUM_OPERATOR_TOKEN`. The public listener never serves `/api/v1/operator/*`. |
 | `ADMINIUM_OPERATOR_EVENTS_URL` | No | *(unset)* | Where [signed instance events](#adminium_operator_events_url) go: `https://…`, or `http://` to a private address. Needs `ADMINIUM_OPERATOR_TOKEN`. |
+| `ADMINIUM_PACKAGE_REVIEW` | No | `off` | `operator`: a package uploaded by hand is held until you pass its bytes on the [operator endpoint](/self-hosting/operator-endpoint/#packages-held-for-your-check); under trial mode and the hosted profile, uploads without server code are allowed only with it. Needs `ADMINIUM_OPERATOR_LISTEN`. [More](#adminium_package_review) |
+| `ADMINIUM_PACKAGE_UPLOADS_PER_DAY` | No | `10` | With `ADMINIUM_PACKAGE_REVIEW=operator`: uploads the installation takes in 24 hours, since each one costs your check. `0` refuses every upload. |
 | `ADMINIUM_SCHEDULER` | No | `on` | `off` starts the server without its job scheduler and job queue: no scheduled automation, report or watch runs, and no queued job (mail, an instance event) is sent; jobs asked for meanwhile wait. For a one-off check that a copied instance starts, so nothing due runs on the copy and again on the original. Never for a server people use. See [Moving the instance](/self-hosting/for-other-people/#6-moving-the-instance-or-handing-it-over). |
 | `ADMINIUM_PRESENCE` | No | `off` | `on`: while a dashboard tab is visible and its person moved, typed or scrolled in the last 5 minutes, it sends `GET /api/v1/presence` once a minute (an empty `204`). For your proxy, when it puts idle instances to sleep and counts any request as use. A hidden tab sends nothing. See [Waking it](/self-hosting/for-other-people/#waking-it). |
 | `ADMINIUM_AI_OPERATOR_ONLY` | No | `off` | `on`: AI runs on your connection unless the user adds their own key to Anthropic, OpenAI or Google. |
@@ -1060,6 +1062,7 @@ ADMINIUM_OPERATOR_EVENTS_URL=https://control.example.com/instance-events
 | `super-admin.signed-in` | A Super Admin signed in | `{ "ip": "203.0.113.7" }` |
 | `email.cap-reached` | A cap of [your mail relay](#email-in-trial-mode) held mail back, once per cap and window | `{ "cap": "hour", "window": <ms>, "waiting": 1 }` |
 | `storage.over-80` | The data folder, or a database, reached 80% of [its cap](#size-caps-in-trial-mode); once per crossing | `{ "target": "files", "usedBytes", "limitBytes" }` |
+| `package.uploaded` | With [`ADMINIUM_PACKAGE_REVIEW=operator`](#adminium_package_review), a package to check: uploaded, or found installed at start with no verdict | `{ "review": { "id", "kind", "key", "version", "sha512", "source" }, "skinOf", "pages", "files", "truncated" }` |
 
 Each is a `POST` with `X-Adminium-Timestamp` and
 `X-Adminium-Signature: v1=<HMAC-SHA256 of "<timestamp>.<body>">`, retried with
@@ -1067,6 +1070,31 @@ backoff until your service answers `2xx`. No row of the instance's data, no
 name, no email is ever sent. The body of each event, the check your service
 makes and the retries:
 [Signed instance events](/self-hosting/operator-endpoint/#signed-instance-events).
+
+## `ADMINIUM_PACKAGE_REVIEW`
+
+`off` by default: an ordinary server installs what its admins upload, as it always did.
+`operator` holds every package nobody vouches for (not the image's own bundle, not a catalogue
+download) until you have checked its bytes:
+
+- the upload is kept, and a `package.uploaded` [event](/self-hosting/operator-endpoint/#signed-instance-events)
+  tells you of it; Studio says it is being checked;
+- it cannot be installed or updated to until your verdict passes it, so the version that is live
+  stays live;
+- an installed package with no verdict (restored from an archive, put back after a redeploy,
+  installed before you switched this on) is not served to visitors, and its dashboard code only to
+  the installation's admins. Each is told to you at start;
+- under trial mode and the hosted profile, uploads without server code are allowed only with this
+  switch, and a package with a part that would run on the server is refused
+  (`SERVER_CODE_NOT_ALLOWED`).
+
+```bash
+ADMINIUM_PACKAGE_REVIEW=operator
+ADMINIUM_PACKAGE_UPLOADS_PER_DAY=10
+```
+
+The verdict, the list and the preview of a held skin are on the
+[operator endpoint](/self-hosting/operator-endpoint/#packages-held-for-your-check).
 
 ## Trial mode and the hosted profile
 

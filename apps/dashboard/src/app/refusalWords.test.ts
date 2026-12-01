@@ -84,6 +84,21 @@ describe('a refusal the operator caused', () => {
   });
 });
 
+describe('the operator’s check of uploaded packages', () => {
+  it('says a server part, the day’s uploads used, and a package still being checked or refused, in the person’s language', async () => {
+    answer(403, { code: 'SERVER_CODE_NOT_ALLOWED', message: 'Server code.', details: { question: 'serverCodeUploads', reason: 'trial-mode', parts: ['provider:document-render'] } });
+    const part = await refusal(api.post('/api/v1/add-ons/upload', {}));
+    expect(part.message).toBe(german('operatorSwitches.serverCodeUploads'));
+    expect(part.details).toMatchObject({ parts: ['provider:document-render'] });
+    answer(429, { code: 'UPLOAD_LIMIT_REACHED', message: 'Used.', details: { limit: 10, retryAfter: 60 } });
+    expect((await refusal(api.post('/api/v1/apps/upload', {}))).message).toBe(german('operatorSwitches.uploadLimit').replace('{limit}', '10'));
+    answer(409, { code: 'PACKAGE_UNDER_REVIEW', message: 'Checking.', details: { state: 'pending', reason: null } });
+    expect((await refusal(api.post('/api/v1/add-ons', {}))).message).toBe(german('operatorSwitches.packageUnderReview'));
+    answer(409, { code: 'PACKAGE_UNDER_REVIEW', message: 'Refused.', details: { state: 'refused', reason: 'Ein Anmeldeformular.' } });
+    expect((await refusal(api.post('/api/v1/add-ons', {}))).message).toBe(german('operatorSwitches.packageRefused').replace('{reason}', 'Ein Anmeldeformular.'));
+  });
+});
+
 describe('an installation whose operator switched things off', () => {
   it('has the words in as soon as `/system/info` says so, before any refusal', async () => {
     const off = { allowed: false, reason: 'hosted-mode' };

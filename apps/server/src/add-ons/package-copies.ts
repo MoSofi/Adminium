@@ -43,6 +43,7 @@
  * the caller's job is to carry on booting and let the package read as Missing.
  */
 
+import type { PackageReviews } from './package-review.js';
 import { newId } from '@adminium/meta';
 import type { FilesRepo, InstalledManifest, ManifestsRepo } from '@adminium/meta';
 
@@ -96,6 +97,8 @@ export interface PackageCopiesDeps {
    * its copy is then trusted exactly as its original was.
    */
   trust: KeptCopyTrust;
+  /** The operator's check of uploaded packages: a copy of passed bytes is passed too (`package-review.ts`). */
+  reviews?: Pick<PackageReviews, 'carryPass'> | undefined;
 }
 
 /** Whether two path -> sha256 lists name the same files with the same bytes. */
@@ -250,6 +253,15 @@ export function createPackageCopies(deps: PackageCopiesDeps): PackageCopies {
       // After the copy is recorded: a crash in between leaves a held copy whose
       // trust the next boot's keep records (`trustHeldCopy`).
       let trusted = false;
+      // The operator's pass of the tree's bytes carries to the copy only when the files packed are the files that verified.
+      try {
+        const checked = tree ?? (await store.verifyTree(row.manifestKey, row.version).catch(() => null));
+        if (deps.reviews !== undefined && checked !== null && sameFiles(checked.files, packed.files)) {
+          await deps.reviews.carryPass({ kind: row.kind === 'app' ? 'app' : 'add-on', key: row.manifestKey, version: row.version, treeSha512: checked.integrity, copySha512: integrity });
+        }
+      } catch (error) {
+        deps.log('warn', 'could not carry the operator\'s pass to a kept copy', { ...ref, reason: error instanceof Error ? error.message : String(error) });
+      }
       try {
         trusted = await carryTrust(row.manifestKey, row.version, tree, packed, integrity);
       } catch (error) {

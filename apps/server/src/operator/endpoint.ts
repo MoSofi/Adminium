@@ -7,6 +7,9 @@
  *   POST /api/v1/operator/public-pages    hide or show every public page, with a reason
  *   GET  /api/v1/operator/public-content  what the instance serves to anybody (`operator/public-content.ts`)
  *   POST /api/v1/operator/reinstall       download again the catalog apps and add-ons whose files are missing (`operator/reinstall.ts`)
+ *   GET  /api/v1/operator/packages        packages held for the operator's check, and the verdicts (`operator/packages.ts`)
+ *   POST /api/v1/operator/packages/<id>/verdict  pass or refuse one, bound to its sha512
+ *   POST /api/v1/operator/packages/<id>/preview  a one-use ticket to see a held skin as a visitor would
  *
  * ── A LISTENER OF ITS OWN ──────────────────────────────────────────────────
  * `ADMINIUM_OPERATOR_LISTEN=<address>:<port>`, an address on the operator's
@@ -39,7 +42,7 @@ import type { Readable } from 'node:stream';
 import { fastify, type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { auditRepo, OPERATOR_HOLD_REASON_WIDTH, type MetaDb, type StoredFile } from '@adminium/meta';
+import { auditRepo, OPERATOR_HOLD_REASON_WIDTH, PACKAGE_REVIEW_REASON_MAX, PACKAGE_REVIEW_STATES, type MetaDb, type PackageReview, type StoredFile } from '@adminium/meta';
 
 import { resolveLogoFile } from '../branding/service.js';
 import { AppError, errorEnvelope } from '../errors.js';
@@ -48,6 +51,7 @@ import type { HiddenPageLogo, OperatorHolds } from './holds.js';
 import type { OperatorStatus } from './status.js';
 import type { PublicContent } from './public-content.js';
 import type { ReinstallResult } from './reinstall.js';
+import type { OperatorPackages } from './packages.js';
 
 export const OPERATOR_PREFIX = '/api/v1/operator';
 
@@ -69,6 +73,8 @@ export interface OperatorEndpointDeps {
   publicContent: () => Promise<PublicContent>;
   /** Put back the packages whose files are gone (`operator/reinstall.ts`). */
   reinstall: () => Promise<ReinstallResult>;
+  /** Packages held for the operator's check; absent or null, the routes answer 404. */
+  packages?: OperatorPackages | null | undefined;
   logger: FastifyBaseLogger;
   now?: () => number;
 }
@@ -112,6 +118,21 @@ const publicContentReply = z.object({
         links: z.array(z.string()),
       }),
     ),
+    /** The skin packages attached to customer sides, with their files (`operator/public-content.ts`). */
+    packages: z
+      .array(
+        z.object({
+          kind: z.enum(['add-on', 'app']),
+          key: z.string(),
+          version: z.string(),
+          sha512: z.string().nullable(),
+          attachedTo: z.array(z.string()),
+          held: z.boolean(),
+          files: z.array(publicFile),
+          truncated: z.boolean(),
+        }),
+      )
+      .optional(),
   }),
 });
 
@@ -123,6 +144,43 @@ const reinstallReply = z.object({
     failed: z.array(reinstallPackage.extend({ reason: z.string(), message: z.string() })),
   }),
 });
+
+const packageReview = z.object({
+  id: z.string(),
+  kind: z.enum(['add-on', 'app']),
+  key: z.string(),
+  version: z.string(),
+  sha512: z.string(),
+  state: z.enum(PACKAGE_REVIEW_STATES),
+  source: z.enum(['upload', 'installed', 'catalogue']),
+  reason: z.string().nullable(),
+  createdAt: z.number(),
+  decidedAt: z.number().nullable(),
+});
+const reviewView = (row: PackageReview): z.infer<typeof packageReview> => ({
+  id: row.id,
+  kind: row.kind,
+  key: row.key,
+  version: row.version,
+  sha512: row.sha512,
+  state: row.state,
+  source: row.source,
+  reason: row.reason,
+  createdAt: row.createdAt,
+  decidedAt: row.decidedAt,
+});
+const reviewParams = z.object({ id: z.string().regex(/^pkr_[0-9A-HJKMNP-TV-Z]{26}$/) });
+const verdictBody = z
+  .object({
+    verdict: z.enum(['pass', 'refuse']),
+    /** The bytes the verdict is about: the sha512 the package's event carried. */
+    sha512: z.string().min(1).max(200),
+    /** Shown to the instance's admins: required to refuse. */
+    reason: z.string().trim().min(1).max(PACKAGE_REVIEW_REASON_MAX).optional(),
+  })
+  .strict()
+  .refine((body) => body.verdict === 'pass' || body.reason !== undefined, { message: 'A reason is required to refuse a package.', path: ['reason'] });
+const previewReply = z.object({ data: z.object({ ticket: z.string(), expiresAt: z.number(), open: z.string(), pages: z.array(z.string()) }) });
 
 const digest = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest();
 
@@ -298,6 +356,34 @@ export async function buildOperatorEndpoint(deps: OperatorEndpointDeps): Promise
           requestId: request.id,
         });
         return { data: result };
+      });
+
+      const packages = (): OperatorPackages => {
+        if (deps.packages == null) throw new AppError(404, 'NOT_FOUND', 'This server does not hold packages for a check (ADMINIUM_PACKAGE_REVIEW is off).');
+        return deps.packages;
+      };
+      operator.get(
+        '/packages',
+        { schema: { querystring: z.object({ state: z.enum(PACKAGE_REVIEW_STATES).optional() }), response: { 200: z.object({ data: z.array(packageReview) }) } } },
+        async (request) => ({ data: (await packages().list(request.query.state)).map(reviewView) }),
+      );
+      // The verdict's own audit row is written where it is decided (`add-ons/package-review.ts`).
+      operator.post('/packages/:id/verdict', { schema: { params: reviewParams, body: verdictBody, response: { 200: z.object({ data: packageReview }) } } }, async (request) => {
+        const row = await packages().verdict(request.params.id, { verdict: request.body.verdict, sha512: request.body.sha512, reason: request.body.reason ?? null }, { ip: request.ip, requestId: request.id });
+        return { data: reviewView(row) };
+      });
+      operator.post('/packages/:id/preview', { schema: { params: reviewParams, response: { 200: previewReply } } }, async (request) => {
+        const preview = await packages().preview(request.params.id);
+        await auditRepo(deps.meta).append({
+          actorKind: 'system',
+          actorLabel: OPERATOR_ACTOR_LABEL,
+          category: 'add-on',
+          action: 'operator.package.preview',
+          changes: { after: { review: request.params.id, pages: preview.pages.length, expiresAt: preview.expiresAt } },
+          ip: request.ip,
+          requestId: request.id,
+        });
+        return { data: preview };
       });
     },
     { prefix: OPERATOR_PREFIX },

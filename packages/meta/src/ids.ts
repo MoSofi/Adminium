@@ -220,6 +220,8 @@ export const ID_PREFIXES = {
   ttm: 'adminium_text_thread_messages',
   // wave 0135 — when a number last got the fixed "this number is not read" answer.
   taa: 'adminium_text_auto_answers',
+  // wave 0155 — a package's bytes as told to the server's operator.
+  pkr: 'adminium_package_reviews',
   // wave 0160 — a public tick waiting for its confirmation (double opt-in).
   ccf: 'adminium_consent_confirmations',
 } as const;

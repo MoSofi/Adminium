@@ -565,7 +565,7 @@ for it. The `question` names what was refused:
 | `aiBaseUrl` | An AI address of the person's own, typed, tested or saved | `trial-mode`, `operator-ai-only` |
 | `customAiProviders` | The OpenAI-compatible and Ollama providers, and Adminium's managed AI | `trial-mode`, `operator-ai-only` |
 | `customerScreensOnOperatorAi` | A customer side, Start with an app or pictures on an app with public screens, in a session on the AI that comes with the installation | `operator-ai-scope` |
-| `packageUploads` | Uploading an add-on or an app (`/add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`) | `trial-mode`, `hosted-mode` |
+| `packageUploads` | Uploading an add-on or an app (`/add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`), unless the operator checks every upload (`ADMINIUM_PACKAGE_REVIEW=operator`) | `trial-mode`, `hosted-mode` |
 | `designerUploads` | A site template zip, a style of one's own, a hand save from the Code tab | `trial-mode`, `hosted-mode` |
 | `ownBuilds` | **Start with an app**, an app's own build command, the phone app's build | `trial-mode`, `hosted-mode` |
 | `designerCode`, `requestPackage` | The Designer writing server code or tests, or adding an npm package: refused inside its turn with fixed words | `trial-mode`, `hosted-mode` |
@@ -584,6 +584,22 @@ switch a feature off without a request to refuse.
 
 The dashboard shows each of these choices disabled with the operator's reason before anybody
 tries.
+
+### Uploads the operator checks
+
+With [`ADMINIUM_PACKAGE_REVIEW=operator`](/self-hosting/env-vars/#adminium_package_review), a
+package uploaded by hand is held until the server's operator has checked its bytes
+([how it works](/self-hosting/for-other-people/#uploads-the-operator-checks)):
+
+| Code | Status | When | details |
+|---|---|---|---|
+| `SERVER_CODE_NOT_ALLOWED` | 403 | Under trial mode or the hosted profile, an uploaded package with a part that would run on the server: a provider's server half, an event's server half, or code that decides inside a save. Refused once its manifest is read; nothing is kept | `question` (`serverCodeUploads`), `reason` (`trial-mode`, `hosted-mode`), `parts` (each `provider:<contract>`, `decides:<contract>` or `event:<name>`) |
+| `UPLOAD_LIMIT_REACHED` | 429 | The installation's uploads of the last 24 hours are used (`ADMINIUM_PACKAGE_UPLOADS_PER_DAY`, 10 by default) | `limit`, `retryAfter` (seconds) |
+| `PACKAGE_UNDER_REVIEW` | 409 | Installing or updating to a version the operator has not passed yet, or has refused. The version that is installed stays live | `kind` (`add-on`, `app`), `key`, `version`, `state` (`pending`, `refused`, `unreviewed`), `reason` (the operator's words on a refusal, or null) |
+
+An upload of other bytes under a version that is installed is `409` `CONFLICT` with
+`details.reason: "VERSION_INSTALLED"`: give the new package a new version, so the installed one
+stays live while it is checked.
 
 ## Codes met outside a request
 

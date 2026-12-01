@@ -116,6 +116,8 @@
       "accountsCount": "{connected} connected",
       "accountsBoth": "{connected} connected · {reconnect} to reconnect",
       "accountsOpen": "Open",
+      "held": "Being checked by the server’s operator: visitors are not served it until the check passes, and only this server’s admins see its screens.",
+      "heldRefused": "The server operator’s check refused this package, so visitors are not served it: {reason}",
       "uploadNotLocal": "This add-on was uploaded under a name a catalogue add-on could have. It keeps working. To update it, upload it with the publisher “local” and a key that starts “local-”."
     },
     "job": {
@@ -150,6 +152,11 @@
       "save": "Save settings",
       "title": "Settings"
     },
+    "refused": {
+      "title": "Refused by the server operator’s check",
+      "line": "{key} {version} was refused and removed.",
+      "lineWithReason": "{key} {version} was refused and removed: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -161,6 +168,7 @@
         "title": "Uploaded {name} {version}",
         "body": "Install it from the list above."
       },
+      "checking": "Being checked by the server’s operator. This usually takes a few minutes; install it from the list above once the check passes.",
       "untrusted": "The package is stored and can be installed, but Adminium does not know who made it: the part of it that decides things while a record is saved will not run.",
       "untrustedCode": "The package is stored and can be installed, but Adminium does not know who made it: the code it runs inside Adminium will not run. Install it from the catalogue to use it."
     },

@@ -685,7 +685,13 @@ function SideloadCard({
               version: uploaded.version,
             })}
           >
-            {t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')}
+            {uploaded.review?.state === 'pending' || uploaded.review?.state === 'unreviewed' ? (
+              <span data-part="add-on-upload-checking">
+                {t('studio:addOns.sideload.checking', 'Being checked by the server’s operator. This usually takes a few minutes; install it from the list above once the check passes.')}
+              </span>
+            ) : (
+              t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')
+            )}
             {uploaded.providerWillNotRun === true && (
               <span data-part="add-on-upload-untrusted-code" className="mt-1 flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
@@ -1180,6 +1186,20 @@ export function AddOnsPage() {
         onUpgrade={askUpdate}
       />
 
+      {(catalog.refusedUploads ?? []).length === 0 ? null : (
+        <Alert tone="danger" role="status" data-part="add-on-upload-refused" title={t('studio:addOns.refused.title', 'Refused by the server operator’s check')}>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {(catalog.refusedUploads ?? []).map((one) => (
+              <li key={`${one.key}@${one.version}`}>
+                {one.reason === null
+                  ? t('studio:addOns.refused.line', '{key} {version} was refused and removed.', { key: one.key, version: one.version })
+                  : t('studio:addOns.refused.lineWithReason', '{key} {version} was refused and removed: {reason}', { key: one.key, version: one.version, reason: one.reason })}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
       <SideloadCard busy={busy} off={uploadsOff} onUpload={(file, input) => run(() => uploadAddOn(file, input))} />
 
       <Card>
@@ -1247,6 +1267,16 @@ export function AddOnsPage() {
 
                   {/* A shop's own skin package: whether each shop it dresses wears it, and why not. */}
                   {!addOn.missing && addOn.skin !== undefined && <SkinPackageState addOnKey={addOn.key} />}
+
+                  {/* Held for the server operator's check: visitors are not served it until the check passes. */}
+                  {addOn.review !== undefined && (
+                    <p role="note" data-part="add-on-held" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {addOn.review.state === 'refused'
+                        ? t('studio:addOns.installed.heldRefused', 'The server operator’s check refused this package, so visitors are not served it: {reason}', { reason: addOn.review.reason ?? '' })
+                        : t('studio:addOns.installed.held', 'Being checked by the server’s operator: visitors are not served it until the check passes, and only this server’s admins see its screens.')}
+                    </p>
+                  )}
 
                   {/* An upload from before uploads had to be `local`: it keeps working, and the owner is told what to do. */}
                   {addOn.uploadedNotLocal === true && (

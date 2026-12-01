@@ -81,6 +81,7 @@ import {
   type HeldKeys,
   shippingBookingsRepo,
   shippingRepo,
+  packageReviewsRepo,
 } from '@adminium/meta';
 
 import { z } from 'zod';
@@ -89,9 +90,11 @@ import type { HostedSurface } from './cli/surfaces-root.js';
 import type { Env } from './config/env.js';
 import { holdOperatorSecrets, operatorSecret } from './config/operator-secrets.js';
 import { buildOperatorEndpoint, hiddenPageLogoReader, OPERATOR_ACTOR_LABEL, operatorListener } from './operator/endpoint.js';
+import { operatorPackages } from './operator/packages.js';
 import { addOnReinstallSide, appReinstallSide, createPackageReinstaller } from './operator/reinstall.js';
 import { createOperatorEvents, registerOperatorEventsHandler, turnEndOf } from './operator/events.js';
-import { buildPublicContent } from './operator/public-content.js';
+import { buildPublicContent, packageFiles, PUBLIC_CONTENT_TEXT_MAX } from './operator/public-content.js';
+import { skinBlockOf } from './skins/state.js';
 import { operatorStatus } from './operator/status.js';
 import { decryptSecret, deriveKey, encryptSecret } from './config/secrets.js';
 import { seedStorageDestination } from './config/storage-seed.js';
@@ -3449,6 +3452,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
         rebuildRuntime: () => rebuildAddOnRuntime(),
         core: () => installCore,
+        // Uploaded bytes the server's operator has not passed are not installed (`add-ons/package-review.ts`).
+        packageReviews: app.packageReviews,
       };
       // The same client the acquisition jobs use, so the routes' gate check
       // and the jobs' cannot disagree about whether browsing is on.
@@ -3458,6 +3463,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       });
       const appDeps: AppRoutesDeps = {
         meta,
+        packageReviews: app.packageReviews,
         retireShippingTables: (connectionId, tableNames) => retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now()),
         store: appStore,
         files: appFiles,
@@ -4198,6 +4204,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         addOnRoutes({
           meta,
           store: addOnStore,
+          packageReviews: app.packageReviews,
           sampleData: sampleDataDeps,
           // A record panel's code is served for one row the reader reaches, as the data routes judge a row's read.
           panels: {
@@ -5088,6 +5095,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       });
 
       let restoredApp = false;
@@ -5590,6 +5598,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       }).keep(installed),
     log: (message, data) => app.log.warn(data, message),
   });
@@ -5599,6 +5608,79 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     find: (slug: string) => landingCatalog.find(slug),
     picture: (owner: { connectionId: string; pagesTable: string; page: string }, file: string) => pagePictureOf(meta, owner, file),
     forget: (slug?: string) => landingCatalog.forget(slug),
+  };
+  /*
+   * The packages the operator checks before they are served (`add-ons/package-review.ts`): what the operator
+   * endpoint answers of them, what their event carries, and the skins attached to customer sides that the
+   * public content lists.
+   */
+  const packageReviews = app.packageReviews;
+  const reviewStores = { 'add-on': addOnStore, app: appStore } as const;
+  const packageFilePaths = async (kind: 'add-on' | 'app', key: string, version: string): Promise<string[]> => {
+    const pin = await reviewStores[kind].verifyTree(key, version);
+    return Object.keys(pin.files);
+  };
+  const customerMounts = async (appKey: string): Promise<string[]> => {
+    if (!app.surfaces.some((surface) => surface.appKey === appKey && surface.side === 'customer')) return [];
+    // key-wide: every install of the app, each one's customer mount.
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['instanceSlug']).where('kind', '=', 'app').where('manifestKey', '=', appKey).where('status', '=', 'installed').execute();
+    return rows.map((row) => (row.instanceSlug === '' ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${row.instanceSlug}/customer/`)).sort();
+  };
+  const reviewedPackages = {
+    async contentOf(reviewId: string): Promise<Record<string, unknown> | null> {
+      const review = await packageReviewsRepo(meta).get(reviewId);
+      if (review === null) return null;
+      // The bytes on disk must still be the ones the row names: other bytes are another review.
+      if ((await packageReviews.integrityOf(review.kind, review.key, review.version)) !== review.sha512) return null;
+      let manifest: unknown = null;
+      try {
+        manifest = JSON.parse((await reviewStores[review.kind].readFile(review.key, review.version, 'manifest.json')).toString('utf8'));
+      } catch {
+        return null;
+      }
+      const skin = skinBlockOf(manifest);
+      const read = await packageFiles(await packageFilePaths(review.kind, review.key, review.version), (path) => reviewStores[review.kind].readFile(review.key, review.version, path), { left: PUBLIC_CONTENT_TEXT_MAX });
+      return {
+        review: { id: review.id, kind: review.kind, key: review.key, version: review.version, sha512: review.sha512, source: review.source, createdAt: review.createdAt },
+        skinOf: skin?.of.app ?? null,
+        pages: skin === null ? [] : await customerMounts(skin.of.app),
+        ...read,
+      };
+    },
+  };
+  const publicPackages = {
+    async list() {
+      const rows = await meta.db
+        .selectFrom('adminium_manifest_attachments as a')
+        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+        .select(['m.manifestKey as key', 'm.version', 'm.manifest', 'a.attachedTo'])
+        .where('a.disabledAt', 'is', null)
+        .where('m.kind', '=', 'add-on')
+        .where('m.status', '=', 'installed')
+        .execute();
+      const byPackage = new Map<string, { kind: 'add-on'; key: string; version: string; sha512: string | null; attachedTo: string[]; held: boolean }>();
+      for (const row of rows) {
+        const document = typeof row.manifest === 'string' ? (JSON.parse(row.manifest) as unknown) : (row.manifest as unknown);
+        if (skinBlockOf(document) === null) continue;
+        const id = `${row.key}@${row.version}`;
+        const seen = byPackage.get(id);
+        if (seen !== undefined) {
+          if (!seen.attachedTo.includes(row.attachedTo)) seen.attachedTo.push(row.attachedTo);
+          continue;
+        }
+        byPackage.set(id, {
+          kind: 'add-on',
+          key: row.key,
+          version: row.version,
+          sha512: await packageReviews.integrityOf('add-on', row.key, row.version),
+          attachedTo: [row.attachedTo],
+          held: (await packageReviews.held('add-on', row.key, row.version)) !== null,
+        });
+      }
+      return [...byPackage.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    },
+    paths: packageFilePaths,
+    read: (kind: 'add-on' | 'app', key: string, version: string, path: string) => reviewStores[kind].readFile(key, version, path),
   };
   // The operator endpoint, on a listener of its own and only with the operator's token (`operator/endpoint.ts`).
   const operatorToken = env.ADMINIUM_OPERATOR_TOKEN ?? operatorSecret('ADMINIUM_OPERATOR_TOKEN');
@@ -5611,8 +5693,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           token: operatorToken,
           holds: app.operatorHolds,
           status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages() }),
-          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic }),
+          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages }),
           reinstall: () => operatorReinstaller.reinstall(),
+          packages: packageReviews.on
+            ? operatorPackages({
+                reviews: packageReviews,
+                list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }),
+                get: (id) => packageReviewsRepo(meta).get(id),
+                manifestOf: async (key, version) => JSON.parse((await addOnStore.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown,
+                customerMounts,
+                previewOrigin: app.livePreview?.origin ?? null,
+              })
+            : null,
           logger: app.log.child({ listener: 'operator' }),
         });
   app.decorate('operatorEndpoint', operatorEndpoint === null || operatorListen === undefined ? null : operatorListener(operatorEndpoint, operatorListen));
@@ -5632,6 +5724,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // ...and a write to a landing pages table, a page.
     pages: landingPublic,
     landingPagesTable: async (connectionId: string, tableId: string) => landingPagesTable(addOnInstalls.current(), connectionId, tableId),
+    // A package to check: its review and its files, read when the event is sent.
+    packages: reviewedPackages,
     log: app.log,
   };
   registerOperatorEventsHandler(jobs.registry, operatorEventsOptions);
@@ -5651,6 +5745,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     );
     // The user's own database changing state: a state and a class, never its host or login.
     const stopSource = YOUR_DATABASE_STATUS.onChange((state) => operatorEvents.sourceStatusChanged({ state: state.state, reason: state.reason }));
+    // A package to check is told as its row is made; a verdict may change what strangers are served.
+    packageReviews.setTeller((reviewId) => operatorEvents.packageUploaded(reviewId));
+    const stopDecided = packageReviews.onDecided(() => operatorEvents.publicMayHaveChanged());
+    app.addHook('onClose', async () => {
+      packageReviews.setTeller(null);
+      stopDecided();
+    });
     app.addHook('onReady', async () => {
       await operatorEvents.start();
     });
@@ -5660,6 +5761,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       stopAssist();
       stopSource();
       await operatorEvents.stop();
+    });
+  }
+
+  // Installed packages held for the operator's check and never told (restored, put back, from before the switch): told now.
+  if (packageReviews.on) {
+    app.addHook('onReady', async () => {
+      try {
+        const installed = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version']).where('kind', '=', 'add-on').execute();
+        const unique = [...new Map(installed.map((row) => [`${row.manifestKey}@${row.version}`, { kind: 'add-on' as const, key: row.manifestKey, version: row.version }])).values()];
+        const told = await packageReviews.sweep(unique);
+        if (told > 0) app.log.info({ told }, 'installed packages held for the operator\'s check were told to it');
+      } catch (error) {
+        app.log.warn({ err: error }, 'the installed packages could not be checked for a verdict');
+      }
     });
   }
 

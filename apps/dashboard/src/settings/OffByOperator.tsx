@@ -71,6 +71,8 @@ export function offByOperatorWords(question: string, reason?: string): string {
     // Own code: uploads, the Designer's code and builds of one's own.
     case 'packageUploads':
       return t('operatorSwitches.packageUploads', 'The operator installs add-ons and apps only from the catalog on this installation, so uploads are off.');
+    case 'serverCodeUploads':
+      return t('operatorSwitches.serverCodeUploads', 'This installation takes uploaded packages without server code only. This package has a part that would run on the server.');
     case 'designerUploads':
       return t('operatorSwitches.designerUploads', 'The operator has switched uploads to the Designer off for this installation.');
     case 'designerCode':
@@ -93,6 +95,22 @@ export function offByOperatorWords(question: string, reason?: string): string {
     default:
       return offByOperatorReason(reason);
   }
+}
+
+/**
+ * The operator's check of uploaded packages: a part that would run on the
+ * server, the day's uploads used, or a package still being checked (or
+ * refused by the check, with the operator's own words).
+ */
+export function packageCheckWords(code: string, details: unknown): string | null {
+  const facts = (typeof details === 'object' && details !== null ? details : {}) as { limit?: unknown; state?: unknown; reason?: unknown };
+  if (code === 'SERVER_CODE_NOT_ALLOWED') return t('operatorSwitches.serverCodeUploads', 'This installation takes uploaded packages without server code only. This package has a part that would run on the server.');
+  if (code === 'UPLOAD_LIMIT_REACHED') return t('operatorSwitches.uploadLimit', 'This installation takes {limit} package uploads a day, and they are used. Try again later.', { limit: typeof facts.limit === 'number' ? facts.limit : 10 });
+  if (code === 'PACKAGE_UNDER_REVIEW') {
+    if (facts.state === 'refused' && typeof facts.reason === 'string') return t('operatorSwitches.packageRefused', 'The operator’s check refused this package: {reason}', { reason: facts.reason });
+    return t('operatorSwitches.packageUnderReview', 'The operator is checking this package. It can be installed once the check passes; this usually takes a few minutes.');
+  }
+  return null;
 }
 
 /** A refusal said by its reason alone: for a question the dashboard has no words of its own for. */

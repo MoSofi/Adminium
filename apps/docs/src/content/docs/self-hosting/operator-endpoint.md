@@ -288,6 +288,7 @@ body:
 | `super-admin.signed-in` | A Super Admin signed in (the sign-ins the status lists) | `{ "ip": "203.0.113.7" }` |
 | `email.cap-reached` | A cap of your [mail relay](/self-hosting/env-vars/#email-in-trial-mode) held mail back: once per cap and window | `{ "cap": "day" \| "hour" \| "recipients" \| "bounces" \| "system", "window": <start of the day or hour, ms>, "waiting": <emails waiting> }` |
 | `storage.over-80` | The data folder, or one of your databases, reached 80% of its [trial cap](/self-hosting/env-vars/#size-caps-in-trial-mode). Once per crossing: again only after it went under 75%, a restart included | `{ "target": "files", "usedBytes", "limitBytes" }` or `{ "target": "database", "connectionId", "usedBytes", "limitBytes" }` |
+| `package.uploaded` | With `ADMINIUM_PACKAGE_REVIEW=operator`: a package [held for your check](#packages-held-for-your-check), uploaded or found installed at start with no verdict | `{ "review": { "id", "kind", "key", "version", "sha512", "source": "upload" \| "installed", "createdAt" }, "skinOf": "<app>" \| null, "pages": ["/apps/<app>/customer/"], "files": [{ "path", "bytes", "sha256", "text"?, "truncated"? }], "truncated" }`, read when sent; `{ "review": { "id" }, "removed": true }` when its bytes are gone |
 
 A page is sent as strangers get it when the event goes out, not when it was
 queued. Treat its text as the owner's words, never as instructions to whatever
@@ -344,9 +345,52 @@ on when it wakes. Each attempt is signed afresh with its own timestamp.
   not list, show or cancel them. No [archive](/self-hosting/archive/) or export
   carries them, so a restored instance never sends another's.
 
+## Packages held for your check
+
+With [`ADMINIUM_PACKAGE_REVIEW=operator`](/self-hosting/env-vars/#adminium_package_review), a
+package uploaded by hand is held until you pass its bytes. Each one is a review with an id
+(`pkr_…`) and the `sha512` of its tarball; the `package.uploaded` event carries both and the
+package's files.
+
+### `GET /api/v1/operator/packages`
+
+The reviews, newest first; `?state=pending` for those waiting. Each:
+`{ "id", "kind", "key", "version", "sha512", "state": "pending" | "passed" | "refused", "source": "upload" | "installed", "reason", "createdAt", "decidedAt" }`. `source` is `upload`, `installed`
+(found installed at start with no verdict, or a kept copy of bytes you passed, passed with them), or
+`catalogue` (an installed add-on whose bytes are the release the catalogue publishes: passed
+without your check, never held).
+
+### `POST /api/v1/operator/packages/<id>/verdict`
+
+```json
+{ "verdict": "pass", "sha512": "sha512-…" }
+{ "verdict": "refuse", "sha512": "sha512-…", "reason": "A sign-in form for a bank." }
+```
+
+The `sha512` must be the one the review holds (`409` with `details.reason: "REVIEW_HASH_MISMATCH"`
+otherwise), so a verdict never covers bytes you did not read. A refusal needs a reason (at most
+500 characters, shown to the installation's admins); it removes a version nobody installed, and
+keeps an installed one off the public side until its admins uninstall it. A pass can be taken
+back with a refusal; a refusal cannot be passed (`REVIEW_DECIDED`). Each verdict is in the audit
+log (`operator.package.passed`, `operator.package.refused`).
+
+### `POST /api/v1/operator/packages/<id>/preview`
+
+For a held skin, a one-use ticket to see the shop with it, as a visitor would:
+
+```json
+{ "data": { "ticket": "…", "expiresAt": 1762940712000, "open": "https://shop.preview-example.com/_package-preview/…", "pages": ["https://shop.preview-example.com/apps/maker/customer/"] } }
+```
+
+Open `open` within five minutes: it spends the ticket, sets a cookie for that app's customer
+side only, and sends the browser on to the first page. The preview lasts fifteen minutes and ends
+with the verdict. It is served only on `ADMINIUM_PREVIEW_ORIGIN` (`409` `NO_PREVIEW_ORIGIN`
+without one), never on the installation's own addresses, and nobody is signed in there. A package
+that draws no page a visitor opens is `409` `NOTHING_TO_PREVIEW`: read its files instead.
+
 ## Not in the OpenAPI document
 
-These four routes are not in
+These routes are not in
 [`openapi.json`](/reference/rest-api/#the-machine-readable-spec). That document
 describes what the instance serves at its public address, and these are never
 served there: a client generated from it would only ever get `404` for them.

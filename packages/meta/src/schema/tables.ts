@@ -89,6 +89,26 @@ export interface AdminiumHoldsTable {
   liftedAt: number | null;
 }
 
+/** A package's bytes as told to the server's operator, and the operator's verdict on them (0155). */
+export interface AdminiumPackageReviewsTable {
+  id: string;
+  /** `add-on` | `app`. */
+  kind: string;
+  packageKey: string;
+  version: string;
+  /** `sha512-<base64>` of the package's tarball: the verdict covers these bytes only. */
+  sha512: string;
+  /** `pending` | `passed` | `refused`. */
+  state: string;
+  /** `upload` | `installed` (an install found at start with no verdict: restored, put back, or from before the switch). */
+  source: string;
+  /** The operator's words on a refusal. */
+  reason: string | null;
+  uploadedBy: string | null;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
 /** The held person's row keys, as last read from the source database (0151). */
 export interface AdminiumHoldKeysTable {
   holdId: string;
@@ -3070,6 +3090,7 @@ export interface MetaDB {
   adminium_notifications: AdminiumNotificationsTable;
   adminium_read_log: AdminiumReadLogTable;
   adminium_holds: AdminiumHoldsTable;
+  adminium_package_reviews: AdminiumPackageReviewsTable;
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
@@ -3342,5 +3363,6 @@ export const META_TABLE_NAMES = [
   'adminium_text_thread_messages',
   'adminium_text_reply_switches',
   'adminium_text_auto_answers',
+  'adminium_package_reviews',
   'adminium_consent_confirmations',
 ] as const satisfies readonly (keyof MetaDB)[];

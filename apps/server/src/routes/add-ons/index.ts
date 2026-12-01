@@ -84,6 +84,7 @@ import {
   userPrefsRepo,
   type InstalledManifest,
   type MetaDb,
+  type PackageReview,
   jobsRepo,
 } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -126,6 +127,7 @@ import {
   DASHBOARD_HOST,
 } from '../../add-ons/install.js';
 import { DECIDER_CONTRACTS, deciderTrusted } from '../../add-ons/decide.js';
+import { heldDto, NO_PACKAGE_REVIEWS, reviewDto, type PackageReviews } from '../../add-ons/package-review.js';
 import { trustSources } from '../../add-ons/decider-trust.js';
 import { servedContract, skinBlockOf, skinVerdict } from '../../skins/state.js';
 import type { InstallCore } from '../../add-ons/install-core.js';
@@ -155,7 +157,7 @@ import { policyOf } from '../../trial/refuse.js';
 import { settingValueIssues } from '../../apps/settings-values.js';
 import { addOnSettingsGrantHeld } from '../../rbac/add-on-grant.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
+import { refuseOwnCode, refuseOwnCodeHook, refuseServerParts } from '../../trial/own-code.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { APP_VERSION } from '../../version.js';
 import { isRetiredAddOn } from '../../add-ons/retired.js';
@@ -262,6 +264,8 @@ export interface AddOnRoutesDeps {
    * at all; absent, the routes behave as they did before.
    */
   rebuildRuntime?: (() => Promise<void>) | undefined;
+  /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /** Installing an add-on "like an app": the app install service, bound late (`add-ons/install-core.ts`). */
   core?: (() => InstallCore | null) | undefined;
   /** Tests only: the words this server refuses a manifest for (`AddOnInstallerDeps.unbuiltWords`). */
@@ -347,6 +351,8 @@ function uploadedManifest(bytes: Buffer, serverVersion: string): AddOnManifest {
       { reason: 'MANIFEST_MISSING' },
     );
   }
+  // A part that would run on the server, where the operator takes uploads without one only: said as that, before any other rule.
+  refuseServerParts((document as { addOn?: unknown } | null)?.addOn, DECIDER_CONTRACTS);
   const result = validateManifest(document);
   if (!result.ok) {
     // A NEWER ADD-ON, NOT A BROKEN ONE: a manifest using a field this server
@@ -410,6 +416,7 @@ function requiredByError(key: string, requiring: readonly AppNeed[], verb: 'remo
 
 export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
+  const reviews = deps.packageReviews ?? NO_PACKAGE_REVIEWS;
   /** Connection names, for a refusal that lists a key's installs. */
   const connectionNames = async (): Promise<Map<string, string>> =>
     new Map((await deps.meta.db.selectFrom('adminium_connections').select(['id', 'name']).execute()).map((row) => [row.id, row.name]));
@@ -515,6 +522,18 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   }
 
   /** One file of an installed package, re-hashed against the pin recorded when it was unpacked. */
+  /**
+   * An add-on held for the operator's check (installed before the check was
+   * switched on, restored, or put back): its code reaches only the install's
+   * admins, who may look at it before the check passes. Anyone else is told
+   * it is not there.
+   */
+  async function refuseHeldCode(request: FastifyRequest, key: string, version: string): Promise<void> {
+    if ((await reviews.held('add-on', key, version)) === null) return;
+    if (typeof request.can === 'function' && (await request.can(PERMISSIONS.manifestsManage))) return;
+    throw new NotFoundError(`"${key}" is being checked by the server's operator.`, { reason: 'PACKAGE_UNDER_REVIEW' });
+  }
+
   async function sendBundle(reply: FastifyReply, key: string, version: string, file: string, askedPin?: string): Promise<FastifyReply> {
     let bytes: Buffer;
     let sha256: string;
@@ -774,6 +793,11 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
         ? { uploadedNotLocal: true as const }
         : {}),
+      // Held for the server operator's check: visitors are not served it, and its code reaches only this server's admins.
+      ...(await (async () => {
+        const held = await reviews.held('add-on', manifest.key, installed.row.version);
+        return held === null ? {} : { review: heldDto(held) };
+      })()),
       ...((): { skin?: { app: string; contract: string } } => {
         const skin = skinBlockOf(installed.document);
         return skin === null ? {} : { skin: { app: skin.of.app, contract: skin.of.contract } };
@@ -863,6 +887,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     credentialCrypto: deps.credentialCrypto,
     schemaTarget: deps.schemaTarget,
     rebuildRuntime: deps.rebuildRuntime,
+    packageReviews: reviews,
     core: deps.core,
     unbuiltWords: deps.unbuiltWords,
   };
@@ -915,12 +940,22 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     expectedIntegrity: string,
     userId: string | null,
     userLabel: string,
-  ): Promise<{ staged: StagedPackage; name: string }> {
+  ): Promise<{ staged: StagedPackage; name: string; review: PackageReview | null }> {
     // The catalogue and the image's bundle only, while the operator keeps uploads off (`trial/own-code.ts`).
     refuseOwnCode('packageUploads');
+    // Each upload the operator checks costs the check: a day's are capped.
+    await reviews.refuseOverCap();
     // Read before the unpack: `identify` is synchronous, and decides before a byte is written.
     const trust = await trustSources(deps.meta);
     const installedVersions = new Set((await manifests.list('add-on')).map((one) => `${one.row.manifestKey}@${one.row.version}`));
+    // While the operator checks uploads, the bytes of each installed version: other bytes under it would replace what is live.
+    const installedBytes = new Map<string, string | null>();
+    if (reviews.on) {
+      for (const id of installedVersions) {
+        const at = id.lastIndexOf('@');
+        installedBytes.set(id, await reviews.integrityOf('add-on', id.slice(0, at), id.slice(at + 1)));
+      }
+    }
     // An object, not a `let`: TypeScript cannot see an assignment made inside
     // the callback, and would read a `let` as never assigned below it.
     const read: { manifest?: AddOnManifest } = {};
@@ -960,6 +995,20 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
            * is the correction to give them; "this needs a newer Adminium" is
            * only true of a package they meant to send.
            */
+          /*
+           * OTHER BYTES UNDER A VERSION THAT IS LIVE. The store would replace the
+           * installed tree in place, so what visitors are served would change
+           * before the operator's check. While uploads are checked, a new
+           * package takes a new version; the same bytes (a put-back) still pass.
+           */
+          const live = installedBytes.get(`${manifest.key}@${manifest.version}`);
+          if (live !== undefined && live !== expectedIntegrity) {
+            throw new AppError(409, 'CONFLICT', `"${manifest.key}" ${manifest.version} is installed with other bytes. Give the new package a new version, so the installed one stays live while it is checked.`, {
+              reason: 'VERSION_INSTALLED',
+              key: manifest.key,
+              version: manifest.version,
+            });
+          }
           const minimum = manifest.compatibility.minAdminiumVersion;
           if (!meetsMinimum(minimum, serverVersion)) {
             throw new ValidationFailedError(
@@ -1034,8 +1083,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         },
       },
     });
+    // Held for the operator's check where it is on: a row, told to the operator, or the pass the same bytes had.
+    const review = await reviews.recordUpload({ kind: 'add-on', key: staged.key, version: staged.version, sha512: staged.tree.integrity, userId });
     // Always set here: `identify` ran, or the stage above threw.
-    return { staged, name: read.manifest?.name ?? staged.key };
+    return { staged, name: read.manifest?.name ?? staged.key, review };
   }
 
   return async (app) => {
@@ -1361,6 +1412,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           onlineEnabled: online,
           // The list is being asked for now (the server just started, or someone pressed "Check for newer"): the page reads again.
           refreshing: online && (await jobsRepo(deps.meta).active(CATALOG_REFRESH_KIND)) !== null,
+          // Uploads the server's operator refused lately, with its words: the page tells the admin why they are gone.
+          ...(reviews.on ? { refusedUploads: (await reviews.recentRefusals()).filter((one) => one.kind === 'add-on').map(({ key, version, reason, decidedAt }) => ({ key, version, reason, decidedAt })) } : {}),
         };
       },
     );
@@ -1527,7 +1580,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         const { key, version, expectedSha512 } = request.query;
-        const { staged, name } = await stageUpload(
+        const { staged, name, review } = await stageUpload(
           { key, version },
           new Uint8Array(body),
           expectedSha512,
@@ -1556,6 +1609,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           integrity: staged.tree.integrity,
           // Any other code nobody vouches for: stored and installable, and said in the reply, as the plan says it.
           ...(untrusted === 'runs' ? { providerWillNotRun: true as const } : {}),
+          // Held for the operator's check: installable once it passes.
+          ...(review === null ? {} : { review: reviewDto(review) }),
         };
       },
     );
@@ -1973,6 +2028,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (set !== null && set.screensOnly !== null && !staffSlotFilesOf(manifest).has(file)) {
           throw new ForbiddenError(`"${file}" of "${key}" fills nothing on your app's screens.`, 'FORBIDDEN', { addOn: key });
         }
+        await refuseHeldCode(request, key, installed.version);
         return sendBundle(reply, key, installed.version, file, request.query.v);
       },
     );
@@ -2004,6 +2060,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
+        await refuseHeldCode(request, key, installed.version);
         return sendBundle(reply, key, installed.version, page.client);
       },
     );
@@ -2042,6 +2099,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         // A plain path below the page's folder: no step up, no empty or dot step, no back-slash; and a kind a page draws with.
         const plain = asked.split('/').every((step) => step !== '' && step !== '.' && step !== '..' && !step.includes('\\'));
         if (!plain || type === undefined) throw new NotFoundError(`"${key}" ships no file "${asked}" for the page "${ref}".`);
+        await refuseHeldCode(request, key, installed.version);
         let bytes: Buffer;
         try {
           ({ bytes } = await deps.store.readVerifiedFile(key, installed.version, `${folder}${asked}`));
@@ -2094,6 +2152,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (!(await can(`table:${connection}:${table}:read`)) || !(await deps.panels.rowReached(request, connection, table, row))) throw missing();
         // (2) and (3): a grant on the panel's table, and the panel's own permission.
         if (!(await panelOpen(can, connection, on))) throw new ForbiddenError(`You may not open the panel "${id}".`, 'FORBIDDEN', { panel: id });
+        await refuseHeldCode(request, key, on.version);
         return sendBundle(reply, key, on.version, on.panel.client);
       },
     );

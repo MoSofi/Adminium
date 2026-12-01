@@ -126,6 +126,8 @@ export default {
       "accountsCount": "已連結 {connected} 人",
       "accountsBoth": "已連結 {connected} 人 · {reconnect} 人需重新連結",
       "accountsOpen": "開啟",
+      "held": "伺服器營運方正在檢查：檢查通過前不會提供給訪客，只有此伺服器的管理員能看到它的頁面。",
+      "heldRefused": "伺服器營運方的檢查拒絕了此套件，因此不會提供給訪客：{reason}",
       "uploadNotLocal": "此附加元件上傳時使用了目錄中的附加元件也可能使用的名稱。它仍可正常使用。如需更新，請以發布者「local」和以「local-」開頭的鍵重新上傳。"
     },
     "job": {
@@ -160,6 +162,11 @@ export default {
       "save": "儲存設定",
       "title": "設定"
     },
+    "refused": {
+      "title": "被伺服器營運方的檢查拒絕",
+      "line": "{key} {version} 已被拒絕並刪除。",
+      "lineWithReason": "{key} {version} 已被拒絕並刪除：{reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -171,6 +178,7 @@ export default {
         "title": "已上傳 {name} {version}",
         "body": "請在上方清單中安裝。"
       },
+      "checking": "伺服器營運方正在檢查。通常只需幾分鐘；檢查通過後，請從上方清單安裝。",
       "untrusted": "套件已儲存，可以安裝，但 Adminium 不知道它的製作者：其中在儲存記錄時做出決定的部分不會執行。",
       "untrustedCode": "套件已儲存，可以安裝，但 Adminium 不知道它的製作者：它在 Adminium 中執行的程式碼不會執行。請從目錄安裝以使用它。"
     },

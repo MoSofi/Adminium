@@ -4,9 +4,15 @@
  * manifest alone: what trial mode and the hosted profile keep off, because
  * code a stranger brings would run unsandboxed beside the operator's network.
  *
- * Five questions of `trial/policy.ts` decide it, each one switch:
+ * Six questions of `trial/policy.ts` decide it, each one switch:
  *
- *   packageUploads   `POST /add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`
+ *   packageUploads   `POST /add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`;
+ *                    allowed under a profile while the operator checks every
+ *                    upload (`ADMINIUM_PACKAGE_REVIEW=operator`,
+ *                    `add-ons/package-review.ts`)
+ *   serverCodeUploads an uploaded package with a server part (a provider's or
+ *                    an event's server half, deciding code), asked once the
+ *                    manifest is read; refused `SERVER_CODE_NOT_ALLOWED`
  *   designerUploads  the Designer's site zip, a style of one's own, the Code tab's hand save
  *   designerCode     hooks/, actions/ and the files a build runs, written by anyone; the
  *                    app's tests run; the project's hooks and actions imported at all
@@ -35,10 +41,11 @@
  * it never runs them).
  */
 import { allowsIn, rawProfile, type PolicyAnswer, type PolicyQuestion, type PolicyReason, type TrialPolicy } from './policy.js';
+import { AppError } from '../errors.js';
 import { OffByOperatorError } from './refuse.js';
 
 /** The questions of this switch. */
-export const OWN_CODE_QUESTIONS = ['packageUploads', 'designerUploads', 'designerCode', 'ownBuilds', 'requestPackage'] as const satisfies readonly PolicyQuestion[];
+export const OWN_CODE_QUESTIONS = ['packageUploads', 'serverCodeUploads', 'designerUploads', 'designerCode', 'ownBuilds', 'requestPackage'] as const satisfies readonly PolicyQuestion[];
 export type OwnCodeQuestion = (typeof OWN_CODE_QUESTIONS)[number];
 
 /** The policies of the servers running in this process, each held until its server closes. */
@@ -67,7 +74,7 @@ export function ownCodeAllows(question: OwnCodeQuestion): PolicyAnswer {
     const answer = policy.allows(question);
     if (!answer.allowed) return answer;
   }
-  return allowsIn(rawProfile(process.env), question);
+  return allowsIn(rawProfile(process.env), question, process.env['ADMINIUM_PACKAGE_REVIEW'] === 'operator');
 }
 
 /**
@@ -76,6 +83,7 @@ export function ownCodeAllows(question: OwnCodeQuestion): PolicyAnswer {
  */
 export const OWN_CODE_MESSAGES: Record<OwnCodeQuestion, string> = {
   packageUploads: 'This server installs add-ons and apps from the catalog only. Its operator has turned uploads off.',
+  serverCodeUploads: 'This server takes uploaded packages without server code only. This one has a part that would run on the server.',
   designerUploads: 'This server’s operator has turned off uploads and hand edits in the Designer. The Designer builds the app with its own tools.',
   designerCode: 'This server’s operator has turned off code the server would run: hooks, actions, the app’s own tests and the files a build runs. The Designer builds with the manifest, pages and screens.',
   ownBuilds: 'This server’s operator has turned off builds of an app’s own, so “Start with an app” and an app’s own build command do not run here.',
@@ -89,6 +97,43 @@ export class OwnCodeOffError extends OffByOperatorError {
   constructor(question: OwnCodeQuestion, reason: PolicyReason) {
     super(question, reason, OWN_CODE_MESSAGES[question]);
   }
+}
+
+/**
+ * 403 `SERVER_CODE_NOT_ALLOWED`: an uploaded package has a part that would run
+ * on the server, and this server takes uploads without one only.
+ * `details: { question: 'serverCodeUploads', reason, parts }`, each part
+ * `provider:<contract>`, `decides:<contract>` or `event:<name>`.
+ */
+export class ServerCodeNotAllowedError extends AppError {
+  override readonly name = 'ServerCodeNotAllowedError';
+
+  constructor(reason: PolicyReason, parts: readonly string[]) {
+    super(403, 'SERVER_CODE_NOT_ALLOWED', OWN_CODE_MESSAGES.serverCodeUploads, { question: 'serverCodeUploads', reason, parts });
+  }
+}
+
+/** The parts of an add-on manifest's `addOn` block that would run on the server. */
+export function serverPartsOf(addOn: unknown, deciders: Readonly<Record<string, unknown>>): string[] {
+  const block = (addOn ?? {}) as { provides?: unknown; events?: unknown };
+  const parts: string[] = [];
+  for (const entry of Array.isArray(block.provides) ? (block.provides as unknown[]) : []) {
+    const contract = String((entry as { contract?: unknown } | null)?.contract);
+    parts.push(deciders[contract] === undefined ? `provider:${contract}` : `decides:${contract}`);
+  }
+  for (const entry of Array.isArray(block.events) ? (block.events as unknown[]) : []) {
+    const event = entry as { server?: unknown; on?: unknown } | null;
+    if (typeof event?.server === 'string') parts.push(`event:${String(event.on)}`);
+  }
+  return parts;
+}
+
+/** Throws {@link ServerCodeNotAllowedError} when the package has server parts and this process takes none. */
+export function refuseServerParts(addOn: unknown, deciders: Readonly<Record<string, unknown>>): void {
+  const answer = ownCodeAllows('serverCodeUploads');
+  if (answer.allowed) return;
+  const parts = serverPartsOf(addOn, deciders);
+  if (parts.length > 0) throw new ServerCodeNotAllowedError(answer.reason ?? 'trial-mode', parts);
 }
 
 /** Throws {@link OwnCodeOffError} when `question` is not allowed in this process. */

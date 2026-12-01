@@ -27,6 +27,7 @@
  * explicitly: the app's row may not exist yet for the target to infer it from,
  * and "the only connection" is the wrong answer on an instance with two.
  */
+import { NO_PACKAGE_REVIEWS, type PackageReviews } from './package-review.js';
 import { pagesAreGated } from './page-gate.js';
 import {
   compareSemver,
@@ -78,6 +79,8 @@ export interface AddOnInstallerDeps {
   credentialCrypto: { encrypt(v: string): string; decrypt(v: string): string };
   schemaTarget?: AddOnSchemaTarget | undefined;
   rebuildRuntime?: (() => Promise<void>) | undefined;
+  /** The operator's check of uploaded packages; absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /**
    * Tests only: the words this server refuses a manifest for. Production
    * reads the server's own list (`crud/unbuilt-rules.ts`).
@@ -638,6 +641,8 @@ export async function installAddOn(
 ): Promise<{ installed: InstalledManifest; plan: InstallPlanDto; created: string[]; reused?: string[]; connectionId?: string | null; written?: Readonly<Record<string, unknown>> }> {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
   const { key, version } = input;
+  // Uploaded bytes the server's operator has not passed are not installed (`package-review.ts`).
+  await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('add-on', key, version);
 
   // Read once to learn the hosts it adds; the document is then checked
   // against those hosts' tables.
@@ -1206,6 +1211,8 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
   const { key } = input;
   const target = await updateTarget(deps, input);
   const { manifests, from, to, manifest, attachedTo, hosts, resumed } = target;
+  // Uploaded bytes the server's operator has not passed: the version that is live stays live. A resumed update already moved.
+  if (!resumed) await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('add-on', key, to);
   const likeApp = installsLikeAnApp(manifest);
   /*
    * WHAT THE VERSION GIVES APPS' ROLES MORE OF ITS TABLES (`appGrants`

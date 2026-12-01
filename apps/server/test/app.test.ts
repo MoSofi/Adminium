@@ -77,6 +77,8 @@ describe('GET /api/v1/system/info', () => {
       trial: { on: false, endsAt: null, daysLeft: null, upgradeUrl: null },
       // No user database: this server is not an operator project.
       ownDatabase: null,
+      // Uploads are not held for an operator's check on an ordinary server.
+      packageReview: false,
       // Nothing switched off by an operator on an ordinary server.
       offByOperator: {
         sqliteSources: { allowed: true, reason: null },

@@ -126,6 +126,8 @@ export default {
       "accountsCount": "{connected} verbunden",
       "accountsBoth": "{connected} verbunden · {reconnect} neu zu verbinden",
       "accountsOpen": "Öffnen",
+      "held": "Wird vom Betreiber des Servers geprüft: Besucher bekommen es erst, wenn die Prüfung bestanden ist, und seine Ansichten sehen nur die Admins dieses Servers.",
+      "heldRefused": "Die Prüfung des Serverbetreibers hat dieses Paket abgelehnt, daher bekommen Besucher es nicht: {reason}",
       "uploadNotLocal": "Dieses Add-on wurde unter einem Namen hochgeladen, den auch ein Add-on aus dem Katalog tragen könnte. Es funktioniert weiter. Um es zu aktualisieren, lade es mit dem Herausgeber „local“ und einem Schlüssel hoch, der mit „local-“ beginnt."
     },
     "job": {
@@ -160,6 +162,11 @@ export default {
       "save": "Einstellungen speichern",
       "title": "Einstellungen"
     },
+    "refused": {
+      "title": "Von der Prüfung des Serverbetreibers abgelehnt",
+      "line": "{key} {version} wurde abgelehnt und entfernt.",
+      "lineWithReason": "{key} {version} wurde abgelehnt und entfernt: {reason}"
+    },
     "sideload": {
       "file": "Paketdatei (.tgz)",
       "hint": "Für einen Server ohne Internet. Wird genau wie ein Download geprüft und braucht daher den mitgelieferten Hash.",
@@ -171,6 +178,7 @@ export default {
         "title": "{name} {version} hochgeladen",
         "body": "Installieren Sie es über die Liste oben."
       },
+      "checking": "Wird vom Betreiber des Servers geprüft. Das dauert meist nur wenige Minuten; installieren Sie es aus der Liste oben, sobald die Prüfung bestanden ist.",
       "untrusted": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Teil, der beim Speichern eines Datensatzes Entscheidungen trifft, wird nicht ausgeführt.",
       "untrustedCode": "Das Paket ist gespeichert und kann installiert werden, aber Adminium weiß nicht, von wem es stammt: Der Code, den es in Adminium ausführt, wird nicht ausgeführt. Installieren Sie es aus dem Katalog, um es zu nutzen."
     },

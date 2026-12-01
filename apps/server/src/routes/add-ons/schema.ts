@@ -99,6 +99,13 @@ export const addOnAttachmentDto = z.object({
   hostInstall: z.string().optional(),
 });
 
+/** The server operator's check of an uploaded package: `pending` until its verdict; `unreviewed` when it was never told. */
+export const packageReviewDto = z.object({
+  id: z.string(),
+  state: z.enum(['pending', 'passed', 'refused', 'unreviewed']),
+  reason: z.string().nullable(),
+});
+
 /**
  * One installed add-on.
  *
@@ -152,6 +159,8 @@ export const addOnDto = z.object({
    * Studio says to upload it again under a `local-` key. Absent otherwise.
    */
   uploadedNotLocal: z.literal(true).optional(),
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): not served to visitors until it passes. Absent otherwise. */
+  review: packageReviewDto.optional(),
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
   skin: z.object({ app: z.string(), contract: z.string() }).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
@@ -641,6 +650,12 @@ export const catalogBrowseReply = z.object({
   onlineEnabled: z.boolean(),
   /** Whether the list is being fetched right now: a page that opens before the first fetch has answered reads again. */
   refreshing: z.boolean(),
+  /**
+   * Uploads the server's operator refused in the last 30 days, newest first,
+   * with its words; their files are gone. Only where the operator checks
+   * uploads (`ADMINIUM_PACKAGE_REVIEW=operator`).
+   */
+  refusedUploads: z.array(z.object({ key: z.string(), version: z.string(), reason: z.string().nullable(), decidedAt: z.number() })).optional(),
 });
 
 export const refreshCatalogReply = z.object({ jobId: z.string() });
@@ -706,6 +721,8 @@ export const uploadAddOnQuery = z.object({
 });
 
 export const stagedPackageReply = z.object({
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): installable once it passes. */
+  review: packageReviewDto.optional(),
   key: addOnKey,
   version: z.string(),
   /** The manifest's display name, so the operator sees what was read. */

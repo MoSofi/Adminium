@@ -116,6 +116,8 @@
       "accountsCount": "已连接 {connected} 人",
       "accountsBoth": "已连接 {connected} 人 · {reconnect} 人需重新连接",
       "accountsOpen": "打开",
+      "held": "服务器运营方正在检查：检查通过前不会提供给访客，只有此服务器的管理员能看到它的页面。",
+      "heldRefused": "服务器运营方的检查拒绝了此包，因此不会提供给访客：{reason}",
       "uploadNotLocal": "此附加组件上传时使用了目录中的附加组件也可能使用的名称。它仍可正常使用。如需更新，请以发布者“local”和以“local-”开头的键重新上传。"
     },
     "job": {
@@ -150,6 +152,11 @@
       "save": "保存设置",
       "title": "设置"
     },
+    "refused": {
+      "title": "被服务器运营方的检查拒绝",
+      "line": "{key} {version} 已被拒绝并删除。",
+      "lineWithReason": "{key} {version} 已被拒绝并删除：{reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -161,6 +168,7 @@
         "title": "已上传 {name} {version}",
         "body": "请在上方列表中安装。"
       },
+      "checking": "服务器运营方正在检查。通常只需几分钟；检查通过后，请从上方列表安装。",
       "untrusted": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：其中在保存记录时做出决定的部分不会运行。",
       "untrustedCode": "软件包已保存，可以安装，但 Adminium 不知道它的制作者：它在 Adminium 中运行的代码不会运行。请从目录安装以使用它。"
     },

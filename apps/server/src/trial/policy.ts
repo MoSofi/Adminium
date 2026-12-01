@@ -73,6 +73,8 @@ interface RuleContext {
   ended: boolean;
   aiOperatorOnly: boolean;
   aiOperatorScope: 'dashboard' | null;
+  /** `ADMINIUM_PACKAGE_REVIEW=operator`: the operator checks every package uploaded by hand before it is served. */
+  packageReview: boolean;
 }
 
 type Rule = (ctx: RuleContext) => PolicyReason | null;
@@ -145,8 +147,13 @@ const QUESTIONS = {
   /** AI connections other than the user's own key to a fixed public provider (`openai-compatible`, Ollama). */
   customAiProviders: unlessOperatorAi,
   // ── own code ─────────────────────────────────────────────────────────────
-  /** `POST /add-ons/upload` and `POST /apps/upload`: installs only from the catalogue or the image's bundle. */
-  packageUploads: profiles(false, false),
+  /**
+   * `POST /add-ons/upload`, `/apps/upload` and `/apps/upload-workspace`: under a profile, installs only from the
+   * catalogue or the image's bundle, unless the operator checks every upload (`ADMINIUM_PACKAGE_REVIEW=operator`).
+   */
+  packageUploads: (ctx) => (ctx.packageReview ? null : profiles(false, false)(ctx)),
+  /** An uploaded package with a server part (a provider's or an event's server half, deciding code): never under a profile. */
+  serverCodeUploads: profiles(false, false),
   /** Designer uploads of site zips, styles and skills, and `PUT` of files. */
   designerUploads: profiles(false, false),
   /** The Designer writing code: hooks, actions, build code, `run_tests` (declarative only). */
@@ -224,7 +231,7 @@ export type PolicyEnv = Pick<
   | 'ADMINIUM_AI_OPERATOR_ONLY'
   | 'ADMINIUM_AI_OPERATOR_SCOPE'
 > &
-  Partial<Pick<Env, 'ADMINIUM_NETWORK_POLICY'>>;
+  Partial<Pick<Env, 'ADMINIUM_NETWORK_POLICY' | 'ADMINIUM_PACKAGE_REVIEW'>>;
 
 export interface TrialState {
   on: boolean;
@@ -273,9 +280,12 @@ export function rawProfile(raw: Readonly<Record<string, string | undefined>>): P
   return profileOf({ ADMINIUM_TRIAL_MODE: on('ADMINIUM_TRIAL_MODE'), ADMINIUM_HOSTED_MODE: on('ADMINIUM_HOSTED_MODE') });
 }
 
-/** One question that depends on the profile alone (not the clock or an AI variable), for code that runs before the environment is parsed. */
-export function allowsIn(profile: Profile, question: PolicyQuestion): PolicyAnswer {
-  const reason = QUESTIONS[question]({ profile, ended: false, aiOperatorOnly: false, aiOperatorScope: null });
+/**
+ * One question that depends on the profile alone (not the clock or an AI variable), for code that runs before the
+ * environment is parsed; `packageReview` is the raw `ADMINIUM_PACKAGE_REVIEW` read as on.
+ */
+export function allowsIn(profile: Profile, question: PolicyQuestion, packageReview = false): PolicyAnswer {
+  const reason = QUESTIONS[question]({ profile, ended: false, aiOperatorOnly: false, aiOperatorScope: null, packageReview });
   return { allowed: reason === null, reason };
 }
 
@@ -307,6 +317,7 @@ export function trialPolicy(env: PolicyEnv, clock: () => number = Date.now): Tri
         ended: trial(now).ended,
         aiOperatorOnly: env.ADMINIUM_AI_OPERATOR_ONLY,
         aiOperatorScope: env.ADMINIUM_AI_OPERATOR_SCOPE ?? null,
+        packageReview: env.ADMINIUM_PACKAGE_REVIEW === 'operator',
       });
       return { allowed: reason === null, reason };
     },

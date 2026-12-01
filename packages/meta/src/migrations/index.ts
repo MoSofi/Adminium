@@ -152,6 +152,7 @@ import { up as up0151 } from './0151_holds.js';
 import { up as up0152 } from './0152_sweep_runs.js';
 import { up as up0153 } from './0153_record_periods.js';
 import { up as up0154 } from './0154_audit_short_keep.js';
+import { up as up0155 } from './0155_package_reviews.js';
 import { up as up0160 } from './0160_consent_confirmations.js';
 import { up as up0030 } from './0030_report_documents.js';
 
@@ -292,5 +293,6 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0152_sweep_runs', up: up0152 },
   { name: '0153_record_periods', up: up0153 },
   { name: '0154_audit_short_keep', up: up0154 },
+  { name: '0155_package_reviews', up: up0155 },
   { name: '0160_consent_confirmations', up: up0160 },
 ];

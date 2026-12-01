@@ -126,6 +126,8 @@ export default {
       "accountsCount": "{connected} forbundet",
       "accountsBoth": "{connected} forbundet · {reconnect} skal forbindes igen",
       "accountsOpen": "Åbn",
+      "held": "Bliver tjekket af serverens operatør: besøgende får den ikke, før tjekket er godkendt, og kun denne servers administratorer ser dens skærme.",
+      "heldRefused": "Serveroperatørens tjek afviste denne pakke, så besøgende får den ikke: {reason}",
       "uploadNotLocal": "Denne tilføjelse blev uploadet under et navn, som en tilføjelse fra kataloget kunne have. Den virker stadig. For at opdatere den skal du uploade den med udgiveren “local” og en nøgle, der begynder med “local-”."
     },
     "job": {
@@ -160,6 +162,11 @@ export default {
       "save": "Gem indstillinger",
       "title": "Indstillinger"
     },
+    "refused": {
+      "title": "Afvist af serveroperatørens tjek",
+      "line": "{key} {version} blev afvist og fjernet.",
+      "lineWithReason": "{key} {version} blev afvist og fjernet: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -171,6 +178,7 @@ export default {
         "title": "{name} {version} er uploadet",
         "body": "Installer det fra listen ovenfor."
       },
+      "checking": "Bliver tjekket af serverens operatør. Det tager som regel nogle få minutter; installer den fra listen ovenfor, når tjekket er godkendt.",
       "untrusted": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den del, der træffer afgørelser, mens en post gemmes, bliver ikke kørt.",
       "untrustedCode": "Pakken er gemt og kan installeres, men Adminium ved ikke, hvem der har lavet den: den kode, den kører i Adminium, bliver ikke kørt. Installer den fra kataloget for at bruge den."
     },

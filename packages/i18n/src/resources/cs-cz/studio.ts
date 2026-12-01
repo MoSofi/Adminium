@@ -126,6 +126,8 @@ export default {
       "accountsCount": "Připojeno: {connected}",
       "accountsBoth": "Připojeno: {connected} · znovu připojit: {reconnect}",
       "accountsOpen": "Otevřít",
+      "held": "Provozovatel serveru jej kontroluje: návštěvníci jej nedostanou, dokud kontrolou neprojde, a jeho obrazovky vidí jen správci tohoto serveru.",
+      "heldRefused": "Kontrola provozovatele serveru tento balíček odmítla, takže jej návštěvníci nedostanou: {reason}",
       "uploadNotLocal": "Tento doplněk byl nahrán pod názvem, který by mohl mít doplněk z katalogu. Dál funguje. Chcete-li ho aktualizovat, nahrajte ho s vydavatelem „local“ a klíčem, který začíná na „local-“."
     },
     "job": {
@@ -160,6 +162,11 @@ export default {
       "save": "Uložit nastavení",
       "title": "Nastavení"
     },
+    "refused": {
+      "title": "Odmítnuto kontrolou provozovatele serveru",
+      "line": "{key} {version} byl odmítnut a odstraněn.",
+      "lineWithReason": "{key} {version} byl odmítnut a odstraněn: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -171,6 +178,7 @@ export default {
         "title": "Nahráno: {name} {version}",
         "body": "Nainstalujte ho ze seznamu výše."
       },
+      "checking": "Provozovatel serveru jej kontroluje. Obvykle to trvá jen pár minut; nainstalujte jej ze seznamu výše, jakmile kontrolou projde.",
       "untrusted": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: jeho část, která rozhoduje při ukládání záznamu, se nespustí.",
       "untrustedCode": "Balíček je uložen a lze ho nainstalovat, ale Adminium neví, kdo ho vytvořil: kód, který spouští uvnitř Adminium, se nespustí. Chcete-li ho používat, nainstalujte ho z katalogu."
     },

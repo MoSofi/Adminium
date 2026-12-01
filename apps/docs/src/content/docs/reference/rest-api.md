@@ -1440,6 +1440,9 @@ operator's own listener (`ADMINIUM_OPERATOR_LISTEN`), and only
 | `POST /api/v1/operator/public-pages` | `{ "hidden": true, "reason": "…" }` hides every public page at once (404 on every host); `{ "hidden": false }` shows them again |
 | `GET /api/v1/operator/public-content` | What the instance serves to anybody: every customer side's files, with their text, and every live form's fields |
 | `POST /api/v1/operator/reinstall` | Downloads again every installed catalog app and add-on whose files are not on this server (after a restore, say), at its installed version and checked as Studio's Download checks it; answers what came back, what was already here, and what failed and why |
+| `GET /api/v1/operator/packages` | With `ADMINIUM_PACKAGE_REVIEW=operator`: the packages held for the operator's check and the verdicts given (`?state=pending`) |
+| `POST /api/v1/operator/packages/<id>/verdict` | `pass` or `refuse` (with a reason) one held package, naming the `sha512` that was read |
+| `POST /api/v1/operator/packages/<id>/preview` | A one-use ticket that opens a held skin on the preview's address, as a visitor would |
 
 They are for whoever runs the server, not for the people who use it, and a
 client generated from the published spec could never reach them, so they are

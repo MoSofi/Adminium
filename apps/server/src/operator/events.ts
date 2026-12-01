@@ -17,6 +17,8 @@
  *   assist.finished         a schema-assistant run (`/llm/runs`) reached its end: applied, failed or discarded
  *   ai.own-key-added        a person saved their own AI key in Settings → AI (the provider's name only)
  *   source.status-changed   the user's own database (`yours`) became ready, or could not be reached (a class)
+ *   package.uploaded        a package to check before it is served: its key, version, sha512 and files
+ *                           (`add-ons/package-review.ts`), uploaded or found installed with no verdict
  *
  * Only to `ADMINIUM_OPERATOR_EVENTS_URL`, only with `ADMINIUM_OPERATOR_TOKEN`
  * (the boot refuses the one without the other), on any server that has both:
@@ -120,7 +122,8 @@ export type OperatorEventType =
   | 'designer.stopped'
   | 'assist.finished'
   | 'ai.own-key-added'
-  | 'source.status-changed';
+  | 'source.status-changed'
+  | 'package.uploaded';
 
 /** Why a Designer turn ended without its work checked: a coarse code, never the model's or the provider's words. */
 export const DESIGNER_STOP_REASONS = ['person', 'used-up', 'scope', 'rate-limit', 'model-error', 'internal'] as const;
@@ -205,6 +208,8 @@ export const operatorEventPayloadSchema = z.discriminatedUnion('type', [
     state: z.enum(['connecting', 'ready', 'down']),
     reason: z.string().max(40).nullable(),
   }),
+  /** The package is read when the event is sent: its row says which bytes. */
+  z.object({ type: z.literal('package.uploaded'), at: z.number(), reviewId: z.string().max(40) }),
 ]);
 
 /** A `designer.turn.finished` audit detail read back as a turn's end; null when it is not one. */
@@ -265,8 +270,16 @@ export interface PublicFormsSource {
   forget?(slug?: string): void;
 }
 
+/** A package to check, as the operator is told of it (`add-ons/package-review.ts`). */
+export interface ReviewedPackagesSource {
+  /** The review and the package's files; null when the row or its bytes are gone. */
+  contentOf(reviewId: string): Promise<Record<string, unknown> | null>;
+}
+
 export interface OperatorEventsOptions {
   meta: MetaDb;
+  /** The packages the operator checks; absent or null, a `package.uploaded` event says only that it is gone. */
+  packages?: ReviewedPackagesSource | null | undefined;
   /** `ADMINIUM_OPERATOR_EVENTS_URL`; null: nothing is queued, and a queued event is let go unsent. */
   url: string | null;
   /** `ADMINIUM_OPERATOR_TOKEN`, the signing key. */
@@ -341,6 +354,8 @@ async function eventData(opts: OperatorEventsOptions, payload: OperatorEventPayl
       return { provider: payload.provider };
     case 'source.status-changed':
       return { state: payload.state, reason: payload.reason };
+    case 'package.uploaded':
+      return (await opts.packages?.contentOf(payload.reviewId)) ?? { review: { id: payload.reviewId }, removed: true };
   }
 }
 
@@ -449,6 +464,8 @@ export interface OperatorEvents {
   ownAiKeyAdded(provider: string): void;
   /** The user's own database changed state: a state and a class, never its host or login. */
   sourceStatusChanged(state: { state: 'connecting' | 'ready' | 'down'; reason: string | null }): void;
+  /** A package waits for the operator's check (its review row). */
+  packageUploaded(reviewId: string): void;
   /** Read what was told already, look at the public pages, and keep looking. */
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -683,6 +700,10 @@ export function createOperatorEvents(opts: OperatorEventsOptions): OperatorEvent
     sourceStatusChanged(state) {
       if (stopped) return;
       queue(async () => enqueue({ type: 'source.status-changed', at: now(), state: state.state, reason: state.reason }));
+    },
+    packageUploaded(reviewId) {
+      if (stopped) return;
+      queue(async () => enqueue({ type: 'package.uploaded', at: now(), reviewId }));
     },
     async start() {
       if (stopped) return;

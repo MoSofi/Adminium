@@ -411,6 +411,8 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_OPERATOR_TOKEN',
   'ADMINIUM_OPERATOR_LISTEN',
   'ADMINIUM_OPERATOR_EVENTS_URL',
+  'ADMINIUM_PACKAGE_REVIEW',
+  'ADMINIUM_PACKAGE_UPLOADS_PER_DAY',
   'ADMINIUM_AI_OPERATOR_ONLY',
   'ADMINIUM_AI_OPERATOR_SCOPE',
   'ADMINIUM_AI_OPERATOR_BUDGET_TOKENS',
@@ -1507,6 +1509,26 @@ export const envSchema = z.object({
       }),
   ),
   /*
+   * Packages uploaded by hand, checked by the server's operator before anybody
+   * but the install's admins is served them (`add-ons/package-review.ts`).
+   * `off`: an ordinary server, nothing held. `operator`: a package no catalogue
+   * or build vouches for is held until the operator's verdict on its bytes, and
+   * under trial mode and the hosted profile uploads without server code are
+   * allowed at all only with it. Needs ADMINIUM_OPERATOR_LISTEN.
+   */
+  ADMINIUM_PACKAGE_REVIEW: z.preprocess(emptyToUndefined, z.enum(['off', 'operator']).optional().transform((value) => value ?? 'off')),
+  /* Uploads a day the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator: each one costs the check. */
+  ADMINIUM_PACKAGE_UPLOADS_PER_DAY: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: 'must be a whole number' })
+      .int('must be a whole number')
+      .min(0, 'must be 0 or more')
+      .max(1000, 'must be at most 1000')
+      .optional()
+      .transform((value) => value ?? 10),
+  ),
+  /*
    * An operator project (trial and hosted mode): the project's config is built
    * in memory from the environment (`main` = ADMINIUM_SOURCE_URL, `yours` =
    * ADMINIUM_YOUR_DATABASE), and the project folder under the data folder holds
@@ -1668,6 +1690,11 @@ export const envSchema = z.object({
       env.ADMINIUM_OPERATOR_EVENTS_URL !== undefined && env.ADMINIUM_OPERATOR_TOKEN === undefined,
       'ADMINIUM_OPERATOR_EVENTS_URL',
       'is set, but ADMINIUM_OPERATOR_TOKEN is not: every event is signed with it. Set the token as well.',
+    );
+    need(
+      env.ADMINIUM_PACKAGE_REVIEW === 'operator' && (env.ADMINIUM_OPERATOR_LISTEN === undefined || env.ADMINIUM_OPERATOR_TOKEN === undefined),
+      'ADMINIUM_PACKAGE_REVIEW',
+      'is operator, but ADMINIUM_OPERATOR_LISTEN and ADMINIUM_OPERATOR_TOKEN are not both set: the operator gives its verdict on the operator endpoint, so without it an uploaded package would be held for ever.',
     );
     need(
       env.ADMINIUM_DESIGNER_START_PROMPT_B64 !== undefined && env.ADMINIUM_DESIGNER_START_PROMPT_FILE !== undefined,
@@ -1922,6 +1949,8 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_OPERATOR_TOKEN: 'the operator endpoint\'s bearer token and the key instance events are signed with, 32 random bytes or more, e.g. `openssl rand -hex 32` (needs ADMINIUM_OPERATOR_LISTEN or ADMINIUM_OPERATOR_EVENTS_URL)',
   ADMINIUM_OPERATOR_LISTEN: 'address:port of the operator listener on the operator network, e.g. 10.0.0.2:4601 (needs ADMINIUM_OPERATOR_TOKEN)',
   ADMINIUM_OPERATOR_EVENTS_URL: 'where signed instance events go: https://…, or http:// to a private address (needs ADMINIUM_OPERATOR_TOKEN)',
+  ADMINIUM_PACKAGE_REVIEW: 'off (default) or operator: a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (needs ADMINIUM_OPERATOR_LISTEN)',
+  ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 'uploads in 24 hours the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator (default 10; 0 refuses every upload)',
   ADMINIUM_AI_OPERATOR_ONLY: `one of ${BOOLEANISH.join(', ')} (default off; on: AI runs on the operator's connection unless the user adds their own key)`,
   ADMINIUM_SCHEDULER: `one of ${BOOLEANISH.join(', ')} (default on; off starts without the job scheduler and queue, so nothing due runs: an operator's check that a copy starts)`,
   ADMINIUM_PRESENCE: `one of ${BOOLEANISH.join(', ')} (default off; on: an active dashboard tab sends GET /api/v1/presence once a minute, for an operator's sleep proxy)`,

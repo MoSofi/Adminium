@@ -80,6 +80,8 @@ export interface AddOnDto {
   notLoaded?: { reason: string; contract: string | null }[];
   /** Uploaded as a file under another publisher's name before uploads had to be `local`; absent otherwise. */
   uploadedNotLocal?: true;
+  /** Held for the server operator's check: not served to visitors until it passes. Absent otherwise. */
+  review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
   skin?: { app: string; contract: string };
   connectionExpiresAt: number | null;
@@ -185,6 +187,8 @@ export interface CatalogBrowse {
   onlineEnabled: boolean;
   /** The list is being fetched right now: the page reads again until it is not. */
   refreshing?: boolean;
+  /** Uploads the server's operator refused lately, with its words; their files are gone. */
+  refusedUploads?: { key: string; version: string; reason: string | null; decidedAt: number }[];
 }
 
 /** Mirrors `installPlanDto` — the consent dialog's document. */
@@ -454,6 +458,8 @@ export interface StagedPackage {
   integrity: string;
   /** Nobody vouches for the package: it is stored and installs, and the code it runs inside Adminium does not run. */
   providerWillNotRun?: true;
+  /** Held for the server operator's check: installable once it passes. */
+  review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
 }
 
 /**

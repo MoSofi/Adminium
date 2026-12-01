@@ -127,6 +127,7 @@ import type { AppSchemaTarget } from './schema-target.js';
 import { AddOnInstallError, keptByDatabase, type ExistingTable } from '../add-ons/install-ddl.js';
 import type { EditBody } from '../schema-ddl/programmatic.js';
 import type { AppStore } from './store.js';
+import { NO_PACKAGE_REVIEWS, type PackageReviews } from '../add-ons/package-review.js';
 import { AddOnStoreError } from '../add-ons/store.js';
 import { refusalReason } from '../add-ons/upload-refusal.js';
 import { SURFACE_SIDES, type SurfaceSide } from '../cli/surfaces-root.js';
@@ -208,6 +209,8 @@ export const MANIFEST_FILE = 'manifest.json';
 export interface AppRoutesDeps {
   meta: MetaDb;
   store: AppStore;
+  /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /**
    * Where each app's files are read from: the store, or the project folder
    * for an app the project carries. Absent, every app is the store's.
@@ -3300,6 +3303,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const userId = actor.id;
     const userLabel = actor.label;
     const source = input.source ?? 'file';
+    // Uploaded bytes the server's operator has not passed are not installed (a project folder's app is the owner's own).
+    if (source !== FOLDER_SOURCE) await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('app', key, version);
 
     if (deps.directoryKeys().includes(key)) {
       throw new ConflictError(
@@ -3882,6 +3887,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         `No newer version of "${key}" than ${from} is staged. Download or upload one first.`,
       );
     }
+    // Uploaded bytes the server's operator has not passed: the version that is live stays live.
+    await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('app', key, to);
 
     // Re-hash and re-validate, exactly as install does: an update cannot
     // carry past the checks what an install could not.

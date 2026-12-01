@@ -116,6 +116,8 @@
       "accountsCount": "متصل: {connected}",
       "accountsBoth": "متصل: {connected} · بحاجة لإعادة الربط: {reconnect}",
       "accountsOpen": "فتح",
+      "held": "يفحصها مشغّل الخادم الآن: لا تُقدَّم للزوار حتى تجتاز الفحص، ولا يرى شاشاتها إلا مسؤولو هذا الخادم.",
+      "heldRefused": "رفض فحص مشغّل الخادم هذه الحزمة، لذا لا تُقدَّم للزوار: {reason}",
       "uploadNotLocal": "رُفعت هذه الإضافة باسم قد تحمله إضافة من الكتالوج. ما زالت تعمل. لتحديثها، ارفعها بالناشر \"local\" وبمفتاح يبدأ بـ \"local-\"."
     },
     "job": {
@@ -150,6 +152,11 @@
       "save": "حفظ الإعدادات",
       "title": "الإعدادات"
     },
+    "refused": {
+      "title": "رفضه فحص مشغّل الخادم",
+      "line": "رُفضت الحزمة {key} {version} وحُذفت.",
+      "lineWithReason": "رُفضت الحزمة {key} {version} وحُذفت: {reason}"
+    },
     "sideload": {
       "file": "Package file (.tgz)",
       "hint": "For a server with no internet. It is checked exactly as a download would be, so it needs the hash that came with it.",
@@ -161,6 +168,7 @@
         "title": "تم رفع {name} {version}",
         "body": "ثبّته من القائمة أعلاه."
       },
+      "checking": "يفحصها مشغّل الخادم الآن. يستغرق ذلك عادةً بضع دقائق؛ ثبّتها من القائمة أعلاه بعد اجتياز الفحص.",
       "untrusted": "الحزمة محفوظة ويمكن تثبيتها، لكن Adminium لا يعرف من أنشأها: لن يعمل الجزء الذي يتخذ القرارات أثناء حفظ السجل.",
       "untrustedCode": "الحزمة محفوظة ويمكن تثبيتها، لكن Adminium لا يعرف من أنشأها: لن تعمل الشيفرة التي تشغّلها داخل Adminium. ثبّتها من الكتالوج لاستخدامها."
     },
