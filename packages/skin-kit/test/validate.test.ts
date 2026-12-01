@@ -234,7 +234,7 @@ describe('pages in a skin (kit 1.1)', () => {
     expect(pagedRefused((s) => { s.pages['our-story'].blocks[3].picture.file = 'img/missing.webp'; })).toEqual(['skin.json › pages › our-story › blocks.3.picture.file: file "img/missing.webp" is not declared by the package']);
     expect(pagedRefused((s) => { s.pages['our-story'].blocks[9].link.to = 'checkout'; })).toEqual(['skin.json › pages › our-story › blocks.9.link.to: to "checkout" is not a route this app has']);
     expect(pagedRefused((s) => { delete s.pages.visiting; })).toEqual(['skin.json › pages › our-story › blocks.10.link.key: key "visiting" is not one of the skin\'s pages']);
-    expect(pagedRefused((s) => { s.pages.visiting = 'x'; })).toEqual(['skin.json › pages › visiting: a page is { v, title, description, picture?, blocks }']);
+    expect(pagedRefused((s) => { s.pages.visiting = 'x'; })).toEqual(['skin.json › pages › visiting: a page is { v, title, description, language?, picture?, blocks }']);
     expect(pagedRefused((s) => { s.pages = []; })).toEqual(['skin.json › pages: pages maps up to 24 addresses to a page']);
     expect(pagedRefused((s) => { s.pages = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`page-${String(i)}`, clone(SKIN_VISITING)])); })).toEqual(['skin.json › pages: pages maps up to 24 addresses to a page']);
   });

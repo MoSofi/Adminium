@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { isPageAddress, isPageHref, pageFiles, pageMainHeading, pageParagraphs, pageProblems, validatePage, type PageCheckOptions, type PageDocument } from '../src/page.js';
-import { SERVED_STORY, SKIN_STORY, STORY_FILES } from './fixtures/our-story.js';
+import { isPageAddress, isPageHref, pageDirection, pageFiles, pageMainHeading, pageParagraphs, pageProblems, validatePage, type PageCheckOptions, type PageDocument } from '../src/page.js';
+import { SERVED_PICTURES, SERVED_STORY, SKIN_STORY, STORY_FILES } from './fixtures/our-story.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- documents built freely
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -25,8 +25,11 @@ describe('a page document', () => {
 
   it('refuses what is not a page', () => {
     expect(pageProblems(null, SERVED)[0]?.message).toContain('a page is');
+    expect(pageProblems(SKIN_STORY, SERVED).length).toBeGreaterThan(0);
     expect(said(SERVED_STORY, (p) => { p.v = 2; })).toEqual(['v: v is 1']);
     expect(said(SERVED_STORY, (p) => { p.html = '<b>x</b>'; })).toEqual(['html: unknown key']);
+    expect(said(SERVED_STORY, (p) => { p.language = 'english please'; })).toEqual(['language: language is a language tag such as "en" or "ar-EG"']);
+    expect(said(SERVED_STORY, (p) => { delete p.language; })).toEqual([]);
     expect(said(SERVED_STORY, (p) => { p.blocks = 'x'; })[0]).toContain('blocks lists up to 60');
     expect(said(SERVED_STORY, (p) => { p.blocks = Array.from({ length: 61 }, (_, i) => ({ id: `h${String(i)}`, kind: 'heading', text: 'x' })); })[0]).toContain('up to 60');
     expect(validatePage({}, SERVED).ok).toBe(false);
@@ -65,23 +68,25 @@ describe('a page document', () => {
   });
 
   it('names another page by its row key when served, by an address of the skin in a skin', () => {
-    expect(said(SERVED_STORY, (p) => { p.blocks[9].link.key = 'a b'; })).toEqual(['blocks.9.link.key: key is a page row key']);
+    expect(said(SERVED_STORY, (p) => { p.blocks[9].link.key = 'a b'; })).toEqual(['blocks.9.link.key: key is the address of another page']);
+    expect(said(SERVED_STORY, (p) => { p.blocks[9].link.key = '12'; })).toEqual([]);
     expect(said(SKIN_STORY, (p) => { p.blocks[10].link.key = 'elsewhere'; }, SKIN)).toEqual(['blocks.10.link.key: key "elsewhere" is not one of the skin\'s pages']);
     expect(said(SKIN_STORY, (p) => { p.blocks[10].link.key = 'Terms'; }, SKIN)).toEqual(['blocks.10.link.key: key is the address of one of the skin\'s pages']);
     expect(pageProblems(SKIN_STORY, { kind: 'skin' })).toEqual([]);
   });
 
-  it('names a picture by its file id when served, by a declared picture of the package in a skin', () => {
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture.file = 'https://evil.example/x.png'; })).toEqual(['blocks.3.picture.file: file is a file id, never an address']);
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture.file = 'img/x.webp'; })).toEqual(['blocks.3.picture.file: file is a file id, never an address']);
+  it('names a picture by its address on this site when served, by a declared picture of the package in a skin', () => {
+    for (const file of ['https://evil.example/x.png', '//evil.example/x.png', '/\\evil.example/x.png', 'img/x.webp', 'f_x', '/a b.png', `/${'x'.repeat(512)}`]) {
+      expect(said(SERVED_STORY, (p) => { p.blocks[3].picture.file = file; }), file).toEqual(['blocks.3.picture.file: file is the picture\'s address on this site (a path)']);
+    }
     expect(said(SKIN_STORY, (p) => { p.blocks[3].picture.file = 'img/other.webp'; }, SKIN)).toEqual(['blocks.3.picture.file: file "img/other.webp" is not declared by the package']);
     expect(said(SKIN_STORY, (p) => { p.blocks[3].picture.file = 'img/x.svg'; }, SKIN)).toEqual(['blocks.3.picture.file: file is a picture file of the package (.png, .jpg, .webp, .avif)']);
     expect(said(SKIN_STORY, (p) => { p.blocks[3].picture.file = '../x.webp'; }, SKIN)[0]).toContain('picture file of the package');
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: 'f_x', alt: 'x', decorative: true }; })).toEqual(['blocks.3.picture.alt: unknown key']);
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: 'f_x', decorative: false }; })).toEqual(['blocks.3.picture.decorative: decorative is true']);
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: 'f_x' }; })).toEqual(['blocks.3.picture.alt: is text of 1 to 300 characters']);
-    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = 'f_x'; })[0]).toContain('a picture is');
-    expect(said(SERVED_STORY, (p) => { p.picture = { file: 'f_share', decorative: true }; })).toEqual([]);
+    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: '/p/x', alt: 'x', decorative: true }; })).toEqual(['blocks.3.picture.alt: unknown key']);
+    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: '/p/x', decorative: false }; })).toEqual(['blocks.3.picture.decorative: decorative is true']);
+    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = { file: '/p/x' }; })).toEqual(['blocks.3.picture.alt: is text of 1 to 300 characters']);
+    expect(said(SERVED_STORY, (p) => { p.blocks[3].picture = '/p/x'; })[0]).toContain('a picture is');
+    expect(said(SERVED_STORY, (p) => { p.picture = { file: '/p/share', decorative: true }; })).toEqual([]);
   });
 
   it('checks each kind of block whole', () => {
@@ -92,7 +97,7 @@ describe('a page document', () => {
     expect(said(SERVED_STORY, (p) => { p.blocks[0].button = { label: 'Go', link: { kind: 'page', key: '3' }, style: 'x' }; })).toEqual(['blocks.0.button.style: unknown key']);
     expect(said(SERVED_STORY, (p) => { p.blocks[4].columns = [p.blocks[4].columns[0]]; })).toEqual(['blocks.4.columns: lists 2 to 3 columns']);
     expect(said(SERVED_STORY, (p) => { p.blocks[4].columns[1] = 'x'; })[0]).toContain('a column is');
-    expect(said(SERVED_STORY, (p) => { p.blocks[4].columns[0].picture = { file: 'f_x', alt: 'Ada' }; })).toEqual([]);
+    expect(said(SERVED_STORY, (p) => { p.blocks[4].columns[0].picture = { file: '/p/x', alt: 'Ada' }; })).toEqual([]);
     expect(said(SERVED_STORY, (p) => { p.blocks[5].items[0].icon = 'skull'; })).toEqual(['blocks.5.items.0.icon: icon is one of the closed list']);
     expect(said(SERVED_STORY, (p) => { p.blocks[5].items = []; })).toEqual(['blocks.5.items: lists 1 to 12 features']);
     expect(said(SERVED_STORY, (p) => { p.blocks[5].items[0] = 1; })[0]).toContain('a feature is');
@@ -111,7 +116,8 @@ describe('the readers', () => {
     expect(pageMainHeading(page)).toEqual({ block: 'hero', text: 'Our story' });
     expect(pageMainHeading({ ...page, blocks: page.blocks.slice(1) })).toEqual({ block: 'started', text: 'It started with a house sign' });
     expect(pageMainHeading({ ...page, blocks: [] })).toEqual({ block: null, text: 'Our story' });
-    expect(pageFiles({ ...page, picture: { file: 'f_share', decorative: true } })).toEqual(['f_share', 'f_nook', 'f_sign_house']);
+    expect(pageFiles({ ...page, picture: { file: '/p/share', decorative: true } })).toEqual(['/p/share', ...SERVED_PICTURES]);
+    expect([pageDirection('ar-EG'), pageDirection('he'), pageDirection('en-GB'), pageDirection(undefined)]).toEqual(['rtl', 'rtl', 'ltr', 'ltr']);
     expect(pageParagraphs('One\nstill one\n \nTwo\n\n\n')).toEqual(['One\nstill one', 'Two']);
   });
 

@@ -5,13 +5,16 @@
  *
  * Two kinds of page share one vocabulary and one renderer:
  *  - `served`: a Landing page the owner made on the dashboard, read from the
- *    shop's own `_pages/` folder (its pictures by file id, served beside it;
- *    a link to another page by that page's row key, resolved by the read);
+ *    shop's own `_pages/` folder exactly in this shape (each picture's `file`
+ *    is its address on this site, served beside the page; a link to another
+ *    page names that page's address);
  *  - `skin`: a page a skin package carries in `pages` (its pictures are the
  *    package's own picture files; a link names another of its pages by
  *    address, or one of the app's routes).
  *
- * `{ v: 1, title, description, picture?, blocks }`. Every text is plain text,
+ * `{ v: 1, title, description, language?, picture?, blocks }` (`language`,
+ * a BCP 47 tag, is the kit's own: the language the page is written in, and
+ * so its direction). Every text is plain text,
  * drawn as text: no HTML, no markdown, no link inside a text. A link is typed
  * (an absolute `https:` address with no user or password, another page, or a
  * route of the app). There is no form block, no code, no footer and no
@@ -161,6 +164,8 @@ export interface PageDocument {
   v: 1;
   title: string;
   description: string;
+  /** The language the page is written in (a BCP 47 tag): its `lang`, and its direction. */
+  language?: string;
   picture?: PagePicture;
   blocks: PageBlock[];
 }
@@ -190,8 +195,10 @@ const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 const LINE_BREAK = /[\n\r\t]/;
 // The bidi overrides and isolates a spoofed line would use: refused in a skin, as in every other skin text.
 const BIDI = /[‪-‮⁦-⁩]/;
-const FILE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const ROW_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+/** A picture's address on this site: a path, never `//host`, never a backslash (which a browser reads as a slash), no space. */
+export const SAME_SITE_PATH_RE = /^\/(?![/\\])[^\s\\]{0,511}$/;
+/** A language tag as a page carries one. */
+export const PAGE_LANGUAGE_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const ROUTE_ID = /^[a-z][a-z0-9-]{0,31}$/;
 /** A picture file of a package: lower-case folders, a name, a picture's extension. */
@@ -217,6 +224,12 @@ export function isPageHref(text: unknown): text is string {
   return url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '';
 }
 
+/** Which way a language is written: the languages written right to left, by their first part. */
+const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'iw', 'ks', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']);
+export function pageDirection(language: string | undefined): 'ltr' | 'rtl' {
+  return language !== undefined && RIGHT_TO_LEFT.has(language.split('-')[0]!.toLowerCase()) ? 'rtl' : 'ltr';
+}
+
 /** Whether a page may have this address: the Landing slug rule, and no reserved word. */
 export function isPageAddress(address: unknown): address is string {
   return typeof address === 'string' && PAGE_ADDRESS_RE.test(address) && !PAGE_ADDRESSES_RESERVED.includes(address);
@@ -233,8 +246,9 @@ export function pageProblems(input: unknown, options: PageCheckOptions): PagePro
   const files = options.files === undefined ? null : options.files instanceof Set ? options.files : new Set(options.files as readonly string[]);
   const w: Walk = { options, problems: [], files };
   const problem = (path: (string | number)[], message: string) => w.problems.push({ path: path.join('.'), message });
-  if (!isRecord(input)) return [{ path: '', message: 'a page is { v, title, description, picture?, blocks }' }];
-  for (const key of Object.keys(input)) if (!['v', 'title', 'description', 'picture', 'blocks'].includes(key)) problem([key], 'unknown key');
+  if (!isRecord(input)) return [{ path: '', message: 'a page is { v, title, description, language?, picture?, blocks }' }];
+  for (const key of Object.keys(input)) if (!['v', 'title', 'description', 'language', 'picture', 'blocks'].includes(key)) problem([key], 'unknown key');
+  if (input['language'] !== undefined && (typeof input['language'] !== 'string' || !PAGE_LANGUAGE_RE.test(input['language']))) problem(['language'], 'language is a language tag such as "en" or "ar-EG"');
   if (input['v'] !== PAGE_VOCABULARY_VERSION) problem(['v'], 'v is 1');
   text(w, ['title'], input['title'], PAGE_TEXT_MAX.title, false);
   text(w, ['description'], input['description'], PAGE_TEXT_MAX.description, false);
@@ -290,7 +304,7 @@ function picture(w: Walk, path: (string | number)[], value: unknown): void {
   } else text(w, [...path, 'alt'], value['alt'], PAGE_TEXT_MAX.alt, false);
   const file = value['file'];
   if (w.options.kind === 'served') {
-    if (typeof file !== 'string' || !FILE_ID.test(file)) problem('file is a file id, never an address', [...path, 'file']);
+    if (typeof file !== 'string' || !SAME_SITE_PATH_RE.test(file)) problem('file is the picture\'s address on this site (a path)', [...path, 'file']);
   } else if (typeof file !== 'string' || !PICTURE_FILE.test(file)) problem('file is a picture file of the package (.png, .jpg, .webp, .avif)', [...path, 'file']);
   else if (w.files !== null && !w.files.has(file)) problem(`file "${file}" is not declared by the package`, [...path, 'file']);
 }
@@ -309,7 +323,7 @@ function link(w: Walk, path: (string | number)[], value: unknown): void {
     keys(w, path, value, ['kind', 'key']);
     const key = value['key'];
     if (w.options.kind === 'served') {
-      if (typeof key !== 'string' || !ROW_KEY.test(key)) problem('key is a page row key', [...path, 'key']);
+      if (typeof key !== 'string' || !PAGE_ADDRESS_RE.test(key)) problem('key is the address of another page', [...path, 'key']);
     } else if (!isPageAddress(key)) problem('key is the address of one of the skin\'s pages', [...path, 'key']);
     else if (w.options.addresses !== undefined && !w.options.addresses.includes(key)) problem(`key "${key}" is not one of the skin's pages`, [...path, 'key']);
   } else if (kind === 'route' && w.options.kind === 'skin') {

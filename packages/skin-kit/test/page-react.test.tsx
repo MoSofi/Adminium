@@ -43,14 +43,11 @@ afterEach(() => {
   links = [];
 });
 
+/** A served page passed in as the shop's `_pages/` read answers it: no picture or page mapping of the app's. */
 const served = (over: Partial<PageViewProps> = {}) => (
   <PageView
     page={SERVED_STORY}
     kind="served"
-    language="en-GB"
-    dir="ltr"
-    pictureUrl={(file) => SERVED_PICTURES[file] ?? null}
-    pageRoute={(key) => (key === '12' ? 'page:the-pieces' : null)}
     renderLink={renderLink}
     renderIcon={renderIcon}
     fallback={<p data-fallback="">This page isn’t available.</p>}
@@ -70,8 +67,8 @@ describe('PageView', () => {
     expect(el.querySelectorAll('h3').length).toBe(3);
     expect([...el.querySelectorAll('.kit-page-text p')].map((p) => p.textContent)).toHaveLength(2);
     expect([...el.querySelectorAll('img')].map((img) => [img.getAttribute('src'), img.getAttribute('alt')])).toEqual([
-      ['/apps/maker/customer/_pages/our-story/pictures/f_nook', 'A book nook from the studio, standing between linen-bound books'],
-      ['/apps/maker/customer/_pages/our-story/pictures/f_sign_house', 'A slate house sign, lettering filled white'],
+      [SERVED_PICTURES[0], 'A book nook from the studio, standing between linen-bound books'],
+      [SERVED_PICTURES[1], 'A slate house sign, lettering filled white'],
     ]);
     expect(links.map((l) => [l.to, l.external, l.className])).toEqual([
       ['page:the-pieces', false, 'kit-page-button'],
@@ -94,7 +91,7 @@ describe('PageView', () => {
   });
 
   it('leaves out a button to a page that is not there, and a picture with no address on this site', () => {
-    const el = draw(served({ pageRoute: () => null, pictureUrl: (file) => (file === 'f_nook' ? 'https://evil.example/x.png' : file === 'f_sign_house' ? '//evil.example/y.png' : null) }));
+    const el = draw(served({ pageRoute: () => null, pictureUrl: (file) => (file === SERVED_PICTURES[0] ? 'https://evil.example/x.png' : file === SERVED_PICTURES[1] ? '//evil.example/y.png' : null) }));
     expect(links.map((l) => l.to)).toEqual(['https://kilns.example/about']);
     expect(el.querySelector('img')).toBeNull();
     expect(el.querySelector('figure.kit-page-figure')).toBeNull();
@@ -130,6 +127,9 @@ describe('PageView', () => {
     expect(el.querySelector('h1.kit-page-hidden')?.textContent).toBe('Our story');
     expect(el.querySelector('article')?.getAttribute('dir')).toBe('rtl');
     expect(el.querySelector('article')?.hasAttribute('lang')).toBe(false);
+    // A served page's own language gives its `lang` and its direction.
+    const arabic = draw(served({ page: { ...clone(SERVED_STORY), language: 'ar-EG' } })).querySelector('article');
+    expect([arabic?.getAttribute('lang'), arabic?.getAttribute('dir')]).toEqual(['ar-EG', 'rtl']);
   });
 });
 

@@ -433,7 +433,7 @@ export function SkinPage({
   fallback,
 }: {
   address: string;
-  /** The shopper's language and direction: the skin's pages are written in its default language. */
+  /** The page's language and direction: by default the page's own `language`, else the skin's default language, and its direction. */
   language?: string;
   dir?: 'ltr' | 'rtl';
   fallback: ReactNode;
@@ -447,8 +447,8 @@ export function SkinPage({
     <PageView
       page={pages[address]}
       kind="skin"
-      language={language ?? runtime.skin.defaultLanguage ?? runtime.language}
-      dir={dir ?? 'ltr'}
+      language={language ?? pages[address]?.language ?? runtime.skin.defaultLanguage ?? runtime.language}
+      {...(dir === undefined ? {} : { dir })}
       pictureUrl={(file) => `${runtime.base}${file}`}
       pageRoute={(key) => (Object.hasOwn(pages, key) ? `page:${key}` : null)}
       routes={runtime.contract.routes}

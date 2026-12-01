@@ -20,17 +20,15 @@ const CSS = readFileSync(new URL('../../dist/page.css', import.meta.url), 'utf8'
 const TOKENS = `:root{--bg:#f6f2ea;--surface:#ffffff;--surface-3:#efe8dc;--border:#ddd3c4;--fg:#1d1a16;--fg-muted:#4f483f;--accent:#1f4b36;--accent-fg:#ffffff;--radius-card:14px;--radius-control:10px;--font-text:system-ui,sans-serif}body{margin:0;padding:0 16px;background:var(--bg)}`;
 
 function html(dir: 'ltr' | 'rtl', long = false): string {
-  const page = JSON.parse(JSON.stringify(SERVED_STORY)) as { blocks: Record<string, unknown>[] };
+  const page = JSON.parse(JSON.stringify(SERVED_STORY)) as { language: string; blocks: Record<string, unknown>[] };
+  page.language = dir === 'rtl' ? 'ar' : 'en';
   // A word with no break in it: it wraps inside the page, never pushes it sideways.
   if (long) page.blocks[1] = { id: 'started', kind: 'heading', text: 'Handmadeslatehousesignsandmugs'.repeat(3) };
   const markup = renderToStaticMarkup(
     createElement(PageView, {
       page,
       kind: 'served',
-      language: dir === 'rtl' ? 'ar' : 'en',
-      dir,
-      pictureUrl: (file: string) => (SERVED_PICTURES[file] === undefined ? null : `/pictures/${file}`),
-      pageRoute: (key: string) => (key === '12' ? 'page:the-pieces' : null),
+      // As the shop's `_pages/` read answers it: its language and direction from the page, pictures at their addresses.
       renderLink: (props: SkinLinkProps): ReactNode => createElement('a', { href: props.external ? props.to : `/${props.to}`, className: props.className }, props.children),
       fallback: createElement('p', null, 'not available'),
     }),
@@ -68,7 +66,7 @@ for (const dir of ['ltr', 'rtl'] as const) {
         expect(drawn.h1).toEqual(['Our story']);
         expect(drawn.scripts + drawn.handlers + drawn.styles).toBe(0);
         expect(drawn.hrefs).toEqual(['/page:the-pieces', 'https://kilns.example/about']);
-        expect(drawn.pictures).toEqual(['/pictures/f_nook', '/pictures/f_sign_house']);
+        expect(drawn.pictures).toEqual(SERVED_PICTURES);
         // The Hero's words sit on the scrim over its picture; the button wears the accent.
         expect(drawn.heroWords).toBe('rgb(255, 255, 255)');
         expect(drawn.button).toBe('rgb(31, 75, 54)');

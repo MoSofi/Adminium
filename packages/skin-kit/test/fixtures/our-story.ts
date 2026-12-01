@@ -49,17 +49,18 @@ const blocks = (pic: (name: string) => string, shopLink: Record<string, unknown>
   { id: 'shop', kind: 'button', label: 'Shop the pieces', link: shopLink },
 ];
 
-/** As the shop's `_pages/our-story` read answers it (its `pages` and `links` maps beside it). */
+/** As the shop's `_pages/our-story` read answers it: each picture at its address there, another page by its address. */
 export const SERVED_STORY = {
   v: 1,
   title: 'Our story',
   description: 'How Birch Row began.',
-  blocks: [...blocks((name) => `f_${name.replace('-', '_')}`, { kind: 'page', key: '12' }), { id: 'out', kind: 'button', label: 'Our kiln maker', link: { kind: 'url', href: 'https://kilns.example/about' } }],
+  language: 'en-GB',
+  blocks: [
+    ...blocks((name) => `/apps/maker/customer/_pages/our-story/pictures/f_${name.replace('-', '_')}`, { kind: 'page', key: 'the-pieces' }),
+    { id: 'out', kind: 'button', label: 'Our kiln maker', link: { kind: 'url', href: 'https://kilns.example/about' } },
+  ],
 };
-export const SERVED_PICTURES: Record<string, string> = {
-  f_nook: '/apps/maker/customer/_pages/our-story/pictures/f_nook',
-  f_sign_house: '/apps/maker/customer/_pages/our-story/pictures/f_sign_house',
-};
+export const SERVED_PICTURES = ['/apps/maker/customer/_pages/our-story/pictures/f_nook', '/apps/maker/customer/_pages/our-story/pictures/f_sign_house'];
 
 /** As a skin package carries it under `pages.our-story`. */
 export const SKIN_STORY = {

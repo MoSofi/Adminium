@@ -12,8 +12,12 @@
  *    checked again with the URL parser (`external: true`), another page as the
  *    route id `page:<address>` (a button whose page isn't there is left out),
  *    and, on a skin's page, a route id the app's contract lists.
- *  - Pictures come only from `pictureUrl`, and only as a path on this site
- *    (`/…`); no address, no picture.
+ *  - Pictures come only from `pictureUrl` (a served page's `file` is its
+ *    address already), and only as a path on this site (`/…`); no address,
+ *    no picture.
+ *  - A served page from the app's `_pages/` folder goes in as it is read:
+ *    `<PageView page={doc} kind="served" … />`; its language and direction
+ *    come from its `language`.
  *  - One `h1`: the first Hero's heading, else the first Heading's, else the
  *    title for screen readers; every other heading is `h2`, an item under a
  *    titled block `h3`.
@@ -21,7 +25,7 @@
  *    tokens, logical properties only.
  */
 import { Component, type ReactNode } from 'react';
-import { isPageHref, PAGE_ADDRESS_RE, pageMainHeading, pageParagraphs, validatePage, type PageBlock, type PageBlockOf, type PageDocument, type PageLink, type PagePicture } from './page.js';
+import { isPageHref, PAGE_ADDRESS_RE, PAGE_LANGUAGE_RE, pageDirection, pageMainHeading, pageParagraphs, SAME_SITE_PATH_RE, validatePage, type PageBlock, type PageBlockOf, type PageDocument, type PageLink, type PagePicture } from './page.js';
 
 /** What a link the skin or a page draws is given; the app draws it with its own router. */
 export interface SkinLinkProps {
@@ -38,13 +42,13 @@ export interface PageViewProps {
   page: unknown;
   /** A Landing page served to the shop, or a page of a skin package. */
   kind: 'served' | 'skin';
-  /** The page's language and direction. */
-  language: string;
-  dir: 'ltr' | 'rtl';
-  /** A picture's address, by its file: the served map, or the skin's folder; null leaves the picture out. */
-  pictureUrl: (file: string) => string | null;
-  /** Another page, by a link's key: `page:<address>` to draw it, null to leave the link out. */
-  pageRoute: (key: string) => string | null;
+  /** The page's language and direction; by default its own `language`, and that language's direction. */
+  language?: string;
+  dir?: 'ltr' | 'rtl';
+  /** A picture's address, by its file; null leaves the picture out. By default the file itself (a served page's). */
+  pictureUrl?: (file: string) => string | null;
+  /** Another page, by a link's key: `page:<address>` to draw it, null to leave the link out. By default `page:<key>`. */
+  pageRoute?: (key: string) => string | null;
   /** A skin's page: the app's route ids a `route` link may name. */
   routes?: readonly string[];
   renderLink: (props: SkinLinkProps) => ReactNode;
@@ -54,10 +58,6 @@ export interface PageViewProps {
   fallback: ReactNode;
 }
 
-/** A language tag as a page carries one, or null. */
-const LANGUAGE_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
-/** A path on this site: never `//host`, never a backslash (which a browser reads as a slash), no space. */
-const SAME_SITE_PATH = /^\/(?![/\\])[^\s\\]*$/;
 /** The route id another page is drawn by. */
 const PAGE_ROUTE_RE = /^page:([a-z0-9-]{1,80})$/;
 
@@ -80,7 +80,7 @@ class PageBoundary extends Component<{ fallback: ReactNode; children: ReactNode 
 function linkOf(link: PageLink, ctx: Context): { to: string; external: boolean } | null {
   if (link.kind === 'url') return isPageHref(link.href) ? { to: link.href, external: true } : null;
   if (link.kind === 'page') {
-    const route = ctx.props.pageRoute(link.key);
+    const route = ctx.props.pageRoute === undefined ? `page:${link.key}` : ctx.props.pageRoute(link.key);
     const m = route === null ? null : PAGE_ROUTE_RE.exec(route);
     return m !== null && PAGE_ADDRESS_RE.test(m[1] ?? '') ? { to: route as string, external: false } : null;
   }
@@ -108,8 +108,8 @@ function Paragraphs({ text, className }: { text: string; className: string }): R
 
 /** A picture's address, when the app gives one that is a path on this site. */
 function urlOf(picture: PagePicture, ctx: Context): string | null {
-  const url = ctx.props.pictureUrl(picture.file);
-  return typeof url === 'string' && SAME_SITE_PATH.test(url) ? url : null;
+  const url = ctx.props.pictureUrl === undefined ? picture.file : ctx.props.pictureUrl(picture.file);
+  return typeof url === 'string' && SAME_SITE_PATH_RE.test(url) ? url : null;
 }
 
 function Picture({ picture, className, ctx }: { picture: PagePicture; className: string; ctx: Context }): ReactNode {
@@ -229,9 +229,11 @@ function Page({ props }: { props: PageViewProps }): ReactNode {
   if (!checked.ok) return props.fallback;
   const page: PageDocument = checked.page;
   const ctx: Context = { props, main: pageMainHeading(page).block };
-  const lang = LANGUAGE_RE.test(props.language) ? { lang: props.language } : {};
+  const language = props.language ?? page.language;
+  const lang = language !== undefined && PAGE_LANGUAGE_RE.test(language) ? { lang: language } : {};
+  const dir = props.dir ?? pageDirection(language);
   return (
-    <article className="kit-page" data-kit-page={props.kind} dir={props.dir === 'rtl' ? 'rtl' : 'ltr'} {...lang}>
+    <article className="kit-page" data-kit-page={props.kind} dir={dir === 'rtl' ? 'rtl' : 'ltr'} {...lang}>
       {ctx.main === null ? <h1 className="kit-page-hidden">{page.title}</h1> : null}
       {page.blocks.map((block) => {
         const drawn = blockOf(block, ctx);
