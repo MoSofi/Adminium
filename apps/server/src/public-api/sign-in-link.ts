@@ -471,11 +471,23 @@ export async function openLink(input: {
   found: { db: Kysely<SourceDatabase>; view: SnapshotView; table: ResolvedTable; timezone: string; dialect: Parameters<typeof compileFilter>[1]['dialect'] };
   now: number;
 }): Promise<{ challenge: PublicChallenge; person: Row } | { challenge: PublicChallenge; person: Row | null; invited: string } | null> {
-  const challenge = await publicChallengesRepo(input.deps.meta).findByTokenHash(hashLinkToken(input.token));
-  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
-  if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
+  const challenge = await liveLinkChallenge({ meta: input.deps.meta, keyId: input.keyId, token: input.token, now: input.now });
+  if (challenge === null) return null;
   if (challenge.purpose === INVITE_LINK_PURPOSE) return inviteOfChallenge(input, challenge);
   return personOfChallenge(input, challenge);
+}
+
+/**
+ * The live link challenge a token names on this key, before anything about
+ * its person is read: a decoy's is as live as a client's, so what is decided
+ * on it alone (which surface the link opens on) tells nobody which it is.
+ * Null for a token used, expired, taken back, another key's or no link's.
+ */
+export async function liveLinkChallenge(input: { meta: MetaDb; keyId: string; token: string; now: number }): Promise<PublicChallenge | null> {
+  const challenge = await publicChallengesRepo(input.meta).findByTokenHash(hashLinkToken(input.token));
+  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
+  if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
+  return challenge;
 }
 
 /** An invitation's purpose (`surface-invite.ts`): it carries an address, and opens for someone not on file yet. */

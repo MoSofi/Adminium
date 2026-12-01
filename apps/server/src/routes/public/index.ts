@@ -51,8 +51,8 @@ import { AppError, ConnectionDisabledError, ValidationFailedError } from '../../
 import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest, normalizeHost } from '../../security/csrf.js';
 import { NulInRequest } from '../../security/nul-bytes.js';
 import { availabilityOf } from '../../surfaces/settings.js';
-import { ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS, audienceRefusal, customerSurfaceOf } from '../../surfaces/customer-surfaces.js';
-import { AUDIENCE_REFUSALS, SIGN_IN_DOORS, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
+import { ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS, audienceRefusal, customerSurfaceOf, type CustomerSurface } from '../../surfaces/customer-surfaces.js';
+import { AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig, everySurfaceDoor, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
 import { blankOwnCopies, ownCopyTables } from '../../privacy/forget-copies.js';
@@ -131,6 +131,7 @@ import {
   hashLinkToken,
   linkIdentityOf,
   linkSubject,
+  liveLinkChallenge,
   openLink,
   personByAddress,
   personByKey,
@@ -1002,6 +1003,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const surfaceMembers = surfaceMembersRepo(meta);
   /** The customer surface each request on an app's key is on, as the gate found it. */
   const requestSurfaces = new WeakMap<FastifyRequest, RequestSurface>();
+  /**
+   * A request the gate let through a surface that keeps this visitor out of
+   * its ordinary entries: `closed` (switched off, or gone: only a door kept
+   * for the entries open everywhere, `everySurfaceDoor`), or `gated` (open to
+   * signed-in or invited customers, and this visitor is neither).
+   */
+  const shutOut = new WeakMap<FastifyRequest, 'closed' | 'gated'>();
   const rowSurfaces = rowSurfacesRepo(meta);
   /**
    * A row a guest made on a surface other than surface one, recorded by its
@@ -1557,22 +1565,27 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const everySurface = typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true;
       // The route as registered, without the API's own prefix (`/api/v1`).
       const route = (request.routeOptions.url ?? '').replace(/^\/api\/v\d+(?=\/public\/)/, '');
+      const audienceOf = (surface: CustomerSurface, asked: { everySurface: boolean; signInDoor: boolean }) =>
+        audienceRefusal({
+          surface,
+          ...asked,
+          session: session === null ? null : { level: session.level, addr: typeof session.grant.addr === 'string' ? session.grant.addr : null },
+          isMember: async (addressHash) => onSurface.installId !== null && (await surfaceMembers.isMember(onSurface.installId, onSurface.id, addressHash)),
+        });
       const refusal =
-        onSurface.surface === null
-          ? everySurface
-            ? null
-            : 'closed'
-          : await audienceRefusal({
-              surface: onSurface.surface,
-              everySurface,
-              signInDoor: SIGN_IN_DOORS.has(route),
-              session: session === null ? null : { level: session.level, addr: typeof session.grant.addr === 'string' ? session.grant.addr : null },
-              isMember: async (addressHash) => onSurface.installId !== null && (await surfaceMembers.isMember(onSurface.installId, onSurface.id, addressHash)),
-            });
-      if (refusal !== null) {
+        onSurface.surface === null ? (everySurface ? null : 'closed') : await audienceOf(onSurface.surface, { everySurface, signInDoor: SIGN_IN_DOORS.has(route) });
+      // A closed surface keeps its config and its human check for an app that keeps entries open everywhere ("Cancel a contract").
+      const kept = refusal === 'closed' && everySurfaceDoor(route, key.scope) !== null;
+      if (refusal !== null && !kept) {
         const said = AUDIENCE_REFUSALS[refusal];
         fail(reply, said.status, said.code, said.message, { surface: onSurface.id });
         return null;
+      }
+      if (kept) {
+        shutOut.set(request, 'closed');
+      } else if (route === '/public/challenge' && onSurface.surface !== null && onSurface.surface.audience !== 'open') {
+        // A sign-in door: would this visitor be let in to an ordinary entry here?
+        if ((await audienceOf(onSurface.surface, { everySurface: false, signInDoor: false })) !== null) shutOut.set(request, 'gated');
       }
     }
 
@@ -1623,7 +1636,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // request: a batch's rows are the endpoint's own limit to count.
     // The human check, before the whole key is charged: a flood of bad proofs spends nobody's allowance.
     const owed = proofOwed(key, session, opts.proof, ref);
-    const proved = owed === null ? null : checkProof(proofSecret, request.headers['x-adminium-proof'], { keyId: key.keyId, purpose: owed, now: Date.now() });
+    // A proof handed out on a surface shut to its visitor holds only on an entry kept open everywhere.
+    const everySurfaceEntry = typeof ref === 'string' && key.scope.byRef.get(ref)?.everySurface === true;
+    const proved =
+      owed === null ? null : checkProof(proofSecret, request.headers['x-adminium-proof'], { keyId: key.keyId, purpose: owed, now: Date.now(), everySurface: everySurfaceEntry });
     if (proved !== null && !proved.ok) {
       fail(reply, 403, 'PUBLIC_PROOF_REQUIRED', 'Prove this is a person first.');
       return null;
@@ -2271,7 +2287,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          * authorization rule — publishing it would tell a caller exactly which
          * rows they are being kept away from.
          */
-        const config = publicConfigOf(ok.key.scope);
+        // On a closed surface: only the entries it keeps open everywhere, and no way in (`everySurfaceConfig`).
+        const config = shutOut.get(request) === 'closed' ? everySurfaceConfig(publicConfigOf(ok.key.scope)) : publicConfigOf(ok.key.scope);
         // Where this key's pictures are asked for: by the key's id, never its token (an `<img>` carries no key).
         const pictured = Object.values(config.refs).some((r) => (r.pictures ?? []).length > 0);
         // …and its product assets, the same way.
@@ -5447,6 +5464,23 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const body = request.body;
 
         if ('token' in body) {
+          /*
+           * A link for another of this install's surfaces, opened on this
+           * one's address: a session opened here would be no session where
+           * it is one, and the link spent. So nothing is spent and nobody
+           * signed in: the page is told where the link opens (`home`, that
+           * surface's address) and takes the same link there. Decided on the
+           * link's challenge alone, before its person is read, so a decoy's
+           * link answers exactly as a client's does.
+           */
+          const on = requestSurfaces.get(request);
+          const live = on === undefined ? null : await liveLinkChallenge({ meta, keyId: ok.key.keyId, token: body.token, now });
+          const linkSurface = live?.surface ?? MAIN_SURFACE;
+          if (on !== undefined && live !== null && linkSurface !== on.id) {
+            const home = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, linkSurface);
+            // A surface with no address to send anyone to: opened here, as before.
+            if (home !== null) return fail(reply, 409, 'SURFACE_ELSEWHERE', 'This link opens on another address of this shop: open it there.', { surface: linkSurface, home });
+          }
           const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: body.token, identity, found, now });
           // Used once: a second press, or a second tab, finds it used. An invitation only while its address is still on the list.
           if (opened === null || !(await stillInvited(opened)) || !(await challenges.consume(opened.challenge.id, now))) {
@@ -5638,14 +5672,23 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         config: { rateLimitBucket: 'public' },
         schema: {
           querystring: publicChallengeQuery,
-          response: { 200: publicChallengeReply, 400: publicErrorReply, 401: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+          response: { 200: publicChallengeReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
         },
       },
       async (request, reply) => {
         // Handed out for nothing: counted per visitor, never against the whole key.
         const ok = await gate(request, reply, 'public-read', { keyWide: false });
         if (ok === null) return reply;
-        return reply.send({ data: issueChallenge(proofSecret, ok.key.keyId, request.query.purpose, Date.now()) });
+        const purpose = request.query.purpose;
+        const shut = shutOut.get(request);
+        // A closed surface hands out the check for a write to an entry kept open everywhere, and nothing else.
+        if (shut === 'closed' && purpose !== 'write') {
+          const said = AUDIENCE_REFUSALS.closed;
+          return fail(reply, said.status, said.code, said.message, { surface: requestSurfaces.get(request)?.id ?? MAIN_SURFACE });
+        }
+        // Solved on a surface shut to its visitor, it is spent only on an entry kept open everywhere (`proof.ts`).
+        const everySurfaceOnly = shut !== undefined && purpose === 'write';
+        return reply.send({ data: issueChallenge(proofSecret, ok.key.keyId, purpose, Date.now(), undefined, { everySurfaceOnly }) });
       },
     );
 

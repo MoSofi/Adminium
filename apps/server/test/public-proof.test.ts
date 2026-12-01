@@ -74,6 +74,23 @@ describe('a proof', () => {
     expect(asForm.ok && asWrite.ok && asForm.spendId !== asWrite.spendId).toBe(true);
   });
 
+  it('handed out on a closed surface, holds only on an entry kept open everywhere, and cannot be unmarked', () => {
+    const challenge = issueChallenge(key, 'pbk_1', 'write', now, undefined, { everySurfaceOnly: true });
+    const header = `${challenge.id}.${solveProof(challenge.salt, challenge.difficulty)}`;
+    expect(checkProof(key, header, { ...expect0, everySurface: true })).toMatchObject({ ok: true });
+    // Any other entry, or a caller that does not say: refused.
+    expect(checkProof(key, header, expect0)).toEqual({ ok: false });
+    expect(checkProof(key, header, { ...expect0, everySurface: false })).toEqual({ ok: false });
+    // The mark is signed: taken off the payload, the signature fails.
+    const [payload, signature] = challenge.id.split('~') as [string, string];
+    const { o: _o, ...rest } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Record<string, unknown>;
+    expect(_o).toBe(1);
+    const unmarked = Buffer.from(JSON.stringify(rest)).toString('base64url');
+    expect(checkProof(key, `${unmarked}~${signature}.${header.split('.')[1]!}`, { ...expect0, everySurface: false })).toEqual({ ok: false });
+    // An ordinary proof holds on an entry kept open everywhere as on any other.
+    expect(checkProof(key, solved().header, { ...expect0, everySurface: true })).toMatchObject({ ok: true });
+  });
+
   it('counts leading zero bits', () => {
     expect(leadingZeroBits(Uint8Array.from([0, 0, 0x0f, 0xff]))).toBe(20);
     expect(leadingZeroBits(Uint8Array.from([0x80]))).toBe(0);
