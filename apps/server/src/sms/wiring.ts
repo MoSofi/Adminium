@@ -17,12 +17,13 @@
  * ordinary reply is kept in its thread, or answered "not read" when its app's
  * replies are off. Their answers go through the same send path.
  */
-import { readJsonFrom, settingsRepo, type ConsentPerson, type EnqueueJobInput, type MetaDb } from '@adminium/meta';
+import { BARE_SLUG, readJsonFrom, settingsRepo, type ConsentPerson, type EnqueueJobInput, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import { storedPublicOrigin } from '../email/door-reach.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
+import { grantKeyOf } from '../installs/resolve.js';
 import type { InboundCore, InboundWiring } from '../inbound/index.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
 import type { LockReason } from '../trial/operator-lock.js';
@@ -61,17 +62,21 @@ export interface SmsWiringDeps {
   now?: (() => number) | undefined;
 }
 
-/** The installed apps, and where each manifest starts its replies. Read from the stored manifests, one row per app key. */
+/**
+ * The installed apps, and where each manifest starts its replies: one entry
+ * per install, named by its grant key (`shop`, `shop~b`), because each
+ * install is its own business with its own conversations. A later install's
+ * name says which one it is ("Shop · b").
+ */
 export async function installedTextApps(meta: MetaDb): Promise<TextApp[]> {
-  const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'manifest']).where('kind', '=', 'app').execute();
+  const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'instanceSlug', 'manifest']).where('kind', '=', 'app').execute();
   const out = new Map<string, TextApp>();
   for (const row of rows) {
     const document = readJsonFrom<{ name?: unknown; textReplies?: unknown } | null>(meta, row.manifest);
     const replies = document?.textReplies === 'off' ? 'off' : 'on';
-    const known = out.get(row.manifestKey);
-    // Two copies of one app: the stricter word holds.
-    if (known === undefined) out.set(row.manifestKey, { key: row.manifestKey, name: typeof document?.name === 'string' ? document.name : row.manifestKey, replies });
-    else if (replies === 'off') known.replies = 'off';
+    const key = grantKeyOf(row);
+    const name = typeof document?.name === 'string' ? document.name : row.manifestKey;
+    out.set(key, { key, name: row.instanceSlug === BARE_SLUG ? name : `${name} · ${row.instanceSlug}`, replies });
   }
   return [...out.values()].sort((a, b) => a.key.localeCompare(b.key));
 }

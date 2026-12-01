@@ -22,10 +22,11 @@
  *                              notice or the websites. Shown on the install check.
  *   `accounts:@:connect|send-link|disconnect`  a row's connected account, for
  *                              the rows this role reaches
- *   `texts:@:read`             THIS app's text conversations: reading them, or
- *   `texts:@:reply`            reading and answering them and texting the
+ *   `texts:@:read`             THIS install's text conversations: reading them,
+ *   `texts:@:reply`            or reading and answering them and texting the
  *                              number on a row this role reaches
- *                              (`texts:<appKey>:read|reply`)
+ *                              (`texts:<grantKey>:read|reply`: another install
+ *                              of the app is another business)
  *   `payments:@:refund`        give back the money paid online for THIS app's
  *                              records (`payments:<appKey>:refund`, D20); never
  *                              the install's refund right. Shown on the install
@@ -621,7 +622,7 @@ export async function writeManifestRoles(input: {
       const row = matrixRowsFromGrants([appLeaveReportPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (TEXTS.test(grant)) {
-      const row = matrixRowsFromGrants([appTextsPermission(manifest.key, TEXTS.exec(grant)![1] as TextAction)]).rows[0];
+      const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (ADD_ON_SETTINGS.test(grant)) {
       const row = matrixRowsFromGrants([grant]).rows[0];
@@ -779,7 +780,7 @@ export async function writeManifestRoles(input: {
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (TEXTS.test(grant)) {
         if (manifest.kind !== 'app') continue;
-        const row = matrixRowsFromGrants([appTextsPermission(manifest.key, TEXTS.exec(grant)![1] as TextAction)]).rows[0];
+        const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (ADD_ON_SETTINGS.test(grant)) {

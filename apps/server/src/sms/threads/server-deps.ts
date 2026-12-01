@@ -12,7 +12,7 @@ import type { FastifyRequest } from 'fastify';
 
 import type { ConnectionManager } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import { INSTALL_HEADER, installsOf } from '../../installs/resolve.js';
+import { grantKeyOn, INSTALL_HEADER, installOfGrantKey, installsOf } from '../../installs/resolve.js';
 import { canReadPii } from '../../crud/mask.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
@@ -34,27 +34,35 @@ import type { TextThreadsDeps } from './service.js';
 export const TEXTS_CHANNEL = 'texts';
 export const textsAppChannel = (app: string): string => `${TEXTS_CHANNEL}:${app}`;
 
-/** The database an app is installed on, or null. */
-async function connectionOf(meta: MetaDb, app: string | null): Promise<string | null> {
+/**
+ * The install a conversation's app names (`shop`, `shop~b`): its key and the
+ * database it is installed on, or null. Never another install of the key: its
+ * business name and clock are another business's.
+ */
+async function installOf(meta: MetaDb, app: string | null): Promise<{ key: string; connectionId: string } | null> {
   if (app === null) return null;
+  const install = await installOfGrantKey(meta, app);
+  if (install !== null) return install.row.connectionId === null ? null : { key: install.row.manifestKey, connectionId: install.row.connectionId };
+  // A project app, never installed as a row: its modules say where it lives.
   const installs = await appModulesOf(meta, [app]);
-  return installs.find((one) => one.connectionId !== null)?.connectionId ?? null;
+  const connectionId = installs.find((one) => one.connectionId !== null)?.connectionId ?? null;
+  return connectionId === null ? null : { key: app, connectionId };
 }
 
 export function textConversationDeps(input: { meta: MetaDb; manager: ConnectionManager; hub?: RealtimeHub | undefined }): Pick<TextThreadsDeps, 'business' | 'zone' | 'locale' | 'notify'> {
   const { meta, manager } = input;
   return {
     async business(app): Promise<BusinessContact> {
-      const connectionId = await connectionOf(meta, app);
-      const contact = app === null || connectionId === null ? { name: null, phone: null } : await appContact(meta, manager, app, connectionId);
-      const sender = await resolveMailSender(meta, { connectionId });
+      const install = await installOf(meta, app);
+      const contact = install === null ? { name: null, phone: null } : await appContact(meta, manager, install.key, install.connectionId);
+      const sender = await resolveMailSender(meta, { connectionId: install?.connectionId ?? null });
       // Named by the name chosen for texts (`sms/text-name.ts`), never by the one the app's emails are signed with.
-      const own = app === null || connectionId === null ? null : await appTextName(meta, manager, app, connectionId);
+      const own = install === null ? null : await appTextName(meta, manager, install.key, install.connectionId);
       return { name: await textBusinessName(meta, own), phone: contact.phone, email: sender.replyTo };
     },
     async zone(app) {
-      const connectionId = await connectionOf(meta, app);
-      return connectionId === null ? null : ((await connectionTenantConfig(meta, connectionId))?.timezone ?? null);
+      const install = await installOf(meta, app);
+      return install === null ? null : ((await connectionTenantConfig(meta, install.connectionId))?.timezone ?? null);
     },
     locale: () => recipientLocale(meta, null),
     notify(change) {
@@ -92,11 +100,15 @@ async function tableNamed(meta: MetaDb, view: SnapshotView, request: FastifyRequ
   return tableOf(view, name);
 }
 
-/** The app whose table it is, by the one name its record of the table gives; null for a table no app declares. */
+/**
+ * The app whose table it is, by the one name its record of the table gives,
+ * named by its install on this database (`shop`, `shop~b`); null for a table
+ * no app declares.
+ */
 async function appOfTable(meta: MetaDb, view: SnapshotView, connectionId: string, table: ResolvedTable): Promise<string | null> {
   for (const record of await appTablesRepo(meta).forConnection(connectionId)) {
     if (record.role !== 'app' || record.state === 'released' || record.state === 'dropped' || record.state === 'pending') continue;
-    if (tableOf(view, realTableOf(record))?.id === table.id) return record.appKey;
+    if (tableOf(view, realTableOf(record))?.id === table.id) return grantKeyOn(meta, record.appKey, connectionId);
   }
   return null;
 }

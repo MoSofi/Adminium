@@ -116,7 +116,8 @@ const clientKey = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/, 'a key of 22 to 64 
 const body = z.string().min(1).max(TEXT_BODY_MAX);
 const cursor = z.string().max(512).optional();
 const limit = z.coerce.number().int().min(1).max(100).optional();
-const appKey = z.string().regex(/^[a-z0-9][a-z0-9_~-]{0,63}$/);
+// An install's grant key (`shop`, `shop~b`): as wide as meta keeps it (`TEXT_APP_MAX`, 0160).
+const appKey = z.string().regex(/^[a-z0-9][a-z0-9_~-]{0,119}$/);
 
 const person = z.object({ id: z.string(), label: z.string() });
 const recordRef = z.object({ connectionId: z.string(), table: z.string(), key: z.string() });
@@ -256,7 +257,7 @@ export function textsRoutes(deps: TextsRoutesDeps): FastifyPluginAsyncZod {
       '/texts/threads',
       {
         preHandler: app.requireAuth,
-        schema: { querystring: z.object({ app: z.string().max(64).optional(), unread: z.enum(['true', 'false']).optional(), cursor, limit }).strict(), response: { 200: listReply } },
+        schema: { querystring: z.object({ app: z.string().max(120).optional(), unread: z.enum(['true', 'false']).optional(), cursor, limit }).strict(), response: { 200: listReply } },
       },
       async (request) => {
         const viewer = await reader(request);

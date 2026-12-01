@@ -9,7 +9,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { apiKeysRepo, auditRepo, createSqliteMetaDb, firstRun, permissionsRepo, rolesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
+import { apiKeysRepo, auditRepo, createSqliteMetaDb, firstRun, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
 
 import { errorEnvelope } from '../src/errors.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
@@ -227,7 +227,9 @@ describe('Texts console routes', () => {
         await store.create({ claimHash: `claim-${n}`, messageHash: `message-${n}`, phone: null, phoneMasked: '+1 ••• 177', textClass: 'service', estimatedSegments: 1, encoding: 'gsm-7', createdAt: NOW - n * 1000, reportTarget: null, about: app === null ? null : { app, template: 'reminder' } });
       }
       expect(((await call(desk, 'GET', '/sms/deliveries')).json().data as unknown[]).length).toBe(3);
-      deskApps = new Set(['hotel']);
+      // A desk's reach is a set of installs; a delivery names its install by its grant key (the bare `hotel` here).
+      const hotel = await manifestsRepo(meta, { encrypt: (v: string) => v, decrypt: (v: string) => v }).install({ manifestKey: 'hotel', version: '1.0.0', kind: 'app', source: 'file', document: { kind: 'app', key: 'hotel', version: '1.0.0' } }, NOW);
+      deskApps = new Set([hotel.row.id]);
       const scoped = (await call(desk, 'GET', '/sms/deliveries')).json().data as { id: string }[];
       expect(scoped).toHaveLength(1);
       deskApps = new Set();

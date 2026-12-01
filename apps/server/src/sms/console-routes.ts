@@ -43,7 +43,7 @@ import type { StaffMember } from '../consent/types.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../errors.js';
 import type { InboundCore, InboundFailedView } from '../inbound/index.js';
 import { parsePhone } from '../phone/index.js';
-import { privacyScopeOf, type PrivacyScope } from '../privacy/scope.js';
+import { privacyScopeOf, scopeGrantKeys, type PrivacyScope } from '../privacy/scope.js';
 import { tagRoutes } from '../security/route-audience.js';
 import { maskPhone } from './consent/redact.js';
 import { SMS_INBOUND_CHANNEL } from './inbound/index.js';
@@ -67,7 +67,7 @@ export interface SmsConsoleRoutesDeps {
   peopleGrant: string;
   /** The inbound core's failed list, for the events of the text channel. */
   inbound?: Pick<InboundCore, 'failed'> | undefined;
-  /** The apps a desk's `privacy.people` reaches (`privacyScopeOf`); null apps reach every one. */
+  /** The installs a desk's `privacy.people` reaches (`privacyScopeOf`); null apps reach every one. */
   privacyScope?: ((userId: string) => Promise<PrivacyScope | null>) | undefined;
   now?: (() => number) | undefined;
 }
@@ -324,7 +324,9 @@ export function smsConsoleRoutes(deps: SmsConsoleRoutesDeps): FastifyPluginAsync
         if (!(await request.can(deps.manageGrant))) {
           const scope = await scopeOf(person.id);
           if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: deps.peopleGrant });
-          apps = scope.apps === null ? null : [...scope.apps].sort();
+          // A delivery names its app by the install's grant key (`shop`, `shop~b`): the desk's installs, so named.
+          const keys = await scopeGrantKeys(deps.meta, scope.apps);
+          apps = keys === null ? null : [...keys].sort();
         }
         const limit = request.query.limit ?? 50;
         const rows = await deps.deliveries.list({

@@ -252,7 +252,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
   const { meta } = deps;
   const out: PersonRows = { address, databases: [], left: [], ...(phone === undefined ? {} : { keptByPhone: [] }) };
   // Only the apps of the scope (`scope.ts`), as the search reads them.
-  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.manifestKey));
+  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.id));
   const outboxes = await appOutboxesRepo(meta).list();
   const connections = [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort();
 
@@ -264,7 +264,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
       continue;
     }
     const apps: AppOnDatabase[] = installed.filter((entry) => entry.row.connectionId === connectionId).map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => inScope(scope, entry.appKey));
+    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => scope === undefined || scope === null || apps.some((app) => app.appKey === entry.appKey));
     const ownOutboxes = outboxes.filter((one) => one.connectionId === connectionId && apps.some((app) => app.appKey === one.appKey));
     if (declared.length === 0 && ownOutboxes.length === 0) continue;
     const { db, dialect } = await deps.manager.data(connectionId);

@@ -18,6 +18,13 @@
  *    (the workspace's) nor a forms add-on's answers (the dashboard's);
  *  - their own downloads.
  *
+ * It reaches the INSTALL whose role gives it, never another install of the
+ * same app: on a server that runs one app for several businesses (a shop per
+ * database, `shop` and `shop~b`), each is its own business, and the owner of
+ * one never finds, downloads or erases the other's customers. A scope is
+ * therefore a set of install ids (`adminium_manifests.id`, the role's
+ * `manifestId`); an app's role whose install is gone reaches nothing.
+ *
  * A role made on the Team page (no app) that carries `privacy.people` was
  * given it by someone who manages roles for the whole workspace: it reaches
  * the whole workspace, as `privacy.manage` does, without the notice or the
@@ -30,10 +37,11 @@
 import { rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { AppError } from '../errors.js';
+import { grantKeyOf, installsOf } from '../installs/resolve.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
 import { permissionSetAllows, resolveForRoles, resolvePermissionSet } from '../rbac/resolver.js';
 
-/** The apps a request reaches; `null` reaches the whole workspace. */
+/** The installs a request reaches, by install id (`adminium_manifests.id`); `null` reaches the whole workspace. */
 export type AppScope = ReadonlySet<string> | null;
 
 export interface PrivacyScope {
@@ -49,18 +57,40 @@ export async function privacyScopeOf(meta: MetaDb, userId: string): Promise<Priv
   const set = await resolvePermissionSet(meta, { kind: 'user', id: user.id, label: user.name });
   if (permissionSetAllows(set, PERMISSIONS.privacyManage)) return { manage: true, apps: null };
   if (!permissionSetAllows(set, PERMISSIONS.privacyPeople)) return null;
-  // Role by role: which of them gives it, and for which app. A role of an app that is off gives nothing.
+  // Role by role: which of them gives it, and for which install. A role of an app that is off, or whose install is gone, gives nothing.
   const apps = new Set<string>();
   for (const role of await rolesRepo(meta).rolesForUser(user.id)) {
     if (!permissionSetAllows(await resolveForRoles(meta, [role]), PERMISSIONS.privacyPeople)) continue;
     if (role.appKey === null) return { manage: false, apps: null };
-    apps.add(role.appKey);
+    if (role.manifestId !== null) apps.add(role.manifestId);
   }
   return { manage: false, apps };
 }
 
-/** Whether an app's rows are within the scope. */
-export const inScope = (apps: AppScope | undefined, appKey: string): boolean => apps === undefined || apps === null || apps.has(appKey);
+/** Whether an install's rows are within the scope, by its install id. */
+export const inScope = (apps: AppScope | undefined, installId: string): boolean => apps === undefined || apps === null || apps.has(installId);
+
+/**
+ * The grant keys (`shop`, `shop~b`) of the installs in a scope: what a text,
+ * its conversation and its delivery name their app by. `null` for the whole
+ * workspace.
+ */
+export async function scopeGrantKeys(meta: MetaDb, apps: AppScope | undefined): Promise<ReadonlySet<string> | null> {
+  if (apps === undefined || apps === null) return null;
+  const installs = await installsOf(meta).list('app');
+  return new Set(installs.filter((entry) => apps.has(entry.row.id)).map((entry) => grantKeyOf(entry.row)));
+}
+
+/**
+ * The keys of the scope's apps installed on one database (a key is installed
+ * once per database, so a key there names one install). `null` for the whole
+ * workspace.
+ */
+export async function scopeKeysOn(meta: MetaDb, apps: AppScope | undefined, connectionId: string): Promise<string[] | null> {
+  if (apps === undefined || apps === null) return null;
+  const installs = await installsOf(meta).list('app');
+  return installs.filter((entry) => entry.row.connectionId === connectionId && apps.has(entry.row.id)).map((entry) => entry.row.manifestKey);
+}
 
 /** The sentence a staff account's address is refused with (the page says it in the reader's language, by its code). */
 export const STAFF_ADDRESS_REFUSAL = 'This address belongs to a member of staff here. Only someone who manages privacy for the whole server may look it up or erase it.';

@@ -317,7 +317,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   const peopleRows: { connectionId: string; table: string; key: string }[] = [];
   let person: PersonFound['person'] = null;
 
-  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(apps, entry.row.manifestKey));
+  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(apps, entry.row.id));
   const outboxes = await appOutboxesRepo(meta).list();
   const connections = [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort();
   // What a name column already erased reads: it counts as emptied, as the erasure counts it.
@@ -331,7 +331,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
       continue;
     }
     const onDatabase: AppOnDatabase[] = installed.filter((entry) => entry.row.connectionId === connectionId).map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => inScope(apps, entry.appKey));
+    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => whole || onDatabase.some((app) => app.appKey === entry.appKey));
     const ownOutboxes = outboxes.filter((one) => one.connectionId === connectionId && onDatabase.some((app) => app.appKey === one.appKey));
     if (declared.length === 0 && ownOutboxes.length === 0) continue;
     const { db } = await deps.manager.data(connectionId);

@@ -138704,7 +138704,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 64
+              "maxLength": 120
             },
             "in": "query",
             "name": "app",
@@ -139781,7 +139781,7 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9_~-]{0,63}$"
+              "pattern": "^[a-z0-9][a-z0-9_~-]{0,119}$"
             },
             "in": "path",
             "name": "app",

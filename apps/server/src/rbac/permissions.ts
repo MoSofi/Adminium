@@ -155,6 +155,12 @@ const ADD_ON_SETTINGS_REF_PREFIX = 'add-on/';
  * never the install's `system:payments:refund`, which reaches every payable.
  * Stored, like an add-on's settings grant, as an `app` row whose ref has a `/`
  * no app key can hold.
+ *
+ * Keyed by the app, not the install, and still one install's: every refund
+ * asks first for the payment's record by its database (`table:<connection>:…`,
+ * `routes/payments/refunds.ts` `reachable`, and the write guard of the row
+ * itself), which an install's role holds on its own database alone. Held by
+ * `test/partner-installs-privacy.test.ts`.
  */
 export function appRefundPermission(appKey: string): string {
   return `payments:${appKey}:refund`;
@@ -192,7 +198,10 @@ export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
 /**
  * `accounts:<appKey>:<action>`. Stored like the refund right, as an `app` row
  * whose ref holds a `/` no app key can. Concrete only: one app's accounts.
- * The row itself is still judged by the person's row limits on every route.
+ * The row itself is still judged by the person's row limits on every route,
+ * after its table's grant on its own database (`table:<connection>:…`), so a
+ * role of one install never reaches another's rows (held by
+ * `test/partner-installs-privacy.test.ts`).
  */
 export function appAccountsPermission(appKey: string, action: AccountAction): string {
   return `accounts:${appKey}:${action}`;
@@ -204,13 +213,16 @@ export const TEXT_ACTIONS = ['read', 'reply'] as const;
 export type TextAction = (typeof TEXT_ACTIONS)[number];
 
 /**
- * `texts:<appKey>:read|reply`: ONE app's conversations, as its role is given
- * them (`texts:@:reply`). Stored like the refund right, as an `app` row whose
- * ref holds a `/` no app key can. Concrete only: a conversation that belongs to
- * no app is read by the console's own keys alone.
+ * `texts:<install grant key>:read|reply`: ONE install's conversations, as its
+ * role is given them (`texts:@:reply`). Keyed by the install (`grantKeyOf`),
+ * because a text, its conversation and its delivery name their app so
+ * (`shop~b`): one shop's owner never reads another's customers. Stored like
+ * the refund right, as an `app` row whose ref holds a `/` no app key can.
+ * Concrete only: a conversation that belongs to no app is read by the
+ * console's own keys alone.
  */
-export function appTextsPermission(appKey: string, action: TextAction): string {
-  return `texts:${appKey}:${action}`;
+export function appTextsPermission(grantKey: string, action: TextAction): string {
+  return `texts:${grantKey}:${action}`;
 }
 const APP_TEXTS_REF = /^texts-(read|reply)\/(.+)$/;
 /**

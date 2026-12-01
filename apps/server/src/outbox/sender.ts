@@ -119,7 +119,7 @@
  * refusal), and the sweep tries again a change that failed for another
  * reason, for a day after the send.
  */
-import { installOnConnection, installsOf } from '../installs/resolve.js';
+import { grantKeyOf, installOnConnection, installsOf } from '../installs/resolve.js';
 import { recordIsTable } from '../installs/table-id.js';
 import { guestBase as guestBaseOf, staffBase as staffBaseOf } from '../public-api/guest-base.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -2292,8 +2292,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         messageKey: `app-outbox:${box.appKey}:${ctx.outbox.id}:${String(row[key])}`,
         claimKey: String(ctx.now),
         report: { app: box.appKey, connectionId: box.connectionId, table: ctx.outbox.id, pk: { [key]: row[key] as string | number }, sentAt: ctx.now },
-        // What the conversation with this number shows of it: never its words.
-        about: { app: box.appKey, template: ready.template },
+        // What the conversation with this number shows of it: never its words. Named by the install (`shop~b`), whose roles read it.
+        about: { app: grantKeyOf({ manifestKey: box.appKey, instanceSlug: await slugOfInstall(box.row.manifestId) }), template: ready.template },
       });
     } catch {
       deps.logger?.warn({ appKey: box.appKey, pk: row[key] }, 'an app text could not be queued');
