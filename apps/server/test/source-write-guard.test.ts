@@ -53,6 +53,8 @@ const ALLOWED: Record<string, string> = {
     "an app update's one-time carry of each person's newest old answer into their declared consent column, as a yes (or no) with no record: by key, in one transaction, never through a save, which would stamp the update's runner as the one who ticked it and tell the consent log a change nobody made",
   'apps/manifest-seeds.ts':
     "a starting row's link to a later starting row, filled once both are in: the rows themselves were written through the write service inside the same transaction, and the link is the value the file names, not anything a person typed",
+  'apps/retired-columns.ts':
+    "an app update's one-time link of the rows a retired column names: only the empty link column, set to the row the old value names, by key, in one transaction of the app's database, as the derived fill writes its columns; nobody changed the row, so no stamp moves, no rule is told and no hook or live frame is owed",
   'apps/sample-data.ts':
     "an app's sample-data ledger: Adminium's own list of the rows it added; the sample rows themselves go through the write service (and what a sample fills in a row already there, `@fillEmpty`, is written and emptied again as that list says)",
   'consent/apply-column.ts':
