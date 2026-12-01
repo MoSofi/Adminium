@@ -10,6 +10,8 @@
  * hashed: the keys and the hashing are the server's (`apps/server/src/consent/`).
  */
 
+import type { Expression, ExpressionBuilder, SqlBool } from 'kysely';
+
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import {
@@ -18,7 +20,7 @@ import {
   CONSENT_CONFIRMATION_KEY_MAX,
   CONSENT_CONFIRMATION_WORDING_MAX,
 } from '../migrations/0160_consent_confirmations.js';
-import type { AdminiumConsentConfirmationsTable } from '../schema/tables.js';
+import type { AdminiumConsentConfirmationsTable, MetaDB } from '../schema/tables.js';
 import type { AddressHash, ConsentPerson, ConsentPurpose, ConsentSubject } from './consent.js';
 import { MetaValidationError } from './util.js';
 
@@ -83,6 +85,19 @@ function decode(row: AdminiumConsentConfirmationsTable): ConsentConfirmation {
     confirmedIp: row.confirmedIp,
     confirmedUserAgent: row.confirmedUserAgent,
   };
+}
+
+type ConfirmationsEb = ExpressionBuilder<MetaDB, 'adminium_consent_confirmations'>;
+
+const namesSomeone = (subject: ConsentSubject): boolean => subject.person != null || (subject.hashes?.length ?? 0) > 0;
+
+/** The rows of a subject: its row, or its address under any version given. */
+function subjectWhere(eb: ConfirmationsEb, subject: ConsentSubject): Expression<SqlBool> {
+  const person = subject.person;
+  return eb.or([
+    ...(person == null ? [] : [eb.and([eb('connectionId', '=', person.connectionId), eb('personTable', '=', person.table), eb('personKey', '=', person.key)])]),
+    ...(subject.hashes ?? []).map((one) => eb.and([eb('addressHash', '=', one.hash), eb('keyVersion', '=', one.version)])),
+  ]);
 }
 
 export function consentConfirmationsRepo(meta: MetaDb) {
@@ -162,19 +177,19 @@ export function consentConfirmationsRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows);
     },
 
+    /** A person's rows, by their row or their address under the versions given, oldest first: what their data's download lists. */
+    async listFor(subject: ConsentSubject): Promise<ConsentConfirmation[]> {
+      if (!namesSomeone(subject)) return [];
+      const rows = await db.selectFrom(table).selectAll().where((eb) => subjectWhere(eb, subject)).orderBy('tickedAt').orderBy('id').execute();
+      return rows.map((row) => decode(row as AdminiumConsentConfirmationsTable));
+    },
+
     /** The erasure: every row of the person, and of their address under the versions given. */
     async deleteForPerson(subject: ConsentSubject): Promise<number> {
-      const person = subject.person;
-      const hashes = subject.hashes ?? [];
-      if (person == null && hashes.length === 0) return 0;
+      if (!namesSomeone(subject)) return 0;
       const res = await db
         .deleteFrom(table)
-        .where((eb) =>
-          eb.or([
-            ...(person == null ? [] : [eb.and([eb('connectionId', '=', person.connectionId), eb('personTable', '=', person.table), eb('personKey', '=', person.key)])]),
-            ...hashes.map((one) => eb.and([eb('addressHash', '=', one.hash), eb('keyVersion', '=', one.version)])),
-          ]),
-        )
+        .where((eb) => subjectWhere(eb, subject))
         .executeTakeFirst();
       return Number(res.numDeletedRows);
     },
