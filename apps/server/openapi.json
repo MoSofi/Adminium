@@ -166607,17 +166607,10 @@
                             ]
                           },
                           "forked": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "enum": [
-                                  "app",
-                                  "customer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "app",
+                              "customer"
                             ]
                           },
                           "availability": {

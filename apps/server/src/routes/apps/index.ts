@@ -1075,7 +1075,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const copies = entry.installed ? await copiesOf(entry.key) : [];
           const forked = entry.installed ? (forkedByKey.get(entry.key) ?? null) : null;
           const offers = forked === 'app' ? { updateTo: null, updateStaged: false, needsNewerAdminium: null, cannotUpdate: null } : {};
-          withCopies.push({ ...entry, ...offers, forked, installs: copies.map(({ document: _document, ...copy }) => copy) });
+          withCopies.push({ ...entry, ...offers, ...(forked === null ? {} : { forked }), installs: copies.map(({ document: _document, ...copy }) => copy) });
         }
         return {
           apps: withCopies,
