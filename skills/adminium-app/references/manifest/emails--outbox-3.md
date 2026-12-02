@@ -5,6 +5,7 @@
 | Field | Rule |
 |---|---|
 | `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](https://docs.adminium.dev/reference/manifest/#held-messages). |
+| `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
 | `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
@@ -61,10 +62,3 @@ A due that cannot be worked out (no date yet, a value with no days, a setting th
 is left empty. A held message with no due waits for a person: it is never ready and overtakes
 nothing. A queued message with no due goes at once, so give a producer that queues for later a
 date it always has.
-
-`where` is one condition on the source row: `{ "column", "eq" }`, `{ "column", "in": [values] }`
-or `{ "column", "isNull": true|false }`, exactly one of the three. `before.lead` is
-`{ "via", "table", "column", "fallback"?, "max" }`: the number of hours before, read from `column`
-(an `int`) of the row that `via` points at, else from the settings `fallback`, and never more
-than `max` hours (1–336). `max` is also how far ahead Adminium looks. A reminder is queued with
-its moment in `columns.due`.
