@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+/**
+ * `@adminiumjs/legal-kit`: the EU consumer-law parts Adminium apps share, so
+ * each app builds its legal pages and its "Cancel a contract" door from one
+ * source. Pure data and functions: the drawing stays in each app.
+ *
+ * The manifest builders are their own entry, `@adminiumjs/legal-kit/manifest`.
+ * Product research, not legal advice.
+ */
+export { EU_LANGUAGES, LOCALES, isLocale, localeOf, type InEvery, type Locale } from './locales.js';
+export { GUARANTEE, MODEL_FORM, modelFormFor, traderLine, type BusinessIdentity, type Guarantee, type ModelForm } from './texts.js';
+export { inline, parse, sectionsOf, TOC_FROM, written, type Block, type Inline, type Section } from './markdown.js';
+export { EU_COLUMNS, EU_COUNTRIES, euOn, euOnFormula, isEuCountry, type EuColumns, type EuCountry } from './eu.js';
+export {
+  checkWithdrawal,
+  fieldProblem,
+  WITHDRAW_FIELDS,
+  WITHDRAW_REQUIRED,
+  WITHDRAW_SCOPES,
+  type FieldProblem,
+  type FieldRule,
+  type WithdrawField,
+  type WithdrawScope,
+  type WithdrawValues,
+} from './withdraw-form.js';
+export { LEGAL_EMAIL_WORDS, type EmailForm, type LegalEmailWords, type ReceiptWords } from './email-words.js';
+export {
+  BUTTON_KINDS,
+  BUTTON_WORDS,
+  buttonWords,
+  CHECKOUT_WORDS,
+  CONTRACT_KINDS,
+  EARLY_START_REQUEST,
+  ECOMMERCE_STEPS,
+  ecommerceSteps,
+  NO_WITHDRAWAL,
+  NO_WITHDRAWAL_BASIS,
+  NO_WITHDRAWAL_REASONS,
+  noWithdrawalLine,
+  PAYMENT_WAYS,
+  summaryHeading,
+  WITHDRAWAL_BUTTONS,
+  type ButtonKind,
+  type CheckoutWords,
+  type ContractKind,
+  type EcommerceInfo,
+  type NoWithdrawalReason,
+  type PaymentWay,
+  type WithdrawalButtons,
+} from './lines.js';

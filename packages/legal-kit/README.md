@@ -1,0 +1,79 @@
+# @adminiumjs/legal-kit
+
+The EU consumer-law parts Adminium apps share, so every app builds its legal pages, its checkout lines and its
+"Cancel a contract" door from one source. MIT. Pure data and functions: the drawing stays in each app.
+
+Product research, not legal advice. Every fixed line here waits for a legal review and a native speaker's read.
+
+| Import | What |
+|---|---|
+| `@adminiumjs/legal-kit` | the statutory texts, the locked checkout lines, the small Markdown, the EU switch, the withdrawal form's rules, the e-mails' legal words |
+| `@adminiumjs/legal-kit/manifest` | builders that return manifest fragments: the `withdrawals` table, its public entry, its privacy copies, the receipt's producer and template, the legal parts of an order e-mail, the EU settings columns |
+
+Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`, `da-DK`, `cs-CZ`, `ar-EG`,
+`zh-CN`, `zh-TW`.
+
+## The texts the law fixes
+
+- `MODEL_FORM`: the EU model withdrawal form (Directive 2011/83/EU, Annex I(B); Anlage 2 to Art. 246a § 1 EGBGB),
+  in each official wording. Arabic and Chinese are translations and say so. `modelFormFor(locale, {name, address,
+  email})` fills the trader's line.
+- `GUARANTEE`: the legal-guarantee box's words (goods only).
+- `BUTTON_WORDS[locale][kind]`: the contract button (§ 312j(3) BGB) per kind: `order` ("Zahlungspflichtig
+  bestellen" / "Order and pay"), `book` ("Zahlungspflichtig buchen" / "Book and pay"), `buy` (gift cards and
+  packs), `acceptQuote` ("Angebot zahlungspflichtig annehmen" / "Accept and pay"), `acceptQuoteAndSign`, and
+  `bookPrepaid` (plain "Book" for a visit already paid for). Never with the amount in it.
+- `WITHDRAWAL_BUTTONS`: "Vertrag widerrufen" and "Widerruf bestätigen" (§ 356a BGB).
+- `NO_WITHDRAWAL[locale][reason]`: the line that says there is no right of withdrawal, one per exception of
+  § 312g(2) BGB (made to the customer's design, perishable, food for a set time, a stay, an event or a leisure
+  booking on a set date). `NO_WITHDRAWAL_BASIS` names the exception.
+- `EARLY_START_REQUEST`: the customer's request to start a service inside the 14 days (§ 356(5), § 357a(2) BGB).
+- `ecommerceSteps(kind, locale, languages)`: the Art. 246c EGBGB information (the steps to the contract, whether its
+  text is kept, how to correct an entry, the languages), naming the kind's own button.
+- `CHECKOUT_WORDS`: the start of a checkout (§ 312j(1) BGB: where we deliver, how you can pay) and the summary's
+  heading above the button (§ 312j(2) BGB).
+
+An app places these lines; it never words or translates them, and no skin can reach them.
+
+## The business's own texts
+
+The legal notice, terms, privacy and withdrawal information are the business's own words, written in a small
+Markdown: `parse(text)` gives blocks (headings, paragraphs, lists, links to web, e-mail and phone addresses only),
+`sectionsOf(blocks, idPrefix)` numbers its parts. Nothing is ever read as HTML.
+
+## The EU switch
+
+`euOnFormula()` is the settings formula Adminium works out: the EU parts show while the owner says yes, or while
+they said nothing and the business's country is in the EU **or not set yet**. `euOn(sellsEu, country)` is the same
+rule for a browser. `EU_COUNTRIES` lists the 27 member states.
+
+## "Cancel a contract"
+
+```ts
+import {
+  receiptLinkColumn, receiptProducer, receiptTemplate, withdrawalPeopleCopies, withdrawalsTable, withdrawEntry,
+} from '@adminiumjs/legal-kit/manifest';
+
+tables.push(withdrawalsTable());                 // `withdrawals`, kept for the contract's time
+messages.columns.push(receiptLinkColumn());      // the outbox's `withdrawal_id`
+publicAccess.push(withdrawEntry());              // open on every surface, capped, no lookup
+outbox.links.withdrawal = 'withdrawal_id';
+outbox.producers.push(receiptProducer());        // the receipt, at once, to the address typed
+emailTemplates.push(receiptTemplate({ key: 'myapp-withdrawal-receipt' }));
+people[0].copies.push(...withdrawalPeopleCopies()); // a privacy request finds the declaration
+```
+
+- Nothing is looked up: every declaration gets the same answer and the same receipt.
+- The order number takes at most 8 digits and "which items" at most 6, so neither carries a phone number into a
+  receipt sent to any address typed (`WITHDRAW_FIELDS`, `checkWithdrawal` for the form's first step).
+- The entry is capped at 2 a day per address, 3 an hour per visitor and 30 an hour per install (`WITHDRAW_CAPS`).
+- The receipt carries no link, so a closed customer surface never stops it.
+
+## The order e-mails
+
+`legalEmailParts(source, locale, options)` gives the blocks a contract's confirmation carries below it: the terms,
+and while the EU parts show either the withdrawal information and the model form, or the no-withdrawal line.
+`source` says where the texts are read (`SETTINGS_SOURCE`, or `versionSource()` for the version the order
+accepted); `legalEmailIntro()` is the "keep this e-mail" line under the heading.
+
+Adminium's guide: https://adminium.dev/
