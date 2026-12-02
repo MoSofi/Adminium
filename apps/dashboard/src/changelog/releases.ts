@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.86',
+    date: '2026-12-02',
+    title: 'Legal texts for each app, kept in Studio',
+    summary:
+      'Each app’s legal notice, privacy notice, terms and withdrawal information are now written in Studio, for each install on its own, and published as numbered versions that never change. An order can record the version its customer was shown.',
+    changes: [
+      { tag: 'New', text: 'Studio › Legal texts: every app install’s legal notice, privacy notice, terms and withdrawal information in one table, with this server’s own on top. Write a draft, preview it as a customer’s page, and publish it as the install’s next version. A published version is never changed or deleted.' },
+      { tag: 'New', text: 'An app can use this server’s legal notice or privacy notice instead of its own, and takes each new version of it. A new install starts with no texts, never another business’s.' },
+      { tag: 'New', text: 'A business identity for each app: the name, address, contact details, register and VAT number its customers read on its legal notice, withdrawal form, pay page and receipts. Until you write one, the app’s own settings name the business.' },
+      { tag: 'Improved', text: 'Server settings warns about each app’s missing legal texts, and each app’s row in Studio › Apps says what that install still needs. Neither pauses an order.' },
+      { tag: 'Improved', text: 'Studio › Privacy names its business as this server’s, and points to Legal texts for the privacy notice each app’s customers read.' },
+      { tag: 'Improved', text: 'The pay page and the payment e-mails of an app’s records name that app’s own business. A partner’s shop on a shared server never shows the server’s name.' },
+      { tag: 'Security', text: 'An app’s role can be given its own install’s legal texts and nobody else’s. Installing or updating an app that gives a role this says so first.' },
+      { tag: 'New', text: 'For app makers: @adminiumjs/legal-kit, MIT, with the EU withdrawal form and the checkout words the shop apps share; @adminiumjs/skin-kit now also holds the shop theme and skin start-up.' },
+    ],
+  },
+  {
     version: '0.3.84',
     date: '2026-12-01',
     title: 'Several businesses on one server keep their customers apart',

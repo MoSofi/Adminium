@@ -20,8 +20,8 @@ A skin package is an add-on with a `skin` block. It carries:
 
 It carries **no script and no input field**, and no SVG. It can't reach checkout, the basket or a shopper's
 session: on the screens where money or personal data is handled only its header, announcement and footer
-draw, and prices, totals and the order button always use the app's own faces. The legal links under the
-footer are the app's and can't be moved or hidden. A whole package is at most 20 MB.
+draw, and prices, totals and the order button always use the app's own faces and colours. The legal links
+under the footer are the app's and can't be moved or hidden. A whole package is at most 20 MB.
 
 ## Each shop its own
 
@@ -63,6 +63,26 @@ address to see it without its skin.
 When an app update changes its skin contract's major version, a skin written for the old one stops showing
 and the shop shows its own look until a fitting skin is uploaded.
 
+### What no skin reaches
+
+From skin kit 0.3.86, the browser also holds a skin away from what a shopper must always be able to
+read and press. A skin that keeps the app's controls readable is drawn as before.
+
+- **A screen nobody listed is a rules screen.** An app names the screens a skin may dress. Any other
+  screen (one the contract forgot) keeps the app's own faces and draws only the rules slots: header,
+  announcement and footer.
+- **The app's faces hold on rules screens.** On pay, sign, accept and legal screens the main content
+  keeps the app's own faces, also in an app that styles inline. With the kit's start-up its headings
+  keep them too.
+- **The app's controls stay readable.** Each control a skin places (search, basket, the legal links)
+  is measured as it is drawn: shown, at least 24 px each way, inside its slot, on top, and its words at
+  4.5:1 on the ground the skin chose under it. A slot falls back to the app's own drawing when a
+  required control fails, and when its frame is drawn as `display: contents`. An app's own legal
+  links band draws whenever the skin's legal links would not read.
+- **The contract button is the app's.** "Order and pay", "Book and pay" and every other press that
+  creates a payment duty is drawn in the app's own text face and colours, never in small capitals,
+  never with a skin's outline, and never with the amount on it. No skin rule changes it.
+
 ## Pages in the shop
 
 An app whose skin contract says where it shows pages (Maker Shop shows them at `/p/<address>`) draws two kinds
@@ -80,8 +100,9 @@ left out inside the shop:
   form stays at its own address under `/x/pages/`, where the form works;
 - **the page's own footer and cookie banner**: the shop's are shown instead.
 
-The privacy notice (**Studio → Privacy**) must be set before any page is shown, as for the pages' own
-addresses.
+A privacy notice must be set before any page is shown: this server's (**Server settings → Privacy &
+public pages**), or, from Adminium 0.3.86, the install's own, published in
+[Legal texts](/guides/legal-texts/) with its business named.
 
 **A skin's own pages.** A skin package written for kit 1.1 may carry pages of its own under `pages` in
 `skin.json`, each written in the same blocks the Landing pages editor uses (hero, heading, text, picture,
@@ -117,6 +138,104 @@ written for kit 1.0, or a contract without pages, can't wear it, and Studio says
 The checks are the MIT package `@adminiumjs/skin-kit`. Its `checkSkin(contract, skinJson, files)` says what
 the server will say, and `checkSkinCss` runs the CSS filter in a real browser (Playwright) and lists every rule
 it leaves out. The app's contract is the `skin-contract.json` beside its customer side's `index.html`.
+
+## For an app: the kit's shared parts
+
+From skin kit 0.3.86 the kit also holds the theme and skin start-up code each shop app wrote for
+itself. Everything is added beside what was there: the kit's vocabulary stays 1.1 and no export is
+removed. Each app keeps its own data (its looks, faces, slots, controls, routes and drawings); the kit
+reads it the same way everywhere.
+
+| Import | What |
+|---|---|
+| `@adminiumjs/skin-kit` | `holdOwnerTheme`, `SHAPE_RADII`, `allowedFace`, `sectionOrder` and `sectionsShown`, the shared prop types (`Picture`, `Image`, `Figure`, `Link`, `Rich`) and `richOf`, `checkTarget`, `screenKindOf`, `lockedFace` and `appFacesCss` |
+| `@adminiumjs/skin-kit/boot` | `createSkinBoot`: the skin start-up |
+| `@adminiumjs/skin-kit/react` | `makeSlot`, `ContractButton`, `useHostShown`, beside `SkinProvider` and `SkinSlot` |
+| `@adminiumjs/skin-kit/preview` | the Look preview between the staff side and a shop tab it opened |
+| `@adminiumjs/skin-kit/testing` | `contractConformance`, `rulesScreenProblems`, `contractButtonProblems`, `inlineTokenProblems` |
+| `@adminiumjs/skin-kit/contract.css` | the contract button's look with no skin on |
+
+```js
+import { holdOwnerTheme, checkTarget } from '@adminiumjs/skin-kit';
+import { createSkinBoot } from '@adminiumjs/skin-kit/boot';
+import { makeSlot, ContractButton } from '@adminiumjs/skin-kit/react';
+import '@adminiumjs/skin-kit/contract.css';
+
+const { vars, common, held } = holdOwnerTheme(LOOKS[look], ownerRow, { faces: FACES });
+const link = checkTarget(typed, { routes: ['shop', 'about', 'care'] });
+export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop', 'product'], href, follow });
+```
+
+### The owner's theme
+
+`holdOwnerTheme(look, owner, options)` takes the owner's accent, second accent, page background and
+surface (each a light value and an optional dark one), a heading face and a text face from the look's
+own list, and the corners (`square`, `soft` or `round`, as `SHAPE_RADII`). It holds each colour so every
+text colour reads at 4.5:1 and every control edge at 3:1 on every ground, in light and dark, and
+returns the values to write per theme (`vars`), whatever the theme (`common`), and each colour as typed
+and as shown (`held`: the Look screen's "Shown as"). A colour that is no hex, or a face off the look's
+list (`allowedFace`), is ignored. Pass a worn skin package's grounds as `skin`.
+
+`applyTokens` stays as it was, for apps that call it, and is marked deprecated: it moves an owner's text
+colours only and never holds a ground.
+
+### The skin start-up
+
+`createSkinBoot(contract, options)` loads the shop's skin within its budget or not at all, applies it,
+drops it, asks again when the tab is shown again (at most every five minutes: a skin taken away drops at
+once, a new one waits for the next screen), gives every slot the loaded skin through its `Provider`, and
+draws a skin's links (`renderLink`). It needs React only. `options.free` lists the views a skin may
+dress; `screenOf(view)` and `isRulesScreen(view)` read every other view the contract doesn't list as a
+rules screen.
+
+### Slots
+
+`makeSlot({ className, words, useT, useDrawing })` gives the app its `Slot` component:
+`<Slot id="home.hero" props={…} />`. Each slot gets its props and its own words in the shopper's
+language, and is drawn by the worn skin, or by the app's own drawing when there is none or the skin's
+fails. The app's wrapper (`className`) is `display: contents`; the kit's frame inside it must draw a
+box, or the slot falls back.
+
+### An owner's link
+
+`checkTarget(raw, { routes, tel })` is the one check for a link an owner typed. It gives back a route
+the app allows (`routes` is a list or a test, and there is no "every route"), an `https:` address as the
+browser writes it, a `mailto:` address with nothing after it (letters outside ASCII are kept), or a
+`tel:` number when `tel: true`. Anything else is null, and the slot gets no link.
+
+### The contract button
+
+Draw every press that creates a payment duty as `<ContractButton>Order and pay</ContractButton>`,
+outside every slot, with the total shown above it. Its words never carry a figure or a currency sign.
+It carries the class `kit-contract`, drops any skin class passed in, and takes no `style`. Set its
+colours with the app's own `--app-contract-bg`, `-fg`, `-edge`, `-ring` and `-radius` tokens, in the
+app's own stylesheet. Import `@adminiumjs/skin-kit/contract.css` once for its look with no skin on.
+
+### Rules screens in an app that styles inline
+
+Declare the app's faces once in a stylesheet with `appFacesCss({ text, mono, heading })`: literal
+family lists, never `var()`, never in a `style` attribute. An app drawing with inline styles uses
+`lockedFace('mono')` (or `'text'`, `'heading'`) for its figures, totals and buttons on rules screens.
+No skin token reaches these faces.
+
+When a skin's legal links would not read, draw the app's own band: `useHostShown('legal')` is false.
+
+### The Look preview
+
+**Preview** on a Look screen opens the shop in a new tab with the owner's unsaved values. On the staff
+side `createPreviewHost(shape, { shopOrigin, values, makeLive })` issues a one-time number for the tab's
+address (`#look-preview=<number>`) and answers only that tab. On the shop side `startPreview(shape,
+{ origins, onValues })` takes the values only from the page that opened it, only from the origins the
+served config trusts, and only through the app's own checks for each column. Nothing is stored or sent
+to a server; a shopper opening the same address sees the live shop.
+
+### Tests every app runs
+
+`contractConformance(contract, app)` fails when the contract and the app's own code disagree on slots,
+controls, routes, words or icons, and when a view of the app's router is in none, or more than one, of
+rules, bare and free. Three checks run over a drawn page: `rulesScreenProblems` (a slot inside a rules
+screen's main content), `contractButtonProblems` (a contract button inside a slot, with a skin class, or
+with the amount) and `inlineTokenProblems` (a kit token set in a `style` attribute).
 
 ## Moving a server
 

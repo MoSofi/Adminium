@@ -49,6 +49,11 @@ const DESCRIPTIONS = {
     'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+
     'sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested '+
     'requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo)',
+  legal:
+    'The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), ' +
+    'per install beside the server’s own set: every scope you may write with what each shows and whose it is, ' +
+    'drafts, publishing as the next locked version, history, using the server’s text for the legal notice or ' +
+    'the privacy notice, the business the customers deal with, and the needed texts still empty',
   chat:
     'A website chat, for staff: whether its automatic answers can call an AI service and a question tried ' +
     'on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an ' +

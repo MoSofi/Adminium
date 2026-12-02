@@ -190,6 +190,7 @@ export default defineConfig({
               items: [
                 { label: "A person's data", link: '/guides/email/privacy/' },
                 { label: 'Visitor counting', link: '/guides/privacy/visitor-counting/' },
+                { label: 'Legal texts', link: '/guides/legal-texts/' },
               ],
             },
             {
