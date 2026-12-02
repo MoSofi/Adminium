@@ -369,6 +369,10 @@ export interface MovedValue {
  * owner's own values over both. The skin's colours were checked when it
  * was attached; the owner's are moved until each text pair reads, and every
  * move is reported ("Shown as #xxxxxx", D11).
+ *
+ * @deprecated Kept as it is for apps that call it. It moves an owner's text
+ * colours only and never holds a ground; `holdOwnerTheme` holds the whole
+ * owner theme (grounds, accent, second accent, faces, corners) to AA.
  */
 export function applyTokens(layers: { base: ResolvedTokens; skin?: ResolvedTokens | null; owner?: ResolvedTokens | null }): { tokens: ResolvedTokens; moved: MovedValue[] } {
   const merged: ResolvedTokens = {

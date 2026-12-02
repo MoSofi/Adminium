@@ -10,11 +10,14 @@ What is in it:
 
 | Import | Runs in | What |
 |---|---|---|
-| `@adminiumjs/skin-kit` | Node and browsers | the `skin.json` envelope and block vocabulary, `validateSkin(skinJson, contract)`, the token set and its value grammars, the AA contrast checks, contract helpers (`parseContract`, `fits`, `diffContracts`), the page vocabulary (`validatePage`) |
+| `@adminiumjs/skin-kit` | Node and browsers | the `skin.json` envelope and block vocabulary, `validateSkin(skinJson, contract)`, the token set and its value grammars, the AA contrast checks, contract helpers (`parseContract`, `fits`, `diffContracts`), the page vocabulary (`validatePage`); for apps: `holdOwnerTheme`, `SHAPE_RADII`, `allowedFace`, `sectionOrder`, the shared prop types and `richOf`, `checkTarget`, `screenKindOf`, the locked faces and the contract button's names |
 | `@adminiumjs/skin-kit/loader` | browsers | `loadSkin` (2.5 s budget, integrity-checked fetches, the CSS filter through the browser's own parser), `applySkin`, `?skin=off` |
-| `@adminiumjs/skin-kit/react` | browsers | `SkinProvider` and `SkinSlot`: each slot drawn from its block tree in its own error boundary, the app's own controls placed but never changed; `PageView`, `SkinPage` and `skinPages` for pages (kit 1.1) |
-| `@adminiumjs/skin-kit/testing` | Node | `checkSkin`, `checkSkinCss` (Playwright), `assertAdditive` for an app's released contracts, and the hostile cases every app should refuse |
+| `@adminiumjs/skin-kit/react` | browsers | `SkinProvider` and `SkinSlot`: each slot drawn from its block tree in its own error boundary, the app's own controls placed but never changed; `PageView`, `SkinPage` and `skinPages` for pages (kit 1.1); `makeSlot`, `ContractButton`, `useHostShown` |
+| `@adminiumjs/skin-kit/testing` | Node | `checkSkin`, `checkSkinCss` (Playwright), `assertAdditive` for an app's released contracts, the hostile cases every app should refuse, and `contractConformance` with three checks of a drawn page |
+| `@adminiumjs/skin-kit/boot` | browsers | `createSkinBoot`: an app's skin start-up (load, apply, drop, re-read, the provider, the default link), screens failing closed |
+| `@adminiumjs/skin-kit/preview` | browsers | the Look preview handshake between an app's staff side and a customer tab it opened |
 | `@adminiumjs/skin-kit/page.css` | browsers | the look of a page drawn by `PageView`, on the shared tokens |
+| `@adminiumjs/skin-kit/contract.css` | browsers | the contract button's look with no skin on |
 
 ## Checking a skin before you upload it
 
@@ -50,5 +53,43 @@ dashboard (read from the app's `_pages/` folder) and a skin's own pages (`pages`
 for kit 1.1). Both are the Landing pages' blocks without the form, checked by `validatePage` and drawn by
 `PageView`: text as text, links only through the app's router, pictures only from the addresses the app gives.
 A skin written for kit 1.0 keeps fitting an app at 1.1.
+
+## For an app: the shared theme layer and start-up
+
+Each app keeps its own data (its looks, faces, slots, hosts, routes and drawings); the kit holds the code that reads
+it the same way everywhere.
+
+```js
+import { holdOwnerTheme, sectionsShown, checkTarget } from '@adminiumjs/skin-kit';
+import { createSkinBoot } from '@adminiumjs/skin-kit/boot';
+import { makeSlot, ContractButton } from '@adminiumjs/skin-kit/react';
+
+// The owner's colours over a look, each held to AA in both themes; `held` is the Look screen's "Shown as".
+const { vars, common, held } = holdOwnerTheme(LOOKS[look], ownerRow, { faces: FACES, skin: wornSkinGrounds });
+
+// An owner's link: one of the pages the app allows, an https: address or a mailto: one (tel: when asked).
+const link = checkTarget(typed, { routes: ['shop', 'about', 'care'] });
+
+// The skin start-up: every view not listed free, and not in the contract, is a rules screen.
+export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop', 'product'], href, follow });
+```
+
+- **Screens fail closed.** `createSkinBoot` takes the views a skin may dress (`free`); a view the contract doesn't list
+  and the app doesn't call free is a rules screen. `contractConformance(contract, { views, free, … })` in the app's
+  tests fails for a view in none, or two, of rules, bare and free.
+- **The faces on rules screens.** The app declares `--app-font-text`, `--app-font-mono` (and `--app-font-heading`) in a
+  stylesheet with `appFacesCss()`: literal family lists, never `var()`, never in a `style` attribute
+  (`inlineTokenProblems` finds one). An app that draws with inline styles uses `lockedFace('mono')` for its figures,
+  totals and buttons on rules screens. No skin token reaches these names.
+- **Hosts stay readable.** A host a skin places is measured as it is drawn, its words at 4.5:1 on the ground the skin
+  chose. A required one that fails puts the app's own part back; an app's own legal band draws whenever
+  `useHostShown('legal')` is false.
+- **The contract button.** Every press that creates a payment duty is `<ContractButton>Order and pay</ContractButton>`:
+  the app's text face and its `--app-contract-bg`, `-fg`, `-edge`, `-ring` and `-radius` colours, no small capitals, no
+  skin outline, and never the amount (show the total above it). Draw it outside every slot; import
+  `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page.
+- **The Look preview.** `createPreviewHost` on the staff side and `startPreview` on the customer side, with the app's
+  columns and a checker for each (the same checks as the saved row). The trusted origins come from the served config,
+  never from the address.
 
 Adminium's guide: https://adminium.dev/guides/shop-skins/

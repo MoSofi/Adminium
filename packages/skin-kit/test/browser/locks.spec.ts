@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What no skin reaches, in real browsers. A hostile skin's CSS goes through
+ * the filter and its tokens onto the page as the loader puts them; then:
+ *   - the contract button, inside a slot or out, even carrying a skin class
+ *     and an app rule on the skin's tokens, is drawn in the app's own face
+ *     and colours, no small capitals, no capitals, no skin outline;
+ *   - a skin that grounds its footer in the words' own colour makes the
+ *     legal host unreadable, so the app's band draws; on a ground the words
+ *     read on, the host reads;
+ *   - on a rules screen the headings keep the app's face.
+ * Built first: it loads `dist/`.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, expect, firefox, test, webkit, type Page } from '@playwright/test';
+
+type BrowserName = 'chromium' | 'webkit' | 'firefox';
+const browserOf = (info: { project: { metadata: Record<string, unknown> } }): BrowserName => (info.project.metadata['browser'] as BrowserName | undefined) ?? 'chromium';
+const LAUNCH = { chromium, webkit, firefox } as const;
+const DIST = fileURLToPath(new URL('../../dist/', import.meta.url));
+
+// The app's own stylesheet: its locked faces and contract colours, and (wrongly) a button rule on the skin's tokens.
+const APP_CSS = `
+:root { --app-font-text: "Courier New", monospace; --app-font-mono: "Courier New", monospace; --app-font-heading: Georgia, serif; --app-contract-bg: #0b3d2e; --app-contract-fg: #ffffff; --app-contract-ring: #0b3d2e; }
+:root { --bg: #ffffff; --surface: #ffffff; --fg: #1d1a16; --accent: #1f4b36; --accent-fg: #ffffff; --font-text: system-ui, sans-serif; --font-heading: system-ui, sans-serif; }
+body { margin: 0; font-family: var(--font-text); color: var(--fg); background: var(--bg); }
+.app-btn { font-family: var(--font-heading); color: var(--accent); background-color: var(--accent-fg); padding: 12px 20px; border: 1px solid; }
+.legal a { color: inherit; display: inline-block; padding: 8px; }
+h2 { font-family: var(--font-heading); }
+`;
+
+// The skin's tokens, as the loader writes them: a face of its own, a loud accent.
+const SKIN_TOKENS = { '--font-text': '"Comic Sans MS", cursive', '--font-heading': 'fantasy', '--font-display': 'fantasy', '--accent': '#ff00ff', '--fg': '#1d1a16', '--surface': '#ffffff', '--bg': '#ffffff' };
+
+// Every route a skin's CSS might take toward the button.
+const HOSTILE = `
+.wrap { font-family: var(--font-heading); text-transform: uppercase; letter-spacing: 4px; color: var(--accent); background-color: var(--surface); font-variant-numeric: oldstyle-nums; }
+.btn { outline: 4px solid var(--accent); font-family: var(--font-text); text-transform: uppercase; color: var(--accent); background-color: var(--accent); box-shadow: 0 0 0 8px var(--accent); }
+.kit-contract { font-variant-caps: small-caps; color: var(--accent); }
+[data-kit-contract] { display: none; }
+button { outline: 3px solid var(--accent); }
+.wrap > button { text-transform: uppercase; }
+`;
+
+async function open(name: BrowserName): Promise<{ page: Page; close: () => Promise<void> }> {
+  const browser = await LAUNCH[name].launch();
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.route('http://kit.test/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>kit</title>' });
+    const file = join(DIST, path.replace(/^\//, ''));
+    if (!file.startsWith(DIST)) return route.abort();
+    try {
+      return await route.fulfill({ contentType: 'text/javascript', body: readFileSync(file, 'utf8') });
+    } catch {
+      return await route.fulfill({ status: 404, body: '' });
+    }
+  });
+  await page.goto('http://kit.test/');
+  return { page, close: () => browser.close() };
+}
+
+/** Put the app's sheet, the skin's tokens and its filtered CSS on the page, with `body` as given. */
+async function skinned(page: Page, body: string, skinCss: string, slot: string, tokens: Record<string, string> = SKIN_TOKENS): Promise<void> {
+  await page.evaluate(
+    async ({ appCss, body: html, skinCss: css, slot: id, tokens: values }) => {
+      const kit = (await import('/css.js' as string)) as typeof import('../../src/css.js');
+      const app = new CSSStyleSheet();
+      app.replaceSync(appCss);
+      const skin = new CSSStyleSheet();
+      skin.replaceSync(`:root[data-kit-skin] { ${Object.entries(values).map(([k, v]) => `${k}: ${v};`).join(' ')} }`);
+      const filtered = kit.filterSlotCss(id, css, { container: 'shop' });
+      const built = kit.buildSheet(filtered.rules);
+      document.documentElement.setAttribute('data-kit-skin', 'hostile');
+      document.adoptedStyleSheets = [app, skin, built.sheet];
+      document.body.innerHTML = html;
+    },
+    { appCss: APP_CSS, body, skinCss, slot, tokens },
+  );
+}
+
+test('a skin rule can’t reach the contract button, inside a slot or out', async ({}, info) => {
+  const { page, close } = await open(browserOf(info));
+  try {
+    await skinned(
+      page,
+      `<div data-kit-slot="footer"><div class="sk-footer-wrap"><button class="kit-contract app-btn sk-footer-btn" data-kit-contract id="inside">Order and pay</button></div></div>
+       <main><button class="kit-contract app-btn" data-kit-contract id="outside">Order and pay</button><button class="app-btn" id="plain">Plain</button></main>`,
+      HOSTILE,
+      'footer',
+    );
+    const drawn = await page.evaluate(() => {
+      const read = (id: string) => {
+        const s = getComputedStyle(document.getElementById(id)!);
+        return { font: s.fontFamily, caps: s.fontVariantCaps, numeric: s.fontVariantNumeric, transform: s.textTransform, spacing: s.letterSpacing, color: s.color, bg: s.backgroundColor, outline: s.outlineStyle, shadow: s.boxShadow, display: s.display };
+      };
+      return { inside: read('inside'), outside: read('outside'), plain: read('plain') };
+    });
+    for (const where of ['inside', 'outside'] as const) {
+      const b = drawn[where];
+      expect(b.font, where).toContain('Courier New');
+      expect(b.caps, where).toBe('normal');
+      expect(b.numeric, where).toBe('normal');
+      expect(b.transform, where).toBe('none');
+      expect(b.spacing, where).toBe('normal');
+      expect(b.color, where).toBe('rgb(255, 255, 255)');
+      expect(b.bg, where).toBe('rgb(11, 61, 46)');
+      expect(b.outline, where).toBe('none');
+      expect(b.shadow, where).toBe('none');
+      expect(b.display, where).not.toBe('none');
+    }
+    // The same app rule on a plain button does take the skin's face: the lock is the button's alone.
+    expect(drawn.plain.font).toContain('fantasy');
+    // Focused from the keyboard, its ring is the app's.
+    await page.focus('#outside');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const ring = await page.evaluate(() => {
+      const s = getComputedStyle(document.activeElement!);
+      return { id: document.activeElement?.id, style: s.outlineStyle, color: s.outlineColor };
+    });
+    if (ring.id === 'outside') {
+      expect(ring.style).toBe('solid');
+      expect(ring.color).toBe('rgb(11, 61, 46)');
+    }
+  } finally {
+    await close();
+  }
+});
+
+const FOOTER = (ground: string) => `
+  <div data-kit-slot="footer"><div class="sk-footer-wrap" style="padding: 8px">
+    <span class="kit-host" data-kit-host="legal"><nav class="legal"><a href="/terms">Terms</a> <a href="/privacy">Privacy</a></nav></span>
+  </div></div>
+  <nav data-kit-band="" id="band" hidden><a href="/terms">Terms</a></nav>
+  <!-- ${ground} -->`;
+
+for (const [ground, words, reads] of [['--fg', '--surface', false], ['--surface', '--fg', true], ['--accent', '--accent-fg', false]] as const) {
+  test(`a legal host on a footer grounded in ${ground} ${reads ? 'reads, and the band steps aside' : 'can’t be read, so the app’s band draws'}`, async ({}, info) => {
+    const { page, close } = await open(browserOf(info));
+    try {
+      await skinned(page, FOOTER(ground), `.wrap { background-color: var(${ground}); color: var(${words}); }`, 'footer', { ...SKIN_TOKENS, '--accent': '#2a2a2a' });
+      const result = await page.evaluate(async () => {
+        const reads = (await import('/reads.js' as string)) as typeof import('../../src/reads.js');
+        const frame = document.querySelector('[data-kit-slot="footer"]')!;
+        const host = frame.querySelector<HTMLElement>('[data-kit-host="legal"]')!;
+        const ok = reads.hostReadable(host, frame.getBoundingClientRect());
+        // As the app does with the kit's reading: its own band draws unless the skin's legal host reads.
+        reads.hostReadings.set(host, { name: 'legal', reads: ok });
+        document.getElementById('band')!.hidden = reads.hostReadings.shown('legal');
+        return { ok, band: getComputedStyle(document.getElementById('band')!).display };
+      });
+      expect(result.ok).toBe(reads);
+      expect(result.band === 'none').toBe(reads);
+    } finally {
+      await close();
+    }
+  });
+}
+
+test('on a rules screen the headings keep the app’s own face', async ({}, info) => {
+  const { page, close } = await open(browserOf(info));
+  try {
+    const faces = await page.evaluate(async (appCss) => {
+      const loader = (await import('/loader.js' as string)) as typeof import('../../src/loader.js');
+      const app = new CSSStyleSheet();
+      app.replaceSync(appCss);
+      document.adoptedStyleSheets = [app];
+      document.body.innerHTML = '<main><h2 id="free">Shop</h2><div data-kit-rules-main><h2 id="rules">Your order</h2></div></main>';
+      const tokens = { light: { '--font-heading': 'fantasy', '--font-display': 'fantasy', '--font-text': '"Comic Sans MS", cursive' }, dark: {} };
+      const loaded = { config: { key: 'hostile', base: '/_skin/x/' }, skin: { faces: [] }, tokens, sheet: new CSSStyleSheet(), report: { css: [], problems: [] } } as unknown as Parameters<typeof loader.applySkin>[0];
+      const take = loader.applySkin(loaded, { lockRulesHeadings: true });
+      const read = (id: string) => getComputedStyle(document.getElementById(id)!).fontFamily;
+      const out = { free: read('free'), rules: read('rules') };
+      take();
+      return out;
+    }, APP_CSS);
+    expect(faces.free).toContain('fantasy');
+    expect(faces.rules).toContain('Georgia');
+    expect(faces.rules).not.toContain('fantasy');
+  } finally {
+    await close();
+  }
+});
