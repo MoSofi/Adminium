@@ -33,7 +33,8 @@ export interface Section {
 const HEADING = /^(#{1,3})\s+(.+?)\s*#*\s*$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*\d{1,3}[.)]\s+(.*)$/;
-const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+// Neither part holds a bracket (an address encodes them), so a try that starts at one `[` stops at the next: linear on any line.
+const LINK = /\[([^[\]\n]+)\]\(([^()[\]\s]+)\)/g;
 const SAFE = /^(https?:\/\/|mailto:|tel:)/i;
 
 /** A line's words, its links taken out where they are safe to follow. */

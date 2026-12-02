@@ -33,7 +33,9 @@ describe('the small Markdown', () => {
       { kind: 'link', text: 'mail', href: 'mailto:a@b.c' },
       { kind: 'text', text: '.' },
     ]);
-    expect(inline('[click](javascript:alert(1))')).toEqual([{ kind: 'text', text: 'click (javascript:alert(1))' }]);
+    expect(inline('[click](javascript:alert)')).toEqual([{ kind: 'text', text: 'click (javascript:alert)' }]);
+    // An address never holds a bracket, so this one is no link shape at all and stays as typed.
+    expect(inline('[click](javascript:alert(1))')).toEqual([{ kind: 'text', text: '[click](javascript:alert(1))' }]);
   });
 
   it('cuts a text into numbered parts at its first two levels of heading, what comes first unnumbered', () => {
@@ -78,5 +80,22 @@ describe('the small Markdown, at its edges', () => {
     ]);
     expect(inline('[a](ftp://x) and [b](data:x)')).toEqual([{ kind: 'text', text: 'a (ftp://x) and b (data:x)' }]);
     expect(inline('')).toEqual([]);
+  });
+});
+
+describe('hostile lines stay fast', () => {
+  it('reads 50,000 opening brackets, and broken link shapes, in well under a second', () => {
+    for (const line of ['['.repeat(50_000), '[\\]('.repeat(20_000), '[!](!'.repeat(20_000)]) {
+      const started = performance.now();
+      inline(line);
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
+
+  it('takes the inner link when words hold a bracket', () => {
+    expect(inline('[a [b](https://x.example)')).toEqual([
+      { kind: 'text', text: '[a ' },
+      { kind: 'link', text: 'b', href: 'https://x.example' },
+    ]);
   });
 });
