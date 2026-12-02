@@ -36,9 +36,10 @@ import { makeEnv } from './helpers.js';
 const MAIN_SURFACE_CONFIG = { id: 'main', name: null, audience: 'open', open: true, primary: null };
 const SIGNED_IN = {
   user: { id: expect.any(String) as unknown as string, name: ADMIN_NAME, email: ADMIN_EMAIL },
-  // The language they chose in Adminium, and its direction.
+  // The language they chose in Adminium, its direction, and their light or dark look.
   locale: 'en-US',
   dir: 'ltr',
+  theme: 'system',
   csrfToken: expect.any(String) as unknown as string,
 };
 
