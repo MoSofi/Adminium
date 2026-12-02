@@ -12,7 +12,7 @@ import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SkinContract } from '../src/contract.js';
-import { groundOf, hostReadable, hostReadings, parseCssColor, wordsRead } from '../src/reads.js';
+import { groundOf, hostReadable, hostReadings, htmlState, moving, parseCssColor, readCssColor, whenSettled, wordsRead } from '../src/reads.js';
 import { ContractButton, makeSlot, SkinProvider, useHostShown, type SkinRuntime } from '../src/react.js';
 import { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems } from '../src/conformance.js';
 import type { SkinPackage } from '../src/validate.js';
@@ -206,6 +206,212 @@ describe('a placed host', () => {
   });
 });
 
+/** Let the page settle: the frames a re-check waits for, drawn. */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+
+describe('a slot measured again', () => {
+  beforeEach(measured);
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as { checkVisibility?: unknown }).checkVisibility;
+    delete (Element.prototype as unknown as { getAnimations?: unknown }).getAnimations;
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-drawer');
+  });
+
+  // A basket drawn in dark words on no ground of its own: it reads only on a light ground.
+  const plainBasket = () => {
+    const runtime = legalRuntime();
+    runtime.hosts = { ...runtime.hosts, basket: () => <button style={{ color: '#232323' }}>Basket</button> };
+    return runtime;
+  };
+  const onGround = (runtime: SkinRuntime, ground: string) => {
+    draw(
+      <div id="ground" style={{ backgroundColor: ground }}>
+        <SkinProvider runtime={runtime} viewKey="home">
+          <Footer />
+        </SkinProvider>
+      </div>,
+    );
+    return el.querySelector<HTMLElement>('#ground')!;
+  };
+  const slot = () => el.querySelector('[data-kit-slot="footer"]');
+
+  it('after a theme change, only once the page settles; and comes back when it reads again', async () => {
+    const ground = onGround(plainBasket(), '#ffffff');
+    expect(slot()).not.toBeNull();
+    act(() => {
+      ground.style.backgroundColor = '#222222';
+      document.documentElement.setAttribute('data-theme', 'dark');
+    });
+    // Not measured mid-change.
+    expect(slot()).not.toBeNull();
+    await settle();
+    expect(slot()).toBeNull();
+    expect(el.textContent).toBe('own footer');
+    act(() => {
+      ground.style.backgroundColor = '#ffffff';
+      document.documentElement.removeAttribute('data-theme');
+    });
+    await settle();
+    expect(slot()).not.toBeNull();
+    expect(hostReadings.shown('basket')).toBe(true);
+  });
+
+  it('never on a reading between two changes', async () => {
+    const ground = onGround(plainBasket(), '#ffffff');
+    act(() => {
+      ground.style.backgroundColor = '#222222';
+      document.documentElement.setAttribute('data-drawer', '');
+    });
+    act(() => {
+      ground.style.backgroundColor = '#ffffff';
+    });
+    await settle();
+    expect(slot()).not.toBeNull();
+  });
+
+  it('that fell back in an <html> state is not drawn again in it, nor while nothing changes', async () => {
+    const runtime = plainBasket();
+    let drawn = 0;
+    const basket = runtime.hosts['basket']!;
+    runtime.hosts = { ...runtime.hosts, basket: () => (drawn++, basket()) };
+    onGround(runtime, '#222222');
+    expect(slot()).toBeNull();
+    await settle();
+    expect(drawn).toBe(1);
+    // A new state is tried once; going back to one already tried is not.
+    act(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await settle();
+    expect(drawn).toBe(2);
+    act(() => document.documentElement.removeAttribute('data-theme'));
+    await settle();
+    expect(drawn).toBe(2);
+    expect(slot()).toBeNull();
+  });
+
+  it('that fell back while its ground kept moving is measured again a few times at most', async () => {
+    const runtime = plainBasket();
+    let drawn = 0;
+    const basket = runtime.hosts['basket']!;
+    runtime.hosts = { ...runtime.hosts, basket: () => (drawn++, basket()) };
+    const fading = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 300 }) }, finished: Promise.resolve() };
+    (Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [fading];
+    onGround(runtime, '#222222');
+    expect(slot()).toBeNull();
+    for (let i = 0; i < 4; i += 1) await settle();
+    // Measured on mount, then again twice while the ground still moved: then it waits for a change.
+    expect(drawn).toBe(3);
+    expect(slot()).toBeNull();
+  });
+
+  it('that fell back while its ground was moving comes back once the ground settles readable', async () => {
+    const fading = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 300 }) }, finished: Promise.resolve() };
+    let moving = true;
+    (Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = () => (moving ? [fading] : []);
+    const ground = onGround(plainBasket(), '#222222');
+    expect(slot()).toBeNull();
+    moving = false;
+    ground.style.backgroundColor = '#ffffff';
+    await settle();
+    expect(slot()).not.toBeNull();
+  });
+
+  it('that fell back under a never-ending animation waits for a change', async () => {
+    const spinner = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: Infinity }) }, finished: new Promise(() => undefined) };
+    (Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [spinner];
+    const ground = onGround(plainBasket(), '#222222');
+    ground.style.backgroundColor = '#ffffff';
+    await settle();
+    expect(slot()).toBeNull();
+    act(() => document.documentElement.setAttribute('data-theme', 'light'));
+    await settle();
+    expect(slot()).not.toBeNull();
+  });
+
+  it('with no required host keeps one set of watchers across draws', () => {
+    const runtime = legalRuntime();
+    runtime.contract = { ...LEGAL_CONTRACT, slots: { ...LEGAL_CONTRACT.slots, footer: { props: {}, hosts: ['legal', 'basket'] } } };
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const tree = (n: number) => (
+      <SkinProvider runtime={runtime} viewKey="home">
+        <SLOT.SkinSlot name="footer" props={{ n }} fallback={<p>own footer</p>} />
+      </SkinProvider>
+    );
+    draw(tree(0));
+    const after = observe.mock.calls.length;
+    for (let n = 1; n < 4; n += 1) act(() => root!.render(tree(n)));
+    expect(observe.mock.calls.length).toBe(after);
+    expect(slot()).not.toBeNull();
+  });
+});
+
+describe('waiting for the page to settle', () => {
+  afterEach(() => {
+    delete (document as unknown as { getAnimations?: unknown }).getAnimations;
+  });
+
+  it('ties a reading to the <html> attributes, in any order', () => {
+    document.documentElement.setAttribute('data-b', '2');
+    document.documentElement.setAttribute('data-a', '1');
+    expect(htmlState(document)).toContain('data-a=1\ndata-b=2');
+    document.documentElement.removeAttribute('data-a');
+    document.documentElement.removeAttribute('data-b');
+  });
+
+  it('counts what will end, under an element and above it, and nothing where none is known', () => {
+    const outer = document.createElement('div');
+    const inner = document.createElement('span');
+    outer.append(inner);
+    document.body.append(outer);
+    expect(moving(inner)).toEqual([]);
+    expect(moving(document)).toEqual([]);
+    const ends = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 200 }) } };
+    const done = { playState: 'finished', effect: { getComputedTiming: () => ({ endTime: 200 }) } };
+    const forever = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: Infinity }) } };
+    (inner as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [done, forever];
+    (outer as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [ends];
+    expect(moving(inner)).toEqual([ends]);
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [ends, forever];
+    expect(moving(document)).toEqual([ends]);
+    outer.remove();
+  });
+
+  it('waits for what is running to end, at most a second, and can be called off', async () => {
+    let end: () => void = () => undefined;
+    const running = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 500 }) }, finished: new Promise<void>((resolve) => (end = resolve)) };
+    let live = true;
+    (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => (live ? [running] : []);
+    const done = vi.fn();
+    whenSettled(document, done);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(done).not.toHaveBeenCalled();
+    live = false;
+    end();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(done).toHaveBeenCalledTimes(1);
+    const off = vi.fn();
+    whenSettled(document, off)();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(off).not.toHaveBeenCalled();
+  });
+
+  it('gives up waiting on what never ends after a second', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      const stuck = { playState: 'running', effect: { getComputedTiming: () => ({ endTime: 99_999 }) }, finished: new Promise(() => undefined) };
+      (document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [stuck];
+      const done = vi.fn();
+      whenSettled(document, done);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(800);
+      expect(done).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 function Footer() {
   const { SkinSlot } = SLOT;
   return <SkinSlot name="footer" props={{}} fallback={<p>own footer</p>} />;
@@ -219,14 +425,91 @@ describe('reading a host', () => {
     expect(parseCssColor('rgb(1 2 3 / 50%)')).toEqual([1, 2, 3, 0.5]);
     expect(parseCssColor('#abc')).toEqual([170, 187, 204, 1]);
     expect(parseCssColor('transparent')).toEqual([0, 0, 0, 0]);
-    expect(parseCssColor('color(srgb 1 0 0)')).toBeNull();
+    expect(parseCssColor('color(srgb 1 0 0)')).toEqual([255, 0, 0, 1]);
+    expect(parseCssColor('color(srgb 0 0.5 1.2 / 25%)')).toEqual([0, 127.5, 255, 0.25]);
+    expect(parseCssColor('oklch(0.2 0 0)')).toBeNull();
+  });
+
+  it('reads any other colour the browser computes by painting it, and can’t tell without a canvas', () => {
+    // A canvas that takes what `accept` says, paints `pixel`, as a browser's would.
+    const painted = (accept: (value: string) => boolean, pixel = [26, 26, 26, 255], fail?: 'create' | 'read') => {
+      let fill = '#000000';
+      const context = {
+        get fillStyle() {
+          return fill;
+        },
+        set fillStyle(value: string) {
+          if (value.startsWith('#') || accept(value)) fill = value;
+        },
+        clearRect: () => undefined,
+        fillRect: () => undefined,
+        getImageData: () => {
+          if (fail === 'read') throw new Error('tainted');
+          return { data: Uint8ClampedArray.from(pixel) };
+        },
+      };
+      return {
+        createElement: () => {
+          if (fail === 'create') throw new Error('no canvas');
+          return { width: 0, height: 0, getContext: () => context };
+        },
+      } as unknown as Document;
+    };
+    expect(readCssColor('oklch(0.2 0 0)', painted((v) => v.startsWith('oklch')))).toEqual([26, 26, 26, 1]);
+    expect(readCssColor('lab(50 0 0 / 0.5)', painted((v) => v.startsWith('lab'), [119, 119, 119, 128]))).toEqual([119, 119, 119, 128 / 255]);
+    // The plain forms never reach the canvas.
+    expect(readCssColor('rgb(1, 2, 3)', painted(() => false))).toEqual([1, 2, 3, 1]);
+    expect(readCssColor('nonsense(1)', painted(() => false))).toBeNull();
+    expect(readCssColor('', painted(() => true))).toBeNull();
+    expect(readCssColor('oklch(0.2 0 0)', painted(() => true, undefined, 'create'))).toBeNull();
+    expect(readCssColor('oklch(0.2 0 0)', painted(() => true, undefined, 'read'))).toBeNull();
+    // This DOM has no canvas: can't tell.
+    expect(readCssColor('oklch(0.2 0 0)', document)).toBeNull();
+  });
+
+  it('can’t tell a ground with a colour it can’t read, and holds no words against the skin for it', () => {
+    const page = document.createElement('div');
+    page.innerHTML = '<div data-bg="oklch(0.2 0 0)"><span id="dark" style="color:#1a1a1a">hi</span></div><span id="words" data-color="oklch(0.95 0 0)">hi</span>';
+    document.body.append(page);
+    // This DOM computes no oklch(); a browser gives it back as written.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element) => {
+      const style = computed(element);
+      const bg = element.getAttribute('data-bg');
+      const color = element.getAttribute('data-color');
+      return bg === null && color === null ? style : ({ ...style, backgroundColor: bg ?? style.backgroundColor, color: color ?? style.color } as CSSStyleDeclaration);
+    });
+    expect(groundOf(page.querySelector('#dark')!)).toBeNull();
+    expect(wordsRead(page.querySelector('#dark')!)).toBe(true);
+    expect(wordsRead(page.querySelector('#words')!)).toBe(true);
+    page.remove();
+  });
+
+  it('judges only the words a shopper sees: never a hidden, disabled or screen-reader-only part', () => {
+    const page = document.createElement('div');
+    page.innerHTML = '<div style="background-color:#ffffff"><nav id="host"><a style="color:#222222">Terms</a><button disabled style="color:#eeeeee">Later</button><span aria-disabled="true" style="color:#eeeeee">Off</span><span class="gone" style="color:#eeeeee">Hidden</span><span class="sr" style="color:#eeeeee">For readers</span></nav></div>';
+    document.body.append(page);
+    const host = page.querySelector('#host')!;
+    (HTMLElement.prototype as unknown as { checkVisibility: (this: Element) => boolean }).checkVisibility = function (this: Element) {
+      return !this.classList.contains('gone');
+    };
+    const rect = (w: number, h: number) => ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('sr') ? rect(1, 1) : rect(80, 20);
+    });
+    expect(wordsRead(host)).toBe(true);
+    // The same pale words, shown and enabled, fail it.
+    page.querySelector('.gone')!.classList.remove('gone');
+    expect(wordsRead(host)).toBe(false);
+    delete (HTMLElement.prototype as unknown as { checkVisibility?: unknown }).checkVisibility;
+    page.remove();
   });
 
   it('lays see-through grounds over the first opaque one, white past the root', () => {
     const page = document.createElement('div');
     page.innerHTML = '<div style="background-color:#000000"><div style="background-color:rgba(255, 255, 255, 0.5)"><span id="w" style="color:#ffffff">hi</span></div></div><span id="bare" style="color:#595959">hi</span>';
     document.body.append(page);
-    expect(groundOf(page.querySelector('#w')!).map(Math.round)).toEqual([128, 128, 128]);
+    expect(groundOf(page.querySelector('#w')!)?.map(Math.round)).toEqual([128, 128, 128]);
     expect(groundOf(page.querySelector('#bare')!)).toEqual([255, 255, 255]);
     expect(wordsRead(page.querySelector('#w')!)).toBe(false);
     expect(wordsRead(page.querySelector('#bare')!)).toBe(true);

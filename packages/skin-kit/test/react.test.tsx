@@ -74,9 +74,23 @@ describe('the renderer', () => {
     expect(el.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
-  it('never links a target off the allowed schemes', () => {
-    const el = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: 'Hi', link: { label: 'Go', to: 'javascript:alert(1)' } }} fallback={null} /></SkinProvider>);
-    expect(el.querySelector('a')).toBeNull();
+  it('never links a target off the allowed schemes, in any case or dress', () => {
+    for (const to of ['javascript:alert(1)', 'JavaScript:alert(1)', '\x01javascript:alert(1)', 'DATA:text/html,x', '//evil.example', '/\\evil.example', 'https:evil.example', 'mailto:a@b.example%0aBcc:c']) {
+      const el = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: 'Hi', link: { label: 'Go', to } }} fallback={null} /></SkinProvider>);
+      expect(el.querySelector('a'), JSON.stringify(to)).toBeNull();
+      act(() => root?.unmount());
+      host.remove();
+    }
+    const el = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: 'Hi', link: { label: 'Go', to: 'https://example.com/sale' } }} fallback={null} /></SkinProvider>);
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/https://example.com/sale');
+  });
+
+  it('draws a rich run’s words but not its link when the link is off the allowed shapes', () => {
+    const text = [{ p: [{ text: 'Read ' }, { text: 'this', to: 'JAVASCRIPT:alert(1)' }, { text: ' and ' }, { text: 'that', to: 'HTTPS://example.com/' }, { text: ' or ' }, { text: 'ours', to: 'about' }] }];
+    const el = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="home.story" props={{ text, more: 'about', picture: null }} fallback={null} /></SkinProvider>);
+    const p = el.querySelector('.sk-home-story-p')!;
+    expect(p.textContent).toBe('Read this and that or ours');
+    expect(Array.from(p.querySelectorAll('a'), (a) => a.textContent)).toEqual(['that', 'ours']);
   });
 
   it('draws the app\'s own part on a bare screen, and only the rules slots on a rules screen', () => {

@@ -5,15 +5,17 @@
  * A host is the app's own control or links (search, the basket, the legal
  * links) placed by a skin. The guard keeps it whole and in the text colour,
  * but a skin may still choose the ground it sits on: a footer drawn in
- * `--fg` would put `--fg` words on `--fg`. So before paint, and again when
- * the layout or the theme changes, each placed host is measured:
+ * `--fg` would put `--fg` words on `--fg`. So before paint, and again once
+ * the page settles after the layout or the theme changes (never mid-change:
+ * see `whenSettled`), each placed host is measured:
  *   - drawn (not `display: none`, `visibility: hidden` or see-through, nor
  *     under an ancestor at less than half opacity);
  *   - at least 24 px each way, inside its slot's frame, and on top at its
  *     centre (when that is on screen);
- *   - every piece of text in it at 4.5:1 against the ground under it (the
- *     first opaque background up the tree, with any see-through ones laid
- *     over it).
+ *   - every piece of text in it a shopper sees at 4.5:1 against the ground
+ *     under it (the first opaque background up the tree, with any
+ *     see-through ones laid over it), in whatever colour syntax the browser
+ *     computes; a colour that can't be read is not held against the skin.
  * A required host that fails drops the slot to the app's own drawing. Every
  * host's result is kept in `hostReadings`, so an app's own band (the legal
  * links) can draw whenever a skin's host for the same links would not read.
@@ -29,7 +31,7 @@ export const HOST_MIN_PX = 24;
 
 type Rgba = [number, number, number, number];
 
-/** A computed colour (`rgb()`, `rgba()`, either syntax, `#rgb`, `#rrggbb` or `transparent`) as r, g, b, a; null when it isn't one of those. */
+/** A computed colour (`rgb()`, `rgba()`, either syntax, `#rgb`, `#rrggbb`, `color(srgb …)` or `transparent`) as r, g, b, a; null when it isn't one of those. */
 export function parseCssColor(value: string): Rgba | null {
   const v = value.trim().toLowerCase();
   if (v === 'transparent') return [0, 0, 0, 0];
@@ -38,12 +40,62 @@ export function parseCssColor(value: string): Rgba | null {
     const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
     return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16), 1];
   }
+  const alphaOf = (text: string | undefined): number => (text === undefined ? 1 : text.endsWith('%') ? Number(text.slice(0, -1)) / 100 : Number(text));
   const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(v);
-  if (m === null) return null;
-  const alphaText = m[4];
-  const alpha = alphaText === undefined ? 1 : alphaText.endsWith('%') ? Number(alphaText.slice(0, -1)) / 100 : Number(alphaText);
-  const out: Rgba = [Number(m[1]), Number(m[2]), Number(m[3]), alpha];
+  const srgb = m === null ? /^color\(srgb\s+([\d.e+-]+)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/.exec(v) : null;
+  const parts = m ?? srgb;
+  if (parts === null) return null;
+  const scale = m === null ? 255 : 1;
+  const channel = (text: string | undefined) => Math.min(255, Math.max(0, Number(text) * scale));
+  const out: Rgba = [channel(parts[1]), channel(parts[2]), channel(parts[3]), alphaOf(parts[4])];
   return out.every((n) => Number.isFinite(n)) ? out : null;
+}
+
+const painters = new WeakMap<Document, CanvasRenderingContext2D | null>();
+
+/** A one-pixel canvas of the document's, to let the browser resolve a colour; null where there is none. */
+function painter(doc: Document): CanvasRenderingContext2D | null {
+  if (!painters.has(doc)) {
+    let context: CanvasRenderingContext2D | null = null;
+    try {
+      const canvas = doc.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      context = canvas.getContext('2d', { willReadFrequently: true });
+    } catch {
+      context = null;
+    }
+    painters.set(doc, context);
+  }
+  return painters.get(doc) ?? null;
+}
+
+/**
+ * Any colour the browser computes (`oklch()`, `lab()`, `color(display-p3 …)`,
+ * what `color-mix()` resolves to) as r, g, b, a in sRGB: read directly when
+ * it is a plain form, else painted on a one-pixel canvas and read back. Null
+ * when it can't be read: no canvas, or a value the canvas refuses.
+ */
+export function readCssColor(value: string, doc: Document): Rgba | null {
+  const plain = parseCssColor(value);
+  if (plain !== null) return plain;
+  const context = painter(doc);
+  if (context === null || value.trim() === '') return null;
+  try {
+    // A value the canvas refuses leaves the fill as it was: set from two different ones, it reads back differently.
+    context.fillStyle = '#000000';
+    context.fillStyle = value;
+    const fromBlack = String(context.fillStyle);
+    context.fillStyle = '#ffffff';
+    context.fillStyle = value;
+    if (String(context.fillStyle) !== fromBlack) return null;
+    context.clearRect(0, 0, 1, 1);
+    context.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  } catch {
+    return null;
+  }
 }
 
 const over = (top: Rgba, under: [number, number, number]): [number, number, number] => [
@@ -52,13 +104,22 @@ const over = (top: Rgba, under: [number, number, number]): [number, number, numb
   top[2] * top[3] + under[2] * (1 - top[3]),
 ];
 
-/** The ground under an element: its own and its ancestors' backgrounds, see-through ones over the first opaque one (white past the root). */
-export function groundOf(element: Element): [number, number, number] {
-  const view = element.ownerDocument.defaultView;
+/**
+ * The ground under an element: its own and its ancestors' backgrounds,
+ * see-through ones over the first opaque one (white past the root). Null when
+ * a background on the way can't be read: the ground can't be told.
+ */
+export function groundOf(element: Element): [number, number, number] | null {
+  const doc = element.ownerDocument;
+  const view = doc.defaultView;
   const layers: Rgba[] = [];
   for (let at: Element | null = element; at !== null; at = at.parentElement) {
-    const bg = parseCssColor(view?.getComputedStyle(at).backgroundColor ?? '');
-    if (bg === null || bg[3] === 0) continue;
+    const value = view?.getComputedStyle(at).backgroundColor ?? '';
+    // No background computed at all (a DOM without styles) is none; one that is there but can't be read leaves the ground untold.
+    if (value === '') continue;
+    const bg = readCssColor(value, doc);
+    if (bg === null) return null;
+    if (bg[3] === 0) continue;
     layers.push(bg);
     if (bg[3] >= 1) break;
   }
@@ -67,15 +128,30 @@ export function groundOf(element: Element): [number, number, number] {
   return ground;
 }
 
-/** Whether the words of an element (it, and every element under it with words of its own) read on their ground. */
+/** Whether a shopper sees an element's words at all: not in a disabled control (whose words need not read), drawn, not see-through, and not words for screen readers only (a box a pixel high or wide). */
+function seen(element: Element): boolean {
+  if (element.closest(':disabled, [aria-disabled="true"], [inert]') !== null) return false;
+  if (typeof element.checkVisibility === 'function' && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  // A box of nothing (`display: contents`) still draws its words: only a real box of a pixel is the screen-reader pattern.
+  const rect = element.getBoundingClientRect();
+  return !(rect.width * rect.height > 0 && (rect.width <= 1 || rect.height <= 1));
+}
+
+/**
+ * Whether the words of an element (it, and every element under it with words
+ * of its own) read on their ground. Only the words a shopper sees are judged:
+ * a hidden or disabled part inside never fails the whole. Words whose colour
+ * or ground can't be read are not judged: a skin is never failed on what
+ * can't be measured.
+ */
 export function wordsRead(element: Element, need = HOST_TEXT_CONTRAST): boolean {
-  const view = element.ownerDocument.defaultView;
-  const withWords = [element, ...Array.from(element.querySelectorAll('*'))].filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '')).slice(0, 64);
+  const doc = element.ownerDocument;
+  const view = doc.defaultView;
+  const withWords = [element, ...Array.from(element.querySelectorAll('*'))].filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '') && seen(el)).slice(0, 64);
   for (const el of withWords) {
-    const style = view?.getComputedStyle(el);
-    const color = parseCssColor(style?.color ?? '');
-    if (color === null) continue;
-    const ground = groundOf(el);
+    const color = readCssColor(view?.getComputedStyle(el).color ?? '', doc);
+    const ground = color === null ? null : groundOf(el);
+    if (color === null || ground === null) continue;
     const words = over(color, ground);
     if (contrast(rgbToHex(words), rgbToHex(ground)) < need) return false;
   }
@@ -111,6 +187,70 @@ export function hostReadable(host: HTMLElement, frame: DOMRect): boolean {
     if (hit !== null && !host.contains(hit)) return false;
   }
   return wordsRead(host);
+}
+
+// ── when a reading can be trusted ──────────────────────────────────────────
+
+/** The longest a reading waits for the page to stop moving, in ms. */
+export const SETTLE_MAX_MS = 1000;
+
+/** The `<html>` element's attributes (the theme, a drawer's scroll lock) as one string: a reading is tied to the state it was taken in. */
+export function htmlState(doc: Document): string {
+  return Array.from(doc.documentElement.attributes, (a) => `${a.name}=${a.value}`).sort().join('\n');
+}
+
+const finite = (animation: Animation): boolean => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity));
+
+/** The transitions and animations that will end, running where a reading looks: on the element, under it, or on an element above it (its ground). Pass the document for every one on the page. */
+export function moving(at: Element | Document): Animation[] {
+  if (typeof at.getAnimations !== 'function') return [];
+  if ('documentElement' in at) return at.getAnimations().filter(finite);
+  const found = at.getAnimations({ subtree: true });
+  for (let up = at.parentElement; up !== null; up = up.parentElement) if (typeof up.getAnimations === 'function') found.push(...up.getAnimations());
+  return found.filter(finite);
+}
+
+/**
+ * Call `done` once the page has settled: two frames drawn and no transition
+ * or animation that will end still running (waited for up to
+ * `SETTLE_MAX_MS`). Returns a cancel.
+ */
+export function whenSettled(doc: Document, done: () => void): () => void {
+  const view = doc.defaultView;
+  const frame = view !== null && typeof view.requestAnimationFrame === 'function' ? (fn: () => void) => view.requestAnimationFrame(fn) : (fn: () => void) => Number(setTimeout(fn, 16));
+  const unframe = view !== null && typeof view.cancelAnimationFrame === 'function' ? (id: number) => view.cancelAnimationFrame(id) : (id: number) => clearTimeout(id);
+  const started = Date.now();
+  let cancelled = false;
+  let pending = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const twoFrames = (then: () => void) => {
+    pending = frame(() => {
+      pending = frame(() => {
+        if (!cancelled) then();
+      });
+    });
+  };
+  const step = () => {
+    const running = moving(doc);
+    const left = SETTLE_MAX_MS - (Date.now() - started);
+    if (running.length === 0 || left <= 0) {
+      done();
+      return;
+    }
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, left);
+    });
+    void Promise.race([Promise.allSettled(running.map((a) => a.finished)), waited]).then(() => {
+      clearTimeout(timer);
+      if (!cancelled) twoFrames(step);
+    });
+  };
+  twoFrames(step);
+  return () => {
+    cancelled = true;
+    unframe(pending);
+    clearTimeout(timer);
+  };
 }
 
 // ── what each placed host measured ─────────────────────────────────────────

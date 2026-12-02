@@ -12,7 +12,10 @@
  *    only; every block above a host is marked, so the guard keeps it whole.
  *    Before paint each required host group must have one host that is drawn,
  *    big enough, inside its slot, not covered and with its words at 4.5:1 on
- *    their ground; otherwise the slot falls back to the app's own. Every
+ *    their ground; otherwise the slot falls back to the app's own. It is
+ *    measured again once the page settles after a change (never
+ *    mid-transition), and a slot that fell back is drawn again when the
+ *    `<html>` state moves to one it wasn't measured unreadable in. Every
  *    placed host's reading is kept, so an app's own band can draw where a
  *    skin's host for the same links would not read (`useHostShown`). A slot
  *    frame drawn as `display: contents` contains nothing: the app's own part.
@@ -22,11 +25,12 @@
  *    app reads from its `_pages/` folder); `SkinPage` draws one of the skin's
  *    own pages through the same renderer, on a free screen only.
  */
-import { Component, createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PropSpec, SkinContract } from './contract.js';
 import { PageView, type SkinLinkProps } from './page-react.js';
 import type { RichRun } from './props.js';
-import { hostReadable, hostReadings } from './reads.js';
+import { hostReadable, hostReadings, htmlState, moving, whenSettled } from './reads.js';
+import { linkShapeSafe } from './target.js';
 import { BLOCK_TYPES, CONTAINER_TAGS, LIMITS, parseTemplate, specAt, type Block, type SkinPackage } from './validate.js';
 
 export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.js';
@@ -148,23 +152,39 @@ export function useHostShown(name: string): boolean {
   return hostReadings.shown(name);
 }
 
+/** A slot with no required host. */
+const NO_GROUPS: readonly (readonly string[])[] = [];
+
+/** Why a slot draws the app's own part: the document, and the `<html>` states it was measured unreadable in once settled. */
+interface Fallen {
+  doc: Document;
+  tried: Set<string>;
+  /** Measured while the page was still moving: measure again once it settles. */
+  unsettled: boolean;
+  /** How many times it was measured again for that reason, since it last read. */
+  retries: number;
+}
+
+/** How many times a slot that fell back while the page moved is measured again before it waits for the `<html>` state to change. */
+const UNSETTLED_RETRIES = 2;
+
 function SlotFrame({ runtime, slot, tree, props, fallback, depth }: { runtime: SkinRuntime; slot: string; tree: Block; props: Readonly<Record<string, unknown>>; fallback: ReactNode; depth: number }): ReactNode {
   const frame = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const groups = runtime.contract.slots[slot]?.requiredHosts ?? [];
+  const fallen = useRef<Fallen | null>(null);
+  const groups = runtime.contract.slots[slot]?.requiredHosts ?? NO_GROUPS;
+  // Drawn: measured before paint, and again once the page settles after the layout or the `<html>` attributes (the theme, a drawer's scroll lock) change.
   useLayoutEffect(() => {
     const element = frame.current;
-    if (element === null) return;
+    if (failed || element === null) return;
+    const doc = element.ownerDocument;
     const measured = new Set<Element>();
-    const check = () => {
+    const check = (): boolean => {
       // A frame drawn as `display: contents` has no box to contain the skin: the app's own drawing instead.
-      if (element.ownerDocument.defaultView?.getComputedStyle(element).display === 'contents') {
-        setFailed(true);
-        return;
-      }
-      if (typeof element.checkVisibility !== 'function') return;
+      if (doc.defaultView?.getComputedStyle(element).display === 'contents') return false;
+      if (typeof element.checkVisibility !== 'function') return true;
       const box = element.getBoundingClientRect();
-      if (box.width === 0 && box.height === 0) return;
+      if (box.width === 0 && box.height === 0) return true;
       const reads = new Map<string, boolean>();
       for (const host of Array.from(element.querySelectorAll<HTMLElement>('[data-kit-host]'))) {
         if (host.closest('[data-kit-slot]') !== element) continue;
@@ -174,24 +194,66 @@ function SlotFrame({ runtime, slot, tree, props, fallback, depth }: { runtime: S
         measured.add(host);
         hostReadings.set(host, { name, reads: ok });
       }
-      if (!groups.every((group) => group.some((name) => reads.get(name) === true))) setFailed(true);
+      return groups.every((group) => group.some((name) => reads.get(name) === true));
     };
-    check();
+    const fall = () => {
+      const unsettled = moving(element).length > 0;
+      const before = fallen.current;
+      const tried = before?.tried ?? new Set<string>();
+      if (!unsettled) tried.add(htmlState(doc));
+      fallen.current = { doc, tried, unsettled, retries: before?.retries ?? 0 };
+      setFailed(true);
+    };
     const forget = () => {
       for (const host of measured) hostReadings.set(host, null);
     };
-    // Again when the frame's size changes, and when the theme (and so the ground) changes.
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null;
+    if (!check()) {
+      fall();
+      return forget;
+    }
+    fallen.current = null;
+    let cancel: (() => void) | null = null;
+    // A reading taken mid-transition, or between two changes, is not trusted: wait for the page to settle, then measure once.
+    const recheck = () => {
+      cancel?.();
+      cancel = whenSettled(doc, () => {
+        cancel = null;
+        if (!check()) fall();
+      });
+    };
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(recheck) : null;
     resize?.observe(element);
-    const doc = element.ownerDocument;
-    const theme = typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+    const theme = typeof MutationObserver === 'function' ? new MutationObserver(recheck) : null;
     theme?.observe(doc.documentElement, { attributes: true });
     return () => {
       resize?.disconnect();
       theme?.disconnect();
+      cancel?.();
       forget();
     };
-  }, [groups]);
+  }, [failed, groups]);
+  // Fallen back: drawn again (and measured before paint) once the page settles in an `<html>` state it wasn't measured unreadable in, so a slot that fell on a passing reading comes back.
+  useEffect(() => {
+    const at = fallen.current;
+    if (!failed || at === null) return;
+    let cancel: (() => void) | null = null;
+    const retry = () => {
+      cancel?.();
+      cancel = whenSettled(at.doc, () => {
+        cancel = null;
+        if (at.tried.has(htmlState(at.doc))) return;
+        if (at.unsettled) at.retries += 1;
+        setFailed(false);
+      });
+    };
+    if (at.unsettled && at.retries < UNSETTLED_RETRIES) retry();
+    const theme = typeof MutationObserver === 'function' ? new MutationObserver(retry) : null;
+    theme?.observe(at.doc.documentElement, { attributes: true });
+    return () => {
+      theme?.disconnect();
+      cancel?.();
+    };
+  }, [failed]);
   if (failed) return fallback;
   const words = runtime.words(slot);
   const scope: Scope = { slot, props, words, loops: {}, loopSpecs: {} };
@@ -272,7 +334,7 @@ function renderRuns(runtime: SkinRuntime, runs: unknown): ReactNode {
     let node: ReactNode = r.text;
     if (r.em === true) node = <em>{node}</em>;
     if (r.strong === true) node = <strong>{node}</strong>;
-    if (typeof r.to === 'string') node = runtime.renderLink({ to: r.to, external: /^(https|mailto|tel):/.test(r.to), children: node });
+    if (typeof r.to === 'string' && linkShapeSafe(r.to)) node = runtime.renderLink({ to: r.to, external: EXTERNAL.test(r.to), children: node });
     return <Fragment key={i}>{node}</Fragment>;
   });
 }
@@ -290,6 +352,9 @@ function renderRich(runtime: SkinRuntime, value: unknown): ReactNode {
     return list === 'ul' ? <ul key={i}>{items}</ul> : <ol key={i}>{items}</ol>;
   });
 }
+
+/** A link the browser follows as an address, not one of the app's routes. */
+const EXTERNAL = /^(https|mailto|tel):/i;
 
 const cls = (slot: string, names: string | undefined): string | undefined =>
   names === undefined ? undefined : names.split(/\s+/).filter(Boolean).map((name) => `sk-${slot.replace(/\./g, '-')}-${name}`).join(' ');
@@ -382,9 +447,10 @@ function renderBlock(runtime: SkinRuntime, block: Block, scope: Scope, depth: nu
         if (typeof value !== 'string' || value === '') return null;
         const spec = specAt(runtime.contract, scope.slot, scope.loopSpecs, path);
         to = spec?.kind === 'anchor' ? `#sk-${value}` : value;
-        if (spec?.kind === 'target' && /^[a-z]+:/.test(to) && !/^(https|mailto|tel):/.test(to)) return null;
+        // The app checked an owner's link (`checkTarget`); this is the last word on its shape, in any case.
+        if (spec?.kind === 'target' && !linkShapeSafe(to)) return null;
       }
-      const external = /^(https|mailto|tel):/.test(to);
+      const external = EXTERNAL.test(to);
       const children = block.c !== undefined ? block.c.map((child, i) => renderBlock(runtime, child, scope, depth + 1, here, i)) : block.parts !== undefined ? renderParts(runtime, scope, block.parts) : renderTemplate(runtime, scope, block.text ?? '', 'l');
       return (
         <Fragment key={key}>
