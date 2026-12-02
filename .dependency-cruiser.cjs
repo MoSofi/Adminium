@@ -67,6 +67,14 @@ module.exports = {
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/tokens/'] },
     },
     {
+      name: 'legal-kit-imports-nothing',
+      comment:
+        '@adminium/legal-kit is MIT, for apps and skin authors to build on: its shipped code imports no workspace package (its tests may read the manifest validator).',
+      severity: 'error',
+      from: { path: '^packages/legal-kit/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/legal-kit/'] },
+    },
+    {
       name: 'i18n-no-ui-server',
       comment: '@adminium/i18n must never import ui or server.',
       severity: 'error',
