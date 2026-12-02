@@ -34,6 +34,7 @@ import { PAYMENT_LINK_TEMPLATE_KEY, PAYMENT_RECEIPT_TEMPLATE_KEY, enqueueEmail, 
 import { WORKSPACE_ACCENT_HEX } from '../email/render.js';
 import { resolveMailSender, type MailSender } from '../email/workspace-sender.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
+import type { IdentityDeps } from '../legal/identity.js';
 import { businessName } from '../privacy/business.js';
 import { installOfPayable } from './install-of.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../routes/payments/ways.js';
@@ -45,6 +46,8 @@ export interface PaymentEmailDeps extends EnqueueEmailDeps {
   now?: () => number;
   /** Whether an address is a found person's who has not been told yet: their tell mail goes first, nothing else. */
   untold?: ((address: string) => Promise<boolean>) | undefined;
+  /** An install's own settings, read live for its business name, as the pay page reads them (Studio's identity alone without it). */
+  identity?: Omit<IdentityDeps, 'meta'> | undefined;
 }
 
 /** The shop as its customers know it. */
@@ -66,12 +69,13 @@ export async function shopFace(meta: MetaDb): Promise<ShopFace> {
  * sender of its own speaks with its name and its reply-to (Kiln Street
  * Pottery's invoice never reads "Fernhill Coffee"), else the pay page's.
  */
-async function shopFor(meta: MetaDb, payable: ResolvedPayable, templateKey: string): Promise<{ shop: ShopFace; sender: MailSender }> {
+async function shopFor(deps: Pick<PaymentEmailDeps, 'meta' | 'identity'>, payable: ResolvedPayable, templateKey: string): Promise<{ shop: ShopFace; sender: MailSender }> {
+  const { meta } = deps;
   const sender = await resolveMailSender(meta, { connectionId: payable.ref.connectionId, templateKey });
   const shop = await shopFace(meta);
-  // The install whose record is paid speaks with its own business's name, as its pay page does.
+  // The install whose record is paid speaks with its own business's name, read as its pay page reads it.
   const installId = await installOfPayable(meta, payable.ref);
-  const own = installId === null ? shop.name : await businessName(meta, { installId });
+  const own = installId === null ? shop.name : await businessName(meta, { installId, identity: deps.identity });
   return { sender, shop: { ...shop, name: sender.name ?? own, email: sender.replyTo ?? shop.email } };
 }
 
@@ -135,7 +139,7 @@ export async function sendPayLinkEmail(deps: PaymentEmailDeps, input: { link: Pa
   if (to === null) return { sent: false, reason: 'no-customer-email' };
   if (deps.untold !== undefined && (await deps.untold(to))) return { sent: false, reason: 'not-told' };
   const locale = await recipientLocale(deps.meta, null);
-  const { shop, sender } = await shopFor(deps.meta, payable, PAYMENT_LINK_TEMPLATE_KEY);
+  const { shop, sender } = await shopFor(deps, payable, PAYMENT_LINK_TEMPLATE_KEY);
   const template = await templateFor(deps.meta, PAYMENT_LINK_TEMPLATE_KEY, locale, shop);
   if (template === null) return { sent: false, reason: 'template-off' };
   const { t } = await translatorForLocale(deps.meta, template.locale);
@@ -192,7 +196,7 @@ export async function queuePaymentReceipt(deps: PaymentEmailDeps, attempt: Payme
     if (payable === null || to === null) return false;
     if (deps.untold !== undefined && (await deps.untold(to))) return false;
     const locale = await recipientLocale(deps.meta, null);
-    const { shop, sender } = await shopFor(deps.meta, payable, PAYMENT_RECEIPT_TEMPLATE_KEY);
+    const { shop, sender } = await shopFor(deps, payable, PAYMENT_RECEIPT_TEMPLATE_KEY);
     const template = await templateFor(deps.meta, PAYMENT_RECEIPT_TEMPLATE_KEY, locale, shop);
     if (template === null) return false;
     const { t } = await translatorForLocale(deps.meta, template.locale);

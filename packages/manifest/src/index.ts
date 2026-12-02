@@ -230,6 +230,7 @@ export {
   LEGAL_FLOOR,
   LEGAL_TEXT_KINDS,
   LEGAL_VERSION_ID_LENGTH,
+  LEGAL_VERSION_WRITTEN_ALONE,
   legalIdentitySourceSchema,
   legalImportSchema,
   legalImportSource,

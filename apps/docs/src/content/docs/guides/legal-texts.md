@@ -258,7 +258,7 @@ tables.push(withdrawalsTable());                    // `withdrawals`, kept for t
 messages.columns.push(receiptLinkColumn());         // the outbox table's `withdrawal_id`
 outbox.links.withdrawal = 'withdrawal_id';
 publicAccess.push(withdrawEntry());                 // open on every surface, capped, no lookup
-outbox.producers.push({ ...receiptProducer(), dailyCap: 200 });
+outbox.producers.push(receiptProducer());           // 50 receipts a day per install; needs 0.3.86 and a `held` status
 emailTemplates.push(receiptTemplate({
   key: 'myshop-withdrawal-receipt',
   identity: { name: '{{legal.business.name}}', address: '{{legal.business.address}}', email: '{{legal.business.email}}' },

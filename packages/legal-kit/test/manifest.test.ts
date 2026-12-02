@@ -19,6 +19,8 @@ import {
   legalEmailParts,
   legalTextColumns,
   PRACTICE_IDENTITY,
+  RECEIPT_CAP_FLOOR,
+  RECEIPT_DAILY_CAP,
   RECEIPT_KIND,
   receiptLinkColumn,
   receiptProducer,
@@ -62,7 +64,7 @@ function shop(): Doc {
     license: 'MIT',
     description: { key: 'd', fallback: 'A shop' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.83' },
+    compatibility: { minAdminiumVersion: RECEIPT_CAP_FLOOR },
     requiredSchema: {
       prefixed: true,
       tables: [
@@ -105,7 +107,7 @@ function shop(): Doc {
           columns: [
             id,
             { ref: 'kind', type: 'enum', enum: ['order-received', RECEIPT_KIND] },
-            { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
+            { ref: 'status', type: 'enum', enum: ['queued', 'held', 'sent', 'failed', 'skipped'], default: 'queued' },
             { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
             { ref: 'language', type: 'text', maxLength: 16, nullable: true },
             { ref: 'error', type: 'text', maxLength: 300, nullable: true },
@@ -168,6 +170,30 @@ describe('a manifest built from the kit', () => {
     schema.tables[at] = withdrawalsTable({ orders: null, labels: { orderRef: { 'en-US': 'Booking number, as typed' } } });
     const result = validateManifest(doc);
     expect(result.ok ? [] : result.issues).toEqual([]);
+  });
+
+  it('caps the receipts a day only for an engine that reads the cap; an older one leaves it out', () => {
+    const issues = (doc: Doc) => {
+      const result = validateManifest(doc);
+      return result.ok ? [] : result.issues.map((issue) => `${issue.path}: ${issue.message}`);
+    };
+    // Below the cap's floor, the default is refused by name; `dailyCap: null` passes there.
+    const older = shop();
+    (older['compatibility'] as Doc)['minAdminiumVersion'] = '0.3.83';
+    expect(issues(older).join('\n')).toContain('outbox.dailyCap');
+    const producers = (older['outbox'] as Doc)['producers'] as Doc[];
+    producers[1] = receiptProducer({ dailyCap: null });
+    expect(issues(older)).toEqual([]);
+    // A cap needs a status that offers `held`, where the receipts past it wait.
+    const noHeld = shop();
+    const messages = (noHeld['requiredSchema'] as { tables: Doc[] }).tables.find((table) => table['ref'] === 'messages')!;
+    const status = (messages['columns'] as Doc[]).find((column) => column['ref'] === 'status')!;
+    status['enum'] = ['queued', 'sent', 'failed', 'skipped'];
+    expect(issues(noHeld).join('\n')).toContain('held');
+    // The engine's own bound holds for the app's own number.
+    const huge = shop();
+    ((huge['outbox'] as Doc)['producers'] as Doc[])[1] = receiptProducer({ dailyCap: 10_001 });
+    expect(validateManifest(huge).ok).toBe(false);
   });
 
   it('is refused by the engine when a cap goes past the engine’s own bound', () => {
@@ -234,13 +260,18 @@ describe('the receipt', () => {
   const template = receiptTemplate({ key: 'shop-withdrawal-receipt', footer: { 'en-US': 'Birch Row' }, orderNumber: { 'en-US': 'Booking number' } });
   const locales = template['locales'] as Record<string, { blocks: EmailBlock[]; footer?: string }>;
 
-  it('goes at once to the address typed, in the form’s language', () => {
+  it('goes at once to the address typed, in the form’s language, at most 50 a day per install', () => {
+    expect(RECEIPT_DAILY_CAP).toBe(50);
     expect(receiptProducer()).toEqual({
       kind: 'withdrawal-receipt',
       link: 'withdrawal_id',
       onCreate: { table: 'withdrawals' },
       recipient: { column: 'email', name: 'name', language: 'language' },
+      dailyCap: 50,
     });
+    expect(receiptProducer('booking-cancel-receipt')).toMatchObject({ kind: 'booking-cancel-receipt', dailyCap: 50 });
+    expect(receiptProducer({ dailyCap: 200 })).toMatchObject({ kind: 'withdrawal-receipt', dailyCap: 200 });
+    expect(receiptProducer({ kind: 'x', dailyCap: null })).not.toHaveProperty('dailyCap');
   });
 
   it('is written in every language and carries no link of any kind', () => {

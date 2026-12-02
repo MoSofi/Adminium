@@ -76,7 +76,7 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
-import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
+import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
@@ -4793,6 +4793,18 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
 
   // `addOn.ledgers` is typed loosely in the contracts package (it cannot see these words); it is checked in full here.
   const ledgers = m.addOn.ledgers === undefined ? [] : parsedLedgers(m.addOn.ledgers, out);
+  // A posting writes inside another row's save, where an order's legal texts version cannot be judged.
+  ledgers.forEach((ledger, l) => {
+    const written: { ref: string; path: (string | number)[] }[] = [
+      { ref: ledger.receipts, path: ['addOn', 'ledgers', l, 'receipts'] },
+      ...Object.keys(ledger.writes).map((name) => ({ ref: name, path: ['addOn', 'ledgers', l, 'writes', name] })),
+    ];
+    for (const { ref, path } of written) {
+      if ((byRef.get(ref)?.columns ?? []).some((column) => column.rules?.legalVersion !== undefined)) {
+        out.push({ path, message: `"${ref}" ${LEGAL_VERSION_WRITTEN_ALONE}: a ledger's postings cannot write it` });
+      }
+    }
+  });
   out.push(...appReferenceIssues({ ...m, requiredSchema: m.requiredSchema ?? { tables: [] }, ledgers, codePages: (m.addOn.pages ?? []).map((page) => page.ref) }));
   if (m.pages !== undefined) out.push(...pageCalendarIssues(m.pages, tableIndex(tables)), ...pageBoardIssues(m.pages, tableIndex(tables)), ...pageConfigIssues(m.pages, tableIndex(tables)));
 

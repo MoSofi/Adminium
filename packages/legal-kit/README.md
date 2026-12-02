@@ -58,7 +58,7 @@ tables.push(withdrawalsTable());                 // `withdrawals`, kept for the 
 messages.columns.push(receiptLinkColumn());      // the outbox's `withdrawal_id`
 publicAccess.push(withdrawEntry());              // open on every surface, capped, no lookup
 outbox.links.withdrawal = 'withdrawal_id';
-outbox.producers.push(receiptProducer());        // the receipt, at once, to the address typed
+outbox.producers.push(receiptProducer());        // the receipt, at once, to the address typed, 50 a day
 emailTemplates.push(receiptTemplate({ key: 'myapp-withdrawal-receipt' }));
 people[0].copies.push(...withdrawalPeopleCopies()); // a privacy request finds the declaration
 ```
@@ -68,6 +68,11 @@ people[0].copies.push(...withdrawalPeopleCopies()); // a privacy request finds t
   receipt sent to any address typed (`WITHDRAW_FIELDS`, `checkWithdrawal` for the form's first step).
 - The entry is capped at 2 a day per address, 3 an hour per visitor and 30 an hour per install (`WITHDRAW_CAPS`).
 - The receipt carries no link, so a closed customer surface never stops it.
+- At most 50 receipts a day per install (`RECEIPT_DAILY_CAP`): one past it is stored and waits, held, until staff
+  release it; the customer is answered the same. `receiptProducer({ dailyCap: 200 })` sets another number (1 to
+  10000). The cap needs Adminium **0.3.86** or later (`RECEIPT_CAP_FLOOR`: set `compatibility.minAdminiumVersion`
+  to it) and an outbox status column that offers `held`. An app that must still install on an older Adminium
+  passes `receiptProducer({ dailyCap: null })`, which leaves the cap out (the entry's caps above still bound it).
 
 ## The order e-mails
 

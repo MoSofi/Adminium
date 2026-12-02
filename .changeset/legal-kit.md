@@ -9,6 +9,6 @@
 - the small Markdown the legal texts are written in, read as text and never as HTML;
 - the EU switch: the parts show while the owner says yes, or while the business's country is in the EU or not set yet;
 - the withdrawal form's rules (at most 8 digits in the order number and 6 in "which items", so a receipt never quotes a phone number);
-- manifest builders for "Cancel a contract": the `withdrawals` table, its public entry (open on every customer surface, 2 a day per address, 3 an hour per visitor, 30 an hour per install), its name and address as a person's copies so a privacy request finds them, the receipt's producer and its template (with no link in it), and the legal parts of an order e-mail.
+- manifest builders for "Cancel a contract": the `withdrawals` table, its public entry (open on every customer surface, 2 a day per address, 3 an hour per visitor, 30 an hour per install), its name and address as a person's copies so a privacy request finds them, the receipt's producer (at most 50 receipts a day per install by default, which needs Adminium 0.3.86; `dailyCap: null` leaves the cap out for an older one) and its template (with no link in it), and the legal parts of an order e-mail.
 
 Every fixed line is product research, not legal advice, and waits for a legal review.

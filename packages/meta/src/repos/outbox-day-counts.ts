@@ -6,7 +6,9 @@
  * `take` is the one way a message counts: it takes a place under the cap in
  * one statement, so two messages queued at once never both take the last
  * one. A message that found no place waits for a person; releasing it later
- * takes nothing (a person decided it goes).
+ * takes nothing (a person decided it goes). A message whose row was not
+ * written after all gives its place back (`giveBack`): the count lives in
+ * meta, the message in the app's database, so no one transaction holds both.
  */
 import type { MetaDb } from '../connect.js';
 import { OUTBOX_DAY_KIND_WIDTH } from '../migrations/0161_legal_texts.js';
@@ -49,6 +51,19 @@ export function outboxDayCountsRepo(meta: MetaDb) {
         // Its row is there: made by another message just now, or the day is full.
         return raise();
       }
+    },
+
+    /** Give back a place `take` gave, when the message that took it was not kept after all. Never below nothing. */
+    async giveBack(manifestId: string, kind: string, day: string): Promise<void> {
+      check(kind, day);
+      await db
+        .updateTable('adminium_outbox_day_counts')
+        .set((eb) => ({ amount: eb('amount', '-', 1) }))
+        .where('manifestId', '=', manifestId)
+        .where('kind', '=', kind)
+        .where('day', '=', day)
+        .where('amount', '>', 0)
+        .execute();
     },
   };
 }

@@ -32,6 +32,7 @@ import { emailTemplatesRepo, legalTextsRepo, outboxDayCountsRepo, publicKeysRepo
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { NEVER_ARCHIVED_TABLES, sanitizeDump } from '../src/archive/policy.js';
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { runIntrospection } from '../src/connections/introspect.js';
 import { emailSecretKey } from '../src/email/config.js';
@@ -39,6 +40,7 @@ import { emailEnvelopeKey } from '../src/email/send.js';
 import { grantKeyOf, installsOf } from '../src/installs/resolve.js';
 import { importLegalTexts, importingInstall } from '../src/legal/import.js';
 import { DAILY_CAP_SENTENCE } from '../src/outbox/producers.js';
+import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
@@ -456,9 +458,20 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     const changed = await staff('admin', 'PATCH', `/data/${h.connectionId}/${orders}/${String(orderId)}`, { values: { legal_version: one.id } });
     expect(changed.statusCode, changed.body).toBe(409);
     expect(codeOf(changed)?.code).toBe('LEGAL_VERSION_FIXED');
-    // Saying the same again is no change.
+    // Saying the same again is no change: by its id, or by the number a page shows.
     const same = await staff('admin', 'PATCH', `/data/${h.connectionId}/${orders}/${String(orderId)}`, { values: { legal_version: two.id, email: 'phone2@kestrel-cycles.dev' } });
     expect(same.statusCode, same.body).toBe(200);
+    for (const repeated of [2, '2']) {
+      const again = await staff('admin', 'PATCH', `/data/${h.connectionId}/${orders}/${String(orderId)}`, { values: { legal_version: repeated, email: `phone-${String(repeated)}@kestrel-cycles.dev` } });
+      expect(again.statusCode, again.body).toBe(200);
+    }
+    expect((await orderRow(orderId))['legal_version']).toBe(two.id);
+    // Another number is another version, even one B also holds as its own 1.
+    for (const other of [1, '1', 3]) {
+      const refused = await staff('admin', 'PATCH', `/data/${h.connectionId}/${orders}/${String(orderId)}`, { values: { legal_version: other } });
+      expect(refused.statusCode, `${String(other)}: ${refused.body}`).toBe(409);
+      expect(codeOf(refused)?.code).toBe('LEGAL_VERSION_FIXED');
+    }
   });
 
   it.skipIf(!available)("prints the order's own version in its mail, never today's; nothing for an order with none", async () => {
@@ -528,6 +541,52 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     expect(released.statusCode, released.body).toBe(200);
     await served.composed.app.outboxSender.sendApp('shop', Date.now());
     expect(await mailOf(last)).toMatchObject({ status: 'sent' });
+  });
+
+  it.skipIf(!available)('gives a place under the cap back when the mail could not be written, and no file brings a count back', async () => {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await h.meta.db.deleteFrom('adminium_outbox_day_counts').execute();
+    const counts = outboxDayCountsRepo(h.meta);
+    // Two places of three are taken; the mail table refuses every row for a moment.
+    await counts.take(aId, 'received', day, 3);
+    await counts.take(aId, 'received', day, 3);
+    const refuse =
+      dialect === 'sqlite'
+        ? ["CREATE TRIGGER shop_mails_refuse BEFORE INSERT ON shop_mails BEGIN SELECT RAISE(ABORT, 'refused'); END"]
+        : dialect === 'postgres'
+          ? ["CREATE FUNCTION shop_mails_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$", 'CREATE TRIGGER shop_mails_refuse BEFORE INSERT ON shop_mails FOR EACH ROW EXECUTE FUNCTION shop_mails_refuse()']
+          : ["CREATE TRIGGER shop_mails_refuse BEFORE INSERT ON shop_mails FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused'"];
+    const allow = dialect === 'postgres' ? ['DROP TRIGGER shop_mails_refuse ON shop_mails', 'DROP FUNCTION shop_mails_refuse()'] : ['DROP TRIGGER shop_mails_refuse'];
+    // An order whose producer is told of it here, so its run is over when the call returns.
+    const view = (await factsViewFor(h.meta, h.connectionId))!;
+    const orders = view.table(await tableId(h.connectionId, 'shop_orders'));
+    const told = async (orderId: number) => {
+      await h.rows(`INSERT INTO shop_orders (id, email) VALUES (${String(orderId)}, 'gap${String(orderId)}@kestrel-cycles.dev')`);
+      const after = (await h.rows(`SELECT * FROM shop_orders WHERE id = ${String(orderId)}`))[0]!;
+      await served.composed.app.outbox.onRecordEvent({ connectionId: h.connectionId, table: orders, action: 'create', entity: { connectionId: h.connectionId, table: orders.id, pk: { id: orderId } } as never, before: null, after, origin: 'public' });
+    };
+    for (const statement of refuse) await h.rows(statement);
+    try {
+      await told(960);
+      expect(await h.rows('SELECT id FROM shop_mails WHERE order_id = 960')).toEqual([]);
+      // The refused mail took its place and gave it back.
+      expect(await counts.used(aId, 'received', day)).toBe(2);
+    } finally {
+      for (const statement of allow) await h.rows(statement);
+    }
+    // So the next order's mail still goes, and the one after it waits.
+    await told(961);
+    expect(await mailOf(961)).toMatchObject({ status: 'queued' });
+    await told(962);
+    expect(await mailOf(962)).toMatchObject({ status: 'held', error: DAILY_CAP_SENTENCE });
+    expect(await counts.used(aId, 'received', day)).toBe(3);
+    // The day's counts are this server's: never in an archive, never written by a restore.
+    expect(NEVER_ARCHIVED_TABLES).toContain('adminium_outbox_day_counts');
+    for (const kind of ['full', 'export'] as const) {
+      const tables = new Map([['adminium_outbox_day_counts', { columns: ['manifest_id', 'kind', 'day', 'amount'], kinds: {}, rows: [[aId, 'received', day, 0]] }]]);
+      expect(sanitizeDump(tables as never, { kind, dialect: 'sqlite' }).droppedTables).toContain('adminium_outbox_day_counts');
+      expect(tables.size).toBe(0);
+    }
   });
 
   it.skipIf(!available)("keeps B's owner's draft when B's update brings the old texts after B published in Studio", async () => {

@@ -29,7 +29,8 @@
  *  - Nothing is published yet: the column stays empty, and the order is
  *    taken (the owner is told the texts are missing, never anything paused).
  *  - The column is written once: a change that names another version is
- *    refused for everybody; one that repeats it is dropped.
+ *    refused for everybody; one that repeats it, by its id or by its number
+ *    in the row's own install, is dropped.
  *  - The moment (`acceptedAt`) and the mark (`assumed`) are Adminium's: a
  *    value any writer sends for them is dropped.
  *  - History (an app's sample rows, an undo) keeps what it carries.
@@ -94,6 +95,21 @@ async function takenVersions(meta: MetaDb, scope: string, now: number): Promise<
   return before !== undefined && now - newest.publishedAt < LEGAL_VERSION_GRACE_MS ? [newest, before] : [newest];
 }
 
+/**
+ * Whether an update names, by its number, the very version a row holds: the
+ * browser sends the number it showed, the row keeps the id. The number is
+ * read in the row's own install, so another install's version 3 is not ours.
+ */
+async function repeatsNumber(meta: MetaDb, event: Pick<BeforeWriteEvent, 'target'>, sent: unknown, stored: unknown): Promise<boolean> {
+  const named = namedIn(sent);
+  if (named === null || !('number' in named) || typeof stored !== 'string' || stored === '') return false;
+  const installId = await installOfTable(meta, event.target.connectionId, event.target.table.id);
+  const scope = installId === null ? null : await legalTextsRepo(meta).sourceOfInstall(installId);
+  if (scope === null) return false;
+  const version = await legalTextsRepo(meta).version(scope.scope, named.number);
+  return version !== null && version.id.toLowerCase() === stored.toLowerCase();
+}
+
 /** A write refused for the legal texts version it named: what every door answers as it is, 409 with the newest number. */
 export class LegalVersionRefused extends AppError {
   override readonly name = 'LegalVersionRefused';
@@ -127,7 +143,7 @@ export async function judgeLegalVersion(deps: LegalVersionDeps, event: Pick<Befo
   if (event.action === 'update') {
     if (!has(found.column)) return;
     const stored = record?.[found.column];
-    if ((empty(values[found.column]) && empty(stored)) || String(values[found.column] ?? '').toLowerCase() === String(stored ?? '').toLowerCase()) {
+    if ((empty(values[found.column]) && empty(stored)) || String(values[found.column] ?? '').toLowerCase() === String(stored ?? '').toLowerCase() || (await repeatsNumber(deps.meta, event, values[found.column], stored))) {
       delete values[found.column];
       return;
     }
