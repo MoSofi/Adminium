@@ -1,8 +1,0 @@
----
-'@adminium/dashboard': patch
-'@adminium/i18n': patch
----
-
-**Studio › Legal texts.** A new Studio page (from Server settings, beside Privacy) shows every app install's legal notice, privacy notice, terms and withdrawal information in one table, with this server's own set on top. Each cell says whose text an install shows and in which of its versions ("Own, version 3", "Server's, version 3": one number per install). Open a cell to write the draft with a toolbar of the marks the apps read (headings, lists, links), see it as a customer's page (English, or an Arabic page right to left), save it, and "Publish as version N". The page says when someone else published meanwhile and when nothing changed. Old versions are read-only and can start a new draft. For the legal notice and the privacy notice, "Use this server's texts" switches an install to the server's text, with a warning when the install names its own business. Each install has its business identity page: name, person responsible, address, e-mail, phone, register, VAT number and, for a regulated profession, the chamber, title and where its rules can be read, with how it reads on the legal notice as you type.
-
-Server settings shows one warning listing each install's missing legal texts, and each app's row in Studio › Apps says what that install still needs; neither pauses anything. Installing an app that gives a role its legal texts now says so in the install review, in the words the update dialog uses. Studio › Privacy labels its business name as this server's and points to Legal texts for the privacy notice each app's customers read.

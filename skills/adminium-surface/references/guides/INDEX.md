@@ -8,7 +8,7 @@
 | `references/guides/building-a-side--the-folder.md` | The folder | 1269 |
 | `references/guides/building-a-side--the-look.md` | The look | 2448 |
 | `references/guides/building-a-side--the-two-sides-are-not-alike.md` | The two sides are not alike | 792 |
-| `references/guides/building-a-side--a-staff-side.md` | A staff side | 3644 |
+| `references/guides/building-a-side--a-staff-side.md` | A staff side | 3641 |
 | `references/guides/building-a-side--a-staff-side--the-person-s-language-and-look.md` | A staff side — The person's language and look | 1833 |
 | `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
 | `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 1661 |
