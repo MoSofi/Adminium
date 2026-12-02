@@ -983,7 +983,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         const session = request.session;
         /*
          * The language this person chose in Adminium, its direction, and their light or dark look (`system`,
-         * `light` or `dark`, the workspace's when they chose none): the screens speak, and look, as the rest of
+         * `light` or `dark`, the server's when they chose none): the screens speak, and look, as the rest of
          * Adminium does to them, also when opened on their own and not inside the dashboard.
          */
         const prefs = user === null || opts.metaDb === undefined ? null : await userPrefsRepo(opts.metaDb).resolve(user.id);
