@@ -60,3 +60,15 @@ describe('the statutory texts', () => {
     expect([localeOf('zh-TW'), localeOf('xx'), localeOf(undefined)]).toEqual(['zh-TW', 'en-US', 'en-US']);
   });
 });
+
+describe('the trader line on hostile input', () => {
+  it('joins lines and drops blank ones, as before', () => {
+    expect(traderLine({ name: 'Kestrel Cycles', address: '  Hafenstraße 4 \n\n 20457 Hamburg ', email: 'hi@kestrel.example' })).toBe('Kestrel Cycles, Hafenstraße 4, 20457 Hamburg, hi@kestrel.example');
+  });
+
+  it('reads a long run of tabs in well under a second', () => {
+    const started = performance.now();
+    traderLine({ name: 'x', address: `a${'\t'.repeat(100_000)}b`, email: '' });
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

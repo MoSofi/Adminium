@@ -245,7 +245,8 @@ export interface BusinessIdentity {
 /** The trader's line: name, address and e-mail, joined by commas, empty parts left out. */
 export function traderLine(identity: BusinessIdentity): string {
   return [identity.name, identity.address, identity.email]
-    .map((part) => part.replace(/\s*\n\s*/g, ', ').trim())
+    // Split on line breaks rather than match whitespace around them: linear on any input.
+    .map((part) => part.split('\n').map((line) => line.trim()).filter((line) => line !== '').join(', '))
     .filter((part) => part !== '')
     .join(', ');
 }
