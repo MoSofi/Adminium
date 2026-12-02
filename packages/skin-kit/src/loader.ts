@@ -18,8 +18,11 @@
  */
 import { browserCanSkin, buildSheet, filterSlotCss, type Dropped, type KeptRule } from './css.js';
 import type { SkinContract } from './contract.js';
+import { lockedFace } from './locks.js';
 import { deriveTheme, type ResolvedTokens } from './tokens.js';
 import { validateSkin, type SkinPackage, type SkinProblem } from './validate.js';
+
+export { groundOf, HOST_MIN_PX, HOST_TEXT_CONTRAST, hostReadable, hostReadings, parseCssColor, wordsRead } from './reads.js';
 
 /** The `skin` entry the engine puts in a shop's served config. */
 export interface SkinConfig {
@@ -147,8 +150,15 @@ export interface ApplyOptions {
   themeAttribute?: string;
   /** The app's own derived tokens (its contract's `derived`). */
   contract?: Pick<SkinContract, 'derived'>;
-  /** The owner's values, over the skin's; already moved to read by `applyTokens`. */
+  /** The owner's values, over the skin's; already moved to read by `applyTokens` or `holdOwnerTheme`. */
   tokens?: ResolvedTokens;
+  /**
+   * On a rules screen, also put the heading and display faces back on the
+   * app's own (`--app-font-heading`, else its text face), so no total or
+   * button there can be drawn in a skin's face. Off by default; the boot
+   * (`createSkinBoot`) turns it on.
+   */
+  lockRulesHeadings?: boolean;
   documentImpl?: Document;
 }
 
@@ -177,6 +187,10 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   // On a rules screen the app's main content keeps the app's own text faces.
   rule('[data-kit-rules-main]').style.setProperty('--font-text', 'var(--app-font-text)');
   rule('[data-kit-rules-main]').style.setProperty('--font-mono', 'var(--app-font-mono)');
+  if (options.lockRulesHeadings === true) {
+    rule('[data-kit-rules-main]').style.setProperty('--font-heading', lockedFace('heading'));
+    rule('[data-kit-rules-main]').style.setProperty('--font-display', lockedFace('heading'));
+  }
 
   const root = doc.documentElement;
   root.setAttribute('data-kit-skin', loaded.config.key);

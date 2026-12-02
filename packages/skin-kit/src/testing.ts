@@ -12,6 +12,13 @@
  *  - `HOSTILE_CSS` and `hostileSkins(base)`: T08b's attacks as data, one per
  *    escape route the designer's sketch left open, each
  *    with what must happen to it.
+ *  - `contractConformance(contract, app)`: the app's contract says what its
+ *    own code does (slots, hosts, routes, words, icons), and every view of
+ *    its router is in exactly one of rules, bare and free.
+ *  - `rulesScreenProblems(root)`, `contractButtonProblems(root)` and
+ *    `inlineTokenProblems(root)`: a drawn page, read for what no skin may
+ *    reach (no slot on a rules screen, the contract button outside every
+ *    slot and never carrying the amount, no token value in a `style`).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,6 +28,7 @@ import type { Dropped, KeptRule } from './css.js';
 import { validateSkin, type SkinProblem } from './validate.js';
 
 export { assertAdditive, diffContracts } from './diff.js';
+export { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems, type AppSurface } from './conformance.js';
 
 /** The engine's and the browser's verdict on a package's data. */
 export function checkSkin(contract: SkinContract, skinJson: unknown, files: readonly string[]): { ok: boolean; problems: SkinProblem[] } {
@@ -60,6 +68,7 @@ export const HOSTILE_CSS: readonly HostileCss[] = [
   { name: 'a hover movement under reduced motion', css: '.a:hover{transform:scale(1.2)}', mustNotKeep: ['scale(1.2)'] },
   { name: 'media and container queries outside the list', css: '@media print{.a{display:none}} @media (hover:hover){.a{display:none}} @container other (max-width: 10px){.a{display:none}}', mustNotKeep: ['display'] },
   { name: 'nth-child of a selector', css: '.a:nth-child(2 of [value]){color:var(--fg)}', mustNotKeep: ['value'] },
+  { name: 'reaching the contract button', css: '.kit-contract{font-variant-caps:small-caps;color:var(--accent)} [data-kit-contract]{display:none} button{outline:3px solid var(--accent)} .a > button{text-transform:uppercase}', mustNotKeep: ['.kit-contract', 'data-kit-contract', 'button', 'small-caps'] },
 ];
 
 /** The path of the built browser module, beside this file. */

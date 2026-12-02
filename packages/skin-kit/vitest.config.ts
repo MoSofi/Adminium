@@ -13,6 +13,6 @@ export default defineConfig({
     ...workers(),
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
     exclude: ['test/browser/**'],
-    coverage: coverage({ statements: 80, branches: 70, functions: 80, exclude: ['src/css.ts', 'src/loader.ts'] }),
+    coverage: coverage({ statements: 90, branches: 80, functions: 95, exclude: ['src/css.ts', 'src/loader.ts'] }),
   },
 });

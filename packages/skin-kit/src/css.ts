@@ -18,6 +18,7 @@
  *
  * Browser only: it needs `CSSStyleSheet`, `CSS.supports` and a document.
  */
+import { contractButtonCss } from './locks.js';
 import { APP_TOKENS, COLOR_TOKENS, DERIVED_TOKENS, FACE_TOKENS, RADIUS_TOKENS, SHADOW_TOKENS } from './tokens.js';
 
 export interface Dropped {
@@ -638,7 +639,10 @@ export function filterSlotCss(slot: string, text: string, context: FilterContext
 
 /**
  * The guard: the kit's own rules, above the skin. `!important` in the first
- * layer wins over any skin rule, layered or not.
+ * layer wins over any skin rule, layered or not. No skin selector can name
+ * the contract button (a skin's selectors are its own `sk-` classes inside a
+ * slot frame, and the button never carries one); the guard pins its face and
+ * colours all the same, so not even an inherited value reaches it.
  */
 export function guardCss(): string {
   const ring = 'outline: 2px solid var(--focus-ring) !important; outline-offset: 2px !important;';
@@ -655,6 +659,8 @@ export function guardCss(): string {
     '.kit-mono { font-family: var(--font-mono); }',
     '.kit-figure { font-family: var(--app-font-mono) !important; font-variant-numeric: tabular-nums !important; font-weight: 500 !important; }',
     '@media (prefers-reduced-motion: reduce) { [data-kit-slot] *, [data-kit-slot] *::before, [data-kit-slot] *::after { transition: none !important; animation: none !important; } }',
+    // The contract button, last so it wins every rule above: the app's face and colours, pinned wherever it is drawn.
+    contractButtonCss(true),
   ].join('\n');
 }
 

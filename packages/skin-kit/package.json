@@ -30,10 +30,19 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
-    "./page.css": "./dist/page.css"
+    "./boot": {
+      "types": "./dist/boot.d.ts",
+      "default": "./dist/boot.js"
+    },
+    "./preview": {
+      "types": "./dist/preview.d.ts",
+      "default": "./dist/preview.js"
+    },
+    "./page.css": "./dist/page.css",
+    "./contract.css": "./dist/contract.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/page.css', 'dist/page.css')\" && node ../../scripts/stamp-dist-spdx.mjs",
+    "build": "tsc -p tsconfig.json && node -e \"for (const f of ['page.css', 'contract.css']) require('node:fs').copyFileSync('src/' + f, 'dist/' + f)\" && node ../../scripts/stamp-dist-spdx.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --coverage",

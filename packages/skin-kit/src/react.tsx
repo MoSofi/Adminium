@@ -11,30 +11,31 @@
  *  - Hosts are the app's own elements in a wrapper the skin places by area
  *    only; every block above a host is marked, so the guard keeps it whole.
  *    Before paint each required host group must have one host that is drawn,
- *    big enough, inside its slot and not covered; otherwise the slot falls
- *    back to the app's own.
+ *    big enough, inside its slot, not covered and with its words at 4.5:1 on
+ *    their ground; otherwise the slot falls back to the app's own. Every
+ *    placed host's reading is kept, so an app's own band can draw where a
+ *    skin's host for the same links would not read (`useHostShown`). A slot
+ *    frame drawn as `display: contents` contains nothing: the app's own part.
  *  - On a bare screen no slot draws; on a rules screen only the contract's
  *    rules slots do.
  *  - Pages (kit 1.1): `PageView` draws a page document (a Landing page the
  *    app reads from its `_pages/` folder); `SkinPage` draws one of the skin's
  *    own pages through the same renderer, on a free screen only.
  */
-import { Component, createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PropSpec, SkinContract } from './contract.js';
 import { PageView, type SkinLinkProps } from './page-react.js';
+import type { RichRun } from './props.js';
+import { hostReadable, hostReadings } from './reads.js';
 import { BLOCK_TYPES, CONTAINER_TAGS, LIMITS, parseTemplate, specAt, type Block, type SkinPackage } from './validate.js';
 
 export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.js';
 
 
-/** One run of rich text, or a list of them. */
-export interface RichRun {
-  text: string;
-  strong?: boolean;
-  em?: boolean;
-  to?: string;
-}
-export type RichBlock = { p: RichRun[] } | { ul: RichRun[][] } | { ol: RichRun[][] };
+/** One run of rich text, or a list of them: the shared prop types (a paragraph may be marked `heading`). */
+export type { RichRun, RichBlock } from './props.js';
+export { ContractButton, type ContractButtonProps } from './contract-button.js';
+export { makeSlot, type MakeSlotOptions } from './slot.js';
 
 /** A picture prop's value. */
 export interface PictureValue {
@@ -136,20 +137,15 @@ export function SkinSlot({ name, props, fallback }: { name: string; props: Reado
   );
 }
 
-/** Hosts are visible, big enough, inside the slot and on top. */
-function hostReads(host: HTMLElement, frame: DOMRect): boolean {
-  if (host.hasAttribute('data-kit-host-off')) return true;
-  if (!host.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-  const rect = host.getBoundingClientRect();
-  if (rect.width < 24 || rect.height < 24) return false;
-  if (rect.left < frame.left - 0.5 || rect.top < frame.top - 0.5 || rect.right > frame.right + 0.5 || rect.bottom > frame.bottom + 0.5) return false;
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  if (x >= 0 && y >= 0 && x < (globalThis.innerWidth ?? 0) && y < (globalThis.innerHeight ?? 0)) {
-    const hit = host.ownerDocument.elementFromPoint(x, y);
-    if (hit !== null && !host.contains(hit)) return false;
-  }
-  return true;
+/**
+ * Whether a skin's host of this name is placed and reads somewhere on the
+ * page (drawn, big enough, inside its slot, on top, its words at 4.5:1 on
+ * their ground). An app's own band for the same links draws whenever this is
+ * false: a skin can't make them invisible.
+ */
+export function useHostShown(name: string): boolean {
+  useSyncExternalStore(hostReadings.subscribe, hostReadings.version, () => 0);
+  return hostReadings.shown(name);
 }
 
 function SlotFrame({ runtime, slot, tree, props, fallback, depth }: { runtime: SkinRuntime; slot: string; tree: Block; props: Readonly<Record<string, unknown>>; fallback: ReactNode; depth: number }): ReactNode {
@@ -158,22 +154,43 @@ function SlotFrame({ runtime, slot, tree, props, fallback, depth }: { runtime: S
   const groups = runtime.contract.slots[slot]?.requiredHosts ?? [];
   useLayoutEffect(() => {
     const element = frame.current;
-    if (element === null || groups.length === 0) return;
+    if (element === null) return;
+    const measured = new Set<Element>();
     const check = () => {
+      // A frame drawn as `display: contents` has no box to contain the skin: the app's own drawing instead.
+      if (element.ownerDocument.defaultView?.getComputedStyle(element).display === 'contents') {
+        setFailed(true);
+        return;
+      }
       if (typeof element.checkVisibility !== 'function') return;
       const box = element.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) return;
-      const ok = groups.every((group) => group.some((name) => {
-        const host = element.querySelector<HTMLElement>(`[data-kit-host="${name}"]`);
-        return host !== null && hostReads(host, box);
-      }));
-      if (!ok) setFailed(true);
+      const reads = new Map<string, boolean>();
+      for (const host of Array.from(element.querySelectorAll<HTMLElement>('[data-kit-host]'))) {
+        if (host.closest('[data-kit-slot]') !== element) continue;
+        const name = host.getAttribute('data-kit-host') ?? '';
+        const ok = hostReadable(host, box);
+        reads.set(name, (reads.get(name) ?? false) || ok);
+        measured.add(host);
+        hostReadings.set(host, { name, reads: ok });
+      }
+      if (!groups.every((group) => group.some((name) => reads.get(name) === true))) setFailed(true);
     };
     check();
-    if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(check);
-    observer.observe(element);
-    return () => observer.disconnect();
+    const forget = () => {
+      for (const host of measured) hostReadings.set(host, null);
+    };
+    // Again when the frame's size changes, and when the theme (and so the ground) changes.
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null;
+    resize?.observe(element);
+    const doc = element.ownerDocument;
+    const theme = typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+    theme?.observe(doc.documentElement, { attributes: true });
+    return () => {
+      resize?.disconnect();
+      theme?.disconnect();
+      forget();
+    };
   }, [groups]);
   if (failed) return fallback;
   const words = runtime.words(slot);
