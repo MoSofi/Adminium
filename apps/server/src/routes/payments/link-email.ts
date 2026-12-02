@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { audited } from '../../audit/coverage.js';
 import type { EmailLogger } from '../../email/send.js';
 import { ForbiddenError, NotFoundError, RateLimitedError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import type { IdentityDeps } from '../../legal/identity.js';
 import { sendPayLinkEmail } from '../../payments/emails.js';
 import { linkOpens, linkSealFromSecret, payAddress, payReachable, payUrl } from '../../payments/links.js';
 import type { PayableSources } from '../../payments/payables.js';
@@ -38,6 +39,8 @@ export interface PaymentLinkEmailDeps {
   logger?: EmailLogger;
   /** The name of the add-on that found the person an address is, while they have not been told yet (else null): no pay link reaches them first. */
   untold?: ((address: string) => Promise<string | null>) | undefined;
+  /** An install's own settings, read live for the business name the mail speaks with, as the pay page reads them. */
+  identity?: Omit<IdentityDeps, 'meta'> | undefined;
 }
 
 /** Pay-link emails one payable may get in an hour. */
@@ -93,7 +96,7 @@ export function paymentLinkEmailRoutes(deps: PaymentLinkEmailDeps): FastifyPlugi
         let foundBy: string | null = null;
         const untold = deps.untold === undefined ? undefined : async (to: string) => (foundBy = await deps.untold!(to)) !== null;
         const outcome = await sendPayLinkEmail(
-          { meta, sources: deps.sources, secret: deps.secret, ...(deps.logger === undefined ? {} : { logger: deps.logger }), now: () => app.rbac.now(), untold },
+          { meta, sources: deps.sources, secret: deps.secret, ...(deps.logger === undefined ? {} : { logger: deps.logger }), now: () => app.rbac.now(), untold, identity: deps.identity },
           { link, url: payUrl(address, seal.unseal(link.tokenSealed)) },
         );
         if (!outcome.sent) {

@@ -2123,6 +2123,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
+  // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
+  const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // Consent and the do-not-email list: one door for the mail door, the send
   // ledger, the erasure and the staff routes alike.
   const consentTables = consentTableSource({ meta, manager });
@@ -2306,7 +2308,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     writes: recordWrites,
     app,
     log: app.log,
-    onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address) }, attempt),
+    // The receipt names the install's business as its pay page does: its own settings read live.
+    onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
   });
   // ── The demo payment service ─────────────────────────────────────────────
   // Pretend money in test mode, with no account: the staff preview and a test
@@ -3285,7 +3288,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Download the app template a shop uploads to its own provider account to make its key.
       await api.register(keyAppRoutes({ meta, runtime: () => addOnRuntime }));
       // Email a record's pay link to its customer, under the links' own rights.
-      await api.register(paymentLinkEmailRoutes({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, assertMayLink: createLinkRights({ meta, sources: paymentSources }), logger: app.log, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, untold: (address) => untoldBy({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address) }));
+      await api.register(paymentLinkEmailRoutes({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, assertMayLink: createLinkRights({ meta, sources: paymentSources }), logger: app.log, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, untold: (address) => untoldBy({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }));
       // Send a test payment, and the pay page's full preview: a throwaway payable and a test link.
       await api.register(
         testPaymentsRoutes({
@@ -4426,7 +4429,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     providerFor: paymentProviderLookup,
     cardTesting,
     // An install's own settings name its business while Studio's Legal texts have none.
-    identity: { dataFor: async (connectionId) => (await manager.data(connectionId)).db },
+    identity: installIdentity,
   };
   await app.register(payRoutes(payDeps));
 

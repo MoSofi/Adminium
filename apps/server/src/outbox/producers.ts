@@ -537,6 +537,16 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const lockName = [{ name: `outbox|${box.connectionId}|${box.appKey}`, busy: 'CAPACITY_BUSY' as const }];
     // The rehearsing person whose row this message is about, when it is a rehearsal's (read inside the lock below).
     let rehearser: string | null = null;
+    // The place this message took under its producer's daily cap, given back when its row is not kept.
+    let took: { kind: string; day: string } | null = null;
+    const giveBack = async (): Promise<void> => {
+      if (took === null) return;
+      const place = took;
+      took = null;
+      await outboxDayCountsRepo(deps.meta)
+        .giveBack(box.row.manifestId, place.kind, place.day)
+        .catch((error: unknown) => deps.logger?.warn({ err: error, kind: place.kind }, 'a daily cap place could not be given back'));
+    };
     const written = await withNamedLocks({ db: opts.db ?? handle.db, dialect: handle.dialect }, lockName, async (db): Promise<Row | null> => {
       // A rehearsal's row (a payments manager walking the app's checkout): its mail goes to them, marked TEST — judged by
       // the row the message is ABOUT, made in their rehearsal and a sample row still. A row of a rehearsal about a real
@@ -627,14 +637,6 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       // A held message waits for a person whatever its address: it is looked up again when approved.
       values[cols.status] = producer.hold === true ? 'held' : addressed.address !== null ? 'queued' : 'skipped';
       if (values[cols.status] === 'skipped' && cols.error !== undefined) values[cols.error] = isTextKind(box.definition, producer.kind) ? TEXT_NO_NUMBER : 'No email on file';
-      // A capped kind past its day's cap is kept and waits for a person to release it (held → queued); nothing else changes.
-      if (producer.dailyCap !== undefined && values[cols.status] === 'queued' && rehearser === null) {
-        const day = dayKey(now, zone);
-        if (!(await outboxDayCountsRepo(deps.meta).take(box.row.manifestId, producer.kind, day, producer.dailyCap))) {
-          values[cols.status] = 'held';
-          if (cols.error !== undefined) values[cols.error] = DAILY_CAP_SENTENCE;
-        }
-      }
       // The changed row as it was (a stay's old dates and total), kept on the message for its template.
       if (producer.was !== undefined && cols.was !== undefined) {
         const kept = wasOf(source, producer.was, opts.before ?? null);
@@ -652,13 +654,28 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       }
       if (opts.override?.subject !== undefined && cols.subjectOverride !== undefined) values[cols.subjectOverride] = opts.override.subject;
       if (opts.override?.body !== undefined && cols.bodyOverride !== undefined) values[cols.bodyOverride] = opts.override.body;
+      // A capped kind past its day's cap is kept and waits for a person to release it (held → queued); nothing else changes.
+      // The place is taken last, just before the row is written, and given back if the write fails (below): meta and the
+      // app's database are two databases, so the count cannot share the row's transaction.
+      if (producer.dailyCap !== undefined && values[cols.status] === 'queued' && rehearser === null) {
+        const day = dayKey(now, zone);
+        if (await outboxDayCountsRepo(deps.meta).take(box.row.manifestId, producer.kind, day, producer.dailyCap)) took = { kind: producer.kind, day };
+        else {
+          values[cols.status] = 'held';
+          if (cols.error !== undefined) values[cols.error] = DAILY_CAP_SENTENCE;
+        }
+      }
       return await deps.writes.create({
         target: { connectionId: box.connectionId, view, table: outbox, db, dialect: handle.dialect },
         values,
         context: outboxContext(box.appKey, outbox.id),
         announce: async () => {},
       });
-    }, opts.db === undefined ? {} : { openTransaction: 'run' });
+    }, opts.db === undefined ? {} : { openTransaction: 'run' }).catch(async (error: unknown) => {
+      // The row was not written (or its transaction did not commit): the place it took is free again.
+      await giveBack();
+      throw error;
+    });
     if (written === null) return false;
     if (opts.dry === true) return true;
     if (rehearser !== null) await noteRehearsalRow(deps.meta, box.connectionId, outbox.id, Object.fromEntries(outbox.primaryKey.map((c) => [c, written[c]])), rehearser);

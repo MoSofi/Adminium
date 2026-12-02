@@ -230,18 +230,34 @@ export function legalIssues<C extends ColumnShape & { type: string }>(m: { legal
   return out;
 }
 
+/** A table's rows written below another row's create (a public entry's `children`), two levels at most. */
+interface LegalVersionChildren {
+  readonly [table: string]: { via: string; children?: LegalVersionChildren | undefined };
+}
+
 /** What a public entry and a column with `rules.legalVersion` must agree on. */
 interface LegalVersionEntry {
   table: string;
   methods: readonly string[];
   writable?: readonly string[] | undefined;
+  children?: LegalVersionChildren | undefined;
 }
+
+/**
+ * Why a table with an order-version column is never written inside another
+ * row's save: the version is judged by a before hook as each of its rows is
+ * written, and a save of a row with the rows below it, or a ledger's posting,
+ * runs no before hook for the rows it writes (it refuses them when it comes).
+ */
+export const LEGAL_VERSION_WRITTEN_ALONE = 'keeps the legal texts an order was placed under, judged as each of its rows is written alone';
 
 /**
  * Everything wrong with the app's order-version columns as its public
  * entries meet them: an entry that adds rows of such a table names the
  * column among what it writes (else the version shown could never arrive),
- * and never the moment or the mark Adminium writes beside it.
+ * and never the moment or the mark Adminium writes beside it; and no entry
+ * adds its rows below another row's create (`children`), which a save of a
+ * row with its children refuses.
  */
 export function legalVersionEntryIssues(m: {
   requiredSchema: { tables: readonly { ref: string; columns: readonly { ref: string; rules?: { legalVersion?: LegalVersionRule | undefined } | undefined }[] }[] };
@@ -257,8 +273,24 @@ export function legalVersionEntryIssues(m: {
   }
   if (byTable.size === 0) return out;
   (m.publicAccess ?? []).forEach((entry, e) => {
+    const walk = (children: LegalVersionChildren | undefined, base: (string | number)[]): void => {
+      for (const [name, child] of Object.entries(children ?? {})) {
+        if (byTable.has(name)) out.push({ path: [...base, name], message: `"${name}" ${LEGAL_VERSION_WRITTEN_ALONE}: its rows cannot come below another row's create` });
+        walk(child.children, [...base, name, 'children']);
+      }
+    };
+    walk(entry.children, ['publicAccess', e, 'children']);
     const found = byTable.get(entry.table);
-    if (found === undefined || !entry.methods.some((method) => method === 'POST' || method === 'PUT' || method === 'BATCH')) return;
+    if (found === undefined) return;
+    // The moment and the mark are Adminium's: no entry that writes rows names them, whatever it does to them.
+    if (entry.methods.some((method) => method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'BATCH')) {
+      for (const [side, ref] of [['moment the customer accepted the texts', found.acceptedAt], ['mark that the version was taken for the customer', found.assumed]] as const) {
+        if (ref !== undefined && (entry.writable ?? []).includes(ref)) {
+          out.push({ path: ['publicAccess', e, 'writable'], message: `"${ref}" is the ${side}, which Adminium writes beside "${found.column}": an entry never writes it` });
+        }
+      }
+    }
+    if (!entry.methods.some((method) => method === 'POST' || method === 'PUT' || method === 'BATCH')) return;
     if (entry.writable === undefined) {
       out.push({ path: ['publicAccess', e, 'writable'], message: `"${entry.table}" keeps the legal texts an order was placed under: name what the entry writes, "${found.column}" among it` });
       return;

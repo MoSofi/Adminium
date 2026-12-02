@@ -15,7 +15,8 @@
  *     keeps the row the law keeps, and says so);
  *   - `receiptProducer()`, `receiptTemplate()`: the receipt, sent at once to
  *     the address typed, carrying no link (it goes even where a surface is
- *     closed, as a mail whose link cannot open is never sent);
+ *     closed, as a mail whose link cannot open is never sent), capped per
+ *     install per day (engine 0.3.86 and later, or `dailyCap: null`);
  *   - `legalEmailParts()`: what a contract's confirmation carries below it;
  *   - `euSettingsColumns()`, `legalTextColumns()`: the settings' columns.
  *
@@ -183,14 +184,43 @@ export function receiptLinkColumn(): Column {
   return { ref: RECEIPT_LINK, type: 'fk', references: WITHDRAWALS, ...opt };
 }
 
+/** Receipts a day an install sends at most by default; past it a receipt waits, held, until staff release it. */
+export const RECEIPT_DAILY_CAP = 50;
+
+/** The first Adminium that reads a producer's `dailyCap`: an app using the cap sets `minAdminiumVersion` to it or later. */
+export const RECEIPT_CAP_FLOOR = '0.3.86';
+
+export interface ReceiptProducerOptions {
+  /** The outbox kind. Default `withdrawal-receipt`. */
+  kind?: string;
+  /**
+   * Receipts a day per install, 1 to 10000 (default {@link RECEIPT_DAILY_CAP}); `null` leaves the
+   * cap out, for an app whose `minAdminiumVersion` is older than {@link RECEIPT_CAP_FLOOR}.
+   */
+  dailyCap?: number | null;
+}
+
 /**
  * The producer that queues the receipt: at once, on every declaration, to the
  * address typed, in the language the form was in. The same mail whether an
  * order of that number exists or not. The outbox's `links` names it as
  * `withdrawal: "withdrawal_id"`.
+ *
+ * At most {@link RECEIPT_DAILY_CAP} a day per install: one past it is stored,
+ * held, and waits for staff to release it (the outbox's status column offers
+ * `held`; the customer is answered the same). The cap is read by Adminium
+ * {@link RECEIPT_CAP_FLOOR} and later; `dailyCap: null` leaves it out.
+ * A plain string is the kind, as before.
  */
-export function receiptProducer(kind: string = RECEIPT_KIND): Record<string, unknown> {
-  return { kind, link: RECEIPT_LINK, onCreate: { table: WITHDRAWALS }, recipient: { column: 'email', name: 'name', language: 'language' } };
+export function receiptProducer(options: string | ReceiptProducerOptions = {}): Record<string, unknown> {
+  const { kind = RECEIPT_KIND, dailyCap = RECEIPT_DAILY_CAP } = typeof options === 'string' ? { kind: options } : options;
+  return {
+    kind,
+    link: RECEIPT_LINK,
+    onCreate: { table: WITHDRAWALS },
+    recipient: { column: 'email', name: 'name', language: 'language' },
+    ...(dailyCap === null ? {} : { dailyCap }),
+  };
 }
 
 /** An e-mail block as a template carries it. */

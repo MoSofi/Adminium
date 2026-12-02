@@ -23,17 +23,24 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { LEGAL_SERVER_SCOPE, legalTextsRepo, publicKeysRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { LEGAL_SERVER_SCOPE, legalTextsRepo, payableProfilesRepo, publicKeysRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { runIntrospection } from '../src/connections/introspect.js';
+import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
+import { emailSecretKey } from '../src/email/config.js';
+import { emailEnvelopeKey } from '../src/email/send.js';
 import { grantKeyOf, installRoleSlug } from '../src/installs/resolve.js';
 import { shownSet } from '../src/legal/store.js';
+import { sendPayLinkEmail } from '../src/payments/emails.js';
+import { linkSealFromSecret, mintLink, payUrl } from '../src/payments/links.js';
 import { businessName } from '../src/privacy/business.js';
 import { resolveForRoles } from '../src/rbac/resolver.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
@@ -397,6 +404,26 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     // Without the live read, A (the server's own business) falls back to the server; B to nothing of the server's.
     expect(await businessName(h.meta, { installId: aId })).toBe('Host Server GmbH');
     expect(await businessName(h.meta, { installId: bId })).not.toBe('Host Server GmbH');
+    // A's pay link mail speaks with the name A's pay page shows: its own settings, read live by the same reader.
+    await seedBuiltinEmailTemplates(h.meta, Date.now());
+    await settingsRepo(h.meta).set('email.smtp', { host: '127.0.0.1', port: 9, user: 'postmaster', passEncrypted: encryptSecret('not-a-real-password', emailSecretKey(TEST_SECRET)), from: 'Shop <no-reply@shop.test>', secure: false }, { updatedBy: null });
+    const snapshot = await snapshotsRepo(h.meta).latest(h.connectionId);
+    const products = (snapshot!.schema as { tables: { id: string; name: string }[] }).tables.find((table) => table.name === 'shop_products')!.id;
+    await payableProfilesRepo(h.meta).create({ connectionId: h.connectionId, tableName: products, mapping: { kind: 'shape' } as never, ownerApp: 'shop', createdBy: null });
+    const ref = { kind: 'profile' as const, connectionId: h.connectionId, tableName: products, rowKey: '7' };
+    const payable = { ref, label: 'P-7', dueDate: null, currency: 'EUR', total: '12.00', due: '12.00', refusal: null, manualOnly: false, customerEmail: 'kim@example.com', customerCountry: 'DE', status: null, recordInto: { kind: 'kept' } } as never;
+    const subjectOf = async (identity: { dataFor: typeof dataFor } | undefined) => {
+      const { link, token } = await mintLink(h.meta, linkSealFromSecret(TEST_SECRET), { payable: ref, mode: 'live', createdBy: null });
+      const outcome = await sendPayLinkEmail({ meta: h.meta, sources: {} as never, secret: TEST_SECRET, identity }, { link, url: payUrl('https://pay.kestrel.example', token), payable });
+      expect(outcome).toMatchObject({ sent: true });
+      const job = await h.meta.db.selectFrom('adminium_jobs').select('payload').where('id', '=', (outcome as { jobId: string }).jobId).executeTakeFirstOrThrow();
+      const sealed = (typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as { envelope: string };
+      return (JSON.parse(decryptSecret(sealed.envelope, emailEnvelopeKey(TEST_SECRET))) as { subject: string }).subject;
+    };
+    expect(await subjectOf({ dataFor })).toBe(`Your pay link for P-7 from ${await businessName(h.meta, { installId: aId, identity: { dataFor } })}`);
+    expect(await subjectOf({ dataFor })).toContain('Kestrel Cycles');
+    // The reader left out, the mail falls back as the name does without it: what the fix keeps from happening in compose.
+    expect(await subjectOf(undefined)).toContain('Host Server GmbH');
     // Written in Studio, the business wins over the app's settings, for its own install alone.
     const written = await ok('b', 'PUT', `/legal/apps/${bKey}/identity`, { name: 'Oaktide Tea GmbH', address: 'Marktplatz 2\n20095 Hamburg', email: 'legal@oaktide.example', profession: { chamber: 'IHK Hamburg', rulesUrl: '' } });
     expect(written).toMatchObject({ source: 'studio', identity: { name: 'Oaktide Tea GmbH', profession: { chamber: 'IHK Hamburg' } } });

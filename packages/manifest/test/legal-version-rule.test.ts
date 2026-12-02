@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LEGAL_FLOOR, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { LEGAL_FLOOR, LEGAL_VERSION_WRITTEN_ALONE, WORD_FLOORS, installFloorWords, legalVersionEntryIssues, validateManifest } from '../src/index.js';
+import { LEDGER, LEDGER_KIT } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a manifest bent per test
 
@@ -115,8 +116,55 @@ describe("an order's legal texts version (rules.legalVersion)", () => {
     expect(messages(shop({ entry: { writable: undefined } })).join()).toContain('name what the entry writes');
     expect(messages(shop({ entry: { writable: ['email', 'legal_version', 'terms_accepted_at'] } })).join()).toContain('"terms_accepted_at" is decided by Adminium and cannot be written publicly');
     expect(messages(shop({ entry: { writable: ['email', 'legal_version', 'legal_version_assumed'] } })).join()).toContain('"legal_version_assumed" is decided by Adminium');
+    // Said by the order-version check itself too, for any entry that writes rows (a PATCH as well).
+    expect(legalVersionEntryIssues(shop({ entry: { writable: ['email', 'legal_version', 'terms_accepted_at', 'legal_version_assumed'] } }) as never)).toEqual([
+      { path: ['publicAccess', 0, 'writable'], message: '"terms_accepted_at" is the moment the customer accepted the texts, which Adminium writes beside "legal_version": an entry never writes it' },
+      { path: ['publicAccess', 0, 'writable'], message: '"legal_version_assumed" is the mark that the version was taken for the customer, which Adminium writes beside "legal_version": an entry never writes it' },
+    ]);
+    expect(legalVersionEntryIssues(shop({ entry: { methods: ['PATCH'], writable: ['email', 'terms_accepted_at'] } }) as never).map((issue) => issue.message).join()).toContain('"terms_accepted_at" is the moment');
+    expect(legalVersionEntryIssues(shop() as never)).toEqual([]);
     // An entry that only reads them asks nothing.
     expect(messages(shop({ entry: { methods: ['GET'], writable: undefined, select: ['id'] } }))).toEqual([]);
+  });
+});
+
+describe('an order-version table written inside another row\'s save', () => {
+  it('is never a child row of a public create, at any level', () => {
+    const baskets = shop();
+    baskets['requiredSchema']['tables'].push({ ref: 'baskets', columns: [id, text('note')] }, { ref: 'basket_notes', columns: [id, { ref: 'basket_id', type: 'fk', references: 'baskets' }, text('note')] });
+    baskets['requiredSchema']['tables'][1]['columns'].push({ ref: 'basket_id', type: 'fk', references: 'baskets', nullable: true });
+    baskets['publicAccess'].push({
+      table: 'baskets',
+      methods: ['POST'],
+      select: ['id'],
+      writable: ['note'],
+      children: { orders: { via: 'basket_id', writable: ['email', 'legal_version'], max: 3 } },
+    });
+    expect(messages(baskets).join('\n')).toContain(`publicAccess.1.children.orders: "orders" ${LEGAL_VERSION_WRITTEN_ALONE}: its rows cannot come below another row's create`);
+    // Two levels down too; and a create of the table itself, with children of its own, is asked nothing.
+    expect(
+      legalVersionEntryIssues({
+        requiredSchema: baskets['requiredSchema'],
+        publicAccess: [
+          { table: 'baskets', methods: ['POST'], writable: ['note'], children: { basket_notes: { via: 'basket_id', children: { orders: { via: 'basket_id' } } } } },
+          { table: 'orders', methods: ['POST'], writable: ['email', 'legal_version'], children: { basket_notes: { via: 'basket_id' } } },
+        ],
+      }),
+    ).toEqual([{ path: ['publicAccess', 0, 'children', 'basket_notes', 'children', 'orders'], message: `"orders" ${LEGAL_VERSION_WRITTEN_ALONE}: its rows cannot come below another row's create` }]);
+  });
+
+  it("is never a table a ledger's postings write", () => {
+    const kit = structuredClone(LEDGER_KIT) as unknown as { requiredSchema: { tables: { ref: string; columns: Doc[] }[] }; addOn: Doc };
+    kit.addOn = { ...kit.addOn, ledgers: [structuredClone(LEDGER)] };
+    const ledgerIssues = (doc: unknown) => {
+      const read = validateManifest(doc);
+      return read.ok ? [] : read.issues.filter((issue) => issue.message.includes(LEGAL_VERSION_WRITTEN_ALONE)).map((issue) => `${issue.path}: ${issue.message}`);
+    };
+    expect(ledgerIssues(kit)).toEqual([]);
+    kit.requiredSchema.tables
+      .find((one) => one.ref === 'entries')!
+      .columns.push({ ref: 'legal_version', type: 'text', maxLength: 36, nullable: true, rules: { legalVersion: true } });
+    expect(ledgerIssues(kit)).toEqual([`addOn.ledgers.0.writes.entries: "entries" ${LEGAL_VERSION_WRITTEN_ALONE}: a ledger's postings cannot write it`]);
   });
 });
 

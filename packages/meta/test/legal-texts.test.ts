@@ -275,6 +275,16 @@ for (const dialect of TEST_DIALECTS) {
       expect(await counts.take(b, 'receipt', '2026-12-02', 4)).toBe(true);
       expect(await counts.used(b, 'receipt', '2026-12-02')).toBe(1);
       await expect(counts.take(a, 'receipt', '2 Dec', 4)).rejects.toThrow('YYYY-MM-DD');
+      // A place given back (its message was not kept) is free again; never below nothing.
+      await counts.giveBack(a, 'receipt', '2026-12-02');
+      expect(await counts.used(a, 'receipt', '2026-12-02')).toBe(3);
+      expect(await counts.take(a, 'receipt', '2026-12-02', 4)).toBe(true);
+      expect(await counts.take(a, 'receipt', '2026-12-02', 4)).toBe(false);
+      await counts.giveBack(b, 'receipt', '2026-12-04');
+      expect(await counts.used(b, 'receipt', '2026-12-04')).toBe(0);
+      await counts.giveBack(b, 'receipt', '2026-12-02');
+      await counts.giveBack(b, 'receipt', '2026-12-02');
+      expect(await counts.used(b, 'receipt', '2026-12-02')).toBe(0);
     });
   });
 }
