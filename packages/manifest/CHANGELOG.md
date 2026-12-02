@@ -1,5 +1,11 @@
 # @adminium/manifest
 
+## 0.3.85
+
+### Patch Changes
+
+- @adminium/add-on-contracts@0.3.85
+
 ## 0.3.84
 
 ### Patch Changes

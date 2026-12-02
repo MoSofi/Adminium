@@ -1,5 +1,0 @@
----
-'@adminium/server': patch
----
-
-**A new row that leaves its side of a `linkable.same` pair out is judged as it will be stored.** A link whose named row must hold what the written row holds (`linkable.same`) compared the linked row with the values the write sent, merged with the stored row. A create that left its own column out therefore matched nothing and was refused `not-allowed`, though the database fills that column with its default. The Online Shop's orders pair `offer_id` with `pickup` (default false): an order made by CSV import or through the API without `pickup` named a parcel offer and was refused. A create now takes the column's literal database default for a pair it does not send, the way a `requiredWhen` rule already reads the other column's default. A change still reads the row as stored, and a column with no literal default (a clock, an expression, none) is judged as before. On SQLite, PostgreSQL and MySQL, on every door: a form, the API, an import and a rule's write.
