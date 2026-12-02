@@ -17,6 +17,9 @@
  *  - A deal out of a rep's reach is answered as a deal that is not there,
  *    before the rule is asked, whichever contact the visit names.
  *  - A rule's write and an import are held to it; Studio checks the pairs.
+ *  - A new row that leaves its side of a pair out is judged with the column's
+ *    database default there, as it will be stored: an order that does not say
+ *    `pickup` is a parcel and may name a parcel offer, by form, API or import.
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import { automationsRepo, snapshotsRepo } from '@adminium/meta';
@@ -69,6 +72,16 @@ function crm(): Record<string, unknown> {
             { ref: 'deal_id', type: 'fk', references: 'deals' },
             { ref: 'contact_id', type: 'fk', references: 'contacts', nullable: true, rules: { linkable: { same: [{ column: 'company_id', as: 'deal_id.company_id' }] } } },
             { ref: 'note', type: 'text', maxLength: 80, nullable: true },
+          ],
+        },
+        // A shop's shipping offers and orders: an order and its offer agree on pickup, and both are parcels unless they say so.
+        { ref: 'offers', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'pickup', type: 'bool', default: false }] },
+        {
+          ref: 'orders',
+          columns: [
+            id,
+            { ref: 'pickup', type: 'bool', default: false },
+            { ref: 'offer_id', type: 'fk', references: 'offers', nullable: true, rules: { linkable: { same: [{ column: 'pickup', as: 'pickup' }] } } },
           ],
         },
       ],
@@ -202,6 +215,51 @@ for (const [dialect, reachable] of LEGS) {
       const step = (typeof trace === 'string' ? (JSON.parse(trace) as { steps: { nodeId: string; log: string | null }[] }) : (trace as { steps: { nodeId: string; log: string | null }[] })).steps.find((one) => one.nodeId === 'book')!;
       expect(step.log).toBe('Some values were refused.');
       expect((await s.rows(`SELECT contact_id FROM crm_site_visits WHERE note = 'booked by a rule'`)).map((row) => Number(row['contact_id']))).toEqual([3]);
+    });
+
+    it('judges a new row that leaves its side out with the column’s database default, on every door', async () => {
+      await s.rows(`INSERT INTO crm_offers (id, name, pickup) VALUES (1, 'Parcel', ${dialect === 'postgres' ? 'false' : '0'}), (2, 'Collect', ${dialect === 'postgres' ? 'true' : '1'})`);
+      const orders = async (): Promise<number[][]> =>
+        (await s.rows('SELECT id, offer_id, pickup FROM crm_orders ORDER BY id')).map((row) => [Number(row['id']), Number(row['offer_id']), row['pickup'] === true || Number(row['pickup']) === 1 ? 1 : 0]);
+      const refusedOffer = { code: 'VALIDATION_FAILED', details: { fields: { offer_id: { code: 'not-allowed' } } } };
+      // No pickup said: stored as a parcel, so a parcel offer is taken and a pickup offer is not.
+      expect(said(await s.make('owner', 'orders', { id: 1, offer_id: 1 }))).toBe('ok');
+      expect(errorOf(await s.make('owner', 'orders', { id: 2, offer_id: 2 }))).toMatchObject(refusedOffer);
+      // Said, it is judged as said.
+      expect(said(await s.make('owner', 'orders', { id: 3, offer_id: 2, pickup: true }))).toBe('ok');
+      expect(errorOf(await s.make('owner', 'orders', { id: 4, offer_id: 1, pickup: true }))).toMatchObject(refusedOffer);
+      expect(said(await s.make('owner', 'orders', { id: 5, offer_id: 1, pickup: false }))).toBe('ok');
+      // A change reads the row as stored, never the default: the pickup order may not move to a parcel offer without saying so.
+      expect(errorOf(await s.change('owner', 'orders', 3, { offer_id: 1 }))).toMatchObject(refusedOffer);
+      expect(said(await s.change('owner', 'orders', 3, { offer_id: 1, pickup: false }))).toBe('ok');
+
+      // An import whose file has no pickup column: the same answer per line.
+      const call = (method: 'GET' | 'POST', url: string, payload?: unknown, headers: Record<string, string> = {}) =>
+        s.app.inject({ method, url: `/api/v1/${url}`, headers: { cookie: s.cookie['owner']!, ...headers }, ...(payload === undefined ? {} : { payload: payload as never }) });
+      const uploaded = await call('POST', 'imports/upload?filename=orders.csv', 'id,offer_id\n11,1\n12,2\n', { 'content-type': 'text/csv' });
+      expect(uploaded.statusCode, uploaded.body).toBe(201);
+      const made = await call('POST', 'imports', {
+        fileId: (uploaded.json() as { data: { fileId: string } }).data.fileId,
+        connectionId: s.connectionId,
+        table: s.t('orders'),
+        mapping: { columns: ['id', 'offer_id'].map((name) => ({ from: name, to: name })) },
+        options: { skipInvalid: true, mode: 'insert' },
+      });
+      expect(made.statusCode, made.body).toBe(201);
+      const importId = (made.json() as { data: { import: { id: string } } }).data.import.id;
+      const preview = (await call('GET', `imports/${importId}/preview`)).json() as { data: { lines: { row: number; status: string; column?: string }[] } };
+      expect(preview.data.lines.map((line) => [line.row, line.status, line.column ?? null])).toEqual([
+        [1, 'new', null],
+        [2, 'refused', 'offer_id'],
+      ]);
+      expect((await call('POST', `imports/${importId}/run`)).statusCode).toBe(202);
+      await s.jobs();
+      expect(await orders()).toEqual([
+        [1, 1, 0],
+        [3, 1, 0],
+        [5, 1, 0],
+        [11, 1, 0],
+      ]);
     });
 
     it('holds an import to it, and Studio checks the pairs an operator writes', async () => {

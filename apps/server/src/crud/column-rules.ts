@@ -334,6 +334,13 @@ export interface LinkableSame {
   column: string;
   own: string;
   far?: { table: string; key: string; keyType?: string; column: string } | undefined;
+  /**
+   * What the database stores in `own` when a new row leaves it out: its
+   * literal default, read as the write path reads one. A create judged
+   * without `own` is judged as the row will be stored, not as the request
+   * spelled it. Absent when the column has no literal default.
+   */
+  ownDefault?: unknown;
 }
 
 /**
@@ -937,15 +944,18 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       let sides = true;
       for (const pair of pairs) {
         const [own, farColumn] = pair.as.split('.') as [string, string | undefined];
-        if (!columns.some((other) => other.name === own)) sides = false;
-        else if (farColumn === undefined) same.push({ column: pair.column, own });
+        const ownColumn = columns.find((other) => other.name === own);
+        const stored = literalDefault(ownColumn?.default, ownColumn?.logicalType);
+        const given = stored === undefined ? {} : { ownDefault: stored };
+        if (ownColumn === undefined) sides = false;
+        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given });
         else {
           const hop = linkOf(own);
           const far = hop === undefined ? undefined : target.view?.model?.tables.find((table) => table.id === hop.to.tableId);
           if (hop === undefined || far === undefined || !far.columns.some((other) => other.name === farColumn)) sides = false;
           else {
             const farKeyType = far.columns.find((other) => other.name === hop.to.columns[0])?.logicalType;
-            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn } });
+            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given });
           }
         }
       }

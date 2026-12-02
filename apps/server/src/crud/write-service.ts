@@ -2922,9 +2922,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (found === undefined) continue;
       let meets = rule.where.every((condition) => holds(condition, found));
       // Each pair: the named row's column holds what the written row holds, as the write leaves it. An empty side matches nothing.
+      // A create that leaves the row's side out is stored with the column's database default there, so it is judged with it.
       for (const pair of rule.same) {
         if (!meets) break;
-        const ours = await sameSideOf(target, pair, { ...(stored ?? {}), ...values });
+        const defaulted = action === 'create' && !Object.prototype.hasOwnProperty.call(values, pair.own) && pair.ownDefault !== undefined ? { [pair.own]: pair.ownDefault } : {};
+        const ours = await sameSideOf(target, pair, { ...defaulted, ...(stored ?? {}), ...values });
         const theirs = found[pair.column];
         meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && sameValue(ours, theirs);
       }
