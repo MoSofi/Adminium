@@ -86,9 +86,10 @@ describe('the words a mail takes', () => {
   const box = { table: 'messages', columns: { kind: 'kind', status: 'status', to: 'to' }, recipient: { via: 'customer_id', table: 'customers', email: 'email' }, kinds: { ask: 'studio-ask' } };
   it('a review link names its kinds, its link and a plain path', () => {
     expect(outboxSchema.safeParse({ ...box, reviewLinks: { kinds: ['ask'], link: 'visit', page: '/review' } }).success).toBe(true);
-    for (const page of ['https://evil.example/', '/review?x=1', '/review#t', 'review']) {
+    for (const page of ['https://evil.example/', '/review?x=1', '/review#t', 'review', '//review', `/${'-'.repeat(190)}!`]) {
       expect(outboxSchema.safeParse({ ...box, reviewLinks: { kinds: ['ask'], link: 'visit', page } }).success, page).toBe(false);
     }
+    for (const page of ['/', '/review/', '/a/b', '/a/b/']) expect(outboxSchema.safeParse({ ...box, reviewLinks: { kinds: ['ask'], link: 'visit', page } }).success, page).toBe(true);
   });
   it('a template may carry a calendar entry', () => {
     const template = { key: 'studio-ask', name: 'Ask', calendar: { link: 'visit' }, locales: { 'en-US': { subject: 'x', blocks: [{ block: 'email.text', data: { text: 'x' } }] } } };
