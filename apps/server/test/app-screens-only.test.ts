@@ -19,6 +19,7 @@ import {
   rolesRepo,
   settingsRepo,
   usersRepo,
+  userPrefsRepo,
   assistantSessionsRepo,
   type MetaDb,
 } from '@adminium/meta';
@@ -311,6 +312,38 @@ describe('someone who opens only an app’s own screens', () => {
     const config = await get('/apps/clients/staff/surface-config.json', cookie);
     expect(config.statusCode, config.body).toBe(200);
     expect(config.json()).toMatchObject({ user: { email: 'dan@example.com', name: 'Cara Cashier' }, csrfToken: expect.any(String) });
+    // Nothing chosen: the workspace's language, direction and look.
+    expect(config.json()).toMatchObject({ locale: 'en-US', dir: 'ltr', theme: 'system' });
+  });
+
+  it('finds their own language and light or dark look in the staff config, as they saved them', async () => {
+    const cookie = await person('ida@example.com', [{ screensOnly: true }]);
+    const me = await get('/api/v1/me', cookie);
+    const userId = me.json().data.user.id as string;
+    await userPrefsRepo(meta).set(userId, { locale: 'de_DE', theme: 'dark' });
+    const config = await get('/apps/clients/staff/surface-config.json', cookie);
+    expect(config.statusCode, config.body).toBe(200);
+    expect(config.json()).toMatchObject({ locale: 'de-DE', dir: 'ltr', theme: 'dark' });
+    // Saved from the screens themselves: their own preferences are theirs to change, with the token the config gives.
+    const csrf = config.json().csrfToken as string;
+    const saved = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/me/prefs',
+      headers: { cookie, origin: 'http://localhost', 'x-adminium-csrf': csrf },
+      payload: { locale: 'ar_EG', theme: 'light' },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().data.resolved).toMatchObject({ locale: 'ar_EG', dir: 'rtl', theme: 'light' });
+    const again = await get('/apps/clients/staff/surface-config.json', cookie);
+    expect(again.json()).toMatchObject({ locale: 'ar-EG', dir: 'rtl', theme: 'light' });
+    // Cleared back to the workspace's.
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/me/prefs',
+      headers: { cookie, origin: 'http://localhost', 'x-adminium-csrf': csrf },
+      payload: { locale: null, theme: null },
+    });
+    expect(cleared.json().data.resolved).toMatchObject({ locale: 'en_US', theme: 'system' });
   });
 
   it('is sent to the app’s own address when its staff screens have one', async () => {
