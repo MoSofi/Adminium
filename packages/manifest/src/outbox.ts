@@ -500,7 +500,7 @@ export const outboxSchema = z
       .object({
         kinds: z.array(z.string().min(1).max(40)).min(1).max(8),
         link: z.string().min(1).max(40),
-        page: z.string().max(200).regex(/^\/(?:[A-Za-z0-9._~-]+\/?)*$/, 'a path on the app\'s customer side, such as "/review": no query, no fragment'),
+        page: z.string().max(200).regex(/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*$/, 'a path on the app\'s customer side, such as "/review": no query, no fragment'),
       })
       .strict()
       .optional(),
