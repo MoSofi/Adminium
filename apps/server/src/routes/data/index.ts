@@ -1523,7 +1523,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               },
             }),
         // The price the desk showed, against the record as the save leaves it (a save only).
-        ...(guards.expect === undefined ? {} : { expect: (_db, made, rows, adjusted) => checked(guards.expect!, made, () => pricedAs(request, ctx, adjusted, rows)) }),
+        ...(guards.expect === undefined ? {} : { expect: (db, made, rows, adjusted) => checked(guards.expect!, made, () => pricedAs(request, ctx, adjusted, rows, db)) }),
         // The record an earlier save under the same retry key made: answered again, nothing made.
         ...(guards.retry === undefined
           ? {}
@@ -1615,7 +1615,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     /** Whether a save asked an order's price. */
     const pricedBy = (adjusted: readonly AdjustedOrder[] | undefined): boolean => adjusted !== undefined && adjusted.length > 0;
     /** What a reply says of a price that was asked: the reductions, named in the reader's language; nothing when none was asked. */
-    async function pricedAs(request: FastifyRequest, ctx: DataContext, adjusted: readonly AdjustedOrder[] | undefined, tree?: readonly TreeWritten[]): Promise<PriceAnswer> {
+    /**
+     * `db` is the save's own transaction when it is asked from inside one (a
+     * refused price check): the order it reads was written there and is not
+     * committed. Read through the outer handle, SQLite waited on the write lock
+     * the transaction itself held, and the request never answered.
+     */
+    async function pricedAs(request: FastifyRequest, ctx: DataContext, adjusted: readonly AdjustedOrder[] | undefined, tree?: readonly TreeWritten[], db: Kysely<SourceDatabase> = ctx.db): Promise<PriceAnswer> {
       if (!pricedBy(adjusted)) return {};
       // An order's reductions are told to somebody who may read the order: a role that only writes its lines is told nothing of them.
       const readable: AdjustedOrder[] = [];
@@ -1623,7 +1629,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (!(await request.can(`table:${ctx.connectionId}:${one.table}:read`))) continue;
         // …and who reaches that order: a line written under one out of the caller's reach tells them nothing of its price.
         const order = ctx.rows === null ? null : ctx.view.linkTable(one.table);
-        if (order !== null && order.primaryKey.length === 1 && (await fetchVisible(ctx.rows!, ctx.db, order, { [order.primaryKey[0]!]: one.key }, 'read')) === undefined) continue;
+        if (order !== null && order.primaryKey.length === 1 && (await fetchVisible(ctx.rows!, db, order, { [order.primaryKey[0]!]: one.key }, 'read')) === undefined) continue;
         readable.push(one);
       }
       if (readable.length === 0) return {};
@@ -4145,7 +4151,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const inside = agrees === null ? {} : { inside: agrees };
       // The price the desk showed for the change, against the record as the change leaves it.
       const check = await changeCheck(ctx, body.expect);
-      const priced = check === null ? {} : { expect: (_db: Kysely<SourceDatabase>, after: Row, adjusted?: readonly AdjustedOrder[]) => checked(check, after, () => pricedAs(request, ctx, adjusted)) };
+      const priced = check === null ? {} : { expect: (db: Kysely<SourceDatabase>, after: Row, adjusted?: readonly AdjustedOrder[]) => checked(check, after, () => pricedAs(request, ctx, adjusted, undefined, db)) };
       // Rows below a child row come with a new record only.
       if (Object.values(sentChildren ?? {}).some((rows) => rows.some((row) => Object.keys(row.children ?? {}).length > 0))) {
         throw new ValidationFailedError('Rows below a child row are written with a new record only.', { code: 'not-allowed' });
