@@ -6,7 +6,7 @@
  * link is dropped by the move.
  */
 import { describe, expect, it } from 'vitest';
-import { checkTarget, MAILTO_MAX } from '../src/target.js';
+import { checkTarget, linkShapeSafe, MAILTO_MAX } from '../src/target.js';
 
 // One app lets an owner link to a list of its pages; the other to any of its route ids.
 const OWNER_ROUTES = ['shop', 'pieces', 'postage', 'care', 'about', 'ask', 'order', 'again', 'wrong'];
@@ -61,5 +61,79 @@ describe('the one mailto rule', () => {
   it('shows a lookalike host in its written-out form', () => {
     expect(owner('https://exаmple.com/')).toBe('https://xn--exmple-4nf.com/');
     expect(owner(`https://example.com/${'a'.repeat(3000)}`)).toBeNull();
+  });
+});
+
+// What a script link, a path or a hidden character looks like, in every case and dress.
+const HOSTILE = [
+  'javascript:alert(1)',
+  'JaVaScRiPt:alert(1)',
+  'javascript:alert',
+  'javascript:document.cookie',
+  '\x01javascript:alert(1)',
+  'java\tscript:alert(1)',
+  '\u202ejavascript:alert(1)',
+  'sh\u200bop',
+  'vbscript:msgbox',
+  'data:text/html,<script>alert(1)</script>',
+  'DATA:text/html;base64,PHNjcmlwdD4=',
+  'blob:https://evil.example/x',
+  'file:///etc/passwd',
+  'http://evil.example',
+  'https:evil.example',
+  'https:/evil.example',
+  '//evil.example',
+  '/\\evil.example',
+  '\\evil.example',
+  '\\\\evil.example',
+  '/shop',
+  'shop\\x',
+  'about:blank',
+  'tel:+15551234',
+];
+
+describe('an owner’s link, with a route test that says yes to anything', () => {
+  const anything = (raw: string) => checkTarget(raw, { routes: () => true });
+
+  it('never asks the test about a scheme, a path, a backslash or a hidden character', () => {
+    const asked: string[] = [];
+    for (const bad of HOSTILE) expect(checkTarget(bad, { routes: (id) => (asked.push(id), true) }), JSON.stringify(bad)).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it('still asks it about a plain route id or a scoped one', () => {
+    expect(anything('shop')).toBe('shop');
+    expect(anything('product:basalt-shell')).toBe('product:basalt-shell');
+    expect(anything('page:the-pieces')).toBe('page:the-pieces');
+    // Written like a scope but carrying more than a plain code: not a route id.
+    expect(anything('product:a(1)')).toBeNull();
+    expect(anything('product:a:b')).toBeNull();
+  });
+
+  it('keeps the addresses it always kept', () => {
+    expect(anything('https://example.com/sale')).toBe('https://example.com/sale');
+    expect(anything('mailto:hello@example.com')).toBe('mailto:hello@example.com');
+    expect(checkTarget('tel:+15551234', { routes: () => true, tel: true })).toBe('tel:+15551234');
+  });
+});
+
+describe('a mailto link can’t carry a header', () => {
+  it('refuses an encoded line break or other control character', () => {
+    for (const bad of ['mailto:victim@b.example%0aSubject:hi', 'mailto:victim@b.example%0D%0ABcc:c', 'mailto:a%0d@b.example', 'mailto:a@b.example%00', 'mailto:a@b.example%7F', 'mailto:a@b.example%1b']) expect(owner(bad), bad).toBeNull();
+  });
+
+  it('keeps every other character it kept: any but a space and @?#/ on each side', () => {
+    for (const good of ["mailto:o'brien+shop@b.example", 'mailto:a%20b@c.example', 'mailto:a.b-c_d!$&*=^`{|}~@x.example', 'mailto:a%2Fb@c.example']) expect(owner(good), good).toBe(good);
+    expect(owner(`mailto:${'a'.repeat(MAILTO_MAX - 'mailto:@b.example'.length)}@b.example`)).not.toBeNull();
+  });
+});
+
+describe('the renderer’s last word on a link’s shape', () => {
+  it('lets through a route id, an anchor and the allowed addresses', () => {
+    for (const good of ['shop', 'product:basalt-shell', '#sk-story', 'https://example.com/', 'mailto:a@b.example', 'tel:+15551234']) expect(linkShapeSafe(good), good).toBe(true);
+  });
+
+  it('refuses what checkTarget refuses before it asks the routes', () => {
+    for (const bad of [...HOSTILE.filter((one) => one !== 'tel:+15551234'), '', 'a b', 'mailto:a@b.example%0a', 'mailto:nobody', 'https://user:pw@example.com']) expect(linkShapeSafe(bad), JSON.stringify(bad)).toBe(false);
   });
 });
