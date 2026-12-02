@@ -124,6 +124,8 @@ The session `useStaff()` gives:
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](#whether-a-rule-is-switched-on) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
+| `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the workspace's when they chose none. See [below](#the-persons-language-and-look) |
+| `savePrefs({ locale?, theme? })` | Saves the person's own language or look, and answers `{ locale, dir, theme }` now in force |
 | `settings` | The app's settings values |
 | `timezone`, `timezoneIsFallback`, `currency` | The venue's, see below |
 | `tables` | The real name of each table in the database |
@@ -148,6 +150,36 @@ people are mentioned, without bundling it: see
 The person must hold a role that may open the app's staff screens (`app:@:staff` in the app's
 `roles.json`), and their grants on the app's tables decide what the reads and writes above may do.
 See [App roles and staff access](/guides/apps/roles-and-staff-access/).
+
+### The person's language and look
+
+The session carries what the person chose in Adminium, so a staff side opened on its own (a till on a
+tablet, not inside the dashboard) can speak and look as the rest of Adminium does to them:
+
+```ts
+document.documentElement.lang = staff.locale; // 'de-DE'
+document.documentElement.dir = staff.dir; // 'ltr' or 'rtl'
+const dark = staff.theme === 'dark' || (staff.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.classList.toggle('dark', dark);
+```
+
+`theme` is `system` when the person follows their device. The same three are in `surface-config.json`
+as `locale`, `dir` and `theme`, for a screen built without this module.
+
+A screen may offer a switch. `savePrefs` saves the person's own choice, as the dashboard's settings
+do, and answers what is now in force; the session's `locale`, `dir` and `theme` follow:
+
+```ts
+const now = await staff.savePrefs({ theme: 'dark' }); // { locale: 'de-DE', dir: 'ltr', theme: 'dark' }
+await staff.savePrefs({ locale: 'fr-FR' });
+await staff.savePrefs({ locale: null, theme: null }); // back to the workspace's
+```
+
+`locale` must be a language this Adminium has. Draw the screen again from the answer: nothing else is
+told, and the dashboard picks the change up the next time it loads. Someone who opens only an app's
+screens may save their own preferences too. Without this module, it is `PATCH /api/v1/me/prefs` with
+`{ "locale": "fr_FR", "theme": "dark" }` (a locale as Adminium writes it, with `_`), the
+`csrfToken` from `surface-config.json` as `X-Adminium-CSRF`, and the cookie.
 
 ### Whether a rule is switched on
 

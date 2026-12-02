@@ -217,6 +217,32 @@ describe('a staff side', () => {
     await expect((await refused.session).rules()).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
   });
 
+  it('reads the person’s language, its direction and their look, and falls back when the server does not say', async () => {
+    const net = scripted({ 'GET /surface-config.json': () => ({ body: { ...STAFF_CONFIG, locale: 'ar-EG', dir: 'rtl', theme: 'dark' } }) });
+    expect(await connectStaff({ fetch: net.fetch, pathname: '/' })).toMatchObject({ locale: 'ar-EG', dir: 'rtl', theme: 'dark' });
+    // An older server says none of them.
+    const older = scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) });
+    expect(await connectStaff({ fetch: older.fetch, pathname: '/' })).toMatchObject({ locale: 'en-US', dir: 'ltr', theme: 'system' });
+  });
+
+  it('saves the person’s language and look with their token, as Adminium writes a locale, and follows the answer', async () => {
+    const { net, session } = connect({
+      'PATCH /api/v1/me/prefs': () => ({ body: { data: { prefs: {}, resolved: { locale: 'de_DE', dir: 'ltr', theme: 'light', accent: 'indigo' } } } }),
+    });
+    const staff = await session;
+    expect(await staff.savePrefs({ locale: 'de-DE', theme: 'light' })).toEqual({ locale: 'de-DE', dir: 'ltr', theme: 'light' });
+    expect(staff).toMatchObject({ locale: 'de-DE', dir: 'ltr', theme: 'light' });
+    const saved = net.calls[1]!;
+    expect(saved).toMatchObject({ method: 'PATCH', url: '/api/v1/me/prefs', body: { locale: 'de_DE', theme: 'light' } });
+    expect(saved.headers['x-adminium-csrf']).toBe('tok-1');
+    // `null` goes back to the workspace's; what is left out is not sent.
+    await staff.savePrefs({ theme: null });
+    expect(net.calls[2]?.body).toEqual({ theme: null });
+    // Refused: the server's own words and code.
+    const refused = connect({ 'PATCH /api/v1/me/prefs': () => ({ status: 400, body: { error: { code: 'VALIDATION_FAILED', message: 'theme is not one of system, light, dark' } } }) });
+    await expect((await refused.session).savePrefs({ theme: 'dark' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400 });
+  });
+
   it('falls back to UTC, flagged, when the database has no zone — never the browser’s', async () => {
     const net = scripted({ 'GET /surface-config.json': () => ({ body: { ...STAFF_CONFIG, timezone: null } }) });
     expect(await connectStaff({ fetch: net.fetch, pathname: '/' })).toMatchObject({ timezone: 'UTC', timezoneIsFallback: true });
@@ -274,6 +300,13 @@ describe('sample rows held in memory', () => {
     await staff.remove('items', 1);
     expect((await staff.list('items')).rows.map((row) => row['id'])).toEqual([2, 3]);
     await expect(staff.get('items', 99)).rejects.toThrow(/not there/);
+  });
+
+  it('starts in US English and the device’s look, and remembers a change on the page only', async () => {
+    const staff = demoStaff({});
+    expect(staff).toMatchObject({ locale: 'en-US', dir: 'ltr', theme: 'system' });
+    expect(await staff.savePrefs({ locale: 'ar_EG', theme: 'dark' })).toEqual({ locale: 'ar-EG', dir: 'rtl', theme: 'dark' });
+    expect(await staff.savePrefs({ locale: null })).toEqual({ locale: 'en-US', dir: 'ltr', theme: 'dark' });
   });
 
   it('works out the common directives of a sample file, near enough to look at a screen', () => {
