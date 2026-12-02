@@ -711,6 +711,12 @@ export interface EffectiveColumn extends ColumnModel {
   normalize?: 'trim' | 'email' | 'code';
   /** `column.retryKey`: where a staff create keeps its retry key (`clientKey`), as a hash. */
   retryKey?: true;
+  /**
+   * `column.legalVersion`: the legal texts a row was placed under, a
+   * version's id (`legal/order-version.ts`), with the columns Adminium writes
+   * beside it: when a customer accepted them, and whether they were assumed.
+   */
+  legalVersion?: { acceptedAt?: string | undefined; assumed?: string | undefined };
   /** `column.lookup`: filled from a code a person types. */
   lookup?: ColumnLookupRule;
   /** `column.band`: filled with the band a number of the row falls in. */
@@ -1875,6 +1881,18 @@ export function applyOverrides(
       case 'column.retryKey': {
         const column = columnOf(table, row.columnName);
         if (column !== undefined) column.retryKey = true;
+        break;
+      }
+      case 'column.legalVersion': {
+        const column = columnOf(table, row.columnName);
+        const rule = (value as { legalVersion?: unknown }).legalVersion;
+        if (column !== undefined) {
+          const sides = typeof rule === 'object' && rule !== null ? (rule as { acceptedAt?: unknown; assumed?: unknown }) : {};
+          column.legalVersion = {
+            ...(typeof sides.acceptedAt === 'string' ? { acceptedAt: sides.acceptedAt } : {}),
+            ...(typeof sides.assumed === 'string' ? { assumed: sides.assumed } : {}),
+          };
+        }
         break;
       }
       case 'column.bounds': {

@@ -52,7 +52,12 @@ import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest, normalizeHost }
 import { NulInRequest } from '../../security/nul-bytes.js';
 import { availabilityOf } from '../../surfaces/settings.js';
 import { ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS, audienceRefusal, customerSurfaceOf, type CustomerSurface } from '../../surfaces/customer-surfaces.js';
-import { AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig, everySurfaceDoor, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
+import { ALWAYS_OPEN_DOORS, AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig, everySurfaceDoor, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
+import { identityOf } from '../../legal/identity.js';
+import { installsOf } from '../../installs/resolve.js';
+import { legalInstallOf, legalWordOf } from '../../legal/store.js';
+import { legalForRefs, servedLegal } from '../../legal/served.js';
+import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
 import { blankOwnCopies, ownCopyTables } from '../../privacy/forget-copies.js';
@@ -162,7 +167,7 @@ import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { offeredRoles, withOpenDoors } from '../../rbac/app-parts.js';
-import { appOutboxesRepo, connectionTenantConfig } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
 import { reasonEntry } from '../../crud/removals.js';
@@ -269,6 +274,8 @@ import {
   publicVerifyBody,
   publicVerifyReply,
   publicConfigReply,
+  publicLegalReply,
+  publicLegalVersionParams,
   publicErrorReply,
   publicTextStandingReply,
   publicTextsReply,
@@ -971,6 +978,11 @@ function fail(
   return reply.code(status).send({ error: params === undefined ? { code, message } : { code, params, message } });
 }
 
+/** 409 for the legal texts version a write named (`legal/order-version.ts`): the page reads the texts again. */
+function legalRefused(reply: FastifyReply, error: LegalVersionRefused): FastifyReply {
+  return fail(reply, 409, error.code === 'LEGAL_VERSION_FIXED' ? 'LEGAL_VERSION_FIXED' : 'LEGAL_VERSION_MOVED', error.message, error.details as Record<string, unknown> | undefined);
+}
+
 /** 409 `PUBLIC_SLOT_BUSY`: a write that lost a race, told as a moment's wait. */
 function busy(reply: FastifyReply): FastifyReply {
   const refused = new PublicSlotRefused('PUBLIC_SLOT_BUSY');
@@ -1010,6 +1022,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * signed-in or invited customers, and this visitor is neither).
    */
   const shutOut = new WeakMap<FastifyRequest, 'closed' | 'gated'>();
+  /** Whether an install's app has legal texts (`legal`): a closed surface then still answers its config. */
+  const keepsLegalOpen = async (installId: string | null): Promise<boolean> => {
+    if (installId === null) return false;
+    const found = await installsOf(meta).findById(installId).catch(() => null);
+    return found !== null && legalWordOf(found.document) !== null;
+  };
+  /**
+   * The install a key's legal read answers for: the key's own install, else
+   * its app's install on the key's own database. Never a bare install of the
+   * app found elsewhere, never a server-wide one: partners stay apart.
+   */
+  const legalInstallOfKey = async (key: ResolvedKey): Promise<string | null> => {
+    if (key.managedBy === null) return null;
+    const manifests = installsOf(meta);
+    const own = key.installId === null || key.installId === undefined ? null : await manifests.findById(key.installId);
+    const found = own ?? (await manifests.findInScope(key.managedBy, key.connectionId));
+    return found === null || found.row.kind !== 'app' || found.row.status !== 'installed' || found.row.manifestKey !== key.managedBy ? null : found.row.id;
+  };
   const rowSurfaces = rowSurfacesRepo(meta);
   /**
    * A row a guest made on a surface other than surface one, recorded by its
@@ -1562,9 +1592,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         slidesFrom = null;
       }
       const named = (request.params as { ref?: unknown } | undefined)?.ref;
-      const everySurface = typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true;
       // The route as registered, without the API's own prefix (`/api/v1`).
       const route = (request.routeOptions.url ?? '').replace(/^\/api\/v\d+(?=\/public\/)/, '');
+      // An entry the app keeps open everywhere, or a door every surface keeps open (the legal texts).
+      const everySurface = (typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true) || ALWAYS_OPEN_DOORS.has(route);
       const audienceOf = (surface: CustomerSurface, asked: { everySurface: boolean; signInDoor: boolean }) =>
         audienceRefusal({
           surface,
@@ -1575,7 +1606,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const refusal =
         onSurface.surface === null ? (everySurface ? null : 'closed') : await audienceOf(onSurface.surface, { everySurface, signInDoor: SIGN_IN_DOORS.has(route) });
       // A closed surface keeps its config and its human check for an app that keeps entries open everywhere ("Cancel a contract").
-      const kept = refusal === 'closed' && everySurfaceDoor(route, key.scope) !== null;
+      const kept = refusal === 'closed' && everySurfaceDoor(route, key.scope, { legal: route === '/public/config' && (await keepsLegalOpen(onSurface.installId)) }) !== null;
       if (refusal !== null && !kept) {
         const said = AUDIENCE_REFUSALS[refusal];
         fail(reply, said.status, said.code, said.message, { surface: onSurface.id });
@@ -2295,8 +2326,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const assets = Object.values(config.refs).some((r) => (r.assets ?? []).length > 0) ? { assets: `/api/v1/public/assets/${ok.key.keyId}` } : {};
         // The server's clock when this was answered, so a page on a device with a wrong clock asks for the venue's today — never kept.
         const now = new Date().toISOString();
+        // What this key's own install takes of the legal texts: a build serving several installs sends a version only where this says so.
+        const kept = await servedLegal(meta, await legalInstallOfKey(ok.key));
+        const legal = kept === null ? {} : { legal: legalForRefs(kept, [...ok.key.scope.byRef.values()].filter((resource) => config.refs[resource.ref] !== undefined)) };
         void reply.header('cache-control', 'no-store');
-        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets } : { ...config, now, ...assets } });
+        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets, ...legal } : { ...config, now, ...assets, ...legal } });
       },
     );
 
@@ -3263,7 +3297,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       };
       const refuseTree = (error: unknown, at: TreePath): never => {
         // A hook's own refusal keeps its words; the engine giving up a writer in a lock race is a moment's wait, not a refusal.
-        if (error instanceof PublicWriteRefused || error instanceof PublicSlotRefused || error instanceof PublicPriceChanged || error instanceof HookRejectedError) throw error;
+        if (error instanceof PublicWriteRefused || error instanceof PublicSlotRefused || error instanceof PublicPriceChanged || error instanceof HookRejectedError || error instanceof LegalVersionRefused) throw error;
         // Another writer made the same new person first: the whole write runs again, once.
         if (error instanceof PersonRaced) throw error;
         // The person the address makes, refused as the entry's own column — the same for a known address as for a new one.
@@ -3544,6 +3578,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
         if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+        if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
         // A move an app's outbox refuses: named for the desk, never for a public caller.
         if (error instanceof OutboxMoveRefused) return refused();
         throw error;
@@ -3741,7 +3776,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                           child = row.record;
                         },
                         mapError: (error) => {
-                          if (error instanceof PublicWriteRefused || error instanceof PublicSlotRefused || error instanceof HookRejectedError) throw error;
+                          if (error instanceof PublicWriteRefused || error instanceof PublicSlotRefused || error instanceof HookRejectedError || error instanceof LegalVersionRefused) throw error;
                           return refuseWriteThrough(found.resource, 'create', found.table)(error);
                         },
                       });
@@ -3788,6 +3823,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // A lock race lost where no mapping watched (the commit of a child's create): a moment's wait.
           if (lostRace(error)) return busy(reply);
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+          if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           // A move an app's outbox refuses: named for the desk, never for a public caller.
           if (error instanceof OutboxMoveRefused) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           throw error;
@@ -4155,6 +4191,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           if (lostRace(error)) return busy(reply);
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+          if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           // A move an app's outbox refuses: named for the desk, never for a public caller.
           if (error instanceof OutboxMoveRefused) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           throw error;
@@ -4482,6 +4519,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+          if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           // A move an app's outbox refuses: named for the desk, never for a public caller.
           if (error instanceof OutboxMoveRefused) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           throw error;
@@ -4644,6 +4682,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           preparedUpdates = await writes.beforeEach('update', target, context, planned);
         } catch (error) {
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+          if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           // A move an app's outbox refuses: named for the desk, never for a public caller.
           if (error instanceof OutboxMoveRefused) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           // A table whose rows each hold a time slot takes them one at a time.
@@ -6365,6 +6404,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           if (lostRace(error)) return busy(reply);
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+          if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           throw error;
         }
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
@@ -6656,6 +6696,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               // Two writers at once, or the outbox held past the wait: nothing kept, and a moment later it goes.
               else if (lostRace(error) || heldBusy(error)) return busy(reply);
               else if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
+              else if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
               else {
                 request.log.warn({ err: error, ref: request.params.ref }, 'a new link could not be made');
                 return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
@@ -7028,6 +7069,61 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // and saying so would confirm a token was real.
         if (token !== null) await sessions.remove(hashPublishableKey(token));
         return reply.send({ data: {} });
+      },
+    );
+
+    /*
+     * THE LEGAL TEXTS of the install this key serves: the newest published
+     * version, its texts by kind, and the business the customers deal with.
+     * Open on every surface (closed, for signed-in customers only, switched
+     * off) whatever the app's entries say (`ALWAYS_OPEN_DOORS`). Never a
+     * draft, never another install's, never one that was uninstalled; an
+     * install with nothing published answers no version. Kept by nobody: a
+     * shared cache in front never answers one install's texts for another.
+     */
+    app.options('/public/legal', { schema: { hide: true } }, preflight);
+    app.options('/public/legal/versions/:number', { schema: { hide: true } }, preflight);
+    const legalAnswer = async (installId: string | null, number: number | null) => {
+      if (installId === null) return { version: null, publishedAt: null, texts: {}, identity: null };
+      const found = await installsOf(meta).findById(installId);
+      const install = found === null ? null : legalInstallOf(found);
+      if (install === null) return { version: null, publishedAt: null, texts: {}, identity: null };
+      const source = await legalTextsRepo(meta).sourceOfInstall(install.id);
+      const set = source === null ? null : number === null ? await legalTextsRepo(meta).latest(source.scope) : await legalTextsRepo(meta).version(source.scope, number);
+      if (number !== null && set === null) return null;
+      const identity = await identityOf({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }, install);
+      const texts: Record<string, { body: string; source: 'own' | 'server' }> = {};
+      for (const text of set?.texts ?? []) texts[text.kind] = { body: text.body, source: text.fromServerNumber === null ? 'own' : 'server' };
+      return { version: set?.number ?? null, publishedAt: set === null ? null : new Date(set.publishedAt).toISOString(), texts, identity: identity?.identity ?? null };
+    };
+
+    app.get(
+      '/public/legal',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { response: { 200: publicLegalReply, 401: publicErrorReply, 403: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        void reply.header('cache-control', 'no-store');
+        return reply.send({ data: (await legalAnswer(await legalInstallOfKey(ok.key), null))! });
+      },
+    );
+
+    app.get(
+      '/public/legal/versions/:number',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { params: publicLegalVersionParams, response: { 200: publicLegalReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        void reply.header('cache-control', 'no-store');
+        const answer = await legalAnswer(await legalInstallOfKey(ok.key), request.params.number);
+        if (answer === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return reply.send({ data: answer });
       },
     );
   };

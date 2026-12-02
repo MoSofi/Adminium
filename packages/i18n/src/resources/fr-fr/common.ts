@@ -181,7 +181,8 @@ export default {
     "teams": "Équipes",
     "otherDatabases": "Autres bases de données",
     "recordKeeping": "Conservation des données",
-    "texts": "SMS"
+    "texts": "SMS",
+    "legalTexts": "Textes juridiques"
   },
   "apps": {
     "frame": {

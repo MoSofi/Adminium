@@ -163,6 +163,10 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant } from '../crud/capacity-guard.js';
 import { pkLabel } from '../crud/records.js';
 import { settingsRow } from '../crud/settings-row.js';
+import { storedIdentityOf } from '../legal/identity.js';
+import { installLegalVars, rowLegalVars } from '../legal/mail-vars.js';
+import { legalInstallOf, legalWordOf } from '../legal/store.js';
+import { shippedTemplateOf, withMustCarry } from './must-carry.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { rowPictures, type ReadRow } from './row-pictures.js';
 import type { Row } from '../crud/mask.js';
@@ -1175,8 +1179,21 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       await put('practice', view.table(settings.table), record ?? {}, true);
       if (record !== undefined && settings.name !== undefined) practiceName = record[settings.name];
     }
+    // The install's own business as its owner wrote it in Studio › Legal texts, else its settings row's name.
+    const studioName = (await storedIdentityOf(deps.meta, box.row.manifestId))?.name?.trim();
     vars['appName'] =
-      typeof practiceName === 'string' && practiceName.trim() !== '' ? practiceName.trim() : String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+      studioName !== undefined && studioName !== ''
+        ? studioName
+        : typeof practiceName === 'string' && practiceName.trim() !== ''
+          ? practiceName.trim()
+          : String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+
+    // The legal texts each row it reads was placed under, and the install's own as published now (`legal/mail-vars.ts`).
+    for (const [prefix, { table, record }] of read) Object.assign(vars, await rowLegalVars(deps.meta, box.row.manifestId, prefix, table, record, vars, vars['appName']));
+    if (legalWordOf((await appFacts(box.row.manifestId)).manifest) !== null) {
+      const installed = await installsOf(deps.meta).findById(box.row.manifestId);
+      if (installed !== null) Object.assign(vars, await installLegalVars({ meta: deps.meta, dataFor: async () => db }, legalInstallOf(installed)));
+    }
 
     // No address to link to leaves the link out, rather than printing its placeholder.
     // The install's own addresses: a later install's guests and staff are at its slug.
@@ -1726,8 +1743,10 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const locale =
       (typeof language === 'string' && language !== '' ? negotiateLocale(language.replace(/_/g, '-')) : null) ?? (await recipientLocale(deps.meta, null));
     // The tell mail goes while its template is switched off: it is locked on while people are kept.
-    const template = tell !== null ? tell.template : await resolveEmailTemplate(deps.meta, templateKey, locale);
-    if (template === null) return { status: 'failed', error: 'The email is switched off, or has no text' };
+    const stored = tell !== null ? tell.template : await resolveEmailTemplate(deps.meta, templateKey, locale);
+    if (stored === null) return { status: 'failed', error: 'The email is switched off, or has no text' };
+    // A copy an operator edited still carries the blocks the app says every copy carries (`must-carry.ts`).
+    const template = tell !== null ? stored : withMustCarry(stored, shippedTemplateOf((await appFacts(box.row.manifestId)).manifest, templateKey, { key: box.appKey, slug: await slugOfInstall(box.row.manifestId) }), locale);
 
     // Marketing or service (the app's `outbox.classes`; an app built for an older Adminium says neither, and its mail is
     // service). Marketing mail skips the do-not-email list and those with no basis, and is refused while the sender is not

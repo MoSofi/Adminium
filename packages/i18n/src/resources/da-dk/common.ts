@@ -181,7 +181,8 @@ export default {
     "teams": "Teams",
     "otherDatabases": "Andre databaser",
     "recordKeeping": "Registrering",
-    "texts": "Sms"
+    "texts": "Sms",
+    "legalTexts": "Juridiske tekster"
   },
   "apps": {
     "frame": {

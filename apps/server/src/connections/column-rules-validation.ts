@@ -176,6 +176,7 @@ export function columnRuleIssue(
     | 'column.scale'
     | 'column.normalize'
     | 'column.retryKey'
+    | 'column.legalVersion'
     | 'column.bounds'
     | 'column.lookup'
     | 'column.band'
@@ -483,6 +484,19 @@ export function columnRuleIssue(
         const conditions = [...(bound.when ?? []), ...(Array.isArray(bound.strict) ? (bound.strict as { column?: unknown }[]) : [])];
         const missing = conditions.find((condition) => !table?.columns.some((c) => c.name === condition.column));
         if (missing !== undefined) return `${table?.name ?? 'This table'} has no column ${JSON.stringify(missing.column)}.`;
+      }
+      return null;
+    }
+
+    case 'column.legalVersion': {
+      // A version's id, kept as text; the moment and the mark beside it are columns of the same table.
+      if (!TEXTUAL_TYPES.has(column.logicalType)) return `The legal texts an order was placed under are kept as text; ${name} is ${column.logicalType}.`;
+      const rule = value['legalVersion'];
+      const table = model.tables.find((candidate) => candidate.columns.includes(column));
+      if (typeof rule === 'object' && rule !== null) {
+        for (const [what, ref] of Object.entries(rule as Record<string, unknown>)) {
+          if (typeof ref === 'string' && !(table?.columns ?? []).some((candidate) => candidate.name === ref)) return `${table?.name ?? 'This table'} has no column ${JSON.stringify(ref)} (${what}).`;
+        }
       }
       return null;
     }

@@ -634,6 +634,17 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The roles that would write and publish the install's legal texts (`legal:@:edit`). Absent when none. */
+  legalGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /**
    * The roles that would hold a right on the app's own labels
    * (`shipping:@:book`, `:cancel`, `:customs`), one entry per role and right.

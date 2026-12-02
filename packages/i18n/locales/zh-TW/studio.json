@@ -905,6 +905,9 @@
         "book": "在你設定的額度內購買標籤",
         "cancel": "申請退還標籤費用",
         "customs": "申報海關"
+      },
+      "legalGrants": {
+        "title": "角色可以撰寫法律文字"
       }
     },
     "installed": {
@@ -1008,7 +1011,8 @@
         "refund": "{roles} 可以退還客戶為此應用程式的記錄線上支付的款項。",
         "shippingBook": "{roles} 可以在你設定的限額內購買貨運標籤。",
         "shippingCancel": "{roles} 可以申請退還貨運標籤的費用。",
-        "shippingCustoms": "{roles} 可以為包裹申報海關。"
+        "shippingCustoms": "{roles} 可以為包裹申報海關。",
+        "legal": "{roles} 可以撰寫並發布此應用程式的法律文字以及客戶看到的商家資訊。"
       },
       "stopped": {
         "pages": "更新至 {to} 時在寫入頁面期間停止。沒有遺失任何內容；{from} 的頁面仍在。",
@@ -4782,7 +4786,6 @@
       "saveFailed": "隱私聲明未儲存。請重試。",
       "unset": "請填寫這兩項：表單、聊天和 Cookie 橫幅上線後，它們會顯示在其中。",
       "heading": "隱私聲明",
-      "name": "企業名稱",
       "namePlaceholder": "你公司的法定名稱",
       "url": "隱私聲明網址",
       "help": "顯示在每個表單、聊天和 Cookie 橫幅中。",
@@ -4794,7 +4797,9 @@
       "peopleFoundHeading": "您的隱私聲明還必須寫明",
       "peopleFoundSources": "{addOn} 保留人們的工作資料。請說明資料來自何處：",
       "peopleFoundWebsite": "公司自己的網站",
-      "peopleFoundRecipients": "以及誰會收到所搜尋的內容：{hosts}"
+      "peopleFoundRecipients": "以及誰會收到所搜尋的內容：{hosts}",
+      "serverName": "此伺服器的商家名稱",
+      "legalTexts": "每個應用程式的客戶閱讀的隱私權聲明在法律文字中撰寫，與該應用程式的其他法律文字及其註明的商家放在一起。"
     },
     "person": {
       "locked": "此伺服器無法讀取其地址金鑰（其密鑰已變更），因此無法尋找或刪除任何人。請聯絡執行此伺服器的人。",
@@ -7622,5 +7627,272 @@
     "takeBack": "收回",
     "takeBackHelp": "收回後，此應用程式的客戶畫面會立即對所有人關閉。您可以在此處重新允許。",
     "allowHelp": "之後，任何能開啟此應用程式客戶畫面的人都可以這樣做，無需登入。您可以在此處收回。"
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "法律聲明",
+      "privacy": "隱私權",
+      "terms": "條款",
+      "withdrawal": "撤回資訊"
+    },
+    "cell": {
+      "own": "自有，版本 {number}",
+      "server": "伺服器的，版本 {number}",
+      "empty": "空白",
+      "eachOwn": "每個應用程式撰寫自己的文字",
+      "drafted": "版本 {number} 草稿",
+      "serverEmpty": "尚未撰寫",
+      "version": "版本 {number}",
+      "published": "發布於 {date}",
+      "notShown": "此應用程式不顯示",
+      "notRead": "尚未讀取：請更新此應用程式",
+      "follows": "沿用此伺服器的文字",
+      "nothingShown": "尚未顯示任何內容",
+      "notNeeded": "目前不需要",
+      "aria": "{cell}。開啟"
+    },
+    "publish": {
+      "moved": "在此期間有人發布了版本 {number}。文字已重新讀取：請先檢查，再發布為版本 {next}。",
+      "movedPlain": "在此期間有人進行了發布。文字已重新讀取：請先檢查，再發布。",
+      "nothingFirst": "還沒有可發布的內容：請先撰寫文字並儲存。",
+      "nothing": "自版本 {number} 以來沒有任何變更，因此無需發布。",
+      "done": "已發布為版本 {number}",
+      "copies": "{count, plural, =0 {沒有應用程式採用新文字} other {# 個應用程式採用了新文字}}，各自作為自己的下一個版本。",
+      "failed": "未能發布。請再試一次。",
+      "others": "發布時也會一併發布以下草稿：{kinds}。"
+    },
+    "needs": {
+      "noCountry": "此應用程式未設定國家或地區，因此在設定之前，其歐盟文字都視為必要。",
+      "noticeEu": "此應用程式向歐盟消費者銷售，但沒有法律聲明",
+      "notice": "此應用程式沒有法律聲明",
+      "noticeBody": "客戶無法看到是誰在向他們銷售。請在法律文字中撰寫一份，或使用此伺服器的法律聲明。",
+      "privacy": "此應用程式沒有隱私權聲明",
+      "terms": "此應用程式沒有條款",
+      "withdrawalEu": "此應用程式向歐盟消費者銷售，但沒有撤回資訊",
+      "withdrawal": "此應用程式沒有撤回資訊",
+      "identity": "此應用程式沒有註明任何商家",
+      "identityBody": "在填寫商家資訊之前，其法律聲明、付款頁面和收據都不會註明賣方。",
+      "paused": "訂單仍會持續進來，沒有任何內容被暫停。",
+      "cardLabel": "此應用程式仍需要的法律文字",
+      "lineNotice": "沒有法律聲明",
+      "linePrivacy": "沒有隱私權聲明",
+      "lineTerms": "沒有條款",
+      "lineWithdrawal": "沒有撤回資訊",
+      "warningTitle": "部分應用程式缺少法律文字",
+      "line": "{name}（{address}）：{missing}",
+      "lineIdentity": "沒有商家資訊",
+      "importFailed": "先前的文字尚未複製",
+      "lineImport": "先前的文字尚未複製"
+    },
+    "title": "法律文字",
+    "loadFailed": "無法載入法律文字。請再試一次。",
+    "row": {
+      "server": "此伺服器",
+      "serverSub": "它自己的頁面，以及每個使用其文字的應用程式",
+      "needsUpdate": "需要更新",
+      "new": "新",
+      "update": "更新此應用程式",
+      "identity": "商家資訊",
+      "identityEmpty": "商家資訊：空白"
+    },
+    "matrix": {
+      "caption": "每個應用程式依類型顯示哪份文字。每個應用程式安裝佔一列。",
+      "shownBy": "顯示方",
+      "foot": "法律聲明和隱私權聲明可以使用此伺服器的文字。條款和撤回資訊一律由應用程式自己撰寫。解除安裝應用程式不會刪除任何版本。"
+    },
+    "subtitle": "{count, plural, =0 {沒有可撰寫文字的應用程式安裝} other {此伺服器上有 # 個應用程式安裝}}",
+    "unknownScope": "該應用程式未安裝在此處，或其法律文字不歸你撰寫。",
+    "none": {
+      "title": "這裡沒有需要撰寫的法律文字",
+      "body": "應用程式的法律文字由其角色允許的人撰寫，此伺服器自己的法律文字則由負責其隱私權設定的人撰寫。"
+    },
+    "yours": {
+      "title": "這些文字由你負責。",
+      "body": "Adminium 負責保存、為每個版本編號，並在各應用程式的頁面上顯示目前生效的版本。它不會檢查文字的內容。每筆訂單都會記錄其客戶看到的版本。"
+    },
+    "fresh": {
+      "title": "{name} 還沒有法律文字",
+      "body": "新安裝從空白開始，絕不會帶有其他應用程式的文字。請撰寫它的文字和商家資訊。在此期間，它的訂單仍會持續進來。",
+      "write": "撰寫它的法律聲明",
+      "identity": "它的商家資訊"
+    },
+    "legend": {
+      "label": "儲存格可能顯示的內容",
+      "own": "自有：此應用程式的文字",
+      "server": "伺服器的：此伺服器的文字，由該應用程式使用",
+      "notRead": "尚未讀取：該應用程式需要更新"
+    },
+    "picker": {
+      "label": "顯示方",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "草稿",
+      "followsNone": "使用此伺服器的文字：尚無",
+      "follows": "使用此伺服器的版本 {number}",
+      "draft": "版本 {number} · 草稿，未發布",
+      "inForce": "版本 {number} · 已發布，生效中",
+      "serverEmpty": "空白：尚未撰寫",
+      "empty": "空白：尚未顯示任何內容"
+    },
+    "tool": {
+      "heading": "標題",
+      "bullet": "項目符號清單",
+      "numbered": "編號清單",
+      "link": "連結",
+      "label": "格式",
+      "linkWords": "連結文字"
+    },
+    "tabs": {
+      "label": "文字類型"
+    },
+    "editor": {
+      "notKept": "此應用程式不顯示這份文字。",
+      "asPublished": "版本 {number}，已發布",
+      "serverNone": "此伺服器的文字：尚無",
+      "serverText": "此伺服器的文字，其版本 {number}",
+      "draftOf": "版本 {number} 的草稿",
+      "notSaved": "未儲存",
+      "savedAt": "草稿已於 {time} 儲存",
+      "savedDraft": "草稿已儲存，未發布",
+      "saveFailed": "草稿未能儲存。請再試一次。",
+      "subset": "標題、段落、清單和連結。",
+      "fieldLabel": "{title}，Markdown",
+      "save": "儲存草稿",
+      "publish": "發布為版本 {number}"
+    },
+    "source": {
+      "onWaiting": "此應用程式現在使用此伺服器的文字，並從伺服器的第一個版本開始顯示。",
+      "onPublished": "此應用程式現在使用此伺服器的文字，作為它的版本 {number}。",
+      "off": "此應用程式自己的文字：請編輯草稿，然後發布。",
+      "failed": "未能變更。請再試一次。",
+      "wrongTrader": "此應用程式註明了自己的商家，卻顯示此伺服器的法律聲明",
+      "wrongTraderBody": "它的客戶會讀到另一家商家的資料。請撰寫此應用程式自己的法律聲明，或清除它的商家資訊。",
+      "headingNotice": "此應用程式的法律聲明來自哪裡",
+      "headingPrivacy": "此應用程式的隱私權聲明來自哪裡",
+      "serverNoneNotice": "此伺服器還沒有法律聲明。一旦它發布，此應用程式就會顯示。",
+      "serverNonePrivacy": "此伺服器還沒有隱私權聲明。一旦它發布，此應用程式就會顯示。",
+      "serverHelpNotice": "此伺服器法律聲明的版本 {number}。它有新版本時，此應用程式也會顯示新版本。",
+      "serverHelpPrivacy": "此伺服器隱私權聲明的版本 {number}。它有新版本時，此應用程式也會顯示新版本。",
+      "ownHelpSwitch": "以目前顯示文字的草稿開始。在你發布版本 {number} 之前，伺服器的文字在此仍然生效。",
+      "ownHelp": "此應用程式自己的文字，在下方撰寫。",
+      "sub": "只有法律聲明和隱私權聲明可以使用此伺服器的文字。條款和撤回資訊一律由應用程式自己撰寫。",
+      "server": "使用此伺服器的文字",
+      "own": "撰寫此應用程式自己的文字"
+    },
+    "preview": {
+      "title": "預覽",
+      "as": "預覽為",
+      "english": "英文頁面",
+      "arabic": "阿拉伯文頁面 · RTL",
+      "ariaArabic": "阿拉伯文頁面預覽，由右至左",
+      "ariaEnglish": "英文頁面預覽",
+      "foot": "草稿要等你發布之後，客戶才看得到。"
+    },
+    "lock": {
+      "followsTitle": "此應用程式顯示的是此伺服器的文字。",
+      "followsBody": "要為此伺服器上的所有應用程式變更它，請編輯伺服器的文字；只想為此應用程式變更，請撰寫它自己的文字。",
+      "openServer": "開啟伺服器的文字",
+      "versionTitlePlain": "版本 {number} 已發布，無法編輯。",
+      "versionTitle": "版本 {number} 已於 {date} 發布，無法編輯。",
+      "versionBody": "要變更它，請以它為基礎建立新草稿；發布時它會取代版本 {number}。",
+      "back": "返回草稿",
+      "redraft": "以版本 {number} 建立新草稿"
+    },
+    "pane": {
+      "label": "撰寫或預覽",
+      "write": "撰寫",
+      "preview": "預覽"
+    },
+    "versions": {
+      "title": "版本",
+      "sub": "已發布的版本無法編輯，只能被取代。",
+      "failed": "無法載入版本。",
+      "version": "版本 {number}",
+      "notPublished": "未發布",
+      "open": "開啟",
+      "published": "發布於 {date}",
+      "publishedBy": "{name} 於 {date} 發布",
+      "fromServer": "此伺服器的文字，其版本 {number}",
+      "without": "不含此類型的文字",
+      "inForce": "生效中",
+      "replaced": "已被取代",
+      "moved": "從應用程式移入",
+      "view": "檢視",
+      "none": "尚未發布任何內容。",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "商家資訊",
+      "savedNow": "剛剛儲存",
+      "missingCount": "{count, plural, =0 {沒有必填欄位為空} other {# 個必填欄位為空}}",
+      "saved": "已儲存",
+      "notSaved": "尚未儲存",
+      "cleared": "已清除。商家將重新由應用程式自己的設定註明。",
+      "savedMissing": "已儲存。{count, plural, =0 {沒有必填欄位為空} other {仍有 # 個必填欄位為空}}。",
+      "savedToast": "商家資訊已儲存",
+      "saveFailed": "商家資訊未能儲存。請再試一次。",
+      "missing": "缺少",
+      "line": {
+        "seller": "賣方",
+        "address": "地址",
+        "email": "電子郵件",
+        "phone": "電話",
+        "responsible": "負責人",
+        "register": "登記",
+        "vat": "營業稅號",
+        "chamber": "公會",
+        "title": "職稱",
+        "rules": "規則"
+      },
+      "emptyTitle": "{name} 還沒有商家資訊。",
+      "emptyBody": "在你填寫之前，它的法律聲明、撤回表單、付款頁面和收據都不會註明賣方。這些資訊絕不會取自其他應用程式或此伺服器。",
+      "fromAppTitle": "讀取自 {name} 自己的設定。",
+      "fromAppBody": "在此儲存，即可改由 Studio 註明商家：這些資訊將優先於應用程式的設定。",
+      "who": "誰在這裡銷售",
+      "whoSub": "用於法律聲明、撤回表單、付款頁面和收據。依應用程式分別設定：絕不會繼承自其他應用程式。",
+      "name": "商家名稱",
+      "namePlaceholder": "與登記一致，例如 Brindle Yarns GmbH",
+      "responsible": "負責人",
+      "responsiblePlaceholder": "所有人或總經理",
+      "address": "地址",
+      "addressHelp": "客戶可以寫信寄達的街道地址，不能是郵政信箱。",
+      "addressPlaceholder": "街道和門牌號碼、郵遞區號和城市、國家或地區",
+      "email": "電子郵件",
+      "emailBad": "請使用一個電子郵件地址，例如 hello@example.com。",
+      "phone": "電話",
+      "register": "登記資料（如已登記）",
+      "registerPlaceholder": "法院和編號",
+      "vat": "營業稅號（如有）",
+      "regulated": "受管制的職業",
+      "regulatedHelp": "例如診所、治療師或建築師：法律聲明隨後會註明公會、職稱及其規則。",
+      "chamber": "公會",
+      "chamberPlaceholder": "你所屬的公會",
+      "professionTitle": "職稱",
+      "awardedIn": "授予地",
+      "awardedInPlaceholder": "授予該職稱的國家或地區",
+      "rulesUrl": "可在哪裡閱讀其規則（連結）",
+      "rulesUrlBad": "請使用以 https:// 開頭的位址。",
+      "clearNote": "如果沒有名稱，儲存會清除在此填寫的內容：商家將重新由應用程式自己的設定註明。",
+      "neededNote": "標有 * 的欄位必須填寫，法律聲明才能註明賣方。",
+      "showsNote": "變更會立即顯示在頁面上。已寄出的收據保留原有資訊。",
+      "save": "儲存",
+      "reads": "在法律聲明中的顯示效果",
+      "readsSub": "隨輸入即時更新。相同的內容也會出現在撤回表單、付款頁面和收據的開頭。",
+      "chip": {
+        "form": "撤回表單",
+        "pay": "付款頁面",
+        "receipts": "收據"
+      }
+    },
+    "hub": {
+      "cta": "開啟法律文字",
+      "body": "每個應用程式的客戶閱讀的法律聲明、隱私權聲明、條款和撤回資訊，以及它們註明的商家。"
+    },
+    "import": {
+      "done": "你先前的文字已作為第 {number} 版複製進來。",
+      "drafts": "此應用程式已有已發佈的文字，因此你先前的文字已新增為草稿。",
+      "failed": "複製你先前的文字失敗：{error}。下次更新時會再試。"
+    }
   }
 }

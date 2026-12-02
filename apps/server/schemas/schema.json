@@ -46,6 +46,7 @@
               "column.formula",
               "column.normalize",
               "column.retryKey",
+              "column.legalVersion",
               "column.lookup",
               "column.band",
               "column.bounds",

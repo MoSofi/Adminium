@@ -305,6 +305,8 @@ export interface BootstrapData {
    * from an older server, which is read as none.
    */
   textApps?: { app: string; may: 'read' | 'reply' }[] | undefined;
+  /** The app installs whose legal texts this person writes through an app role (`legal:<install>:edit`). */
+  legalApps?: string[] | undefined;
   /**
    * Whether this person could export from at least one table, or manages
    * everyone's exports: the menu offers "Data exports" unless this is false.

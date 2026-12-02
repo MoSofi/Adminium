@@ -35,6 +35,7 @@ import { WORKSPACE_ACCENT_HEX } from '../email/render.js';
 import { resolveMailSender, type MailSender } from '../email/workspace-sender.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { businessName } from '../privacy/business.js';
+import { installOfPayable } from './install-of.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../routes/payments/ways.js';
 import { resolvePayable, type PayableSources, type ResolvedPayable } from './payables.js';
 import { serviceMark } from './service-name.js';
@@ -68,7 +69,10 @@ export async function shopFace(meta: MetaDb): Promise<ShopFace> {
 async function shopFor(meta: MetaDb, payable: ResolvedPayable, templateKey: string): Promise<{ shop: ShopFace; sender: MailSender }> {
   const sender = await resolveMailSender(meta, { connectionId: payable.ref.connectionId, templateKey });
   const shop = await shopFace(meta);
-  return { sender, shop: { ...shop, name: sender.name ?? shop.name, email: sender.replyTo ?? shop.email } };
+  // The install whose record is paid speaks with its own business's name, as its pay page does.
+  const installId = await installOfPayable(meta, payable.ref);
+  const own = installId === null ? shop.name : await businessName(meta, { installId });
+  return { sender, shop: { ...shop, name: sender.name ?? own, email: sender.replyTo ?? shop.email } };
 }
 
 /** How the shop's contact reads in a sentence: the address, the phone, or both. */

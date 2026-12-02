@@ -50,7 +50,7 @@ import { ArrowUp, ArrowUpCircle, CircleAlert, Download, HardDrive, Info, RotateC
 import { getFormatters } from '@adminium/i18n';
 
 import { OFF_LOOK, OperatorOffTip, useOwnCodeOff } from '../../app/ownCode.js';
-import { bootstrapQuery } from '../../app/bootstrap.js';
+import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { DEFAULT_BRANDING, brandingQuery } from '../../app/branding.js';
 import { useCommonWords } from '../../i18n/commonWords.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
@@ -58,6 +58,8 @@ import { DocsLink } from '../../kb/DocsLink.js';
 import { docsUrl } from '../../kb/docsLinks.js';
 import { useCurrentWorkspace } from '../../workspaces/current.js';
 import { AppIcon, OnDatabase, WorkspaceChips, workspacesOf } from './appPageParts.js';
+import { LegalNeedsCard } from '../legal/LegalNeeds.js';
+import { legalNeedsQuery } from '../legal/legalApi.js';
 import { DownloadAppDialog } from '../../apps/DownloadAppDialog.js';
 import { InstallScope, addressOf } from './installScope.js';
 import { stoppedWords } from './UpdateReviewDialog.js';
@@ -130,7 +132,10 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
   const queryClient = useQueryClient();
   const { data } = useSuspenseQuery(installedAppsQuery());
   // The workspaces for the chips: none until the bootstrap is in (it always is under the shell).
-  const workspaces = workspacesOf(useQuery(bootstrapQuery()).data);
+  const bootstrap = useQuery(bootstrapQuery()).data;
+  const workspaces = workspacesOf(bootstrap);
+  // What each install still needs of its legal texts: a line per empty needed kind on its row (never a pause).
+  const legalNeeds = useQuery({ ...legalNeedsQuery(), enabled: bootstrap !== undefined && holdsSystemAction(bootstrap, 'privacy.manage') });
   const serverName = (useQuery(brandingQuery()).data ?? DEFAULT_BRANDING).appName;
   const everyApp = groupCopies(data.apps);
   // One at a time: the tab's workspace's apps, and those of no database. An update still moves every copy.
@@ -387,6 +392,7 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
                       </DocsLink>
                     </div>
                   ) : null}
+                  <LegalNeedsCard needs={app.installId === undefined ? null : legalNeeds.data?.find((one) => one.scope === app.installId)} />
                   {app.screensFirstOnly === true ? (
                     <div role="note" className="mt-2 flex items-start gap-[11px] rounded-[10px] border border-info/25 bg-info-soft px-[15px] py-[13px] text-[12.5px] leading-[1.5] text-fg">
                       <Info aria-hidden className="mt-px size-[17px] shrink-0 text-info" />

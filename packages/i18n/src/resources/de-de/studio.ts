@@ -915,6 +915,9 @@ export default {
         "book": "Etiketten kaufen, innerhalb der von Ihnen festgelegten Grenzen",
         "cancel": "Die Erstattung eines Etiketts beantragen",
         "customs": "Zoll deklarieren"
+      },
+      "legalGrants": {
+        "title": "Eine Rolle darf die Rechtstexte schreiben"
       }
     },
     "installed": {
@@ -1018,7 +1021,8 @@ export default {
         "refund": "{roles} dürfen Geld zurückgeben, das Kunden online für Datensätze dieser App bezahlt haben.",
         "shippingBook": "{roles} dürfen Versandetiketten kaufen, innerhalb der von Ihnen gesetzten Grenzen.",
         "shippingCancel": "{roles} dürfen die Erstattung eines Versandetiketts beantragen.",
-        "shippingCustoms": "{roles} dürfen die Zollerklärung für ein Paket abgeben."
+        "shippingCustoms": "{roles} dürfen die Zollerklärung für ein Paket abgeben.",
+        "legal": "{roles} dürfen die Rechtstexte dieser App und die Angaben zum Unternehmen, die ihre Kunden lesen, schreiben und veröffentlichen."
       },
       "stopped": {
         "pages": "Die Aktualisierung auf {to} wurde beim Schreiben der Seiten unterbrochen. Nichts ging verloren; die Seiten von {from} sind noch da.",
@@ -4792,7 +4796,6 @@ export default {
       "saveFailed": "Der Datenschutzhinweis wurde nicht gespeichert. Versuchen Sie es erneut.",
       "unset": "Legen Sie beides fest: Es wird auf jedem Formular, im Chat und im Cookie-Banner angezeigt, sobald es diese gibt.",
       "heading": "Datenschutzhinweis",
-      "name": "Name des Unternehmens",
       "namePlaceholder": "Der rechtliche Name Ihres Unternehmens",
       "url": "Adresse des Datenschutzhinweises",
       "help": "Wird auf jedem Formular, im Chat und im Cookie-Banner angezeigt.",
@@ -4804,7 +4807,9 @@ export default {
       "peopleFoundHeading": "Ihr Datenschutzhinweis muss außerdem nennen",
       "peopleFoundSources": "{addOn} bewahrt geschäftliche Daten von Personen auf. Nennen Sie, woher sie stammen:",
       "peopleFoundWebsite": "Die eigene Website des Unternehmens",
-      "peopleFoundRecipients": "Und wer erhält, wonach gesucht wird: {hosts}"
+      "peopleFoundRecipients": "Und wer erhält, wonach gesucht wird: {hosts}",
+      "serverName": "Firmenname dieses Servers",
+      "legalTexts": "Die Datenschutzerklärung, die die Kunden jeder App lesen, wird unter Rechtstexte geschrieben, zusammen mit den übrigen Rechtstexten der App und dem Unternehmen, das sie nennt."
     },
     "person": {
       "locked": "Dieser Server kann seine Adressschlüssel nicht lesen (sein Geheimnis wurde geändert), daher kann niemand gefunden oder gelöscht werden. Fragen Sie die Person, die diesen Server betreibt.",
@@ -7632,5 +7637,272 @@ export default {
     "takeBack": "Zurücknehmen",
     "takeBackHelp": "Das Zurücknehmen schließt die Kundenseiten der App sofort für alle. Sie können den Zugriff hier wieder erlauben.",
     "allowHelp": "Jeder, der die Kundenseiten der App öffnen kann, darf das dann ohne Anmeldung. Sie können es hier zurücknehmen."
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "Impressum",
+      "privacy": "Datenschutz",
+      "terms": "AGB",
+      "withdrawal": "Widerrufsbelehrung"
+    },
+    "cell": {
+      "own": "Eigener Text, Version {number}",
+      "server": "Vom Server, Version {number}",
+      "empty": "Leer",
+      "eachOwn": "Jede App schreibt ihre eigenen",
+      "drafted": "Version {number} als Entwurf",
+      "serverEmpty": "Noch nichts geschrieben",
+      "version": "Version {number}",
+      "published": "Veröffentlicht am {date}",
+      "notShown": "Von dieser App nicht angezeigt",
+      "notRead": "Noch nicht gelesen: Aktualisieren Sie diese App",
+      "follows": "Folgt dem Text dieses Servers",
+      "nothingShown": "Noch nichts angezeigt",
+      "notNeeded": "Derzeit nicht nötig",
+      "aria": "{cell}. Öffnen"
+    },
+    "publish": {
+      "moved": "Inzwischen hat jemand Version {number} veröffentlicht. Die Texte wurden neu gelesen: Prüfen Sie sie und veröffentlichen Sie sie dann als Version {next}.",
+      "movedPlain": "Inzwischen hat jemand veröffentlicht. Die Texte wurden neu gelesen: Prüfen Sie sie, bevor Sie veröffentlichen.",
+      "nothingFirst": "Es gibt noch nichts zu veröffentlichen: Schreiben Sie zuerst einen Text und speichern Sie ihn.",
+      "nothing": "Seit Version {number} hat sich nichts geändert, es gibt also nichts zu veröffentlichen.",
+      "done": "Als Version {number} veröffentlicht",
+      "copies": "{count, plural, one {# App hat den neuen Text übernommen} other {# Apps haben den neuen Text übernommen}}, jeweils als ihre eigene nächste Version.",
+      "failed": "Es wurde nichts veröffentlicht. Versuchen Sie es erneut.",
+      "others": "Beim Veröffentlichen werden auch die Entwürfe dieser Texte veröffentlicht: {kinds}."
+    },
+    "needs": {
+      "noCountry": "In der App ist kein Land festgelegt, deshalb gelten ihre EU-Texte als erforderlich, bis Sie eines festlegen.",
+      "noticeEu": "Diese App verkauft an Verbraucher in der EU, hat aber kein Impressum",
+      "notice": "Diese App hat kein Impressum",
+      "noticeBody": "Kunden sehen nicht, wer an sie verkauft. Schreiben Sie eines oder verwenden Sie das dieses Servers, unter Rechtstexte.",
+      "privacy": "Diese App hat keine Datenschutzerklärung",
+      "terms": "Diese App hat keine AGB",
+      "withdrawalEu": "Diese App verkauft an Verbraucher in der EU, hat aber keine Widerrufsbelehrung",
+      "withdrawal": "Diese App hat keine Widerrufsbelehrung",
+      "identity": "Diese App nennt kein Unternehmen",
+      "identityBody": "Ihr Impressum, ihre Zahlungsseite und ihre Belege nennen keinen Verkäufer, bis die Angaben zum Unternehmen ausgefüllt sind.",
+      "paused": "Bestellungen gehen weiter ein. Nichts wird pausiert.",
+      "cardLabel": "Rechtstexte, die diese App noch braucht",
+      "lineNotice": "kein Impressum",
+      "linePrivacy": "keine Datenschutzerklärung",
+      "lineTerms": "keine AGB",
+      "lineWithdrawal": "keine Widerrufsbelehrung",
+      "warningTitle": "Bei einigen Apps fehlen Rechtstexte",
+      "line": "{name} ({address}): {missing}",
+      "lineIdentity": "keine Angaben zum Unternehmen",
+      "importFailed": "Bisherige Texte noch nicht übernommen",
+      "lineImport": "bisherige Texte noch nicht übernommen"
+    },
+    "title": "Rechtstexte",
+    "loadFailed": "Die Rechtstexte konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "row": {
+      "server": "Dieser Server",
+      "serverSub": "Seine eigenen Seiten und jede App, die seine Texte verwendet",
+      "needsUpdate": "Braucht ihr Update",
+      "new": "Neu",
+      "update": "Diese App aktualisieren",
+      "identity": "Angaben zum Unternehmen",
+      "identityEmpty": "Angaben zum Unternehmen: leer"
+    },
+    "matrix": {
+      "caption": "Welchen Text jede App zeigt, je Art. Eine Zeile pro App-Installation.",
+      "shownBy": "Angezeigt von",
+      "foot": "Impressum und Datenschutz können die Texte dieses Servers verwenden. AGB und Widerrufsbelehrung sind immer die eigenen der App. Beim Deinstallieren einer App wird nie eine Version gelöscht."
+    },
+    "subtitle": "{count, plural, =0 {Keine App-Installationen zum Schreiben} one {# App-Installation auf diesem Server} other {# App-Installationen auf diesem Server}}",
+    "unknownScope": "Diese App ist hier nicht installiert, oder Sie dürfen ihre Rechtstexte nicht schreiben.",
+    "none": {
+      "title": "Hier gibt es keine Rechtstexte zu schreiben",
+      "body": "Die Rechtstexte einer App schreibt, wen ihre Rolle dazu berechtigt, und die dieses Servers, wer seine Datenschutzeinstellungen verwaltet."
+    },
+    "yours": {
+      "title": "Die Texte gehören Ihnen.",
+      "body": "Adminium bewahrt sie auf, nummeriert jede Version und zeigt auf den Seiten jeder App die geltende Version. Es prüft nicht, was darin steht. Jede Bestellung hält die Version fest, die der Kunde gesehen hat."
+    },
+    "fresh": {
+      "title": "{name} hat noch keine Rechtstexte",
+      "body": "Eine neue Installation beginnt leer, nie mit den Texten einer anderen App. Schreiben Sie ihre Texte und die Angaben zum Unternehmen. Ihre Bestellungen gehen währenddessen weiter ein.",
+      "write": "Ihr Impressum schreiben",
+      "identity": "Ihre Angaben zum Unternehmen"
+    },
+    "legend": {
+      "label": "Was eine Zelle sagen kann",
+      "own": "Eigener Text: der Text dieser App",
+      "server": "Vom Server: der Text dieses Servers, den die App verwendet",
+      "notRead": "Noch nicht gelesen: Die App braucht ihr Update"
+    },
+    "picker": {
+      "label": "Angezeigt von",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "Entwurf",
+      "followsNone": "Verwendet den Text dieses Servers: noch keiner",
+      "follows": "Verwendet Version {number} dieses Servers",
+      "draft": "Version {number} · Entwurf, nicht veröffentlicht",
+      "inForce": "Version {number} · veröffentlicht, gültig",
+      "serverEmpty": "Leer: noch nichts geschrieben",
+      "empty": "Leer: noch nichts angezeigt"
+    },
+    "tool": {
+      "heading": "Überschrift",
+      "bullet": "Aufzählung",
+      "numbered": "Nummerierte Liste",
+      "link": "Link",
+      "label": "Formatierung",
+      "linkWords": "Linktext"
+    },
+    "tabs": {
+      "label": "Arten von Texten"
+    },
+    "editor": {
+      "notKept": "Diese App zeigt diesen Text nicht an.",
+      "asPublished": "Version {number}, wie veröffentlicht",
+      "serverNone": "Text dieses Servers: noch keiner",
+      "serverText": "Text dieses Servers, seine Version {number}",
+      "draftOf": "Entwurf von Version {number}",
+      "notSaved": "Nicht gespeichert",
+      "savedAt": "Entwurf gespeichert: {time}",
+      "savedDraft": "Entwurf gespeichert, nicht veröffentlicht",
+      "saveFailed": "Der Entwurf wurde nicht gespeichert. Versuchen Sie es erneut.",
+      "subset": "Überschriften, Absätze, Listen und Links.",
+      "fieldLabel": "{title}, Markdown",
+      "save": "Entwurf speichern",
+      "publish": "Als Version {number} veröffentlichen"
+    },
+    "source": {
+      "onWaiting": "Diese App verwendet jetzt den Text dieses Servers. Sie zeigt ihn ab der ersten Version des Servers.",
+      "onPublished": "Diese App verwendet jetzt den Text dieses Servers, als ihre Version {number}.",
+      "off": "Eigener Text dieser App: Bearbeiten Sie den Entwurf und veröffentlichen Sie ihn dann.",
+      "failed": "Das wurde nicht geändert. Versuchen Sie es erneut.",
+      "wrongTrader": "Diese App nennt ein eigenes Unternehmen, zeigt aber das Impressum dieses Servers",
+      "wrongTraderBody": "Ihre Kunden würden die Angaben eines anderen Händlers lesen. Schreiben Sie das eigene Impressum dieser App oder leeren Sie ihre Angaben zum Unternehmen.",
+      "headingNotice": "Woher das Impressum dieser App kommt",
+      "headingPrivacy": "Woher die Datenschutzerklärung dieser App kommt",
+      "serverNoneNotice": "Dieser Server hat noch kein Impressum. Sobald er eines veröffentlicht, zeigt diese App es an.",
+      "serverNonePrivacy": "Dieser Server hat noch keine Datenschutzerklärung. Sobald er eine veröffentlicht, zeigt diese App sie an.",
+      "serverHelpNotice": "Version {number} des Impressums dieses Servers. Bekommt es eine neue Version, zeigt diese App auch diese an.",
+      "serverHelpPrivacy": "Version {number} der Datenschutzerklärung dieses Servers. Bekommt sie eine neue Version, zeigt diese App auch diese an.",
+      "ownHelpSwitch": "Beginnt als Entwurf des jetzt angezeigten Textes. Der Text des Servers bleibt hier gültig, bis Sie Version {number} veröffentlichen.",
+      "ownHelp": "Der eigene Text dieser App, unten geschrieben.",
+      "sub": "Nur Impressum und Datenschutz können die Texte dieses Servers verwenden. AGB und Widerrufsbelehrung sind immer die eigenen der App.",
+      "server": "Texte dieses Servers verwenden",
+      "own": "Eigenen Text dieser App schreiben"
+    },
+    "preview": {
+      "title": "Vorschau",
+      "as": "Vorschau als",
+      "english": "Englische Seite",
+      "arabic": "Arabische Seite · RTL",
+      "ariaArabic": "Vorschau einer arabischen Seite, von rechts nach links",
+      "ariaEnglish": "Vorschau der Seite auf Englisch",
+      "foot": "Kunden sehen einen Entwurf erst, nachdem Sie ihn veröffentlicht haben."
+    },
+    "lock": {
+      "followsTitle": "Diese App zeigt den Text dieses Servers.",
+      "followsBody": "Um ihn für jede App auf diesem Server zu ändern, bearbeiten Sie den Text des Servers; um ihn nur für diese App zu ändern, schreiben Sie einen eigenen.",
+      "openServer": "Text des Servers öffnen",
+      "versionTitlePlain": "Version {number} ist veröffentlicht und kann nicht bearbeitet werden.",
+      "versionTitle": "Version {number} wurde am {date} veröffentlicht und kann nicht bearbeitet werden.",
+      "versionBody": "Um sie zu ändern, beginnen Sie daraus einen neuen Entwurf; er ersetzt Version {number}, wenn Sie ihn veröffentlichen.",
+      "back": "Zurück zum Entwurf",
+      "redraft": "Neuer Entwurf aus Version {number}"
+    },
+    "pane": {
+      "label": "Schreiben oder Vorschau",
+      "write": "Schreiben",
+      "preview": "Vorschau"
+    },
+    "versions": {
+      "title": "Versionen",
+      "sub": "Eine veröffentlichte Version kann nicht bearbeitet, nur ersetzt werden.",
+      "failed": "Die Versionen konnten nicht geladen werden.",
+      "version": "Version {number}",
+      "notPublished": "Nicht veröffentlicht",
+      "open": "Öffnen",
+      "published": "Veröffentlicht am {date}",
+      "publishedBy": "Veröffentlicht am {date} von {name}",
+      "fromServer": "Text dieses Servers, seine Version {number}",
+      "without": "Enthält keinen Text dieser Art",
+      "inForce": "Gültig",
+      "replaced": "Ersetzt",
+      "moved": "Aus der App übernommen",
+      "view": "Ansehen",
+      "none": "Noch nichts veröffentlicht.",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "Angaben zum Unternehmen",
+      "savedNow": "Gerade gespeichert",
+      "missingCount": "{count, plural, one {# Pflichtfeld leer} other {# Pflichtfelder leer}}",
+      "saved": "Gespeichert",
+      "notSaved": "Noch nicht gespeichert",
+      "cleared": "Geleert. Die eigenen Einstellungen der App nennen das Unternehmen wieder.",
+      "savedMissing": "Gespeichert. {count, plural, one {# Pflichtfeld ist} other {# Pflichtfelder sind}} noch leer.",
+      "savedToast": "Angaben zum Unternehmen gespeichert",
+      "saveFailed": "Die Angaben zum Unternehmen wurden nicht gespeichert. Versuchen Sie es erneut.",
+      "missing": "Fehlt",
+      "line": {
+        "seller": "Verkäufer",
+        "address": "Anschrift",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "responsible": "Verantwortlich",
+        "register": "Register",
+        "vat": "USt-IdNr.",
+        "chamber": "Kammer",
+        "title": "Berufsbezeichnung",
+        "rules": "Berufsregeln"
+      },
+      "emptyTitle": "{name} hat noch keine Angaben zum Unternehmen.",
+      "emptyBody": "Ihr Impressum, ihr Widerrufsformular, ihre Zahlungsseite und ihre Belege nennen keinen Verkäufer, bis Sie dies ausfüllen. Es wird nie von einer anderen App oder von diesem Server übernommen.",
+      "fromAppTitle": "Aus den eigenen Einstellungen von {name} gelesen.",
+      "fromAppBody": "Speichern Sie hier, um das Unternehmen stattdessen aus Studio zu benennen: Diese Angaben haben dann Vorrang vor den Einstellungen der App.",
+      "who": "Wer hier verkauft",
+      "whoSub": "Verwendet im Impressum, im Widerrufsformular, auf der Zahlungsseite und in den Belegen. Pro App: nie von einer anderen App übernommen.",
+      "name": "Firmenname",
+      "namePlaceholder": "Wie eingetragen, z. B. Brindle Yarns GmbH",
+      "responsible": "Verantwortliche Person",
+      "responsiblePlaceholder": "Inhaber oder Geschäftsführer",
+      "address": "Anschrift",
+      "addressHelp": "Eine Postanschrift, an die Kunden schreiben können. Kein Postfach.",
+      "addressPlaceholder": "Straße und Hausnummer, PLZ und Ort, Land",
+      "email": "E-Mail",
+      "emailBad": "Geben Sie eine E-Mail-Adresse an, etwa hello@example.com.",
+      "phone": "Telefon",
+      "register": "Registereintrag (falls eingetragen)",
+      "registerPlaceholder": "Gericht und Nummer",
+      "vat": "USt-IdNr. (falls vorhanden)",
+      "regulated": "Ein reglementierter Beruf",
+      "regulatedHelp": "Bei einer Klinik, einer Therapeutin oder einem Architekten: Das Impressum nennt dann die Kammer, die Berufsbezeichnung und deren Regeln.",
+      "chamber": "Kammer",
+      "chamberPlaceholder": "Die Kammer, der Sie angehören",
+      "professionTitle": "Berufsbezeichnung",
+      "awardedIn": "Verliehen in",
+      "awardedInPlaceholder": "Das Land, das sie verliehen hat",
+      "rulesUrl": "Wo die Regeln nachzulesen sind (ein Link)",
+      "rulesUrlBad": "Geben Sie eine Adresse an, die mit https:// beginnt.",
+      "clearNote": "Ohne Namen löscht Speichern, was hier geschrieben wurde: Die eigenen Einstellungen der App nennen das Unternehmen wieder.",
+      "neededNote": "Mit * markierte Felder sind nötig, bevor das Impressum den Verkäufer nennen kann.",
+      "showsNote": "Änderungen erscheinen sofort auf den Seiten. Bereits versendete Belege behalten ihre damaligen Angaben.",
+      "save": "Speichern",
+      "reads": "So liest es sich im Impressum",
+      "readsSub": "Aktualisiert sich beim Tippen. Dieselben Zeilen stehen oben auf dem Widerrufsformular, der Zahlungsseite und den Belegen.",
+      "chip": {
+        "form": "Widerrufsformular",
+        "pay": "Zahlungsseite",
+        "receipts": "Belege"
+      }
+    },
+    "hub": {
+      "cta": "Rechtstexte öffnen",
+      "body": "Impressum, Datenschutzerklärung, AGB und Widerrufsbelehrung, die die Kunden jeder App lesen, und das Unternehmen, das sie nennen."
+    },
+    "import": {
+      "done": "Ihre bisherigen Texte wurden als Version {number} übernommen.",
+      "drafts": "Diese App hatte schon veröffentlichte Texte, daher wurden Ihre bisherigen Texte als Entwürfe angelegt.",
+      "failed": "Ihre bisherigen Texte konnten nicht übernommen werden: {error}. Beim nächsten Update wird es erneut versucht."
+    }
   }
 } as const;

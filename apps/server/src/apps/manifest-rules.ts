@@ -104,6 +104,7 @@ export type RuleOp =
   | 'column.scale'
   | 'column.normalize'
   | 'column.retryKey'
+  | 'column.legalVersion'
   | 'column.bounds'
   | 'column.perNight'
   | 'column.pii'
@@ -321,6 +322,7 @@ export function opsForRules(appKey: string, rules: ColumnRules): { op: RuleOp; v
   if (rules.perNight !== undefined) out.push({ op: 'column.perNight', value: { ...rules.perNight } });
   if (rules.normalize !== undefined) out.push({ op: 'column.normalize', value: { normalize: rules.normalize } });
   if (rules.retryKey === true) out.push({ op: 'column.retryKey', value: { retryKey: true } });
+  if (rules.legalVersion !== undefined) out.push({ op: 'column.legalVersion', value: { legalVersion: rules.legalVersion === true ? true : { ...rules.legalVersion } } });
   if (rules.notAfter !== undefined || rules.notBefore !== undefined) {
     out.push({
       op: 'column.bounds',

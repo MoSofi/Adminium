@@ -181,7 +181,8 @@ export default {
     "teams": "团队",
     "otherDatabases": "其他数据库",
     "recordKeeping": "记录保管",
-    "texts": "短信"
+    "texts": "短信",
+    "legalTexts": "法律文本"
   },
   "apps": {
     "frame": {

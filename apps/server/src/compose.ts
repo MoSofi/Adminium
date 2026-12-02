@@ -325,6 +325,7 @@ import { sendSurfaceInvite } from './public-api/surface-invite.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
 import { createSwitches } from './public-api/switches.js';
 import { withOutboxMoves } from './outbox/moves.js';
+import { withLegalVersions } from './legal/order-version.js';
 import {
   AUTOMATION_POLL_CRON,
   AUTOMATION_SCHEDULE_JITTER_MS,
@@ -471,6 +472,7 @@ import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
 import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
+import { legalRoutes } from './routes/legal/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
@@ -1585,15 +1587,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     leave: () => leaveRuntime,
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
+    // …and an order's legal texts are a version of its own install's, kept once (`legal/order-version.ts`).
     hooks: () =>
-      withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
-        meta,
-        manager,
-        secret: env.ADMINIUM_SECRET,
-        reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-        // Asked on every create and update (each line of an import): the stamp is read at most once a second.
-        installs: () => addOnInstalls.recent(),
-      }),
+      withLegalVersions(
+        withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
+          meta,
+          manager,
+          secret: env.ADMINIUM_SECRET,
+          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          // Asked on every create and update (each line of an import): the stamp is read at most once a second.
+          installs: () => addOnInstalls.recent(),
+        }),
+        { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+      ),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).
@@ -4419,6 +4425,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     receiptSent: (attempt) => receiptSentFor(meta, attempt),
     providerFor: paymentProviderLookup,
     cardTesting,
+    // An install's own settings name its business while Studio's Legal texts have none.
+    identity: { dataFor: async (connectionId) => (await manager.data(connectionId)).db },
   };
   await app.register(payRoutes(payDeps));
 
@@ -4640,6 +4648,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
         }),
       );
+      // The legal texts the apps' customers read: per install, beside the server's own set (`routes/legal`).
+      await api.register(legalRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
     },
     { prefix: API_PREFIX },
   );

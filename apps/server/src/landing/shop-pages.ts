@@ -17,7 +17,8 @@
  * A page is answered for a mount only when a landing pages add-on is attached
  * to THAT install of the app, the attachment is switched on, the add-on is
  * installed on the same database as the install and vouched for (the pages
- * door's trust), the privacy notice is set, and its row is live with a
+ * door's trust), the privacy notice is set (the server's, or the install's
+ * own published one with its business named), and its row is live with a
  * published copy the door would draw (`catalog.liveOf`: parsed whole, no
  * assistant's mark, a slug the rule takes). A draft, a page switched off, an
  * address nobody has here, another database's page, an add-on attached
@@ -193,7 +194,8 @@ export function createShopPages(deps: ShopPagesDeps) {
 
   /** The landing pages add-ons this install may show pages of: attached here and on, on its database, vouched; oldest first. */
   async function addOnsOf(install: ShopInstall): Promise<LandingAddOn[]> {
-    if (install.connectionId === null || !(await privacyNoticeReady(meta))) return [];
+    // The install's own published privacy notice and business are enough: a partner's shop needs nothing of the server's.
+    if (install.connectionId === null || !(await privacyNoticeReady(meta, install.installId))) return [];
     const attached = await meta.db
       .selectFrom('adminium_manifest_attachments as a')
       .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')

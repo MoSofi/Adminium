@@ -208,6 +208,16 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
   'roles.leaveReport',
+  // The legal texts an app shows, kept per install (`legal/`), and an app role that writes its own.
+  'legal',
+  'roles.legalEdit',
+  // An earlier version's legal texts copied in once per install (`legal/import.ts`).
+  'legal.import',
+  // The legal texts an order was placed under (`legal/order-version.ts`).
+  'column.legalVersion',
+  // A producer's daily cap (`outbox/producers.ts`) and a mail's must-carry blocks (`outbox/must-carry.ts`).
+  'outbox.dailyCap',
+  'emailTemplates.mustCarry',
   // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
   'changes.notLoop',
   // A copy emptied when its link is (`crud/decided-columns.ts`).

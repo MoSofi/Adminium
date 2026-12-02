@@ -905,6 +905,9 @@
         "book": "在你设定的限额内购买标签",
         "cancel": "申请退还标签费用",
         "customs": "申报海关"
+      },
+      "legalGrants": {
+        "title": "角色可以撰写法律文本"
       }
     },
     "installed": {
@@ -1008,7 +1011,8 @@
         "refund": "{roles} 可以退还客户为此应用的记录在线支付的款项。",
         "shippingBook": "{roles} 可以在你设定的限额内购买运单标签。",
         "shippingCancel": "{roles} 可以申请退还运单标签的费用。",
-        "shippingCustoms": "{roles} 可以为包裹申报海关。"
+        "shippingCustoms": "{roles} 可以为包裹申报海关。",
+        "legal": "{roles} 可以撰写并发布此应用的法律文本以及客户看到的商家信息。"
       },
       "stopped": {
         "pages": "更新到 {to} 时在写入页面期间停止。没有丢失任何内容；{from} 的页面仍在。",
@@ -4782,7 +4786,6 @@
       "saveFailed": "隐私声明未保存。请重试。",
       "unset": "请填写这两项：表单、聊天和 Cookie 横幅上线后，它们会显示在其中。",
       "heading": "隐私声明",
-      "name": "企业名称",
       "namePlaceholder": "你公司的法定名称",
       "url": "隐私声明地址",
       "help": "显示在每个表单、聊天和 Cookie 横幅中。",
@@ -4794,7 +4797,9 @@
       "peopleFoundHeading": "您的隐私声明还必须写明",
       "peopleFoundSources": "{addOn} 保留人们的工作信息。请说明信息来自何处：",
       "peopleFoundWebsite": "公司自己的网站",
-      "peopleFoundRecipients": "以及谁会收到所搜索的内容：{hosts}"
+      "peopleFoundRecipients": "以及谁会收到所搜索的内容：{hosts}",
+      "serverName": "此服务器的商家名称",
+      "legalTexts": "每个应用的客户阅读的隐私声明在法律文本中撰写，与该应用的其他法律文本及其注明的商家放在一起。"
     },
     "person": {
       "locked": "此服务器无法读取其地址密钥（其密钥已更改），因此无法查找或删除任何人。请联系运行此服务器的人。",
@@ -7622,5 +7627,272 @@
     "takeBack": "收回",
     "takeBackHelp": "收回后，该应用的客户界面会立即对所有人关闭。您可以在此处重新允许。",
     "allowHelp": "之后，任何能打开该应用客户界面的人都可以这样做，无需登录。您可以在此处收回。"
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "法律声明",
+      "privacy": "隐私",
+      "terms": "条款",
+      "withdrawal": "撤回信息"
+    },
+    "cell": {
+      "own": "自有，版本 {number}",
+      "server": "服务器的，版本 {number}",
+      "empty": "空",
+      "eachOwn": "每个应用撰写自己的文本",
+      "drafted": "版本 {number} 草稿",
+      "serverEmpty": "尚未撰写",
+      "version": "版本 {number}",
+      "published": "发布于 {date}",
+      "notShown": "此应用不显示",
+      "notRead": "尚未读取：请更新此应用",
+      "follows": "沿用此服务器的文本",
+      "nothingShown": "尚未显示任何内容",
+      "notNeeded": "目前不需要",
+      "aria": "{cell}。打开"
+    },
+    "publish": {
+      "moved": "在此期间有人发布了版本 {number}。文本已重新读取：请先检查，再发布为版本 {next}。",
+      "movedPlain": "在此期间有人进行了发布。文本已重新读取：请先检查，再发布。",
+      "nothingFirst": "还没有可发布的内容：请先撰写文本并保存。",
+      "nothing": "自版本 {number} 以来没有任何更改，因此无需发布。",
+      "done": "已发布为版本 {number}",
+      "copies": "{count, plural, =0 {没有应用采用新文本} other {# 个应用采用了新文本}}，各自作为自己的下一个版本。",
+      "failed": "未能发布。请重试。",
+      "others": "发布时也会一并发布以下草稿：{kinds}。"
+    },
+    "needs": {
+      "noCountry": "该应用未设置国家或地区，因此在设置之前，其欧盟文本都视为必需。",
+      "noticeEu": "该应用向欧盟消费者销售，但没有法律声明",
+      "notice": "该应用没有法律声明",
+      "noticeBody": "客户无法看到是谁在向他们销售。请在法律文本中撰写一份，或使用此服务器的法律声明。",
+      "privacy": "该应用没有隐私声明",
+      "terms": "该应用没有条款",
+      "withdrawalEu": "该应用向欧盟消费者销售，但没有撤回信息",
+      "withdrawal": "该应用没有撤回信息",
+      "identity": "该应用没有注明任何商家",
+      "identityBody": "在填写商家信息之前，其法律声明、支付页面和收据都不会注明卖方。",
+      "paused": "订单仍会继续进来，没有任何内容被暂停。",
+      "cardLabel": "该应用仍需要的法律文本",
+      "lineNotice": "没有法律声明",
+      "linePrivacy": "没有隐私声明",
+      "lineTerms": "没有条款",
+      "lineWithdrawal": "没有撤回信息",
+      "warningTitle": "部分应用缺少法律文本",
+      "line": "{name}（{address}）：{missing}",
+      "lineIdentity": "没有商家信息",
+      "importFailed": "之前的文本尚未复制",
+      "lineImport": "之前的文本尚未复制"
+    },
+    "title": "法律文本",
+    "loadFailed": "无法加载法律文本。请重试。",
+    "row": {
+      "server": "此服务器",
+      "serverSub": "它自己的页面，以及每个使用其文本的应用",
+      "needsUpdate": "需要更新",
+      "new": "新",
+      "update": "更新此应用",
+      "identity": "商家信息",
+      "identityEmpty": "商家信息：空"
+    },
+    "matrix": {
+      "caption": "每个应用按类型显示哪份文本。每个应用安装占一行。",
+      "shownBy": "显示方",
+      "foot": "法律声明和隐私声明可以使用此服务器的文本。条款和撤回信息始终由应用自己撰写。卸载应用不会删除任何版本。"
+    },
+    "subtitle": "{count, plural, =0 {没有可撰写文本的应用安装} other {此服务器上有 # 个应用安装}}",
+    "unknownScope": "该应用未安装在此处，或其法律文本不归你撰写。",
+    "none": {
+      "title": "这里没有需要撰写的法律文本",
+      "body": "应用的法律文本由其角色允许的人撰写，此服务器自己的法律文本则由负责其隐私设置的人撰写。"
+    },
+    "yours": {
+      "title": "这些文本由你负责。",
+      "body": "Adminium 负责保存、为每个版本编号，并在各应用的页面上显示当前生效的版本。它不会检查文本的内容。每个订单都会记录其客户看到的版本。"
+    },
+    "fresh": {
+      "title": "{name} 还没有法律文本",
+      "body": "新安装从空白开始，绝不会带有其他应用的文本。请撰写它的文本和商家信息。在此期间，它的订单仍会继续进来。",
+      "write": "撰写它的法律声明",
+      "identity": "它的商家信息"
+    },
+    "legend": {
+      "label": "单元格可能显示的内容",
+      "own": "自有：此应用的文本",
+      "server": "服务器的：此服务器的文本，由该应用使用",
+      "notRead": "尚未读取：该应用需要更新"
+    },
+    "picker": {
+      "label": "显示方",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "草稿",
+      "followsNone": "使用此服务器的文本：暂无",
+      "follows": "使用此服务器的版本 {number}",
+      "draft": "版本 {number} · 草稿，未发布",
+      "inForce": "版本 {number} · 已发布，生效中",
+      "serverEmpty": "空：尚未撰写",
+      "empty": "空：尚未显示任何内容"
+    },
+    "tool": {
+      "heading": "标题",
+      "bullet": "项目符号列表",
+      "numbered": "编号列表",
+      "link": "链接",
+      "label": "格式",
+      "linkWords": "链接文字"
+    },
+    "tabs": {
+      "label": "文本类型"
+    },
+    "editor": {
+      "notKept": "此应用不显示这份文本。",
+      "asPublished": "版本 {number}，已发布",
+      "serverNone": "此服务器的文本：暂无",
+      "serverText": "此服务器的文本，其版本 {number}",
+      "draftOf": "版本 {number} 的草稿",
+      "notSaved": "未保存",
+      "savedAt": "草稿已于 {time} 保存",
+      "savedDraft": "草稿已保存，未发布",
+      "saveFailed": "草稿未能保存。请重试。",
+      "subset": "标题、段落、列表和链接。",
+      "fieldLabel": "{title}，Markdown",
+      "save": "保存草稿",
+      "publish": "发布为版本 {number}"
+    },
+    "source": {
+      "onWaiting": "此应用现在使用此服务器的文本，并从服务器的第一个版本开始显示。",
+      "onPublished": "此应用现在使用此服务器的文本，作为它的版本 {number}。",
+      "off": "此应用自己的文本：请编辑草稿，然后发布。",
+      "failed": "未能更改。请重试。",
+      "wrongTrader": "该应用注明了自己的商家，却显示此服务器的法律声明",
+      "wrongTraderBody": "它的客户会读到另一家商家的信息。请撰写此应用自己的法律声明，或清除它的商家信息。",
+      "headingNotice": "此应用的法律声明来自哪里",
+      "headingPrivacy": "此应用的隐私声明来自哪里",
+      "serverNoneNotice": "此服务器还没有法律声明。一旦它发布，此应用就会显示。",
+      "serverNonePrivacy": "此服务器还没有隐私声明。一旦它发布，此应用就会显示。",
+      "serverHelpNotice": "此服务器法律声明的版本 {number}。它有新版本时，此应用也会显示新版本。",
+      "serverHelpPrivacy": "此服务器隐私声明的版本 {number}。它有新版本时，此应用也会显示新版本。",
+      "ownHelpSwitch": "以当前显示文本的草稿开始。在你发布版本 {number} 之前，服务器的文本在此仍然生效。",
+      "ownHelp": "此应用自己的文本，在下方撰写。",
+      "sub": "只有法律声明和隐私声明可以使用此服务器的文本。条款和撤回信息始终由应用自己撰写。",
+      "server": "使用此服务器的文本",
+      "own": "撰写此应用自己的文本"
+    },
+    "preview": {
+      "title": "预览",
+      "as": "预览为",
+      "english": "英文页面",
+      "arabic": "阿拉伯文页面 · RTL",
+      "ariaArabic": "阿拉伯文页面预览，从右到左",
+      "ariaEnglish": "英文页面预览",
+      "foot": "草稿只有在你发布之后，客户才能看到。"
+    },
+    "lock": {
+      "followsTitle": "此应用显示的是此服务器的文本。",
+      "followsBody": "要为此服务器上的所有应用更改它，请编辑服务器的文本；只想为此应用更改，请撰写它自己的文本。",
+      "openServer": "打开服务器的文本",
+      "versionTitlePlain": "版本 {number} 已发布，无法编辑。",
+      "versionTitle": "版本 {number} 已于 {date} 发布，无法编辑。",
+      "versionBody": "要更改它，请基于它新建草稿；发布时它会取代版本 {number}。",
+      "back": "返回草稿",
+      "redraft": "基于版本 {number} 新建草稿"
+    },
+    "pane": {
+      "label": "撰写或预览",
+      "write": "撰写",
+      "preview": "预览"
+    },
+    "versions": {
+      "title": "版本",
+      "sub": "已发布的版本无法编辑，只能被取代。",
+      "failed": "无法加载版本。",
+      "version": "版本 {number}",
+      "notPublished": "未发布",
+      "open": "打开",
+      "published": "发布于 {date}",
+      "publishedBy": "{name} 于 {date} 发布",
+      "fromServer": "此服务器的文本，其版本 {number}",
+      "without": "不含此类型的文本",
+      "inForce": "生效中",
+      "replaced": "已被取代",
+      "moved": "从应用移入",
+      "view": "查看",
+      "none": "尚未发布任何内容。",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "商家信息",
+      "savedNow": "刚刚保存",
+      "missingCount": "{count, plural, =0 {没有必填字段为空} other {# 个必填字段为空}}",
+      "saved": "已保存",
+      "notSaved": "尚未保存",
+      "cleared": "已清除。商家将重新由应用自己的设置注明。",
+      "savedMissing": "已保存。{count, plural, =0 {没有必填字段为空} other {仍有 # 个必填字段为空}}。",
+      "savedToast": "商家信息已保存",
+      "saveFailed": "商家信息未能保存。请重试。",
+      "missing": "缺失",
+      "line": {
+        "seller": "卖方",
+        "address": "地址",
+        "email": "电子邮件",
+        "phone": "电话",
+        "responsible": "负责人",
+        "register": "登记",
+        "vat": "增值税号",
+        "chamber": "行业协会",
+        "title": "职称",
+        "rules": "规则"
+      },
+      "emptyTitle": "{name} 还没有商家信息。",
+      "emptyBody": "在你填写之前，它的法律声明、撤回表格、支付页面和收据都不会注明卖方。这些信息绝不会取自其他应用或此服务器。",
+      "fromAppTitle": "读取自 {name} 自己的设置。",
+      "fromAppBody": "在此保存，即可改由 Studio 注明商家：这些信息将优先于应用的设置。",
+      "who": "谁在这里销售",
+      "whoSub": "用于法律声明、撤回表格、支付页面和收据。按应用分别设置：绝不会继承自其他应用。",
+      "name": "商家名称",
+      "namePlaceholder": "与登记一致，例如 Brindle Yarns GmbH",
+      "responsible": "负责人",
+      "responsiblePlaceholder": "所有者或总经理",
+      "address": "地址",
+      "addressHelp": "客户可以写信寄达的街道地址，不能是邮政信箱。",
+      "addressPlaceholder": "街道和门牌号、邮编和城市、国家或地区",
+      "email": "电子邮件",
+      "emailBad": "请使用一个电子邮件地址，例如 hello@example.com。",
+      "phone": "电话",
+      "register": "登记信息（如已登记）",
+      "registerPlaceholder": "法院和编号",
+      "vat": "增值税号（如有）",
+      "regulated": "受监管的职业",
+      "regulatedHelp": "例如诊所、治疗师或建筑师：法律声明随后会注明行业协会、职称及其规则。",
+      "chamber": "行业协会",
+      "chamberPlaceholder": "你所属的行业协会",
+      "professionTitle": "职称",
+      "awardedIn": "授予地",
+      "awardedInPlaceholder": "授予该职称的国家或地区",
+      "rulesUrl": "可在哪里阅读其规则（链接）",
+      "rulesUrlBad": "请使用以 https:// 开头的地址。",
+      "clearNote": "如果没有名称，保存会清除在此填写的内容：商家将重新由应用自己的设置注明。",
+      "neededNote": "标有 * 的字段必须填写，法律声明才能注明卖方。",
+      "showsNote": "更改会立即显示在页面上。已发送的收据保留原有信息。",
+      "save": "保存",
+      "reads": "在法律声明中的显示效果",
+      "readsSub": "随输入实时更新。相同的内容也会出现在撤回表格、支付页面和收据的开头。",
+      "chip": {
+        "form": "撤回表格",
+        "pay": "支付页面",
+        "receipts": "收据"
+      }
+    },
+    "hub": {
+      "cta": "打开法律文本",
+      "body": "每个应用的客户阅读的法律声明、隐私声明、条款和撤回信息，以及它们注明的商家。"
+    },
+    "import": {
+      "done": "你之前的文本已作为第 {number} 版复制进来。",
+      "drafts": "此应用已有已发布的文本，因此你之前的文本已添加为草稿。",
+      "failed": "复制你之前的文本失败：{error}。下次更新时会再试。"
+    }
   }
 }

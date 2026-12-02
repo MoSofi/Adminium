@@ -181,7 +181,8 @@ export default {
     "teams": "الفِرق",
     "otherDatabases": "قواعد بيانات أخرى",
     "recordKeeping": "حفظ السجلات",
-    "texts": "الرسائل النصية"
+    "texts": "الرسائل النصية",
+    "legalTexts": "النصوص القانونية"
   },
   "apps": {
     "frame": {

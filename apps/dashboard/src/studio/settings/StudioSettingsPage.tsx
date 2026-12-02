@@ -39,6 +39,7 @@ import {
   Mail,
   MapPinned,
   MessageSquareText,
+  Scale,
   ShieldCheck,
   Sparkles,
   TriangleAlert,
@@ -88,6 +89,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import type { ConnectionDto } from '../api.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
+import { LegalNeedsWarning } from '../legal/LegalNeeds.js';
 import { connectionsQuery, DeleteConnectionModal } from '../hub/ConnectionsHub.js';
 import {
   EMAIL_SETTINGS_QUERY_KEY,
@@ -1696,6 +1698,8 @@ export interface StudioSettingsPageProps {
   onOpenPrivacy?: (() => void) | undefined;
   /** `/studio/privacy/records`: what is kept, holds, who opened what (`privacy.records` or `privacy.manage`). */
   onOpenRecords?: (() => void) | undefined;
+  /** `/studio/legal`: the legal texts each app's customers read, per install, and this server's own. */
+  onOpenLegal?: (() => void) | undefined;
   /** Never set on the hub: see {@link StudioSettingsOrMapsProps}. */
   maps?: undefined;
   doNotEmail?: undefined;
@@ -1770,6 +1774,7 @@ function StudioSettingsHub({
   onOpenExport,
   onOpenPrivacy,
   onOpenRecords,
+  onOpenLegal,
 }: StudioSettingsPageProps): ReactNode {
   const navigate = useNavigate();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
@@ -1779,6 +1784,8 @@ function StudioSettingsHub({
   const project = useQuery({ ...projectOverviewQuery(), enabled: isSuperAdmin && onOpenProject !== undefined });
   // Payments that still need a look: the same count as the Payments page's Activity tab.
   const paymentsOpen = useActivityCount((holds('payments.manage') || holds('payments.view')) && onOpenPayments !== undefined);
+  // The legal texts' warning and row: this server's set is written under `privacy.manage`, and so is every install's.
+  const legalOpen = holds('privacy.manage') && onOpenLegal !== undefined;
 
   return (
     <PageSurface width="page" className="flex flex-col gap-4">
@@ -1797,6 +1804,9 @@ function StudioSettingsHub({
           'Identity, security and destructive actions for this server.',
         )}
       />
+
+      {/* One warning for every app that still needs a legal text: never a pause. */}
+      <LegalNeedsWarning enabled={legalOpen} />
 
       {/* The settings routes check `settings.manage`, which a role other than
           the Super Admin may hold (a marketer setting up their senders). */}
@@ -1998,6 +2008,16 @@ function StudioSettingsHub({
             body={t('studio:privacy.hub.body', 'Your privacy notice, one person’s data, and how long things are kept.')}
             cta={t('studio:privacy.hub.cta', 'Open privacy')}
             onOpen={onOpenPrivacy}
+          />
+        ) : null}
+        {/* Legal texts (/studio/legal): per install, beside this server's own set. Studio › Texts (SMS) is another page. */}
+        {legalOpen ? (
+          <LinkRow
+            icon={<Scale />}
+            heading={t('studio:legal.title', 'Legal texts')}
+            body={t('studio:legal.hub.body', 'The legal notice, privacy notice, terms and withdrawal information each app’s customers read, and the business they name.')}
+            cta={t('studio:legal.hub.cta', 'Open legal texts')}
+            onOpen={onOpenLegal}
           />
         ) : null}
         {(holds('privacy.records') || holds('privacy.manage')) && onOpenRecords !== undefined ? (

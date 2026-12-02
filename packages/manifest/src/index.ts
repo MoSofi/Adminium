@@ -226,6 +226,26 @@ export {
 } from './people.js';
 export { shippingIssues, shippingOrderSchema, shippingSchema, type Shipping, type ShippingAddressColumns, type ShippingOrder } from './shipping.js';
 export {
+  LEGAL_EDIT_GRANT,
+  LEGAL_FLOOR,
+  LEGAL_TEXT_KINDS,
+  LEGAL_VERSION_ID_LENGTH,
+  legalIdentitySourceSchema,
+  legalImportSchema,
+  legalImportSource,
+  legalIssues,
+  legalSchema,
+  legalVersionColumns,
+  legalVersionEntryIssues,
+  legalVersionRuleSchema,
+  neededLegalKinds,
+  type Legal,
+  type LegalIdentitySource,
+  type LegalImport,
+  type LegalTextKind,
+  type LegalVersionRule,
+} from './legal.js';
+export {
   CALENDAR_GOOGLE_VARIABLE,
   CALENDAR_OUTLOOK_VARIABLE,
   OBJECT_LINK_VARIABLE,
@@ -327,6 +347,7 @@ export {
   ROW_PICTURE_MAX_BYTES,
   ROW_PICTURE_TYPES,
   emailTemplateSchema,
+  mustCarryIssues,
   EMAIL_ATTACHMENTS_MAX,
   EMAIL_BRAND_MARKS,
   emailTemplateAttachmentSchema,

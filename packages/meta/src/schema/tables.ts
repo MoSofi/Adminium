@@ -2184,6 +2184,80 @@ export interface AdminiumConsentLogTable {
 }
 
 /**
+ * One scope of legal texts (0161): `'server'`, or an install's own (its id).
+ * `installId` is the link to the install, set null when it is uninstalled;
+ * the row keeps its app key, address and database. `identity` is the
+ * business the install's customers read (name, address, e-mail, and what a
+ * regulated trade adds).
+ */
+export interface AdminiumLegalSourcesTable {
+  scope: string;
+  installId: Id | null;
+  appKey: string | null;
+  address: string | null;
+  connectionId: string | null;
+  identity: JsonColumn | null;
+  identityUpdatedAt: Ts | null;
+  identityUpdatedBy: Id | null;
+  createdAt: Ts;
+}
+
+/** The text being written for one scope and kind (0161), and an install's "use this server's text" switch for it. */
+export interface AdminiumLegalDraftsTable {
+  scope: string;
+  kind: string;
+  body: string | null;
+  followsServer: BoolColumn;
+  updatedAt: Ts;
+  updatedBy: Id | null;
+  updatedByName: string | null;
+}
+
+/** A published, locked set of a scope's legal texts (0161): one number per scope, gapless. */
+export interface AdminiumLegalVersionsTable {
+  id: Id;
+  scope: string;
+  number: number;
+  /** `publish` | `server` (the server's text copied in) | `follow` | `import`. */
+  cause: string;
+  publishedAt: Ts;
+  publishedBy: Id | null;
+  publishedByName: string | null;
+}
+
+/** One kind's text in a published version (0161); a text copied from the server names the server's version. */
+export interface AdminiumLegalTextsTable {
+  versionId: Id;
+  kind: string;
+  body: string;
+  fromServerNumber: number | null;
+}
+
+/** Whether an install's earlier legal texts were copied into Adminium (0161): one row per install, tried again until done. */
+export interface AdminiumLegalImportsTable {
+  installId: Id;
+  /** `settings` | `versions`. */
+  source: string;
+  /** `done` | `failed`. */
+  state: string;
+  /** `published` | `drafts` | `nothing`, once done. */
+  outcome: string | null;
+  versions: number;
+  error: string | null;
+  triedAt: Ts;
+  doneAt: Ts | null;
+}
+
+/** How many messages of a capped producer one install let go on one day (0161). */
+export interface AdminiumOutboxDayCountsTable {
+  manifestId: Id;
+  kind: string;
+  /** `YYYY-MM-DD` on the venue's clock. */
+  day: string;
+  amount: number;
+}
+
+/**
  * A public tick waiting for its confirmation (0155): whose it is, what the
  * log keeps once it is confirmed (the tick's own words, address and browser),
  * and the click's moment and browser.
@@ -3199,6 +3273,12 @@ export interface MetaDB {
   adminium_address_keys: AdminiumAddressKeysTable;
   adminium_consent_log: AdminiumConsentLogTable;
   adminium_consent_confirmations: AdminiumConsentConfirmationsTable;
+  adminium_legal_sources: AdminiumLegalSourcesTable;
+  adminium_legal_drafts: AdminiumLegalDraftsTable;
+  adminium_legal_versions: AdminiumLegalVersionsTable;
+  adminium_legal_texts: AdminiumLegalTextsTable;
+  adminium_legal_imports: AdminiumLegalImportsTable;
+  adminium_outbox_day_counts: AdminiumOutboxDayCountsTable;
   adminium_stop_list: AdminiumStopListTable;
   adminium_email_notice_endpoints: AdminiumEmailNoticeEndpointsTable;
   adminium_email_dkim_keys: AdminiumEmailDkimKeysTable;
@@ -3404,4 +3484,10 @@ export const META_TABLE_NAMES = [
   'adminium_text_auto_answers',
   'adminium_package_reviews',
   'adminium_consent_confirmations',
+  'adminium_legal_sources',
+  'adminium_legal_drafts',
+  'adminium_legal_versions',
+  'adminium_legal_texts',
+  'adminium_legal_imports',
+  'adminium_outbox_day_counts',
 ] as const satisfies readonly (keyof MetaDB)[];

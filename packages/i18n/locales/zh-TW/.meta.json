@@ -6915,6 +6915,10 @@
     "status": "mt",
     "srcHash": "35f8f37b92ae"
   },
+  "common.nav.legalTexts": {
+    "status": "mt",
+    "srcHash": "9771321b20ce"
+  },
   "common.nav.notificationSettings": {
     "srcHash": "f512a17e0a63",
     "status": "mt"
@@ -32011,6 +32015,10 @@
     "status": "mt",
     "srcHash": "e788ed469a7a"
   },
+  "studio.hostedApps.install.legalGrants.title": {
+    "status": "mt",
+    "srcHash": "67add2ea1760"
+  },
   "studio.hostedApps.install.madeHere": {
     "status": "mt",
     "srcHash": "5f73b1ca305f"
@@ -33059,6 +33067,10 @@
     "status": "mt",
     "srcHash": "82720177cc8e"
   },
+  "studio.hostedApps.update.grantsAdded.legal": {
+    "status": "mt",
+    "srcHash": "61f081f2aeaa"
+  },
   "studio.hostedApps.update.grantsAdded.refund": {
     "status": "mt",
     "srcHash": "75579feade47"
@@ -33734,6 +33746,866 @@
   "studio.intent.trust": {
     "srcHash": "ea9154eb117b",
     "status": "mt"
+  },
+  "studio.legal.cell.aria": {
+    "status": "mt",
+    "srcHash": "2c2526912bad"
+  },
+  "studio.legal.cell.drafted": {
+    "status": "mt",
+    "srcHash": "d4bfeaa9a97a"
+  },
+  "studio.legal.cell.eachOwn": {
+    "status": "mt",
+    "srcHash": "962760eaff3d"
+  },
+  "studio.legal.cell.empty": {
+    "status": "mt",
+    "srcHash": "3159fe421b32"
+  },
+  "studio.legal.cell.follows": {
+    "status": "mt",
+    "srcHash": "7452167b1713"
+  },
+  "studio.legal.cell.notNeeded": {
+    "status": "mt",
+    "srcHash": "07ea452e0a71"
+  },
+  "studio.legal.cell.notRead": {
+    "status": "mt",
+    "srcHash": "fecbc1884d07"
+  },
+  "studio.legal.cell.notShown": {
+    "status": "mt",
+    "srcHash": "c6e594be7ece"
+  },
+  "studio.legal.cell.nothingShown": {
+    "status": "mt",
+    "srcHash": "473917bffaa4"
+  },
+  "studio.legal.cell.own": {
+    "status": "mt",
+    "srcHash": "8e5d960b6e15"
+  },
+  "studio.legal.cell.published": {
+    "status": "mt",
+    "srcHash": "7bb275b7cf30"
+  },
+  "studio.legal.cell.server": {
+    "status": "mt",
+    "srcHash": "5510ebe48cbc"
+  },
+  "studio.legal.cell.serverEmpty": {
+    "status": "mt",
+    "srcHash": "8d3fe6bcc6b5"
+  },
+  "studio.legal.cell.version": {
+    "status": "mt",
+    "srcHash": "df4f63f7d2df"
+  },
+  "studio.legal.editor.asPublished": {
+    "status": "mt",
+    "srcHash": "1fa1baed7626"
+  },
+  "studio.legal.editor.draftOf": {
+    "status": "mt",
+    "srcHash": "d533d0b2b883"
+  },
+  "studio.legal.editor.fieldLabel": {
+    "status": "mt",
+    "srcHash": "9cf179b2c2cd"
+  },
+  "studio.legal.editor.notKept": {
+    "status": "mt",
+    "srcHash": "a1e79575236a"
+  },
+  "studio.legal.editor.notSaved": {
+    "status": "mt",
+    "srcHash": "3d56409d02fb"
+  },
+  "studio.legal.editor.publish": {
+    "status": "mt",
+    "srcHash": "c702d0010ea0"
+  },
+  "studio.legal.editor.save": {
+    "status": "mt",
+    "srcHash": "4f25637a5b7e"
+  },
+  "studio.legal.editor.saveFailed": {
+    "status": "mt",
+    "srcHash": "ba95403206da"
+  },
+  "studio.legal.editor.savedAt": {
+    "status": "mt",
+    "srcHash": "9eb43888c4f5"
+  },
+  "studio.legal.editor.savedDraft": {
+    "status": "mt",
+    "srcHash": "9a7a928c1e92"
+  },
+  "studio.legal.editor.serverNone": {
+    "status": "mt",
+    "srcHash": "846bc8c6c1d2"
+  },
+  "studio.legal.editor.serverText": {
+    "status": "mt",
+    "srcHash": "21bbb0dc5a72"
+  },
+  "studio.legal.editor.subset": {
+    "status": "mt",
+    "srcHash": "276ceaedbd31"
+  },
+  "studio.legal.fresh.body": {
+    "status": "mt",
+    "srcHash": "c9f2426387ff"
+  },
+  "studio.legal.fresh.identity": {
+    "status": "mt",
+    "srcHash": "6e376e16e050"
+  },
+  "studio.legal.fresh.title": {
+    "status": "mt",
+    "srcHash": "029563f1d27d"
+  },
+  "studio.legal.fresh.write": {
+    "status": "mt",
+    "srcHash": "4823e60d1d03"
+  },
+  "studio.legal.hub.body": {
+    "status": "mt",
+    "srcHash": "c797ad4f3d79"
+  },
+  "studio.legal.hub.cta": {
+    "status": "mt",
+    "srcHash": "c1ce5d94990b"
+  },
+  "studio.legal.identity.address": {
+    "status": "mt",
+    "srcHash": "d70f93df5e8f"
+  },
+  "studio.legal.identity.addressHelp": {
+    "status": "mt",
+    "srcHash": "69f0821444ca"
+  },
+  "studio.legal.identity.addressPlaceholder": {
+    "status": "mt",
+    "srcHash": "fb7dad26f293"
+  },
+  "studio.legal.identity.awardedIn": {
+    "status": "mt",
+    "srcHash": "243bebcad936"
+  },
+  "studio.legal.identity.awardedInPlaceholder": {
+    "status": "mt",
+    "srcHash": "bc75691da409"
+  },
+  "studio.legal.identity.chamber": {
+    "status": "mt",
+    "srcHash": "e6ab5c4f1c37"
+  },
+  "studio.legal.identity.chamberPlaceholder": {
+    "status": "mt",
+    "srcHash": "0c13825a4984"
+  },
+  "studio.legal.identity.chip.form": {
+    "status": "mt",
+    "srcHash": "1ae37f7a5cde"
+  },
+  "studio.legal.identity.chip.pay": {
+    "status": "mt",
+    "srcHash": "dfe9bc362765"
+  },
+  "studio.legal.identity.chip.receipts": {
+    "status": "mt",
+    "srcHash": "d6dadec06672"
+  },
+  "studio.legal.identity.clearNote": {
+    "status": "mt",
+    "srcHash": "5538a76cd35c"
+  },
+  "studio.legal.identity.cleared": {
+    "status": "mt",
+    "srcHash": "9a1db2c9ebcb"
+  },
+  "studio.legal.identity.email": {
+    "status": "mt",
+    "srcHash": "0d01e2e86669"
+  },
+  "studio.legal.identity.emailBad": {
+    "status": "mt",
+    "srcHash": "d684f45b1536"
+  },
+  "studio.legal.identity.emptyBody": {
+    "status": "mt",
+    "srcHash": "c760c67a4d10"
+  },
+  "studio.legal.identity.emptyTitle": {
+    "status": "mt",
+    "srcHash": "5383794e0591"
+  },
+  "studio.legal.identity.fromAppBody": {
+    "status": "mt",
+    "srcHash": "c5c28fc8c3a3"
+  },
+  "studio.legal.identity.fromAppTitle": {
+    "status": "mt",
+    "srcHash": "774830cf3af9"
+  },
+  "studio.legal.identity.line.address": {
+    "status": "mt",
+    "srcHash": "d70f93df5e8f"
+  },
+  "studio.legal.identity.line.chamber": {
+    "status": "mt",
+    "srcHash": "e6ab5c4f1c37"
+  },
+  "studio.legal.identity.line.email": {
+    "status": "mt",
+    "srcHash": "0d01e2e86669"
+  },
+  "studio.legal.identity.line.phone": {
+    "status": "mt",
+    "srcHash": "77064d526523"
+  },
+  "studio.legal.identity.line.register": {
+    "status": "mt",
+    "srcHash": "d672995a1465"
+  },
+  "studio.legal.identity.line.responsible": {
+    "status": "mt",
+    "srcHash": "96cd625f3206"
+  },
+  "studio.legal.identity.line.rules": {
+    "status": "mt",
+    "srcHash": "bb11a8e3f871"
+  },
+  "studio.legal.identity.line.seller": {
+    "status": "mt",
+    "srcHash": "ec3ef051d5a8"
+  },
+  "studio.legal.identity.line.title": {
+    "status": "mt",
+    "srcHash": "768e0c1c6957"
+  },
+  "studio.legal.identity.line.vat": {
+    "status": "mt",
+    "srcHash": "7a91dfae03f7"
+  },
+  "studio.legal.identity.missing": {
+    "status": "mt",
+    "srcHash": "92185dc52f71"
+  },
+  "studio.legal.identity.missingCount": {
+    "status": "mt",
+    "srcHash": "751e3e3a6739"
+  },
+  "studio.legal.identity.name": {
+    "status": "mt",
+    "srcHash": "a8e3901b099e"
+  },
+  "studio.legal.identity.namePlaceholder": {
+    "status": "mt",
+    "srcHash": "775a5fb82455"
+  },
+  "studio.legal.identity.neededNote": {
+    "status": "mt",
+    "srcHash": "0b4c71545b97"
+  },
+  "studio.legal.identity.notSaved": {
+    "status": "mt",
+    "srcHash": "0a1dc843dfd0"
+  },
+  "studio.legal.identity.phone": {
+    "status": "mt",
+    "srcHash": "77064d526523"
+  },
+  "studio.legal.identity.professionTitle": {
+    "status": "mt",
+    "srcHash": "7b494a62ec73"
+  },
+  "studio.legal.identity.reads": {
+    "status": "mt",
+    "srcHash": "107ab1588426"
+  },
+  "studio.legal.identity.readsSub": {
+    "status": "mt",
+    "srcHash": "1ae7636fe451"
+  },
+  "studio.legal.identity.register": {
+    "status": "mt",
+    "srcHash": "b97d85c64700"
+  },
+  "studio.legal.identity.registerPlaceholder": {
+    "status": "mt",
+    "srcHash": "d57e3b0ac35e"
+  },
+  "studio.legal.identity.regulated": {
+    "status": "mt",
+    "srcHash": "f4b503e6c64c"
+  },
+  "studio.legal.identity.regulatedHelp": {
+    "status": "mt",
+    "srcHash": "a9db2b4f4a5f"
+  },
+  "studio.legal.identity.responsible": {
+    "status": "mt",
+    "srcHash": "a37f3c54fb33"
+  },
+  "studio.legal.identity.responsiblePlaceholder": {
+    "status": "mt",
+    "srcHash": "febca62f9070"
+  },
+  "studio.legal.identity.rulesUrl": {
+    "status": "mt",
+    "srcHash": "9563ed32bbf9"
+  },
+  "studio.legal.identity.rulesUrlBad": {
+    "status": "mt",
+    "srcHash": "f0c028e47345"
+  },
+  "studio.legal.identity.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
+  },
+  "studio.legal.identity.saveFailed": {
+    "status": "mt",
+    "srcHash": "47485cb9dc94"
+  },
+  "studio.legal.identity.saved": {
+    "status": "mt",
+    "srcHash": "c0ae8f6ea841"
+  },
+  "studio.legal.identity.savedMissing": {
+    "status": "mt",
+    "srcHash": "afcc3c6f0e9a"
+  },
+  "studio.legal.identity.savedNow": {
+    "status": "mt",
+    "srcHash": "7825090a2776"
+  },
+  "studio.legal.identity.savedToast": {
+    "status": "mt",
+    "srcHash": "86a26c6d412d"
+  },
+  "studio.legal.identity.showsNote": {
+    "status": "mt",
+    "srcHash": "ff20a4a1fbcf"
+  },
+  "studio.legal.identity.title": {
+    "status": "mt",
+    "srcHash": "20f8d968eb49"
+  },
+  "studio.legal.identity.vat": {
+    "status": "mt",
+    "srcHash": "0d2808cd5876"
+  },
+  "studio.legal.identity.who": {
+    "status": "mt",
+    "srcHash": "6766d2158c2d"
+  },
+  "studio.legal.identity.whoSub": {
+    "status": "mt",
+    "srcHash": "fb1ec955e788"
+  },
+  "studio.legal.import.done": {
+    "status": "mt",
+    "srcHash": "97dabed65676"
+  },
+  "studio.legal.import.drafts": {
+    "status": "mt",
+    "srcHash": "95ce8e583644"
+  },
+  "studio.legal.import.failed": {
+    "status": "mt",
+    "srcHash": "1690a39aafe7"
+  },
+  "studio.legal.kind.legalNotice": {
+    "status": "mt",
+    "srcHash": "c0f11bb385d2"
+  },
+  "studio.legal.kind.privacy": {
+    "status": "mt",
+    "srcHash": "cf01481f626d"
+  },
+  "studio.legal.kind.terms": {
+    "status": "mt",
+    "srcHash": "a55a275aa676"
+  },
+  "studio.legal.kind.withdrawal": {
+    "status": "mt",
+    "srcHash": "759da5ba699c"
+  },
+  "studio.legal.legend.label": {
+    "status": "mt",
+    "srcHash": "13bf4d7e56d4"
+  },
+  "studio.legal.legend.notRead": {
+    "status": "mt",
+    "srcHash": "a621d92507cc"
+  },
+  "studio.legal.legend.own": {
+    "status": "mt",
+    "srcHash": "2c495024aa32"
+  },
+  "studio.legal.legend.server": {
+    "status": "mt",
+    "srcHash": "d9836be7df46"
+  },
+  "studio.legal.loadFailed": {
+    "status": "mt",
+    "srcHash": "ba9b065abd1f"
+  },
+  "studio.legal.lock.back": {
+    "status": "mt",
+    "srcHash": "45fcee08976c"
+  },
+  "studio.legal.lock.followsBody": {
+    "status": "mt",
+    "srcHash": "85507590770c"
+  },
+  "studio.legal.lock.followsTitle": {
+    "status": "mt",
+    "srcHash": "f9e14a37b233"
+  },
+  "studio.legal.lock.openServer": {
+    "status": "mt",
+    "srcHash": "ba28e5116305"
+  },
+  "studio.legal.lock.redraft": {
+    "status": "mt",
+    "srcHash": "061b9a17409b"
+  },
+  "studio.legal.lock.versionBody": {
+    "status": "mt",
+    "srcHash": "c8615927d704"
+  },
+  "studio.legal.lock.versionTitle": {
+    "status": "mt",
+    "srcHash": "943c6018dce9"
+  },
+  "studio.legal.lock.versionTitlePlain": {
+    "status": "mt",
+    "srcHash": "46fc07ce34bc"
+  },
+  "studio.legal.matrix.caption": {
+    "status": "mt",
+    "srcHash": "8c594dfe8bc2"
+  },
+  "studio.legal.matrix.foot": {
+    "status": "mt",
+    "srcHash": "b32b33d0a1ee"
+  },
+  "studio.legal.matrix.shownBy": {
+    "status": "mt",
+    "srcHash": "ee729437311d"
+  },
+  "studio.legal.needs.cardLabel": {
+    "status": "mt",
+    "srcHash": "ef4a33df0a99"
+  },
+  "studio.legal.needs.identity": {
+    "status": "mt",
+    "srcHash": "83565649a5db"
+  },
+  "studio.legal.needs.identityBody": {
+    "status": "mt",
+    "srcHash": "4aac2899e9fc"
+  },
+  "studio.legal.needs.importFailed": {
+    "status": "mt",
+    "srcHash": "8eac45f1ae7a"
+  },
+  "studio.legal.needs.line": {
+    "status": "mt",
+    "srcHash": "da7a284dfe38"
+  },
+  "studio.legal.needs.lineIdentity": {
+    "status": "mt",
+    "srcHash": "497f1d9a23c4"
+  },
+  "studio.legal.needs.lineImport": {
+    "status": "mt",
+    "srcHash": "4e9a8b24b068"
+  },
+  "studio.legal.needs.lineNotice": {
+    "status": "mt",
+    "srcHash": "d8cf18eee111"
+  },
+  "studio.legal.needs.linePrivacy": {
+    "status": "mt",
+    "srcHash": "34c8ade9fd84"
+  },
+  "studio.legal.needs.lineTerms": {
+    "status": "mt",
+    "srcHash": "905ab1f6ed02"
+  },
+  "studio.legal.needs.lineWithdrawal": {
+    "status": "mt",
+    "srcHash": "368dd89201ec"
+  },
+  "studio.legal.needs.noCountry": {
+    "status": "mt",
+    "srcHash": "2714d72e3ff1"
+  },
+  "studio.legal.needs.notice": {
+    "status": "mt",
+    "srcHash": "c8647a7b5eeb"
+  },
+  "studio.legal.needs.noticeBody": {
+    "status": "mt",
+    "srcHash": "8d81d88fe350"
+  },
+  "studio.legal.needs.noticeEu": {
+    "status": "mt",
+    "srcHash": "59aa2d5b5fa1"
+  },
+  "studio.legal.needs.paused": {
+    "status": "mt",
+    "srcHash": "e4f0577e753b"
+  },
+  "studio.legal.needs.privacy": {
+    "status": "mt",
+    "srcHash": "9caa81d199a3"
+  },
+  "studio.legal.needs.terms": {
+    "status": "mt",
+    "srcHash": "976dff34b7d7"
+  },
+  "studio.legal.needs.warningTitle": {
+    "status": "mt",
+    "srcHash": "cbadeca10481"
+  },
+  "studio.legal.needs.withdrawal": {
+    "status": "mt",
+    "srcHash": "6db095ca9c86"
+  },
+  "studio.legal.needs.withdrawalEu": {
+    "status": "mt",
+    "srcHash": "6666a7d36b5f"
+  },
+  "studio.legal.none.body": {
+    "status": "mt",
+    "srcHash": "558ad08f16dc"
+  },
+  "studio.legal.none.title": {
+    "status": "mt",
+    "srcHash": "9a9a8e3c8a3f"
+  },
+  "studio.legal.pane.label": {
+    "status": "mt",
+    "srcHash": "57bbc9160b8e"
+  },
+  "studio.legal.pane.preview": {
+    "status": "mt",
+    "srcHash": "f1fbb2b43dca"
+  },
+  "studio.legal.pane.write": {
+    "status": "mt",
+    "srcHash": "4a48932789d1"
+  },
+  "studio.legal.picker.install": {
+    "status": "src",
+    "srcHash": "efefc4a4ed04"
+  },
+  "studio.legal.picker.label": {
+    "status": "mt",
+    "srcHash": "ee729437311d"
+  },
+  "studio.legal.preview.arabic": {
+    "status": "mt",
+    "srcHash": "2391afb680d5"
+  },
+  "studio.legal.preview.ariaArabic": {
+    "status": "mt",
+    "srcHash": "7b3dfdfea3fa"
+  },
+  "studio.legal.preview.ariaEnglish": {
+    "status": "mt",
+    "srcHash": "27c14d39a136"
+  },
+  "studio.legal.preview.as": {
+    "status": "mt",
+    "srcHash": "341e4b273a6e"
+  },
+  "studio.legal.preview.english": {
+    "status": "mt",
+    "srcHash": "c7cd296f21f0"
+  },
+  "studio.legal.preview.foot": {
+    "status": "mt",
+    "srcHash": "8a7a4013ecbf"
+  },
+  "studio.legal.preview.title": {
+    "status": "mt",
+    "srcHash": "f1fbb2b43dca"
+  },
+  "studio.legal.publish.copies": {
+    "status": "mt",
+    "srcHash": "f0ca718cccf2"
+  },
+  "studio.legal.publish.done": {
+    "status": "mt",
+    "srcHash": "5abaf197bffe"
+  },
+  "studio.legal.publish.failed": {
+    "status": "mt",
+    "srcHash": "9d20b826fa2f"
+  },
+  "studio.legal.publish.moved": {
+    "status": "mt",
+    "srcHash": "50926e149989"
+  },
+  "studio.legal.publish.movedPlain": {
+    "status": "mt",
+    "srcHash": "5f4a4a67ab53"
+  },
+  "studio.legal.publish.nothing": {
+    "status": "mt",
+    "srcHash": "a0fd768f046e"
+  },
+  "studio.legal.publish.nothingFirst": {
+    "status": "mt",
+    "srcHash": "9a1ca863c756"
+  },
+  "studio.legal.publish.others": {
+    "status": "mt",
+    "srcHash": "447e9d05426e"
+  },
+  "studio.legal.row.identity": {
+    "status": "mt",
+    "srcHash": "20f8d968eb49"
+  },
+  "studio.legal.row.identityEmpty": {
+    "status": "mt",
+    "srcHash": "16d1ef56ff23"
+  },
+  "studio.legal.row.needsUpdate": {
+    "status": "mt",
+    "srcHash": "ec20c3cf0f03"
+  },
+  "studio.legal.row.new": {
+    "status": "mt",
+    "srcHash": "6403f2b7eb2a"
+  },
+  "studio.legal.row.server": {
+    "status": "mt",
+    "srcHash": "d75b2349294e"
+  },
+  "studio.legal.row.serverSub": {
+    "status": "mt",
+    "srcHash": "c09cb7eb3535"
+  },
+  "studio.legal.row.update": {
+    "status": "mt",
+    "srcHash": "f36a3ff0c96e"
+  },
+  "studio.legal.source.failed": {
+    "status": "mt",
+    "srcHash": "b2b7e31851c6"
+  },
+  "studio.legal.source.headingNotice": {
+    "status": "mt",
+    "srcHash": "b5da43bbaaf0"
+  },
+  "studio.legal.source.headingPrivacy": {
+    "status": "mt",
+    "srcHash": "1239d752f962"
+  },
+  "studio.legal.source.off": {
+    "status": "mt",
+    "srcHash": "fa5638dd05b8"
+  },
+  "studio.legal.source.onPublished": {
+    "status": "mt",
+    "srcHash": "46fe506366ce"
+  },
+  "studio.legal.source.onWaiting": {
+    "status": "mt",
+    "srcHash": "5abe977d1d87"
+  },
+  "studio.legal.source.own": {
+    "status": "mt",
+    "srcHash": "1cc4ce464627"
+  },
+  "studio.legal.source.ownHelp": {
+    "status": "mt",
+    "srcHash": "d88e2def9abb"
+  },
+  "studio.legal.source.ownHelpSwitch": {
+    "status": "mt",
+    "srcHash": "3acfc628316f"
+  },
+  "studio.legal.source.server": {
+    "status": "mt",
+    "srcHash": "47b5bdfde120"
+  },
+  "studio.legal.source.serverHelpNotice": {
+    "status": "mt",
+    "srcHash": "3fd16d61341e"
+  },
+  "studio.legal.source.serverHelpPrivacy": {
+    "status": "mt",
+    "srcHash": "0237ad8effc3"
+  },
+  "studio.legal.source.serverNoneNotice": {
+    "status": "mt",
+    "srcHash": "cc4d410a37b5"
+  },
+  "studio.legal.source.serverNonePrivacy": {
+    "status": "mt",
+    "srcHash": "2abc4706a514"
+  },
+  "studio.legal.source.sub": {
+    "status": "mt",
+    "srcHash": "f08581d465ea"
+  },
+  "studio.legal.source.wrongTrader": {
+    "status": "mt",
+    "srcHash": "53078a1274f4"
+  },
+  "studio.legal.source.wrongTraderBody": {
+    "status": "mt",
+    "srcHash": "189e25161ed9"
+  },
+  "studio.legal.status.draft": {
+    "status": "mt",
+    "srcHash": "e42203ae1f6e"
+  },
+  "studio.legal.status.draftShort": {
+    "status": "mt",
+    "srcHash": "23d33e22acfc"
+  },
+  "studio.legal.status.empty": {
+    "status": "mt",
+    "srcHash": "4467ee64a469"
+  },
+  "studio.legal.status.follows": {
+    "status": "mt",
+    "srcHash": "d7cf7189b94c"
+  },
+  "studio.legal.status.followsNone": {
+    "status": "mt",
+    "srcHash": "8bf2ab8e69ad"
+  },
+  "studio.legal.status.inForce": {
+    "status": "mt",
+    "srcHash": "f09d38d771ea"
+  },
+  "studio.legal.status.serverEmpty": {
+    "status": "mt",
+    "srcHash": "52d5ca4e154a"
+  },
+  "studio.legal.subtitle": {
+    "status": "mt",
+    "srcHash": "98b6db1e31bf"
+  },
+  "studio.legal.tabs.label": {
+    "status": "mt",
+    "srcHash": "b3558b749945"
+  },
+  "studio.legal.title": {
+    "status": "mt",
+    "srcHash": "9771321b20ce"
+  },
+  "studio.legal.tool.bullet": {
+    "status": "mt",
+    "srcHash": "dd870cfcae5f"
+  },
+  "studio.legal.tool.heading": {
+    "status": "mt",
+    "srcHash": "a3089b7fae27"
+  },
+  "studio.legal.tool.label": {
+    "status": "mt",
+    "srcHash": "841f832857c7"
+  },
+  "studio.legal.tool.link": {
+    "status": "mt",
+    "srcHash": "d0517071aa37"
+  },
+  "studio.legal.tool.linkWords": {
+    "status": "mt",
+    "srcHash": "502f872db333"
+  },
+  "studio.legal.tool.numbered": {
+    "status": "mt",
+    "srcHash": "8294ea4f78d0"
+  },
+  "studio.legal.unknownScope": {
+    "status": "mt",
+    "srcHash": "531f214a9c66"
+  },
+  "studio.legal.versions.actionAria": {
+    "status": "src",
+    "srcHash": "04b62345dfb0"
+  },
+  "studio.legal.versions.failed": {
+    "status": "mt",
+    "srcHash": "f926bb07d6db"
+  },
+  "studio.legal.versions.fromServer": {
+    "status": "mt",
+    "srcHash": "21bbb0dc5a72"
+  },
+  "studio.legal.versions.inForce": {
+    "status": "mt",
+    "srcHash": "377013e33aa6"
+  },
+  "studio.legal.versions.moved": {
+    "status": "mt",
+    "srcHash": "c9ea99797edf"
+  },
+  "studio.legal.versions.none": {
+    "status": "mt",
+    "srcHash": "252b54bc61cf"
+  },
+  "studio.legal.versions.notPublished": {
+    "status": "mt",
+    "srcHash": "4008163b8c0d"
+  },
+  "studio.legal.versions.open": {
+    "status": "mt",
+    "srcHash": "cf9b77061f7b"
+  },
+  "studio.legal.versions.published": {
+    "status": "mt",
+    "srcHash": "7bb275b7cf30"
+  },
+  "studio.legal.versions.publishedBy": {
+    "status": "mt",
+    "srcHash": "8d8aacd70a4b"
+  },
+  "studio.legal.versions.replaced": {
+    "status": "mt",
+    "srcHash": "05033aaac5d0"
+  },
+  "studio.legal.versions.sub": {
+    "status": "mt",
+    "srcHash": "e5120d0117bc"
+  },
+  "studio.legal.versions.title": {
+    "status": "mt",
+    "srcHash": "a239107ef28f"
+  },
+  "studio.legal.versions.version": {
+    "status": "mt",
+    "srcHash": "df4f63f7d2df"
+  },
+  "studio.legal.versions.view": {
+    "status": "mt",
+    "srcHash": "69bd4ef9fbd0"
+  },
+  "studio.legal.versions.without": {
+    "status": "mt",
+    "srcHash": "b46d27948746"
+  },
+  "studio.legal.yours.body": {
+    "status": "mt",
+    "srcHash": "25b7f866a960"
+  },
+  "studio.legal.yours.title": {
+    "status": "mt",
+    "srcHash": "c94e31310319"
   },
   "studio.lists.addValue": {
     "status": "mt",
@@ -39695,13 +40567,13 @@
     "status": "mt",
     "srcHash": "74e9054ed88a"
   },
+  "studio.privacy.notice.legalTexts": {
+    "status": "mt",
+    "srcHash": "7c22771820ae"
+  },
   "studio.privacy.notice.loadFailed": {
     "status": "mt",
     "srcHash": "d86347cdd945"
-  },
-  "studio.privacy.notice.name": {
-    "status": "mt",
-    "srcHash": "a8e3901b099e"
   },
   "studio.privacy.notice.namePlaceholder": {
     "status": "mt",
@@ -39734,6 +40606,10 @@
   "studio.privacy.notice.saved": {
     "status": "mt",
     "srcHash": "c0ae8f6ea841"
+  },
+  "studio.privacy.notice.serverName": {
+    "status": "mt",
+    "srcHash": "a39baa43133b"
   },
   "studio.privacy.notice.unset": {
     "status": "mt",
