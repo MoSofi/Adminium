@@ -16,6 +16,7 @@ import { addressSurface } from './addressSurface.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
 import { clearChallenge, readChallenge, verify2fa } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
+import { screensOnlyLanding } from './screensLanding.js';
 import { StaffHandover } from './StaffHandover.js';
 
 export function OtpPage() {
@@ -70,6 +71,13 @@ export function OtpPage() {
               if (target !== null) {
                 setOpening({ userName: user.name, appName: here?.appName ?? null });
                 window.location.assign(target);
+                return;
+              }
+              // Someone who opens only an app's screens goes straight there (LoginPage.finish).
+              const screens = await screensOnlyLanding(queries);
+              if (screens !== null) {
+                setOpening({ userName: user.name, appName: here?.appName ?? null });
+                window.location.assign(screens);
                 return;
               }
               // Runtime string target — go through history, not typed links.
