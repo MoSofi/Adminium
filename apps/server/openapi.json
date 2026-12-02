@@ -143557,7 +143557,7 @@
                       "returnTo": {
                         "type": "string",
                         "maxLength": 200,
-                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                       },
                       "receipt": {
                         "type": "string",
@@ -143748,7 +143748,7 @@
                               "openIn": {
                                 "type": "string",
                                 "maxLength": 200,
-                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                               },
                               "auto": {
                                 "type": "object",
@@ -144578,7 +144578,7 @@
                       "returnTo": {
                         "type": "string",
                         "maxLength": 200,
-                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                       },
                       "receipt": {
                         "type": "string",
@@ -144769,7 +144769,7 @@
                               "openIn": {
                                 "type": "string",
                                 "maxLength": 200,
-                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                               },
                               "auto": {
                                 "type": "object",
@@ -145690,7 +145690,7 @@
                       "returnTo": {
                         "type": "string",
                         "maxLength": 200,
-                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                        "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                       },
                       "receipt": {
                         "type": "string",
@@ -145881,7 +145881,7 @@
                               "openIn": {
                                 "type": "string",
                                 "maxLength": 200,
-                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/?)*$"
+                                "pattern": "^\\/(?:[A-Za-z0-9._~-]+\\/)*[A-Za-z0-9._~-]*$"
                               },
                               "auto": {
                                 "type": "object",
