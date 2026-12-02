@@ -977,14 +977,18 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
          */
         const user = request.user;
         const session = request.session;
-        // The language this person chose in Adminium, and its direction: the screens speak as the rest of Adminium does to them.
+        /*
+         * The language this person chose in Adminium, its direction, and their light or dark look (`system`,
+         * `light` or `dark`, the workspace's when they chose none): the screens speak, and look, as the rest of
+         * Adminium does to them, also when opened on their own and not inside the dashboard.
+         */
         const prefs = user === null || opts.metaDb === undefined ? null : await userPrefsRepo(opts.metaDb).resolve(user.id);
         const signedIn =
           user === null || session === null
             ? {}
             : {
                 user: { id: user.id, name: user.name, email: user.email },
-                ...(prefs === null ? {} : { locale: bcp47(prefs.locale), dir: prefs.dir }),
+                ...(prefs === null ? {} : { locale: bcp47(prefs.locale), dir: prefs.dir, theme: prefs.theme }),
                 ...(request.server.hasDecorator('csrfTokenFor') ? { csrfToken: request.server.csrfTokenFor(session.id) } : {}),
               };
         /*
