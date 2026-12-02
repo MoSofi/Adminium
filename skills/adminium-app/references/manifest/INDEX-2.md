@@ -9,6 +9,7 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
+| `references/manifest/legal-texts.md` | Legal texts | 6394 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2014 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |

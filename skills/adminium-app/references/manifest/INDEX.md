@@ -18,7 +18,7 @@
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7394 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 7581 |
-| `references/manifest/requiredschema--column-rules-3.md` | requiredSchema — Column rules (part 3) | 6348 |
+| `references/manifest/requiredschema--column-rules-3.md` | requiredSchema — Column rules (part 3) | 7711 |
 | `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7046 |
 | `references/manifest/requiredschema--column-rules-5.md` | requiredSchema — Column rules (part 5) | 6181 |
 | `references/manifest/requiredschema--column-rules-6.md` | requiredSchema — Column rules (part 6) | 6764 |
@@ -63,8 +63,8 @@
 | `references/manifest/whose-a-row-is.md` | Whose a row is | 7636 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7680 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 1960 |
-| `references/manifest/roles.md` | Roles | 7329 |
-| `references/manifest/roles-2.md` | Roles (part 2) | 4198 |
+| `references/manifest/roles.md` | Roles | 7431 |
+| `references/manifest/roles-2.md` | Roles (part 2) | 4584 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 3087 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5863 |
@@ -77,15 +77,15 @@
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6645 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 5993 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7593 |
-| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 1158 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7541 |
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 1660 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
 | `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
 | `references/manifest/emails--held-messages.md` | Emails — Held messages | 2873 |
-| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7416 |
-| `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 6322 |
+| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7424 |
+| `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
 | `references/manifest/texts.md` | Texts | 1894 |
 | `references/manifest/texts--texttemplates.md` | Texts — textTemplates | 2108 |
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3006 |

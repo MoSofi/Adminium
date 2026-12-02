@@ -2,6 +2,25 @@
 
 # Manifest spec: Emails — emailTemplates
 
+The code a shared link opens a row with (a `claim: { "by": "token" }` column, a project's
+`share_token`) opens a page to whoever holds it, so an email carries it only to the person it belongs
+to: the message goes to the address the `recipient` row keeps, and the row with the code is that
+person's row or links to it by the recipient's `via` column where it has one (`project.client_id`),
+else by every link it has to the recipient's table, all naming them. Any other `code` column (a
+booking's reference) is printed like any other value.
+A message addressed by hand to another address, or one linking one client and another client's
+project, is `failed` with a sentence naming the code. A person or an API key making a message (by
+hand, or by an import they started), or queueing a held or failed one to go, may link it only to
+rows they can read.
+
+Templates are sent through an outbox or by a rule's own `email` or `digest` step, so a manifest
+with no `outbox` is refused when it has a template no rule sends. The install's check step warns when the server cannot send email.
+
+#### Emails that list rows
+
+An `email.rows` block lists the rows of a child table that link to the row an outbox link names,
+one line each: an order's dishes, an order's tickets with a QR code each.
+
 ```json
 { "block": "email.rows",
   "data": {

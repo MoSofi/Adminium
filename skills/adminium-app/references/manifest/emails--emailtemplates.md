@@ -30,6 +30,7 @@ removed if nobody edited it.
 | `key` | yes | kebab-case, 2–80 characters, starting with the app's key and `-` (`clinic-reminder`). Unique in the manifest. |
 | `name` | yes | A plain string or a keyed [label](https://docs.adminium.dev/reference/manifest/#conventions). |
 | `vars` | no | Up to 60 variable names the template reads, for the editor's list. |
+| `mustCarry` | no | 1–20 block ids (from Adminium 0.3.86) every copy of the mail carries, whoever edited it: the legal lines an order's confirmation owes its customer. A copy an operator edited that leaves one out, or keeps its id and no longer reads what the app's block reads, is sent with the app's own block added at the end, in the copy's language (else US English); the stored copy is not changed. Each id names a block of every language. |
 | `locales` | yes | The template in each language it ships, keyed by BCP 47 tag. `en-US` is required. |
 | `attach` | no | `{ "kind", "link", "optional"? }`: a document the email carries, drawn by an add-on for the row the outbox link `link` names (a receipt for a sale). `kind` is a document kind (see [Documents](https://docs.adminium.dev/reference/manifest/#documents)); `link` is one of the outbox's `links`. A message whose document cannot be drawn fails rather than going without it. With `"optional": true`, a message goes without the document while the add-on that draws its kind is not attached and switched on for the app, and every block marked `"data": { "withAttachment": true }` is left out with it ("Your receipt is attached"). Any other failure to draw it still fails the message. |
 | `kind` | no | `template` (the default: the outbox or a rule sends it) or `campaign` (the owner sends it to an audience). A template the outbox or a rule sends is never a campaign. Needs Adminium 0.3.49. |
@@ -55,7 +56,15 @@ column of up to 8 characters holding a time of day has `.time`, in the reader's 
 the US, "15:00" in Britain); a yes/no (`bool`) column reads "Yes" or "No" in the message's language
 ("Ja", "Oui", "Ano", "نعم"…), in its text and in a list's rows, never `true` or `1` (Adminium 0.3.35;
 a rule's e-mail reads it the same way); a [code](https://docs.adminium.dev/reference/manifest/#column-rules) column has `.grouped` (`K7QX-M2PD`) and `.qr`
-(see [Emails that list rows](https://docs.adminium.dev/reference/manifest/#emails-that-list-rows)). A `{{was.<column>}}` reads a
+(see [Emails that list rows](https://docs.adminium.dev/reference/manifest/#emails-that-list-rows)). A row whose table keeps the legal texts it
+was placed under ([`legalVersion`](https://docs.adminium.dev/reference/manifest/#column-rules), from Adminium 0.3.86) has `.legal.terms`,
+`.legal.privacy`, `.legal.withdrawal_info`, `.legal.legal_notice`, `.legal.version` and
+`.legal.accepted_at` (`{{order.legal.terms}}`): that version's texts as it was published, never one
+published since. A row that names no version reads them empty, so a block shown only with them
+(`showWhen`) is left out; one that names a version the install does not hold reads a fixed line
+saying the business keeps the texts and sends a copy on request. An app that keeps its texts with
+Adminium (`legal`) also gives every mail `{{legal.<kind>}}` and `{{legal.version}}` (the texts as
+published now) and `{{legal.business.name}}`, `.address`, `.email` and `.phone`. A `{{was.<column>}}` reads a
 [`was`](https://docs.adminium.dev/reference/manifest/#outbox) column as it was before a change, or as a removed row held it, in the same forms. A
 staff column (`rules.staff`) has `.name`: the person it names, by the name the people list gives
 them (`{{visit.rep_id.name}}`, `{{was.rep_id.name}}`, `{{row.rep_id.name}}` in a list), and nothing
@@ -69,22 +78,3 @@ The guide lists [every variable](https://docs.adminium.dev/guides/apps/emails/).
 nothing fills (a secret column, a personal column of a linked row, a link the row does not have, a
 misspelt name) is not sent: it is `failed`, and its error names the variable. `recipient.name` and
 `recipient.first_name` are always filled, empty when the recipient has no name on file.
-
-The code a shared link opens a row with (a `claim: { "by": "token" }` column, a project's
-`share_token`) opens a page to whoever holds it, so an email carries it only to the person it belongs
-to: the message goes to the address the `recipient` row keeps, and the row with the code is that
-person's row or links to it by the recipient's `via` column where it has one (`project.client_id`),
-else by every link it has to the recipient's table, all naming them. Any other `code` column (a
-booking's reference) is printed like any other value.
-A message addressed by hand to another address, or one linking one client and another client's
-project, is `failed` with a sentence naming the code. A person or an API key making a message (by
-hand, or by an import they started), or queueing a held or failed one to go, may link it only to
-rows they can read.
-
-Templates are sent through an outbox or by a rule's own `email` or `digest` step, so a manifest
-with no `outbox` is refused when it has a template no rule sends. The install's check step warns when the server cannot send email.
-
-#### Emails that list rows
-
-An `email.rows` block lists the rows of a child table that link to the row an outbox link names,
-one line each: an order's dishes, an order's tickets with a QR code each.

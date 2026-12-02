@@ -2,6 +2,21 @@
 
 # Manifest spec: Roles
 
+```json
+{
+  "key": "clinician",
+  "name": "Clinician",
+  "permissions": ["table:@appointments:read", "table:@appointments:update", "app:@:staff"],
+  "limits": {
+    "appointments": {
+      "writable": ["status"],
+      "writableValues": { "status": ["roomed", "with_clinician", "ready"] },
+      "writableFrom": { "status": ["checked_in", "roomed", "with_clinician"] }
+    }
+  }
+}
+```
+
 | Field | Required | Rule |
 |---|---|---|
 | `writable` | no | The columns the update may change, at least one. |
