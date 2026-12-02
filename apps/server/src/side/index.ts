@@ -755,14 +755,14 @@ export interface StaffSession {
   tables: Record<string, string>;
   user: { id: string; name: string; email: string } | null;
   /**
-   * The language the signed-in person chose in Adminium (the workspace's when they chose none), as a BCP 47
+   * The language the signed-in person chose in Adminium (the server's when they chose none), as a BCP 47
    * tag: `de-DE`. `en-US` when the server did not say.
    */
   locale: string;
   /** The direction of that language: `rtl` for Arabic. */
   dir: 'ltr' | 'rtl';
   /**
-   * The person's light or dark look in Adminium (the workspace's when they chose none). `system` follows the
+   * The person's light or dark look in Adminium (the server's when they chose none). `system` follows the
    * device (`prefers-color-scheme`). `system` when the server did not say.
    */
   theme: StaffTheme;
