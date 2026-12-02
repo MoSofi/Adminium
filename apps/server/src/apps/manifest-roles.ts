@@ -64,7 +64,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, type AccountAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, type AccountAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -104,6 +104,8 @@ const ACCOUNTS = /^accounts:@:(connect|send-link|disconnect)$/;
 const PEOPLE_MANAGE = /^people:@:manage$/;
 /** Making the accountant's leave report, which names people and their kinds of leave. */
 const LEAVE_REPORT = /^leave:@:report$/;
+/** Writing and publishing the install's own legal texts and the business its customers read. */
+const LEGAL_EDIT = /^legal:@:edit$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
 
@@ -307,6 +309,10 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (LEAVE_REPORT.test(grant)) {
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
         else if (!(manifest.requiredSchema?.tables ?? []).some((table) => (table as { leave?: unknown }).leave !== undefined)) refuse(`"${grant}" opens the leave report, and this app has no leave table`);
+      } else if (LEGAL_EDIT.test(grant)) {
+        // Whose legal texts a customer reads is the business's to say, through its own app's roles.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+        else if ((manifest as { legal?: unknown }).legal === undefined) refuse(`"${grant}" writes the app's legal texts, and this app has no "legal" block`);
       } else if (TEXTS.test(grant)) {
         // What the business's customers write to it is the business's, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -321,7 +327,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -435,6 +441,17 @@ export function leaveReportGrantsOf(manifest: Manifest): { role: string; roleNam
 }
 
 /**
+ * The roles that would write and publish the install's legal texts
+ * (`legal:@:edit`): shown on the install check, and asked about when an
+ * update adds one.
+ */
+export function legalGrantsOf(manifest: Manifest): { role: string; roleName: string }[] {
+  if (!ownsBlocks(manifest) || manifest.kind !== 'app') return [];
+  const roles = manifest.roles ?? [];
+  return roles.flatMap((role) => (grantsOf(role, roles).some((grant) => LEGAL_EDIT.test(grant)) ? [{ role: roleSlugFor(manifest.key, role.key), roleName: role.name }] : []));
+}
+
+/**
  * What a new version's roles are given that the running version's were not,
  * by role: the add-on settings (`addOn:<key>:settings`) and finding and
  * erasing people's data (`privacy:@:people`). An update gives them only when
@@ -445,13 +462,14 @@ export function leaveReportGrantsOf(manifest: Manifest): { role: string; roleNam
 export function grantsAdded(
   running: Manifest | null,
   next: Manifest,
-): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf>; shippingGrants: ReturnType<typeof shippingGrantsOf> } {
-  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [], shippingGrants: [] };
+): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf>; legalGrants: ReturnType<typeof legalGrantsOf>; shippingGrants: ReturnType<typeof shippingGrantsOf> } {
+  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [], legalGrants: [], shippingGrants: [] };
   const had = new Set(addOnGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.addOn}`));
   const erased = new Set(privacyGrantsOf(running).map((grant) => grant.role));
   const refunding = new Set(refundGrantsOf(running).map((grant) => grant.role));
   const managing = new Set(peopleGrantsOf(running).map((grant) => grant.role));
   const reporting = new Set(leaveReportGrantsOf(running).map((grant) => grant.role));
+  const writing = new Set(legalGrantsOf(running).map((grant) => grant.role));
   const shipping = new Set(shippingGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.action}`));
   return {
     addOnGrants: addOnGrantsOf(next).filter((grant) => !had.has(`${grant.role}\u0000${grant.addOn}`)),
@@ -459,6 +477,7 @@ export function grantsAdded(
     refundGrants: refundGrantsOf(next).filter((grant) => !refunding.has(grant.role)),
     peopleGrants: peopleGrantsOf(next).filter((grant) => !managing.has(grant.role)),
     leaveReportGrants: leaveReportGrantsOf(next).filter((grant) => !reporting.has(grant.role)),
+    legalGrants: legalGrantsOf(next).filter((grant) => !writing.has(grant.role)),
     shippingGrants: shippingGrantsOf(next).filter((grant) => !shipping.has(`${grant.role}\u0000${grant.action}`)),
   };
 }
@@ -621,6 +640,9 @@ export async function writeManifestRoles(input: {
     } else if (LEAVE_REPORT.test(grant)) {
       const row = matrixRowsFromGrants([appLeaveReportPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (LEGAL_EDIT.test(grant)) {
+      const row = matrixRowsFromGrants([appLegalPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (TEXTS.test(grant)) {
       const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -776,6 +798,11 @@ export async function writeManifestRoles(input: {
       } else if (LEAVE_REPORT.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appLeaveReportPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (LEGAL_EDIT.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appLegalPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (TEXTS.test(grant)) {

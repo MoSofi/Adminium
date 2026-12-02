@@ -118,6 +118,7 @@ import { customerSurfaceOf, surfaceConfigEntry, surfaceIdForHost, type CustomerS
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
+import { servedLegal } from '../legal/served.js';
 
 /** The folder a shop's own skin files are served under, beside its customer mount. */
 export const SKIN_FOLDER = '_skin';
@@ -663,14 +664,17 @@ async function installOfMount(meta: MetaDb, settings: SurfaceSettings, appKey: s
 
 /**
  * Whether an install's app keeps anything open on every customer surface (its
- * legal pages, "Cancel a contract"): a surface switched off is then still
- * served, so the app can draw "closed" with those pages reachable.
+ * legal pages, kept by Adminium under `legal` or as its own entries; "Cancel
+ * a contract"): a surface switched off is then still served, so the app can
+ * draw "closed" with those pages reachable.
  */
 async function keepsPagesOpen(meta: MetaDb, settings: SurfaceSettings, appKey: string, slug: string | null): Promise<boolean> {
   const install = await installOfMount(meta, settings, appKey, slug);
   if (install === null) return false;
   const row = await meta.db.selectFrom('adminium_manifests').select('manifest').where('id', '=', install.id).executeTakeFirst();
-  const document = row === undefined ? null : readJson<{ publicAccess?: unknown }>(row.manifest);
+  const document = row === undefined ? null : readJson<{ publicAccess?: unknown; legal?: unknown }>(row.manifest);
+  // Legal texts kept by Adminium (`legal`) are open on every surface, so the page that shows them is served.
+  if (document?.legal !== undefined && document.legal !== null) return true;
   const entries = Array.isArray(document?.publicAccess) ? (document.publicAccess as { everySurface?: unknown }[]) : [];
   return entries.some((entry) => entry?.everySurface === true);
 }
@@ -1105,6 +1109,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
       const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
+      const legal = await servedLegal(metaDb, install?.id ?? null);
       // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
       const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
       const pages =
@@ -1127,6 +1132,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
         ...(pages === null ? {} : { pages }),
+        // What this install takes of its legal texts (`legal/served.ts`): one build serving several installs sends a version only where this says so.
+        ...(legal === null ? {} : { legal: legal.served }),
         now: new Date().toISOString(),
       };
     }

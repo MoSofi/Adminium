@@ -158,6 +158,7 @@ import { up as up0157 } from './0157_customer_surfaces.js';
 import { up as up0158 } from './0158_row_surfaces.js';
 import { up as up0159 } from './0159_app_forks.js';
 import { up as up0160 } from './0160_texts_per_install.js';
+import { up as up0161 } from './0161_legal_texts.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -303,4 +304,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0158_row_surfaces', up: up0158 },
   { name: '0159_app_forks', up: up0159 },
   { name: '0160_texts_per_install', up: up0160 },
+  { name: '0161_legal_texts', up: up0161 },
 ];

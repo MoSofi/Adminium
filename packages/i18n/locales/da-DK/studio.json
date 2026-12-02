@@ -905,6 +905,9 @@
         "book": "Købe etiketter inden for de grænser, du sætter",
         "cancel": "Bede om refusion af en etiket",
         "customs": "Lave tolddeklaration"
+      },
+      "legalGrants": {
+        "title": "En rolle kan skrive de juridiske tekster"
       }
     },
     "installed": {
@@ -1008,7 +1011,8 @@
         "refund": "{roles} må give penge tilbage, som kunder har betalt online for denne apps poster.",
         "shippingBook": "{roles} må købe forsendelsesetiketter inden for de grænser, du sætter.",
         "shippingCancel": "{roles} må bede om refusion af en forsendelsesetiket.",
-        "shippingCustoms": "{roles} må lave tolddeklaration for en pakke."
+        "shippingCustoms": "{roles} må lave tolddeklaration for en pakke.",
+        "legal": "{roles} kan skrive og offentliggøre denne apps juridiske tekster og de virksomhedsoplysninger, kunderne læser."
       },
       "stopped": {
         "pages": "Opdateringen til {to} stoppede under skrivning af siderne. Intet gik tabt; siderne fra {from} er her stadig.",
@@ -4782,7 +4786,6 @@
       "saveFailed": "Privatlivserklæringen blev ikke gemt. Prøv igen.",
       "unset": "Udfyld begge: de vises på hver formular, i chatten og i cookiebanneret, når de kommer.",
       "heading": "Privatlivserklæring",
-      "name": "Virksomhedens navn",
       "namePlaceholder": "Din virksomheds juridiske navn",
       "url": "Adresse på privatlivserklæringen",
       "help": "Vises på hver formular, i chatten og i cookiebanneret.",
@@ -4794,7 +4797,9 @@
       "peopleFoundHeading": "Jeres privatlivserklæring skal også nævne",
       "peopleFoundSources": "{addOn} gemmer folks arbejdsoplysninger. Sig, hvor de kommer fra:",
       "peopleFoundWebsite": "Virksomhedens egen hjemmeside",
-      "peopleFoundRecipients": "Og hvem der modtager det, der søges efter: {hosts}"
+      "peopleFoundRecipients": "Og hvem der modtager det, der søges efter: {hosts}",
+      "serverName": "Denne servers virksomhedsnavn",
+      "legalTexts": "Den privatlivspolitik, hver apps kunder læser, skrives under Juridiske tekster sammen med appens øvrige juridiske tekster og den virksomhed, den angiver."
     },
     "person": {
       "locked": "Denne server kan ikke læse sine adressenøgler (dens hemmelighed er ændret), så ingen kan findes eller slettes. Spørg den, der driver serveren.",
@@ -7622,5 +7627,272 @@
     "takeBack": "Tag den tilbage",
     "takeBackHelp": "Tager du den tilbage, lukkes appens kundeskærme straks for alle. Du kan tillade den igen her.",
     "allowHelp": "Alle, der kan åbne appens kundeskærme, kan derefter gøre dette uden at logge ind. Du kan tage det tilbage her."
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "Juridisk meddelelse",
+      "privacy": "Privatlivspolitik",
+      "terms": "Handelsbetingelser",
+      "withdrawal": "Fortrydelsesoplysninger"
+    },
+    "cell": {
+      "own": "Egen, version {number}",
+      "server": "Serverens, version {number}",
+      "empty": "Tom",
+      "eachOwn": "Hver app skriver sine egne",
+      "drafted": "Version {number} som kladde",
+      "serverEmpty": "Intet skrevet endnu",
+      "version": "Version {number}",
+      "published": "Udgivet {date}",
+      "notShown": "Vises ikke af denne app",
+      "notRead": "Ikke læst endnu: opdater denne app",
+      "follows": "Følger denne servers tekst",
+      "nothingShown": "Intet vist endnu",
+      "notNeeded": "Ikke nødvendig nu",
+      "aria": "{cell}. Åbn"
+    },
+    "publish": {
+      "moved": "Nogen har i mellemtiden udgivet version {number}. Teksterne er læst igen: tjek dem, og udgiv dem derefter som version {next}.",
+      "movedPlain": "Nogen har i mellemtiden udgivet. Teksterne er læst igen: tjek dem, før du udgiver.",
+      "nothingFirst": "Der er endnu intet at udgive: skriv en tekst, og gem den først.",
+      "nothing": "Intet er ændret siden version {number}, så der er intet at udgive.",
+      "done": "Udgivet som version {number}",
+      "copies": "{count, plural, one {# app har overtaget den nye tekst} other {# apps har overtaget den nye tekst}}, hver som sin egen næste version.",
+      "failed": "Intet blev udgivet. Prøv igen.",
+      "others": "Udgivelsen udgiver også kladderne af: {kinds}."
+    },
+    "needs": {
+      "noCountry": "Der er ikke angivet noget land i appen, så dens EU-tekster regnes for nødvendige, indtil du angiver et.",
+      "noticeEu": "Denne app sælger til forbrugere i EU, men har ingen juridisk meddelelse",
+      "notice": "Denne app har ingen juridisk meddelelse",
+      "noticeBody": "Kunderne kan ikke se, hvem de køber af. Skriv en, eller brug denne servers, under Juridiske tekster.",
+      "privacy": "Denne app har ingen privatlivspolitik",
+      "terms": "Denne app har ingen handelsbetingelser",
+      "withdrawalEu": "Denne app sælger til forbrugere i EU, men har ingen fortrydelsesoplysninger",
+      "withdrawal": "Denne app har ingen fortrydelsesoplysninger",
+      "identity": "Denne app angiver ingen virksomhed",
+      "identityBody": "Dens juridiske meddelelse, betalingsside og kvitteringer angiver ingen sælger, før virksomhedsoplysningerne er udfyldt.",
+      "paused": "Ordrer kommer fortsat ind. Intet er sat på pause.",
+      "cardLabel": "Juridiske tekster, som denne app stadig mangler",
+      "lineNotice": "ingen juridisk meddelelse",
+      "linePrivacy": "ingen privatlivspolitik",
+      "lineTerms": "ingen handelsbetingelser",
+      "lineWithdrawal": "ingen fortrydelsesoplysninger",
+      "warningTitle": "Nogle apps mangler juridiske tekster",
+      "line": "{name} ({address}): {missing}",
+      "lineIdentity": "ingen virksomhedsoplysninger",
+      "importFailed": "Tidligere tekster ikke overført endnu",
+      "lineImport": "tidligere tekster ikke overført endnu"
+    },
+    "title": "Juridiske tekster",
+    "loadFailed": "De juridiske tekster kunne ikke indlæses. Prøv igen.",
+    "row": {
+      "server": "Denne server",
+      "serverSub": "Dens egne sider og alle apps, der bruger dens tekster",
+      "needsUpdate": "Skal opdateres",
+      "new": "Ny",
+      "update": "Opdater denne app",
+      "identity": "Virksomhedsoplysninger",
+      "identityEmpty": "Virksomhedsoplysninger: tomme"
+    },
+    "matrix": {
+      "caption": "Hvilken tekst hver app viser, pr. type. Én række pr. installation af en app.",
+      "shownBy": "Vist af",
+      "foot": "Juridisk meddelelse og privatlivspolitik kan bruge denne servers tekster. Handelsbetingelser og fortrydelsesoplysninger er altid appens egne. Afinstallation af en app sletter aldrig en version."
+    },
+    "subtitle": "{count, plural, =0 {Ingen app-installationer at skrive til} one {# app-installation på denne server} other {# app-installationer på denne server}}",
+    "unknownScope": "Appen er ikke installeret her, eller du må ikke skrive dens juridiske tekster.",
+    "none": {
+      "title": "Ingen juridiske tekster at skrive her",
+      "body": "En apps juridiske tekster skrives af den, som appens rolle tillader, og denne servers egne af den, der styrer dens privatlivsindstillinger."
+    },
+    "yours": {
+      "title": "Teksterne er dine.",
+      "body": "Adminium gemmer dem, nummererer hver version og viser den gældende version på hver apps sider. Det tjekker ikke, hvad de siger. Hver ordre registrerer den version, kunden så."
+    },
+    "fresh": {
+      "title": "{name} har endnu ingen juridiske tekster",
+      "body": "En ny installation starter tom, aldrig med en anden apps tekster. Skriv dens tekster og dens virksomhedsoplysninger. Dens ordrer kommer fortsat ind i mellemtiden.",
+      "write": "Skriv dens juridiske meddelelse",
+      "identity": "Dens virksomhedsoplysninger"
+    },
+    "legend": {
+      "label": "Hvad en celle kan sige",
+      "own": "Egen: denne apps tekst",
+      "server": "Serverens: denne servers tekst, som appen bruger",
+      "notRead": "Ikke læst endnu: appen skal opdateres"
+    },
+    "picker": {
+      "label": "Vist af",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "Kladde",
+      "followsNone": "Bruger denne servers tekst: endnu ingen",
+      "follows": "Bruger denne servers version {number}",
+      "draft": "Version {number} · kladde, ikke udgivet",
+      "inForce": "Version {number} · udgivet, gældende",
+      "serverEmpty": "Tom: intet skrevet endnu",
+      "empty": "Tom: intet vist endnu"
+    },
+    "tool": {
+      "heading": "Overskrift",
+      "bullet": "Punktliste",
+      "numbered": "Nummereret liste",
+      "link": "Link",
+      "label": "Formatering",
+      "linkWords": "Linktekst"
+    },
+    "tabs": {
+      "label": "Typer af tekst"
+    },
+    "editor": {
+      "notKept": "Denne app viser ikke denne tekst.",
+      "asPublished": "Version {number}, som udgivet",
+      "serverNone": "Denne servers tekst: endnu ingen",
+      "serverText": "Denne servers tekst, dens version {number}",
+      "draftOf": "Kladde af version {number}",
+      "notSaved": "Ikke gemt",
+      "savedAt": "Kladde gemt {time}",
+      "savedDraft": "Kladde gemt, ikke udgivet",
+      "saveFailed": "Kladden blev ikke gemt. Prøv igen.",
+      "subset": "Overskrifter, afsnit, lister og links.",
+      "fieldLabel": "{title}, Markdown",
+      "save": "Gem kladde",
+      "publish": "Udgiv som version {number}"
+    },
+    "source": {
+      "onWaiting": "Denne app bruger nu denne servers tekst. Den viser den fra serverens første version.",
+      "onPublished": "Denne app bruger nu denne servers tekst som sin version {number}.",
+      "off": "Denne apps egen tekst: rediger kladden, og udgiv den derefter.",
+      "failed": "Det blev ikke ændret. Prøv igen.",
+      "wrongTrader": "Denne app angiver sin egen virksomhed, men viser denne servers juridiske meddelelse",
+      "wrongTraderBody": "Dens kunder ville læse en anden erhvervsdrivendes oplysninger. Skriv denne apps egen juridiske meddelelse, eller ryd dens virksomhedsoplysninger.",
+      "headingNotice": "Hvor denne apps juridiske meddelelse kommer fra",
+      "headingPrivacy": "Hvor denne apps privatlivspolitik kommer fra",
+      "serverNoneNotice": "Denne server har endnu ingen juridisk meddelelse. Når den udgiver en, viser denne app den.",
+      "serverNonePrivacy": "Denne server har endnu ingen privatlivspolitik. Når den udgiver en, viser denne app den.",
+      "serverHelpNotice": "Version {number} af denne servers juridiske meddelelse. Når den får en ny version, viser denne app også den.",
+      "serverHelpPrivacy": "Version {number} af denne servers privatlivspolitik. Når den får en ny version, viser denne app også den.",
+      "ownHelpSwitch": "Starter som en kladde af den tekst, der vises nu. Serverens tekst forbliver gældende her, indtil du udgiver version {number}.",
+      "ownHelp": "Denne apps egen tekst, skrevet nedenfor.",
+      "sub": "Kun juridisk meddelelse og privatlivspolitik kan bruge denne servers tekster. Handelsbetingelser og fortrydelsesoplysninger er altid appens egne.",
+      "server": "Brug denne servers tekster",
+      "own": "Skriv denne apps egen"
+    },
+    "preview": {
+      "title": "Eksempel",
+      "as": "Vis eksempel som",
+      "english": "Engelsk side",
+      "arabic": "Arabisk side · RTL",
+      "ariaArabic": "Eksempel på en arabisk side, fra højre mod venstre",
+      "ariaEnglish": "Eksempel på siden på engelsk",
+      "foot": "Kunderne ser først en kladde, når du har udgivet den."
+    },
+    "lock": {
+      "followsTitle": "Denne app viser denne servers tekst.",
+      "followsBody": "For at ændre den for alle apps på denne server skal du redigere serverens tekst; for at ændre den kun for denne app skal du skrive en egen.",
+      "openServer": "Åbn serverens tekst",
+      "versionTitlePlain": "Version {number} er udgivet og kan ikke redigeres.",
+      "versionTitle": "Version {number} blev udgivet {date} og kan ikke redigeres.",
+      "versionBody": "For at ændre den skal du starte en ny kladde ud fra den; den erstatter version {number}, når du udgiver den.",
+      "back": "Tilbage til kladden",
+      "redraft": "Ny kladde fra version {number}"
+    },
+    "pane": {
+      "label": "Skriv eller se eksempel",
+      "write": "Skriv",
+      "preview": "Eksempel"
+    },
+    "versions": {
+      "title": "Versioner",
+      "sub": "En udgivet version kan ikke redigeres, kun erstattes.",
+      "failed": "Versionerne kunne ikke indlæses.",
+      "version": "Version {number}",
+      "notPublished": "Ikke udgivet",
+      "open": "Åbn",
+      "published": "Udgivet {date}",
+      "publishedBy": "Udgivet {date} af {name}",
+      "fromServer": "Denne servers tekst, dens version {number}",
+      "without": "Indeholder ingen tekst af denne type",
+      "inForce": "Gældende",
+      "replaced": "Erstattet",
+      "moved": "Flyttet fra appen",
+      "view": "Vis",
+      "none": "Intet udgivet endnu.",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "Virksomhedsoplysninger",
+      "savedNow": "Lige gemt",
+      "missingCount": "{count, plural, one {# nødvendigt felt er tomt} other {# nødvendige felter er tomme}}",
+      "saved": "Gemt",
+      "notSaved": "Ikke gemt endnu",
+      "cleared": "Ryddet. Appens egne indstillinger angiver igen virksomheden.",
+      "savedMissing": "Gemt. {count, plural, one {# nødvendigt felt er} other {# nødvendige felter er}} stadig tomme.",
+      "savedToast": "Virksomhedsoplysninger gemt",
+      "saveFailed": "Virksomhedsoplysningerne blev ikke gemt. Prøv igen.",
+      "missing": "Mangler",
+      "line": {
+        "seller": "Sælger",
+        "address": "Adresse",
+        "email": "E-mail",
+        "phone": "Telefon",
+        "responsible": "Ansvarlig",
+        "register": "Register",
+        "vat": "CVR/momsnummer",
+        "chamber": "Kammer",
+        "title": "Titel",
+        "rules": "Regler"
+      },
+      "emptyTitle": "{name} har endnu ingen virksomhedsoplysninger.",
+      "emptyBody": "Dens juridiske meddelelse, fortrydelsesformular, betalingsside og kvitteringer angiver ingen sælger, før du udfylder dette. Det overtages aldrig fra en anden app eller fra denne server.",
+      "fromAppTitle": "Læst fra {name}s egne indstillinger.",
+      "fromAppBody": "Gem her for i stedet at angive virksomheden fra Studio: Disse oplysninger går så forud for appens indstillinger.",
+      "who": "Hvem der sælger her",
+      "whoSub": "Bruges i den juridiske meddelelse, fortrydelsesformularen, betalingssiden og kvitteringerne. Pr. app: aldrig overtaget fra en anden app.",
+      "name": "Virksomhedsnavn",
+      "namePlaceholder": "Som registreret, f.eks. Brindle Yarns ApS",
+      "responsible": "Ansvarlig person",
+      "responsiblePlaceholder": "Ejer eller direktør",
+      "address": "Adresse",
+      "addressHelp": "En gadeadresse, som kunderne kan skrive til. Ikke en postboks.",
+      "addressPlaceholder": "Vej og nummer, postnummer og by, land",
+      "email": "E-mail",
+      "emailBad": "Angiv én e-mailadresse, f.eks. hello@example.com.",
+      "phone": "Telefon",
+      "register": "Registerindførsel (hvis registreret)",
+      "registerPlaceholder": "Domstol og nummer",
+      "vat": "CVR/momsnummer (hvis du har et)",
+      "regulated": "Et reguleret erhverv",
+      "regulatedHelp": "For en klinik, en terapeut eller en arkitekt: Den juridiske meddelelse angiver så kammeret, den faglige titel og dens regler.",
+      "chamber": "Kammer",
+      "chamberPlaceholder": "Det kammer, du tilhører",
+      "professionTitle": "Faglig titel",
+      "awardedIn": "Tildelt i",
+      "awardedInPlaceholder": "Det land, der tildelte den",
+      "rulesUrl": "Hvor reglerne kan læses (et link)",
+      "rulesUrlBad": "Angiv en adresse, der starter med https://.",
+      "clearNote": "Uden navn rydder Gem det, der er skrevet her: Appens egne indstillinger angiver igen virksomheden.",
+      "neededNote": "Felter markeret med * er nødvendige, før den juridiske meddelelse kan angive sælgeren.",
+      "showsNote": "Ændringer vises straks på siderne. Kvitteringer, der allerede er sendt, beholder de oplysninger, de havde.",
+      "save": "Gem",
+      "reads": "Sådan ser det ud i den juridiske meddelelse",
+      "readsSub": "Opdateres, mens du skriver. De samme linjer står øverst på fortrydelsesformularen, betalingssiden og kvitteringerne.",
+      "chip": {
+        "form": "Fortrydelsesformular",
+        "pay": "Betalingsside",
+        "receipts": "Kvitteringer"
+      }
+    },
+    "hub": {
+      "cta": "Åbn juridiske tekster",
+      "body": "Juridisk meddelelse, privatlivspolitik, handelsbetingelser og fortrydelsesoplysninger, som hver apps kunder læser, og den virksomhed, de angiver."
+    },
+    "import": {
+      "done": "Dine tidligere tekster blev overført som version {number}.",
+      "drafts": "Appen havde allerede offentliggjorte tekster, så dine tidligere tekster blev tilføjet som kladder.",
+      "failed": "Overførslen af dine tidligere tekster mislykkedes: {error}. Det prøves igen ved næste opdatering."
+    }
   }
 }

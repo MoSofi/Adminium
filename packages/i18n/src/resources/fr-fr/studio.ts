@@ -915,6 +915,9 @@ export default {
         "book": "Acheter des étiquettes, dans les limites que vous fixez",
         "cancel": "Demander le remboursement d’une étiquette",
         "customs": "Faire la déclaration en douane"
+      },
+      "legalGrants": {
+        "title": "Un rôle peut rédiger les textes juridiques"
       }
     },
     "installed": {
@@ -1018,7 +1021,8 @@ export default {
         "refund": "{roles} peuvent rendre l’argent payé en ligne par les clients pour les fiches de cette application.",
         "shippingBook": "{roles} peuvent acheter des étiquettes d’expédition, dans les limites que vous fixez.",
         "shippingCancel": "{roles} peuvent demander le remboursement d’une étiquette d’expédition.",
-        "shippingCustoms": "{roles} peuvent faire la déclaration en douane d’un colis."
+        "shippingCustoms": "{roles} peuvent faire la déclaration en douane d’un colis.",
+        "legal": "{roles} peuvent rédiger et publier les textes juridiques de cette application et l’entreprise que lisent ses clients."
       },
       "stopped": {
         "pages": "La mise à jour vers {to} s’est arrêtée pendant l’écriture des pages. Rien n’a été perdu ; les pages de {from} sont toujours là.",
@@ -4792,7 +4796,6 @@ export default {
       "saveFailed": "L’avis de confidentialité n’a pas été enregistré. Réessayez.",
       "unset": "Renseignez les deux : ils seront affichés sur chaque formulaire, dans le chat et dans la bannière de cookies quand ceux-ci arriveront.",
       "heading": "Avis de confidentialité",
-      "name": "Nom de l’entreprise",
       "namePlaceholder": "La raison sociale de votre entreprise",
       "url": "Adresse de l’avis de confidentialité",
       "help": "Affiché sur chaque formulaire, dans le chat et dans la bannière de cookies.",
@@ -4804,7 +4807,9 @@ export default {
       "peopleFoundHeading": "Votre avis de confidentialité doit aussi indiquer",
       "peopleFoundSources": "{addOn} garde les coordonnées de travail de personnes. Dites d’où elles viennent :",
       "peopleFoundWebsite": "Le site web de l’entreprise elle-même",
-      "peopleFoundRecipients": "Et qui reçoit ce qui est recherché : {hosts}"
+      "peopleFoundRecipients": "Et qui reçoit ce qui est recherché : {hosts}",
+      "serverName": "Nom de l’entreprise de ce serveur",
+      "legalTexts": "La politique de confidentialité que lisent les clients de chaque application est rédigée dans Textes juridiques, avec les autres textes juridiques de l’application et l’entreprise qu’elle nomme."
     },
     "person": {
       "locked": "Ce serveur ne peut pas lire ses clés d’adresse (son secret a été changé) : personne ne peut être trouvé ni effacé. Demandez à la personne qui gère ce serveur.",
@@ -7632,5 +7637,272 @@ export default {
     "takeBack": "Le retirer",
     "takeBackHelp": "Le retirer ferme aussitôt les écrans clients de l’application à tout le monde. Vous pourrez l’autoriser de nouveau ici.",
     "allowHelp": "Toute personne qui peut ouvrir les écrans clients de l’application pourra alors le faire, sans se connecter. Vous pourrez le retirer ici."
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "Mentions légales",
+      "privacy": "Confidentialité",
+      "terms": "Conditions générales",
+      "withdrawal": "Informations sur la rétractation"
+    },
+    "cell": {
+      "own": "Propre texte, version {number}",
+      "server": "Du serveur, version {number}",
+      "empty": "Vide",
+      "eachOwn": "Chaque application rédige les siens",
+      "drafted": "Version {number} en brouillon",
+      "serverEmpty": "Rien de rédigé pour l’instant",
+      "version": "Version {number}",
+      "published": "Publié le {date}",
+      "notShown": "Non affiché par cette application",
+      "notRead": "Pas encore lu : mettez cette application à jour",
+      "follows": "Suit le texte de ce serveur",
+      "nothingShown": "Rien d’affiché pour l’instant",
+      "notNeeded": "Pas nécessaire pour l’instant",
+      "aria": "{cell}. Ouvrir"
+    },
+    "publish": {
+      "moved": "Quelqu’un a publié la version {number} entre-temps. Les textes sont relus : vérifiez-les, puis publiez-les en version {next}.",
+      "movedPlain": "Quelqu’un a publié entre-temps. Les textes sont relus : vérifiez-les avant de publier.",
+      "nothingFirst": "Il n’y a encore rien à publier : rédigez d’abord un texte et enregistrez-le.",
+      "nothing": "Rien n’a changé depuis la version {number}, il n’y a donc rien à publier.",
+      "done": "Publié en version {number}",
+      "copies": "{count, plural, one {# application a repris le nouveau texte} other {# applications ont repris le nouveau texte}}, chacune comme sa propre version suivante.",
+      "failed": "Rien n’a été publié. Réessayez.",
+      "others": "Publier publie aussi les brouillons de : {kinds}."
+    },
+    "needs": {
+      "noCountry": "Aucun pays n’est défini dans l’application ; ses textes pour l’UE sont donc requis tant que vous n’en définissez pas un.",
+      "noticeEu": "Cette application vend à des consommateurs de l’UE mais n’a pas de mentions légales",
+      "notice": "Cette application n’a pas de mentions légales",
+      "noticeBody": "Les clients ne voient pas qui leur vend. Rédigez-les, ou utilisez celles de ce serveur, dans Textes juridiques.",
+      "privacy": "Cette application n’a pas de politique de confidentialité",
+      "terms": "Cette application n’a pas de conditions générales",
+      "withdrawalEu": "Cette application vend à des consommateurs de l’UE mais n’a pas d’informations sur la rétractation",
+      "withdrawal": "Cette application n’a pas d’informations sur la rétractation",
+      "identity": "Cette application ne nomme aucune entreprise",
+      "identityBody": "Ses mentions légales, sa page de paiement et ses reçus ne nomment aucun vendeur tant que les informations sur l’entreprise ne sont pas remplies.",
+      "paused": "Les commandes continuent d’arriver. Rien n’est suspendu.",
+      "cardLabel": "Textes juridiques dont cette application a encore besoin",
+      "lineNotice": "pas de mentions légales",
+      "linePrivacy": "pas de politique de confidentialité",
+      "lineTerms": "pas de conditions générales",
+      "lineWithdrawal": "pas d’informations sur la rétractation",
+      "warningTitle": "Des applications n’ont pas tous leurs textes juridiques",
+      "line": "{name} ({address}) : {missing}",
+      "lineIdentity": "pas d’informations sur l’entreprise",
+      "importFailed": "Textes précédents pas encore repris",
+      "lineImport": "textes précédents pas encore repris"
+    },
+    "title": "Textes juridiques",
+    "loadFailed": "Impossible de charger les textes juridiques. Réessayez.",
+    "row": {
+      "server": "Ce serveur",
+      "serverSub": "Ses propres pages, et chaque application qui utilise ses textes",
+      "needsUpdate": "Doit être mise à jour",
+      "new": "Nouveau",
+      "update": "Mettre à jour cette application",
+      "identity": "Informations sur l’entreprise",
+      "identityEmpty": "Informations sur l’entreprise : vides"
+    },
+    "matrix": {
+      "caption": "Le texte que chaque application affiche, par type. Une ligne par installation d’application.",
+      "shownBy": "Affiché par",
+      "foot": "Les mentions légales et la confidentialité peuvent utiliser les textes de ce serveur. Les conditions générales et les informations sur la rétractation sont toujours celles de l’application. Désinstaller une application ne supprime jamais une version."
+    },
+    "subtitle": "{count, plural, =0 {Aucune installation d’application à rédiger} one {# installation d’application sur ce serveur} other {# installations d’application sur ce serveur}}",
+    "unknownScope": "Cette application n’est pas installée ici, ou vous ne pouvez pas rédiger ses textes juridiques.",
+    "none": {
+      "title": "Aucun texte juridique à rédiger ici",
+      "body": "Les textes juridiques d’une application sont rédigés par qui son rôle l’autorise, et ceux de ce serveur par qui gère ses paramètres de confidentialité."
+    },
+    "yours": {
+      "title": "Ces textes sont les vôtres.",
+      "body": "Adminium les conserve, numérote chaque version et affiche la version en vigueur sur les pages de chaque application. Il ne vérifie pas ce qu’ils disent. Chaque commande enregistre la version que son client a vue."
+    },
+    "fresh": {
+      "title": "{name} n’a pas encore de textes juridiques",
+      "body": "Une nouvelle installation démarre vide, jamais avec les textes d’une autre application. Rédigez ses textes et ses informations sur l’entreprise. Ses commandes continuent d’arriver entre-temps.",
+      "write": "Rédiger ses mentions légales",
+      "identity": "Ses informations sur l’entreprise"
+    },
+    "legend": {
+      "label": "Ce qu’une cellule peut indiquer",
+      "own": "Propre : le texte de cette application",
+      "server": "Du serveur : le texte de ce serveur, utilisé par l’application",
+      "notRead": "Pas encore lu : l’application doit être mise à jour"
+    },
+    "picker": {
+      "label": "Affiché par",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "Brouillon",
+      "followsNone": "Utilise le texte de ce serveur : aucun pour l’instant",
+      "follows": "Utilise la version {number} de ce serveur",
+      "draft": "Version {number} · brouillon, non publié",
+      "inForce": "Version {number} · publiée, en vigueur",
+      "serverEmpty": "Vide : rien de rédigé pour l’instant",
+      "empty": "Vide : rien d’affiché pour l’instant"
+    },
+    "tool": {
+      "heading": "Titre",
+      "bullet": "Liste à puces",
+      "numbered": "Liste numérotée",
+      "link": "Lien",
+      "label": "Mise en forme",
+      "linkWords": "Texte du lien"
+    },
+    "tabs": {
+      "label": "Types de textes"
+    },
+    "editor": {
+      "notKept": "Cette application n’affiche pas ce texte.",
+      "asPublished": "Version {number}, telle que publiée",
+      "serverNone": "Texte de ce serveur : aucun pour l’instant",
+      "serverText": "Texte de ce serveur, sa version {number}",
+      "draftOf": "Brouillon de la version {number}",
+      "notSaved": "Non enregistré",
+      "savedAt": "Brouillon enregistré {time}",
+      "savedDraft": "Brouillon enregistré, non publié",
+      "saveFailed": "Le brouillon n’a pas été enregistré. Réessayez.",
+      "subset": "Titres, paragraphes, listes et liens.",
+      "fieldLabel": "{title}, Markdown",
+      "save": "Enregistrer le brouillon",
+      "publish": "Publier en version {number}"
+    },
+    "source": {
+      "onWaiting": "Cette application utilise maintenant le texte de ce serveur. Elle l’affiche à partir de la première version du serveur.",
+      "onPublished": "Cette application utilise maintenant le texte de ce serveur, comme sa version {number}.",
+      "off": "Texte propre à cette application : modifiez le brouillon, puis publiez-le.",
+      "failed": "Rien n’a été modifié. Réessayez.",
+      "wrongTrader": "Cette application nomme sa propre entreprise, mais affiche les mentions légales de ce serveur",
+      "wrongTraderBody": "Ses clients liraient les coordonnées d’un autre professionnel. Rédigez les mentions légales propres à cette application, ou effacez ses informations sur l’entreprise.",
+      "headingNotice": "D’où viennent les mentions légales de cette application",
+      "headingPrivacy": "D’où vient la politique de confidentialité de cette application",
+      "serverNoneNotice": "Ce serveur n’a pas encore de mentions légales. Dès qu’il en publie, cette application les affiche.",
+      "serverNonePrivacy": "Ce serveur n’a pas encore de politique de confidentialité. Dès qu’il en publie une, cette application l’affiche.",
+      "serverHelpNotice": "Version {number} des mentions légales de ce serveur. Quand elles ont une nouvelle version, cette application affiche aussi celle-ci.",
+      "serverHelpPrivacy": "Version {number} de la politique de confidentialité de ce serveur. Quand elle a une nouvelle version, cette application affiche aussi celle-ci.",
+      "ownHelpSwitch": "Démarre comme un brouillon du texte affiché actuellement. Le texte du serveur reste en vigueur ici jusqu’à ce que vous publiiez la version {number}.",
+      "ownHelp": "Le texte propre à cette application, rédigé ci-dessous.",
+      "sub": "Seules les mentions légales et la confidentialité peuvent utiliser les textes de ce serveur. Les conditions générales et les informations sur la rétractation sont toujours celles de l’application.",
+      "server": "Utiliser les textes de ce serveur",
+      "own": "Rédiger le texte propre à cette application"
+    },
+    "preview": {
+      "title": "Aperçu",
+      "as": "Aperçu en",
+      "english": "Page en anglais",
+      "arabic": "Page en arabe · RTL",
+      "ariaArabic": "Aperçu d’une page en arabe, de droite à gauche",
+      "ariaEnglish": "Aperçu de la page en anglais",
+      "foot": "Les clients ne voient un brouillon qu’après sa publication."
+    },
+    "lock": {
+      "followsTitle": "Cette application affiche le texte de ce serveur.",
+      "followsBody": "Pour le modifier pour toutes les applications de ce serveur, modifiez le texte du serveur ; pour le modifier pour cette application seule, rédigez le sien.",
+      "openServer": "Ouvrir le texte du serveur",
+      "versionTitlePlain": "La version {number} est publiée et ne peut pas être modifiée.",
+      "versionTitle": "La version {number} a été publiée le {date} et ne peut pas être modifiée.",
+      "versionBody": "Pour la changer, créez-en un nouveau brouillon ; il remplace la version {number} quand vous le publiez.",
+      "back": "Retour au brouillon",
+      "redraft": "Nouveau brouillon depuis la version {number}"
+    },
+    "pane": {
+      "label": "Rédiger ou prévisualiser",
+      "write": "Rédiger",
+      "preview": "Aperçu"
+    },
+    "versions": {
+      "title": "Versions",
+      "sub": "Une version publiée ne peut pas être modifiée, seulement remplacée.",
+      "failed": "Impossible de charger les versions.",
+      "version": "Version {number}",
+      "notPublished": "Non publiée",
+      "open": "Ouvrir",
+      "published": "Publiée le {date}",
+      "publishedBy": "Publiée le {date} par {name}",
+      "fromServer": "Texte de ce serveur, sa version {number}",
+      "without": "Ne contient aucun texte de ce type",
+      "inForce": "En vigueur",
+      "replaced": "Remplacée",
+      "moved": "Reprise de l’application",
+      "view": "Voir",
+      "none": "Rien de publié pour l’instant.",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "Informations sur l’entreprise",
+      "savedNow": "Enregistré à l’instant",
+      "missingCount": "{count, plural, one {# champ requis vide} other {# champs requis vides}}",
+      "saved": "Enregistré",
+      "notSaved": "Pas encore enregistré",
+      "cleared": "Effacé. Les paramètres propres à l’application nomment de nouveau l’entreprise.",
+      "savedMissing": "Enregistré. {count, plural, one {# champ requis est encore vide} other {# champs requis sont encore vides}}.",
+      "savedToast": "Informations sur l’entreprise enregistrées",
+      "saveFailed": "Les informations sur l’entreprise n’ont pas été enregistrées. Réessayez.",
+      "missing": "Manquant",
+      "line": {
+        "seller": "Vendeur",
+        "address": "Adresse",
+        "email": "E-mail",
+        "phone": "Téléphone",
+        "responsible": "Responsable",
+        "register": "Registre",
+        "vat": "N° de TVA",
+        "chamber": "Ordre",
+        "title": "Titre",
+        "rules": "Règles"
+      },
+      "emptyTitle": "{name} n’a pas encore d’informations sur l’entreprise.",
+      "emptyBody": "Ses mentions légales, son formulaire de rétractation, sa page de paiement et ses reçus ne nomment aucun vendeur tant que vous ne remplissez pas ceci. Rien n’est jamais repris d’une autre application ni de ce serveur.",
+      "fromAppTitle": "Lu dans les paramètres propres à {name}.",
+      "fromAppBody": "Enregistrez ici pour nommer plutôt l’entreprise depuis Studio : ces informations l’emportent alors sur les paramètres de l’application.",
+      "who": "Qui vend ici",
+      "whoSub": "Utilisé dans les mentions légales, le formulaire de rétractation, la page de paiement et les reçus. Par application : jamais repris d’une autre application.",
+      "name": "Nom de l’entreprise",
+      "namePlaceholder": "Tel qu’enregistré, p. ex. Brindle Yarns SARL",
+      "responsible": "Personne responsable",
+      "responsiblePlaceholder": "Propriétaire ou gérant",
+      "address": "Adresse",
+      "addressHelp": "Une adresse postale à laquelle les clients peuvent écrire. Pas une boîte postale.",
+      "addressPlaceholder": "Numéro et rue, code postal et ville, pays",
+      "email": "E-mail",
+      "emailBad": "Indiquez une seule adresse e-mail, comme hello@example.com.",
+      "phone": "Téléphone",
+      "register": "Inscription au registre (le cas échéant)",
+      "registerPlaceholder": "Greffe et numéro",
+      "vat": "Numéro de TVA (si vous en avez un)",
+      "regulated": "Une profession réglementée",
+      "regulatedHelp": "Pour une clinique, un thérapeute ou un architecte : les mentions légales nomment alors l’ordre, le titre professionnel et ses règles.",
+      "chamber": "Ordre",
+      "chamberPlaceholder": "L’ordre auquel vous appartenez",
+      "professionTitle": "Titre professionnel",
+      "awardedIn": "Décerné en",
+      "awardedInPlaceholder": "Le pays qui l’a décerné",
+      "rulesUrl": "Où lire ses règles (un lien)",
+      "rulesUrlBad": "Indiquez une adresse qui commence par https://.",
+      "clearNote": "Sans nom, Enregistrer efface ce qui a été écrit ici : les paramètres propres à l’application nomment de nouveau l’entreprise.",
+      "neededNote": "Les champs marqués d’un * sont requis pour que les mentions légales puissent nommer le vendeur.",
+      "showsNote": "Les modifications apparaissent aussitôt sur les pages. Les reçus déjà envoyés gardent leurs informations d’origine.",
+      "save": "Enregistrer",
+      "reads": "Ce que cela donne dans les mentions légales",
+      "readsSub": "Se met à jour pendant la saisie. Les mêmes lignes figurent en tête du formulaire de rétractation, de la page de paiement et des reçus.",
+      "chip": {
+        "form": "Formulaire de rétractation",
+        "pay": "Page de paiement",
+        "receipts": "Reçus"
+      }
+    },
+    "hub": {
+      "cta": "Ouvrir les textes juridiques",
+      "body": "Les mentions légales, la politique de confidentialité, les conditions générales et les informations sur la rétractation que lisent les clients de chaque application, et l’entreprise qu’ils nomment."
+    },
+    "import": {
+      "done": "Vos textes précédents ont été repris comme version {number}.",
+      "drafts": "Cette app avait déjà des textes publiés : vos textes précédents ont été ajoutés comme brouillons.",
+      "failed": "La reprise de vos textes précédents a échoué : {error}. Elle sera retentée à la prochaine mise à jour."
+    }
   }
 } as const;

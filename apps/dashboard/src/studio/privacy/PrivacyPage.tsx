@@ -26,7 +26,7 @@
  */
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Clock, Lock, TriangleAlert } from 'lucide-react';
+import { Clock, Lock, Scale, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, FormField, Input, Select, Skeleton, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '@adminium/ui';
 
@@ -175,6 +175,7 @@ function NoticeTab(): ReactNode {
       ) : (
         <>
           <NoticeForm name={notice.data.businessName ?? ''} url={notice.data.noticeUrl ?? ''} dpo={notice.data.dpoContact ?? ''} />
+          <LegalTextsNote />
           {notice.data.peopleFound.length > 0 ? <PeopleFoundNotice items={notice.data.peopleFound} /> : null}
         </>
       )}
@@ -237,7 +238,7 @@ function NoticeForm({ name: savedName, url: savedUrl, dpo: savedDpo }: { name: s
             <h2 className="text-section text-fg">{t('studio:privacy.notice.heading', 'Privacy notice')}</h2>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 px-[var(--card-pad)] pb-2 pt-[var(--card-pad)]">
-            <FormField label={t('studio:privacy.notice.name', 'Business name')}>
+            <FormField label={t('studio:privacy.notice.serverName', 'This server’s business name')}>
               <Input
                 value={name}
                 maxLength={120}
@@ -291,6 +292,25 @@ function NoticeForm({ name: savedName, url: savedUrl, dpo: savedDpo }: { name: s
           </div>
         </form>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * The privacy notice an app's customers read is that app's own text, written
+ * and published in Legal texts beside its other legal texts (or this
+ * server's, when the app uses it): said here, with the way there.
+ */
+function LegalTextsNote(): ReactNode {
+  return (
+    <div role="note" className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3.5" data-testid="privacy-legal-texts">
+      <Scale aria-hidden className="mt-px size-[18px] shrink-0 text-accent" />
+      <p className="min-w-0 flex-1 text-body text-fg">
+        {t('studio:privacy.notice.legalTexts', 'The privacy notice each app’s customers read is written in Legal texts, with the app’s other legal texts and the business it names.')}
+      </p>
+      <Button asChild variant="secondary" size="sm">
+        <Link to="/studio/legal">{t('studio:legal.hub.cta', 'Open legal texts')}</Link>
+      </Button>
     </div>
   );
 }

@@ -361,6 +361,7 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
           item.op === 'column.scale' ||
           item.op === 'column.normalize' ||
           item.op === 'column.retryKey' ||
+          item.op === 'column.legalVersion' ||
           item.op === 'column.bounds' ||
           item.op === 'column.lookup' ||
           item.op === 'column.band' ||

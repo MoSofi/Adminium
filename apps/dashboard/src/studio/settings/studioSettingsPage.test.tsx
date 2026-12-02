@@ -23,6 +23,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import type { ConnectionDto } from '../api.js';
+import type { LegalNeeds } from '../legal/legalApi.js';
 import type {
   EmailSettings,
   SecuritySettings,
@@ -113,6 +114,8 @@ let publicApi = { enabled: true, registered: true, origins: ['https://shop.examp
 
 /** `GET /email/marketing`: no senders, nothing set, unless a test says otherwise. */
 let marketing: MarketingSettings = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
+/** What `GET /legal/needs` answers: the installs that still need a legal text. */
+let legalNeeds: LegalNeeds[] = [];
 
 function stubFetch(
   roles: string[],
@@ -236,6 +239,7 @@ function stubFetch(
       }));
       return Promise.resolve(jsonResponse(200, { data: { publicOrigin: null, suggested: null, services } }));
     }
+    if (url === '/api/v1/legal/needs') return Promise.resolve(jsonResponse(200, { data: { installs: legalNeeds } }));
     if (method === 'DELETE' && url.startsWith('/api/v1/connections/')) {
       return Promise.resolve(jsonResponse(200, { ok: true }));
     }
@@ -281,6 +285,7 @@ afterEach(() => {
   systemActions = undefined;
   publicApi = { enabled: true, registered: true, origins: ['https://shop.example.com'], docsEnabled: false };
   marketing = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
+  legalNeeds = [];
 });
 
 describe('StudioSettingsPage', () => {
@@ -656,6 +661,36 @@ describe('StudioSettingsPage', () => {
     expect(order.indexOf('Open privacy')).toBeLessThan(order.indexOf('Open API keys'));
     expect(screen.getByRole('heading', { name: 'Privacy & public pages' })).toBeDefined();
     expect(privacy).toBeDefined();
+  });
+
+  it('offers Legal texts beside Privacy to privacy.manage, with one warning for every install that still needs a text', async () => {
+    systemActions = ['settings.manage', 'privacy.manage'];
+    legalNeeds = [
+      { scope: 'mf_shop', key: 'shop', address: 'shop', name: 'Online Shop', number: null, eu: true, missing: ['legal_notice', 'withdrawal_info'], identityMissing: false },
+      { scope: 'mf_book', key: 'bookings', address: 'bookings', name: 'Bookings', number: 2, eu: false, missing: [], identityMissing: true },
+    ];
+    const { router } = await renderPage(['super-admin']);
+    const open = await screen.findByRole('button', { name: 'Open legal texts' });
+    const order = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(order.indexOf('Open privacy')).toBeLessThan(order.indexOf('Open legal texts'));
+    const warning = await screen.findByRole('region', { name: 'Some apps are missing legal texts' });
+    // One line per empty needed kind per install, and never a pause.
+    expect(within(warning).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Online Shop (shop): no legal notice',
+      'Online Shop (shop): no withdrawal information',
+      'Bookings (bookings): no business identity',
+    ]);
+    expect(within(warning).getByText('Orders keep coming in. Nothing is paused.')).toBeDefined();
+    await userEvent.click(open);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/studio/legal'));
+  });
+
+  it('asks nothing of legal texts without privacy.manage', async () => {
+    systemActions = ['settings.manage'];
+    const { calls } = await renderPage(['marketing']);
+    expect(await screen.findByRole('button', { name: 'Open lists' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Open legal texts' })).toBeNull();
+    expect(calls.some((call) => call.url === '/api/v1/legal/needs')).toBe(false);
   });
 
   it.each([

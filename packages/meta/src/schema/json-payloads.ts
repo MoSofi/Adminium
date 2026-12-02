@@ -1332,6 +1332,22 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   /** The column a staff create keeps its retry key in (a hash): the retry answers the row the first save made. */
   z.object({ op: z.literal('column.retryKey'), value: z.object({ retryKey: z.literal(true) }).strict() }),
   /**
+   * The legal texts a row (an order) was placed under: a version's id, taken
+   * once from the number the customer was shown; `acceptedAt` and `assumed`
+   * are the same table's columns Adminium writes beside it.
+   */
+  z.object({
+    op: z.literal('column.legalVersion'),
+    value: z
+      .object({
+        legalVersion: z.union([
+          z.literal(true),
+          z.object({ acceptedAt: z.string().min(1).max(128).optional(), assumed: z.string().min(1).max(128).optional() }).strict(),
+        ]),
+      })
+      .strict(),
+  }),
+  /**
    * A foreign key filled from a code a person types into `from`: the one row
    * of `table` (its id in the snapshot) whose `column` holds it, among the
    * rows `where` allows and, with `scope`, those of the same parent.

@@ -226,6 +226,8 @@ export const ID_PREFIXES = {
   pkr: 'adminium_package_reviews',
   // wave 0155 — a public tick waiting for its confirmation (double opt-in).
   ccf: 'adminium_consent_confirmations',
+  // wave 0161 — a published, locked set of an install's (or the server's) legal texts.
+  lgv: 'adminium_legal_versions',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

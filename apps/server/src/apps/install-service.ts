@@ -109,6 +109,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { addedDerivedColumns, fillDerivedColumns, type DerivedFillResult } from './derived-fill.js';
 import { addedCarries, carryPeople } from './people-carry.js';
 import { addedRetirements, retireColumns } from './retired-columns.js';
+import { importLegalTexts, importingInstall, type LegalImportDeps } from '../legal/import.js';
 import type { ConsentService } from '../consent/index.js';
 import { writeManifestSeeds } from './manifest-seeds.js';
 import { ownsBlocks } from './owns-blocks.js';
@@ -142,6 +143,7 @@ import { pagePlanProblems } from './manifest-page-config.js';
 import {
   addOnGrantsOf,
   leaveReportGrantsOf,
+  legalGrantsOf,
   peopleGrantsOf,
   privacyGrantsOf,
   refundGrantsOf,
@@ -1431,6 +1433,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const refundAdded = (role: string) => added.refundGrants.some((grant) => grant.role === role);
     const peopleAdded = (role: string) => added.peopleGrants.some((grant) => grant.role === role);
     const leaveReportAdded = (role: string) => added.leaveReportGrants.some((grant) => grant.role === role);
+    const legalAdded = (role: string) => added.legalGrants.some((grant) => grant.role === role);
     const shippingAdded = (role: string, action: string) => added.shippingGrants.some((grant) => grant.role === role && grant.action === action);
     return {
       plan,
@@ -1504,6 +1507,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(peopleGrantsOf(manifest).length === 0 ? {} : { peopleGrants: peopleGrantsOf(manifest).map((grant) => (peopleAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would make the accountant's leave report: said before anyone agrees.
         ...(leaveReportGrantsOf(manifest).length === 0 ? {} : { leaveReportGrants: leaveReportGrantsOf(manifest).map((grant) => (leaveReportAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
+        // The roles that would write and publish the install's legal texts: said before anyone agrees.
+        ...(legalGrantsOf(manifest).length === 0 ? {} : { legalGrants: legalGrantsOf(manifest).map((grant) => (legalAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         ...(shippingGrantsOf(manifest).length === 0 ? {} : { shippingGrants: shippingGrantsOf(manifest).map((grant) => (shippingAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
         // What each role would hold of the tables of the add-ons the app names, once each is there for it: with the columns, cut to the add-on's words.
         ...(roleTables.length === 0 ? {} : { roleTables }),
@@ -2937,6 +2942,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       // What this version carries over once from what the app kept before the consent log: an old unsubscribe mark, an old tick.
       stage = 'people-carry';
       if (connectionId !== null) await carryAdded(manifest, installed.document, connectionId, names, host);
+      // An earlier version's legal texts, copied once (never stops the apply).
+      await importLegalAdded(manifest, installed.row, names, host);
       stage = 'finish';
       await manifests.setVersion(installed.row.id, { version: to, document: manifest });
       // Over the switches as they stand now, not as they stood when this began: one flipped meanwhile is kept.
@@ -3701,6 +3708,11 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         });
         seeded = { written: rows.written, kept: rows.kept };
       }
+      // Legal texts an earlier copy of the app kept in these tables (an install onto tables kept from before), copied once.
+      if (manifest.kind === 'app' && manifest.legal?.import !== undefined) {
+        const made = await manifests.findById(rowId);
+        if (made !== null) await importLegalAdded(manifest, made.row, tablesPlan?.plan.names, host);
+      }
       // The server's own look and words, when ticked: one transaction, its undo kept with the install.
       stage = 'instance';
       if (input.instance === true) instanceDone = await applyInstanceFor(manifest, rowId, input, userId, host);
@@ -4028,19 +4040,20 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * before anything moves.
      */
     const newGrants = grantsAdded(installed.document as Manifest | null, manifest);
-    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.shippingGrants.length > 0) && input.body?.roleGrants !== true) {
+    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.legalGrants.length > 0 || newGrants.shippingGrants.length > 0) && input.body?.roleGrants !== true) {
       const said = [
         ...newGrants.privacyGrants.map((grant) => `"${grant.roleName}" may find, download and erase people's data`),
         ...newGrants.refundGrants.map((grant) => `"${grant.roleName}" may refund the app's online payments`),
         ...newGrants.peopleGrants.map((grant) => `"${grant.roleName}" may invite and suspend the app's staff`),
         ...newGrants.leaveReportGrants.map((grant) => `"${grant.roleName}" may make the accountant's leave report`),
+        ...newGrants.legalGrants.map((grant) => `"${grant.roleName}" may write and publish the app's legal texts`),
         ...newGrants.shippingGrants.map((grant) => `"${grant.roleName}" may ${grant.action === 'book' ? 'buy shipping labels' : grant.action === 'cancel' ? 'ask for a shipping label to be refunded' : 'declare customs'}`),
         ...newGrants.addOnGrants.map((grant) => `"${grant.roleName}" may change the settings of the add-on "${grant.addOn}"`),
       ];
       throw new ValidationFailedError(
         `"${key}" ${to} gives its roles more than ${from} did: ${said.join('; ')}. ` +
           'Check the update and allow it ("roleGrants": true), or keep the running version.',
-        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, shippingGrants: newGrants.shippingGrants },
+        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, legalGrants: newGrants.legalGrants, shippingGrants: newGrants.shippingGrants },
       );
     }
 
@@ -4195,6 +4208,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       // What this version carries over once from what the app kept before the consent log: an old unsubscribe mark, an old tick.
       stage = 'people-carry';
       if (connectionId !== null) await carryAdded(manifest, installed.document, connectionId, names, host);
+      // An earlier version's legal texts, copied once (never stops the update).
+      await importLegalAdded(manifest, installed.row, names, host);
       stage = 'finish';
       // Kept until what the version brings is written: run again, the update finishes from here.
       await updates.begin({ manifestId: installed.row.id, fromVersion: from, toVersion: to, fromTables: tableRefsOf(installed.document) });
@@ -4503,6 +4518,28 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const result = await carryPeople({ consent: deps.consent, manifest, steps, connectionId, view, db: source.db, dialect: source.dialect, names: real });
     host.log.info({ app: manifest.key, ...result }, 'carried over once: the do-not-email list and the consent columns');
+  }
+
+  /**
+   * AN EARLIER VERSION'S LEGAL TEXTS, COPIED INTO ADMINIUM ONCE PER INSTALL
+   * (`legal/import.ts`): on the install or update whose manifest says where
+   * they were kept, until a done marker says it happened. Never stops what
+   * it runs in: a failure is logged and kept, and the next update tries again.
+   */
+  async function importLegalAdded(manifest: Manifest, row: { id: string; manifestKey: string; instanceSlug: string; connectionId: string | null }, names: Readonly<Record<string, string>> | undefined, host: InstallHost): Promise<void> {
+    if (manifest.kind !== 'app' || manifest.legal?.import === undefined || row.connectionId === null) return;
+    const target = deps.schemaTarget;
+    if (target?.data === undefined) {
+      host.log.warn({ app: manifest.key }, 'the legal texts an earlier version kept were not copied: no database handle is wired into the install here');
+      return;
+    }
+    try {
+      const install = importingInstall(row, manifest, grantKeyOf(row as Parameters<typeof grantKeyOf>[0]));
+      const data = target.data;
+      await importLegalTexts({ meta: deps.meta, data: async (connectionId) => ((await data(connectionId)) as { db: LegalImportDeps['data'] extends (id: string) => Promise<infer Db> ? Db : never }).db, log: host.log }, install, names);
+    } catch (error) {
+      host.log.warn({ app: manifest.key, err: error }, 'the legal texts an earlier version kept were not copied: tried again on the next update');
+    }
   }
 
   /**

@@ -383,7 +383,7 @@ describe('the privacy notice', () => {
     await renderAt('/studio/privacy');
     expect(await screen.findByTestId('privacy-notice-unset')).toBeDefined();
     expect(screen.getByText('Set both: they’re shown on every form, the chat and the cookie banner once they arrive.')).toBeDefined();
-    await userEvent.type(screen.getByLabelText('Business name'), 'Meridian Workplace Ltd');
+    await userEvent.type(screen.getByLabelText('This server’s business name'), 'Meridian Workplace Ltd');
     expect((screen.getByTestId('privacy-notice-save') as HTMLButtonElement).disabled).toBe(true);
   });
 

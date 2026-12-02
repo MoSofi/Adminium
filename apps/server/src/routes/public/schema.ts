@@ -111,6 +111,35 @@ export const publicRecordParams = z.object({
   id: z.string().min(1).max(512),
 });
 
+/** `GET /public/legal/versions/:number`: one of the install's published versions. */
+export const publicLegalVersionParams = z.object({ number: z.coerce.number().int().min(1).max(1_000_000) });
+
+/**
+ * `GET /public/legal` — the install's legal texts as its customers read them:
+ * the newest published version (or the one asked for), each kind's text and
+ * whose it is, and the business they deal with. No version yet: `version`
+ * null and no texts.
+ */
+export const publicLegalReply = z.object({
+  data: z.object({
+    version: z.number().int().nullable(),
+    publishedAt: z.string().nullable(),
+    texts: z.partialRecord(z.enum(['legal_notice', 'privacy', 'terms', 'withdrawal_info']), z.object({ body: z.string(), source: z.enum(['own', 'server']) })),
+    identity: z
+      .object({
+        name: z.string().optional(),
+        address: z.string().optional(),
+        email: z.string().optional(),
+        phone: z.string().optional(),
+        representative: z.string().optional(),
+        vatId: z.string().optional(),
+        register: z.string().optional(),
+        profession: z.object({ title: z.string().optional(), chamber: z.string().optional(), state: z.string().optional(), rulesUrl: z.string().optional() }).optional(),
+      })
+      .nullable(),
+  }),
+});
+
 /** One child table in `/public/config`, and the one level below it. */
 const publicConfigGrandchild = z.object({ writable: z.array(z.string()), select: z.array(z.string()), max: z.number().int() });
 const publicConfigChild = publicConfigGrandchild.extend({ children: z.record(z.string(), publicConfigGrandchild).optional() });
@@ -153,6 +182,19 @@ export const publicConfigReply = z.object({
     pictures: z.string().optional(),
     /** Where this key's product assets are asked for (`<base>/<ref>/<rowId>/<column>/<fileId>`); absent when it serves none. */
     assets: z.string().optional(),
+    /**
+     * The legal texts this key's install keeps with Adminium: whose (`scope`,
+     * the install), the newest version's number, and — by ref — where a
+     * create sends the number it showed. A ref not named takes none: send
+     * nothing there. Absent for an app that keeps no legal texts here.
+     */
+    legal: z
+      .object({
+        scope: z.string(),
+        version: z.number().int().nullable(),
+        legalVersion: z.record(z.string(), z.string()).optional(),
+      })
+      .optional(),
     refs: z.record(
       z.string(),
       z.object({
@@ -636,6 +678,14 @@ export const PUBLIC_ERROR_CODES = [
   // A customer's review (`reviews/`): the row was reviewed already; it cannot be reviewed yet (the order is not shipped).
   'PUBLIC_REVIEW_DONE',
   'PUBLIC_REVIEW_NOT_YET',
+  /**
+   * The legal texts version an order sent is not one this install takes now
+   * (409, `params.latest` the newest number): the page reads the texts again
+   * and shows them before the order is placed again.
+   */
+  'LEGAL_VERSION_MOVED',
+  /** The legal texts an order was placed under are written once (409). */
+  'LEGAL_VERSION_FIXED',
 ] as const;
 export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 

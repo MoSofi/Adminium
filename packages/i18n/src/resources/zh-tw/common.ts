@@ -181,7 +181,8 @@ export default {
     "teams": "團隊",
     "otherDatabases": "其他資料庫",
     "recordKeeping": "紀錄保管",
-    "texts": "簡訊"
+    "texts": "簡訊",
+    "legalTexts": "法律文本"
   },
   "apps": {
     "frame": {

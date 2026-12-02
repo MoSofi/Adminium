@@ -9,6 +9,7 @@
  * - `/studio/lists` → option lists: the answers a column accepts, named once
  * - `/studio/settings` → workspace settings hub
  * - `/studio/privacy` → privacy notice, a person's data, how long things are kept
+ * - `/studio/legal` → the legal texts each app's customers read, per install, and its business identity
  * - `/studio/settings/project`       → the project folder this server runs, its
  *   hooks and actions (super admins). LAZY like its siblings.
  * - `/studio/settings/export`        → Export everything: one file with the whole
@@ -111,6 +112,11 @@ const PaymentsPageLazy = lazy(async () => {
 const ShippingPageLazy = lazy(async () => {
   const mod = await import('./shipping/ShippingPage.js');
   return { default: mod.ShippingPage };
+});
+
+const LegalTextsPageLazy = lazy(async () => {
+  const mod = await import('./legal/LegalTextsPage.js');
+  return { default: mod.LegalTextsPage };
 });
 
 const StoragePageLazy = lazy(async () => {
@@ -339,6 +345,7 @@ function SettingsRouteComponent() {
           onOpenExport={() => void navigate({ to: '/studio/settings/export' })}
           onOpenPrivacy={() => void navigate({ to: '/studio/privacy' })}
           onOpenRecords={() => void navigate({ to: '/studio/privacy/records' })}
+          onOpenLegal={() => void navigate({ to: '/studio/legal' })}
         />
       </StudioBody>
     </StudioGuard>
@@ -504,6 +511,20 @@ function ShippingRouteComponent() {
   return (
     <StudioBody>
       <ShippingPageLazy />
+    </StudioBody>
+  );
+}
+
+/**
+ * Legal texts: no `StudioGuard`. The page lists only what the server says this
+ * person may write (this server's set under `privacy.manage`, an install under
+ * its app role's `legal:<app>:edit`), so a shop owner's role opens it on their
+ * own install, and anyone else reads that there is nothing to write.
+ */
+function LegalTextsRouteComponent() {
+  return (
+    <StudioBody>
+      <LegalTextsPageLazy />
     </StudioBody>
   );
 }
@@ -735,6 +756,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: ShippingRouteComponent,
   });
 
+  const legalRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/legal',
+    component: LegalTextsRouteComponent,
+  });
+
   const textsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/texts',
@@ -762,6 +789,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     doNotEmailRoute,
     privacyRoute,
     recordKeepingRoute,
+    legalRoute,
     publicApiRoute,
     hostedAppsRoute,
     appSettingsRoute,

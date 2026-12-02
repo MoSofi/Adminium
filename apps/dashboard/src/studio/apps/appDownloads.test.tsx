@@ -95,6 +95,10 @@ let updateReply: { status: number; body: unknown };
 let schemaAuthoring: { authorable: boolean; reason: string | null } | undefined;
 /** Bootstrap's `workspaces` block; undefined: the server has none. */
 let bootstrapWorkspaces: unknown;
+/** The bootstrap's `systemActions`; undefined: none sent (the role decides, and `privacy.manage` is never guessed). */
+let bootstrapActions: string[] | undefined;
+/** What `GET /legal/needs` answers. */
+let legalNeeds: unknown[] = [];
 
 beforeEach(() => {
   forgetStaleAsk();
@@ -138,9 +142,10 @@ function stubFetch() {
 
     if (url.startsWith('/api/v1/bootstrap')) {
       return Promise.resolve(
-        jsonResponse(200, { data: { ...makeBootstrap({ nav: { groups: [] }, roles: ['super-admin'] }), ...(bootstrapWorkspaces === undefined ? {} : { workspaces: bootstrapWorkspaces }) } }),
+        jsonResponse(200, { data: { ...makeBootstrap({ nav: { groups: [] }, roles: ['super-admin'], ...(bootstrapActions === undefined ? {} : { systemActions: bootstrapActions as never }) }), ...(bootstrapWorkspaces === undefined ? {} : { workspaces: bootstrapWorkspaces }) } }),
       );
     }
+    if (url === '/api/v1/legal/needs' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: { installs: legalNeeds } }));
     if (url === '/api/v1/surfaces' && method === 'GET') {
       return Promise.resolve(jsonResponse(200, { instances: {}, surfaces: [], domains: {} }));
     }
@@ -287,6 +292,8 @@ afterAll(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  bootstrapActions = undefined;
+  legalNeeds = [];
 });
 
 describe('the online app catalogue switch', () => {
@@ -1317,6 +1324,31 @@ describe('an app on two databases', () => {
     await waitFor(() => expect(posted('/api/v1/apps/clinic/update')).toHaveLength(2));
     // Each copy by its own database, in order (the plan's reads name the database in their body).
     expect(copies).toEqual(['con_1', 'con_2']);
+  });
+
+  it('says on each copy’s row which legal texts it still needs, and never pauses it', async () => {
+    bootstrapActions = ['manifests.manage', 'connections.manage', 'settings.manage', 'privacy.manage'];
+    installed = {
+      apps: [
+        { ...INSTALLED, installId: 'mf_a', slug: '', address: 'clinic', connectionName: 'fernhill', name: 'Clinic Desk' },
+        { ...INSTALLED, connectionId: 'con_2', installId: 'mf_b', slug: 'kiln', address: 'clinic~kiln', connectionName: 'kiln', name: 'Clinic Desk' },
+      ],
+      staged: [],
+    };
+    legalNeeds = [{ scope: 'mf_b', key: 'clinic', address: 'clinic~kiln', name: 'Clinic Desk', number: null, eu: true, missing: ['legal_notice', 'privacy'], identityMissing: true }];
+    await renderPage();
+    const rows = await screen.findAllByTestId('installed-app-row');
+    expect(rows).toHaveLength(2);
+    const card = await within(rows[1]!).findByRole('region', { name: 'Legal texts this app still needs' });
+    expect(within(card).getAllByRole('listitem').map((item) => item.querySelector('span > span')?.textContent)).toEqual([
+      'This app sells to consumers in the EU but has no legal notice',
+      'This app has no privacy notice',
+      'This app names no business',
+    ]);
+    expect(within(card).getByText('Orders keep coming in. Nothing is paused.')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Legal texts' }).getAttribute('href')).toBe('/studio/legal?scope=clinic%7Ekiln&kind=legal_notice');
+    // The first copy needs nothing: no card.
+    expect(within(rows[0]!).queryByTestId('legal-needs-card')).toBeNull();
   });
 
   it('names the copy in an update’s title', async () => {

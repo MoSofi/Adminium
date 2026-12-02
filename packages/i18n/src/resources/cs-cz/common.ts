@@ -181,7 +181,8 @@ export default {
     "teams": "Týmy",
     "otherDatabases": "Ostatní databáze",
     "recordKeeping": "Vedení záznamů",
-    "texts": "SMS"
+    "texts": "SMS",
+    "legalTexts": "Právní texty"
   },
   "apps": {
     "frame": {

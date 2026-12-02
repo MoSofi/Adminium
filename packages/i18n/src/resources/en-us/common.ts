@@ -155,7 +155,8 @@ export default {
     "teams": "Teams",
     "otherDatabases": "Other databases",
     "recordKeeping": "Record keeping",
-    "texts": "Texts"
+    "texts": "Texts",
+    "legalTexts": "Legal texts"
   },
   "apps": {
     "frame": {

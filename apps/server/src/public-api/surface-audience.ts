@@ -82,6 +82,15 @@ export const SIGN_IN_DOORS: ReadonlySet<string> = new Set([
   '/public/texts/standing',
 ]);
 
+/**
+ * Doors every surface keeps open to anyone, a closed one too, whatever the
+ * app's entries say: an app's legal texts (the legal notice, the privacy
+ * notice, the terms, the withdrawal information) are read before signing in
+ * and while the shop is shut. Each answers only the install its key was made
+ * for, and only what is published.
+ */
+export const ALWAYS_OPEN_DOORS: ReadonlySet<string> = new Set(['/public/legal', '/public/legal/versions/:number']);
+
 /** The refusal each audience answer is sent as: status, code, words. */
 export const AUDIENCE_REFUSALS = {
   closed: { status: 403, code: 'SURFACE_CLOSED', message: 'This shop is closed.' },
@@ -99,9 +108,10 @@ interface EntriesOfKey {
  * still answers, so the entries the app keeps open everywhere can be used
  * there; every other door of it stays shut:
  *
- * - `/public/config`, while the key has an entry kept open everywhere: the
- *   page draws its closed screen with the shop's zone and those entries
- *   (the route answers it reduced to them, `everySurfaceConfig`);
+ * - `/public/config`, while the key has an entry kept open everywhere, or
+ *   its app has legal texts (`legal`): the page draws its closed screen with
+ *   the shop's zone and those entries (the route answers it reduced to them,
+ *   `everySurfaceConfig`);
  * - `/public/challenge`, while such an entry asks for the human check
  *   ("Cancel a contract"): the challenge it hands out is spendable only on an
  *   entry kept open everywhere (`proof.ts`).
@@ -112,9 +122,10 @@ interface EntriesOfKey {
  *
  * Null when the route is neither, or the key keeps nothing open that needs it.
  */
-export function everySurfaceDoor(route: string, scope: EntriesOfKey): 'config' | 'challenge' | null {
+export function everySurfaceDoor(route: string, scope: EntriesOfKey, opts: { legal?: boolean } = {}): 'config' | 'challenge' | null {
   const entries = [...scope.byRef.values()].filter((entry) => entry.everySurface === true);
-  if (route === '/public/config') return entries.length > 0 ? 'config' : null;
+  // An app with legal texts keeps its config too: its page draws "closed" with the legal pages reachable.
+  if (route === '/public/config') return entries.length > 0 || opts.legal === true ? 'config' : null;
   if (route === '/public/challenge') return entries.some((entry) => entry.humanCheck === true) ? 'challenge' : null;
   return null;
 }

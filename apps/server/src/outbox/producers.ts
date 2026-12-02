@@ -86,7 +86,8 @@
 import { appPartIsOn } from '../rbac/app-parts.js';
 import type { Dialect } from '@adminium/engine';
 import { isTextKind, removalTableOf, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
-import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
+import { dayKey } from '../sms/send/policy.js';
 
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
@@ -114,6 +115,9 @@ import { addressFor, referenced, rowOf } from './recipient.js';
 import { TEXT_NO_NUMBER } from './text-words.js';
 import { cameDue, dropReason, dueFor, groupRanks, producerOf, settingReader, skipSentence, sourceOf, type SettingReader, type SkipReason } from './timing.js';
 import { asksForPayment } from '../payments/reminder-hold.js';
+
+/** What a capped kind's message past its day's cap says until a person releases it (`dailyCap`). */
+export const DAILY_CAP_SENTENCE = 'Not sent: the daily limit for this message is reached. Release it to send it.';
 
 export interface OutboxLogger {
   warn(obj: Record<string, unknown>, msg: string): void;
@@ -623,6 +627,14 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       // A held message waits for a person whatever its address: it is looked up again when approved.
       values[cols.status] = producer.hold === true ? 'held' : addressed.address !== null ? 'queued' : 'skipped';
       if (values[cols.status] === 'skipped' && cols.error !== undefined) values[cols.error] = isTextKind(box.definition, producer.kind) ? TEXT_NO_NUMBER : 'No email on file';
+      // A capped kind past its day's cap is kept and waits for a person to release it (held → queued); nothing else changes.
+      if (producer.dailyCap !== undefined && values[cols.status] === 'queued' && rehearser === null) {
+        const day = dayKey(now, zone);
+        if (!(await outboxDayCountsRepo(deps.meta).take(box.row.manifestId, producer.kind, day, producer.dailyCap))) {
+          values[cols.status] = 'held';
+          if (cols.error !== undefined) values[cols.error] = DAILY_CAP_SENTENCE;
+        }
+      }
       // The changed row as it was (a stay's old dates and total), kept on the message for its template.
       if (producer.was !== undefined && cols.was !== undefined) {
         const kept = wasOf(source, producer.was, opts.before ?? null);

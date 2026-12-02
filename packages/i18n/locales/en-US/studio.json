@@ -905,6 +905,9 @@
         "book": "Buy labels, within the limits you set",
         "cancel": "Ask for a label’s refund",
         "customs": "Declare customs"
+      },
+      "legalGrants": {
+        "title": "A role can write the legal texts"
       }
     },
     "installed": {
@@ -1008,7 +1011,8 @@
         "refund": "{roles} can give back money customers paid online for this app’s records.",
         "shippingBook": "{roles} can buy shipping labels, within the limits you set.",
         "shippingCancel": "{roles} can ask for a shipping label to be refunded.",
-        "shippingCustoms": "{roles} can declare customs for a parcel."
+        "shippingCustoms": "{roles} can declare customs for a parcel.",
+        "legal": "{roles} can write and publish this app’s legal texts and the business its customers read."
       },
       "stopped": {
         "pages": "The update to {to} stopped while writing pages. Nothing was lost; {from}’s pages are still here.",
@@ -4782,7 +4786,6 @@
       "saveFailed": "The privacy notice was not saved. Try again.",
       "unset": "Set both: they’re shown on every form, the chat and the cookie banner once they arrive.",
       "heading": "Privacy notice",
-      "name": "Business name",
       "namePlaceholder": "Your company’s legal name",
       "url": "Privacy notice address",
       "help": "Shown on every form, the chat and the cookie banner.",
@@ -4794,7 +4797,9 @@
       "peopleFoundHeading": "Your privacy notice must also name",
       "peopleFoundSources": "{addOn} keeps people’s work details. Say where they come from:",
       "peopleFoundWebsite": "The company’s own website",
-      "peopleFoundRecipients": "And who receives what is searched: {hosts}"
+      "peopleFoundRecipients": "And who receives what is searched: {hosts}",
+      "serverName": "This server’s business name",
+      "legalTexts": "The privacy notice each app’s customers read is written in Legal texts, with the app’s other legal texts and the business it names."
     },
     "person": {
       "locked": "This server can’t read its address keys (its secret was changed), so nobody can be found or erased. Ask whoever runs this server.",
@@ -7622,5 +7627,272 @@
     "takeBack": "Take it back",
     "takeBackHelp": "Taking it back closes the app’s customer screens to everyone at once. You can allow it again here.",
     "allowHelp": "Anyone who can open the app’s customer screens can then do this, with no sign-in. You can take it back here."
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "Legal notice",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "withdrawal": "Withdrawal information"
+    },
+    "cell": {
+      "own": "Own, version {number}",
+      "server": "Server’s, version {number}",
+      "empty": "Empty",
+      "eachOwn": "Each app writes its own",
+      "drafted": "Version {number} drafted",
+      "serverEmpty": "Nothing written yet",
+      "version": "Version {number}",
+      "published": "Published {date}",
+      "notShown": "Not shown by this app",
+      "notRead": "Not read yet: update this app",
+      "follows": "Follows this server’s text",
+      "nothingShown": "Nothing shown yet",
+      "notNeeded": "Not needed now",
+      "aria": "{cell}. Open"
+    },
+    "publish": {
+      "moved": "Someone published version {number} meanwhile. The texts are read again: check them, then publish as version {next}.",
+      "movedPlain": "Someone published meanwhile. The texts are read again: check them before you publish.",
+      "nothingFirst": "There is nothing to publish yet: write a text and save it first.",
+      "nothing": "Nothing changed since version {number}, so there is nothing to publish.",
+      "done": "Published as version {number}",
+      "copies": "{count, plural, one {# app took the new text} other {# apps took the new text}}, each as its own next version.",
+      "failed": "Nothing was published. Try again.",
+      "others": "Publishing also publishes the drafts of: {kinds}."
+    },
+    "needs": {
+      "noCountry": "No country is set in the app, so its EU texts count as needed until you set one.",
+      "noticeEu": "This app sells to consumers in the EU but has no legal notice",
+      "notice": "This app has no legal notice",
+      "noticeBody": "Customers can’t see who sells to them. Write one, or use this server’s, in Legal texts.",
+      "privacy": "This app has no privacy notice",
+      "terms": "This app has no terms",
+      "withdrawalEu": "This app sells to consumers in the EU but has no withdrawal information",
+      "withdrawal": "This app has no withdrawal information",
+      "identity": "This app names no business",
+      "identityBody": "Its legal notice, pay page and receipts name no seller until its business identity is filled in.",
+      "paused": "Orders keep coming in. Nothing is paused.",
+      "cardLabel": "Legal texts this app still needs",
+      "lineNotice": "no legal notice",
+      "linePrivacy": "no privacy notice",
+      "lineTerms": "no terms",
+      "lineWithdrawal": "no withdrawal information",
+      "warningTitle": "Some apps are missing legal texts",
+      "line": "{name} ({address}): {missing}",
+      "lineIdentity": "no business identity",
+      "importFailed": "Earlier texts not copied yet",
+      "lineImport": "earlier texts not copied yet"
+    },
+    "title": "Legal texts",
+    "loadFailed": "The legal texts could not be loaded. Try again.",
+    "row": {
+      "server": "This server",
+      "serverSub": "Its own pages, and every app that uses its texts",
+      "needsUpdate": "Needs its update",
+      "new": "New",
+      "update": "Update this app",
+      "identity": "Business identity",
+      "identityEmpty": "Business identity: empty"
+    },
+    "matrix": {
+      "caption": "Which text each app shows, per kind. One row per app install.",
+      "shownBy": "Shown by",
+      "foot": "Legal notice and Privacy may use this server’s texts. Terms and Withdrawal information are always the app’s own. Uninstalling an app never deletes a version."
+    },
+    "subtitle": "{count, plural, =0 {No app installs to write for} one {# app install on this server} other {# app installs on this server}}",
+    "unknownScope": "That app is not installed here, or its legal texts are not yours to write.",
+    "none": {
+      "title": "No legal texts to write here",
+      "body": "An app’s legal texts are written by whoever its role allows, and this server’s own by whoever keeps its privacy settings."
+    },
+    "yours": {
+      "title": "The texts are yours.",
+      "body": "Adminium keeps them, numbers each version and shows the version in force on each app’s pages. It doesn’t check what they say. Each order records the version its customer saw."
+    },
+    "fresh": {
+      "title": "{name} has no legal texts yet",
+      "body": "A new install starts empty, never with another app’s texts. Write its texts and its business identity. Its orders keep coming in meanwhile.",
+      "write": "Write its legal notice",
+      "identity": "Its business identity"
+    },
+    "legend": {
+      "label": "What a cell can say",
+      "own": "Own: this app’s text",
+      "server": "Server’s: this server’s text, used by the app",
+      "notRead": "Not read yet: the app needs its update"
+    },
+    "picker": {
+      "label": "Shown by",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "Draft",
+      "followsNone": "Uses this server’s text: none yet",
+      "follows": "Uses this server’s version {number}",
+      "draft": "Version {number} · draft, not published",
+      "inForce": "Version {number} · published, in force",
+      "serverEmpty": "Empty: nothing written yet",
+      "empty": "Empty: nothing shown yet"
+    },
+    "tool": {
+      "heading": "Heading",
+      "bullet": "Bulleted list",
+      "numbered": "Numbered list",
+      "link": "Link",
+      "label": "Formatting",
+      "linkWords": "Link text"
+    },
+    "tabs": {
+      "label": "Kinds of text"
+    },
+    "editor": {
+      "notKept": "This app does not show this text.",
+      "asPublished": "Version {number}, as published",
+      "serverNone": "This server’s text: none yet",
+      "serverText": "This server’s text, its version {number}",
+      "draftOf": "Draft of version {number}",
+      "notSaved": "Not saved",
+      "savedAt": "Draft saved {time}",
+      "savedDraft": "Draft saved, not published",
+      "saveFailed": "The draft was not saved. Try again.",
+      "subset": "Headings, paragraphs, lists and links.",
+      "fieldLabel": "{title}, Markdown",
+      "save": "Save draft",
+      "publish": "Publish as version {number}"
+    },
+    "source": {
+      "onWaiting": "This app now uses this server’s text. It shows it from the server’s first version.",
+      "onPublished": "This app now uses this server’s text, as its version {number}.",
+      "off": "This app’s own text: edit the draft, then publish it.",
+      "failed": "That was not changed. Try again.",
+      "wrongTrader": "This app names its own business, but shows this server’s legal notice",
+      "wrongTraderBody": "Its customers would read another trader’s details. Write this app’s own legal notice, or clear its business identity.",
+      "headingNotice": "Where this app’s legal notice comes from",
+      "headingPrivacy": "Where this app’s privacy notice comes from",
+      "serverNoneNotice": "This server has no legal notice yet. Once it publishes one, this app shows it.",
+      "serverNonePrivacy": "This server has no privacy notice yet. Once it publishes one, this app shows it.",
+      "serverHelpNotice": "Version {number} of this server’s legal notice. When it gets a new version, this app shows that one too.",
+      "serverHelpPrivacy": "Version {number} of this server’s privacy notice. When it gets a new version, this app shows that one too.",
+      "ownHelpSwitch": "Starts as a draft of the text shown now. The server’s text stays in force here until you publish version {number}.",
+      "ownHelp": "This app’s own text, written below.",
+      "sub": "Only the legal notice and privacy can use this server’s texts. Terms and withdrawal information are always the app’s own.",
+      "server": "Use this server’s texts",
+      "own": "Write this app’s own"
+    },
+    "preview": {
+      "title": "Preview",
+      "as": "Preview as",
+      "english": "English page",
+      "arabic": "Arabic page · RTL",
+      "ariaArabic": "Preview of an Arabic page, right to left",
+      "ariaEnglish": "Preview of the page in English",
+      "foot": "Customers see a draft only after you publish it."
+    },
+    "lock": {
+      "followsTitle": "This app shows this server’s text.",
+      "followsBody": "To change it for every app on this server, edit the server’s text; to change it for this app alone, write its own.",
+      "openServer": "Open the server’s text",
+      "versionTitlePlain": "Version {number} is published and can’t be edited.",
+      "versionTitle": "Version {number} was published on {date} and can’t be edited.",
+      "versionBody": "To change it, start a new draft from it; it replaces version {number} when you publish it.",
+      "back": "Back to the draft",
+      "redraft": "New draft from version {number}"
+    },
+    "pane": {
+      "label": "Write or preview",
+      "write": "Write",
+      "preview": "Preview"
+    },
+    "versions": {
+      "title": "Versions",
+      "sub": "A published version can’t be edited, only replaced.",
+      "failed": "The versions could not be loaded.",
+      "version": "Version {number}",
+      "notPublished": "Not published",
+      "open": "Open",
+      "published": "Published {date}",
+      "publishedBy": "Published {date} by {name}",
+      "fromServer": "This server’s text, its version {number}",
+      "without": "Holds no text of this kind",
+      "inForce": "In force",
+      "replaced": "Replaced",
+      "moved": "Moved from the app",
+      "view": "View",
+      "none": "Nothing published yet.",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "Business identity",
+      "savedNow": "Saved just now",
+      "missingCount": "{count, plural, one {# needed field empty} other {# needed fields empty}}",
+      "saved": "Saved",
+      "notSaved": "Not saved yet",
+      "cleared": "Cleared. The app’s own settings name the business again.",
+      "savedMissing": "Saved. {count, plural, one {# needed field is} other {# needed fields are}} still empty.",
+      "savedToast": "Business identity saved",
+      "saveFailed": "The business identity was not saved. Try again.",
+      "missing": "Missing",
+      "line": {
+        "seller": "Seller",
+        "address": "Address",
+        "email": "E-mail",
+        "phone": "Phone",
+        "responsible": "Responsible",
+        "register": "Register",
+        "vat": "VAT number",
+        "chamber": "Chamber",
+        "title": "Title",
+        "rules": "Rules"
+      },
+      "emptyTitle": "{name} has no business identity yet.",
+      "emptyBody": "Its legal notice, withdrawal form, pay page and receipts name no seller until you fill this in. It is never taken from another app or from this server.",
+      "fromAppTitle": "Read from {name}’s own settings.",
+      "fromAppBody": "Save here to name the business from Studio instead: these details then win over the app’s settings.",
+      "who": "Who sells here",
+      "whoSub": "Used on the legal notice, the withdrawal form, the pay page and receipts. Per app: never inherited from another app.",
+      "name": "Business name",
+      "namePlaceholder": "As registered, e.g. Brindle Yarns GmbH",
+      "responsible": "Person responsible",
+      "responsiblePlaceholder": "Owner or managing director",
+      "address": "Address",
+      "addressHelp": "A street address customers can write to. Not a post-office box.",
+      "addressPlaceholder": "Street and number, postcode and town, country",
+      "email": "E-mail",
+      "emailBad": "Use one e-mail address, such as hello@example.com.",
+      "phone": "Phone",
+      "register": "Register entry (if registered)",
+      "registerPlaceholder": "Court and number",
+      "vat": "VAT number (if you have one)",
+      "regulated": "A regulated profession",
+      "regulatedHelp": "For a clinic, a therapist or an architect: the legal notice then names the chamber, the professional title and its rules.",
+      "chamber": "Chamber",
+      "chamberPlaceholder": "The chamber you belong to",
+      "professionTitle": "Professional title",
+      "awardedIn": "Awarded in",
+      "awardedInPlaceholder": "The country that awarded it",
+      "rulesUrl": "Where its rules can be read (a link)",
+      "rulesUrlBad": "Use an address that starts with https://.",
+      "clearNote": "With no name, Save clears what was written here: the app’s own settings name the business again.",
+      "neededNote": "Fields marked * are needed before the legal notice can name the seller.",
+      "showsNote": "Changes show on the pages at once. Receipts already sent keep the details they had.",
+      "save": "Save",
+      "reads": "How it reads on the legal notice",
+      "readsSub": "Updates as you type. The same lines head the withdrawal form, the pay page and receipts.",
+      "chip": {
+        "form": "Withdrawal form",
+        "pay": "Pay page",
+        "receipts": "Receipts"
+      }
+    },
+    "hub": {
+      "cta": "Open legal texts",
+      "body": "The legal notice, privacy notice, terms and withdrawal information each app’s customers read, and the business they name."
+    },
+    "import": {
+      "done": "Your earlier texts were copied in as version {number}.",
+      "drafts": "This app already had published texts, so your earlier texts were added as drafts.",
+      "failed": "Copying your earlier texts failed: {error}. It is tried again on the next update."
+    }
   }
 }

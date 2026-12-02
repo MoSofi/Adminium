@@ -915,6 +915,9 @@ export default {
         "book": "Kupovat štítky v mezích, které nastavíte",
         "cancel": "Žádat o vrácení peněz za štítek",
         "customs": "Podávat celní prohlášení"
+      },
+      "legalGrants": {
+        "title": "Role může psát právní texty"
       }
     },
     "installed": {
@@ -1018,7 +1021,8 @@ export default {
         "refund": "{roles} smí vracet peníze, které zákazníci zaplatili online za záznamy této aplikace.",
         "shippingBook": "{roles} smí kupovat přepravní štítky v rámci limitů, které nastavíte.",
         "shippingCancel": "{roles} smí požádat o vrácení peněz za přepravní štítek.",
-        "shippingCustoms": "{roles} smí podat celní prohlášení k balíku."
+        "shippingCustoms": "{roles} smí podat celní prohlášení k balíku.",
+        "legal": "{roles} mohou psát a zveřejňovat právní texty této aplikace a údaje o firmě, které čtou její zákazníci."
       },
       "stopped": {
         "pages": "Aktualizace na {to} se zastavila při zápisu stránek. Nic se neztratilo; stránky verze {from} tu stále jsou.",
@@ -4792,7 +4796,6 @@ export default {
       "saveFailed": "Zásady ochrany osobních údajů se neuložily. Zkuste to znovu.",
       "unset": "Vyplňte obojí: zobrazí se u každého formuláře, v chatu a v cookie liště, jakmile budou k dispozici.",
       "heading": "Zásady ochrany osobních údajů",
-      "name": "Název firmy",
       "namePlaceholder": "Oficiální název vaší firmy",
       "url": "Adresa zásad ochrany osobních údajů",
       "help": "Zobrazuje se u každého formuláře, v chatu a v cookie liště.",
@@ -4804,7 +4807,9 @@ export default {
       "peopleFoundHeading": "Vaše zásady ochrany osobních údajů musí uvádět také",
       "peopleFoundSources": "{addOn} uchovává pracovní údaje lidí. Uveďte, odkud pocházejí:",
       "peopleFoundWebsite": "Vlastní web firmy",
-      "peopleFoundRecipients": "A kdo dostává to, co se hledá: {hosts}"
+      "peopleFoundRecipients": "A kdo dostává to, co se hledá: {hosts}",
+      "serverName": "Název firmy tohoto serveru",
+      "legalTexts": "Zásady ochrany osobních údajů, které čtou zákazníci každé aplikace, se píší v části Právní texty, spolu s ostatními právními texty aplikace a firmou, kterou uvádějí."
     },
     "person": {
       "locked": "Tento server nemůže přečíst své klíče adres (jeho tajný klíč byl změněn), takže nikoho nelze najít ani vymazat. Obraťte se na toho, kdo server spravuje.",
@@ -7632,5 +7637,272 @@ export default {
     "takeBack": "Odebrat",
     "takeBackHelp": "Odebráním se zákaznické obrazovky aplikace ihned uzavřou pro všechny. Přístup tu můžete povolit znovu.",
     "allowHelp": "Kdokoli, kdo může otevřít zákaznické obrazovky aplikace, to pak může dělat bez přihlášení. Odebrat to můžete tady."
+  },
+  "legal": {
+    "kind": {
+      "legalNotice": "Právní informace",
+      "privacy": "Ochrana osobních údajů",
+      "terms": "Obchodní podmínky",
+      "withdrawal": "Poučení o odstoupení od smlouvy"
+    },
+    "cell": {
+      "own": "Vlastní, verze {number}",
+      "server": "Serverová, verze {number}",
+      "empty": "Prázdné",
+      "eachOwn": "Každá aplikace píše své vlastní",
+      "drafted": "Verze {number} v konceptu",
+      "serverEmpty": "Zatím nic nenapsáno",
+      "version": "Verze {number}",
+      "published": "Zveřejněno {date}",
+      "notShown": "Tato aplikace ho nezobrazuje",
+      "notRead": "Zatím nenačteno: aktualizujte tuto aplikaci",
+      "follows": "Přebírá text tohoto serveru",
+      "nothingShown": "Zatím se nic nezobrazuje",
+      "notNeeded": "Teď není potřeba",
+      "aria": "{cell}. Otevřít"
+    },
+    "publish": {
+      "moved": "Mezitím někdo zveřejnil verzi {number}. Texty se načetly znovu: zkontrolujte je a zveřejněte je jako verzi {next}.",
+      "movedPlain": "Mezitím někdo zveřejnil nový text. Texty se načetly znovu: před zveřejněním je zkontrolujte.",
+      "nothingFirst": "Zatím není co zveřejnit: nejdřív napište text a uložte ho.",
+      "nothing": "Od verze {number} se nic nezměnilo, takže není co zveřejnit.",
+      "done": "Zveřejněno jako verze {number}",
+      "copies": "{count, plural, one {# aplikace převzala nový text} few {# aplikace převzaly nový text} many {# aplikace převzalo nový text} other {# aplikací převzalo nový text}}, každá jako svou vlastní další verzi.",
+      "failed": "Nic se nezveřejnilo. Zkuste to znovu.",
+      "others": "Zveřejněním se zveřejní i koncepty těchto textů: {kinds}."
+    },
+    "needs": {
+      "noCountry": "V aplikaci není nastavena žádná země, proto se její texty pro EU považují za potřebné, dokud nějakou nenastavíte.",
+      "noticeEu": "Tato aplikace prodává spotřebitelům v EU, ale nemá právní informace",
+      "notice": "Tato aplikace nemá právní informace",
+      "noticeBody": "Zákazníci nevidí, kdo jim prodává. Napište je, nebo použijte právní informace tohoto serveru, v části Právní texty.",
+      "privacy": "Tato aplikace nemá zásady ochrany osobních údajů",
+      "terms": "Tato aplikace nemá obchodní podmínky",
+      "withdrawalEu": "Tato aplikace prodává spotřebitelům v EU, ale nemá poučení o odstoupení od smlouvy",
+      "withdrawal": "Tato aplikace nemá poučení o odstoupení od smlouvy",
+      "identity": "Tato aplikace neuvádí žádnou firmu",
+      "identityBody": "Její právní informace, platební stránka a účtenky neuvádějí prodejce, dokud nejsou vyplněny údaje o firmě.",
+      "paused": "Objednávky stále přicházejí. Nic není pozastaveno.",
+      "cardLabel": "Právní texty, které tato aplikace ještě potřebuje",
+      "lineNotice": "žádné právní informace",
+      "linePrivacy": "žádné zásady ochrany osobních údajů",
+      "lineTerms": "žádné obchodní podmínky",
+      "lineWithdrawal": "žádné poučení o odstoupení od smlouvy",
+      "warningTitle": "Některým aplikacím chybí právní texty",
+      "line": "{name} ({address}): {missing}",
+      "lineIdentity": "žádné údaje o firmě",
+      "importFailed": "Dřívější texty zatím nepřevzaty",
+      "lineImport": "dřívější texty zatím nepřevzaty"
+    },
+    "title": "Právní texty",
+    "loadFailed": "Právní texty se nepodařilo načíst. Zkuste to znovu.",
+    "row": {
+      "server": "Tento server",
+      "serverSub": "Jeho vlastní stránky a každá aplikace, která používá jeho texty",
+      "needsUpdate": "Potřebuje aktualizaci",
+      "new": "Nové",
+      "update": "Aktualizovat tuto aplikaci",
+      "identity": "Údaje o firmě",
+      "identityEmpty": "Údaje o firmě: prázdné"
+    },
+    "matrix": {
+      "caption": "Který text každá aplikace zobrazuje, podle druhu. Jeden řádek na instalaci aplikace.",
+      "shownBy": "Zobrazuje",
+      "foot": "Právní informace a ochrana osobních údajů mohou používat texty tohoto serveru. Obchodní podmínky a poučení o odstoupení od smlouvy jsou vždy vlastní texty aplikace. Odinstalováním aplikace se žádná verze nikdy nesmaže."
+    },
+    "subtitle": "{count, plural, =0 {Žádné instalace aplikací, pro které by se psalo} one {# instalace aplikace na tomto serveru} few {# instalace aplikací na tomto serveru} many {# instalace aplikací na tomto serveru} other {# instalací aplikací na tomto serveru}}",
+    "unknownScope": "Tato aplikace tu není nainstalovaná, nebo její právní texty nemůžete psát.",
+    "none": {
+      "title": "Tady nejsou žádné právní texty k napsání",
+      "body": "Právní texty aplikace píše ten, komu to dovoluje její role, a texty tohoto serveru ten, kdo spravuje jeho nastavení soukromí."
+    },
+    "yours": {
+      "title": "Texty jsou vaše.",
+      "body": "Adminium je uchovává, čísluje každou verzi a na stránkách každé aplikace zobrazuje platnou verzi. Nekontroluje, co v nich je. Každá objednávka si zaznamená verzi, kterou viděl zákazník."
+    },
+    "fresh": {
+      "title": "{name} zatím nemá žádné právní texty",
+      "body": "Nová instalace začíná prázdná, nikdy s texty jiné aplikace. Napište její texty a údaje o firmě. Její objednávky mezitím stále přicházejí.",
+      "write": "Napsat její právní informace",
+      "identity": "Její údaje o firmě"
+    },
+    "legend": {
+      "label": "Co může buňka říkat",
+      "own": "Vlastní: text této aplikace",
+      "server": "Serverová: text tohoto serveru, který aplikace používá",
+      "notRead": "Zatím nenačteno: aplikace potřebuje aktualizaci"
+    },
+    "picker": {
+      "label": "Zobrazuje",
+      "install": "{name} · {address}"
+    },
+    "status": {
+      "draftShort": "Koncept",
+      "followsNone": "Používá text tohoto serveru: zatím žádný",
+      "follows": "Používá verzi {number} tohoto serveru",
+      "draft": "Verze {number} · koncept, nezveřejněno",
+      "inForce": "Verze {number} · zveřejněno, platí",
+      "serverEmpty": "Prázdné: zatím nic nenapsáno",
+      "empty": "Prázdné: zatím se nic nezobrazuje"
+    },
+    "tool": {
+      "heading": "Nadpis",
+      "bullet": "Odrážkový seznam",
+      "numbered": "Číslovaný seznam",
+      "link": "Odkaz",
+      "label": "Formátování",
+      "linkWords": "Text odkazu"
+    },
+    "tabs": {
+      "label": "Druhy textů"
+    },
+    "editor": {
+      "notKept": "Tato aplikace tento text nezobrazuje.",
+      "asPublished": "Verze {number}, jak byla zveřejněna",
+      "serverNone": "Text tohoto serveru: zatím žádný",
+      "serverText": "Text tohoto serveru, jeho verze {number}",
+      "draftOf": "Koncept verze {number}",
+      "notSaved": "Neuloženo",
+      "savedAt": "Koncept uložen {time}",
+      "savedDraft": "Koncept uložen, nezveřejněn",
+      "saveFailed": "Koncept se neuložil. Zkuste to znovu.",
+      "subset": "Nadpisy, odstavce, seznamy a odkazy.",
+      "fieldLabel": "{title}, Markdown",
+      "save": "Uložit koncept",
+      "publish": "Zveřejnit jako verzi {number}"
+    },
+    "source": {
+      "onWaiting": "Tato aplikace teď používá text tohoto serveru. Zobrazuje ho od první verze serveru.",
+      "onPublished": "Tato aplikace teď používá text tohoto serveru jako svou verzi {number}.",
+      "off": "Vlastní text této aplikace: upravte koncept a pak ho zveřejněte.",
+      "failed": "Nic se nezměnilo. Zkuste to znovu.",
+      "wrongTrader": "Tato aplikace uvádí vlastní firmu, ale zobrazuje právní informace tohoto serveru",
+      "wrongTraderBody": "Její zákazníci by četli údaje jiného prodejce. Napište vlastní právní informace této aplikace, nebo smažte její údaje o firmě.",
+      "headingNotice": "Odkud jsou právní informace této aplikace",
+      "headingPrivacy": "Odkud jsou zásady ochrany osobních údajů této aplikace",
+      "serverNoneNotice": "Tento server zatím nemá právní informace. Jakmile je zveřejní, tato aplikace je zobrazí.",
+      "serverNonePrivacy": "Tento server zatím nemá zásady ochrany osobních údajů. Jakmile je zveřejní, tato aplikace je zobrazí.",
+      "serverHelpNotice": "Verze {number} právních informací tohoto serveru. Až dostanou novou verzi, tato aplikace zobrazí i tu.",
+      "serverHelpPrivacy": "Verze {number} zásad ochrany osobních údajů tohoto serveru. Až dostanou novou verzi, tato aplikace zobrazí i tu.",
+      "ownHelpSwitch": "Začíná jako koncept právě zobrazeného textu. Text serveru tu platí, dokud nezveřejníte verzi {number}.",
+      "ownHelp": "Vlastní text této aplikace, napsaný níže.",
+      "sub": "Texty tohoto serveru mohou používat jen právní informace a ochrana osobních údajů. Obchodní podmínky a poučení o odstoupení od smlouvy jsou vždy vlastní texty aplikace.",
+      "server": "Použít texty tohoto serveru",
+      "own": "Napsat vlastní text této aplikace"
+    },
+    "preview": {
+      "title": "Náhled",
+      "as": "Náhled jako",
+      "english": "Anglická stránka",
+      "arabic": "Arabská stránka · RTL",
+      "ariaArabic": "Náhled arabské stránky, zprava doleva",
+      "ariaEnglish": "Náhled stránky v angličtině",
+      "foot": "Zákazníci uvidí koncept až poté, co ho zveřejníte."
+    },
+    "lock": {
+      "followsTitle": "Tato aplikace zobrazuje text tohoto serveru.",
+      "followsBody": "Chcete-li ho změnit pro všechny aplikace na tomto serveru, upravte text serveru; chcete-li ho změnit jen pro tuto aplikaci, napište její vlastní.",
+      "openServer": "Otevřít text serveru",
+      "versionTitlePlain": "Verze {number} je zveřejněna a nelze ji upravit.",
+      "versionTitle": "Verze {number} byla zveřejněna {date} a nelze ji upravit.",
+      "versionBody": "Chcete-li ji změnit, začněte z ní nový koncept; po zveřejnění nahradí verzi {number}.",
+      "back": "Zpět na koncept",
+      "redraft": "Nový koncept z verze {number}"
+    },
+    "pane": {
+      "label": "Psát nebo zobrazit náhled",
+      "write": "Psát",
+      "preview": "Náhled"
+    },
+    "versions": {
+      "title": "Verze",
+      "sub": "Zveřejněnou verzi nelze upravit, jen nahradit.",
+      "failed": "Verze se nepodařilo načíst.",
+      "version": "Verze {number}",
+      "notPublished": "Nezveřejněno",
+      "open": "Otevřít",
+      "published": "Zveřejněno {date}",
+      "publishedBy": "Zveřejněno {date}, autor {name}",
+      "fromServer": "Text tohoto serveru, jeho verze {number}",
+      "without": "Neobsahuje text tohoto druhu",
+      "inForce": "Platí",
+      "replaced": "Nahrazeno",
+      "moved": "Převzato z aplikace",
+      "view": "Zobrazit",
+      "none": "Zatím nic zveřejněno.",
+      "actionAria": "{action} {title}"
+    },
+    "identity": {
+      "title": "Údaje o firmě",
+      "savedNow": "Právě uloženo",
+      "missingCount": "{count, plural, one {# povinné pole je prázdné} few {# povinná pole jsou prázdná} many {# povinného pole je prázdných} other {# povinných polí je prázdných}}",
+      "saved": "Uloženo",
+      "notSaved": "Zatím neuloženo",
+      "cleared": "Vymazáno. Firmu opět uvádí vlastní nastavení aplikace.",
+      "savedMissing": "Uloženo. {count, plural, one {# povinné pole je stále prázdné} few {# povinná pole jsou stále prázdná} many {# povinného pole je stále prázdných} other {# povinných polí je stále prázdných}}.",
+      "savedToast": "Údaje o firmě uloženy",
+      "saveFailed": "Údaje o firmě se neuložily. Zkuste to znovu.",
+      "missing": "Chybí",
+      "line": {
+        "seller": "Prodejce",
+        "address": "Adresa",
+        "email": "E-mail",
+        "phone": "Telefon",
+        "responsible": "Odpovědná osoba",
+        "register": "Rejstřík",
+        "vat": "DIČ",
+        "chamber": "Komora",
+        "title": "Titul",
+        "rules": "Pravidla"
+      },
+      "emptyTitle": "{name} zatím nemá žádné údaje o firmě.",
+      "emptyBody": "Její právní informace, formulář pro odstoupení od smlouvy, platební stránka a účtenky neuvádějí prodejce, dokud to nevyplníte. Nikdy se to nepřebírá z jiné aplikace ani z tohoto serveru.",
+      "fromAppTitle": "Načteno z vlastního nastavení aplikace {name}.",
+      "fromAppBody": "Uložením tady budete firmu uvádět ze Studia: tyto údaje pak mají přednost před nastavením aplikace.",
+      "who": "Kdo tu prodává",
+      "whoSub": "Používá se v právních informacích, ve formuláři pro odstoupení od smlouvy, na platební stránce a v účtenkách. Pro každou aplikaci zvlášť: nikdy se nepřebírá z jiné aplikace.",
+      "name": "Název firmy",
+      "namePlaceholder": "Jak je zapsán, např. Brindle Yarns s.r.o.",
+      "responsible": "Odpovědná osoba",
+      "responsiblePlaceholder": "Majitel nebo jednatel",
+      "address": "Adresa",
+      "addressHelp": "Poštovní adresa, na kterou mohou zákazníci psát. Ne P. O. box.",
+      "addressPlaceholder": "Ulice a číslo, PSČ a město, země",
+      "email": "E-mail",
+      "emailBad": "Zadejte jednu e-mailovou adresu, například hello@example.com.",
+      "phone": "Telefon",
+      "register": "Zápis v rejstříku (je-li firma zapsána)",
+      "registerPlaceholder": "Soud a číslo",
+      "vat": "DIČ (pokud ho máte)",
+      "regulated": "Regulované povolání",
+      "regulatedHelp": "Pro kliniku, terapeuta nebo architekta: právní informace pak uvádějí komoru, profesní titul a jeho pravidla.",
+      "chamber": "Komora",
+      "chamberPlaceholder": "Komora, jejímž jste členem",
+      "professionTitle": "Profesní titul",
+      "awardedIn": "Udělen v",
+      "awardedInPlaceholder": "Země, která ho udělila",
+      "rulesUrl": "Kde si lze přečíst jeho pravidla (odkaz)",
+      "rulesUrlBad": "Zadejte adresu, která začíná https://.",
+      "clearNote": "Bez názvu Uložit smaže, co tu bylo napsáno: firmu opět uvádí vlastní nastavení aplikace.",
+      "neededNote": "Pole označená * jsou potřeba, aby právní informace mohly uvést prodejce.",
+      "showsNote": "Změny se na stránkách ukážou hned. Již odeslané účtenky si ponechají své původní údaje.",
+      "save": "Uložit",
+      "reads": "Jak to vypadá v právních informacích",
+      "readsSub": "Aktualizuje se při psaní. Stejné řádky jsou v záhlaví formuláře pro odstoupení od smlouvy, platební stránky a účtenek.",
+      "chip": {
+        "form": "Formulář pro odstoupení od smlouvy",
+        "pay": "Platební stránka",
+        "receipts": "Účtenky"
+      }
+    },
+    "hub": {
+      "cta": "Otevřít právní texty",
+      "body": "Právní informace, zásady ochrany osobních údajů, obchodní podmínky a poučení o odstoupení od smlouvy, které čtou zákazníci každé aplikace, a firma, kterou uvádějí."
+    },
+    "import": {
+      "done": "Vaše dřívější texty byly převzaty jako verze {number}.",
+      "drafts": "Tato aplikace už měla zveřejněné texty, proto byly vaše dřívější texty přidány jako koncepty.",
+      "failed": "Převzetí vašich dřívějších textů selhalo: {error}. Zkusí se znovu při příští aktualizaci."
+    }
   }
 } as const;

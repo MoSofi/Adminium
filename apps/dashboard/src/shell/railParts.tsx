@@ -109,6 +109,11 @@ export interface PlatformNavLink {
   exports?: true;
   /** Offered to whoever reads customers' texts: the console-wide keys, or one app's by an app role (`textApps`). */
   texts?: true;
+  /**
+   * Offered to a shop owner whose app role writes one install's legal texts (`legalApps`) and who has no
+   * Server settings to find them in; the privacy action's holders open Legal texts from Server settings.
+   */
+  legal?: true;
 }
 
 export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly PlatformNavLink[] }> = [
@@ -201,6 +206,8 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
       },
       // Customers' texts: the Texts page, where a desk given one app's conversations reads and answers them.
       { to: '/studio/texts', labelKey: 'nav.texts', fallback: 'Texts', icon: MessageSquareText, texts: true },
+      // The legal texts an app's customers read, for a shop owner's role that writes its own install's.
+      { to: '/studio/legal', labelKey: 'nav.legalTexts', fallback: 'Legal texts', icon: ScrollText, legal: true },
     ],
   },
   {
@@ -585,7 +592,9 @@ export function useRailRows(bootstrap: BootstrapData) {
   const admin = hasStudioAccess(bootstrap.roles);
   const platformLinksFor = (group: NavGroupKey): readonly PlatformNavLink[] =>
     (PLATFORM_NAV.find((entry) => entry.group === group)?.links ?? []).filter((link) =>
-      link.texts === true
+      link.legal === true
+        ? !holdsSystemAction(bootstrap, 'privacy.manage') && (bootstrap.legalApps?.length ?? 0) > 0
+        : link.texts === true
         ? holdsSystemAction(bootstrap, 'texts.read') || holdsSystemAction(bootstrap, 'texts.reply') || (bootstrap.textApps?.length ?? 0) > 0
         : link.requires !== undefined
         ? (typeof link.requires === 'string' ? [link.requires] : link.requires).some((key) => holdsSystemAction(bootstrap, key))

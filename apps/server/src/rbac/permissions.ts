@@ -247,6 +247,29 @@ export function appLeaveReportPermission(grantKey: string): string {
 }
 const APP_LEAVE_REPORT_REF_PREFIX = 'leave-report/';
 
+/**
+ * `legal:<grantKey>:edit`: write and publish one install's legal texts and
+ * the business its customers read. Stored like the refund right, as an `app`
+ * row whose ref holds a `/` no app key can. Concrete only, so no wildcard
+ * ever reaches it, and never the server's own texts.
+ */
+export function appLegalPermission(grantKey: string): string {
+  return `legal:${grantKey}:edit`;
+}
+const APP_LEGAL_REF_PREFIX = 'legal-edit/';
+
+const APP_LEGAL_GRANT = /^legal:([^:]+):edit$/;
+
+/** The installs (by grant key) whose legal texts a set of grants lets this person write. */
+export function legalAppGrants(grants: Iterable<string>): string[] {
+  const apps = new Set<string>();
+  for (const grant of grants) {
+    const match = APP_LEGAL_GRANT.exec(grant);
+    if (match !== null) apps.add(match[1]!);
+  }
+  return [...apps].sort((a, b) => a.localeCompare(b));
+}
+
 /** The matrix row ref an add-on's settings grant is stored under. */
 export function addOnSettingsRef(addOnKey: string): string {
   return `${ADD_ON_SETTINGS_REF_PREFIX}${addOnKey}`;
@@ -263,6 +286,7 @@ export type ParsedGrant =
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
@@ -277,6 +301,7 @@ export type ParsedPermission =
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
@@ -373,6 +398,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'leave', appKey, action: 'report' };
   }
 
+  if (kind === 'legal' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's texts, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'edit') return null;
+    return { kind: 'legal', appKey, action: 'edit' };
+  }
+
   return null;
 }
 
@@ -449,6 +481,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'leave': {
       const gl = g as Extract<ParsedGrant, { kind: 'leave' }>;
       return gl.appKey === r.appKey && gl.action === r.action;
+    }
+    case 'legal': {
+      const gg = g as Extract<ParsedGrant, { kind: 'legal' }>;
+      return gg.appKey === r.appKey && gg.action === r.action;
     }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
@@ -537,6 +573,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appPeoplePermission(row.resourceRef.slice(APP_PEOPLE_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_LEAVE_REPORT_REF_PREFIX)) {
         grants.push(appLeaveReportPermission(row.resourceRef.slice(APP_LEAVE_REPORT_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_LEGAL_REF_PREFIX)) {
+        grants.push(appLegalPermission(row.resourceRef.slice(APP_LEGAL_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
@@ -622,6 +660,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'leave') {
       appRefs.add(`${APP_LEAVE_REPORT_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'legal') {
+      appRefs.add(`${APP_LEGAL_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {
