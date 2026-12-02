@@ -17,6 +17,7 @@ import { AuthScreenLayout } from './AuthScreenLayout.js';
 import { useSignInOptions } from './signInOptions.js';
 import { login, storeChallenge } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
+import { screensOnlyLanding } from './screensLanding.js';
 import { StaffHandover } from './StaffHandover.js';
 
 export function LoginPage() {
@@ -50,6 +51,13 @@ export function LoginPage() {
     if (target !== null) {
       setOpening({ userName, appName: here?.appName ?? null });
       window.location.assign(target);
+      return;
+    }
+    // Someone who opens only an app's screens goes straight there: the dashboard would only send them on.
+    const screens = await screensOnlyLanding(queries);
+    if (screens !== null) {
+      setOpening({ userName, appName: here?.appName ?? null });
+      window.location.assign(screens);
       return;
     }
     // `returnTo` is a runtime string — go through history, not typed links. A `next` that names one of the

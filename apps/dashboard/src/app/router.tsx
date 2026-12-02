@@ -29,6 +29,7 @@ import { assistantMessagesReady } from '../assistant/assistantMessages.js';
 import { emailMessagesReady } from '../email/emailMessages.js';
 import { filesMessagesReady } from '../files/filesMessages.js';
 import { isLocalPath } from '../auth/nextTarget.js';
+import { screensOpenUrl } from '../auth/screensLanding.js';
 import { validateEmailTemplatesSearch } from '../email/search.js';
 import { reportBuilderMessagesReady } from '../report-builder/reportBuilderMessages.js';
 import { rolesMessagesReady } from '../team/rolesMessages.js';
@@ -515,8 +516,8 @@ const appRoute = createRoute({
       // Someone who opens only an app's own screens goes there, not to a
       // dashboard they cannot use.
       if (error instanceof ApiError && error.code === 'APP_SCREENS_ONLY') {
-        const openUrl = (error.details as { openUrl?: unknown } | null)?.openUrl;
-        if (typeof openUrl === 'string') {
+        const openUrl = screensOpenUrl((error.details as { openUrl?: unknown } | null)?.openUrl);
+        if (openUrl !== null) {
           window.location.assign(openUrl);
           // The page is leaving; drawing "no access" on the way out would flash.
           return new Promise<never>(() => undefined);
