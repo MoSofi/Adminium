@@ -4,6 +4,11 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/guest-uploads--declaring-it.md` | Declaring it | 1710 |
+| `references/guides/guest-uploads--sending-the-file.md` | Sending the file | 2230 |
+| `references/guides/guest-uploads--when-a-file-is-refused.md` | When a file is refused | 1046 |
+| `references/guides/guest-uploads--tiff-and-svg.md` | TIFF and SVG | 629 |
+| `references/guides/guest-uploads--the-owner-s-limits.md` | The owner's limits | 1052 |
 | `references/guides/guest-uploads--related.md` | Related | 476 |
 | `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
 | `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |

@@ -727,6 +727,26 @@ export interface Listed {
   total: number | null;
 }
 
+/** A person's light or dark look: `system` follows the device. */
+export type StaffTheme = 'system' | 'light' | 'dark';
+
+/** The signed-in person's language, its direction and their look, as Adminium holds them. */
+export interface StaffPrefs {
+  /** A BCP 47 tag: `de-DE`, `ar-EG`. */
+  locale: string;
+  dir: 'ltr' | 'rtl';
+  theme: StaffTheme;
+}
+
+/**
+ * A change to the person's own language or look. Absent leaves it as it is; `null` goes back to the workspace's.
+ * `locale` is a language Adminium has, as a BCP 47 tag (`de-DE`) or as Adminium writes it (`de_DE`).
+ */
+export interface StaffPrefsChange {
+  locale?: string | null;
+  theme?: StaffTheme | null;
+}
+
 export interface StaffSession {
   /** `demo` holds its rows in memory: nothing is saved. */
   mode: 'hosted' | 'demo';
@@ -734,6 +754,24 @@ export interface StaffSession {
   /** The app's tables: the short name the manifest gives each → its real name in the database. */
   tables: Record<string, string>;
   user: { id: string; name: string; email: string } | null;
+  /**
+   * The language the signed-in person chose in Adminium (the workspace's when they chose none), as a BCP 47
+   * tag: `de-DE`. `en-US` when the server did not say.
+   */
+  locale: string;
+  /** The direction of that language: `rtl` for Arabic. */
+  dir: 'ltr' | 'rtl';
+  /**
+   * The person's light or dark look in Adminium (the workspace's when they chose none). `system` follows the
+   * device (`prefers-color-scheme`). `system` when the server did not say.
+   */
+  theme: StaffTheme;
+  /**
+   * Save the person's own language or look, as the dashboard's settings do, and answer what is now in force.
+   * The session's `locale`, `dir` and `theme` follow. Draw the screens again from the answer: nothing else
+   * is told. In `demo` it is only remembered on the page.
+   */
+  savePrefs(change: StaffPrefsChange): Promise<StaffPrefs>;
   /** What the operator named this app, when they renamed it. */
   appName: string | null;
   /** The app's settings values. */
@@ -774,9 +812,25 @@ export interface ConnectOptions {
 }
 
 const CSRF_HEADER = 'x-adminium-csrf';
+/** Where a person's own preferences are saved: allowed to someone who opens only an app's screens. */
+const PREFS_ROUTE = '/api/v1/me/prefs';
 /** Names the copy of the app a call comes from (`installId` in the served config). */
 const INSTALL_HEADER = 'x-adminium-install';
 const PAGE_MAX = 200;
+
+const themeOf = (value: unknown): StaffTheme => (value === 'light' || value === 'dark' ? value : 'system');
+const dirOf = (value: unknown): 'ltr' | 'rtl' => (value === 'rtl' ? 'rtl' : 'ltr');
+/** The preferences a document carries (the config, or a saved answer's `resolved`), with a tag for the locale. */
+function prefsOf(doc: Record<string, unknown>): StaffPrefs {
+  return { locale: (text(doc['locale']) ?? 'en-US').replace(/_/g, '-'), dir: dirOf(doc['dir']), theme: themeOf(doc['theme']) };
+}
+/** The body `PATCH /api/v1/me/prefs` takes: a locale as Adminium writes it (`de_DE`). */
+function prefsBody(change: StaffPrefsChange): Record<string, string | null> {
+  return {
+    ...(change.locale === undefined ? {} : { locale: change.locale === null ? null : change.locale.replace(/-/g, '_') }),
+    ...(change.theme === undefined ? {} : { theme: change.theme }),
+  };
+}
 
 async function errorOf(response: Response): Promise<SideError> {
   let body: unknown = null;
@@ -851,11 +905,17 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
     return (await response.json()) as unknown;
   }
 
-  return {
+  const session: StaffSession = {
     mode: 'hosted',
     connectionId,
     tables,
     user: text(user['id']) === null ? null : { id: String(user['id']), name: text(user['name']) ?? '', email: text(user['email']) ?? '' },
+    ...prefsOf(doc),
+    async savePrefs(change) {
+      const saved = prefsOf(record(record(record(await mutate('PATCH', PREFS_ROUTE, prefsBody(change)))['data'])['resolved']));
+      Object.assign(session, saved);
+      return saved;
+    },
     appName: text(doc['appName']),
     settings: record(doc['settings']),
     modules: Object.fromEntries(Object.entries(record(doc['modules'])).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')),
@@ -897,6 +957,7 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
       });
     },
   };
+  return session;
 }
 
 /**
@@ -914,11 +975,25 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     if (row === undefined) throw new SideError(en('That record is not there.'), 'NOT_FOUND', 404);
     return row;
   };
-  return {
+  const session: StaffSession = {
     mode: 'demo',
     connectionId: null,
     tables: Object.fromEntries([...held.keys()].map((name) => [name, name])),
     user: null,
+    locale: 'en-US',
+    dir: 'ltr',
+    theme: 'system',
+    // Nothing behind it to save to: the page remembers it until it is closed.
+    savePrefs: async (change) => {
+      const locale = change.locale === undefined ? session.locale : (change.locale ?? 'en-US').replace(/_/g, '-');
+      const saved: StaffPrefs = {
+        locale,
+        dir: change.locale === undefined ? session.dir : /^ar(-|$)/.test(locale) ? 'rtl' : 'ltr',
+        theme: change.theme === undefined ? session.theme : (change.theme ?? 'system'),
+      };
+      Object.assign(session, saved);
+      return saved;
+    },
     appName: null,
     settings: {},
     modules: {},
@@ -946,6 +1021,7 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     // No Adminium behind it: no rule runs.
     rules: async () => [],
   };
+  return session;
 }
 
 /** An ISO-8601 duration (`PT19M`, `P2D`, `P1W`) in milliseconds, or null. */
@@ -1297,7 +1373,8 @@ function plainLine(value: unknown): string {
  * its own, and follows the `path` of an `adminium:host:init` or
  * `adminium:host:set` without saying it back. Paths there have no slash in
  * front, as `nav.json` writes them. The theme and locale those messages also
- * carry are not acted on.
+ * carry are not acted on: a screen reads the person's own from its session
+ * (`locale`, `dir`, `theme`), framed or not.
  *
  * In a bundle `adminium dev` built, inside a frame, either side also says
  * where it is (`adminium:side-location`: the path and the page's title) on
