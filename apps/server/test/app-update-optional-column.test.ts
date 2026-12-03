@@ -11,7 +11,10 @@
  *    and nothing is listed;
  *  - an update that stopped at its rules before Adminium made such a column
  *    optional (its version recorded, the column still NOT NULL) finishes
- *    when it is run again.
+ *    when it is run again, and its reply says what it made optional;
+ *  - a NOT NULL the owner set on a column the installed version already let
+ *    be empty is made optional too, and the review lists it: a condition
+ *    cannot be kept on a column that is never empty.
  */
 import { appUpdatesRepo, manifestsRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,7 +26,7 @@ import { dataRoutesOver } from './invoicing-routes.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 
-function version(v: string, email: 'required' | 'optional'): Record<string, unknown> {
+function version(v: string, email: 'required' | 'optional' | 'plain'): Record<string, unknown> {
   return {
     ...invoicingManifest([
       {
@@ -33,7 +36,9 @@ function version(v: string, email: 'required' | 'optional'): Record<string, unkn
           { ref: 'delivery', type: 'enum', enum: ['pickup', 'ship'], default: 'pickup' },
           email === 'required'
             ? { ref: 'email', type: 'text', maxLength: 254 }
-            : { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { requiredWhen: { column: 'delivery', in: ['ship'] } } },
+            : email === 'plain'
+              ? { ref: 'email', type: 'text', maxLength: 254, nullable: true }
+              : { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { requiredWhen: { column: 'delivery', in: ['ship'] } } },
         ],
       },
     ]),
@@ -120,7 +125,23 @@ describe.each(LEGS)('an update that makes a column optional — %s', (dialect, a
 
     const res = await h.app.inject({ method: 'POST', url: '/apps/studio/update' });
     expect(res.statusCode, res.body).toBe(200);
+    // Said, as the update's review lists the step.
+    expect((res.json() as { loosened?: string[] }).loosened).toEqual(['orders.email']);
     expect(await appUpdatesRepo(h.meta).find(row.id)).toBeNull();
+    expect(await takesNoEmail()).toBe(true);
+  }, 120_000);
+
+  it.skipIf(!available)('lists making optional a column the owner tightened, which a condition cannot be kept on', async () => {
+    // The table keeps the email NOT NULL; the installed version (0.2.0 as recorded) lets it be empty: the owner tightened it in Studio.
+    h = await installInvoicing(dialect, version('0.2.0', 'required'));
+    const row = await h.meta.db.selectFrom('adminium_manifests').select(['id']).where('manifestKey', '=', 'studio').executeTakeFirstOrThrow();
+    await manifestsRepo(h.meta, {} as never).setVersion(row.id, { version: '0.2.0', document: version('0.2.0', 'plain') });
+    await stage(version('0.2.1', 'optional'));
+    // Kept NOT NULL, the condition would stop the update at its rules: the review says it is made optional.
+    expect(ordersOf(await plan('0.2.1')).edits).toEqual([{ kind: 'drop-not-null', column: 'email' }]);
+    const res = await h.app.inject({ method: 'POST', url: '/apps/studio/update' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { loosened?: string[] }).loosened).toBeUndefined();
     expect(await takesNoEmail()).toBe(true);
   }, 120_000);
 });
