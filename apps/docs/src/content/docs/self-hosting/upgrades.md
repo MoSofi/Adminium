@@ -152,8 +152,8 @@ compares them — and read
 
 A release sometimes refuses a setting an earlier one took, when the setting
 could send Adminium somewhere it should not go. The setting is kept, but what
-depends on it stops working until you change it. After an upgrade to 0.3.87,
-check three things:
+depends on it stops working until you change it. Three such settings are
+refused from 0.3.53; after an upgrade from an earlier release, check them:
 
 - **Database connection strings.** A string that carries a parameter the
   release refuses (`?host=`, `?port=`, `?sslrootcert=`, `?socketPath=` and
