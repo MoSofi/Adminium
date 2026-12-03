@@ -170,7 +170,7 @@ for (const [dialect, available] of ENGINES) {
       ]);
     });
 
-    it('says so when a column it now lets be empty stays NOT NULL in the table that exists', async () => {
+    it('makes a column it now lets be empty optional in the table it made itself', async () => {
       h = await folderHarness(dialect, { mode: 'dev' });
       await h.newApp('repairs');
       await h.sync();
@@ -182,12 +182,10 @@ for (const [dialect, available] of ENGINES) {
         columns: (table['columns'] as Record<string, unknown>[]).map((column) => (column['ref'] === 'title' ? { ...column, nullable: true } : column)),
       }));
       expect(await h.sync()).toEqual([{ key: 'repairs', state: 'applied', hash: expect.any(String) }]);
-      // Found building a shop from a template: "applied", and every write leaving it empty still refused.
-      expect(h.lines.warn).toEqual([
-        'App "repairs": "items.title" may be empty in apps/repairs, and its table keeps it NOT NULL: an apply never changes whether a column of a table that exists may be empty. ' +
-          "Change it in Studio, in the table's Design view.",
-      ]);
-      await expect(h.harness.run(`INSERT INTO repairs_items (title) VALUES (NULL)`)).rejects.toThrow();
+      // Its own table, declared before: the apply drops NOT NULL, so nothing is left to say and an empty title goes in.
+      expect(h.lines.warn).toEqual([]);
+      await h.harness.run(`INSERT INTO repairs_items (title, created_at) VALUES (NULL, CURRENT_TIMESTAMP)`);
+      expect((await h.harness.rows(`SELECT title FROM repairs_items WHERE title IS NULL`)).length).toBe(1);
     });
 
     it('leaves the app as it was when a change cannot be applied, says why, and does not try it again', async () => {
