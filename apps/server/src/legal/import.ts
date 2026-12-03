@@ -124,6 +124,8 @@ export async function importLegalTexts(deps: LegalImportDeps, install: LegalInst
     const scope = (await scopeOf(deps.meta, install, at)).scope;
     // Done is done, except a run that found nothing to copy while the scope holds no version: the source may have been filled since.
     if (marker?.state === 'done' && (marker.outcome !== 'nothing' || (await repo.latest(scope)) !== null)) return { state: 'already' };
+    // Such a later try never publishes over what the owner is writing in Studio meanwhile: beside a draft, the texts become drafts.
+    const retry = marker?.state === 'done' && marker.outcome === 'nothing';
     const table = (await installTableOf(deps.meta, install, source.table)) ?? names?.[source.table] ?? null;
     if (table === null) throw new Error(`the app's table "${source.table}" is not there to copy from`);
 
@@ -143,12 +145,12 @@ export async function importLegalTexts(deps: LegalImportDeps, install: LegalInst
       deps.log?.info({ install: install.id, app: install.key }, 'legal texts import: nothing to copy');
       return { state: 'done', outcome: 'nothing', versions: 0, made: 0, identity };
     }
-    const written = await repo.importVersions(scope, install.id, source.kind, versions, at);
+    const written = await repo.importVersions(scope, install.id, source.kind, versions, at, { besideDrafts: retry });
     if ('made' in written) {
       deps.log?.info({ install: install.id, app: install.key, made: written.made, versions: versions.length }, 'legal texts import: versions copied');
       return { state: 'done', outcome: 'published', versions: versions.length, made: written.made, identity };
     }
-    // The owner published in Studio first: the newest earlier texts become drafts, never over a draft of theirs.
+    // The owner published in Studio first (or, on a later try, is drafting there): the newest earlier texts become drafts, never over a draft of theirs.
     const newest = versions.at(-1)!;
     let made = 0;
     for (const text of newest.texts) {
@@ -157,7 +159,7 @@ export async function importLegalTexts(deps: LegalImportDeps, install: LegalInst
       made += 1;
     }
     await repo.markImport(install.id, { source: source.kind, state: 'done', outcome: 'drafts', versions: 0, error: null }, at);
-    deps.log?.info({ install: install.id, app: install.key, drafts: made }, 'legal texts import: the install had versions of its own, so the earlier texts became drafts');
+    deps.log?.info({ install: install.id, app: install.key, drafts: made }, 'legal texts import: the install had versions or drafts of its own, so the earlier texts became drafts');
     return { state: 'done', outcome: 'drafts', versions: 0, made, identity };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

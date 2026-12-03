@@ -453,12 +453,25 @@ function legalTextsOn(meta: MetaDb, db: MetaDb['db']) {
      * and publisher, and mark the import done, in one transaction. A number
      * the scope already holds from an earlier, unfinished try is not written
      * twice. A scope with a version of its own (published in Studio before
-     * the app was updated) takes none: the caller makes drafts instead.
+     * the app was updated) takes none: the caller makes drafts instead. So
+     * does one with a draft, when `besideDrafts` (a later try of an import
+     * that found nothing, while the owner may be writing in Studio): nothing
+     * is published that nobody pressed publish for.
      */
-    async importVersions(scope: string, installId: string, source: LegalImportMarker['source'], versions: readonly LegalImportVersion[], at: number = Date.now()): Promise<LegalImportWrite> {
+    async importVersions(
+      scope: string,
+      installId: string,
+      source: LegalImportMarker['source'],
+      versions: readonly LegalImportVersion[],
+      at: number = Date.now(),
+      options: { besideDrafts?: boolean } = {},
+    ): Promise<LegalImportWrite> {
       return db.transaction().execute(async (trx): Promise<LegalImportWrite> => {
         const there = await trx.selectFrom('adminium_legal_versions').select(['number', 'cause']).where('scope', '=', scope).execute();
         if (there.some((row) => row.cause !== 'import')) return { theirs: true };
+        if (options.besideDrafts === true && (await trx.selectFrom('adminium_legal_drafts').select('kind').where('scope', '=', scope).limit(1).executeTakeFirst()) !== undefined) {
+          return { theirs: true };
+        }
         const held = new Set(there.map((row) => Number(row.number)));
         let made = 0;
         for (const version of [...versions].sort((a, b) => a.number - b.number)) {
