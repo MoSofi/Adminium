@@ -88,4 +88,9 @@ and while the EU parts show either the withdrawal information and the model form
 `source` says where the texts are read (`SETTINGS_SOURCE`, or `versionSource()` for the version the order
 accepted); `legalEmailIntro()` is the "keep this e-mail" line under the heading.
 
+`{ onlyVersioned: true }` sends every block only to an order placed under a version of the texts (`showWhen` on the
+source's `version`, `order.legal.version` for `versionSource('order.legal')`; a string names another variable). An
+order taken before the shop kept its texts with Adminium then gets none of them, rather than a withdrawal heading
+over "not written yet".
+
 Adminium's guide: https://adminium.dev/
