@@ -125,6 +125,20 @@ describe('an update dropping a unique set the installed version declared', () =>
     expect(lineEdits(shop('0.3.0'), live({ uniques: [] }), { installed: after })).toEqual([]);
   });
 
+  it('leaves a table found here and used as it is (no record, or a different prefix) as it is', () => {
+    const found = live({ uniques: [['order_id', 'variant_id']] });
+    // "Use the existing tables": the app's names here, but no record of the app making them.
+    const reused = { orders: { action: 'reuse' as const }, variants: { action: 'reuse' as const }, order_lines: { action: 'reuse' as const } };
+    const plan = planInstall(after, found, ctx({ installed: before, records: {}, choices: reused })).tables?.find((t) => t.ref === 'order_lines');
+    expect(plan).toMatchObject({ class: 'taken', action: 'reuse' });
+    expect(plan?.edits).toEqual([]);
+    // A different prefix naming a table someone made by hand: its record is not the app's.
+    const other: SchemaModelView = { tables: found.tables.map((table) => ({ ...table, ref: table.ref.replace(/^shop_/, 'old_'), columns: table.columns.map((c) => ('linksTo' in c && typeof c.linksTo === 'string' ? { ...c, linksTo: c.linksTo.replace(/^shop_/, 'old_') } : c)) })) };
+    const prefixed = planInstall(after, other, ctx({ installed: before, altPrefix: 'old_', choices: reused })).tables?.find((t) => t.ref === 'order_lines');
+    expect(prefixed).toMatchObject({ class: 'taken', action: 'reuse' });
+    expect(prefixed?.edits).toEqual([]);
+  });
+
   it('leaves an adopted table and a table shared under a shape as they are', () => {
     const adopted = { ...records, order_lines: { ...records.order_lines, owned: false, state: 'adopted' } };
     expect(lineEdits(after, live({ uniques: [['order_id', 'variant_id']] }), { installed: before, records: adopted })).toEqual([]);
