@@ -4,12 +4,13 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7098 |
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
-| `references/manifest/legal-texts.md` | Legal texts | 6394 |
+| `references/manifest/legal-texts.md` | Legal texts | 7084 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2014 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
@@ -77,6 +78,5 @@
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
 | `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |
 | `references/manifest/add-on-manifests--what-an-add-on-tells-the-assistant.md` | Add-on manifests — What an add-on tells the assistant | 1646 |
-| `references/manifest/add-on-manifests--stock-words.md` | Add-on manifests — Stock words | 2389 |
 
 More: `references/manifest/INDEX-3.md`

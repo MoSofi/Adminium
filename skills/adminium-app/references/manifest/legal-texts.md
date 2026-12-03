@@ -20,7 +20,7 @@ versions; the app reads the newest one from the public API. Needs Adminium 0.3.8
 |---|---|---|
 | `kinds` | yes | 1–4 of `legal_notice`, `privacy`, `terms` and `withdrawal_info`, each once: the texts the app shows. Each is needed: while one is empty, the owner is told so. Nothing is ever paused. |
 | `whenEu` | no | Some of `kinds`, needed only while the app sells to consumers in the EU. Needs `eu`. |
-| `eu` | with `whenEu` | `{ "table", "column" }`: a `bool` or `int` column of the app's one-row settings table that says the app sells to consumers in the EU. While it can't be read, or holds neither yes nor no, the `whenEu` texts count as needed. |
+| `eu` | with `whenEu` | `{ "table", "column" }`: a `bool` or `int` column of the app's one-row settings table that says the app sells to consumers in the EU. While it can't be read, or holds neither yes nor no, the `whenEu` texts count as needed, except in a column with a `formula` rule (Adminium 0.3.87 or later): there an empty value is the formula's no. The legal kit's `eu_on` is such a column: 1 while there is no country set, the country is in the EU or the owner says yes, empty otherwise. |
 | `identity` | no | `{ "table", "name", "address"?, "email"?, "phone"? }`: the `text` or `enum` columns of the settings table that hold the business's name, its address (1–6 columns, one per line, in order), its e-mail and its phone. |
 | `import` | no | Where an earlier version of the app kept its texts, copied in once. See [Texts kept before 0.3.86](https://docs.adminium.dev/reference/manifest/#texts-kept-before-0386). |
 
@@ -90,3 +90,9 @@ The copy runs once per install (Adminium remembers it), skips empty texts and ca
 making anything twice. It never stops an install or an update: a failure is logged, shown in Studio
 and tried again on the next update. If the owner already published texts in Studio, the earlier
 texts become drafts instead, and only for kinds the owner has no draft of.
+
+The copy runs after the update writes the starting rows (`seeds`) of the tables it brings, so a
+table of versions that arrives with the same update is read with its rows. A copy that found
+nothing (the table empty, the settings texts blank) runs again on the next update while the
+install has no version in Adminium. From Adminium 0.3.87: before, the copy ran before the starting
+rows and a copy that found nothing was never tried again.
