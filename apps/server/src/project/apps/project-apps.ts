@@ -423,14 +423,14 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     if (waiting.any) opts.log(`App "${app.key}" asks for public access that is not open: ${PERSON_REFUSAL}.`);
     sayAddOns(app.key, reply.addOns);
     /*
-     * A column the folder now lets be empty, on a table that exists, stays
-     * NOT NULL: an apply adds columns and widens them, and never changes
-     * whether one may be empty. Said, or "applied" reads as done while every
-     * write that leaves it empty goes on being refused.
+     * A column the folder now lets be empty stays NOT NULL on a table the app
+     * did not make itself (one it took over, shares or builds on): an apply
+     * makes a column optional only on its own table. Said, or "applied" reads
+     * as done while every write that leaves it empty goes on being refused.
      */
     for (const kept of reply.stillRequired ?? []) {
       opts.warn(
-        `App "${app.key}": "${kept.table}.${kept.column}" may be empty in apps/${app.key}, and its table keeps it NOT NULL: an apply never changes whether a column of a table that exists may be empty. ` +
+        `App "${app.key}": "${kept.table}.${kept.column}" may be empty in apps/${app.key}, and its table keeps it NOT NULL: an apply makes a column optional only on a table the app made itself. ` +
           "Change it in Studio, in the table's Design view.",
       );
     }
