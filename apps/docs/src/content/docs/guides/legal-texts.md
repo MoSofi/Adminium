@@ -253,6 +253,13 @@ withdrawal buttons, the "no right of withdrawal" lines, the checkout's fixed lin
 (`parse`), and the EU switch (`euOn`: the EU parts show while the owner says yes, or while the
 business's country is in the EU or not set yet). Apps place these lines; they never word them.
 
+The kit's settings formula `eu_on` (`euSettingsColumns()`) is 1 while the EU parts show and empty
+while they do not. Name it as `legal.eu` (`euLegalSwitch()`): from Adminium 0.3.87 an empty value
+of a column Adminium works out reads as "off", so a business with a country outside the EU is not
+told it lacks the terms and withdrawal information the EU asks for. A business with no country set
+still is. An empty yes/no the owner fills in themselves stays "not said", which counts those texts
+as needed.
+
 Its `./manifest` entry builds the "Cancel a contract" door and the legal parts of an order e-mail:
 
 ```ts
