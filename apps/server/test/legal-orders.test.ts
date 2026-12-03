@@ -194,6 +194,47 @@ function studio(version: '1.0.0' | '1.1.0'): Doc {
   };
 }
 
+/**
+ * An app whose table of versions arrives with the version that hands its
+ * texts to Adminium: 0.9.0 has none; 1.0.0 brings it, with its first row as
+ * a starting row (`seeds`) or empty (`seeded: false`); 1.0.1 changes nothing.
+ */
+function atelier(key: string, version: '0.9.0' | '1.0.0' | '1.0.1', seeded: boolean): Doc {
+  const versions = version !== '0.9.0';
+  return {
+    kind: 'app',
+    manifestVersion: 1,
+    key,
+    name: 'Atelier',
+    version,
+    publisher: { id: 'adminium', name: 'Adminium' },
+    license: 'MIT',
+    description: { key: 'd', fallback: 'An atelier.' },
+    categories: ['commerce'],
+    compatibility: { minAdminiumVersion: '0.3.86' },
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'settings', columns: [id, text('name')] },
+        ...(versions
+          ? [{ ref: 'legal_versions', columns: [id, { ref: 'version', type: 'int', nullable: true }, long('terms'), long('privacy'), { ref: 'published_at', type: 'timestamptz', nullable: true }, text('published_by', 80)] }]
+          : []),
+      ],
+    },
+    pages: [{ ref: `${key}-settings`, template: 'page-crud', title: { key: 't', fallback: 'Settings' }, nav: { group: 'manage', icon: 'list', order: 1 }, bindings: { main: 'settings' } }],
+    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],
+    ...(versions
+      ? {
+          legal: {
+            kinds: ['privacy', 'terms'],
+            import: { versions: { table: 'legal_versions', number: 'version', publishedAt: 'published_at', publishedBy: 'published_by', columns: { terms: 'terms', privacy: 'privacy' } } },
+          },
+          ...(seeded ? { seeds: [{ table: 'legal_versions', rows: [{ id: 1, version: 1, terms: 'Atelier terms one', privacy: 'Atelier privacy one', published_at: '2026-03-02T10:00:00.000Z', published_by: 'Ada' }] }] } : {}),
+        }
+      : {}),
+  };
+}
+
 /** A database of its own on the same server, whichever the engine: partner B's shop goes there. */
 async function anotherDatabase(h: Harness, dialect: Dialect): Promise<{ id: string; drop: () => Promise<void> }> {
   if (dialect === 'sqlite') return { id: await h.addConnection('Partner'), drop: async () => undefined };
@@ -647,5 +688,37 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     const published = await staff('admin', 'POST', '/legal/apps/studio/publish', {});
     expect(published.statusCode, published.body).toBe(200);
     expect((published.json() as { data: Doc }).data['number']).toBe(4);
+  });
+
+  it.skipIf(!available)('copies a table of versions the same update brings, after its starting rows', async () => {
+    await h.stageApp(atelier('atelier', '0.9.0', true));
+    expect((await h.install('atelier', '0.9.0')).statusCode).toBe(200);
+    const atelierId = (await h.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'atelier').executeTakeFirstOrThrow()).id;
+    await h.stageApp(atelier('atelier', '1.0.0', true));
+    const updated = await h.inject({ method: 'POST', url: '/apps/atelier/update', payload: { to: '1.0.0' } });
+    expect(updated.statusCode, updated.body).toBe(200);
+    expect(await legalTextsRepo(h.meta).importMarker(atelierId)).toMatchObject({ state: 'done', outcome: 'published', versions: 1 });
+    const history = await legalTextsRepo(h.meta).history(atelierId);
+    expect(history.map((one) => [one.number, one.cause, one.publishedAt, one.publishedByName])).toEqual([[1, 'import', Date.UTC(2026, 2, 2, 10, 0), 'Ada']]);
+  });
+
+  it.skipIf(!available)('copies, on a later update, a table of versions that was empty when it arrived', async () => {
+    await h.stageApp(atelier('loom', '0.9.0', false));
+    expect((await h.install('loom', '0.9.0')).statusCode).toBe(200);
+    const loomId = (await h.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'loom').executeTakeFirstOrThrow()).id;
+    await h.stageApp(atelier('loom', '1.0.0', false));
+    expect((await h.inject({ method: 'POST', url: '/apps/loom/update', payload: { to: '1.0.0' } })).statusCode).toBe(200);
+    // Nothing there yet: said so, and tried again.
+    expect(await legalTextsRepo(h.meta).importMarker(loomId)).toMatchObject({ state: 'done', outcome: 'nothing' });
+    expect(await legalTextsRepo(h.meta).history(loomId)).toEqual([]);
+    await h.rows(`INSERT INTO loom_legal_versions (id, version, terms, published_by) VALUES (1, 1, 'Loom terms one', 'Grace')`);
+    await h.stageApp(atelier('loom', '1.0.1', false));
+    expect((await h.inject({ method: 'POST', url: '/apps/loom/update', payload: { to: '1.0.1' } })).statusCode).toBe(200);
+    expect(await legalTextsRepo(h.meta).importMarker(loomId)).toMatchObject({ state: 'done', outcome: 'published', versions: 1 });
+    expect((await legalTextsRepo(h.meta).history(loomId)).map((one) => [one.number, one.cause, one.publishedByName])).toEqual([[1, 'import', 'Grace']]);
+    // Once the scope holds a version, a run that would find nothing is not run again.
+    await h.rows(`DELETE FROM loom_legal_versions`);
+    const install = importingInstall((await installsOf(h.meta).findById(loomId))!.row, atelier('loom', '1.0.1', false) as never, 'loom');
+    expect(await importLegalTexts({ meta: h.meta, data: async (connectionId) => (await h.manager.data(connectionId)).db as never }, install)).toEqual({ state: 'already' });
   });
 });

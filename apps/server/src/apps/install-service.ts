@@ -4213,8 +4213,6 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       // What this version carries over once from what the app kept before the consent log: an old unsubscribe mark, an old tick.
       stage = 'people-carry';
       if (connectionId !== null) await carryAdded(manifest, installed.document, connectionId, names, host);
-      // An earlier version's legal texts, copied once (never stops the update).
-      await importLegalAdded(manifest, installed.row, names, host);
       stage = 'finish';
       // Kept until what the version brings is written: run again, the update finishes from here.
       await updates.begin({ manifestId: installed.row.id, fromVersion: from, toVersion: to, fromTables: tableRefsOf(installed.document) });
@@ -4350,6 +4348,12 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           seeded = { written: rows.written, kept: rows.kept };
         }
       }
+      /*
+       * An earlier version's legal texts, copied once (never stops the
+       * update). After the starting rows: a table of versions this version
+       * brings holds its rows only from here. A resumed update comes this way.
+       */
+      await importLegalAdded(manifest, installed.row, names, host);
       /*
        * The new version's deployment-wide part, when ticked: written again in
        * one transaction, the first undo kept, and what this version no longer

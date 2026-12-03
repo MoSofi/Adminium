@@ -20,7 +20,11 @@
  *
  * What it holds to:
  *  - once: a per-install marker (`adminium_legal_imports`) says done, and a
- *    done import is never run again;
+ *    done import is never run again. A run that found nothing to copy (the
+ *    source table empty, or the settings texts blank) is run again by the
+ *    next install or update while the scope still holds no version: an
+ *    update straight from a version without the table writes its starting
+ *    rows only after the run;
  *  - resumable and idempotent: the source is read whole first, then every
  *    version is written in ONE meta transaction with the marker; a number the
  *    scope already holds from an earlier try is not written twice, so a run
@@ -116,8 +120,10 @@ export async function importLegalTexts(deps: LegalImportDeps, install: LegalInst
   const source = legalImportSource(legalImport);
   const at = deps.now?.() ?? Date.now();
   try {
-    if ((await repo.importMarker(install.id))?.state === 'done') return { state: 'already' };
+    const marker = await repo.importMarker(install.id);
     const scope = (await scopeOf(deps.meta, install, at)).scope;
+    // Done is done, except a run that found nothing to copy while the scope holds no version: the source may have been filled since.
+    if (marker?.state === 'done' && (marker.outcome !== 'nothing' || (await repo.latest(scope)) !== null)) return { state: 'already' };
     const table = (await installTableOf(deps.meta, install, source.table)) ?? names?.[source.table] ?? null;
     if (table === null) throw new Error(`the app's table "${source.table}" is not there to copy from`);
 
