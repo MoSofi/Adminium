@@ -1503,6 +1503,12 @@ export function unknownColumn(table: ResolvedTable, values: Row): string | null 
  * The values the before hooks left. The hook runner has already refused
  * unknown columns and named the hook; this is the backstop for a runner that
  * did not. A value a hook changed is spelled the way the data API spells it.
+ *
+ * What the caller carried beside the values (the state the writer saw, the
+ * columns it saw, a guard, a seal plan) is keyed by symbols, which
+ * `Object.entries` never lists: it is carried over as the caller sent it, so
+ * a table with a before hook judges a write on what the writer saw exactly as
+ * a table without one does.
  */
 function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row {
   const unknown = unknownColumn(target.table, changed);
@@ -1510,6 +1516,10 @@ function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row
     throw new HookFailedError('a project hook', `${target.table.id} has no column ${JSON.stringify(unknown)}.`);
   }
   const out: Row = {};
+  const carried = out as Record<symbol, unknown>;
+  for (const source of [original, changed]) {
+    for (const key of Object.getOwnPropertySymbols(source)) carried[key] = (source as Record<symbol, unknown>)[key];
+  }
   for (const [key, value] of Object.entries(changed)) {
     if (value === undefined) continue;
     const column = target.table.columns.get(key);
@@ -4230,7 +4240,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const event: BeforeWriteEvent = { action, target, values: { ...values }, record, context };
     await hooks.before(event);
     const out = valuesAfterHooks(target, values, event.values);
-    // What the hook judged on travels with the values to the UPDATE's own WHERE.
+    // What the hook judged on travels with the values to the UPDATE's own WHERE, beside what the writer saw (kept by valuesAfterHooks).
     return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, event.expect) : out;
   }
 
