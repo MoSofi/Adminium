@@ -76,11 +76,18 @@ export function rulesScreenProblems(root: ParentNode): string[] {
   return out;
 }
 
+/** The words a button says: its text, without a decorative part hidden from screen readers (its icon). */
+function spokenWords(button: Element): string {
+  const copy = button.cloneNode(true) as Element;
+  for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) hidden.remove();
+  return (copy.textContent ?? '').trim();
+}
+
 /** Each contract button under `root` that sits inside a slot, carries a skin class, or carries the amount. */
 export function contractButtonProblems(root: ParentNode): string[] {
   const out: string[] = [];
   for (const button of Array.from(root.querySelectorAll(`[${CONTRACT_BUTTON.attribute}], .${CONTRACT_BUTTON.className}`))) {
-    const words = (button.textContent ?? '').trim();
+    const words = spokenWords(button);
     if (!button.classList.contains(CONTRACT_BUTTON.className) || !button.hasAttribute(CONTRACT_BUTTON.attribute)) out.push(`"${words}": a contract button carries both the class and the mark`);
     if (button.closest('[data-kit-slot], [data-slot]') !== null) out.push(`"${words}": a contract button is drawn inside a slot`);
     if (Array.from(button.classList).some((c) => c.startsWith('sk-'))) out.push(`"${words}": a contract button carries a skin class`);

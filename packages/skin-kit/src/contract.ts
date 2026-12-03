@@ -56,7 +56,12 @@ export interface SkinContract {
   app: string;
   contract: string;
   kit: string;
-  /** The container name the app puts round its frame; a skin's `@container` may query only it. */
+  /**
+   * The container name the app puts round its frame; a skin's `@container` may query only it.
+   * The app must declare it (`container: <name> / inline-size`) on an element holding the
+   * slots, or those rules match nothing, and never on one holding its fixed layers (toasts,
+   * sheets): a container is the box such a layer is placed in.
+   */
   container: string;
   /** Every family the app's font stacks name, served or system: a skin may not declare one. */
   reservedFaces: readonly string[];

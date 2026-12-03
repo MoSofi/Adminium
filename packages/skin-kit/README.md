@@ -80,14 +80,21 @@ export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop
 - **The faces on rules screens.** The app declares `--app-font-text`, `--app-font-mono` (and `--app-font-heading`) in a
   stylesheet with `appFacesCss()`: literal family lists, never `var()`, never in a `style` attribute
   (`inlineTokenProblems` finds one). An app that draws with inline styles uses `lockedFace('mono')` for its figures,
-  totals and buttons on rules screens. No skin token reaches these names.
+  totals and buttons on rules screens. No skin token reaches these names. With a skin on, the kit sets the app's text
+  face on a rules screen's main content itself, so text there that names no face is not drawn in the skin's.
 - **Hosts stay readable.** A host a skin places is measured as it is drawn, its words at 4.5:1 on the ground the skin
   chose. A required one that fails puts the app's own part back; an app's own legal band draws whenever
   `useHostShown('legal')` is false.
 - **The contract button.** Every press that creates a payment duty is `<ContractButton>Order and pay</ContractButton>`:
   the app's text face and its `--app-contract-bg`, `-fg`, `-edge`, `-ring` and `-radius` colours, no small capitals, no
   skin outline, and never the amount (show the total above it). Draw it outside every slot; import
-  `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page.
+  `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page. It is never natively
+  disabled: `busy` keeps focus while a press runs, `unavailable` keeps it in the tab order with `aria-disabled` and
+  the app's reason (`reasonId`) as its description, and swallows the press; `icon` is a decorative picture before the
+  words, hidden from screen readers.
+- **The container.** The container the contract names (`container`) must be declared by an element of the app that
+  holds the slots, or a skin's `@container` rules never match; and that element must not hold the app's fixed layers
+  (toasts, sheets), which a container would place inside itself. Keep those beside it.
 - **The Look preview.** `createPreviewHost` on the staff side and `startPreview` on the customer side, with the app's
   columns and a checker for each (the same checks as the saved row). The trusted origins come from the served config,
   never from the address.

@@ -196,6 +196,14 @@ language, and is drawn by the worn skin, or by the app's own drawing when there 
 fails. The app's wrapper (`className`) is `display: contents`; the kit's frame inside it must draw a
 box, or the slot falls back.
 
+The container the contract names (`container`, say `shop`) is the only one a skin's `@container`
+rule may ask for its width. Declare it in the app, on an element that holds the slots
+(`container: shop / inline-size`): a name no element declares makes every such rule match nothing,
+and the skin's narrow layout never applies. Don't put it on an element that also holds the app's
+fixed layers (toasts, sheets, a drawer, a cookie banner): a container is the box those layers are
+placed in, so they would scroll with the page and be cut off by it. Put the fixed layers beside the
+container, not inside it.
+
 ### An owner's link
 
 `checkTarget(raw, { routes, tel })` is the one check for a link an owner typed. It gives back a route
@@ -211,12 +219,31 @@ It carries the class `kit-contract`, drops any skin class passed in, and takes n
 colours with the app's own `--app-contract-bg`, `-fg`, `-edge`, `-ring` and `-radius` tokens, in the
 app's own stylesheet. Import `@adminiumjs/skin-kit/contract.css` once for its look with no skin on.
 
+From kit 0.3.87 it is never natively disabled, so a keyboard or screen-reader user never loses their
+place:
+
+- `busy` while a press runs: it keeps focus, says it is busy, and takes no second press. When the
+  press fails, focus is still on it.
+- `unavailable` while it can't be pressed yet (artwork missing, a field to fill): it stays in the tab
+  order, is announced as unavailable, and neither a press nor Enter sends its form. `reasonId` names
+  the app's own words that say why; they become its description while it is unavailable.
+  `disabled` means the same.
+- Draw both states with the `--app-contract-*` tokens on `.kit-contract[aria-disabled="true"]`.
+- `icon` puts a small decorative picture before the words. Screen readers skip it, and the skin
+  guard pins it with the rest of the button.
+
 ### Rules screens in an app that styles inline
 
 Declare the app's faces once in a stylesheet with `appFacesCss({ text, mono, heading })`: literal
 family lists, never `var()`, never in a `style` attribute. An app drawing with inline styles uses
 `lockedFace('mono')` (or `'text'`, `'heading'`) for its figures, totals and buttons on rules screens.
 No skin token reaches these faces.
+
+With a skin on, the kit also sets the app's text face on a rules screen's main content
+(`[data-kit-rules-main]`) itself, from kit 0.3.87. An app usually sets its face once, on an outer
+wrapper such as `body`, and that face was worked out in the skin's font, so text on the rules screen
+that names no face of its own came out in the skin's font. An app's own rule on that element still
+wins.
 
 When a skin's legal links would not read, draw the app's own band: `useHostShown('legal')` is false.
 

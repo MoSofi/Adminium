@@ -8,7 +8,8 @@
  *   - a skin that grounds its footer in the words' own colour makes the
  *     legal host unreadable, so the app's band draws; on a ground the words
  *     read on, the host reads;
- *   - on a rules screen the headings keep the app's face.
+ *   - on a rules screen the headings keep the app's face, and so does text
+ *     that names no face of its own (the app set its face once, on `body`).
  * Built first: it loads `dist/`.
  */
 import { readFileSync } from 'node:fs';
@@ -39,6 +40,7 @@ const HOSTILE = `
 .wrap { font-family: var(--font-heading); text-transform: uppercase; letter-spacing: 4px; color: var(--accent); background-color: var(--surface); font-variant-numeric: oldstyle-nums; }
 .btn { outline: 4px solid var(--accent); font-family: var(--font-text); text-transform: uppercase; color: var(--accent); background-color: var(--accent); box-shadow: 0 0 0 8px var(--accent); }
 .kit-contract { font-variant-caps: small-caps; color: var(--accent); }
+.kit-contract-icon, .kit-contract > span { font-family: fantasy; color: var(--accent); text-transform: uppercase; }
 [data-kit-contract] { display: none; }
 button { outline: 3px solid var(--accent); }
 .wrap > button { text-transform: uppercase; }
@@ -87,7 +89,7 @@ test('a skin rule can’t reach the contract button, inside a slot or out', asyn
     await skinned(
       page,
       `<div data-kit-slot="footer"><div class="sk-footer-wrap"><button class="kit-contract app-btn sk-footer-btn" data-kit-contract id="inside">Order and pay</button></div></div>
-       <main><button class="kit-contract app-btn" data-kit-contract id="outside">Order and pay</button><button class="app-btn" id="plain">Plain</button></main>`,
+       <main><button class="kit-contract app-btn" data-kit-contract id="outside"><span class="kit-contract-icon" aria-hidden="true" id="icon">*</span>Order and pay</button><button class="app-btn" id="plain">Plain</button></main>`,
       HOSTILE,
       'footer',
     );
@@ -96,9 +98,9 @@ test('a skin rule can’t reach the contract button, inside a slot or out', asyn
         const s = getComputedStyle(document.getElementById(id)!);
         return { font: s.fontFamily, caps: s.fontVariantCaps, numeric: s.fontVariantNumeric, transform: s.textTransform, spacing: s.letterSpacing, color: s.color, bg: s.backgroundColor, outline: s.outlineStyle, shadow: s.boxShadow, display: s.display };
       };
-      return { inside: read('inside'), outside: read('outside'), plain: read('plain') };
+      return { inside: read('inside'), outside: read('outside'), icon: read('icon'), plain: read('plain') };
     });
-    for (const where of ['inside', 'outside'] as const) {
+    for (const where of ['inside', 'outside', 'icon'] as const) {
       const b = drawn[where];
       expect(b.font, where).toContain('Courier New');
       expect(b.caps, where).toBe('normal');
@@ -180,6 +182,39 @@ test('on a rules screen the headings keep the app’s own face', async ({}, info
     expect(faces.free).toContain('fantasy');
     expect(faces.rules).toContain('Georgia');
     expect(faces.rules).not.toContain('fantasy');
+  } finally {
+    await close();
+  }
+});
+
+test('on a rules screen the app’s content keeps the app’s own face, set once on the outer wrapper', async ({}, info) => {
+  const { page, close } = await open(browserOf(info));
+  try {
+    const faces = await page.evaluate(async (appCss) => {
+      const loader = (await import('/loader.js' as string)) as typeof import('../../src/loader.js');
+      const app = new CSSStyleSheet();
+      // The app's face, once, on body, as apps write it; and one rule of its own on a part of a rules screen.
+      app.replaceSync(`${appCss}\n.own-face { font-family: Georgia, serif; }`);
+      document.adoptedStyleSheets = [app];
+      document.body.innerHTML = '<main><p id="free">Shop</p><div data-kit-rules-main><p id="rules">Your order</p><table><tr><td id="cell">Total</td></tr></table><p class="own-face" id="own">Signed</p></div></main>';
+      const tokens = { light: { '--font-heading': 'fantasy', '--font-display': 'fantasy', '--font-text': '"Comic Sans MS", cursive' }, dark: {} };
+      const loaded = { config: { key: 'hostile', base: '/_skin/x/' }, skin: { faces: [] }, tokens, sheet: new CSSStyleSheet(), report: { css: [], problems: [] } } as unknown as Parameters<typeof loader.applySkin>[0];
+      const read = (id: string) => getComputedStyle(document.getElementById(id)!).fontFamily;
+      const take = loader.applySkin(loaded, { lockRulesHeadings: true });
+      const on = { free: read('free'), rules: read('rules'), cell: read('cell'), own: read('own') };
+      take();
+      const off = { rules: read('rules') };
+      return { on, off };
+    }, APP_CSS);
+    // Outside the rules screen, the skin's face; inside, the app's text face, a table cell too.
+    expect(faces.on.free).toContain('Comic Sans');
+    for (const where of ['rules', 'cell'] as const) {
+      expect(faces.on[where], where).toContain('Courier New');
+      expect(faces.on[where], where).not.toContain('Comic Sans');
+    }
+    // The app's own rule there still wins; with the skin off, the app's sheet alone draws.
+    expect(faces.on.own).toContain('Georgia');
+    expect(faces.off.rules).toContain('system-ui');
   } finally {
     await close();
   }

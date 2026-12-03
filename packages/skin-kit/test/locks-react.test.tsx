@@ -51,12 +51,69 @@ describe('the contract button', () => {
     expect(contractButtonProblems(el)).toEqual([]);
   });
 
-  it('can’t be pressed twice while a press is under way', () => {
-    draw(<ContractButton type="button" busy>Book and pay</ContractButton>);
+  it('can’t be pressed twice while a press is under way, and keeps its place in the tab order', () => {
+    const onClick = vi.fn();
+    draw(<ContractButton type="button" busy onClick={onClick}>Book and pay</ContractButton>);
     const button = el.querySelector('button')!;
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.className).toBe('kit-contract');
+    act(() => button.click());
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('stays focusable while unavailable, says why, and sends no form', () => {
+    const onClick = vi.fn();
+    const sent = vi.fn((event: Event) => event.preventDefault());
+    const form = document.createElement('form');
+    form.addEventListener('submit', sent);
+    document.body.append(form);
+    try {
+      el = document.createElement('div');
+      form.append(el);
+      root = createRoot(el);
+      act(() => root!.render(<><p id="why">Add your artwork first.</p><ContractButton unavailable reasonId="why" aria-describedby="total" onClick={onClick}>Order and pay</ContractButton></>));
+      const button = el.querySelector('button')!;
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.hasAttribute('aria-busy')).toBe(false);
+      expect(button.getAttribute('aria-describedby')).toBe('total why');
+      button.focus();
+      act(() => button.click());
+      expect(onClick).not.toHaveBeenCalled();
+      expect(sent).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(button);
+      // Available again: pressed, and the reason is no longer its description.
+      act(() => root!.render(<><p id="why">Add your artwork first.</p><ContractButton reasonId="why" onClick={onClick} type="button">Order and pay</ContractButton></>));
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
+      expect(button.hasAttribute('aria-describedby')).toBe(false);
+      act(() => button.click());
+      expect(onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      form.remove();
+    }
+  });
+
+  it('reads `disabled` as unavailable, never as the native attribute', () => {
+    draw(<ContractButton disabled reasonId="why">Order and pay</ContractButton>);
+    const button = el.querySelector('button')!;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-describedby')).toBe('why');
+  });
+
+  it('draws a decorative icon before its words, hidden from screen readers and from the page check', () => {
+    draw(<ContractButton icon={<svg width="12" height="12"><text>9</text></svg>}>Order and pay</ContractButton>);
+    const button = el.querySelector('button')!;
+    const icon = button.querySelector('.kit-contract-icon')!;
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(button.firstElementChild).toBe(icon);
+    expect(contractButtonProblems(el)).toEqual([]);
+    for (const none of [null, false, undefined]) {
+      act(() => root!.render(<ContractButton icon={none}>Order and pay</ContractButton>));
+      expect(el.querySelector('.kit-contract-icon')).toBeNull();
+    }
   });
 
   it('is found by the page check when inside a slot, carrying a skin class, or the amount', () => {

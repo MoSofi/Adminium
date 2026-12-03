@@ -10,7 +10,10 @@
  *
  * THE FACES. On a rules screen (pay, sign, accept, a legal text) the main
  * content keeps the app's own faces. The loader points the skin's face
- * tokens back at these inside `[data-kit-rules-main]`; an app that draws with
+ * tokens back at these inside `[data-kit-rules-main]`, and sets the app's
+ * text face on that element itself, so text that names no face (it inherits
+ * the face an outer wrapper resolved in the skin's) is drawn in the app's
+ * own too; an app that draws with
  * inline styles uses `lockedFace()` for its figures, totals and buttons there,
  * and declares the families once, in a stylesheet, with `appFacesCss()`:
  * literal family lists, never `var()`, never in a `style` attribute.
