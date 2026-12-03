@@ -34,6 +34,8 @@
 | `PUBLIC_TOO_EARLY` | 409 | The guest's own row is not yet inside the window its change needs. | `at`, `from` |
 | `PUBLIC_TOO_LATE` | 409 | Too close to the time for this change online. | `at` when known |
 | `PUBLIC_PRICE_CHANGED` | 409 | The write came to another price than the one the guest was shown. Nothing was written. | `total`, `lines` |
+| `LEGAL_VERSION_MOVED` | 409 | The legal texts version an order sent is not one the install takes now: texts were published while the page was open. Nothing was written. Read the texts again, show them, and let the customer press again. | `latest` |
+| `LEGAL_VERSION_FIXED` | 409 | A change that names another legal texts version than the one the row was placed under. | `column` |
 | `PUBLIC_LIMIT_REACHED` | 409 | As many as may be made online have been made. See [below](https://docs.adminium.dev/reference/errors/#limits-reached). | none |
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
