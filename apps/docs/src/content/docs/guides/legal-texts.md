@@ -162,6 +162,10 @@ signed-in customers only, or one switched off. `GET /api/v1/public/legal/version
 older version. The texts are a small Markdown: draw them as text, never as HTML (`parse` in the
 legal kit reads them).
 
+With `@adminiumjs/public-client` (0.3.87 or later), `await client.legal()` reads the newest version
+and `await client.legal({ version: 2 })` one by its number; neither is cached, so a publish shows on
+the next read. `(await client.config()).legal` is the install's `legal` part (below).
+
 ### Record what an order was placed under
 
 Put the `legalVersion` rule on a nullable text column of the table customers create (an order, a
@@ -181,6 +185,9 @@ version's id, stamps `terms_accepted_at`, and takes only the install's newest ve
 before it for two hours after a publish (a tab left open). Anything else is refused with
 `409 LEGAL_VERSION_MOVED` and the newest number (`params.latest`): read the texts again, show them,
 and let the customer press again. The column is written once (`409 LEGAL_VERSION_FIXED` for a change).
+The public client surfaces both as themselves from 0.3.87 (`error.code`, and
+`error.legalVersionMoved.latest` for the newest number); 0.3.86 and earlier reported them as
+`PUBLIC_UPSTREAM_UNAVAILABLE`, so a page built on those read the status (409) and `params.latest`.
 
 - A customer's order sent without a version takes the newest, and `legal_assumed` is set. This
   release accepts such orders; a later one will refuse them.

@@ -186,6 +186,19 @@ export const PUBLIC_ERROR_CODES = [
    * expired, stopped or taken back (410). Offer "Email me a new link".
    */
   'LINK_EXPIRED',
+  /** A customer's review: the row was reviewed already (409). */
+  'PUBLIC_REVIEW_DONE',
+  /** A customer's review: the row cannot be reviewed yet, an order not shipped (409). */
+  'PUBLIC_REVIEW_NOT_YET',
+  /**
+   * The legal texts version an order sent is not one this install takes now
+   * (409): someone published new texts while the page was open.
+   * `error.legalVersionMoved.latest` is the newest number: read the texts
+   * again (`legal()`), show them, and ask for the order again.
+   */
+  'LEGAL_VERSION_MOVED',
+  /** The legal texts an order was placed under are written once (409): a change naming another version. */
+  'LEGAL_VERSION_FIXED',
   /** Not from the server: the network never answered. */
   'PUBLIC_NETWORK_UNAVAILABLE',
 ] as const;
@@ -314,6 +327,17 @@ export class PublicApiError extends Error {
     if (this.code !== 'SURFACE_ELSEWHERE') return null;
     const { surface, home } = this.params;
     return typeof surface === 'string' && typeof home === 'string' && home !== '' ? { surface, home } : null;
+  }
+
+  /**
+   * On a `LEGAL_VERSION_MOVED` refusal, the newest version's number (`latest`,
+   * null when the server named none): read the texts again with `legal()`,
+   * show them, and send that number with the order. Null on any other code.
+   */
+  get legalVersionMoved(): { latest: number | null } | null {
+    if (this.code !== 'LEGAL_VERSION_MOVED') return null;
+    const { latest } = this.params;
+    return { latest: typeof latest === 'number' && Number.isSafeInteger(latest) ? latest : null };
   }
 
   /** On a `PUBLIC_TOO_EARLY` refusal, the times it carries; null on any other. */
@@ -663,6 +687,49 @@ export interface PublicRefConfig {
   everySurface?: true;
 }
 
+/** The kinds of legal text an install keeps with Adminium. */
+export type PublicLegalKind = 'legal_notice' | 'privacy' | 'terms' | 'withdrawal_info';
+
+/**
+ * Where this key's install keeps its legal texts (`config().legal`): whose
+ * they are (`scope`, the install), the newest version's number (null while
+ * nothing is published), and, by ref, the column a create sends the number
+ * it showed in. Send a number only to a ref named in `legalVersion`: one
+ * customer build serves every install of the app, and an install on an
+ * older version of the app takes none.
+ */
+export interface PublicLegalConfig {
+  scope: string;
+  version: number | null;
+  legalVersion?: Record<string, string>;
+}
+
+/** The business the customers deal with, as the install's legal texts name it. Every field is optional. */
+export interface PublicLegalIdentity {
+  name?: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+  representative?: string;
+  vatId?: string;
+  register?: string;
+  profession?: { title?: string; chamber?: string; state?: string; rulesUrl?: string };
+}
+
+/**
+ * The install's legal texts as its customers read them (`legal()`): one
+ * published version, its texts by kind (`source`: written for this install,
+ * or the server's own), and the business. `version` null and no texts while
+ * nothing is published.
+ */
+export interface PublicLegalTexts {
+  version: number | null;
+  /** When the version was published (ISO); null with no version. */
+  publishedAt: string | null;
+  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server' }>>;
+  identity: PublicLegalIdentity | null;
+}
+
 export interface PublicConfig {
   version: 1;
   side: PublicSide;
@@ -711,6 +778,8 @@ export interface PublicConfig {
    * working against one. Treat absent as "not offered".
    */
   documents?: { create: boolean };
+  /** Where this key's install keeps its legal texts; absent for an app that keeps none with Adminium, and from servers before 0.3.86. */
+  legal?: PublicLegalConfig;
   refs: Record<string, PublicRefConfig>;
 }
 
@@ -1136,6 +1205,13 @@ export interface ForgetMeResult {
 export interface PublicClient {
   /** The scope, fetched once and cached. */
   config: () => Promise<PublicConfig>;
+  /**
+   * The install's legal texts: the newest published version, or, with
+   * `version`, that one (`PUBLIC_REF_NOT_FOUND` when the install never
+   * published it). Open on every customer surface, a closed one too. Never
+   * cached: a publish shows on the next read. Needs Adminium 0.3.86.
+   */
+  legal: (options?: { version?: number; signal?: AbortSignal }) => Promise<PublicLegalTexts>;
   list: <T = Row>(ref: string, options?: ListOptions) => Promise<ListResult<T>>;
   get: <T = Row>(ref: string, id: string, signal?: AbortSignal, options?: { code?: string }) => Promise<T>;
   /**
@@ -1661,6 +1737,16 @@ export function createPublicClient(
         cachedConfig = null;
       });
       return cachedConfig;
+    },
+
+    async legal(options = {}) {
+      const { version, signal } = options;
+      if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
+        throw new RangeError('A legal texts version is a whole number from 1.');
+      }
+      const path = version === undefined ? '/api/v1/public/legal' : `/api/v1/public/legal/versions/${String(version)}`;
+      const out = await request<{ data: PublicLegalTexts }>(path, signal === undefined ? {} : { signal });
+      return out.data;
     },
 
     async now() {
