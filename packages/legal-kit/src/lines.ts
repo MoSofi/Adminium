@@ -411,7 +411,9 @@ export interface EcommerceInfo {
 
 /**
  * The Art. 246c information for a kind of contract, drawn at the start of a
- * checkout and on the terms page. `languages` is the app's own list of the
+ * checkout and on the terms page. Its words say the confirmation e-mail
+ * carries the contract, whatever the app does: `contractSteps()` takes the
+ * app's own steps and facts instead, and says only what they state. `languages` is the app's own list of the
  * languages the contract can be made in, already in the page's language
  * ("English and German").
  */
