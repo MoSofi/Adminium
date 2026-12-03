@@ -154,11 +154,13 @@ import { isOutboxWrite } from '../outbox/context.js';
 import { releaseLinks, restoreLinks, type ReleasedLink } from '../outbox/release.js';
 import {
   claimSequences,
+  forgetCopiesThrough,
   generatedCodes,
   isUniqueViolation,
   lastFours,
   regenerateCodes,
   resolveRow,
+  sameLink,
   sequenceKey,
   type CopyMemo,
   type SequenceStore,
@@ -1506,9 +1508,11 @@ export function unknownColumn(table: ResolvedTable, values: Row): string | null 
  *
  * What the caller carried beside the values (the state the writer saw, the
  * columns it saw, a guard, a seal plan) is keyed by symbols, which
- * `Object.entries` never lists: it is carried over as the caller sent it, so
- * a table with a before hook judges a write on what the writer saw exactly as
- * a table without one does.
+ * `Object.entries` never lists: it is carried over as the caller sent it —
+ * from the values the hooks were given, never from what they left, so a hook
+ * cannot replace it — and a table with a before hook judges a write on what
+ * the writer saw exactly as a table without one does. A link a hook points
+ * at another row keeps no copy read from the row it named before.
  */
 function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row {
   const unknown = unknownColumn(target.table, changed);
@@ -1517,9 +1521,9 @@ function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row
   }
   const out: Row = {};
   const carried = out as Record<symbol, unknown>;
-  for (const source of [original, changed]) {
-    for (const key of Object.getOwnPropertySymbols(source)) carried[key] = (source as Record<symbol, unknown>)[key];
-  }
+  for (const key of Object.getOwnPropertySymbols(original)) carried[key] = (original as Record<symbol, unknown>)[key];
+  const repointed = Object.keys(changed).filter((key) => changed[key] !== undefined && !sameLink(changed[key], original[key]));
+  if (repointed.length > 0) forgetCopiesThrough(out, repointed);
   for (const [key, value] of Object.entries(changed)) {
     if (value === undefined) continue;
     const column = target.table.columns.get(key);
@@ -4241,7 +4245,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     await hooks.before(event);
     const out = valuesAfterHooks(target, values, event.values);
     // What the hook judged on travels with the values to the UPDATE's own WHERE, beside what the writer saw (kept by valuesAfterHooks).
-    return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, event.expect) : out;
+    // Where both name a column, the writer's value stands: a hook reading the row as it is now never excuses a writer who saw it otherwise.
+    return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, { ...event.expect, ...(expectOf(out) ?? {}) }) : out;
   }
 
   async function statement<T>(run: () => Promise<T>, mapError: ((error: unknown) => never) | undefined): Promise<T> {
