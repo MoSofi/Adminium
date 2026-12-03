@@ -228,6 +228,8 @@ export interface EmailBlock {
   block: string;
   id: string;
   data: Record<string, unknown>;
+  /** Sent only while this variable holds a value (`onlyVersioned`). */
+  showWhen?: { var: string };
 }
 
 /** Shown only while the variable holds something. */
@@ -314,6 +316,11 @@ export interface LegalSource {
   withdrawalInfo: string;
   /** A variable set while the EU parts show. */
   euOn: string;
+  /**
+   * A variable set only for an order placed under a version (its number),
+   * for `onlyVersioned: true`. `versionSource` names it; the settings have none.
+   */
+  version?: string;
 }
 
 /** The current texts, from the settings row. */
@@ -321,7 +328,7 @@ export const SETTINGS_SOURCE: LegalSource = { terms: 'practice.terms', withdrawa
 
 /** The texts of the version the order accepted, through its link (`legal_version_id` → `order.legal_version`). */
 export function versionSource(link = 'order.legal_version', euOn = 'practice.eu_on'): LegalSource {
-  return { terms: `${link}.terms`, withdrawalInfo: `${link}.withdrawal_info`, euOn };
+  return { terms: `${link}.terms`, withdrawalInfo: `${link}.withdrawal_info`, euOn, version: `${link}.version` };
 }
 
 export interface LegalEmailOptions {
@@ -338,15 +345,33 @@ export interface LegalEmailOptions {
    * customer's design) beside items that carry the right.
    */
   lines?: NoWithdrawalReason[];
+  /**
+   * Every block is sent only to an order placed under a version of the texts
+   * (`showWhen` on that variable): an order from before the shop kept its
+   * texts with Adminium gets none of them, rather than a withdrawal heading
+   * over "not written yet". `true` reads the source's own `version`
+   * (`versionSource`); a string names the variable (`order.legal.version`).
+   */
+  onlyVersioned?: true | string;
 }
 
 /**
  * The line under a confirmation's heading while the EU parts show: keep this
  * mail, it holds the contract.
  */
-export function legalEmailIntro(source: LegalSource, locale: Locale, options: Pick<LegalEmailOptions, 'noWithdrawal'> = {}): EmailBlock {
+export function legalEmailIntro(source: LegalSource, locale: Locale, options: Pick<LegalEmailOptions, 'noWithdrawal' | 'onlyVersioned'> = {}): EmailBlock {
   const w = LEGAL_EMAIL_WORDS[locale];
-  return only(text('keep-it', options.noWithdrawal === undefined ? w.keepIt : w.keepItNoWithdrawal), source.euOn);
+  return versioned(source, options)(only(text('keep-it', options.noWithdrawal === undefined ? w.keepIt : w.keepItNoWithdrawal), source.euOn));
+}
+
+/** The blocks tied to the order's version, when asked: each sent only while that variable holds one. */
+function versioned(source: LegalSource, options: Pick<LegalEmailOptions, 'onlyVersioned'>): (block: EmailBlock) => EmailBlock {
+  const asked = options.onlyVersioned;
+  if (asked === undefined) return (block) => block;
+  const name = asked === true ? source.version : asked;
+  if (name === undefined) throw new Error('onlyVersioned: true needs a source that names the version (versionSource)');
+  if (!/^[A-Za-z0-9_.-]{1,120}$/.test(name)) throw new Error(`onlyVersioned: "${name}" is no variable name`);
+  return (block) => ({ ...block, showWhen: { var: name } });
 }
 
 /**
@@ -357,6 +382,11 @@ export function legalEmailIntro(source: LegalSource, locale: Locale, options: Pi
  * with the business's name, address and e-mail on its first line.
  */
 export function legalEmailParts(source: LegalSource, locale: Locale, options: LegalEmailOptions = {}): EmailBlock[] {
+  const tie = versioned(source, options);
+  return partsOf(source, locale, options).map(tie);
+}
+
+function partsOf(source: LegalSource, locale: Locale, options: LegalEmailOptions): EmailBlock[] {
   const w = LEGAL_EMAIL_WORDS[locale];
   const identity = options.identity ?? PRACTICE_IDENTITY;
   const eu = (block: EmailBlock) => only(block, source.euOn);

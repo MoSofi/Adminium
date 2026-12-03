@@ -287,6 +287,9 @@ const blocks = legalEmailParts(versionSource('order.legal'), 'de-DE');
 `versionSource('order.legal')` reads the texts of the version the order was placed under; its second
 argument names the variable that is set while the EU parts show (`practice.eu_on` by default). The
 blocks it gives have fixed ids (`terms`, `withdraw`, `form`…), which a template's `mustCarry` can name.
+`legalEmailParts(versionSource('order.legal'), 'de-DE', { onlyVersioned: true })` sends every block
+only to an order placed under a version (`showWhen` on `order.legal.version`): an order taken before
+the shop kept its texts here gets none of them, instead of a withdrawal heading over "not written yet".
 A `dailyCap` needs the outbox's status column to offer `held`.
 
 - Nothing is looked up: every declaration gets the same answer and the same receipt.

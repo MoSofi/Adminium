@@ -329,6 +329,41 @@ describe('the legal parts of an order e-mail', () => {
     ]);
   });
 
+  it('go only to an order placed under a version, when asked', () => {
+    const source = versionSource('order.legal');
+    expect(source.version).toBe('order.legal.version');
+    const blocks = legalEmailParts(source, 'en-US', { onlyVersioned: true, lines: ['madeToDesign'] });
+    expect(blocks.map((b) => [b.id, b.data['onlyWith'], b.showWhen])).toEqual([
+      ['no-withdrawal-madeToDesign', 'practice.eu_on', { var: 'order.legal.version' }],
+      ['terms-title', 'order.legal.terms', { var: 'order.legal.version' }],
+      ['terms', 'order.legal.terms', { var: 'order.legal.version' }],
+      ['withdraw-title', 'practice.eu_on', { var: 'order.legal.version' }],
+      ['withdraw', 'practice.eu_on', { var: 'order.legal.version' }],
+      ['form-title', 'practice.eu_on', { var: 'order.legal.version' }],
+      ['form', 'practice.eu_on', { var: 'order.legal.version' }],
+    ]);
+    expect(legalEmailParts(source, 'de-DE', { onlyVersioned: true, noWithdrawal: 'lodgingSetDates' }).every((b) => b.showWhen?.var === 'order.legal.version')).toBe(true);
+    expect(legalEmailIntro(source, 'en-US', { onlyVersioned: 'order.legal_version' }).showWhen).toEqual({ var: 'order.legal_version' });
+    // Not asked: no condition beyond the ones the parts always carry.
+    expect(legalEmailParts(source, 'en-US').some((b) => b.showWhen !== undefined)).toBe(false);
+    expect(legalEmailIntro(source, 'en-US').showWhen).toBeUndefined();
+  });
+
+  it('refuse a versioned mode with nothing to tie the blocks to', () => {
+    expect(() => legalEmailParts(SETTINGS_SOURCE, 'en-US', { onlyVersioned: true })).toThrow(/versionSource/);
+    expect(() => legalEmailParts(SETTINGS_SOURCE, 'en-US', { onlyVersioned: '{{order.legal.version}}' })).toThrow(/no variable name/);
+    expect(() => legalEmailIntro(SETTINGS_SOURCE, 'en-US', { onlyVersioned: '' })).toThrow(/no variable name/);
+  });
+
+  it('pass the engine’s validator, tied to a variable', () => {
+    const doc = shop() as { emailTemplates: { locales: Record<string, { blocks: unknown[] }> }[] };
+    for (const content of Object.values(doc.emailTemplates[0]!.locales)) {
+      content.blocks = [...content.blocks.slice(0, 3), ...legalEmailParts(SETTINGS_SOURCE, 'en-US', { onlyVersioned: 'order.number', lines: ['madeToDesign'] })];
+    }
+    const result = validateManifest(doc);
+    expect(result.ok ? [] : result.issues).toEqual([]);
+  });
+
   it('put a made-to-design line first, only while the EU parts show', () => {
     const [first] = legalEmailParts(SETTINGS_SOURCE, 'de-DE', { lines: ['madeToDesign'] });
     expect(first).toEqual({
