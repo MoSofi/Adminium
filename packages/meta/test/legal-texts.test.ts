@@ -248,6 +248,19 @@ for (const dialect of TEST_DIALECTS) {
       expect(next!.number).toBe(4);
     });
 
+    it('copies nothing beside a draft of the owner when asked to step aside for one', async () => {
+      const { installId, connectionId } = await installOf(meta(), 'd');
+      const repo = legalTextsRepo(meta());
+      await repo.ensureInstall({ installId, appKey: 'shop', address: 'shop~d', connectionId }, T0);
+      const old = [{ number: 1, publishedAt: T0, publishedByName: null, texts: [{ kind: 'terms' as const, body: 'Old terms' }] }];
+      await repo.saveDraft(installId, 'privacy', { body: 'Privacy, being written' }, { id: null, name: 'Anna' }, T0);
+      expect(await repo.importVersions(installId, installId, 'versions', old, T0, { besideDrafts: true })).toEqual({ theirs: true });
+      expect(await repo.history(installId)).toEqual([]);
+      expect(await repo.importMarker(installId)).toBeNull();
+      // A first try is not asked to: a draft alone does not stop it.
+      expect(await repo.importVersions(installId, installId, 'versions', old, T0)).toEqual({ made: 1 });
+    });
+
     it('copies nothing into a scope with a version of its own, and keeps a failure on the marker', async () => {
       const { installId, connectionId } = await installOf(meta(), 'b');
       const repo = legalTextsRepo(meta());

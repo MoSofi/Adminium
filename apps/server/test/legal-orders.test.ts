@@ -721,4 +721,23 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     const install = importingInstall((await installsOf(h.meta).findById(loomId))!.row, atelier('loom', '1.0.1', false) as never, 'loom');
     expect(await importLegalTexts({ meta: h.meta, data: async (connectionId) => (await h.manager.data(connectionId)).db as never }, install)).toEqual({ state: 'already' });
   });
+
+  it.skipIf(!available)("makes drafts, never a published version, of texts found later while the owner drafts in Studio", async () => {
+    await h.stageApp(atelier('ember', '0.9.0', false));
+    expect((await h.install('ember', '0.9.0')).statusCode).toBe(200);
+    const emberId = (await h.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'ember').executeTakeFirstOrThrow()).id;
+    await h.stageApp(atelier('ember', '1.0.0', false));
+    expect((await h.inject({ method: 'POST', url: '/apps/ember/update', payload: { to: '1.0.0' } })).statusCode).toBe(200);
+    expect(await legalTextsRepo(h.meta).importMarker(emberId)).toMatchObject({ state: 'done', outcome: 'nothing' });
+    // The owner starts on the terms in Studio; the old table is filled meanwhile.
+    const drafted = await staff('admin', 'PUT', '/legal/apps/ember/drafts/terms', { body: 'Terms, being written' });
+    expect(drafted.statusCode, drafted.body).toBe(200);
+    await h.rows(`INSERT INTO ember_legal_versions (id, version, terms, privacy, published_by) VALUES (1, 1, 'Ember terms one', 'Ember privacy one', 'Grace')`);
+    await h.stageApp(atelier('ember', '1.0.1', false));
+    expect((await h.inject({ method: 'POST', url: '/apps/ember/update', payload: { to: '1.0.1' } })).statusCode).toBe(200);
+    // Nothing published that nobody pressed publish for: the owner's draft kept, the other text a draft beside it.
+    expect(await legalTextsRepo(h.meta).importMarker(emberId)).toMatchObject({ state: 'done', outcome: 'drafts', versions: 0 });
+    expect(await legalTextsRepo(h.meta).history(emberId)).toEqual([]);
+    expect(Object.fromEntries((await legalTextsRepo(h.meta).drafts(emberId)).map((one) => [one.kind, one.body]))).toEqual({ terms: 'Terms, being written', privacy: 'Ember privacy one' });
+  });
 });
