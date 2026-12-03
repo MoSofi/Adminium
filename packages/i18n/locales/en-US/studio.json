@@ -806,6 +806,7 @@
         "addsColumns": "{count, plural, one {Adds # column:} other {Adds # columns:}}",
         "widens": "Makes {column} wider, from {from} to {to}.",
         "setIdentity": "{column} numbers new rows by itself.",
+        "dropNotNull": "{column} may be left empty again.",
         "enumValues": "{column} also accepts {values}.",
         "addUnique": "{column} may no longer hold the same value twice.",
         "addUniqueWith": "{column} may no longer hold the same value twice for one {with}.",

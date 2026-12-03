@@ -816,6 +816,7 @@ export default {
         "addsColumns": "{count, plural, other {添加 # 列：}}",
         "widens": "将 {column} 从 {from} 加宽为 {to}。",
         "setIdentity": "{column} 会自动为新行编号。",
+        "dropNotNull": "{column} 可以再次留空。",
         "enumValues": "{column} 还接受 {values}。",
         "addUnique": "{column} 不再允许出现重复的值。",
         "addUniqueWith": "对同一个 {with}，{column} 不再允许出现重复的值。",

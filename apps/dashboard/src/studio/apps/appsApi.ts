@@ -1163,7 +1163,7 @@ export interface PlannedAppTable {
   /** From an earlier install that used the table it found rather than making it. */
   adopted?: true;
   edits: {
-    kind: 'add-column' | 'widen' | 'set-identity' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link' | 'drop-unique';
+    kind: 'add-column' | 'widen' | 'set-identity' | 'drop-not-null' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link' | 'drop-unique';
     column: string;
     from?: string;
     to?: string;

@@ -2541,6 +2541,19 @@ reached through the order (`"via": ["order_id", "customer_id"]`).
 `keep` is not [`states.noDelete`](#states): that refuses a delete of a row in some states (a sent
 invoice is voided, not deleted) and says nothing of the law. Needs Adminium 0.3.38.
 
+### A column made optional
+
+A new version may let a column of the app's own table be empty that the version before required
+(`"nullable": true` where it had none, often with [`requiredWhen`](#column-rules) to ask for it only
+on a condition). The update makes the column nullable in the database before it writes the new
+version's rules, and the update's review lists it ("may be left empty again"), beside its other
+changes to the tables. It loses nothing and changes no value. Only on a table the app made itself
+and its installed version declared; never on a table it took over or shares, never a key, and
+never the other way: an update makes no column required. A column the installed version already
+let be empty that the table keeps `NOT NULL` (someone made it so by hand) stays as it is, and the
+review says so. An update that stopped at its rules on an older Adminium (`"email" is never empty
+already`) finishes when it is run again. Needs Adminium 0.3.87.
+
 ### Retired columns
 
 An update never drops a column: one a new version leaves out stays in the table with what it

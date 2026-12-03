@@ -806,6 +806,7 @@
         "addsColumns": "{count, plural, one {Tilføjer # kolonne:} other {Tilføjer # kolonner:}}",
         "widens": "Gør {column} bredere, fra {from} til {to}.",
         "setIdentity": "{column} nummererer selv nye rækker.",
+        "dropNotNull": "{column} må igen stå tom.",
         "enumValues": "{column} accepterer også {values}.",
         "addUnique": "{column} må ikke længere indeholde samme værdi to gange.",
         "addUniqueWith": "{column} må ikke længere indeholde samme værdi to gange for samme {with}.",

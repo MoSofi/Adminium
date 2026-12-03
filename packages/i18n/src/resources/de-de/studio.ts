@@ -816,6 +816,7 @@ export default {
         "addsColumns": "{count, plural, one {Fügt # Spalte hinzu:} other {Fügt # Spalten hinzu:}}",
         "widens": "Macht {column} breiter, von {from} auf {to}.",
         "setIdentity": "{column} nummeriert neue Zeilen selbst.",
+        "dropNotNull": "{column} darf wieder leer bleiben.",
         "enumValues": "{column} akzeptiert zusätzlich {values}.",
         "addUnique": "{column} darf denselben Wert nicht mehr zweimal enthalten.",
         "addUniqueWith": "{column} darf pro {with} denselben Wert nicht mehr zweimal enthalten.",

@@ -806,6 +806,7 @@
         "addsColumns": "{count, plural, one {Přidá # sloupec:} few {Přidá # sloupce:} many {Přidá # sloupce:} other {Přidá # sloupců:}}",
         "widens": "Rozšíří {column} z {from} na {to}.",
         "setIdentity": "{column} čísluje nové řádky sám.",
+        "dropNotNull": "{column} může opět zůstat prázdný.",
         "enumValues": "{column} přijímá také {values}.",
         "addUnique": "{column} už nesmí obsahovat stejnou hodnotu dvakrát.",
         "addUniqueWith": "{column} už nesmí obsahovat stejnou hodnotu dvakrát pro jeden {with}.",
