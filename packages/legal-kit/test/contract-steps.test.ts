@@ -223,6 +223,25 @@ describe('contractSteps', () => {
     expect(parse(two.markdown)).toEqual(two.blocks);
   });
 
+  it('never lets a name without a safe address make a link of its own', () => {
+    const forged = contractSteps('order', 'en-US', {
+      stored: true,
+      page: { name: '[Orders](https://evil.example/x)' },
+      codes: [{ name: '[Trusted](https://evil.example)' }, { name: '[Code](https://evil.example/c)', href: 'javascript:alert(1)' }],
+    });
+    const links = forged.blocks.flatMap((block) => (block.kind === 'para' ? block.text : block.kind === 'list' ? block.items.flat() : [])).filter((part) => part.kind === 'link');
+    expect(links).toEqual([]);
+    expect(forged.markdown).not.toContain('](');
+    expect(forged.codes).toBe('We subscribe to these codes of conduct: (Trusted)(https://evil.example) and (Code)(https://evil.example/c).');
+    expect(parse(forged.markdown)).toEqual(forged.blocks);
+  });
+
+  it('counts codes as not said when every name given is blank', () => {
+    const blank = contractSteps('order', 'en-US', { codes: [{ name: '  ' }] });
+    expect(blank.codes).toBeNull();
+    expect(blank.missing).toContain('codes');
+  });
+
   it('words a quote by its own steps, press and correction, a signed one with its signature', () => {
     const quote = contractSteps('acceptQuote', 'en-US');
     expect(quote.steps).toEqual(['Read the quote and its terms.', 'Check your details.', 'Press “Accept and pay”. This accepts the quote and makes the contract binding.']);

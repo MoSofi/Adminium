@@ -373,14 +373,14 @@ export const LANGUAGE_NAMES_IN: InEvery<InEvery<string>> = Object.fromEntries(
 /** A page the customer reaches their contract on: its name in the shopper's language and, to link it, its absolute address. */
 export interface ContractPage {
   name: string;
-  /** `https://…`; any other address names the page without a link. */
+  /** An absolute `https:`, `http:`, `mailto:` or `tel:` address; any other address names the page without a link. */
   href?: string;
 }
 
 /** A code of conduct the owner subscribes to: its name and, to link it, its absolute address. */
 export interface CodeOfConduct {
   name: string;
-  /** `https://…`; any other address names the code without a link. */
+  /** An absolute `https:`, `http:`, `mailto:` or `tel:` address; any other address names the code without a link. */
   href?: string;
 }
 
@@ -444,11 +444,11 @@ const oneLine = (words: string): string => words.split(/\s+/).filter((part) => p
 /** Brackets and spaces percent-encoded, so the small Markdown reads the address whole. */
 const encoded = (href: string): string => href.replace(/[()[\]\s]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 
-/** A name, as a link where its address is one a link may go to. */
+/** A name, as a link where its address is one a link may go to; its brackets read as parentheses either way, so a name can never make a link of its own. */
 function named(name: string, href: string | undefined): string {
-  const words = oneLine(name);
+  const words = oneLine(name).replace(/\[/g, '(').replace(/\]/g, ')');
   const to = (href ?? '').trim();
-  return linkable(to) ? `[${words.replace(/\[/g, '(').replace(/\]/g, ')')}](${encoded(to)})` : words;
+  return linkable(to) ? `[${words}](${encoded(to)})` : words;
 }
 
 /** Items joined the way a sentence in this language lists them. */
@@ -515,7 +515,7 @@ export function contractSteps(kind: ContractKind, locale: Locale, facts: Contrac
     access: facts.email !== undefined || (facts.page !== undefined && oneLine(facts.page.name) !== ''),
     correct: true,
     languages: languagesLine !== null,
-    codes: facts.codes !== undefined,
+    codes: facts.codes !== undefined && (facts.codes.length === 0 || codes.length > 0),
   };
   const text = (line: string | null): string | null => (line === null ? null : plain(inline(line)));
   return {

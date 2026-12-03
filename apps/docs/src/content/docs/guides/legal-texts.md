@@ -315,7 +315,7 @@ only facts:
 | `steps` | The checkout's own steps before the button, in order, already in the shopper's language (at most 12). Left out: the kit's steps for the kind. The press of the button, with the kind's own button words, always follows. |
 | `stored` | Whether the business keeps the contract text after the contract is made. An app that keeps its orders: `true`. |
 | `email` | Whether the confirmation e-mail carries the contract and the terms (`legalEmailParts` in it): `true` also lists the confirmation as the last step. |
-| `page` | `{ name, href? }`: the page where the customer sees their contract later. `href` must be an absolute `https://` address to be a link. Never with `stored: false`. |
+| `page` | `{ name, href? }`: the page where the customer sees their contract later. `href` must be an absolute `https:`, `http:`, `mailto:` or `tel:` address to be a link. Never with `stored: false`. |
 | `languages` | The shop's languages, as locale tags. Named in the page's language ("Englisch und Deutsch"). |
 | `codes` | `[{ name, href? }]`: the codes of conduct the owner subscribes to; `[]` for none. |
 
