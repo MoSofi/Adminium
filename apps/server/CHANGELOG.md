@@ -1,5 +1,28 @@
 # @adminium/server
 
+## 0.3.87
+
+### Patch Changes
+
+- 65f3972: **An app update can make a column optional again.** When a new version of an app lets a column of its own table be empty that the version before required (often asked for only on a condition, `requiredWhen`), the update now makes the column nullable in your database before it writes the new rules, and the update's review lists it as "may be left empty again". It changes no value and loses nothing; an update never makes a column required. Before, such an update stopped with "is never empty already" (the Online Shop's optional order email, updating from 0.2.27 or earlier), and running it again failed the same way: run it again now and it finishes.
+- 665f428: **A table with a before hook judges a change on what the writer saw again.** On a table whose writes run through a before hook (every table that records the legal texts an order was placed under, an outbox, a project hook), the state a screen loaded and the columns a form showed were lost on the way to the database. So an undo of a status move (packed back to paid) was refused as if it named no state, and a stale screen's move or a form that loaded a value someone has changed since was made instead of refused. Both now behave as they do on a table without a hook.
+- 3d3a602: **A shop outside the EU is no longer told it lacks EU-only legal texts.** The legal kit's EU switch (`eu_on`) is 1 while the EU parts show and empty while they do not, and Adminium read that empty value as "not said", so it counted the terms and withdrawal information as needed for a business with a country outside the EU. An empty value of a column Adminium works out itself (a formula, like `eu_on`) now reads as "off"; an empty yes/no the owner fills in still reads as "not said". No country set still shows the EU parts. The legal kit adds `euLegalSwitch()` for the manifest's `legal.eu` and `EU_SWITCH_FLOOR` (0.3.87).
+- 71f5419: **An app's earlier legal texts are copied after its starting rows.** An update that brings a table of legal-text versions together with its first rows now copies them into Adminium: the copy used to run before the rows were written, found the table empty, and was never tried again. A copy that finds nothing now runs again on the next update, as long as the install has no version of its texts in Adminium yet.
+- Updated dependencies [65f3972]
+- Updated dependencies [0caebe5]
+- Updated dependencies [0caebe5]
+  - @adminium/manifest@0.3.87
+  - @adminium/i18n@0.3.87
+  - @adminium/skin-kit@0.3.87
+  - @adminium/engine@0.3.87
+  - @adminium/llm@0.3.87
+  - @adminium/adapter-mysql@0.3.87
+  - @adminium/adapter-postgres@0.3.87
+  - @adminium/adapter-sqlite@0.3.87
+  - @adminium/schema-import@0.3.87
+  - @adminium/add-on-contracts@0.3.87
+  - @adminium/meta@0.3.87
+
 ## 0.3.86
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 # @adminium/meta
 
+## 0.3.87
+
 ## 0.3.86
 
 ### Patch Changes

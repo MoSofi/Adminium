@@ -1,5 +1,22 @@
 # @adminium/dashboard
 
+## 0.3.87
+
+### Patch Changes
+
+- 65f3972: **An app update can make a column optional again.** When a new version of an app lets a column of its own table be empty that the version before required (often asked for only on a condition, `requiredWhen`), the update now makes the column nullable in your database before it writes the new rules, and the update's review lists it as "may be left empty again". It changes no value and loses nothing; an update never makes a column required. Before, such an update stopped with "is never empty already" (the Online Shop's optional order email, updating from 0.2.27 or earlier), and running it again failed the same way: run it again now and it finishes.
+- Updated dependencies [65f3972]
+- Updated dependencies [3d3a602]
+- Updated dependencies [50e9293]
+  - @adminium/i18n@0.3.87
+  - @adminium/legal-kit@0.3.87
+  - @adminium/widgets@0.3.87
+  - @adminium/charts@0.3.87
+  - @adminium/engine@0.3.87
+  - @adminium/add-on-contracts@0.3.87
+  - @adminium/tokens@0.3.87
+  - @adminium/ui@0.3.87
+
 ## 0.3.86
 
 ### Patch Changes
