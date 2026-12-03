@@ -1,5 +1,12 @@
 # @adminium/legal-kit
 
+## 0.3.87
+
+### Patch Changes
+
+- 3d3a602: **A shop outside the EU is no longer told it lacks EU-only legal texts.** The legal kit's EU switch (`eu_on`) is 1 while the EU parts show and empty while they do not, and Adminium read that empty value as "not said", so it counted the terms and withdrawal information as needed for a business with a country outside the EU. An empty value of a column Adminium works out itself (a formula, like `eu_on`) now reads as "off"; an empty yes/no the owner fills in still reads as "not said". No country set still shows the EU parts. The legal kit adds `euLegalSwitch()` for the manifest's `legal.eu` and `EU_SWITCH_FLOOR` (0.3.87).
+- 50e9293: **The legal kit's e-mail parts can go only to an order with a version.** `legalEmailParts(source, locale, { onlyVersioned: true })` (and `legalEmailIntro`) send every block only to an order placed under a version of the legal texts, so an order taken before the shop kept its texts with Adminium gets none of them instead of a withdrawal heading over "not written yet". `versionSource()` now names that variable (`order.legal.version` for `versionSource('order.legal')`); a string names another one. Apps no longer edit the blocks by hand.
+
 ## 0.3.86
 
 ### Patch Changes
