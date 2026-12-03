@@ -91,7 +91,8 @@ export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop
   `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page. It is never natively
   disabled: `busy` keeps focus while a press runs, `unavailable` keeps it in the tab order with `aria-disabled` and
   the app's reason (`reasonId`) as its description, and swallows the press; `icon` is a decorative picture before the
-  words, hidden from screen readers.
+  words, hidden from screen readers. Style the unavailable button with `.kit-contract[aria-disabled="true"]`: a
+  `.kit-contract:disabled` rule matches nothing.
 - **The container.** The container the contract names (`container`) must be declared by an element of the app that
   holds the slots, or a skin's `@container` rules never match; and that element must not hold the app's fixed layers
   (toasts, sheets), which a container would place inside itself. Keep those beside it.
