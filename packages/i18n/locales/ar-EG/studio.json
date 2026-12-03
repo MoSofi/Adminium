@@ -806,6 +806,7 @@
         "addsColumns": "{count, plural, zero {لا يضيف أعمدة:} one {يضيف عمودًا واحدًا:} two {يضيف عمودين:} few {يضيف # أعمدة:} many {يضيف # عمودًا:} other {يضيف # عمود:}}",
         "widens": "يوسّع {column} من {from} إلى {to}.",
         "setIdentity": "يرقّم {column} الصفوف الجديدة تلقائيًا.",
+        "dropNotNull": "يمكن ترك {column} فارغًا مرة أخرى.",
         "enumValues": "يقبل {column} أيضًا {values}.",
         "addUnique": "لن يُسمح بعد الآن بتكرار القيمة نفسها في {column}.",
         "addUniqueWith": "لن يُسمح بعد الآن بتكرار القيمة نفسها في {column} لنفس {with}.",

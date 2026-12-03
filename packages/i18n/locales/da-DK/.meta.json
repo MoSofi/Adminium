@@ -31683,6 +31683,10 @@
     "status": "mt",
     "srcHash": "b0f9190a2af6"
   },
+  "studio.hostedApps.install.check.dropNotNull": {
+    "status": "mt",
+    "srcHash": "a42d98035817"
+  },
   "studio.hostedApps.install.check.dropUniqueWith": {
     "status": "mt",
     "srcHash": "3887ad430d29"

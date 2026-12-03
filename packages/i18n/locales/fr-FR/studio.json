@@ -806,6 +806,7 @@
         "addsColumns": "{count, plural, one {Ajoute # colonne :} other {Ajoute # colonnes :}}",
         "widens": "Élargit {column}, de {from} à {to}.",
         "setIdentity": "{column} numérote lui-même les nouvelles lignes.",
+        "dropNotNull": "{column} peut de nouveau rester vide.",
         "enumValues": "{column} accepte aussi {values}.",
         "addUnique": "{column} ne pourra plus contenir deux fois la même valeur.",
         "addUniqueWith": "{column} ne pourra plus contenir deux fois la même valeur pour un même {with}.",

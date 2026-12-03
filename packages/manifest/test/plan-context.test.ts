@@ -142,6 +142,52 @@ describe('a table this app made on an earlier install', () => {
     expect(plan.installable).toBe(true);
   });
 
+  it('lets an update make such a column of its own table optional, where the installed version required it', () => {
+    const tables = (tip: Record<string, unknown>) => [{ ref: 'payments', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'amount', type: 'money' }, tip] }];
+    const live = view([
+      {
+        ref: 'pos_payments',
+        columns: [
+          col('id', { isPrimaryKey: true, logicalType: 'integer', isIdentity: true, nullable: false }),
+          col('amount', { logicalType: 'decimal', nullable: false }),
+          col('tip', { logicalType: 'decimal', nullable: false }),
+          col('status', { logicalType: 'varchar', maxLength: 32, enumValues: ['paid', 'refunded'] }),
+        ],
+      },
+    ]);
+    const own = { payments: { table: 'pos_payments', owned: true, state: 'created' } };
+    const payments = (context: PlanContext) => planInstall(POS, live, context).tables?.find((t) => t.ref === 'payments');
+    // Required by the installed version: the update lets it be empty, and `amount`, still required, is left alone.
+    const update = payments(ctx({ records: own, installed: { requiredSchema: { tables: tables({ ref: 'tip', type: 'money' }) } } }));
+    expect(update?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+    expect(update?.stillRequired).toBeUndefined();
+    // Already optional in the installed version (the table was tightened by hand): left as it is, and said.
+    expect(payments(ctx({ records: own, installed: { requiredSchema: { tables: tables({ ref: 'tip', type: 'money', nullable: true }) } } }))?.stillRequired).toEqual(['tip']);
+    // A table the app took over, or one the installed version did not declare: never.
+    expect(payments(ctx({ records: { payments: { ...own.payments, owned: false } }, installed: { requiredSchema: { tables: tables({ ref: 'tip', type: 'money' }) } } }))?.edits).toEqual([]);
+    expect(payments(ctx({ records: own, installed: { requiredSchema: { tables: [] } } }))?.edits).toEqual([]);
+  });
+
+  it('lets an update make a column optional that the new version requires only on a condition', () => {
+    const conditional = {
+      ...POS,
+      requiredSchema: {
+        ...POS.requiredSchema,
+        tables: POS.requiredSchema!.tables.map((table) =>
+          table.ref !== 'payments'
+            ? table
+            : { ...table, columns: table.columns.map((column) => (column.ref === 'tip' ? { ...column, rules: { requiredWhen: { column: 'status', in: ['paid'] } } } : column)) },
+        ),
+      },
+    } as unknown as Manifest;
+    const plan = planInstall(
+      conditional,
+      view([{ ref: 'pos_payments', columns: [...PAYMENTS_FULL.slice(0, 2), col('tip', { logicalType: 'decimal', nullable: false }), PAYMENTS_FULL[3]!] }]),
+      ctx({ records: { payments: { table: 'pos_payments', owned: true, state: 'created' } }, installed: conditional }),
+    );
+    expect(plan.tables?.find((t) => t.ref === 'payments')?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+  });
+
   it('gives a column the unique rule it is declared with where the table says it lacks it, and only there', () => {
     const coded = {
       ...POS,

@@ -522,6 +522,8 @@ function EditsNote({ table }: { table: PlannedAppTable }) {
                   'column',
                   edit.column,
                 )
+              : edit.kind === 'drop-not-null'
+                ? withMono('studio:hostedApps.install.check.dropNotNull', '{column} may be left empty again.', 'column', edit.column)
               : edit.kind === 'add-link'
                 ? withMono('studio:hostedApps.install.check.addLink', '{column} is linked to {to}: it may only name a row that is there.', 'column', edit.column, { to: edit.to ?? '' })
               : edit.kind === 'drop-unique'

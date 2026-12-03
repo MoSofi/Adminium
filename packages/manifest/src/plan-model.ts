@@ -269,7 +269,15 @@ export interface PlanContext {
   installed?:
     | {
         requiredSchema?:
-          | { tables: readonly { ref: string; unique?: readonly (readonly string[])[] | undefined; shape?: string | undefined; builtOn?: string | undefined }[] }
+          | {
+              tables: readonly {
+                ref: string;
+                unique?: readonly (readonly string[])[] | undefined;
+                shape?: string | undefined;
+                builtOn?: string | undefined;
+                columns?: readonly { ref: string; nullable?: boolean | undefined }[] | undefined;
+              }[];
+            }
           | undefined;
       }
     | null
@@ -285,6 +293,12 @@ export type PlanEdit =
   | { kind: 'add-column'; column: string }
   | { kind: 'widen'; column: string; from: string; to: string }
   | { kind: 'set-identity'; column: string }
+  /**
+   * An update of the app's own table: the column the new version lets be
+   * empty, which the table still keeps NOT NULL, may be empty again. Never
+   * the other way round.
+   */
+  | { kind: 'drop-not-null'; column: string }
   | { kind: 'enum-values'; column: string; values: string[] }
   /**
    * The column must hold no value twice (with `with`: no two rows the same in
@@ -341,10 +355,12 @@ export interface InstallTablePlan {
   /** Columns that cannot be added this way, and why. */
   blocked: { column: string; reason: 'foreign-key' | 'primary-key' | 'unsupported-type' }[];
   /**
-   * Columns the app lets be empty that the table keeps NOT NULL. No edit
-   * here makes a column of a table that exists nullable, on any engine:
-   * the column stays as it is, and the person is told (Studio's Design
-   * view of the table changes it).
+   * Columns the app lets be empty that the table keeps NOT NULL and no edit
+   * here makes nullable (an install onto a table that is there, a table the
+   * app took over, a column the installed version already let be empty):
+   * the column stays as it is, and the person is told (Studio's Design view
+   * of the table changes it). An update of the app's own table makes such a
+   * column optional instead (`drop-not-null`).
    */
   stillRequired?: string[];
 }

@@ -417,6 +417,8 @@ export function editBodyFor(
             : { logicalType: 'varchar', maxLength: Number(width[1]) };
       } else if (edit.kind === 'set-identity') {
         entry.identity = true;
+      } else if (edit.kind === 'drop-not-null') {
+        entry.nullable = true;
       } else {
         entry.enumValues = [...edit.values];
       }
@@ -455,7 +457,7 @@ function liveUniqueName(model: DatabaseModel, tableId: string, columns: readonly
  * added, a unique set, an index) comes after, as it may name an added column.
  */
 function changesExistingColumn(kind: InstallTablePlan['edits'][number]['kind']): boolean {
-  return kind === 'widen' || kind === 'set-identity' || kind === 'enum-values';
+  return kind === 'widen' || kind === 'set-identity' || kind === 'enum-values' || kind === 'drop-not-null';
 }
 
 /**
@@ -534,6 +536,8 @@ function editWords(edit: InstallTablePlan['edits'][number]): string {
       return `widen "${edit.column}" from ${edit.from} to ${edit.to}`;
     case 'set-identity':
       return `number "${edit.column}" itself`;
+    case 'drop-not-null':
+      return `let "${edit.column}" be empty`;
     case 'enum-values':
       return `add ${edit.values.map((value) => `"${value}"`).join(', ')} to the values of "${edit.column}"`;
     case 'add-unique':
@@ -3904,6 +3908,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const resumedWider = installed.row.connectionId === null ? [] : await publicWiderOf({ manifest: resumed, connectionId: installed.row.connectionId, names: await appTablesRepo(deps.meta).realNames(installed.row.connectionId, key) });
       refusePublicWider(`"${key}" ${installed.row.version}`, resumedWider, input.body?.publicWider, await actor.can(PERMISSIONS.apiKeysManage));
       if (checkOnly) return null;
+      if (installed.row.connectionId !== null) await loosenResumed(key, resumed, installed.row.connectionId, installed.row.id, input, actor, host);
       return writeUpdated(actor, host, input, installed, {
         manifest: installed.document as Manifest,
         from: unfinished.fromVersion,
@@ -4539,6 +4544,33 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       await importLegalTexts({ meta: deps.meta, data: async (connectionId) => ((await data(connectionId)) as { db: LegalImportDeps['data'] extends (id: string) => Promise<infer Db> ? Db : never }).db, log: host.log }, install, names);
     } catch (error) {
       host.log.warn({ app: manifest.key, err: error }, 'the legal texts an earlier version kept were not copied: tried again on the next update');
+    }
+  }
+
+  /**
+   * AN UPDATE FINISHED AGAIN, ON A TABLE STILL HOLDING A COLUMN NOT NULL that
+   * the recorded version requires only on a condition (`requiredWhen`): an
+   * update from before Adminium made such a column optional stopped at its
+   * rules, and finishing it goes straight to them. The column is made
+   * optional first, as the update's tables step now does (`drop-not-null`),
+   * and nothing else is changed. A plan that cannot be made here leaves the
+   * finish to say what stops it, as before.
+   */
+  async function loosenResumed(key: string, manifest: Manifest, connectionId: string, installId: string, input: UpdateInput, actor: InstallActor, host: InstallHost): Promise<void> {
+    if (manifest.kind !== 'app' || deps.schemaTarget === undefined) return;
+    const conditional = (manifest.requiredSchema?.tables ?? []).some((table) => table.columns.some((column) => column.nullable === true && column.rules?.requiredWhen !== undefined));
+    if (!conditional) return;
+    try {
+      const checked = await checkedPlan(key, manifest, connectionId, 'updated', undefined, updateAnswers(input.body), undefined, installId);
+      const loosened = (checked.plan.tables ?? [])
+        .map((table) => ({ ...table, edits: table.edits.filter((edit) => edit.kind === 'drop-not-null') }))
+        .filter((table) => table.edits.length > 0);
+      if (loosened.length === 0) return;
+      const idOf = (model: DatabaseModel, name: string): string => tableIdIn(model, name);
+      await checked.target.edit(connectionId, (model) => editBodyFor(loosened, manifest, model, idOf, checked.plan.names ?? {}), { superAdmin: await actor.superAdmin(), createdBy: actor.id });
+      host.log.info({ app: key, columns: loosened.flatMap((table) => table.edits.map((edit) => `${table.ref}.${edit.column}`)) }, 'an update finished again made the columns it lets be empty optional');
+    } catch (error) {
+      host.log.warn({ app: key, err: error }, 'the columns an unfinished update lets be empty were left as they were');
     }
   }
 

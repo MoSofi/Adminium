@@ -816,6 +816,7 @@ export default {
         "addsColumns": "{count, plural, other {新增 # 欄：}}",
         "widens": "將 {column} 從 {from} 加寬為 {to}。",
         "setIdentity": "{column} 會自動為新資料列編號。",
+        "dropNotNull": "{column} 可再次留空。",
         "enumValues": "{column} 也接受 {values}。",
         "addUnique": "{column} 不再允許出現重複的值。",
         "addUniqueWith": "對同一個 {with}，{column} 不再允許出現重複的值。",
