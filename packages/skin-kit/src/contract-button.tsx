@@ -14,8 +14,25 @@
  * dropped. It takes no `style`: a token value is never written inline.
  * Draw it outside every slot. `@adminiumjs/skin-kit/contract.css` gives it the
  * same look with no skin on.
+ *
+ * It never takes the native `disabled`: a disabled button leaves the tab
+ * order, and in Chromium a pressed button that becomes disabled drops focus
+ * to the page, so a keyboard or screen-reader user loses their place while
+ * the press runs and after it fails. Instead:
+ *  - `busy`: a press is under way. The button keeps focus, says so
+ *    (`aria-busy`, `aria-disabled`), and swallows another press;
+ *  - `unavailable`: it can't be pressed yet (artwork missing, a field to
+ *    fill). It stays in the tab order, says so (`aria-disabled`), swallows
+ *    the press, form submission included, and names why (`reasonId`, the
+ *    id of the app's own words, read as its description).
+ * The app draws both states through its `--app-contract-*` tokens
+ * (`.kit-contract[aria-disabled="true"]`).
+ *
+ * `icon`: a small picture before the words (a lock, a cart). Decorative,
+ * hidden from screen readers, and inside the button, so the skin guard
+ * pins it with the rest.
  */
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { CONTRACT_BUTTON } from './locks.js';
 
 export interface ContractButtonProps {
@@ -23,9 +40,16 @@ export interface ContractButtonProps {
   children: string;
   type?: 'submit' | 'button';
   onClick?: () => void;
+  /** It can't be pressed now: stays focusable, says so, and swallows the press. */
+  unavailable?: boolean;
+  /** The id of the app's own words saying why it is unavailable: its description while it is. */
+  reasonId?: string;
+  /** The same as `unavailable` (the button is never natively disabled). */
   disabled?: boolean;
-  /** A press is under way: the button can't be pressed again, and says so to a screen reader. */
+  /** A press is under way: the button keeps focus, can't be pressed again, and says so to a screen reader. */
   busy?: boolean;
+  /** A decorative picture before the words; hidden from screen readers. */
+  icon?: ReactNode;
   /** The app's own classes, for layout. */
   className?: string;
   id?: string;
@@ -41,21 +65,55 @@ function ownClasses(className: string | undefined): string {
   return [CONTRACT_BUTTON.className, ...own].join(' ');
 }
 
-export function ContractButton({ children, type = 'submit', onClick, disabled = false, busy = false, className, id, form, name, value, 'aria-describedby': describedBy }: ContractButtonProps): ReactNode {
+/** The class of the decorative picture before the words. */
+export const CONTRACT_ICON_CLASS = 'kit-contract-icon';
+
+export function ContractButton({
+  children,
+  type = 'submit',
+  onClick,
+  unavailable = false,
+  reasonId,
+  disabled = false,
+  busy = false,
+  icon,
+  className,
+  id,
+  form,
+  name,
+  value,
+  'aria-describedby': describedBy,
+}: ContractButtonProps): ReactNode {
+  const off = unavailable || disabled;
+  const held = off || busy;
+  const described = [describedBy, off ? reasonId : undefined].filter((one): one is string => one !== undefined && one !== '').join(' ');
+  const press = (event: MouseEvent<HTMLButtonElement>): void => {
+    // A press while busy or unavailable does nothing: no second order, no form sent.
+    if (held) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.();
+  };
   return (
     <button
       type={type}
       className={ownClasses(className)}
       {...{ [CONTRACT_BUTTON.attribute]: '' }}
-      disabled={disabled || busy}
+      {...(held ? { 'aria-disabled': true } : {})}
       {...(busy ? { 'aria-busy': true } : {})}
-      {...(onClick === undefined ? {} : { onClick: () => onClick() })}
+      onClick={press}
       {...(id === undefined ? {} : { id })}
       {...(form === undefined ? {} : { form })}
       {...(name === undefined ? {} : { name })}
       {...(value === undefined ? {} : { value })}
-      {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}
+      {...(described === '' ? {} : { 'aria-describedby': described })}
     >
+      {icon === undefined || icon === null || icon === false ? null : (
+        <span className={CONTRACT_ICON_CLASS} aria-hidden="true">
+          {icon}
+        </span>
+      )}
       {children}
     </button>
   );

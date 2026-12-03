@@ -38,7 +38,7 @@ export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.j
 
 /** One run of rich text, or a list of them: the shared prop types (a paragraph may be marked `heading`). */
 export type { RichRun, RichBlock } from './props.js';
-export { ContractButton, type ContractButtonProps } from './contract-button.js';
+export { CONTRACT_ICON_CLASS, ContractButton, type ContractButtonProps } from './contract-button.js';
 
 /** A picture prop's value. */
 export interface PictureValue {

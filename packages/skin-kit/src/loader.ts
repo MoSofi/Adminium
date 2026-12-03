@@ -187,6 +187,15 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   // On a rules screen the app's main content keeps the app's own text faces.
   rule('[data-kit-rules-main]').style.setProperty('--font-text', 'var(--app-font-text)');
   rule('[data-kit-rules-main]').style.setProperty('--font-mono', 'var(--app-font-mono)');
+  /*
+   * …and its own face on the content itself. An app sets its face once, on an
+   * outer wrapper (`body { font-family: var(--font-text) }`): resolved there,
+   * in the skin's face, and inherited as that family by everything inside, so
+   * the tokens above alone change nothing for text that names no face. With
+   * no weight (`:where`), an app's own rule on the same element still wins;
+   * an app that declares no `--app-font-text` keeps what it inherits.
+   */
+  rule(':where([data-kit-rules-main])').style.setProperty('font-family', 'var(--app-font-text)');
   if (options.lockRulesHeadings === true) {
     rule('[data-kit-rules-main]').style.setProperty('--font-heading', lockedFace('heading'));
     rule('[data-kit-rules-main]').style.setProperty('--font-display', lockedFace('heading'));
