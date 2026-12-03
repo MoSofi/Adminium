@@ -180,12 +180,30 @@ describe('a table this app made on an earlier install', () => {
         ),
       },
     } as unknown as Manifest;
-    const plan = planInstall(
-      conditional,
-      view([{ ref: 'pos_payments', columns: [...PAYMENTS_FULL.slice(0, 2), col('tip', { logicalType: 'decimal', nullable: false }), PAYMENTS_FULL[3]!] }]),
-      ctx({ records: { payments: { table: 'pos_payments', owned: true, state: 'created' } }, installed: conditional }),
-    );
-    expect(plan.tables?.find((t) => t.ref === 'payments')?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+    const live = view([{ ref: 'pos_payments', columns: [...PAYMENTS_FULL.slice(0, 2), col('tip', { logicalType: 'decimal', nullable: false }), PAYMENTS_FULL[3]!] }]);
+    const own = { payments: { table: 'pos_payments', owned: true, state: 'created' } };
+    const payments = (context: PlanContext) => planInstall(conditional, live, context).tables?.find((t) => t.ref === 'payments');
+    // The installed version did not declare the column, or already let it be empty (the NOT NULL a person's, set in
+    // Studio): made optional all the same, as a condition cannot be kept on a column that is never empty — listed.
+    const undeclared = { requiredSchema: { tables: [{ ref: 'payments', columns: [{ ref: 'id' }, { ref: 'amount' }, { ref: 'status' }] }] } };
+    expect(payments(ctx({ records: own, installed: undeclared }))?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+    expect(payments(ctx({ records: own, installed: POS }))?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+    expect(payments(ctx({ records: own, installed: conditional }))?.edits).toEqual([{ kind: 'drop-not-null', column: 'tip' }]);
+  });
+
+  it("never makes a column optional on a table found here and used as it is, whatever the installed version said", () => {
+    const live = view([{ ref: 'pos_payments', columns: [...PAYMENTS_FULL.slice(0, 2), col('tip', { logicalType: 'decimal', nullable: false }), PAYMENTS_FULL[3]!] }]);
+    const required = { requiredSchema: { tables: [{ ref: 'payments', columns: [{ ref: 'id' }, { ref: 'amount' }, { ref: 'tip' }, { ref: 'status' }] }] } };
+    // "Use the existing tables": no record of the app making it.
+    const reused = planInstall(POS, live, ctx({ installed: required, choices: { payments: { action: 'reuse' } } })).tables?.find((t) => t.ref === 'payments');
+    expect(reused).toMatchObject({ class: 'taken', action: 'reuse' });
+    expect(reused?.edits).toEqual([]);
+    expect(reused?.stillRequired).toEqual(['tip']);
+    // A different prefix naming a hand-made table, the app's own record set aside.
+    const moved = view([{ ref: 'old_payments', columns: live.tables[0]!.columns }]);
+    const prefixed = planInstall(POS, moved, ctx({ installed: required, altPrefix: 'old_', records: { payments: { table: 'pos_payments', owned: true, state: 'created' } }, choices: { payments: { action: 'reuse' } } })).tables?.find((t) => t.ref === 'payments');
+    expect(prefixed).toMatchObject({ class: 'taken', action: 'reuse' });
+    expect(prefixed?.edits).toEqual([]);
   });
 
   it('gives a column the unique rule it is declared with where the table says it lacks it, and only there', () => {
