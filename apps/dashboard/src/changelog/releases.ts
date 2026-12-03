@@ -67,6 +67,20 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.87',
+    date: '2026-12-03',
+    title: 'App updates that finish, and undo on order tables again',
+    summary:
+      'An app update that makes a column optional now finishes, an order can be taken back a step again on tables that record their legal texts, and a shop outside the EU is no longer told it lacks EU-only texts.',
+    changes: [
+      { tag: 'Fixed', text: 'Updating an app whose new version lets a column be empty that the old one required (the Online Shop’s order e-mail, from 0.2.27 or earlier) stopped with “is never empty already”, and updating again failed the same way. The update now makes the column optional in your database and finishes; its review lists the change. An update never makes a column required.' },
+      { tag: 'Fixed', text: 'On a table that records the legal texts an order was placed under, taking an order back a step (packed back to paid) was refused, and a change made from a screen that was out of date went through. Both work as on any other table again.' },
+      { tag: 'Fixed', text: 'A shop whose country is outside the EU was told it lacked its terms and withdrawal information. Only shops in the EU, with no country set, or that say they sell to the EU are asked for them now.' },
+      { tag: 'Fixed', text: 'An app update that brings a table of earlier legal texts together with its first rows now copies them into Studio › Legal texts. One that found nothing to copy tries again on the next update.' },
+      { tag: 'Improved', text: 'For app makers: the public client reads an install’s legal texts and knows the “texts changed” refusal; the legal kit can send its e-mail parts only to orders with a version; the skin kit’s contract button keeps keyboard focus while it is busy or unavailable.' },
+    ],
+  },
+  {
     version: '0.3.86',
     date: '2026-12-02',
     title: 'Legal texts for each app, kept in Studio',
