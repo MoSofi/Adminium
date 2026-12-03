@@ -1604,6 +1604,12 @@ export const updateAppReply = z.object({
   to: z.string(),
   /** Older version directories removed once the update succeeded. */
   pruned: z.array(z.string()),
+  /**
+   * An update finished again: the columns (`table.column`, by the app's
+   * names) it made optional before finishing, as the update's review lists a
+   * `drop-not-null` step. Absent when it made none.
+   */
+  loosened: z.array(z.string()).optional(),
 });
 
 export const stagedAppParams = z.object({

@@ -173142,6 +173142,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "loosened": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [

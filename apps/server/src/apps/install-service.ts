@@ -3908,14 +3908,15 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const resumedWider = installed.row.connectionId === null ? [] : await publicWiderOf({ manifest: resumed, connectionId: installed.row.connectionId, names: await appTablesRepo(deps.meta).realNames(installed.row.connectionId, key) });
       refusePublicWider(`"${key}" ${installed.row.version}`, resumedWider, input.body?.publicWider, await actor.can(PERMISSIONS.apiKeysManage));
       if (checkOnly) return null;
-      if (installed.row.connectionId !== null) await loosenResumed(key, resumed, installed.row.connectionId, installed.row.id, input, actor, host);
-      return writeUpdated(actor, host, input, installed, {
+      const loosened = installed.row.connectionId === null ? [] : await loosenResumed(key, resumed, installed.row.connectionId, installed.row.id, input, actor, host);
+      const finished = await writeUpdated(actor, host, input, installed, {
         manifest: installed.document as Manifest,
         from: unfinished.fromVersion,
         to: installed.row.version,
         fromTables: unfinished.fromTables,
         wider: new Map(resumedWider.map((entry) => [entry.ref, entry.reasons])),
       });
+      return loosened.length === 0 ? finished : { ...finished, loosened };
     }
     if (unfinished !== null && !checkOnly) await updates.finish(installed.row.id);
 
@@ -4557,24 +4558,29 @@ export function createAppInstallService(deps: AppRoutesDeps) {
    * update from before Adminium made such a column optional stopped at its
    * rules, and finishing it goes straight to them. The column is made
    * optional first, as the update's tables step now does (`drop-not-null`),
-   * and nothing else is changed. A plan that cannot be made here leaves the
-   * finish to say what stops it, as before.
+   * and nothing else is changed: only on a table the app made, as the
+   * update's own plan would. What it made optional (`table.column`, by the
+   * app's names) is logged and said in the reply (`loosened`). A plan that
+   * cannot be made here leaves the finish to say what stops it, as before.
    */
-  async function loosenResumed(key: string, manifest: Manifest, connectionId: string, installId: string, input: UpdateInput, actor: InstallActor, host: InstallHost): Promise<void> {
-    if (manifest.kind !== 'app' || deps.schemaTarget === undefined) return;
+  async function loosenResumed(key: string, manifest: Manifest, connectionId: string, installId: string, input: UpdateInput, actor: InstallActor, host: InstallHost): Promise<string[]> {
+    if (manifest.kind !== 'app' || deps.schemaTarget === undefined) return [];
     const conditional = (manifest.requiredSchema?.tables ?? []).some((table) => table.columns.some((column) => column.nullable === true && column.rules?.requiredWhen !== undefined));
-    if (!conditional) return;
+    if (!conditional) return [];
     try {
       const checked = await checkedPlan(key, manifest, connectionId, 'updated', undefined, updateAnswers(input.body), undefined, installId);
       const loosened = (checked.plan.tables ?? [])
         .map((table) => ({ ...table, edits: table.edits.filter((edit) => edit.kind === 'drop-not-null') }))
         .filter((table) => table.edits.length > 0);
-      if (loosened.length === 0) return;
+      if (loosened.length === 0) return [];
       const idOf = (model: DatabaseModel, name: string): string => tableIdIn(model, name);
       await checked.target.edit(connectionId, (model) => editBodyFor(loosened, manifest, model, idOf, checked.plan.names ?? {}), { superAdmin: await actor.superAdmin(), createdBy: actor.id });
-      host.log.info({ app: key, columns: loosened.flatMap((table) => table.edits.map((edit) => `${table.ref}.${edit.column}`)) }, 'an update finished again made the columns it lets be empty optional');
+      const columns = loosened.flatMap((table) => table.edits.map((edit) => `${table.ref}.${edit.column}`));
+      host.log.info({ app: key, columns }, 'an update finished again made the columns it lets be empty optional');
+      return columns;
     } catch (error) {
       host.log.warn({ app: key, err: error }, 'the columns an unfinished update lets be empty were left as they were');
+      return [];
     }
   }
 
