@@ -37,6 +37,9 @@ const NUMBERED = /^\s*\d{1,3}[.)]\s+(.*)$/;
 const LINK = /\[([^[\]\n]+)\]\(([^()[\]\s]+)\)/g;
 const SAFE = /^(https?:\/\/|mailto:|tel:)/i;
 
+/** Whether an address is one a link may go to: a web, e-mail or phone address. */
+export const linkable = (href: string): boolean => SAFE.test(href);
+
 /** A line's words, its links taken out where they are safe to follow. */
 export function inline(line: string): Inline[] {
   const out: Inline[] = [];
@@ -50,7 +53,7 @@ export function inline(line: string): Inline[] {
   for (const match of line.matchAll(LINK)) {
     push(line.slice(at, match.index));
     const [, words, href] = match as unknown as [string, string, string];
-    if (SAFE.test(href)) out.push({ kind: "link", text: words, href });
+    if (linkable(href)) out.push({ kind: "link", text: words, href });
     else push(`${words} (${href})`);
     at = (match.index ?? 0) + match[0].length;
   }

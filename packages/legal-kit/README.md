@@ -28,12 +28,43 @@ Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`
   § 312g(2) BGB (made to the customer's design, perishable, food for a set time, a stay, an event or a leisure
   booking on a set date). `NO_WITHDRAWAL_BASIS` names the exception.
 - `EARLY_START_REQUEST`: the customer's request to start a service inside the 14 days (§ 356(5), § 357a(2) BGB).
-- `ecommerceSteps(kind, locale, languages)`: the Art. 246c EGBGB information (the steps to the contract, whether its
-  text is kept, how to correct an entry, the languages), naming the kind's own button.
+- `contractSteps(kind, locale, facts)`: "How your contract is made", the Art. 246c EGBGB information, from the app's
+  own facts (below). `ecommerceSteps(kind, locale, languages)` is the earlier, fixed wording: it says the
+  confirmation e-mail carries the contract whatever the app does.
 - `CHECKOUT_WORDS`: the start of a checkout (§ 312j(1) BGB: where we deliver, how you can pay) and the summary's
   heading above the button (§ 312j(2) BGB).
 
 An app places these lines; it never words or translates them, and no skin can reach them.
+
+## How your contract is made
+
+Before the order, a shop tells the customer the technical steps to the contract, whether it keeps the contract text
+and whether the customer can reach it, how to correct an entry, the languages the contract can be made in and the
+codes of conduct it subscribes to (§ 312i(1) Nr. 2 BGB, Art. 246c EGBGB). `contractSteps(kind, locale, facts)`
+words it for `order`, `book`, `buy`, `acceptQuote` and `acceptQuoteAndSign`; the app gives only facts:
+
+```ts
+import { contractSteps } from '@adminiumjs/legal-kit';
+
+const block = contractSteps('order', 'de-DE', {
+  steps: ['Warenkorb', 'Lieferung', 'Zahlung', 'Prüfen'], // the checkout's own, in the shopper's language; or none
+  stored: true,                                         // the business keeps the contract text
+  email: true,                                          // the confirmation carries it and the terms
+  page: { name: 'Ihre Bestellungen', href: 'https://shop.example/orders' },
+  languages: ['de-DE', 'en-US'],
+  codes: [],                                            // none; or [{ name, href }]
+});
+block.title;    // "So kommt Ihr Vertrag zustande"
+block.steps;    // […, "Klicken Sie auf „Zahlungspflichtig bestellen“. …", "Wir bestätigen Ihre Bestellung per E-Mail."]
+block.blocks;   // the small Markdown's blocks, the page and the codes linked
+block.markdown; // the same as text
+block.missing;  // the points the facts left out: here none
+```
+
+A fact left out is not said, and `missing` names its point (`stored`, `access`, `languages`, `codes`). The press of the
+button always names the kind's own button words. `stored: false` with a `page` throws, as do more than 12 steps and
+`bookPrepaid`. A page or code links only an `https://` (or `http:`, `mailto:`, `tel:`) address. Draw it like a legal
+text, in the app's own faces and outside every skin slot, before the order: the confirmation e-mail need not repeat it.
 
 ## The business's own texts
 

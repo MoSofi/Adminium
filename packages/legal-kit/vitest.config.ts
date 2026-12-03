@@ -10,6 +10,6 @@ export default defineConfig({
   test: {
     ...workers(),
     include: ['test/**/*.test.ts'],
-    coverage: coverage({ statements: 100, branches: 98, functions: 100 }),
+    coverage: coverage({ statements: 100, branches: 99, functions: 100 }),
   },
 });

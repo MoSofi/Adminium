@@ -9,7 +9,7 @@
  */
 export { EU_LANGUAGES, LOCALES, isLocale, localeOf, type InEvery, type Locale } from './locales.js';
 export { GUARANTEE, MODEL_FORM, modelFormFor, traderLine, type BusinessIdentity, type Guarantee, type ModelForm } from './texts.js';
-export { inline, parse, sectionsOf, TOC_FROM, written, type Block, type Inline, type Section } from './markdown.js';
+export { inline, linkable, parse, sectionsOf, TOC_FROM, written, type Block, type Inline, type Section } from './markdown.js';
 export { EU_COLUMNS, EU_COUNTRIES, EU_SWITCH_FLOOR, euLegalSwitch, euOn, euOnFormula, isEuCountry, type EuColumns, type EuCountry } from './eu.js';
 export {
   checkWithdrawal,
@@ -48,3 +48,16 @@ export {
   type PaymentWay,
   type WithdrawalButtons,
 } from './lines.js';
+export {
+  CONTRACT_POINTS,
+  CONTRACT_STEP_WORDS,
+  CONTRACT_STEPS_MAX,
+  contractSteps,
+  LANGUAGE_NAMES_IN,
+  type CodeOfConduct,
+  type ContractFacts,
+  type ContractPage,
+  type ContractPoint,
+  type ContractStepWords,
+  type ContractSteps,
+} from './contract-steps.js';
