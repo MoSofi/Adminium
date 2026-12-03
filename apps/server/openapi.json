@@ -168166,6 +168166,7 @@
                                         "add-column",
                                         "widen",
                                         "set-identity",
+                                        "drop-not-null",
                                         "enum-values",
                                         "add-unique",
                                         "add-index",
