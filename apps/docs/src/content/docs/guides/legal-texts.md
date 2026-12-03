@@ -299,3 +299,48 @@ A `dailyCap` needs the outbox's status column to offer `held`.
 - The receipt carries no link, so a closed customer surface never stops it.
 
 The kit's fixed lines are product research, not legal advice, and still wait for a legal review.
+
+### Say how the contract is made
+
+Before a customer orders online, the shop must tell them how the contract is made (§ 312i(1) Nr. 2
+BGB with Art. 246c EGBGB): the technical steps to it, whether the shop keeps the contract text and
+whether the customer can reach it, how to correct an entry before the order, the languages the
+contract can be made in, and the codes of conduct the shop subscribes to. The legal kit's
+`contractSteps(kind, locale, facts)` (0.3.88 or later) words this block for each kind of contract
+(`order`, `book`, `buy`, `acceptQuote`, `acceptQuoteAndSign`), in the eight languages. The app gives
+only facts:
+
+| Fact | What it is |
+|---|---|
+| `steps` | The checkout's own steps before the button, in order, already in the shopper's language (at most 12). Left out: the kit's steps for the kind. The press of the button, with the kind's own button words, always follows. |
+| `stored` | Whether the business keeps the contract text after the contract is made. An app that keeps its orders: `true`. |
+| `email` | Whether the confirmation e-mail carries the contract and the terms (`legalEmailParts` in it): `true` also lists the confirmation as the last step. |
+| `page` | `{ name, href? }`: the page where the customer sees their contract later. `href` must be an absolute `https://` address to be a link. Never with `stored: false`. |
+| `languages` | The shop's languages, as locale tags. Named in the page's language ("Englisch und Deutsch"). |
+| `codes` | `[{ name, href? }]`: the codes of conduct the owner subscribes to; `[]` for none. |
+
+```ts
+import { contractSteps } from '@adminiumjs/legal-kit';
+
+// A shop order, with the checkout's own steps.
+const order = contractSteps('order', 'de-DE', {
+  steps: ['Warenkorb', 'Lieferung', 'Zahlung', 'Prüfen'],
+  stored: true,
+  email: true,
+  page: { name: 'Ihre Bestellungen', href: 'https://shop.example/orders' },
+  languages: ['de-DE', 'en-US'],
+  codes: [],
+});
+
+// A booking, with the kit's steps for the kind.
+const booking = contractSteps('book', 'en-US', { stored: true, email: true, languages: ['en-US', 'de-DE'] });
+```
+
+A fact left out is not said: the block never states what the app did not, and `missing` names the
+points it could not cover (`stored`, `access`, `languages`, `codes`), for the app's tests or an
+owner's warning. The result carries the title, each part as plain words (`steps`, `stored`,
+`correct`, `languages`, `codes`), and the same as the small Markdown's blocks (`blocks`, with a
+link where a page or a code has an address) and text (`markdown`), so the app draws it as it draws a
+legal text: in its own faces, outside every skin slot. Show it before the order, at the start of
+the checkout or beside its summary, and on the terms page. The law asks for it only before the
+order: the confirmation e-mail need not repeat it.

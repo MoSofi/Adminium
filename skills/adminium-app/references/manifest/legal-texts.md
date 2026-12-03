@@ -58,6 +58,12 @@ What Adminium does with it:
 paragraphs, lists, links); draw them as text, never as HTML. `parse` in
 [`@adminiumjs/legal-kit`](https://docs.adminium.dev/guides/legal-texts/#the-legal-kit) reads them.
 
+Before the order, a checkout also says how the contract is made: its steps, whether the text is kept
+and where the customer finds it, how to correct an entry, the languages and the codes of conduct
+(§ 312i(1) Nr. 2 BGB, Art. 246c EGBGB). That block is no legal text the owner writes: the legal
+kit's `contractSteps(kind, locale, facts)` words it from the app's facts (see
+[Say how the contract is made](https://docs.adminium.dev/guides/legal-texts/#say-how-the-contract-is-made)).
+
 An app's role may hold `legal:@:edit` to write and publish its own install's texts and business
 (see [Roles](https://docs.adminium.dev/reference/manifest/#roles)). An order keeps the version its customer was shown with the
 [`legalVersion`](https://docs.adminium.dev/reference/manifest/#column-rules) column rule, and its e-mails print that version with
