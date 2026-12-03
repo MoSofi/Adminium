@@ -5041,6 +5041,12 @@ making anything twice. It never stops an install or an update: a failure is logg
 and tried again on the next update. If the owner already published texts in Studio, the earlier
 texts become drafts instead, and only for kinds the owner has no draft of.
 
+The copy runs after the update writes the starting rows (`seeds`) of the tables it brings, so a
+table of versions that arrives with the same update is read with its rows. A copy that found
+nothing (the table empty, the settings texts blank) runs again on the next update while the
+install has no version in Adminium. From Adminium 0.3.87: before, the copy ran before the starting
+rows and a copy that found nothing was never tried again.
+
 ## Shipping
 
 `shipping` says where an app's orders keep what a delivery company needs. It needs Adminium 0.3.72
