@@ -1,5 +1,19 @@
 # @adminium/dashboard
 
+## 0.3.88
+
+### Patch Changes
+
+- Updated dependencies [990c5e5]
+  - @adminium/legal-kit@0.3.88
+  - @adminium/add-on-contracts@0.3.88
+  - @adminium/charts@0.3.88
+  - @adminium/engine@0.3.88
+  - @adminium/i18n@0.3.88
+  - @adminium/tokens@0.3.88
+  - @adminium/ui@0.3.88
+  - @adminium/widgets@0.3.88
+
 ## 0.3.87
 
 ### Patch Changes

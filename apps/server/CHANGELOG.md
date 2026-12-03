@@ -1,5 +1,21 @@
 # @adminium/server
 
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/adapter-mysql@0.3.88
+  - @adminium/adapter-postgres@0.3.88
+  - @adminium/adapter-sqlite@0.3.88
+  - @adminium/add-on-contracts@0.3.88
+  - @adminium/engine@0.3.88
+  - @adminium/i18n@0.3.88
+  - @adminium/llm@0.3.88
+  - @adminium/manifest@0.3.88
+  - @adminium/meta@0.3.88
+  - @adminium/schema-import@0.3.88
+  - @adminium/skin-kit@0.3.88
+
 ## 0.3.87
 
 ### Patch Changes
