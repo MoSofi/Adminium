@@ -73,6 +73,12 @@ export interface LegalInstall {
   legal: Legal | null;
   /** The app's name, as its manifest says. */
   name: string;
+  /**
+   * Whether the column `legal.eu` names is one Adminium works out (a
+   * `formula` rule of the app's own column): its empty value is then the
+   * formula's "no", not an owner who has not said. Absent: not known, so not.
+   */
+  euWorkedOut?: boolean | undefined;
 }
 
 /** The install's `legal` block, read from its stored manifest; null when it has none (or one this server cannot read). */
@@ -83,16 +89,34 @@ export function legalWordOf(document: unknown): Legal | null {
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Whether the app's own manifest works the EU switch out itself: `legal.eu`
+ * names a column of its tables with a `formula` rule (the legal kit's
+ * `eu_on`, 1 or empty). False for a plain yes/no the owner fills in.
+ */
+export function euWorkedOutOf(document: unknown, legal: Legal | null): boolean {
+  const eu = legal?.eu;
+  if (eu === undefined) return false;
+  const tables = (document as { requiredSchema?: { tables?: unknown } } | null | undefined)?.requiredSchema?.tables;
+  if (!Array.isArray(tables)) return false;
+  const table = (tables as { ref?: unknown; columns?: unknown }[]).find((one) => one.ref === eu.table);
+  const columns = Array.isArray(table?.columns) ? (table.columns as { ref?: unknown; rules?: { formula?: unknown } }[]) : [];
+  const column = columns.find((one) => one.ref === eu.column);
+  return column?.rules?.formula !== undefined;
+}
+
 export function legalInstallOf(install: InstalledManifest): LegalInstall {
   const name = (install.document as { name?: unknown } | null)?.name;
+  const legal = legalWordOf(install.document);
   return {
     id: install.row.id,
     key: install.row.manifestKey,
     slug: install.row.instanceSlug,
     address: grantKeyOf(install.row),
     connectionId: install.row.connectionId,
-    legal: legalWordOf(install.document),
+    legal,
     name: typeof name === 'string' ? name : install.row.manifestKey,
+    euWorkedOut: euWorkedOutOf(install.document, legal),
   };
 }
 

@@ -43,7 +43,10 @@ const CHUNK = 8;
 /**
  * The `eu_on` formula: 1 while the EU parts show, empty (`div` by zero is
  * empty) while they do not. On while the owner says yes, or while they said
- * nothing and the country is in the EU or not set.
+ * nothing and the country is in the EU or not set. Empty, never 0: an e-mail
+ * block shown only with it (`onlyWith`) is dropped for an empty value and
+ * kept for any other, 0 included. Adminium reads the empty value of this
+ * worked-out column as "off" (from {@link EU_SWITCH_FLOOR}).
  *
  * Adminium stores codes as typed, so the formula matches the upper-case codes
  * an app's country list offers.
@@ -60,6 +63,27 @@ export function euOnFormula(columns: EuColumns = EU_COLUMNS): Record<string, unk
   }
   const yes = { or: [{ eq: [columns.switch, true] }, followsCountry] };
   return { if: [yes, 1, { div: [0, 0] }] };
+}
+
+/**
+ * The first Adminium that reads an empty `eu_on` as "the EU parts are off".
+ * `legal.eu` may name `eu_on` (`euLegalSwitch`) on it or later: an empty
+ * value of a column Adminium works out is the formula's no. An older one
+ * reads empty as "not said" and counts the EU-only texts as needed, so an
+ * app that must still run there points `legal.eu` at a column that answers
+ * 0 (`coalesce(eu_on, 0)`) instead.
+ */
+export const EU_SWITCH_FLOOR = '0.3.87';
+
+/**
+ * What an app's manifest names as `legal.eu`: the settings formula column
+ * (`eu_on`) that says whether the EU parts show. With it, the texts only the
+ * EU asks for (`legal.whenEu`) count as needed while the parts show: no
+ * country set, a country in the EU, or the owner's yes; not for a business
+ * outside the EU that has not said yes. Needs {@link EU_SWITCH_FLOOR}.
+ */
+export function euLegalSwitch(table = 'settings', column = 'eu_on'): { table: string; column: string } {
+  return { table, column };
 }
 
 /** The same rule as `euOnFormula`, for a browser or a test: whether the EU parts show. */

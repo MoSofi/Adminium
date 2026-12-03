@@ -10,7 +10,7 @@
 export { EU_LANGUAGES, LOCALES, isLocale, localeOf, type InEvery, type Locale } from './locales.js';
 export { GUARANTEE, MODEL_FORM, modelFormFor, traderLine, type BusinessIdentity, type Guarantee, type ModelForm } from './texts.js';
 export { inline, parse, sectionsOf, TOC_FROM, written, type Block, type Inline, type Section } from './markdown.js';
-export { EU_COLUMNS, EU_COUNTRIES, euOn, euOnFormula, isEuCountry, type EuColumns, type EuCountry } from './eu.js';
+export { EU_COLUMNS, EU_COUNTRIES, EU_SWITCH_FLOOR, euLegalSwitch, euOn, euOnFormula, isEuCountry, type EuColumns, type EuCountry } from './eu.js';
 export {
   checkWithdrawal,
   fieldProblem,

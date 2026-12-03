@@ -10,7 +10,11 @@
  *
  * The same live read answers whether the install sells to consumers in the
  * EU (`legal.eu`): a yes/no in its settings row; unreadable is "not known",
- * which counts the EU texts as needed.
+ * which counts the EU texts as needed. An empty value is "not said" (needed
+ * too), except in a column Adminium works out (a `formula`, the legal kit's
+ * `eu_on`: 1 while the EU parts show, empty while they do not), where empty
+ * is the formula's "no". The kit's rule: no country set shows the EU parts;
+ * a country outside the EU, unless the owner says yes, does not.
  */
 import type { LegalIdentitySource } from '@adminium/manifest';
 import { legalTextsRepo, snapshotsRepo, type LegalIdentity, type MetaDb } from '@adminium/meta';
@@ -98,5 +102,6 @@ export async function sellsInEuOf(deps: IdentityDeps, install: LegalInstall): Pr
   const value = row[switched.column];
   if (value === true || value === 1 || value === '1' || value === 't' || value === 'true') return true;
   if (value === false || value === 0 || value === '0' || value === 'f' || value === 'false') return false;
+  if ((value === null || value === undefined || value === '') && install.euWorkedOut === true) return false;
   return null;
 }

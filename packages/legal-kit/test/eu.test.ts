@@ -9,7 +9,7 @@
 import { evaluateFormula, type FormulaExpr } from '@adminium/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { EU_COUNTRIES, euOn, euOnFormula, isEuCountry } from '../src/index.js';
+import { EU_COUNTRIES, EU_SWITCH_FLOOR, euLegalSwitch, euOn, euOnFormula, isEuCountry } from '../src/index.js';
 
 const SWITCHES = [true, false, null] as const;
 const COUNTRIES = ['DE', 'FR', 'SE', 'US', 'GB', 'CH', null, '', 'de'] as const;
@@ -48,5 +48,20 @@ describe('the EU switch', () => {
     const none = euOnFormula({ switch: 'sells_eu', country: null });
     expect(JSON.stringify(none)).not.toContain('home_country');
     for (const sells_eu of SWITCHES) expect(shown(none, { sells_eu })).toBe(sells_eu !== false);
+  });
+
+  it('answers empty, never 0, while the parts are off: a block shown only with it is dropped', () => {
+    const formula = euOnFormula();
+    for (const [sells_eu, home_country] of [[null, 'US'], [false, 'DE'], [false, null]] as const) {
+      const value = evaluateFormula(formula as FormulaExpr, { sells_eu, home_country }, 0);
+      expect(value === null || value === '', `${String(sells_eu)} / ${String(home_country)}: ${String(value)}`).toBe(true);
+    }
+    expect(evaluateFormula(formula as FormulaExpr, { sells_eu: null, home_country: null }, 0)).toBe('1');
+  });
+
+  it('names the worked-out column as the manifest\'s switch, for the Adminium that reads its empty as off', () => {
+    expect(euLegalSwitch()).toEqual({ table: 'settings', column: 'eu_on' });
+    expect(euLegalSwitch('practice')).toEqual({ table: 'practice', column: 'eu_on' });
+    expect(EU_SWITCH_FLOOR).toBe('0.3.87');
   });
 });

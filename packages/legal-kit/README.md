@@ -47,6 +47,13 @@ Markdown: `parse(text)` gives blocks (headings, paragraphs, lists, links to web,
 they said nothing and the business's country is in the EU **or not set yet**. `euOn(sellsEu, country)` is the same
 rule for a browser. `EU_COUNTRIES` lists the 27 member states.
 
+The formula answers 1 while the parts show and empty while they do not (empty, never 0, so an e-mail block shown
+only with it is dropped). Name it as the manifest's `legal.eu` with `euLegalSwitch()` (`{ table: 'settings',
+column: 'eu_on' }`): Adminium **0.3.87** or later (`EU_SWITCH_FLOOR`) reads the empty value of a column it works out
+as "off", so a business outside the EU is not told it lacks the texts only the EU asks for (`legal.whenEu`). No
+country set still shows the EU parts. An older Adminium reads empty as "not said" and counts those texts as needed:
+an app that must run there names a column that answers 0 instead (`coalesce(eu_on, 0)`).
+
 ## "Cancel a contract"
 
 ```ts
