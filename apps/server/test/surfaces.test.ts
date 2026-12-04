@@ -204,6 +204,15 @@ describe('surface.json — the build-emitted nav contract', () => {
     expect(parsed?.nav[1]?.path).toBe('');
   });
 
+  it('keeps the right a row asks for as written; one that is no string hides the row', () => {
+    const withRight = { ...ok, nav: [{ ...ok.nav[0], requires: 'table:@settings:update' }, { ...ok.nav[1], requires: 42 }] };
+    const parsed = parseSurfaceManifest(JSON.stringify(withRight));
+    expect(parsed?.nav[0]?.requires).toBe('table:@settings:update');
+    // Not a string: kept as an empty right, which nobody holds.
+    expect(parsed?.nav[1]?.requires).toBe('');
+    expect(parseSurfaceManifest(JSON.stringify(ok))?.nav[0]).not.toHaveProperty('requires');
+  });
+
   it('returns null — never throws — for everything a bad file can be', () => {
     /*
      * Each of these is a real state a file on disk reaches: an interrupted
@@ -391,6 +400,26 @@ describe('bootstrap hostedApps', () => {
         protocol: 'https',
       }),
     ).toEqual([]);
+  });
+
+  it("leaves out of an external staff entry the rows its reader is not offered", () => {
+    const settings = { apps: { clients: { staff: 'external' as const } }, domains: {}, statuses: {} };
+    const two = { ...MANIFEST, nav: [...MANIFEST.nav, { id: 'skin', path: 'skin', requires: 'table:@settings:update', labels: { 'en-US': 'Skin' } }] };
+    const build = (hiddenNav?: ReadonlyMap<string, ReadonlySet<string>>) =>
+      buildAppSections({
+        apps: [{ key: 'clients', version: '2.0.0', name: 'Clients', navGroups: [] }],
+        appItems: new Map(),
+        hosted: [],
+        surfaces: [staffSurface(two)],
+        settings,
+        locale: 'en-US',
+        protocol: 'https',
+        ...(hiddenNav === undefined ? {} : { hiddenNav }),
+      })[0]?.staff;
+    expect(build()?.items.map((item) => item.id)).toEqual(['home', 'skin']);
+    expect(build(new Map([['clients', new Set(['skin'])]]))?.items.map((item) => item.id)).toEqual(['home']);
+    // Another install's hidden rows are not this one's.
+    expect(build(new Map([['clients~b', new Set(['skin'])]]))?.items.map((item) => item.id)).toEqual(['home', 'skin']);
   });
 
   it('offers no staff entry to someone who may not open the staff screens', () => {
