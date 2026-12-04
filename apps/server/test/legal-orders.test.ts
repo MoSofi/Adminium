@@ -28,7 +28,7 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { emailTemplatesRepo, legalTextsRepo, outboxDayCountsRepo, publicKeysRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
+import { documentSequencesRepo, emailTemplatesRepo, legalTextsRepo, outboxDayCountsRepo, publicKeysRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -40,6 +40,9 @@ import { emailEnvelopeKey } from '../src/email/send.js';
 import { grantKeyOf, installsOf } from '../src/installs/resolve.js';
 import { importLegalTexts, importingInstall } from '../src/legal/import.js';
 import { DAILY_CAP_SENTENCE } from '../src/outbox/producers.js';
+import { NO_RECORD_HOOKS, createWriteService, type WriteContext } from '../src/crud/write-service.js';
+import { withLegalVersions } from '../src/legal/order-version.js';
+import { createPublicViews } from '../src/public-api/runtime.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
@@ -486,7 +489,7 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     expect((await order(aPublicKey, { email: 'c6@kestrel-cycles.dev', legal_version: 2 })).statusCode).toBe(201);
   });
 
-  it.skipIf(!available)("gives a staff order the newest unstamped, and never lets anybody change an order's version", async () => {
+  it.skipIf(!available)("gives a staff order the newest unstamped, and never lets staff change an order's version", async () => {
     const orders = encodeURIComponent(await tableId(h.connectionId, 'shop_orders'));
     const made = await staff('admin', 'POST', `/data/${h.connectionId}/${orders}`, { values: { email: 'phone@kestrel-cycles.dev', terms_accepted_at: '2020-01-01T00:00:00Z' } });
     expect(made.statusCode, made.body).toBe(201);
@@ -628,6 +631,49 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
       expect(sanitizeDump(tables as never, { kind, dialect: 'sqlite' }).droppedTables).toContain('adminium_outbox_day_counts');
       expect(tables.size).toBe(0);
     }
+  });
+
+  it.skipIf(!available)("lets a customer's own change accept newer texts, never older ones, and nobody else", async () => {
+    const before = (await legalTextsRepo(h.meta).latest(aId))!;
+    const placed = await order(aPublicKey, { email: 'dates@kestrel-cycles.dev', legal_version: before.number });
+    expect(placed.statusCode, placed.body).toBe(201);
+    const orderId = createdId(placed);
+    expect((await orderRow(orderId))['legal_version']).toBe(before.id);
+    expect((await staff('admin', 'PUT', '/legal/apps/shop/drafts/terms', { body: 'Kestrel terms for a change of dates' }, { 'x-adminium-install': aId })).statusCode).toBe(200);
+    expect((await staff('admin', 'POST', '/legal/apps/shop/publish', {}, { 'x-adminium-install': aId })).statusCode).toBe(200);
+    const after = (await legalTextsRepo(h.meta).latest(aId))!;
+    expect(after.number).toBe(before.number + 1);
+
+    // The writes a customer's change makes, through the hooks every door runs.
+    const view = (await createPublicViews(h.meta).viewFor(h.connectionId))!;
+    const writes = createWriteService({ sequences: documentSequencesRepo(h.meta), hooks: () => withLegalVersions(NO_RECORD_HOOKS, { meta: h.meta }) });
+    const { db, dialect: engine } = await h.manager.data(h.connectionId);
+    const target = { connectionId: h.connectionId, view, table: view.table(await tableId(h.connectionId, 'shop_orders')), db, dialect: engine, timezone: 'Europe/London' };
+    const guest: WriteContext = { origin: 'public', hops: 0, actor: { kind: 'public', id: null, label: `public:${aPublicKey}` }, request: null };
+    const desk: WriteContext = { origin: 'dashboard', hops: 0, actor: { kind: 'user', id: 'usr_desk', label: 'Desk' }, request: null };
+    const change = (values: Doc, context: WriteContext) =>
+      writes.update({ target, pk: { id: orderId }, values, context, announce: async () => {} }).then(
+        () => 'ok',
+        (error: { code?: string }) => error.code,
+      );
+
+    // Staff never accept for the customer.
+    expect(await change({ legal_version: after.number }, desk)).toBe('LEGAL_VERSION_FIXED');
+    expect((await orderRow(orderId))['legal_version']).toBe(before.id);
+    // A number never published reads the texts again.
+    expect(await change({ legal_version: after.number + 5 }, guest)).toBe('LEGAL_VERSION_MOVED');
+    // The customer's change under the newer texts is recorded and stamped again, never as assumed.
+    await h.rows(`UPDATE shop_orders SET terms_accepted_at = NULL WHERE id = ${String(orderId)}`);
+    expect(await change({ legal_version: after.number }, guest)).toBe('ok');
+    const moved = await orderRow(orderId);
+    expect(moved['legal_version']).toBe(after.id);
+    expect(moved['terms_accepted_at']).not.toBeNull();
+    expect([false, 0, '0']).toContain(moved['legal_version_assumed']);
+    // Back to the older texts: refused, even while they are still taken for a new order.
+    expect(await change({ legal_version: before.number }, guest)).toBe('LEGAL_VERSION_FIXED');
+    expect((await orderRow(orderId))['legal_version']).toBe(after.id);
+    // The same again is no change.
+    expect(await change({ legal_version: after.id }, guest)).toBe('ok');
   });
 
   it.skipIf(!available)("keeps B's owner's draft when B's update brings the old texts after B published in Studio", async () => {

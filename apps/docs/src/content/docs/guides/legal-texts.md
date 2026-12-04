@@ -105,6 +105,12 @@ copied in yet.
 
 These are warnings only. **Orders keep coming in, and nothing is paused.**
 
+An app's own staff screen can say the same, in the same words: `legalNeedLines(needs, locale)` from
+`@adminiumjs/legal-kit` (0.3.89) turns the `needs` Adminium reads out for the install into a heading,
+a line per missing text (then the business identity, then texts not copied yet) and "Write them in
+Adminium: Studio › Legal texts.", in all eight languages, or `null` when nothing is needed. The
+drawing is the app's.
+
 An app can need a text only while it sells to consumers in the EU (the withdrawal information, say).
 While the app's settings don't say whether it does, that text counts as needed.
 
@@ -184,7 +190,11 @@ The customer's page sends the `version` number of the texts it showed. Adminium 
 version's id, stamps `terms_accepted_at`, and takes only the install's newest version, or the one
 before it for two hours after a publish (a tab left open). Anything else is refused with
 `409 LEGAL_VERSION_MOVED` and the newest number (`params.latest`): read the texts again, show them,
-and let the customer press again. The column is written once (`409 LEGAL_VERSION_FIXED` for a change).
+and let the customer press again. Staff never change it (`409 LEGAL_VERSION_FIXED`). From 0.3.89 a
+customer's own change may name a newer version: a change of dates that makes a new duty to pay is
+accepted under the texts the page showed, taken as on a create (newest, or the one before it for two
+hours) and stamped again. A version older than the one the row holds is `409 LEGAL_VERSION_FIXED`;
+naming the same version again changes nothing.
 The public client surfaces both as themselves from 0.3.87 (`error.code`, and
 `error.legalVersionMoved.latest` for the newest number); 0.3.86 and earlier reported them as
 `PUBLIC_UPSTREAM_UNAVAILABLE`, so a page built on those read the status (409) and `params.latest`.

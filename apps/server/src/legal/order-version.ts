@@ -28,9 +28,14 @@
  *    moment is stamped only for a customer's own write.
  *  - Nothing is published yet: the column stays empty, and the order is
  *    taken (the owner is told the texts are missing, never anything paused).
- *  - The column is written once: a change that names another version is
- *    refused for everybody; one that repeats it, by its id or by its number
- *    in the row's own install, is dropped.
+ *  - A change that repeats the version a row holds, by its id or by its
+ *    number in the row's own install, is dropped.
+ *  - A customer's own change may name a NEWER version (a change of dates
+ *    that makes a new duty to pay is accepted under the texts the page
+ *    showed): taken as on a create (the newest, or the one it replaced while
+ *    recent; else 409 `LEGAL_VERSION_MOVED`), and stamped again. A version
+ *    older than the one the row holds is refused, 409 `LEGAL_VERSION_FIXED`,
+ *    and so is any other writer's change: staff never accept for a customer.
  *  - The moment (`acceptedAt`) and the mark (`assumed`) are Adminium's: a
  *    value any writer sends for them is dropped.
  *  - History (an app's sample rows, an undo) keeps what it carries.
@@ -118,6 +123,9 @@ export class LegalVersionRefused extends AppError {
 const moved = (newest: number | null) =>
   new LegalVersionRefused(409, 'LEGAL_VERSION_MOVED', 'The legal texts changed while the page was open: read them again, then place the order.', { latest: newest });
 
+const fixed = (column: string) =>
+  new LegalVersionRefused(409, 'LEGAL_VERSION_FIXED', 'The legal texts an order was placed under are kept as they were: only the customer may accept newer ones, never older.', { column });
+
 export interface LegalVersionDeps {
   meta: MetaDb;
   now?: (() => number) | undefined;
@@ -147,7 +155,7 @@ export async function judgeLegalVersion(deps: LegalVersionDeps, event: Pick<Befo
       delete values[found.column];
       return;
     }
-    throw new LegalVersionRefused(409, 'LEGAL_VERSION_FIXED', 'The legal texts an order was placed under are kept as they were: they cannot be changed afterwards.', { column: found.column });
+    if (!customers(event.context) || empty(values[found.column])) throw fixed(found.column);
   }
 
   const now = deps.now?.() ?? Date.now();
@@ -167,6 +175,12 @@ export async function judgeLegalVersion(deps: LegalVersionDeps, event: Pick<Befo
     const named = namedIn(sent);
     const version = named === null ? undefined : taken.find((one) => ('number' in named ? one.number === named.number : one.id.toLowerCase() === named.id.toLowerCase()));
     if (version === undefined) throw moved(newest?.number ?? null);
+    if (event.action === 'update') {
+      // A customer accepts a change under newer texts, never under older ones than the row keeps.
+      const stored = record?.[found.column];
+      const kept = typeof stored === 'string' && stored !== '' ? await legalTextsRepo(deps.meta).versionById(stored) : null;
+      if (kept !== null && kept.number > version.number) throw fixed(found.column);
+    }
     values[found.column] = version.id;
     stamp(false);
     return;
