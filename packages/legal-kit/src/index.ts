@@ -23,6 +23,7 @@ export {
   type WithdrawScope,
   type WithdrawValues,
 } from './withdraw-form.js';
+export { LEGAL_NEED_WORDS, legalNeedLines, NEEDED_KINDS, type LegalNeedLines, type LegalNeedsFacts, type LegalNeedWords, type NeedKey, type NeededKind } from './needs.js';
 export { LEGAL_EMAIL_WORDS, type EmailForm, type LegalEmailWords, type ReceiptWords } from './email-words.js';
 export {
   BUTTON_KINDS,
