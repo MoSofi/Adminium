@@ -18,6 +18,19 @@ page, `"done"` is the page at `/done`. It is added to wherever the side is opene
 starts with `/`. `icon` is a [Lucide](https://lucide.dev) icon name. Each entry needs a page at
 its address: see [Pages and their addresses](https://docs.adminium.dev/guides/apps/building-a-side/#pages-and-their-addresses).
 
+A screen only some roles use names the right it needs in `requires`, as a manifest role grants it:
+one of the app's own table rights (`"table:@settings:update"`) or `"app:@:staff"`. From Adminium
+0.3.89 the sidebar, the search and the app's own entry offer that row only to someone who holds the
+right on that install. The screen still opens by its address, so it says what it needs to anyone
+else. An older server ignores `requires` and offers the row to everybody who may open the staff side.
+
+```json
+[
+  { "id": "jobs", "path": "", "label": "Jobs", "icon": "wrench" },
+  { "id": "look", "path": "look", "label": "Look", "icon": "palette", "requires": "table:@settings:update" }
+]
+```
+
 The app's section of the sidebar is the manifest's to shape too. A generated page that the staff
 side replaces can be [kept off the sidebar](https://docs.adminium.dev/reference/manifest/#a-page-kept-off-the-sidebar)
 (`"offRail": true` in its `nav`): it still opens by its address and is still found by search, for
