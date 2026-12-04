@@ -57,6 +57,7 @@ import { YOURS_KEY } from '../../connections/no-app-tables.js';
 import { textAppGrants } from '../../sms/threads/permission.js';
 import { legalAppGrants } from '../../rbac/permissions.js';
 import { resolveLabel, SURFACES_URL_ROOT, type HostedSurface } from '../../cli/surfaces-root.js';
+import { hiddenNavRows } from './nav-requires.js';
 import {
   addressForMount,
   addressKey,
@@ -605,6 +606,8 @@ export function buildAppSections(input: {
   protocol: string;
   /** The apps whose staff screens this reader may open (`app:<key>:staff`); absent, all. */
   mayOpenStaff?: ReadonlySet<string> | undefined;
+  /** The staff rows each install's reader is not offered (`nav-requires.ts`), by install address. */
+  hiddenNav?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Each app's entries that are not pages, as this reader gets them ({@link buildNavLinkItems}). */
   links?: ReadonlyMap<string, readonly { group: string | null; item: BootstrapNavItem }[]> | undefined;
 }): BootstrapAppSection[] {
@@ -654,7 +657,7 @@ export function buildAppSections(input: {
                 ? `${surface.prefix}/`
                 : `${SURFACES_URL_ROOT}/${appKey}/${app.slug}/staff/`,
           // Named for the palette, which opens each one at the app's address.
-          items: (surface.manifest?.nav ?? []).map((item) => ({
+          items: (surface.manifest?.nav ?? []).filter((item) => input.hiddenNav?.get(app.key)?.has(item.id) !== true).map((item) => ({
             id: item.id,
             path: item.path,
             label: resolveLabel(item.labels, input.locale),
@@ -1192,7 +1195,27 @@ export async function bootstrapHandler(
     const address = addressForMount(placements, entry.appKey, entry.instance ?? null);
     if (address !== entry.appKey && !mayOpenStaff.has(address) && (typeof request.can !== 'function' || (await request.can(`app:${address}:staff`)))) mayOpenStaff.add(address);
   }
-  const hostedApps = everyHosted.filter((entry) => mayOpenStaff.has(addressForMount(placements, entry.appKey, entry.instance ?? null)));
+  /*
+   * The rows a staff side keeps for those who hold one of its rights
+   * (`requires`): worked out per install, on that install's database.
+   */
+  const staffSurfaces = hasSurfaces ? request.server.surfaces.filter((entry) => entry.side === 'staff' && (entry.manifest?.nav ?? []).some((item) => item.requires !== undefined)) : [];
+  const hiddenNav = await hiddenNavRows(
+    ctx.meta,
+    sectionApps
+      .filter((app) => mayOpenStaff.has(app.key))
+      .flatMap((app) => {
+        const surface = staffSurfaces.find((entry) => entry.appKey === (app.appKey ?? app.key));
+        return surface === undefined ? [] : [{ install: { address: app.key, appKey: surface.appKey, connectionId: app.connectionId ?? null }, items: surface.manifest?.nav ?? [] }];
+      }),
+    async (permission) => typeof request.can !== 'function' || (await request.can(permission)),
+  );
+  const hostedApps = everyHosted
+    .filter((entry) => mayOpenStaff.has(addressForMount(placements, entry.appKey, entry.instance ?? null)))
+    .map((entry) => {
+      const hidden = hiddenNav.get(addressForMount(placements, entry.appKey, entry.instance ?? null));
+      return hidden === undefined ? entry : { ...entry, items: entry.items.filter((item) => !hidden.has(item.id)) };
+    });
   /*
    * THE ENTRIES THAT ARE NOT PAGES (`navLinks`). Each opens a place this
    * server names: a dashboard screen narrowed to the app, for somebody who may
@@ -1228,6 +1251,7 @@ export async function bootstrapHandler(
       locale: prefs.locale,
       protocol: request.protocol,
       mayOpenStaff,
+      hiddenNav,
       links,
     }),
     // After the apps: an add-on is what an app is extended with.

@@ -103,7 +103,7 @@ describe.skipIf(!ready)('building a side', () => {
   });
 
   it('writes surface.json from nav.json, in the shape the server reads', async () => {
-    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'jobs', path: '', label: 'Jobs', icon: 'wrench' }, { id: 'done', path: 'done', label: 'Done', labels: { 'de-DE': 'Erledigt' } }]));
+    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'jobs', path: '', label: 'Jobs', icon: 'wrench' }, { id: 'done', path: 'done', label: 'Done', labels: { 'de-DE': 'Erledigt' }, requires: 'table:@jobs:update' }]));
     const built = await build({ name: 'Repairs' });
     const manifest = parseSurfaceManifest(readFileSync(join(built.dir, 'surface.json'), 'utf8'));
     expect(manifest).toMatchObject({
@@ -111,7 +111,7 @@ describe.skipIf(!ready)('building a side', () => {
       appLabels: { 'en-US': 'Repairs' },
       nav: [
         { id: 'jobs', path: '', icon: 'wrench', labels: { 'en-US': 'Jobs' } },
-        { id: 'done', path: 'done', labels: { 'en-US': 'Done', 'de-DE': 'Erledigt' } },
+        { id: 'done', path: 'done', requires: 'table:@jobs:update', labels: { 'en-US': 'Done', 'de-DE': 'Erledigt' } },
       ],
     });
     expect(built.inputs).toHaveProperty('apps/repairs/staff/nav.json');
@@ -123,6 +123,8 @@ describe.skipIf(!ready)('building a side', () => {
     await expect(build()).rejects.toThrow(/nav\.json\[0\] needs a "path" that does not start with "\/"/);
     put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A' }, { id: 'a', path: 'b', label: 'B' }]));
     await expect(build()).rejects.toThrow(/the id "a" is used twice/);
+    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A', requires: 'system:apps:manage' }]));
+    await expect(build()).rejects.toThrow(/"requires" is one of the app's table rights/);
   });
 
   it('copies public/ as it is', async () => {

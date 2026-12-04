@@ -28,7 +28,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CliError } from '../../cli/exit.js';
-import { SURFACE_JSON_VERSION } from '../../cli/surfaces-root.js';
+import { NAV_REQUIRES_RE, SURFACE_JSON_VERSION } from '../../cli/surfaces-root.js';
 import { BUILD_DIR, HELPERS_PACKAGE } from '../build-shared.js';
 import type { ClientBundler as Bundler } from '../client-build.js';
 import { toProjectPath } from '../paths.js';
@@ -479,6 +479,8 @@ interface NavItem {
   id: string;
   path: string;
   icon?: string;
+  /** The app's right a reader must hold to be offered the screen's row: `table:@settings:update`. */
+  requires?: string;
   labels: Record<string, string>;
 }
 
@@ -495,7 +497,7 @@ export function readSideNav(file: string, where: string): NavItem[] {
   return raw.map((entry: unknown, index) => {
     const at = `${where}[${String(index)}]`;
     const item = entry !== null && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
-    const { id, path, label, labels, icon } = item;
+    const { id, path, label, labels, icon, requires } = item;
     if (typeof id !== 'string' || id === '') throw new CliError(`${at} needs an "id".`);
     if (seen.has(id)) throw new CliError(`${at}: the id "${id}" is used twice.`);
     seen.add(id);
@@ -511,7 +513,10 @@ export function readSideNav(file: string, where: string): NavItem[] {
       }
     }
     if (Object.keys(byLocale).length === 0) throw new CliError(`${at} needs a "label".`);
-    return { id, path, ...(typeof icon === 'string' && icon !== '' ? { icon } : {}), labels: byLocale };
+    if (requires !== undefined && (typeof requires !== 'string' || !NAV_REQUIRES_RE.test(requires))) {
+      throw new CliError(`${at}: "requires" is one of the app's table rights ("table:@settings:update") or "app:@:staff".`);
+    }
+    return { id, path, ...(typeof icon === 'string' && icon !== '' ? { icon } : {}), ...(typeof requires === 'string' ? { requires } : {}), labels: byLocale };
   });
 }
 

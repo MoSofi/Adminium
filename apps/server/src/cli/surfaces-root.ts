@@ -54,6 +54,12 @@ export interface SurfaceNavItem {
   icon?: string;
   /** A lens within the side — renders as its own sidebar row. */
   persona?: string;
+  /**
+   * The app's right a reader must hold to be offered the row
+   * (`table:@settings:update`), as `routes/bootstrap/nav-requires.ts` reads
+   * it; absent, everybody who may open the staff screens is.
+   */
+  requires?: string;
   labels: Record<string, string>;
 }
 
@@ -88,6 +94,13 @@ export interface HostedSurface {
 
 /** The shape version this server understands. A newer file is ignored. */
 export const SURFACE_JSON_VERSION = 1;
+
+/**
+ * The rights a nav row may ask for (`requires`), as a manifest role grants
+ * them: one of the app's own table rights, or its staff screens. Read per
+ * install by `routes/bootstrap/nav-requires.ts`.
+ */
+export const NAV_REQUIRES_RE = /^(?:app:@:staff|table:@([a-z][a-z0-9_]{0,62}):(read|create|update|delete))$/;
 
 /**
  * Parse a `surface.json` that a build wrote, or return null.
@@ -141,6 +154,8 @@ export function parseSurfaceManifest(raw: string): SurfaceManifest | null {
       labels,
       ...(typeof item['icon'] === 'string' ? { icon: item['icon'] } : {}),
       ...(typeof item['persona'] === 'string' ? { persona: item['persona'] } : {}),
+      // Kept as written, whatever it says: one this server cannot read hides the row (nav-requires.ts).
+      ...(typeof item['requires'] === 'string' ? { requires: item['requires'] } : item['requires'] === undefined ? {} : { requires: '' }),
     });
   }
   return { v: SURFACE_JSON_VERSION, appLabels, nav };
