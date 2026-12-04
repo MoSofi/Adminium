@@ -10,7 +10,7 @@
  * come from the look's own list only, never a script face as text.
  */
 import { describe, expect, it } from 'vitest';
-import { AA_EDGE, AA_TEXT, bestText, HOLD_EDGES, HOLD_TEXTS, holdAccent, holdFill, holdGround, holdOwnerTheme, parseHex, type ThemeName } from '../src/hold.js';
+import { AA_EDGE, AA_TEXT, accentSoftProblem, bestText, HOLD_EDGES, HOLD_TEXTS, holdAccent, holdFill, holdGround, holdOwnerTheme, parseHex, type ThemeName } from '../src/hold.js';
 import { SHAPE_RADII } from '../src/look.js';
 import { applyTokens, contrast, mix } from '../src/tokens.js';
 import { FACES, LOOK_IDS, LOOKS } from './fixtures/looks.js';
@@ -179,5 +179,16 @@ describe('the corners', () => {
     expect(hold('poster', { shape: 'square' }).common).toEqual(SHAPE_RADII.square);
     expect(hold('poster', { shape: 'round' }).common).toEqual(SHAPE_RADII.round);
     expect(hold('poster', { shape: 'blob' }).common).toEqual({});
+  });
+});
+
+describe("the accent's soft fill", () => {
+  it('is a fraction, never a percent: a 10 throws instead of driving the accent to black', () => {
+    expect(accentSoftProblem(0.08)).toBeNull();
+    expect(accentSoftProblem(1)).toBeNull();
+    for (const bad of [0, -0.1, 1.01, 10, 20, Number.NaN, '0.1']) expect(accentSoftProblem(bad), String(bad)).not.toBeNull();
+    expect(() => holdOwnerTheme(LOOKS.poster, { accent: '#2f6fed' }, { faces: FACES, accentSoft: { light: 10, dark: 20 } })).toThrow(RangeError);
+    expect(() => holdAccent('#2f6fed', 'light', ['#ffffff'], ['#ffffff'], 10)).toThrow(/0\.1 for 10%/);
+    expect(holdOwnerTheme(LOOKS.poster, { accent: '#2f6fed' }, { faces: FACES, accentSoft: { light: 0.08, dark: 0.2 } }).held.accent.light.shown).not.toBeNull();
   });
 });

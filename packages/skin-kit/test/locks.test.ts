@@ -73,6 +73,14 @@ describe('the contract button', () => {
     expect(css.startsWith(`.${CONTRACT_BUTTON.className}, .${CONTRACT_BUTTON.className} *`)).toBe(true);
   });
 
+  it('never rounds or fills what is inside it, so its corners never clip its icon', () => {
+    for (const important of [false, true]) {
+      const inner = contractButtonCss(important).split('\n').find((line) => line.startsWith(`.${CONTRACT_BUTTON.className} * {`));
+      const bang = important ? ' !important' : '';
+      expect(inner).toBe(`.${CONTRACT_BUTTON.className} * { border-radius: 0${bang}; background-color: transparent${bang}; }`);
+    }
+  });
+
   it('is pinned by the skin guard, last, with the same declarations its stylesheet gives it', () => {
     const guard = guardCss();
     expect(guard.endsWith(contractButtonCss(true))).toBe(true);

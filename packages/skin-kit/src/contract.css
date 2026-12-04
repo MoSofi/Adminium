@@ -6,7 +6,10 @@
  * which no skin token reaches. With a skin on, the skin guard pins the same
  * declarations with !important; this file gives the button the same look
  * with no skin on. Import it once: import '@adminiumjs/skin-kit/contract.css'.
- * The app's states (hover, pressed) set the --app-contract-* tokens.
+ * The app's states (hover, pressed) set the --app-contract-* tokens. What is
+ * inside the button takes no corners or fill of its own, so its icon is never
+ * clipped by the button's corners.
  */
 .kit-contract, .kit-contract * { font-family: var(--app-font-text); font-style: normal; font-variant: normal; font-variant-caps: normal; font-variant-numeric: normal; font-feature-settings: normal; text-transform: none; letter-spacing: normal; word-spacing: normal; text-decoration: none; text-shadow: none; text-indent: 0; color: var(--app-contract-fg, #ffffff); background-color: var(--app-contract-bg, #1d1d1f); background-image: none; border-color: var(--app-contract-edge, transparent); border-radius: var(--app-contract-radius, 8px); box-shadow: none; outline: none; transform: none; }
+.kit-contract * { border-radius: 0; background-color: transparent; }
 .kit-contract:focus-visible { outline: 2px solid var(--app-contract-ring, #1d1d1f); outline-offset: 2px; }
