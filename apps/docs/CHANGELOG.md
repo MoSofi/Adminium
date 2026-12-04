@@ -1,5 +1,14 @@
 # @adminium/docs
 
+## 0.3.89
+
+### Patch Changes
+
+- acdc867: **A customer's change can be accepted under newer legal texts.** A table that records the legal texts an order or a booking was placed under took a version only when the row was made. Now a customer's own change, through a public door, may name a newer version: a change of dates that makes a new duty to pay is then recorded under the texts the page showed, taken as on a create (the newest, or the one it replaced for two hours) and stamped with the moment again. A version older than the one the row keeps is still refused (`409 LEGAL_VERSION_FIXED`), staff, rules and imports still never change it, and naming the same version again changes nothing.
+- 78fbf64: **An app can say what its legal texts still need, in Adminium's own words.** `legalNeedLines(needs, locale)` turns the needs Adminium reads out for an install into a heading, a line per missing text (legal notice, privacy notice, terms, withdrawal information), one when no business is named and one when earlier texts were not copied yet, and "Write them in Adminium: Studio › Legal texts.", in all eight languages: the words of Adminium's own Studio card, so an app's desk and Studio agree. `null` when nothing is needed.
+- ceeebf5: **The contract button's corners no longer clip its icon, and a wrong soft-fill share is refused.** What is inside the contract button (its lock icon, its words) takes no corners and no fill of its own, with or without a skin, so the button's rounded corners never cut into the icon. `holdOwnerTheme`'s `accentSoft` is a fraction per theme (0.1 is 10%); a value outside 0–1, such as a percent, now throws a `RangeError` instead of quietly pushing the accent to black or white. The docs say to give a look's own `--accent-2` among its tokens.
+- fbf75c8: **An app's staff screen can be offered only to the roles that use it.** A row of a staff side's `nav.json` (and its `surface.json`) may name the right it needs, `requires`: one of the app's own table rights (`table:@settings:update`) or `app:@:staff`. The sidebar, the search and the app's own entry then offer the row only to someone who holds that right on that install; a row naming a right no install can grant is offered to nobody. The screen still opens by its address. `adminium app build` refuses a `requires` it cannot read. A server before this ignores the field.
+
 ## 0.3.88
 
 ### Patch Changes
