@@ -59,7 +59,13 @@ export type HoldTokens = Readonly<Record<string, string>>;
 
 /** What the theme layer knows of a look. */
 export interface HoldLook {
-  /** Its colours in each theme. Needs at least the grounds, the texts and edges, `--fg`, `--accent-fg`, `--accent-2-fg`. */
+  /**
+   * Its colours in each theme. Needs at least the grounds, the texts and
+   * edges, `--fg`, `--accent-fg`, `--accent-2-fg`. Give `--accent-2` too (the
+   * look's own second accent, even where it is its words' colour): the held
+   * tokens carry it only when the look does, and a Skin pane shows it as the
+   * skin's own.
+   */
   tokens: Readonly<Record<ThemeName, HoldTokens>>;
   /** Its own accent in each theme (the owner's replaces it). */
   accent: Readonly<Record<ThemeName, string>>;
@@ -103,7 +109,12 @@ export interface HoldOptions {
   skin?: Partial<Record<ThemeName, GroundsOverride>>;
   /** Every face the app knows, by id: a face's stack, and whether it is a script face (headings only). */
   faces?: FaceCatalogue;
-  /** The share of the accent in its soft fill over the deepest ground, per theme. Default 10% light, 20% dark. */
+  /**
+   * The share of the accent in its soft fill over the deepest ground, per
+   * theme, as a FRACTION above 0 and at most 1: `0.1` is the 10% an app's
+   * `--accent-soft` speaks of. Default 0.1 light, 0.2 dark. Anything else
+   * (a percent such as 10) throws a RangeError.
+   */
   accentSoft?: Readonly<Record<ThemeName, number>>;
 }
 
@@ -163,8 +174,22 @@ function accentWorst(accent: string, soft: number, fgs: readonly string[], groun
   return Math.min(contrast(accent, fg), ...grounds.map((g) => contrast(accent, g)), contrast(accent, mixHex(accent, deepest, soft)));
 }
 
+/** Why a soft-fill share can't be one, or null: a fraction above 0 and at most 1 (0.1 is 10%). */
+export function accentSoftProblem(share: unknown): string | null {
+  if (typeof share !== 'number' || !Number.isFinite(share)) return 'is no number';
+  if (share <= 0 || share > 1) return `is a fraction above 0 and at most 1 (0.1 for 10%), not ${String(share)}`;
+  return null;
+}
+
+const softOf = (share: number): number => {
+  const problem = accentSoftProblem(share);
+  if (problem !== null) throw new RangeError(`accentSoft ${problem}`);
+  return share;
+};
+
 /** The accent darkened (light) or lightened (dark) in small steps until it reads at 4.5:1 everywhere it is drawn. */
 export function holdAccent(typed: string, theme: ThemeName, fgs: readonly string[], grounds: readonly string[], soft: number = theme === 'light' ? 0.1 : 0.2): string {
+  softOf(soft);
   const to: Rgb = theme === 'light' ? [0, 0, 0] : [255, 255, 255];
   let c = rgbOf(typed);
   for (let step = 0; step < 60 && accentWorst(rgbToHex(c), soft, fgs, grounds) < AA_TEXT; step++) c = mixRgb(c, to, 0.94);
@@ -248,7 +273,7 @@ export function holdOwnerTheme(look: HoldLook, owner: OwnerTheme, options: HoldO
     const own = look.accent[theme].toLowerCase();
     const accentTyped = theme === 'light' ? accentLight : (parseHex(owner.accentDark) ?? accentLight);
     const fgs = [need(base, '--accent-fg'), need(base, '--fg')];
-    const soft = options.accentSoft?.[theme] ?? (theme === 'light' ? 0.1 : 0.2);
+    const soft = softOf(options.accentSoft?.[theme] ?? (theme === 'light' ? 0.1 : 0.2));
     let accent = own;
     if (accentTyped !== null) {
       accent = holdAccent(accentTyped, theme, fgs, grounds, soft);

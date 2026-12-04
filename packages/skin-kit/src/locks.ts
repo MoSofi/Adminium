@@ -139,9 +139,14 @@ export function contractButtonDeclarations(important = false): { base: string; f
   return { base: write(base), focus: write(focus) };
 }
 
-/** The contract button's rules: on the button and everything in it; the focus ring on the button. */
+/**
+ * The contract button's rules: on the button and everything in it; then what
+ * is in it (its icon, its words) takes neither corners nor a fill of its own,
+ * so the button's corners never clip its icon; the focus ring on the button.
+ */
 export function contractButtonCss(important = false): string {
   const { base, focus } = contractButtonDeclarations(important);
+  const bang = important ? ' !important' : '';
   const sel = `.${CONTRACT_BUTTON.className}`;
-  return `${sel}, ${sel} * { ${base} }\n${sel}:focus-visible { ${focus} }`;
+  return `${sel}, ${sel} * { ${base} }\n${sel} * { border-radius: 0${bang}; background-color: transparent${bang}; }\n${sel}:focus-visible { ${focus} }`;
 }
