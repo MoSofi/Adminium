@@ -79,11 +79,14 @@ test.describe('a customer address that is coming soon', () => {
     expect(invited.status(), await invited.text()).toBe(201);
     const body = (await invited.json()) as { user: { id: string }; invite: { token: string } };
     clerkId = body.user.id;
-    expect((await page.request.post(`/api/v1/users/${clerkId}/roles`, { data: { roleId } })).ok()).toBe(true);
-    await page.close();
     const activate = await browser.newPage();
-    expect((await activate.request.post('/api/v1/auth/password/reset', { data: { token: body.invite.token, newPassword: CLERK.password } })).ok()).toBe(true);
+    const activated = await activate.request.post('/api/v1/auth/password/reset', { data: { token: body.invite.token, newPassword: CLERK.password } });
+    expect(activated.ok(), await activated.text()).toBe(true);
     await activate.close();
+    // The grant once the account is active: a role given is a change the invitation does not outlive.
+    const given = await page.request.post(`/api/v1/users/${clerkId}/roles`, { data: { roleId } });
+    expect(given.ok(), await given.text()).toBe(true);
+    await page.close();
     // Signed in once, from a page: a refusal while the setup minute is still spent is waited out once.
     const context = await browser.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
     const signIn = await context.newPage();
