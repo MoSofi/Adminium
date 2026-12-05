@@ -85,7 +85,7 @@
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
 | `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
 | `references/manifest/emails--held-messages.md` | Emails — Held messages | 2873 |
-| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7424 |
+| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
 | `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
 | `references/manifest/texts.md` | Texts | 1894 |
 | `references/manifest/texts--texttemplates.md` | Texts — textTemplates | 2108 |

@@ -25,7 +25,7 @@ The validator refuses `pictures` unless all of these hold:
 
 | Field | Rule |
 |---|---|
-| `pictures` | 1 to 4 columns of the entry's table. |
+| `pictures` | 1 to 6 columns of the entry's table (1 to 4 before Adminium 0.3.91). |
 | The entry | Only reads rows: `methods` is `["GET"]`, and it is not an availability entry. |
 | The entry | Is for every visitor: no `claim`, `claimedBy` or `visibleWith`. A signed-in person's own files are `files` ([Files and documents](https://docs.adminium.dev/guides/apps/public-access/#files-and-documents)). |
 | `key` | The app's `customer` key. |

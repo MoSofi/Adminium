@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-assets--cleaned-svg.md` | Cleaned SVG | 2573 |
+| `references/guides/guest-uploads--overview.md` | Guests' uploads | 564 |
 | `references/guides/guest-uploads--declaring-it.md` | Declaring it | 1710 |
 | `references/guides/guest-uploads--sending-the-file.md` | Sending the file | 2230 |
 | `references/guides/guest-uploads--when-a-file-is-refused.md` | When a file is refused | 1046 |
