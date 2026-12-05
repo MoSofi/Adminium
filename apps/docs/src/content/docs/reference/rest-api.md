@@ -175,7 +175,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
 | `/api/v1/storage/*` | 8 | Where uploaded and generated files are stored — configure destinations (this server’s disk, an S3-compatible bucket, a WebDAV server), test one, choose the default, and move existing files between them |
-| `/api/v1/surfaces/*` | 11 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
+| `/api/v1/surfaces/*` | 12 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
 | `/api/v1/system/*` | 2 | Version and instance information |
 | `/api/v1/teams/*` | 6 | Teams and who leads them: a lead reaches the rows of the people in the team |
 | `/api/v1/texts/*` | 10 | Customers’ texts and the answers to them: the conversations a person may read (every one with `texts.read` or `texts.reply`, one app’s with its role’s `texts:@:read` or `texts:@:reply`), one conversation, a reply through the send path, marking it read, each app’s replies switch (`sms.manage`), and a text to the number on a record the person reaches. Every read and reply is audited; an API key reaches none of them |
@@ -1364,6 +1364,7 @@ PUT /api/v1/surfaces/instances
 PUT /api/v1/surfaces/domains
 GET /api/v1/surfaces/{appKey}/customer-surfaces
 PUT /api/v1/surfaces/{appKey}/customer-surfaces
+POST /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/preview
 GET /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members
 POST /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members
 DELETE /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members/{id}
