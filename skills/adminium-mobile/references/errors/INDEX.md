@@ -6,7 +6,8 @@
 |---|---|---|
 | `references/errors/overview.md` | Error codes | 455 |
 | `references/errors/the-two-envelopes.md` | The two envelopes | 2266 |
-| `references/errors/public-api-codes.md` | Public API codes | 7449 |
+| `references/errors/public-api-codes.md` | Public API codes | 7721 |
+| `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 342 |
 | `references/errors/public-api-codes--a-lost-race.md` | Public API codes — A lost race | 1481 |
 | `references/errors/public-api-codes--full-sold-out-no-room.md` | Public API codes — Full, sold out, no room | 1963 |
 | `references/errors/public-api-codes--too-early-and-too-late.md` | Public API codes — Too early and too late | 1481 |
@@ -35,7 +36,7 @@
 | `references/errors/codes-met-outside-a-request--an-app-s-public-access-warnings.md` | Codes met outside a request — An app's public access warnings | 1752 |
 | `references/errors/codes-met-outside-a-request--uploading-installing-and-updating-an-app.md` | Codes met outside a request — Uploading, installing and updating an app | 4274 |
 | `references/errors/codes-met-outside-a-request--an-app-on-several-databases.md` | Codes met outside a request — An app on several databases | 1717 |
-| `references/errors/codes-met-outside-a-request--customer-surfaces.md` | Codes met outside a request — Customer surfaces | 1960 |
+| `references/errors/codes-met-outside-a-request--customer-surfaces.md` | Codes met outside a request — Customer surfaces | 2706 |
 | `references/errors/codes-met-outside-a-request--the-app-s-page.md` | Codes met outside a request — The app's page | 629 |
 | `references/errors/codes-met-outside-a-request--saving-an-app.md` | Codes met outside a request — Saving an app | 1771 |
 | `references/errors/codes-met-outside-a-request--packing-a-project-app-and-making-one-editable.md` | Codes met outside a request — Packing a project app, and making one editable | 1847 |

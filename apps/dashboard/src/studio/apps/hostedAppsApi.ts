@@ -270,6 +270,15 @@ export interface CustomerSurfaceDto {
   domains: string[];
   primary: string | null;
   members: number;
+  /** Coming soon, with what its page says; null while live or closed. */
+  soon: ComingSoonDto | null;
+}
+
+/** What a coming-soon surface's page shows besides the business. */
+export interface ComingSoonDto {
+  message: string | null;
+  /** `YYYY-MM-DD`. */
+  opensOn: string | null;
 }
 
 export interface CustomerSurfacesReply {
@@ -285,6 +294,8 @@ export interface CustomerSurfaceInput {
   audience?: SurfaceAudience;
   open?: boolean;
   skin?: string | null;
+  /** An object is coming soon; null is live (or closed, with `open: false`). */
+  soon?: ComingSoonDto | null;
 }
 
 export interface SurfaceMemberDto {
@@ -315,7 +326,13 @@ export function surfaceInput(surface: CustomerSurfaceDto): CustomerSurfaceInput 
     audience: surface.audience,
     open: surface.open,
     ...(surface.skin === undefined ? {} : { skin: surface.skin }),
+    soon: surface.soon,
   };
+}
+
+/** A one-use address that opens a staff preview of a coming-soon surface on its own host. */
+export function previewSurface(address: string, surface: string): Promise<{ url: string; expiresAt: number }> {
+  return api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${surface}/preview`, {});
 }
 
 export const surfaceMembersKey = (address: string, surface: string) => ['surfaces', 'customer', address, 'members', surface] as const;

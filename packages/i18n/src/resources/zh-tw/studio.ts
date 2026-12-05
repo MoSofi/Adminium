@@ -3598,6 +3598,21 @@ export default {
     },
     "hidden": {
       "title": "此頁面無法使用。"
+    },
+    "comingSoon": {
+      "title": "即將開幕",
+      "opens": "開幕日期：{date}",
+      "legalNotice": "法律聲明",
+      "privacy": "隱私",
+      "back": "返回",
+      "representative": "代表人：{name}",
+      "email": "電子郵件：{value}",
+      "phone": "電話：{value}",
+      "vatId": "統一編號：{value}",
+      "register": "登記資訊：{value}",
+      "barTitle": "預覽——尚未上線。",
+      "barOrders": "在此下的訂單是真實的。",
+      "barEnd": "結束預覽"
     }
   },
   "surfacesCard": {
@@ -3607,7 +3622,8 @@ export default {
       "open": "開放",
       "signedIn": "僅限已登入",
       "group": "僅限群組",
-      "closed": "已關閉"
+      "closed": "已關閉",
+      "soon": "即將開幕"
     },
     "domains": "網域",
     "noDomain": "還沒有網域。請先在「託管應用」中新增，再移到這裡。",
@@ -3634,7 +3650,19 @@ export default {
     "add": "新增",
     "inviteSent": "已向 {email} 寄出邀請。",
     "inviteHeld": "{email} 已在名單上。剛剛已向此地址寄出多封邀請，因此這次沒有寄出郵件。",
-    "inviteNoMail": "{email} 已在名單上，但無法寄出邀請郵件。請檢查此介面是否有網域、應用程式是否透過郵件讓客戶登入，以及郵件是否已設定。"
+    "inviteNoMail": "{email} 已在名單上，但無法寄出邀請郵件。請檢查此介面是否有網域、應用程式是否透過郵件讓客戶登入，以及郵件是否已設定。",
+    "stateLabel": "{name} 的狀態",
+    "stateLive": "已上線",
+    "stateSoon": "即將開幕",
+    "stateClosed": "已關閉",
+    "soonStill": "即將開幕：訪客會看到開幕頁面，以及法律聲明與隱私文字。付款服務與郵件連結照常運作。",
+    "soonHelp": "訪客會看到一個頁面，顯示您的商家名稱、這則訊息、開幕日期，以及法律聲明與隱私文字的連結。在您設為上線之前，商店的任何內容都不會開放。",
+    "soonMessage": "頁面上的訊息",
+    "soonOpensOn": "開幕日期",
+    "soonSave": "儲存頁面",
+    "preview": "預覽網站",
+    "previewHelp": "預覽會在新分頁中開啟幾個小時，僅供擁有此應用程式員工權限的人使用。預覽期間下的訂單是真實的。",
+    "previewNoDomain": "為此介面綁定網域後即可預覽。"
   },
   "appSettings": {
     "notInstalled": "此應用程式未安裝",

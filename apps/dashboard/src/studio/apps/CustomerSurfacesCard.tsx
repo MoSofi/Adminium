@@ -20,8 +20,8 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Badge, Button, FormField, Input, MonoText, Select, Spinner, Switch } from '@adminium/ui';
-import { DoorOpen, Globe, Mail, Trash2, UserPlus } from 'lucide-react';
+import { Alert, Badge, Button, DateInput, FormField, Input, MonoText, Select, Spinner, Textarea } from '@adminium/ui';
+import { DoorOpen, ExternalLink, Globe, Mail, Trash2, UserPlus } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
 import {
@@ -30,6 +30,7 @@ import {
   customerSurfacesQuery,
   domainsWith,
   inviteSurfaceMember,
+  previewSurface,
   removeSurfaceMember,
   saveCustomerSurfaces,
   saveSurfaceDomains,
@@ -37,6 +38,7 @@ import {
   surfaceMembersKey,
   surfaceMembersQuery,
   surfacesQuery,
+  type ComingSoonDto,
   type CustomerSurfaceDto,
   type CustomerSurfaceInput,
   type SurfaceAudience,
@@ -62,8 +64,27 @@ export function surfaceIdFrom(name: string, taken: readonly string[]): string {
   return id;
 }
 
+/** The longest message a coming-soon page shows (the server's `COMING_SOON_MESSAGE_MOST`). */
+export const SOON_MESSAGE_MOST = 280;
+
+/** Live, coming soon or closed: one or another. */
+export type SurfaceState = 'live' | 'soon' | 'closed';
+
+export function surfaceStateOf(surface: Pick<CustomerSurfaceDto, 'open' | 'soon'>): SurfaceState {
+  if (!surface.open) return 'closed';
+  return surface.soon === null || surface.soon === undefined ? 'live' : 'soon';
+}
+
+/** What a save sends to put a surface in a state: coming soon keeps what its page already says. */
+export function statePatch(surface: Pick<CustomerSurfaceDto, 'soon'>, state: SurfaceState): { open: boolean; soon: ComingSoonDto | null } {
+  if (state === 'closed') return { open: false, soon: null };
+  if (state === 'live') return { open: true, soon: null };
+  return { open: true, soon: surface.soon ?? { message: null, opensOn: null } };
+}
+
 function stateWord(surface: CustomerSurfaceDto): string {
   if (!surface.open) return t('studio:surfacesCard.state.closed', 'Closed');
+  if (surface.soon !== null && surface.soon !== undefined) return t('studio:surfacesCard.state.soon', 'Coming soon');
   if (surface.audience === 'signed-in') return t('studio:surfacesCard.state.signedIn', 'Signed-in only');
   if (surface.audience === 'group') return t('studio:surfacesCard.state.group', 'Group only');
   return t('studio:surfacesCard.state.open', 'Open');
@@ -191,21 +212,31 @@ function SurfaceRow(props: {
   const { surface, name, busy } = props;
   const heading = `surface-${surface.id}-h`;
   const skinValue = surface.skin === undefined ? '' : surface.skin === null ? '-' : surface.skin;
+  const state = surfaceStateOf(surface);
   return (
     <article className="rounded-[12px] border border-border bg-surface-2 p-3.5" aria-labelledby={heading}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={heading} className="m-0 text-[14px] font-extrabold">
           {name}
         </h3>
-        <Badge tone={surface.open ? 'pos' : 'neutral'}>{stateWord(surface)}</Badge>
+        <Badge tone={state === 'soon' ? 'warn' : surface.open ? 'pos' : 'neutral'}>{stateWord(surface)}</Badge>
         <span className="flex-1" />
-        <Switch
-          checked={surface.open}
+        <Select
+          aria-label={t('studio:surfacesCard.stateLabel', 'State of {name}', { name })}
+          wrapperClassName="w-40"
+          value={state}
           disabled={busy}
-          aria-labelledby={heading}
-          onCheckedChange={(on: boolean) => props.onChange({ open: on })}
-        />
+          onChange={(event) => props.onChange(statePatch(surface, event.target.value as SurfaceState))}
+        >
+          <option value="live">{t('studio:surfacesCard.stateLive', 'Live')}</option>
+          <option value="soon">{t('studio:surfacesCard.stateSoon', 'Coming soon')}</option>
+          <option value="closed">{t('studio:surfacesCard.stateClosed', 'Closed')}</option>
+        </Select>
       </div>
+
+      {state === 'soon' && surface.soon !== null && surface.soon !== undefined ? (
+        <ComingSoonEditor key={`${surface.soon.message ?? ''}|${surface.soon.opensOn ?? ''}`} address={props.address} surface={surface} soon={surface.soon} busy={busy} onSave={(soon) => props.onChange({ soon })} />
+      ) : null}
 
       <div className="mt-2.5 flex flex-col gap-1.5">
         <span className="text-[11.5px] font-bold text-fg-muted">{t('studio:surfacesCard.domains', 'Domains')}</span>
@@ -279,9 +310,11 @@ function SurfaceRow(props: {
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
         <DoorOpen size={13} aria-hidden="true" />
-        {surface.open
-          ? t('studio:surfacesCard.alwaysHere', 'Always open here: the legal pages and “Cancel a contract”.')
-          : t('studio:surfacesCard.closedStill', 'Closed, but still open: the legal pages and “Cancel a contract”.')}
+        {state === 'soon'
+          ? t('studio:surfacesCard.soonStill', 'Coming soon: visitors see the opening page, with the legal notice and privacy texts. Payment services and e-mail links keep working.')
+          : surface.open
+            ? t('studio:surfacesCard.alwaysHere', 'Always open here: the legal pages and “Cancel a contract”.')
+            : t('studio:surfacesCard.closedStill', 'Closed, but still open: the legal pages and “Cancel a contract”.')}
       </div>
 
       {props.onRemove === null ? null : (
@@ -292,6 +325,69 @@ function SurfaceRow(props: {
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * A coming-soon surface's page: the owner's message and opening day, saved
+ * together, and "Preview the site" — a one-use address on the surface's own
+ * domain that lets this person see the shop as it will be (`POST …/preview`).
+ */
+function ComingSoonEditor(props: { address: string; surface: CustomerSurfaceDto; soon: ComingSoonDto; busy: boolean; onSave: (soon: ComingSoonDto) => void }) {
+  const { surface, soon } = props;
+  const [message, setMessage] = useState(soon.message ?? '');
+  const [opensOn, setOpensOn] = useState(soon.opensOn ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const changed = message.trim() !== (soon.message ?? '') || opensOn !== (soon.opensOn ?? '');
+  const reachable = surface.domains.length > 0 || surface.id === 'main';
+  const preview = async () => {
+    setError(null);
+    setOpening(true);
+    // Opened at once, on the click: a tab opened after the answer would be taken for a pop-up.
+    const tab = window.open('', '_blank');
+    try {
+      const { url } = await previewSurface(props.address, surface.id);
+      if (tab === null) {
+        window.location.assign(url);
+        return;
+      }
+      tab.opener = null;
+      tab.location.href = url;
+    } catch (cause: unknown) {
+      tab?.close();
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <div className="mt-2.5 flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3">
+      <p className="m-0 text-[12.5px] text-fg-muted">
+        {t('studio:surfacesCard.soonHelp', 'Visitors see a page with your business name, this message, the opening day and links to your legal notice and privacy texts. Nothing of the shop opens until you set it live.')}
+      </p>
+      <FormField label={t('studio:surfacesCard.soonMessage', 'Message on the page')} className="min-w-0">
+        <Textarea value={message} maxLength={SOON_MESSAGE_MOST} rows={2} disabled={props.busy} onChange={(event) => setMessage(event.target.value)} />
+      </FormField>
+      <div className="flex flex-wrap items-end gap-2">
+        <FormField label={t('studio:surfacesCard.soonOpensOn', 'Opening day')} className="min-w-0 flex-[0_1_200px]">
+          <DateInput value={opensOn} disabled={props.busy} onChange={(event) => setOpensOn(event.target.value)} />
+        </FormField>
+        <Button variant="secondary" disabled={props.busy || !changed} onClick={() => props.onSave({ message: message.trim() === '' ? null : message.trim(), opensOn: opensOn === '' ? null : opensOn })}>
+          {t('studio:surfacesCard.soonSave', 'Save the page')}
+        </Button>
+        <span className="flex-1" />
+        <Button variant="ghost" disabled={props.busy || opening || !reachable} onClick={() => void preview()}>
+          <ExternalLink size={13} aria-hidden="true" /> {t('studio:surfacesCard.preview', 'Preview the site')}
+        </Button>
+      </div>
+      <p className="m-0 text-[12px] text-fg-muted">
+        {reachable
+          ? t('studio:surfacesCard.previewHelp', 'The preview opens in a new tab for a few hours, for people with this app’s staff access. Orders placed while previewing are real.')
+          : t('studio:surfacesCard.previewNoDomain', 'Map a domain to this surface to preview it.')}
+      </p>
+      {error === null ? null : <Alert tone="danger" title={error} />}
+    </div>
   );
 }
 

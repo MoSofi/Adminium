@@ -31,6 +31,7 @@ What the public API answers, and what to draw for it:
 | `401 SURFACE_SIGN_IN_REQUIRED` | The sign-in. The sign-in doors (`/claim/link`, its code, `/config`, `/session`) stay open on every surface. |
 | `403 SURFACE_NOT_MEMBER` | Signed in, but not invited: "This shop is open to invited customers. Ask the shop to invite you." |
 | `403 SURFACE_CLOSED` | Closed, with the legal links. |
+| `404 SURFACE_COMING_SOON` | Nothing: a visitor never loads your side while it is coming soon (the server draws its own page). Your side meets it only in the owner's preview, which passes. |
 
 Mark the entries everyone must always reach with `everySurface: true` in `access.json`: the legal
 pages, and the create that takes a cancellation. On a closed surface `/public/config` still

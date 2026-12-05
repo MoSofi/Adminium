@@ -358,7 +358,7 @@ export const MAIL_NOTICE_PREFIX = '/api/v1/email/notices/';
 export const INBOUND_PREFIX = '/api/v1/inbound/';
 
 /** Where a provider sends a person back after a sign-in. Registered at the provider, so served on whichever host the public address is. */
-const OAUTH_CALLBACK = /^\/api\/v1\/add-ons\/[a-z][a-z0-9-]{1,79}\/oauth\/callback$/;
+export const OAUTH_CALLBACK = /^\/api\/v1\/add-ons\/[a-z][a-z0-9-]{1,79}\/oauth\/callback$/;
 
 /**
  * What a CUSTOMER-mapped host may serve beyond its own root-served surface:

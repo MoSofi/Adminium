@@ -1,6 +1,6 @@
 {
   "name": "@adminium/server",
-  "version": "0.3.89",
+  "version": "0.3.90",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -89,6 +89,7 @@
     "@adminium/add-on-contracts": "workspace:*",
     "@adminium/engine": "workspace:*",
     "@adminium/i18n": "workspace:*",
+    "@adminium/legal-kit": "workspace:*",
     "@adminium/llm": "workspace:*",
     "@adminium/manifest": "workspace:*",
     "@adminium/meta": "workspace:*",

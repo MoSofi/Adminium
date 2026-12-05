@@ -47691,6 +47691,58 @@
     "status": "mt",
     "srcHash": "6fefdc23b3db"
   },
+  "studio.surfacePages.comingSoon.back": {
+    "status": "mt",
+    "srcHash": "b52b36b7269f"
+  },
+  "studio.surfacePages.comingSoon.barEnd": {
+    "status": "mt",
+    "srcHash": "8df98cbe7a7e"
+  },
+  "studio.surfacePages.comingSoon.barOrders": {
+    "status": "mt",
+    "srcHash": "6adc1188c0c2"
+  },
+  "studio.surfacePages.comingSoon.barTitle": {
+    "status": "mt",
+    "srcHash": "7f77a2e7831a"
+  },
+  "studio.surfacePages.comingSoon.email": {
+    "status": "mt",
+    "srcHash": "a7b71a1d4514"
+  },
+  "studio.surfacePages.comingSoon.legalNotice": {
+    "status": "mt",
+    "srcHash": "c0f11bb385d2"
+  },
+  "studio.surfacePages.comingSoon.opens": {
+    "status": "mt",
+    "srcHash": "e69e1054b0fc"
+  },
+  "studio.surfacePages.comingSoon.phone": {
+    "status": "mt",
+    "srcHash": "09cc126c21c9"
+  },
+  "studio.surfacePages.comingSoon.privacy": {
+    "status": "mt",
+    "srcHash": "cf01481f626d"
+  },
+  "studio.surfacePages.comingSoon.register": {
+    "status": "src",
+    "srcHash": "bb0c3d37c13e"
+  },
+  "studio.surfacePages.comingSoon.representative": {
+    "status": "mt",
+    "srcHash": "7f563158fdf2"
+  },
+  "studio.surfacePages.comingSoon.title": {
+    "status": "mt",
+    "srcHash": "cd5f34028a1b"
+  },
+  "studio.surfacePages.comingSoon.vatId": {
+    "status": "mt",
+    "srcHash": "dac70d71f89e"
+  },
   "studio.surfacePages.guest.body": {
     "status": "mt",
     "srcHash": "60af87728a8e"
@@ -47863,6 +47915,18 @@
     "status": "mt",
     "srcHash": "6e176d4bf6ad"
   },
+  "studio.surfacesCard.preview": {
+    "status": "mt",
+    "srcHash": "cb243984ea4b"
+  },
+  "studio.surfacesCard.previewHelp": {
+    "status": "mt",
+    "srcHash": "0a833666e779"
+  },
+  "studio.surfacesCard.previewNoDomain": {
+    "status": "mt",
+    "srcHash": "7ac30e5c75a8"
+  },
   "studio.surfacesCard.primary": {
     "status": "mt",
     "srcHash": "fe7e4603ed77"
@@ -47887,6 +47951,26 @@
     "status": "mt",
     "srcHash": "f1adf8caa528"
   },
+  "studio.surfacesCard.soonHelp": {
+    "status": "mt",
+    "srcHash": "6968bf697236"
+  },
+  "studio.surfacesCard.soonMessage": {
+    "status": "mt",
+    "srcHash": "58f6665f0a7d"
+  },
+  "studio.surfacesCard.soonOpensOn": {
+    "status": "mt",
+    "srcHash": "110cb468875e"
+  },
+  "studio.surfacesCard.soonSave": {
+    "status": "mt",
+    "srcHash": "6d2715205bc6"
+  },
+  "studio.surfacesCard.soonStill": {
+    "status": "mt",
+    "srcHash": "948033a6982e"
+  },
   "studio.surfacesCard.state.closed": {
     "status": "mt",
     "srcHash": "88d86b7721d5"
@@ -47902,6 +47986,26 @@
   "studio.surfacesCard.state.signedIn": {
     "status": "mt",
     "srcHash": "181e7c32beb7"
+  },
+  "studio.surfacesCard.state.soon": {
+    "status": "mt",
+    "srcHash": "e4115be258db"
+  },
+  "studio.surfacesCard.stateClosed": {
+    "status": "mt",
+    "srcHash": "88d86b7721d5"
+  },
+  "studio.surfacesCard.stateLabel": {
+    "status": "mt",
+    "srcHash": "7c0b29dee907"
+  },
+  "studio.surfacesCard.stateLive": {
+    "status": "mt",
+    "srcHash": "65c821a596ce"
+  },
+  "studio.surfacesCard.stateSoon": {
+    "status": "mt",
+    "srcHash": "e4115be258db"
   },
   "studio.surfacesCard.title": {
     "status": "mt",

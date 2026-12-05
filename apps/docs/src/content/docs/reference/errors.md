@@ -67,6 +67,7 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `PUBLIC_STAFF_REQUIRED` | 403 | A kiosk's key used without its staff member signed in on that screen. | none |
 | `PUBLIC_KEY_OFF` | 503 | A key the app switches in its settings row is off. | none |
 | `SURFACE_CLOSED` | 403 | The customer surface this request is on is switched off, or its host names a surface the install no longer has. Only entries the app keeps open on every surface (`everySurface`) answer, with `/public/config` (reduced to those entries) and, when one of them asks for the human check, `/public/challenge?purpose=write` (its proof spends only on such an entry). The surface's `surface-config.json` answers `503` with this code when there is nothing to serve at all (its surface is gone, or the install's customer key was revoked). | `surface` |
+| `SURFACE_COMING_SOON` | 404 | The customer surface this request is on is coming soon: its owner has not opened it yet. Every public door of it (its host, its `/apps/…/customer/` mount, its pay pages) answers the server's coming-soon page to a browser and this code to anything else; the public API answers it to every request but `/public/legal`. A staff preview (from Studio's "Preview the site") passes. Inbound payment webhooks and the mail door stay open. | `surface` |
 | `SURFACE_SIGN_IN_REQUIRED` | 401 | The customer surface is open to signed-in customers (or to a group), and the request has no verified session opened on this surface. Show the sign-in. | `surface` |
 | `SURFACE_ELSEWHERE` | 409 | `POST /public/claim/link/verify` with a sign-in link, or its code, for another customer surface of this install, used on this surface's address. Nothing was spent and nobody was signed in: open the same link (or type the same code) at `home`, that surface's address. | `surface`, `home` |
 | `SURFACE_INVITE_REFUSED` | 409 | An invitation's link was continued by someone the shop has no customer record of, and the record could not be made in the app's people table (a column it requires, a rule that refused it). The shop's log says why. | none |
@@ -704,6 +705,9 @@ these refusals with the staff envelope. A refusal said in `details.reason` comes
 | `surface_name_required` | A surface other than `main` with no name. |
 | `unknown_skin` | A skin package that is not attached to this install. |
 | `too_many_surfaces` | More than eight surfaces on one install. |
+| `soon_and_closed` | A surface sent both closed (`open: false`) and coming soon (`soon`). It is one or the other. |
+| `soon_message_too_long` | A coming-soon message longer than 280 characters. |
+| `soon_day_invalid` | A coming-soon opening day that is not a day written `YYYY-MM-DD`. |
 
 `PUT /surfaces/domains` adds three issue codes for a domain's surface: `unknown_customer_surface`
 (the install has no such surface), `surface_on_staff` (a staff side has no surfaces and no
@@ -713,6 +717,9 @@ primary) and `two_primaries` (two hosts marked primary for one surface).
 |---|---|---|
 | `404` | `NOT_FOUND` | The app is not installed under that address, or has no such surface, or the member is not on that surface's list. |
 | `503` | `SURFACE_INVITES_UNAVAILABLE` | This server cannot key an invited address (no secret configured for it). |
+| `403` | `FORBIDDEN`, `details.reason: "NO_STAFF_ACCESS"` | `POST /surfaces/{appKey}/customer-surfaces/{surface}/preview` by someone not signed in here, or who does not hold the app's staff access (`app:<address>:staff`). |
+| `409` | `SURFACE_NOT_COMING_SOON` | A preview asked of a surface that is live or closed: open it as any visitor would. |
+| `409` | `SURFACE_HAS_NO_ADDRESS` | A preview asked of a surface other than `main` that has no domain yet. |
 
 An invite answers `200` with `mail`: `sent`; `held` (three invitations to that address in fifteen
 minutes, or ten in a day: it is on the list, no e-mail went); `no-key` (the app's public access is

@@ -160,6 +160,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'SURFACE_CLOSED',
   /**
+   * The customer surface is coming soon (404): its owner has not opened it
+   * yet, and every visitor is shown the server's own coming-soon page. Only
+   * the legal texts answer, and the owner's preview. `params.surface` names it.
+   */
+  'SURFACE_COMING_SOON',
+  /**
    * The customer surface is open to signed-in customers (or to a group), and
    * this page holds no signed-in session opened on it (401). Show the
    * sign-in. `params.surface` names it.

@@ -162,6 +162,30 @@ export const customerSurfaceSchema = z
   })
   .strict();
 
+/** The longest message an owner may show on a coming-soon page. */
+export const COMING_SOON_MESSAGE_MOST = 280;
+
+/** A calendar day as `YYYY-MM-DD` that is a real day (no 31 February). */
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+/** What a customer address that is "coming soon" shows: the owner's short message and the day it opens, both optional. */
+export interface ComingSoonSetting {
+  message?: string | undefined;
+  /** `YYYY-MM-DD`. */
+  opensOn?: string | undefined;
+}
+
+export const comingSoonSchema = z
+  .object({
+    message: z.string().trim().min(1).max(COMING_SOON_MESSAGE_MOST).optional(),
+    opensOn: z.string().refine(isCalendarDay, 'must be a day as YYYY-MM-DD').optional(),
+  })
+  .strict();
+
 /**
  * True when `value` is a web address a stranger's browser opens safely:
  * `https://`, a host, no user name or password in it.
@@ -526,6 +550,20 @@ export const SETTINGS_REGISTRY = {
     z.record(z.string().min(1).max(255), z.object({ home: z.string().min(4).max(200).regex(/^\/x\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/, 'must be a page address under /x/') })),
     {},
     'Hosts that serve the add-on pages (/x/), each with its home page',
+  ),
+  /*
+   * Customer addresses that are COMING SOON, by install address then surface
+   * id: every public door of the address answers the engine's coming-soon
+   * page until the owner sets it live (`surfaces/coming-soon.ts`). A key of
+   * its own rather than a field of `surfaces.apps`' surfaces: that schema is
+   * strict, so a server older than 0.3.90 would refuse the whole map (and
+   * every mapped domain with it) over one field it does not know; this key
+   * it simply never reads. Not portable, for the reason the domains are not.
+   */
+  'surfaces.comingSoon': def<Record<string, Record<string, ComingSoonSetting>>>(
+    z.record(z.string().min(1).max(160), z.record(customerSurfaceId, comingSoonSchema)),
+    {},
+    'Customer addresses that answer a coming-soon page, with the owner’s message and opening day',
   ),
   'auth.passwordMinLength': def(z.number().int().min(8).max(128), 10, 'Minimum password length', P),
   'email.smtp': def<z.infer<typeof smtpSchema>>(smtpSchema, null, 'SMTP transport; email features degrade gracefully when unset', { secret: true, portable: true }),
