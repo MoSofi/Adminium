@@ -314,6 +314,8 @@ export function allowedForScreensOnly(
   // Which of their app's own rules are switched on, for a screen that depends on one. The route asks the app's own staff grant, and says a
   // rule's key, name and switch: nothing of what it does.
   if (method === 'GET' && rest === '/apps/:key/rules' && typeof key === 'string' && appKeys.includes(key)) return true;
+  // Their app's own landing pages, by name, address and state (a manager's Skin pane). The route asks the install's own staff grant.
+  if (method === 'GET' && rest === '/apps/:key/landing-pages' && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // Their app's people door: HR's invite, suspend and link. Each route asks `people:<key>:manage` of the install it resolves.
   if (PEOPLE_DOOR_ROUTES.has(`${method} ${rest}`) && typeof key === 'string' && appKeys.includes(splitInstallKey(key).key)) return true;
   // What their app records about them, who reads it and for how long: its privacy notice. The route reads no row of the app.

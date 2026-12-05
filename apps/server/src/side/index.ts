@@ -795,6 +795,12 @@ export interface StaffSession {
    * switch flipped since the page opened shows. Empty in `demo`.
    */
   rules(): Promise<AppRule[]>;
+  /**
+   * This copy's own Landing pages, every state (draft, live, off), from Adminium 0.3.91: for a screen that
+   * lists them or links into the Landing pages editor (`href`, a dashboard path; null for a reader who cannot
+   * open it there). Asked of the server each time. Empty in `demo`.
+   */
+  landingPages(): Promise<StaffLandingPages>;
 }
 
 /** One rule the app ships: its key in the manifest, its name in the reader's language, and its switch. */
@@ -802,6 +808,30 @@ export interface AppRule {
   key: string;
   name: string;
   on: boolean;
+}
+
+/** This copy's Landing pages (`GET /api/v1/apps/<key>/landing-pages`). */
+export interface StaffLandingPages {
+  /** The landing pages add-ons attached to this copy; `href` is the editor's list in the dashboard. */
+  addOns: { key: string; address: string; name: string; href: string | null }[];
+  pages: StaffLandingPage[];
+}
+
+/** One page: never its content. */
+export interface StaffLandingPage {
+  addOn: string;
+  key: string;
+  title: string;
+  /** Its address (`_pages/<address>` on the customer side); null when it has none. */
+  address: string | null;
+  /** `draft`, `live` or `off`. */
+  state: string;
+  language: string | null;
+  /** Milliseconds since the epoch. */
+  updatedAt: number | null;
+  publishedAt: number | null;
+  /** The Landing pages editor on this page, a dashboard path; null when the reader cannot open it there. */
+  href: string | null;
 }
 
 export interface ConnectOptions {
@@ -956,6 +986,25 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
         return { key: text(rule['key']) ?? '', name: text(rule['name']) ?? '', on: rule['on'] === true };
       });
     },
+    async landingPages() {
+      const data = record(record(await read(`/api/v1/apps/${encodeURIComponent(APP_KEY)}/landing-pages`))['data']);
+      const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
+      const at = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+      return {
+        addOns: list(data['addOns']).map((one) => ({ key: text(one['key']) ?? '', address: text(one['address']) ?? '', name: text(one['name']) ?? '', href: text(one['href']) })),
+        pages: list(data['pages']).map((one) => ({
+          addOn: text(one['addOn']) ?? '',
+          key: text(one['key']) ?? '',
+          title: text(one['title']) ?? '',
+          address: text(one['address']),
+          state: text(one['state']) ?? 'draft',
+          language: text(one['language']),
+          updatedAt: at(one['updatedAt']),
+          publishedAt: at(one['publishedAt']),
+          href: text(one['href']),
+        })),
+      };
+    },
   };
   return session;
 }
@@ -1020,6 +1069,8 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     },
     // No Adminium behind it: no rule runs.
     rules: async () => [],
+    // No Adminium behind it: no pages add-on either.
+    landingPages: async () => ({ addOns: [], pages: [] }),
   };
   return session;
 }

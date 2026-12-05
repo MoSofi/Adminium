@@ -127,6 +127,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/landing/:addOn/draft': refused('A logged table reads as limited to everybody, so it is left out or refused.'),
   'GET /api/v1/landing/:addOn/forms': refused('A logged table reads as limited to everybody, so it is left out or refused.'),
   'GET /api/v1/landing/:addOn/funnels/:key/rule': refused('A logged table reads as limited to everybody, so it is left out or refused.'),
+  'GET /api/v1/apps/:key/landing-pages': refused('A logged table reads as limited to everybody, so its pages are left out.'),
   'GET /api/v1/landing/live-pages': refused('A logged table reads as limited to everybody, so it is left out or refused.'),
   'POST /api/v1/leads/:key/search': readsNone('Reads through the view without logged tables.'),
   'POST /api/v1/leads/:key/add': readsNone('Reads through the view without logged tables.'),
