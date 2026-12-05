@@ -6,9 +6,8 @@
  *     and an app rule on the skin's tokens, is drawn in the app's own face
  *     and colours, no small capitals, no capitals, no skin outline; its icon
  *     takes no fill of its own, so the button's fill shows through it;
- *   - drawn where the kit says, outside every slot, every pixel of it is the
- *     app's fill, its words or the blend of the two, whatever the skin paints
- *     around it; inside a slot a skin's overlay covers it, which is why
+ *   - drawn where the kit says, outside every slot, it is drawn pixel for
+ *     pixel as with no skin at all, whatever the skin paints around it; inside a slot a skin's overlay covers it, which is why
  *     `contractButtonProblems` refuses a contract button there;
  *   - a skin that grounds its footer in the words' own colour makes the
  *     legal host unreadable, so the app's band draws; on a ground the words
@@ -141,11 +140,8 @@ test('a skin rule can’t reach the contract button, inside a slot or out', asyn
   }
 });
 
-/**
- * The element's pixels as drawn: how many are the app's fill (#0b3d2e), and
- * how many are neither the fill, its white words, nor a blend of the two.
- */
-async function paint(page: Page, id: string): Promise<{ total: number; fill: number; foreign: number[][] }> {
+/** The element's pixels as drawn, RGBA, read back from a screenshot. */
+async function pixels(page: Page, id: string): Promise<number[]> {
   const png = (await page.locator(`#${id}`).screenshot({ animations: 'disabled', caret: 'hide' })).toString('base64');
   return page.evaluate(async (data) => {
     const img = new Image();
@@ -156,20 +152,26 @@ async function paint(page: Page, id: string): Promise<{ total: number; fill: num
     canvas.height = img.height;
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(img, 0, 0);
-    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let fill = 0;
-    const foreign: number[][] = [];
-    for (let i = 0; i < d.length; i += 4) {
-      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
-      if (Math.abs(r - 11) <= 3 && Math.abs(g - 61) <= 3 && Math.abs(b - 46) <= 3) fill++;
-      // On the line from the fill (11, 61, 46) to white: the fill, the words, their anti-aliased edges, the page in the corners.
-      const t = (r - 11) / 244;
-      const blend = t >= -0.05 && t <= 1.05 && Math.abs(g - (61 + t * 194)) <= 16 && Math.abs(b - (46 + t * 209)) <= 16;
-      if (!blend) foreign.push([r, g, b]);
-    }
-    return { total: d.length / 4, fill, foreign: foreign.slice(0, 5).concat(foreign.length > 5 ? [[foreign.length]] : []) };
+    return Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
   }, png);
 }
+
+/** How many pixels match `test`. */
+const count = (rgba: number[], test: (r: number, g: number, b: number) => boolean): number => {
+  let n = 0;
+  for (let i = 0; i < rgba.length; i += 4) if (test(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!)) n++;
+  return n;
+};
+const isFill = (r: number, g: number, b: number) => Math.abs(r - 11) <= 3 && Math.abs(g - 61) <= 3 && Math.abs(b - 46) <= 3;
+const isAccent = (r: number, g: number, b: number) => r > 200 && g < 80 && b > 200;
+
+/** How many pixels differ between two drawings of the same element (a different size counts as all of them). */
+const differing = (a: number[], b: number[]): number => {
+  if (a.length !== b.length) return Math.max(a.length, b.length) / 4;
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++;
+  return n;
+};
 
 // Paint a skin might put on or over the button: the hostile rules, its icon carrying a skin class, a cover over its slot.
 const PAINT = `${HOSTILE}
@@ -178,31 +180,38 @@ const PAINT = `${HOSTILE}
 .wrap::after { content: ""; position: absolute; inset: 0; z-index: 10; background-color: var(--accent); color: var(--accent-fg); }
 `;
 
-test('drawn outside every slot, the contract button shows only the app’s fill and words, whatever a skin paints', async ({}, info) => {
+test('drawn outside every slot, the contract button is drawn exactly as with no skin, whatever a skin paints', async ({}, info) => {
   const { page, close } = await open(browserOf(info));
   try {
+    // The button outside the slot comes first, so nothing the skin does to the slot moves it.
     await skinned(
       page,
-      `<div data-kit-slot="footer"><div class="sk-footer-wrap"><button class="kit-contract app-btn sk-footer-btn" data-kit-contract id="inside">Order and pay</button><button class="app-btn sk-footer-btn" id="skinned"><span class="sk-footer-ico">*</span>Skin's</button></div></div>
-       <main><button class="kit-contract app-btn" data-kit-contract id="outside"><span class="kit-contract-icon sk-footer-ico" aria-hidden="true">*</span>Order and pay</button></main>`,
+      `<main><button class="kit-contract app-btn" data-kit-contract id="outside"><span class="kit-contract-icon sk-footer-ico" aria-hidden="true">*</span>Order and pay</button></main>
+       <div data-kit-slot="footer"><div class="sk-footer-wrap"><button class="kit-contract app-btn sk-footer-btn" data-kit-contract id="inside">Order and pay</button><button class="app-btn sk-footer-btn" id="skinned"><span class="sk-footer-ico">*</span>Skin's</button></div></div>`,
       PAINT,
       'footer',
     );
     // The skin's paint is on the page: its own button is covered in its accent.
-    const skinOwn = await paint(page, 'skinned');
-    expect(skinOwn.foreign.length).toBeGreaterThan(0);
-    // The contract button where the kit says to draw it: the app's fill, its words, nothing of the skin's.
-    const outside = await paint(page, 'outside');
-    expect(outside.foreign).toEqual([]);
-    expect(outside.fill / outside.total).toBeGreaterThan(0.6);
+    expect(count(await pixels(page, 'skinned'), isAccent)).toBeGreaterThan(0);
+    const withSkin = await pixels(page, 'outside');
     // Inside a slot its pins hold, but a skin's cover paints over it: why a contract button is never drawn there.
-    const inside = await paint(page, 'inside');
-    expect(inside.fill).toBe(0);
+    expect(count(await pixels(page, 'inside'), isFill)).toBe(0);
     const problems = await page.evaluate(async () => {
       const conformance = (await import('/conformance.js' as string)) as typeof import('../../src/conformance.js');
       return conformance.contractButtonProblems(document);
     });
     expect(problems).toEqual(['"Order and pay": a contract button is drawn inside a slot', '"Order and pay": a contract button carries a skin class']);
+    // The same button with no skin at all: the app's sheet and the kit's own contract.css.
+    await page.evaluate(async () => {
+      const contract = new CSSStyleSheet();
+      contract.replaceSync(await (await fetch('/contract.css')).text());
+      document.documentElement.removeAttribute('data-kit-skin');
+      document.adoptedStyleSheets = [document.adoptedStyleSheets[0]!, contract];
+    });
+    const noSkin = await pixels(page, 'outside');
+    // Filled with the app's colour, and not one pixel of it the skin's.
+    expect(count(noSkin, isFill) / (noSkin.length / 4)).toBeGreaterThan(0.6);
+    expect(differing(withSkin, noSkin)).toBe(0);
   } finally {
     await close();
   }
