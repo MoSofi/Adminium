@@ -4486,7 +4486,7 @@ refused.
 
 ### emailTemplates
 
-Up to 32 templates. Each is stored as the app's: an operator can edit it, and an edited template
+Up to 64 templates (32 before Adminium 0.3.91). Each is stored as the app's: an operator can edit it, and an edited template
 is kept as they left it across updates and uninstalls. A template a new version no longer ships is
 removed if nobody edited it.
 
@@ -5231,7 +5231,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
-| `pictures` | no | 1–4 image columns any visitor may see. See [Pictures](#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](#availability). |
