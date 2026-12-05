@@ -872,6 +872,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'PUT /api/v1/surfaces/instances': noRows('Where an app\'s screens are served.'),
   'GET /api/v1/surfaces/:appKey/customer-surfaces': noRows('An install\'s customer surfaces: names, domains, audience and skin.'),
   'PUT /api/v1/surfaces/:appKey/customer-surfaces': noRows('An install\'s customer surfaces: names, domains, audience and skin.'),
+  'POST /api/v1/surfaces/:appKey/customer-surfaces/:surface/preview': noRows('A one-use link to preview a coming-soon surface: signed claims, no app\'s rows.'),
   'GET /api/v1/surfaces/:appKey/customer-surfaces/:surface/members': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
   'POST /api/v1/surfaces/:appKey/customer-surfaces/:surface/members': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
   'DELETE /api/v1/surfaces/:appKey/customer-surfaces/:surface/members/:id': noRows('The addresses invited to a surface, kept by Adminium, not an app\'s rows.'),
