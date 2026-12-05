@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.91',
+    date: '2026-12-05',
+    title: 'Pages that preview well, and a members site that keeps its pages to itself',
+    summary:
+      'A Landing page shown inside your shop now shares with its own title and description, the Skin row can be kept to the people who may change the look, and apps get the building blocks they used to write each on their own.',
+    notice: {
+      title: 'Before you upgrade',
+      items: ['A customer surface open only to signed-in or invited customers, or closed, no longer shows Landing pages inside the shop, to members either. An open surface shows them as before.'],
+    },
+    changes: [
+      { tag: 'New', text: 'A live Landing page shown inside an app’s shop is served with the page’s own title, description and address, so a shared link previews the page, not the whole site.' },
+      { tag: 'New', text: 'Apps can keep a staff menu row, such as Skin, to one of their roles or to whoever may change one setting, and can list your Landing pages, drafts included, with a link straight to each one in the editor.' },
+      { tag: 'Improved', text: 'On a site for invited customers, someone signed in with an address that is not on the list is told which address they used, and can sign in with another.' },
+      { tag: 'Improved', text: 'Attaching a skin to an app too old to take one now names the app and its version and says to update it first. The French and Traditional Chinese titles of the model withdrawal form are corrected.' },
+    ],
+  },
+  {
     version: '0.3.90',
     date: '2026-12-05',
     title: 'Coming soon, before a shop opens',
