@@ -835,6 +835,45 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  skin-kit-browser:
+    name: skin-kit browser
+    runs-on: ubuntu-latest
+    # WHY THIS JOB EXISTS. The skin kit's browser suite (the CSS filter, the
+    # slot frames, the contract-button lock) ran nowhere but on a laptop. Its
+    # lock test went stale in 0.3.89 and stayed red, unnoticed, through 0.3.91.
+    # Chromium only, to keep it cheap; WebKit and Firefox stay a local run
+    # (`KIT_BROWSERS=chromium,webkit,firefox`). It loads the kit's `dist/`, so
+    # the kit and what it imports are built first.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
+        # Bounds the whole composite action (see its header).
+        timeout-minutes: 8
+        with:
+          filter: '@adminium/skin-kit'
+
+      - name: Build the skin kit
+        run: pnpm turbo run build --filter=@adminium/skin-kit...
+
+      - name: Skin-kit browser suite (Chromium)
+        run: pnpm --filter @adminium/skin-kit test:browser
+
   a11y:
     name: a11y
     runs-on: ubuntu-latest
