@@ -314,7 +314,19 @@ describe('attaching a skin package', () => {
     expect(hostProblems(manifest.manifest, [host('1.0')])).toEqual([]);
     expect(hostProblems(manifest.manifest, [host('1.3')])).toEqual([]);
     expect(hostProblems(manifest.manifest, [host('2.0')]).map((p) => p.code)).toEqual(['SKIN_CONTRACT']);
-    expect(hostProblems(manifest.manifest, [host(null)])[0]?.message).toContain('takes no skin');
+    expect(hostProblems(manifest.manifest, [host(null)])[0]?.message).toBe('shop 1.0.0 takes no skin: update the app first.');
+    // The owner reads the app's own name and version, and what to do.
+    expect(hostProblems(manifest.manifest, [{ ...host(null), version: '0.2.7', name: 'Event Ticketing' }])[0]?.message).toBe('Event Ticketing 0.2.7 takes no skin: update the app first.');
+  });
+
+  it("names an installed app by its manifest's own name, in US English where it is worded per language", async () => {
+    const { hostOfApp } = await import('../src/add-ons/install.js');
+    const row = (name: unknown) => ({ row: { manifestKey: 'events', version: '0.2.7', connectionId: 'c1' }, document: { name, frontends: [{ side: 'customer' }] } }) as never;
+    expect(hostOfApp(row('Event Ticketing')).name).toBe('Event Ticketing');
+    expect(hostOfApp(row({ 'de-DE': 'Tickets', 'en-US': 'Event Ticketing' })).name).toBe('Event Ticketing');
+    expect(hostOfApp(row({ 'de-DE': 'Tickets' })).name).toBe('Tickets');
+    expect([hostOfApp(row('  ')).name, hostOfApp(row({})).name, hostOfApp(row(undefined)).name]).toEqual([null, null, null]);
+    expect(hostOfApp(row('Event Ticketing')).skinContract).toBeNull();
   });
 });
 

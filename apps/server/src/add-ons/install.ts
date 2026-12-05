@@ -116,6 +116,8 @@ export interface HostApp {
   connectionId: string | null;
   /** The skin contract its customer side speaks; null when it takes none, absent when unknown. */
   skinContract?: string | null;
+  /** Its name as its manifest says it, for refusals an owner reads; absent when unknown. */
+  name?: string | null;
 }
 
 /** Why an add-on may not be mounted on a host. */
@@ -262,7 +264,24 @@ export function hostOfApp(row: InstalledManifest): HostApp {
     tables: (document?.requiredSchema?.tables ?? []).map((table) => table.ref),
     connectionId: row.row.connectionId,
     skinContract: typeof customer?.skin?.contract === 'string' ? customer.skin.contract : null,
+    name: nameOfManifest(document),
   };
+}
+
+/** A manifest's name as an owner reads it: the text, or its US English (else first) wording. */
+function nameOfManifest(document: unknown): string | null {
+  const name = (document as { name?: unknown } | null)?.name;
+  if (typeof name === 'string') return name.trim() === '' ? null : name.trim();
+  if (name === null || typeof name !== 'object') return null;
+  const words = name as Record<string, unknown>;
+  const one = typeof words['en-US'] === 'string' ? words['en-US'] : Object.values(words).find((v): v is string => typeof v === 'string');
+  return typeof one === 'string' && one.trim() !== '' ? one.trim() : null;
+}
+
+/** Why a skin can't go on an app whose served build speaks no skin contract: the app and its version, and what to do. */
+export function takesNoSkin(host: Pick<HostApp, 'key' | 'version' | 'name'>): string {
+  const app = [host.name ?? host.key, host.version ?? ''].filter((part) => part !== '').join(' ');
+  return `${app} takes no skin: update the app first.`;
 }
 
 /** The hosts to attach at install: the ones asked for, and the dashboard when the add-on has pages. */
@@ -328,7 +347,7 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
     // A skin fits the contract the app's customer side speaks: same major, minor no higher.
     const skin = (manifest.addOn as { skin?: { of: { contract: string } } }).skin;
     if (skin !== undefined && host.skinContract !== undefined) {
-      const misfit = host.skinContract === null ? `${host.key}'s customer side takes no skin.` : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
+      const misfit = host.skinContract === null ? takesNoSkin(host) : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
       if (misfit !== null) problems.push({ code: 'SKIN_CONTRACT', table: host.key, message: misfit });
     }
   }
