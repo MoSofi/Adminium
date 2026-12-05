@@ -117,14 +117,22 @@ describe.skipIf(!ready)('building a side', () => {
     expect(built.inputs).toHaveProperty('apps/repairs/staff/nav.json');
   });
 
+  it('keeps a row that asks for one of the app’s roles or a column write (0.3.91)', async () => {
+    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'look', path: 'look', label: 'Look', requires: 'role:@manager' }, { id: 'state', path: 'state', label: 'State', requires: 'column:@jobs.status:update' }]));
+    const manifest = parseSurfaceManifest(readFileSync(join((await build()).dir, 'surface.json'), 'utf8'));
+    expect(manifest?.nav.map((item) => item.requires)).toEqual(['role:@manager', 'column:@jobs.status:update']);
+  });
+
   it('writes no surface.json without a nav.json, and refuses a nav it cannot use', async () => {
     expect((await build()).files).not.toContain('surface.json');
     put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'jobs', path: '/jobs', label: 'Jobs' }]));
     await expect(build()).rejects.toThrow(/nav\.json\[0\] needs a "path" that does not start with "\/"/);
     put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A' }, { id: 'a', path: 'b', label: 'B' }]));
     await expect(build()).rejects.toThrow(/the id "a" is used twice/);
-    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A', requires: 'system:apps:manage' }]));
-    await expect(build()).rejects.toThrow(/"requires" is one of the app's table rights/);
+    for (const bad of ['system:apps:manage', 'role:manager', 'role:@Manager', 'column:@jobs:update', 'column:@jobs.status:delete', 'column:@jobs.status']) {
+      put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A', requires: bad }]));
+      await expect(build(), bad).rejects.toThrow(/"requires" is one of the app's table rights/);
+    }
   });
 
   it('copies public/ as it is', async () => {
