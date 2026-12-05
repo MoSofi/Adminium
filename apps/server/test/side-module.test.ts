@@ -217,6 +217,32 @@ describe('a staff side', () => {
     await expect((await refused.session).rules()).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
   });
 
+  it('asks for this copy’s landing pages, every state, and reads no page’s content (0.3.91)', async () => {
+    const { net, session } = connect({
+      'GET /api/v1/apps/': () => ({
+        body: {
+          data: {
+            installId: 'ins_1',
+            addOns: [{ key: 'pages', address: 'pages', name: 'Landing pages', href: '/add-ons/pages/pages' }],
+            pages: [
+              { addOn: 'pages', key: '1', title: 'Our story', address: 'our-story', state: 'live', language: 'en-GB', updatedAt: 1, publishedAt: 2, href: '/add-ons/pages/pages/page/1', blocks: ['never read'] },
+              { addOn: 'pages', key: '2', title: 'Spring', address: null, state: 'draft', language: null, updatedAt: null, publishedAt: null, href: null },
+            ],
+          },
+        },
+      }),
+    });
+    expect(await (await session).landingPages()).toEqual({
+      addOns: [{ key: 'pages', address: 'pages', name: 'Landing pages', href: '/add-ons/pages/pages' }],
+      pages: [
+        { addOn: 'pages', key: '1', title: 'Our story', address: 'our-story', state: 'live', language: 'en-GB', updatedAt: 1, publishedAt: 2, href: '/add-ons/pages/pages/page/1' },
+        { addOn: 'pages', key: '2', title: 'Spring', address: null, state: 'draft', language: null, updatedAt: null, publishedAt: null, href: null },
+      ],
+    });
+    expect(net.calls[1]?.url).toMatch(/^\/api\/v1\/apps\/[a-z0-9-]*\/landing-pages$/);
+    expect(await demoStaff({}).landingPages()).toEqual({ addOns: [], pages: [] });
+  });
+
   it('reads the person’s language, its direction and their look, and falls back when the server does not say', async () => {
     const net = scripted({ 'GET /surface-config.json': () => ({ body: { ...STAFF_CONFIG, locale: 'ar-EG', dir: 'rtl', theme: 'dark' } }) });
     expect(await connectStaff({ fetch: net.fetch, pathname: '/' })).toMatchObject({ locale: 'ar-EG', dir: 'rtl', theme: 'dark' });

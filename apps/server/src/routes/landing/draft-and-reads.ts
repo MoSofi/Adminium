@@ -11,6 +11,8 @@
  *   GET  /landing/live-pages                  the live pages of every landing pages
  *                                             add-on, for the forms builder's
  *                                             "Go to a landing page" ending
+ *   GET  /apps/:key/landing-pages             an app install's own pages, every
+ *                                             state, for its staff (`install-pages.ts`)
  *
  * `:addOn` is the pages add-on's key; the install is the one the request names
  * (`landing/install-of.ts`: the `X-Adminium-Install` header the add-on's page
@@ -54,6 +56,7 @@ import { draftLandingPage, LANDING_DESCRIPTION_MAX, type DraftForm } from '../..
 import { livePageSlug, type LandingEndings } from '../../landing/ending.js';
 import { landingInstallOf } from '../../landing/install-of.js';
 import { landingAddOnOn, landingAddOns, type LandingAddOn } from '../../landing/installed.js';
+import { registerInstallPages } from './install-pages.js';
 import { ruleChips } from '../../landing/rule.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 
@@ -216,6 +219,9 @@ export function landingDraftAndReadsRoutes(deps: LandingDraftAndReadsDeps): Fast
   }
 
   return async (app) => {
+    // An install's own pages, every state, for its staff (`install-pages.ts`).
+    registerInstallPages(app, { meta, installs: deps.installs, data: deps.data });
+
     app.post(
       '/landing/:addOn/draft',
       {

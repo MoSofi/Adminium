@@ -152,6 +152,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'PUT /api/v1/apps/:key/after-install/hidden': noRows('What an install still needs from a person, by what each item is and its name: no source row.'),
   'GET /api/v1/apps/:key/look': noRows('What a file wrote over the server\'s look, languages and settings, counted by kind: no source row.'),
   'POST /api/v1/apps/:key/look/undo': noRows('What a file wrote over the server\'s look, languages and settings, put back: no source row.'),
+  'GET /api/v1/apps/:key/landing-pages': rows(['system', 'all'], 'An install\'s landing pages, each by its add-on, key, name, address, state, language and times, read as the system for whoever may open the install\'s staff screens, as the docs say: never a page\'s content, and none of a pages table the reader is held to some rows of.'),
   'GET /api/v1/apps/:key/rules': noRows('The rules an app ships, each by its key, its name and whether it is switched on, for whoever may open the app\'s own screens: no source row.'),
   'GET /api/v1/apps/:key/parts': noRows('The parts of an app and their switches, with how many pages, rules and people each has: no source row.'),
   'GET /api/v1/apps/:key/parts/:part/open': rows('all', 'Counts only, of rows part way through their states; a table the reader is limited on is left out.'),

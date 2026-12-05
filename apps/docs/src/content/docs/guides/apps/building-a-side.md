@@ -122,6 +122,7 @@ The session `useStaff()` gives:
 | `update(table, id, values)` | Changes a row and returns it |
 | `remove(table, id)` | Deletes a row |
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](#whether-a-rule-is-switched-on) |
+| `landingPages()` | This copy's Landing pages, drafts included, and where the dashboard opens each: see [below](#the-copys-landing-pages) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
 | `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the server's when they chose none. See [below](#the-persons-language-and-look) |
@@ -207,6 +208,53 @@ The answer is the state when it is asked. Ask when the screen opens: a switch fl
 at the next ask, without a reload. Name who to ask in the screen's own words; the answer names
 nobody.
 
+### The copy's Landing pages
+
+From Adminium 0.3.91 a staff screen can list the Landing pages of its own copy of the app, in every
+state, and open one in the Landing pages editor: a Skin pane that shows the drafts beside the live
+pages, say. The customer side's `_pages/` list stays live pages only.
+
+```ts
+const { addOns, pages } = await staff.landingPages();
+// pages: [{ addOn: 'pages', key: '12', title: 'Spring open day', address: 'spring', state: 'draft',
+//           language: 'en-GB', updatedAt: 1764930000000, publishedAt: null,
+//           href: '/add-ons/pages/pages/page/12' }, …]
+```
+
+`staff.landingPages()` asks `GET /api/v1/apps/<key>/landing-pages`, sending the `installId` from
+`surface-config.json` as `X-Adminium-Install` (a screen built without the module sends it itself).
+It answers `{ "data": { "installId", "addOns", "pages" } }`:
+
+- `addOns`: each Landing pages add-on attached to this copy and switched on for it, on the copy's
+  database: its `key`, its `address` in the dashboard (the key, `<key>~<slug>` for a later copy of
+  the add-on), its `name`, and `href`, the editor's list of pages.
+- `pages`: every page of those add-ons, at most 500 each: the `addOn`, the page's `key`, `title`
+  (the name staff gave it), `address` (its slug, as `/x/pages/<address>` and the customer side's
+  `_pages/<address>` name it; `null` while it has none), `state` (`draft`, `live` or `off`),
+  `language`, `updatedAt` and `publishedAt` (milliseconds since the epoch, `null` when never
+  published), and `href`, the editor on that page. Never a page's content.
+
+Anybody who may open this copy's staff screens (`app:@:staff`) reads it, screens-only roles
+included; anybody else gets `403`. The pages are read by Adminium itself, so a role that cannot
+read the pages table still sees their names and states, but not past a limit: a reader held to some
+rows of the pages table, or a pages table kept private or read-logged, is told of none of its pages.
+A page is `live` here even when the customer side may not show it yet (no privacy notice, an add-on
+not vouched for): the customer side's own list says what is shown.
+
+**Opening the editor.** The dashboard serves an add-on's page at `/add-ons/<add-on address>/<page ref>`
+and hands everything after that to the page; the Landing pages editor opens its list at
+`/add-ons/pages/pages` and one page at `/add-ons/pages/pages/page/<key>`. Use the `href` the answer
+gives rather than writing these: it is `null` for a reader who could not open the editor (a
+screens-only role, which never opens the dashboard, or one that cannot read the pages or open the
+add-on's page), so show no link then. It is a path on Adminium's own address. Inside the dashboard
+the side is drawn in a frame of the same address, so open it in the whole window:
+
+```tsx
+{page.href !== null && <a href={page.href} target="_top">Edit in Landing pages</a>}
+```
+
+On an older server the route is not there and `landingPages()` throws: catch it and show no list.
+
 ### Its place in the dashboard
 
 `nav.json` lists the screens the staff side offers the dashboard's sidebar:
@@ -233,6 +281,28 @@ else. An older server ignores `requires` and offers the row to everybody who may
 [
   { "id": "jobs", "path": "", "label": "Jobs", "icon": "wrench" },
   { "id": "look", "path": "look", "label": "Look", "icon": "palette", "requires": "table:@settings:update" }
+]
+```
+
+From Adminium 0.3.91 `requires` may also name:
+
+- **One of the app's roles**, `"role:@manager"`: the key of a role the manifest declares. The row
+  is offered to whoever holds that role on that install, and to Super Admin. Nobody else holds it,
+  whatever rights they have: use it to tell a manager from a box office that holds the same table
+  rights.
+- **A write of one column**, `"column:@settings.theme:update"` (or `:create`): the table right, and
+  that column among what the role may write. A role whose `limits` on the table name `writable`
+  (`creatable` for `:create`) without that column does not hold it; a role with the table right and
+  no column limit there does, and so does Super Admin.
+
+A role, table or column the install does not have offers the row to nobody. A server of 0.3.89 or
+0.3.90 cannot read these two forms and offers such a row to nobody, so an app that names one sets
+`compatibility.minAdminiumVersion` to `0.3.91`; `app build` before 0.3.91 refuses them.
+
+```json
+[
+  { "id": "skin", "path": "skin", "label": "Skin", "icon": "palette", "requires": "column:@settings.theme:update" },
+  { "id": "staff", "path": "staff", "label": "Staff", "icon": "users", "requires": "role:@manager" }
 ]
 ```
 
@@ -372,6 +442,42 @@ answers `409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address
 throw that as a `PublicApiError` whose `elsewhere` holds both; `openLink` answers the session's
 `surface` when it opens.
 
+From Adminium 0.3.91 `GET /public/session` (a sign-in door, so it answers there too) says who the
+session held is: `{ level, surface, email }`, the address a verified sign-in proved (null for a
+session that only found the person by their details), or `data: null` with no session. A page
+behind `SURFACE_NOT_MEMBER` reads it to say who is signed in and offer another address; the public
+client's `signedInAs()` asks it.
+
+#### The gate module
+
+Every app used to write the same gate code. From 0.3.91 the public client carries it,
+`@adminiumjs/public-client/gate`, so a customer side only draws its screens (apps that keep their
+own `gate.ts` keep working):
+
+```js
+import { createPublicClient } from '@adminiumjs/public-client';
+import { createGate, drawnView, gateOfSurface, leaveForHome, readSurfaceConfig, surfaceOf } from '@adminiumjs/public-client/gate';
+
+const config = await readSurfaceConfig(`${base}surface-config.json`); // the object, 'closed', or null
+const gate = createGate(config === 'closed' ? 'closed' : gateOfSurface(surfaceOf(config?.surface)));
+const client = createPublicClient({ baseUrl, publishableKey, onSurfaceRefused: gate.refused });
+// React: const now = useSyncExternalStore(gate.subscribe, gate.now, () => null);
+const screen = drawnView(asked, now); // 'legal' and 'signin' stay open; else 'signin' or 'gate'
+```
+
+- `readSurfaceConfig(url)` answers `"closed"` for `503 SURFACE_CLOSED` (a surface closed with nothing
+  to serve: its key taken back, its host's surface gone), and null where there is no config.
+- `createGate()` is the gate as a small store (`now`, `set`, `subscribe`). Every surface refusal moves
+  it once, through the client's `onSurfaceRefused` or, for the page's own fetches,
+  `listenForSurface(fetch, gate.ears)`; closed stays closed whatever comes after.
+- `drawnView(view, gate, open, screens)` draws the screen asked for where the gate keeps it open
+  (`OPEN_PAST_GATE`: the legal pages, and the sign-in where the visitor may still sign in), else the
+  gate's. Pass the app's own list and screen names where they differ (a "Cancel a contract" screen
+  every surface keeps).
+- `leaveForHome(error.elsewhere.home, 'c#' + token)` goes to the link's own surface, and stays on
+  anything that is no `http(s)` address, carries a password, or is where the page already is.
+  `gate.whenElsewhere(handler)` hears the same through `listenForSurface`.
+
 An invitation to a group is the same link (`/c#<token>`): the page's usual peek and continue
 open it. Peek answers an empty `firstName` for someone the shop has no record of yet, and the
 continue makes their record through the entry that signs people in by e-mail, so that table's
@@ -495,8 +601,14 @@ the app, switched on, on its database:
   "visiting" }`); there is no Form block and no button to one, nor a button to a page that isn't live. A
   draft, a page switched off, another database's page or an address nobody has answers one same `404`.
 - Both are `no-store`: read the list again when the tab is shown again, and the page when it is opened.
+- **Only on a surface open to everyone** (from Adminium 0.3.91). The config is read before the visitor signs
+  in, so on a surface for signed-in or invited customers (`audience` `signed-in` or `group`), or one switched
+  off, it names no `pages`, and that surface's `_pages/` folder answers its one same `404` to everyone, a
+  signed-in member too: the folder is read without the customer's session (a picture cannot send one), so it
+  cannot tell a member from a stranger. A members' shop shows no Landing pages; the open surface of the same
+  install shows them as before. Servers before 0.3.91 named `pages` on every surface.
 
-No `pages` entry (an older server, no pages add-on): show no pages. Pass the page to the skin kit's renderer as
+No `pages` entry (an older server, no pages add-on, a surface that keeps visitors out): show no pages. Pass the page to the skin kit's renderer as
 it is read. It checks it again and draws every text as text, links only through your router (another page as
 the route id `page:<address>`), and pictures only from their addresses; its language gives `lang` and the
 direction:
@@ -518,6 +630,23 @@ A side whose skin contract says `"pages": { "prefix": "/p/" }` (kit 1.1) shows p
 skin's own pages there too: `SkinPage` draws one inside a `SkinProvider`, and `skinPages(runtime)` lists them
 for the nav. When both have an address, show the Landing page. The page view is a free screen: never list it
 among the contract's rules screens.
+
+From Adminium 0.3.91 the server also sends such a page's own head, for a crawler or a link preview that runs no
+script. When the path under the prefix (`/apps/maker/customer/p/our-story`, a later copy's
+`/apps/maker/kiln/customer/p/our-story`, or `/p/our-story` on a domain mapped to the shop) names a live Landing
+page of that copy, on a surface open to everyone, your `index.html` is sent (`no-store`) with:
+
+- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Studio, else
+  your build's own `<title>`): `Our story — Birch Row`; the page's title alone when there is no name. The skin
+  kit's `usePageHead` sets the same words when the page is drawn.
+- `<meta name="description">`, `og:title` and `og:description`: the page's own; your build's description is
+  taken out.
+- `<link rel="canonical">` and `og:url`: the page's address under the pages door (`https://<host>/x/pages/our-story`,
+  on the pages domain or the server's public address), only while that door serves this very page.
+
+Every value is escaped. A draft, a page switched off, an address with no live page, a surface that keeps
+visitors out, the side's other paths and a build whose contract names no `pages.prefix` get the file as it
+is. Keep a `<title>` in your build's `<head>`: it is the site's name here.
 
 ## The venue's clock and money
 
