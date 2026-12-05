@@ -393,11 +393,11 @@ export function createComingSoon(deps: ComingSoonDeps): ComingSoonService {
     const root = target.rest === null ? null : target.root;
     const links = root === null ? [] : legalLinks(content.texts, root, t);
     const legal = /^_legal\/(notice|privacy)\/?$/.exec(rest);
+    const which = legal === null ? null : (legal[1] as keyof typeof SOON_LEGAL_PAGES);
+    // A text not published (yet) is no page of its own: the address's page answers, as for any other path.
+    const body = which === null ? undefined : content.texts.get(SOON_LEGAL_PAGES[which]);
     let html: string;
-    if (root !== null && legal !== null) {
-      const which = legal[1] as keyof typeof SOON_LEGAL_PAGES;
-      const body = content.texts.get(SOON_LEGAL_PAGES[which]);
-      if (body === undefined) return reply.code(404).send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+    if (root !== null && which !== null && body !== undefined) {
       html = renderComingSoonLegal({
         heading: which === 'notice' ? t('studio:surfacePages.comingSoon.legalNotice', 'Legal notice') : t('studio:surfacePages.comingSoon.privacy', 'Privacy'),
         identity: which === 'notice' ? identityLines(content.identity, t) : [],
