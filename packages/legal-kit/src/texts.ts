@@ -68,7 +68,7 @@ export const MODEL_FORM: InEvery<ModelForm> = {
     translation: null,
   },
   "fr-FR": {
-    title: "Formulaire de rétractation",
+    title: "Modèle de formulaire de rétractation",
     intro: "(Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat.)",
     to: "À l'attention de {to} :",
     lines: [
@@ -144,7 +144,7 @@ export const MODEL_FORM: InEvery<ModelForm> = {
     translation: "欧盟示范表格的译文，仅供参考。",
   },
   "zh-TW": {
-    title: "示範撤銷表格",
+    title: "撤銷表格範本",
     intro: "（僅在您希望撤銷合約時，才填寫並寄回此表格）",
     to: "致 {to}：",
     lines: [
@@ -156,7 +156,7 @@ export const MODEL_FORM: InEvery<ModelForm> = {
       "日期",
     ],
     note: "（*）請刪去不適用者。",
-    translation: "歐盟示範表格的譯文，僅供參考。",
+    translation: "歐盟範本表格的譯文，僅供參考。",
   },
 };
 

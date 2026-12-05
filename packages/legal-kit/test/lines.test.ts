@@ -16,6 +16,8 @@ import {
   CONTRACT_KINDS,
   EARLY_START_REQUEST,
   ecommerceSteps,
+  FULL_STOP,
+  labels,
   LOCALES,
   NO_WITHDRAWAL,
   NO_WITHDRAWAL_BASIS,
@@ -25,6 +27,7 @@ import {
   summaryHeading,
   WITHDRAWAL_BUTTONS,
 } from '../src/index.js';
+import { labels as manifestLabels } from '../src/manifest.js';
 
 /** Every string in a value, however deep. */
 const strings = (value: unknown): string[] =>
@@ -86,5 +89,18 @@ describe('the locked lines', () => {
     expect(summaryHeading('order', 'en-US')).toBe('What you’re ordering');
     expect(summaryHeading('acceptQuoteAndSign', 'de-DE')).toBe('Was Sie annehmen');
     expect(CHECKOUT_WORDS['de-DE'].deliversTo.replace('{countries}', 'Deutschland')).toBe('Wir liefern nach Deutschland.');
+  });
+});
+
+describe('the full stop and the page names on the main entry', () => {
+  it('ends a no-withdrawal line as a sentence in each language, the lines themselves carrying none', () => {
+    expect(Object.keys(FULL_STOP)).toEqual([...LOCALES]);
+    expect([FULL_STOP['zh-CN'], FULL_STOP['zh-TW'], FULL_STOP['de-DE']]).toEqual(['。', '。', '.']);
+    for (const locale of LOCALES) for (const line of Object.values(NO_WITHDRAWAL[locale])) expect(line.endsWith(FULL_STOP[locale]), line).toBe(false);
+  });
+
+  it('names the legal pages from the main entry as the manifest entry does', () => {
+    expect(labels).toBe(manifestLabels);
+    expect(labels('legalNotice')['de-DE']).toBe('Impressum');
   });
 });

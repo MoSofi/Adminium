@@ -264,6 +264,22 @@ export const NO_WITHDRAWAL: InEvery<Record<NoWithdrawalReason, string>> = {
 /** The no-withdrawal line for a reason and a language. */
 export const noWithdrawalLine = (reason: NoWithdrawalReason, locale: Locale): string => NO_WITHDRAWAL[locale][reason];
 
+/**
+ * The full stop that ends a sentence in each language, for an app that shows a
+ * line of this kit (`NO_WITHDRAWAL` above) as a sentence: the lines carry none,
+ * so the app adds `FULL_STOP[locale]` (Chinese "。", every other language ".").
+ */
+export const FULL_STOP: InEvery<string> = {
+  'en-US': '.',
+  'de-DE': '.',
+  'fr-FR': '.',
+  'da-DK': '.',
+  'cs-CZ': '.',
+  'ar-EG': '.',
+  'zh-CN': '。',
+  'zh-TW': '。',
+};
+
 // ── the early start of a service ────────────────────────────────────────────
 
 /**

@@ -30,8 +30,13 @@ describe('the statutory texts', () => {
     expect(createHash('sha256').update(FIXTURE).digest('hex')).toBe('6bc5c6293f1d857ac6054acb900367e95baf56f92ac1b46c59bf4c3a57bd27bb');
   });
 
-  it('are the apps’ own, value for value, in every language', () => {
-    expect(MODEL_FORM).toEqual(literal('MODEL_FORM'));
+  it('are the apps’ own, value for value, in every language, but the two titles 0.3.91 put right', () => {
+    const released = literal('MODEL_FORM') as typeof MODEL_FORM;
+    // Annex I(B)'s own French title, and 範本 (a template) where 示範 also reads "a demo".
+    released['fr-FR'] = { ...released['fr-FR'], title: 'Modèle de formulaire de rétractation' };
+    released['zh-TW'] = { ...released['zh-TW'], title: '撤銷表格範本', translation: '歐盟範本表格的譯文，僅供參考。' };
+    expect(MODEL_FORM).toEqual(released);
+    expect(JSON.stringify(MODEL_FORM)).not.toContain('示範');
     expect(GUARANTEE).toEqual(literal('GUARANTEE'));
     expect(Object.keys(MODEL_FORM)).toEqual([...LOCALES]);
     expect(Object.keys(GUARANTEE)).toEqual([...LOCALES]);

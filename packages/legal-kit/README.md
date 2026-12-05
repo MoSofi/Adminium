@@ -7,7 +7,7 @@ Product research, not legal advice. Every fixed line here waits for a legal revi
 
 | Import | What |
 |---|---|
-| `@adminiumjs/legal-kit` | the statutory texts, the locked checkout lines, the small Markdown, the EU switch, the withdrawal form's rules, the e-mails' legal words |
+| `@adminiumjs/legal-kit` | the statutory texts, the locked checkout lines, the small Markdown, the EU switch, the withdrawal form's rules, the e-mails' legal words, the legal pages' names (`labels`, also on `/manifest`) |
 | `@adminiumjs/legal-kit/manifest` | builders that return manifest fragments: the `withdrawals` table, its public entry, its privacy copies, the receipt's producer and template, the legal parts of an order e-mail, the EU settings columns |
 
 Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`, `da-DK`, `cs-CZ`, `ar-EG`,
@@ -26,7 +26,8 @@ Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`
 - `WITHDRAWAL_BUTTONS`: "Vertrag widerrufen" and "Widerruf bestätigen" (§ 356a BGB).
 - `NO_WITHDRAWAL[locale][reason]`: the line that says there is no right of withdrawal, one per exception of
   § 312g(2) BGB (made to the customer's design, perishable, food for a set time, a stay, an event or a leisure
-  booking on a set date). `NO_WITHDRAWAL_BASIS` names the exception.
+  booking on a set date). `NO_WITHDRAWAL_BASIS` names the exception. The lines end with no full stop, so they fit a
+  label or a list; to show one as a sentence, add `FULL_STOP[locale]` ("。" in Chinese, "." everywhere else).
 - `EARLY_START_REQUEST`: the customer's request to start a service inside the 14 days (§ 356(5), § 357a(2) BGB).
 - `contractSteps(kind, locale, facts)`: "How your contract is made", the Art. 246c EGBGB information, from the app's
   own facts (below). `ecommerceSteps(kind, locale, languages)` is the earlier, fixed wording: it says the
