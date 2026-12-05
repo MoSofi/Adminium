@@ -37,8 +37,17 @@ export const COLOR_TOKENS = [
 ] as const;
 export type ColorToken = (typeof COLOR_TOKENS)[number];
 
-/** Radius tokens: `0px`–`48px`, or `999px` for a pill. */
-export const RADIUS_TOKENS = ['--radius-card', '--radius-control', '--radius-chip', '--radius-pill'] as const;
+/**
+ * Radius tokens: `0px`–`48px`, or `999px` for a pill. `--radius-block` (from
+ * 0.3.91) is the corner of a box that is no control (a note, a summary row, a
+ * text box): a skin may set it; where it doesn't, the kit derives it from the
+ * control's corner, capped (`RADIUS_BLOCK_DERIVED`), so a skin whose controls
+ * are pills never turns a box into an ellipse.
+ */
+export const RADIUS_TOKENS = ['--radius-card', '--radius-control', '--radius-chip', '--radius-pill', '--radius-block'] as const;
+
+/** `--radius-block` where a skin leaves it out: the control's corner, at most 14px. */
+export const RADIUS_BLOCK_DERIVED = 'min(var(--radius-control), 14px)';
 
 /** Shadow tokens: one to three layers, each drawn in `var(--shadow-color)`. */
 export const SHADOW_TOKENS = ['--shadow', '--shadow-md', '--shadow-lg'] as const;

@@ -18,6 +18,10 @@ A skin package is an add-on with a `skin` block. It carries:
 - CSS for each part, which the shopper's browser keeps inside that part;
 - fonts (`.woff2`, with their licence text) and pictures (`.png`, `.jpg`, `.webp`, `.avif`).
 
+Every colour is `#rrggbb` in both themes, but `--shadow-color`: an `rgba()` at most 60% opaque, checked even
+when every shadow token is `none` and no shadow ever draws it. A look whose shadows are flat (one that would
+write `--shadow-color: var(--accent)`) writes a quiet one instead, such as `rgba(0, 0, 0, 0.2)`.
+
 It carries **no script and no input field**, and no SVG. It can't reach checkout, the basket or a shopper's
 session: on the screens where money or personal data is handled only its header, announcement and footer
 draw, and prices, totals and the order button always use the app's own faces and colours. The legal links
@@ -150,7 +154,7 @@ reads it the same way everywhere.
 |---|---|
 | `@adminiumjs/skin-kit` | `holdOwnerTheme`, `SHAPE_RADII`, `allowedFace`, `sectionOrder` and `sectionsShown`, the shared prop types (`Picture`, `Image`, `Figure`, `Link`, `Rich`) and `richOf`, `checkTarget`, `screenKindOf`, `lockedFace` and `appFacesCss` |
 | `@adminiumjs/skin-kit/boot` | `createSkinBoot`: the skin start-up |
-| `@adminiumjs/skin-kit/react` | `makeSlot`, `ContractButton`, `useHostShown`, beside `SkinProvider` and `SkinSlot` |
+| `@adminiumjs/skin-kit/react` | `makeSlot`, `ContractButton`, `useHostShown`, `usePageHead` (0.3.91), beside `SkinProvider` and `SkinSlot` |
 | `@adminiumjs/skin-kit/preview` | the Look preview between the staff side and a shop tab it opened |
 | `@adminiumjs/skin-kit/testing` | `contractConformance`, `rulesScreenProblems`, `contractButtonProblems`, `inlineTokenProblems` |
 | `@adminiumjs/skin-kit/contract.css` | the contract button's look with no skin on |
@@ -180,6 +184,12 @@ the default); from 0.3.89 a value outside 0–1, a percent such as `10`, throws 
 driving the accent to black. Give the look's own `--accent-2` among its tokens, even where it is its
 words' colour, so the held tokens carry the skin's own second accent.
 
+From 0.3.91 the result also says, per theme, whether the accent in `accentPair` is the owner's (`moved`:
+typed in that theme, or the look's own moved by their grounds). The pair carries both themes as soon as one
+moves, so an app writes a theme's accent, and the names it works out from it (a darker `--accent-ink`), only
+where `moved[theme]` is true; elsewhere it keeps the look's own. `SHAPE_RADII` also sets `--radius-block`
+from 0.3.91 (below).
+
 `applyTokens` stays as it was, for apps that call it, and is marked deprecated: it moves an owner's text
 colours only and never holds a ground.
 
@@ -191,6 +201,31 @@ once, a new one waits for the next screen), gives every slot the loaded skin thr
 draws a skin's links (`renderLink`). It needs React only. `options.free` lists the views a skin may
 dress; `screenOf(view)` and `isRulesScreen(view)` read every other view the contract doesn't list as a
 rules screen.
+
+`hosts` names the app's own controls a skin may place, each a function that draws it. Where the app draws
+nothing (the nav on a phone, the account button with accounts switched off), the function returns `HOST_OFF`,
+never an empty element: the kit measures an empty element as a box that is hidden, and the slot falls back to
+the app's own drawing. Only a host the contract marks `mayBeOff` may be handed as `HOST_OFF`; an off host then
+counts for its slot's required group. From 0.3.91 `hosts` may also be a function that returns them
+(`hosts: () => HOSTS`), read when a screen is drawn rather than when the module loads: an app whose nav host
+names the skin's pages through this very `skin` object has no import cycle that breaks in one load order.
+
+### A box's corner
+
+`--radius-block` (0.3.91) is the corner of a box that is no control: a note, a summary row, a text box, a
+picture strip. Draw those on `var(--radius-block)`, never on `--radius-control`: a skin or a shape whose
+controls are pills (`999px`) would round every such box into an ellipse. A skin may set it (`0px`–`48px`, as
+any radius token); where it doesn't, the kit writes `min(var(--radius-control), 14px)` with the skin's tokens,
+and `SHAPE_RADII` gives each shape its own (`square` 2px, `soft` 10px, `round` 14px). Define the same
+`--radius-block: min(var(--radius-control), 14px)` in the app's own tokens for the look it draws with no skin.
+
+### A page's head
+
+`usePageHead(page, siteName)` (0.3.91), beside `<PageView page={page} …>`, sets the tab's title (`Our story —
+Birch Row`, the page's title alone with no name) and the document's `description` meta while the page is
+drawn, and puts back what was there when it goes. Pass `null` while the page loads. Adminium also serves a live
+Landing page's title, description and canonical address in the head of the page's own address in the shop, so a
+link preview or a crawler that runs no script reads the same.
 
 ### Slots
 

@@ -129,6 +129,16 @@ export interface HeldTheme {
   held: Record<OwnerColour, Record<ThemeName, HeldColour>>;
   /** The accent in each theme where the owner set one or their grounds moved the look's own; null where the look's stands. */
   accentPair: { light: string; dark: string } | null;
+  /**
+   * Per theme, whether its accent in `accentPair` is the owner's: typed in
+   * that theme (or the light one the dark follows), or the look's own moved by
+   * their grounds. False where the pair only carries the look's own accent
+   * back because the other theme moved: an app writes a theme's accent (and
+   * the names it derives from it) only where this is true. Always set by
+   * `holdOwnerTheme` from 0.3.91; optional so a type built on this one needs
+   * no change.
+   */
+  moved?: Record<ThemeName, boolean>;
   /** The faces in force, or null where the look's own are. */
   faces: { heading: string | null; text: string | null };
 }
@@ -310,5 +320,5 @@ export function holdOwnerTheme(look: HoldLook, owner: OwnerTheme, options: HoldO
   if (isShape(owner.shape)) Object.assign(common, SHAPE_RADII[owner.shape]);
 
   const accentPair = pair.light === undefined && pair.dark === undefined ? null : { light: pair.light ?? look.accent.light, dark: pair.dark ?? look.accent.dark };
-  return { tokens, vars, common, held, faces: { heading, text }, accentPair };
+  return { tokens, vars, common, held, faces: { heading, text }, accentPair, moved: { light: pair.light !== undefined, dark: pair.dark !== undefined } };
 }

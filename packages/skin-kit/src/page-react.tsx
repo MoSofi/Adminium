@@ -24,7 +24,7 @@
  *  - The look is `page.css` (`@adminiumjs/skin-kit/page.css`), on the shared
  *    tokens, logical properties only.
  */
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { isPageHref, PAGE_ADDRESS_RE, PAGE_LANGUAGE_RE, pageDirection, pageMainHeading, pageParagraphs, SAME_SITE_PATH_RE, validatePage, type PageBlock, type PageBlockOf, type PageDocument, type PageLink, type PagePicture } from './page.js';
 
 /** What a link the skin or a page draws is given; the app draws it with its own router. */
@@ -254,4 +254,45 @@ export function PageView(props: PageViewProps): ReactNode {
       <Page props={props} />
     </PageBoundary>
   );
+}
+
+/** The tab's title for a page: its title, then the site's name after a dash; the title alone with no name. */
+export function pageHeadTitle(title: string, siteName?: string | null): string {
+  const site = typeof siteName === 'string' ? siteName.trim() : '';
+  return site === '' || site === title ? title : `${title} — ${site}`;
+}
+
+/**
+ * Set the document's title and its `description` meta for a page while it is
+ * drawn, and put back what was there when it goes (or another page takes its
+ * place): `usePageHead(page, siteName)` beside `<PageView page={page} …>`.
+ * A page that is null or undefined (still loading, or none) leaves the head
+ * as it is. Adminium serves a live page's head on its own address too
+ * (0.3.91), so a crawler that runs no script reads the same. From 0.3.91.
+ */
+export function usePageHead(page: { title: string; description?: string | null | undefined } | null | undefined, siteName?: string | null, doc?: Document): void {
+  const title = page === null || page === undefined ? null : page.title;
+  const description = page === null || page === undefined ? null : (page.description ?? '');
+  useEffect(() => {
+    if (title === null) return undefined;
+    const d = doc ?? document;
+    const beforeTitle = d.title;
+    d.title = pageHeadTitle(title, siteName);
+    let meta = d.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const made = meta === null && description !== '';
+    const beforeDescription = meta?.content ?? null;
+    if (meta === null && made) {
+      meta = d.createElement('meta');
+      meta.name = 'description';
+      d.head.append(meta);
+    }
+    if (meta !== null && description !== null && description !== '') meta.content = description;
+    const held = meta;
+    return () => {
+      d.title = beforeTitle;
+      if (held === null) return;
+      if (made) held.remove();
+      else if (beforeDescription !== null) held.content = beforeDescription;
+    };
+  }, [title, description, siteName, doc]);
 }

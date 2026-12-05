@@ -34,6 +34,11 @@ describe('the shapes', () => {
       expect(Object.keys(SHAPE_RADII[shape]).sort()).toEqual([...RADIUS_TOKENS].sort());
       for (const [token, value] of Object.entries(SHAPE_RADII[shape])) expect(tokenValueProblem(token, value), `${shape} ${token}`).toBeNull();
     }
+    // A box that is no control: the control's corner, never past 14px, so a round shape's pills make no ellipse.
+    for (const shape of SHAPES) {
+      const block = parseInt(SHAPE_RADII[shape]['--radius-block'], 10);
+      expect(block).toBe(Math.min(parseInt(SHAPE_RADII[shape]['--radius-control'], 10), 14));
+    }
     expect(isShape('soft')).toBe(true);
     expect(isShape('blob')).toBe(false);
     expect(isShape(3)).toBe(false);

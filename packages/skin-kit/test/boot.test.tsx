@@ -171,6 +171,37 @@ describe('the boot', () => {
     expect(el.textContent).toBe('own story');
   });
 
+  it('reads hosts handed as a function when a screen is drawn, never when the boot is made', async () => {
+    const HOSTS = { search: () => <input aria-label="Search" />, basket: () => <button>Basket</button>, account: () => <button>Sign in</button>, menu: () => HOST_OFF, nav: () => <nav>Cats</nav> };
+    let read = 0;
+    const boot = make({
+      hosts: () => {
+        read += 1;
+        return HOSTS;
+      },
+    });
+    await boot.boot(CONFIG);
+    expect(read).toBe(0);
+    const words = () => ({ home: ', home' });
+    draw(
+      <boot.Provider view="home" language="en" words={words}>
+        <SkinSlot name="header" props={{ brand: { name: 'Fernlight', logo: null, tagline: null } }} fallback={<p>own</p>} />
+      </boot.Provider>,
+    );
+    expect(read).toBeGreaterThan(0);
+    const drawn = el.innerHTML;
+    act(() => root?.unmount());
+    const plain = make();
+    await plain.boot(CONFIG);
+    draw(
+      <plain.Provider view="home" language="en" words={words}>
+        <SkinSlot name="header" props={{ brand: { name: 'Fernlight', logo: null, tagline: null } }} fallback={<p>own</p>} />
+      </plain.Provider>,
+    );
+    expect(el.innerHTML).toBe(drawn);
+    expect(drawn).toContain('Basket');
+  });
+
   it('takes a newer skin on the next screen, never in the middle of one', async () => {
     const onNewer = vi.fn();
     const boot = make({ onNewer });

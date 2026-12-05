@@ -30,6 +30,9 @@ import type { SkinLinkProps } from './page-react.js';
 import { HOST_OFF, skinPages, SkinProvider, type SkinRuntime } from './react.js';
 import { screenKindOf, type ScreenKind } from './screens.js';
 
+/** The app's own controls a skin may place, by host name: what each draws, or `HOST_OFF`. */
+export type SkinHosts = Readonly<Record<string, () => ReactNode | typeof HOST_OFF>>;
+
 export interface SkinBootState {
   /** The loaded skin, or null for the app's own look. */
   skin: LoadedSkin | null;
@@ -38,8 +41,14 @@ export interface SkinBootState {
 }
 
 export interface SkinBootOptions {
-  /** The app's own controls a skin may place: what each draws (or `HOST_OFF`). */
-  hosts: Readonly<Record<string, () => ReactNode | typeof HOST_OFF>>;
+  /**
+   * The app's own controls a skin may place: what each draws (or `HOST_OFF`).
+   * Or a function that returns them, read when a screen is drawn, not when
+   * the module loads: an app whose hosts need this boot's own result (a nav
+   * host naming the skin's pages through it) passes `() => hosts` and has no
+   * import cycle. From 0.3.91.
+   */
+  hosts: SkinHosts | (() => SkinHosts);
   /** The app's icon for a name. */
   icon: (name: string, className: string | undefined) => ReactNode;
   /** The views a skin may dress (by the contract's names). Every other view the contract doesn't list is a rules screen. */
@@ -191,7 +200,7 @@ export function createSkinBoot(contract: SkinContract, options: SkinBootOptions)
               words,
               renderLink,
               renderIcon: options.icon,
-              hosts: options.hosts,
+              hosts: typeof options.hosts === 'function' ? options.hosts() : options.hosts,
             },
       [skin, view, words, language],
     );

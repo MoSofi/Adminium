@@ -3,7 +3,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HOST_OFF, PageView, SkinPage, SkinProvider, skinPages, type PageViewProps, type SkinLinkProps, type SkinRuntime } from '../src/react.js';
+import { HOST_OFF, pageHeadTitle, PageView, SkinPage, SkinProvider, skinPages, type PageViewProps, type SkinLinkProps, type SkinRuntime, usePageHead } from '../src/react.js';
 import type { SkinPackage } from '../src/validate.js';
 import { FERNLIGHT } from './fixtures/fernlight.js';
 import { SERVED_PICTURES, SERVED_STORY, SHOP_CONTRACT_PAGES, SKIN_STORY, SKIN_VISITING } from './fixtures/our-story.js';
@@ -172,5 +172,43 @@ describe('SkinPage', () => {
     expect(skinPages(null)).toEqual([]);
     const { pages: _pages, ...noPages } = SHOP_CONTRACT_PAGES;
     expect(skinPages(runtime({ contract: noPages }))).toEqual([]);
+  });
+});
+
+describe('the page head', () => {
+  function Head({ page, site }: { page: { title: string; description?: string } | null; site?: string | null }) {
+    usePageHead(page, site);
+    return null;
+  }
+
+  it('sets the title and description while a page is drawn, and puts back what was there', () => {
+    document.title = 'Birch Row';
+    const meta = document.createElement('meta');
+    meta.name = 'description';
+    meta.content = 'A shop';
+    document.head.append(meta);
+    draw(<Head page={{ title: 'Our story', description: 'How it began.' }} site="Birch Row" />);
+    expect(document.title).toBe('Our story — Birch Row');
+    expect(meta.content).toBe('How it began.');
+    act(() => root?.render(<Head page={{ title: 'Visiting', description: 'Find us.' }} site="Birch Row" />));
+    expect([document.title, meta.content]).toEqual(['Visiting — Birch Row', 'Find us.']);
+    act(() => root?.unmount());
+    root = null;
+    expect([document.title, meta.content]).toEqual(['Birch Row', 'A shop']);
+    meta.remove();
+  });
+
+  it('adds a description meta where none was and takes it away after; a page not there yet leaves the head', () => {
+    document.title = 'Shop';
+    draw(<Head page={null} />);
+    expect(document.title).toBe('Shop');
+    act(() => root?.render(<Head page={{ title: 'Menu', description: 'Today.' }} />));
+    expect(document.title).toBe('Menu');
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('Today.');
+    act(() => root?.unmount());
+    root = null;
+    expect(document.head.querySelector('meta[name="description"]')).toBeNull();
+    expect(document.title).toBe('Shop');
+    expect([pageHeadTitle('Menu', '  '), pageHeadTitle('Menu', 'Menu'), pageHeadTitle('Menu', null)]).toEqual(['Menu', 'Menu', 'Menu']);
   });
 });

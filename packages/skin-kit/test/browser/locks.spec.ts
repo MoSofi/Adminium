@@ -219,3 +219,24 @@ test('on a rules screen the app’s content keeps the app’s own face, set once
     await close();
   }
 });
+
+test("a box's corner follows the skin's control corner, capped, unless the skin sets its own", async ({}, info) => {
+  const { page, close } = await open(browserOf(info));
+  try {
+    const radii = await page.evaluate(async () => {
+      const loader = (await import('/loader.js' as string)) as typeof import('../../src/loader.js');
+      document.body.innerHTML = '<div id="box" style="border-radius: var(--radius-block); width: 100px; height: 40px"></div>';
+      const apply = (light: Record<string, string>) => {
+        const loaded = { config: { key: 'corners', base: '/_skin/x/' }, skin: { faces: [] }, tokens: { light, dark: {} }, sheet: new CSSStyleSheet(), report: { css: [], problems: [] } } as unknown as Parameters<typeof loader.applySkin>[0];
+        const take = loader.applySkin(loaded);
+        const out = getComputedStyle(document.getElementById('box')!).borderTopLeftRadius;
+        take();
+        return out;
+      };
+      return { pill: apply({ '--radius-control': '999px' }), small: apply({ '--radius-control': '6px' }), own: apply({ '--radius-control': '999px', '--radius-block': '4px' }) };
+    });
+    expect(radii).toEqual({ pill: '14px', small: '6px', own: '4px' });
+  } finally {
+    await close();
+  }
+});

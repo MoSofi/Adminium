@@ -19,7 +19,7 @@
 import { browserCanSkin, buildSheet, filterSlotCss, type Dropped, type KeptRule } from './css.js';
 import type { SkinContract } from './contract.js';
 import { lockedFace } from './locks.js';
-import { deriveTheme, type ResolvedTokens } from './tokens.js';
+import { deriveTheme, RADIUS_BLOCK_DERIVED, type ResolvedTokens } from './tokens.js';
 import { validateSkin, type SkinPackage, type SkinProblem } from './validate.js';
 
 export { groundOf, HOST_MIN_PX, HOST_TEXT_CONTRAST, hostReadable, hostReadings, parseCssColor, wordsRead } from './reads.js';
@@ -165,6 +165,8 @@ export interface ApplyOptions {
 /** Write one theme's tokens into a rule's style, through CSSOM. */
 function writeTokens(style: CSSStyleDeclaration, theme: Readonly<Record<string, string>>, derived: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries({ ...theme, ...derived })) style.setProperty(name, value);
+  // A box's corner follows the skin's control corner, capped, unless the skin set its own.
+  if (theme['--radius-block'] === undefined) style.setProperty('--radius-block', RADIUS_BLOCK_DERIVED);
 }
 
 /**

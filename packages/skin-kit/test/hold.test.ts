@@ -86,6 +86,14 @@ describe('the owner theme, over every look', () => {
     });
   }
 
+  it("says per theme whether the pair's accent is the owner's, or only the look's own carried back", () => {
+    expect(hold('soft', {}).moved).toEqual({ light: false, dark: false });
+    const dark = hold('soft', { accentDark: '#1d4ed8' });
+    expect(dark.moved).toEqual({ light: false, dark: true });
+    expect(dark.accentPair?.light).toBe(LOOKS.soft.accent.light);
+    expect(hold('soft', { accent: '#1d4ed8' }).moved).toEqual({ light: true, dark: true });
+  });
+
   it('keeps a colour that reads as typed, and says where it moved one', () => {
     const kept = hold('workshop', { bg: '#faf7f2', accent2: '#0f766e' });
     expect(kept.held.bg.light).toEqual({ typed: '#faf7f2', shown: '#faf7f2' });
