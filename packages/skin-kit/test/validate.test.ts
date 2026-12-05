@@ -27,6 +27,16 @@ describe('validateSkin', () => {
     expect(result.tokens?.dark['--radius-card']).toBe('4px');
   });
 
+  it("takes a box's own corner (`--radius-block`, 0.3.91) as a radius token, dark taking light's", () => {
+    const skin = JSON.parse(JSON.stringify(FERNLIGHT)) as typeof FERNLIGHT;
+    (skin.tokens.light as Record<string, string>)['--radius-block'] = '6px';
+    const result = check(skin);
+    expect(messages(result.problems)).toEqual([]);
+    expect(result.tokens?.dark['--radius-block']).toBe('6px');
+    (skin.tokens.light as Record<string, string>)['--radius-block'] = 'min(var(--radius-control), 14px)';
+    expect(messages(check(skin).problems).join('\n')).toContain('--radius-block');
+  });
+
   describe('the envelope', () => {
     it('refuses an unknown key, and pages in a skin written for kit 1.0', () => {
       expect(refused((s) => { s.pages = {}; })).toContainEqual('skin.json › pages: pages need kit 1.1: say "kit": "1.1"');

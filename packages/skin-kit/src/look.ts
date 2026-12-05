@@ -12,14 +12,18 @@
 export const SHAPES = ['square', 'soft', 'round'] as const;
 export type Shape = (typeof SHAPES)[number];
 
-/** The four radius tokens a shape sets. */
-export type ShapeRadii = Readonly<Record<'--radius-card' | '--radius-control' | '--radius-chip' | '--radius-pill', string>>;
+/** The radius tokens a shape sets. */
+export type ShapeRadii = Readonly<Record<'--radius-card' | '--radius-control' | '--radius-chip' | '--radius-pill' | '--radius-block', string>>;
 
-/** Each shape as the four radius tokens: a card, a control, a chip, a pill. */
+/**
+ * Each shape as the radius tokens: a card, a control, a chip, a pill, and a
+ * box that is no control (the control's corner, at most 14px: a round shape's
+ * pill controls never make a box an ellipse).
+ */
 export const SHAPE_RADII: Readonly<Record<Shape, ShapeRadii>> = {
-  square: { '--radius-card': '2px', '--radius-control': '2px', '--radius-chip': '2px', '--radius-pill': '2px' },
-  soft: { '--radius-card': '12px', '--radius-control': '10px', '--radius-chip': '8px', '--radius-pill': '999px' },
-  round: { '--radius-card': '24px', '--radius-control': '999px', '--radius-chip': '999px', '--radius-pill': '999px' },
+  square: { '--radius-card': '2px', '--radius-control': '2px', '--radius-chip': '2px', '--radius-pill': '2px', '--radius-block': '2px' },
+  soft: { '--radius-card': '12px', '--radius-control': '10px', '--radius-chip': '8px', '--radius-pill': '999px', '--radius-block': '10px' },
+  round: { '--radius-card': '24px', '--radius-control': '999px', '--radius-chip': '999px', '--radius-pill': '999px', '--radius-block': '14px' },
 };
 
 export const isShape = (value: unknown): value is Shape => typeof value === 'string' && (SHAPES as readonly string[]).includes(value);

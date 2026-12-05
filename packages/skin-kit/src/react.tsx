@@ -33,7 +33,7 @@ import { hostReadable, hostReadings, htmlState, moving, whenSettled } from './re
 import { linkShapeSafe } from './target.js';
 import { BLOCK_TYPES, CONTAINER_TAGS, LIMITS, parseTemplate, specAt, type Block, type SkinPackage } from './validate.js';
 
-export { PageView, type PageViewProps, type SkinLinkProps } from './page-react.js';
+export { PageView, pageHeadTitle, usePageHead, type PageViewProps, type SkinLinkProps } from './page-react.js';
 
 
 /** One run of rich text, or a list of them: the shared prop types (a paragraph may be marked `heading`). */
