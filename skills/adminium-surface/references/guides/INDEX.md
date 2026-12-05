@@ -13,7 +13,7 @@
 | `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
 | `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 2350 |
 | `references/guides/building-a-side--a-customer-side.md` | A customer side | 5128 |
-| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 3711 |
+| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 3903 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
 | `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 2567 |
