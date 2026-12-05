@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Coming soon (plan 84, 84-T22), in a browser, on a host mapped to an app's
+ * Coming soon, in a browser, on a host mapped to an app's
  * customer side.
  *
  * The fixture app is installed and `soon.localhost` and `soon-b.localhost`

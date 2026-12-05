@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The pieces of coming soon (84-T22) that need no server: which address a
+ * The pieces of coming soon that need no server: which address a
  * host or path names, the signed ticket and cookie, the pay page's token, the
  * page and the legal page as drawn, the preview bar, and the setting's own
  * schema.

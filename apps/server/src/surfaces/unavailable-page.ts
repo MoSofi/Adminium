@@ -369,7 +369,7 @@ ${body}
 `;
 }
 
-/* ───────────────────────────────────────────── coming soon (84-T22) ── */
+/* ────────────────────────────────────────────────────── coming soon ── */
 
 /** One link of the coming-soon page's foot: the legal notice or the privacy text, served by the engine. */
 export interface ComingSoonLink {
@@ -491,7 +491,7 @@ function inlineHtml(parts: readonly LegalInline[]): string {
   return parts.map((part) => (part.kind === 'link' ? `<a href="${escapeHtml(part.href)}" rel="noopener noreferrer">${escapeHtml(part.text)}</a>` : escapeHtml(part.text))).join('');
 }
 
-/** A legal text of a coming-soon address, drawn by the engine: the app's own pages are not loaded until it opens (Q26). */
+/** A legal text of a coming-soon address, drawn by the engine: the app's own pages are not loaded until it opens. */
 export function renderComingSoonLegal(input: ComingSoonLegalInput): string {
   const { t } = input;
   // The page's own heading is the h1: the text's headings sit one below it.
@@ -528,7 +528,7 @@ export interface PreviewBarInput {
 /**
  * The bar drawn at the foot of every page a staff preview of a coming-soon
  * address opens: HTML and one style element, no script (the page's policy
- * allows inline style). Orders placed while previewing are real (Q25).
+ * allows inline style). Orders placed while previewing are real, and it says so.
  */
 export function previewBarHtml(input: PreviewBarInput): string {
   const { t } = input;

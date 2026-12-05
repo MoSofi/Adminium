@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Coming soon (84-T22), over the wire, on every engine this run can reach.
+ * Coming soon, over the wire, on every engine this run can reach.
  *
  * What it holds: Studio puts a customer address in one of three states and
  * reads it back (closed and coming soon at once is refused; a save that does

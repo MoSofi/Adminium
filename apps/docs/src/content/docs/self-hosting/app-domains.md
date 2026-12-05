@@ -136,7 +136,7 @@ never another surface's shop. Removing a surface that still has a domain is refu
 
 Set a surface's **State** to **Coming soon** before the shop opens. Every visitor of that address
 then gets a plain page drawn by Adminium, not the app: the business's name (from Studio ›
-Legal texts, else the app's own settings) and the workspace logo, your short message (up to 280
+Legal texts, else the app's own settings) and the server's logo, your short message (up to 280
 characters), the opening day if you give one, and links to the legal notice and privacy texts
 you published for the install. The app's own pages are not loaded at all.
 
