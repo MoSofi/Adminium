@@ -1,5 +1,29 @@
 # @adminium/server
 
+## 0.3.91
+
+### Patch Changes
+
+- a0508b7: **A staff screen's row can be offered to one of the app's roles, or to whoever may write one column.** A staff side's `nav.json` row may now name in `requires` one of the roles its manifest declares (`role:@manager`), offered to whoever holds that role on that install and to Super Admin, or a write of one column (`column:@settings.theme:update`, or `:create`), offered to whoever holds the table right with that column among what their role may write: a role whose `limits` name `writable` (`creatable`) without it does not hold it. So an app can keep its Skin row from a box office that holds the same table rights as a manager. A role, table or column the install does not have offers the row to nobody. A server of 0.3.89 or 0.3.90 offers such a row to nobody, so an app naming one asks for 0.3.91.
+- a0508b7: **The customer surface's gate, written once, and who a session is signed in as.** `@adminiumjs/public-client/gate` carries what each app wrote in its own `gate.ts`: the served surface (`surfaceOf`), the served config with its closed answer (`readSurfaceConfig`), the gate as a small store every surface refusal moves (`createGate`, the client's new `onSurfaceRefused` option, `listenForSurface` for a page's own fetches), the screen drawn (`drawnView`, `OPEN_PAST_GATE`) and the safe leave to another surface (`leaveForHome`). Apps that keep their own `gate.ts` keep working. `GET /public/session`, a sign-in door, answers the session held (its level, its surface and the address it proved), so a page on a surface for invited customers can say who is signed in; the client asks it with `signedInAs()`.
+- a0508b7: **An in-site page is served with its own head, a gated surface names no pages, and a skin refused for an old app says what to do.** For an app whose skin contract names `pages.prefix`, a live Landing page's own address in the shop is served with the page's title, description and a canonical link to its `/x/pages/` address, so a link preview or a crawler reads the page, not the site. A customer surface open only to signed-in or invited customers, or switched off, leaves `pages` out of its config and answers its `_pages/` reads with 404, so a stranger can't read its page list (members don't see Landing pages there either: those reads can't tell a member from a stranger). Attaching a skin to an app whose build takes none now reads "Event Ticketing 0.2.7 takes no skin: update the app first."
+- 49f2304: **An app's staff side can list its own Landing pages, drafts included, and open one in the editor.** `GET /api/v1/apps/<key>/landing-pages` (the side module's `staff.landingPages()`) answers, to anybody who may open that copy's staff screens, every page of each Landing pages add-on attached to that copy on its database: its add-on, key, name, address, state (draft, live, off), language and when it was changed and published, never its content. Each page and each add-on carries `href`, the dashboard path of the Landing pages editor on it (`/add-ons/pages/pages/page/<key>`), or null for a reader who could not open it there. A reader held to some pages, or a pages table kept private or read-logged, is told of none. An older server has no such route.
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+  - @adminium/legal-kit@0.3.91
+  - @adminium/manifest@0.3.91
+  - @adminium/skin-kit@0.3.91
+  - @adminium/adapter-mysql@0.3.91
+  - @adminium/adapter-postgres@0.3.91
+  - @adminium/adapter-sqlite@0.3.91
+  - @adminium/add-on-contracts@0.3.91
+  - @adminium/engine@0.3.91
+  - @adminium/i18n@0.3.91
+  - @adminium/llm@0.3.91
+  - @adminium/meta@0.3.91
+  - @adminium/schema-import@0.3.91
+
 ## 0.3.90
 
 ### Patch Changes
