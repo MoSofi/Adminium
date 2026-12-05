@@ -502,7 +502,7 @@ describe('pictures anyone may see', () => {
     ['are not for a session alone', (doc) => (entry(doc, 5)['level'] = 'verified'), 'pictures are for every visitor; rows read by a signed-in session alone are no picture an <img> can show'],
     ['are not kept from readers', (doc) => (column(doc, 'menu_items', 'image')['rules'] = { secret: true }), '"menu_items.image" is kept from readers, so it is no picture for everyone'],
     ['are not personal', (doc) => (column(doc, 'menu_items', 'image')['rules'] = { personal: true }), '"menu_items.image" is personal data, so it is no picture for everyone'],
-    ['are at most four', (doc) => (entry(doc, 5)['pictures'] = ['image', 'image', 'image', 'image', 'image']), 'Too big'],
+    ['are at most six', (doc) => (entry(doc, 5)['pictures'] = ['image', 'image', 'image', 'image', 'image', 'image', 'image']), 'Too big'],
   ];
   for (const [name, edit, message] of cases) {
     it(name, () => {

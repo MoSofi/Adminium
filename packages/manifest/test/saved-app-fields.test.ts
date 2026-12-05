@@ -240,6 +240,12 @@ describe('an app\'s mail: its kind, what it is for, its brand, the files it carr
     expect(issues(shop({ emailTemplates: [template({ category: 'news' })] }))).toContain('emailTemplates.0.category');
   });
 
+  it('are at most 64 an app (32 before 0.3.91)', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => template({ key: `shop-news-${String(i)}`, kind: 'campaign', category: 'marketing' }));
+    expect(issues(shop({ emailTemplates: many(64) }))).toBe('');
+    expect(issues(shop({ emailTemplates: many(65) }))).toContain('emailTemplates');
+  });
+
   it('never call a mail the outbox or a rule sends a campaign', () => {
     const sent = savedAppIssues({
       kind: 'app',
