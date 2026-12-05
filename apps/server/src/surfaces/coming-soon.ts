@@ -162,8 +162,8 @@ export function payTokenOf(path: string): string | null {
  */
 export function soonTargetOf(settings: SurfaceSettings, host: string | undefined, path: string): SoonTarget | null {
   const mapping = domainMappingFor(settings, host, normalizeHost);
-  if (mapping !== null) {
-    if (mapping.side !== 'customer') return null;
+  // A host mapped to a staff side still serves customer mounts under `/apps/`: those are read below.
+  if (mapping !== null && mapping.side === 'customer') {
     const appKey = mapping.appKey;
     const slug = mapping.instance ?? '';
     const address = addressForMount(settings, appKey, slug === '' ? null : slug);
