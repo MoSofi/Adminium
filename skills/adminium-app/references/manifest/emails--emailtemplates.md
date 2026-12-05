@@ -4,7 +4,7 @@
 
 ### emailTemplates
 
-Up to 32 templates. Each is stored as the app's: an operator can edit it, and an edited template
+Up to 64 templates (32 before Adminium 0.3.91). Each is stored as the app's: an operator can edit it, and an edited template
 is kept as they left it across updates and uninstalls. A template a new version no longer ships is
 removed if nobody edited it.
 

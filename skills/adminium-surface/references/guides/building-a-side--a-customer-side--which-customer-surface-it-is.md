@@ -48,6 +48,42 @@ answers `409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address
 throw that as a `PublicApiError` whose `elsewhere` holds both; `openLink` answers the session's
 `surface` when it opens.
 
+From Adminium 0.3.91 `GET /public/session` (a sign-in door, so it answers there too) says who the
+session held is: `{ level, surface, email }`, the address a verified sign-in proved (null for a
+session that only found the person by their details), or `data: null` with no session. A page
+behind `SURFACE_NOT_MEMBER` reads it to say who is signed in and offer another address; the public
+client's `signedInAs()` asks it.
+
+#### The gate module
+
+Every app used to write the same gate code. From 0.3.91 the public client carries it,
+`@adminiumjs/public-client/gate`, so a customer side only draws its screens (apps that keep their
+own `gate.ts` keep working):
+
+```js
+import { createPublicClient } from '@adminiumjs/public-client';
+import { createGate, drawnView, gateOfSurface, leaveForHome, readSurfaceConfig, surfaceOf } from '@adminiumjs/public-client/gate';
+
+const config = await readSurfaceConfig(`${base}surface-config.json`); // the object, 'closed', or null
+const gate = createGate(config === 'closed' ? 'closed' : gateOfSurface(surfaceOf(config?.surface)));
+const client = createPublicClient({ baseUrl, publishableKey, onSurfaceRefused: gate.refused });
+// React: const now = useSyncExternalStore(gate.subscribe, gate.now, () => null);
+const screen = drawnView(asked, now); // 'legal' and 'signin' stay open; else 'signin' or 'gate'
+```
+
+- `readSurfaceConfig(url)` answers `"closed"` for `503 SURFACE_CLOSED` (a surface closed with nothing
+  to serve: its key taken back, its host's surface gone), and null where there is no config.
+- `createGate()` is the gate as a small store (`now`, `set`, `subscribe`). Every surface refusal moves
+  it once, through the client's `onSurfaceRefused` or, for the page's own fetches,
+  `listenForSurface(fetch, gate.ears)`; closed stays closed whatever comes after.
+- `drawnView(view, gate, open, screens)` draws the screen asked for where the gate keeps it open
+  (`OPEN_PAST_GATE`: the legal pages, and the sign-in where the visitor may still sign in), else the
+  gate's. Pass the app's own list and screen names where they differ (a "Cancel a contract" screen
+  every surface keeps).
+- `leaveForHome(error.elsewhere.home, 'c#' + token)` goes to the link's own surface, and stays on
+  anything that is no `http(s)` address, carries a password, or is where the page already is.
+  `gate.whenElsewhere(handler)` hears the same through `listenForSurface`.
+
 An invitation to a group is the same link (`/c#<token>`): the page's usual peek and continue
 open it. Peek answers an empty `firstName` for someone the shop has no record of yet, and the
 continue makes their record through the entry that signs people in by e-mail, so that table's

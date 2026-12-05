@@ -18,8 +18,14 @@ the app, switched on, on its database:
   "visiting" }`); there is no Form block and no button to one, nor a button to a page that isn't live. A
   draft, a page switched off, another database's page or an address nobody has answers one same `404`.
 - Both are `no-store`: read the list again when the tab is shown again, and the page when it is opened.
+- **Only on a surface open to everyone** (from Adminium 0.3.91). The config is read before the visitor signs
+  in, so on a surface for signed-in or invited customers (`audience` `signed-in` or `group`), or one switched
+  off, it names no `pages`, and that surface's `_pages/` folder answers its one same `404` to everyone, a
+  signed-in member too: the folder is read without the customer's session (a picture cannot send one), so it
+  cannot tell a member from a stranger. A members' shop shows no Landing pages; the open surface of the same
+  install shows them as before. Servers before 0.3.91 named `pages` on every surface.
 
-No `pages` entry (an older server, no pages add-on): show no pages. Pass the page to the skin kit's renderer as
+No `pages` entry (an older server, no pages add-on, a surface that keeps visitors out): show no pages. Pass the page to the skin kit's renderer as
 it is read. It checks it again and draws every text as text, links only through your router (another page as
 the route id `page:<address>`), and pictures only from their addresses; its language gives `lang` and the
 direction:
@@ -41,3 +47,20 @@ A side whose skin contract says `"pages": { "prefix": "/p/" }` (kit 1.1) shows p
 skin's own pages there too: `SkinPage` draws one inside a `SkinProvider`, and `skinPages(runtime)` lists them
 for the nav. When both have an address, show the Landing page. The page view is a free screen: never list it
 among the contract's rules screens.
+
+From Adminium 0.3.91 the server also sends such a page's own head, for a crawler or a link preview that runs no
+script. When the path under the prefix (`/apps/maker/customer/p/our-story`, a later copy's
+`/apps/maker/kiln/customer/p/our-story`, or `/p/our-story` on a domain mapped to the shop) names a live Landing
+page of that copy, on a surface open to everyone, your `index.html` is sent (`no-store`) with:
+
+- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Studio, else
+  your build's own `<title>`): `Our story — Birch Row`; the page's title alone when there is no name. The skin
+  kit's `usePageHead` sets the same words when the page is drawn.
+- `<meta name="description">`, `og:title` and `og:description`: the page's own; your build's description is
+  taken out.
+- `<link rel="canonical">` and `og:url`: the page's address under the pages door (`https://<host>/x/pages/our-story`,
+  on the pages domain or the server's public address), only while that door serves this very page.
+
+Every value is escaped. A draft, a page switched off, an address with no live page, a surface that keeps
+visitors out, the side's other paths and a build whose contract names no `pages.prefix` get the file as it
+is. Keep a `<title>` in your build's `<head>`: it is the site's name here.
