@@ -67,6 +67,22 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.90',
+    date: '2026-12-05',
+    title: 'Coming soon, before a shop opens',
+    summary:
+      'A shop’s address can now say “Opening soon” until you open it: visitors see a plain page with your business, a short message, the opening day and your legal notice, while you preview the real shop on its own domain.',
+    notice: {
+      title: 'Before you upgrade',
+      items: ['A server older than 0.3.90 does not know “Coming soon”: if you go back to one, every address you set coming soon opens to visitors. Set it live or closed first.'],
+    },
+    changes: [
+      { tag: 'New', text: 'Studio › Apps › an app › Customer surfaces: each surface is now Live, Coming soon or Closed. Coming soon shows every visitor a page drawn by Adminium, not the app: your business name and logo, your message, the opening day, and links to the legal notice and privacy texts you published in Studio › Legal texts. Deep links, the app’s own address under /apps/, its pay links and its public API all answer the same; search engines are told to stay away.' },
+      { tag: 'New', text: 'Preview the site: people with the app’s staff access open the real shop on its own domain, for a few hours, with a bar that says it is a preview and that orders placed are real. Signing out, or losing that access, ends it.' },
+      { tag: 'Improved', text: 'While a shop is coming soon, payment services still reach the server, a payment already begun comes back, staff test payments and the links in e-mails keep working, and another surface of the same app that is live stays live.' },
+    ],
+  },
+  {
     version: '0.3.87',
     date: '2026-12-03',
     title: 'App updates that finish, and undo on order tables again',

@@ -11,7 +11,7 @@
     "check": "adminium check",
     "pull": "adminium pull"
   },
-  "dependencies": { "@adminiumjs/adminium": "0.3.89" },
+  "dependencies": { "@adminiumjs/adminium": "0.3.90" },
   "devDependencies": { "esbuild": "^0.28.0", "@types/react": "^19.2.0" }
 }
 ```

@@ -1,5 +1,7 @@
 # @adminium/legal-kit
 
+## 0.3.90
+
 ## 0.3.89
 
 ### Patch Changes
