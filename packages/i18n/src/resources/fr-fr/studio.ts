@@ -3598,6 +3598,21 @@ export default {
     },
     "hidden": {
       "title": "Cette page n’est pas disponible."
+    },
+    "comingSoon": {
+      "title": "Ouverture prochaine",
+      "opens": "Ouverture le {date}",
+      "legalNotice": "Mentions légales",
+      "privacy": "Confidentialité",
+      "back": "Retour",
+      "representative": "Représenté par {name}",
+      "email": "E-mail : {value}",
+      "phone": "Téléphone : {value}",
+      "vatId": "N° TVA : {value}",
+      "register": "Registre : {value}",
+      "barTitle": "Aperçu — pas encore en ligne.",
+      "barOrders": "Les commandes passées ici sont réelles.",
+      "barEnd": "Quitter l’aperçu"
     }
   },
   "surfacesCard": {
@@ -3607,7 +3622,8 @@ export default {
       "open": "Ouvert",
       "signedIn": "Clients connectés",
       "group": "Groupe uniquement",
-      "closed": "Fermé"
+      "closed": "Fermé",
+      "soon": "Bientôt ouvert"
     },
     "domains": "Domaines",
     "noDomain": "Aucun domaine pour l’instant. Ajoutez-en un dans Applications hébergées, puis déplacez-le ici.",
@@ -3634,7 +3650,19 @@ export default {
     "add": "Ajouter",
     "inviteSent": "Invitation envoyée à {email}.",
     "inviteHeld": "{email} est sur la liste. Plusieurs invitations viennent d’être envoyées à cette adresse, aucun e-mail n’est donc parti cette fois.",
-    "inviteNoMail": "{email} est sur la liste, mais aucune invitation n’a pu partir. Vérifiez que cet espace a un domaine, que l’application connecte ses clients par e-mail et que l’e-mail est configuré."
+    "inviteNoMail": "{email} est sur la liste, mais aucune invitation n’a pu partir. Vérifiez que cet espace a un domaine, que l’application connecte ses clients par e-mail et que l’e-mail est configuré.",
+    "stateLabel": "État de {name}",
+    "stateLive": "En ligne",
+    "stateSoon": "Bientôt ouvert",
+    "stateClosed": "Fermé",
+    "soonStill": "Bientôt ouvert : les visiteurs voient la page d’ouverture, avec les mentions légales et la politique de confidentialité. Les services de paiement et les liens des e-mails continuent de fonctionner.",
+    "soonHelp": "Les visiteurs voient une page avec le nom de votre entreprise, ce message, le jour d’ouverture et des liens vers vos mentions légales et votre politique de confidentialité. Rien de la boutique ne s’ouvre tant que vous ne la mettez pas en ligne.",
+    "soonMessage": "Message sur la page",
+    "soonOpensOn": "Jour d’ouverture",
+    "soonSave": "Enregistrer la page",
+    "preview": "Prévisualiser le site",
+    "previewHelp": "L’aperçu s’ouvre dans un nouvel onglet pendant quelques heures, pour les personnes ayant l’accès équipe à cette app. Les commandes passées pendant l’aperçu sont réelles.",
+    "previewNoDomain": "Associez un domaine à cette surface pour la prévisualiser."
   },
   "appSettings": {
     "notInstalled": "Cette app n’est pas installée",

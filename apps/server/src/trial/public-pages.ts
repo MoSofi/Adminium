@@ -46,6 +46,7 @@ import type { OperatorHolds } from '../operator/holds.js';
 import { DEFAULT_WORKSPACE_NAME, negotiateLocale, parseInstancePath, parseSurfacePath, PAY_PREFIX, PAYMENT_WEBHOOK_PREFIX } from '../plugins/surfaces.js';
 import { audienceOf } from '../security/route-audience.js';
 import { normalizeHost } from '../security/csrf.js';
+import type { ComingSoonService } from '../surfaces/coming-soon.js';
 import { domainMappingFor, pagesMappingFor } from '../surfaces/settings.js';
 import { renderHiddenPage } from '../surfaces/unavailable-page.js';
 import { ANY_HOST_PATHS } from './operator-hosts.js';
@@ -179,6 +180,8 @@ function wantsPage(request: FastifyRequest): boolean {
 export interface PublicPagesHide {
   holds: OperatorHolds | null;
   meta: MetaDb | null;
+  /** Coming-soon addresses (`surfaces/coming-soon.ts`): gated in the same hook, after the hold. */
+  comingSoon?: ComingSoonService | undefined;
 }
 
 export function registerPublicPages(app: FastifyInstance, policy: Pick<TrialPolicy, 'allows'>, hide?: PublicPagesHide): void {
@@ -191,6 +194,11 @@ export function registerPublicPages(app: FastifyInstance, policy: Pick<TrialPoli
     const held = holds !== null && (holds.unread() || holds.publicPages().hidden);
     if ((held || hiddenAtTrialEnd(policy)) && (await isPublicDoor(app, request))) {
       return sendHiddenPage(hide?.meta ?? null, holds, request, reply);
+    }
+    // A customer address its owner has not opened yet: the coming-soon page, after the hold and a trial's end.
+    if (hide?.comingSoon !== undefined) {
+      const answered = await hide.comingSoon.gate(app, request, reply);
+      if (answered !== null) return answered;
     }
     const path = pathOf(request.url);
     const question = closedBy(request);

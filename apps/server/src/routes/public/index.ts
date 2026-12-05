@@ -1596,6 +1596,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const route = (request.routeOptions.url ?? '').replace(/^\/api\/v\d+(?=\/public\/)/, '');
       // An entry the app keeps open everywhere, or a door every surface keeps open (the legal texts).
       const everySurface = (typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true) || ALWAYS_OPEN_DOORS.has(route);
+      /*
+       * COMING SOON (`surfaces/coming-soon.ts`): asked from anywhere but the
+       * address's own host (that host's gate answered already), nothing of it
+       * answers but its legal texts, unless this is its owner's preview.
+       */
+      if (
+        onSurface.surface?.soon != null &&
+        !ALWAYS_OPEN_DOORS.has(route) &&
+        !(request.server.hasDecorator('comingSoon') && (await request.server.comingSoon.previewHolds(request, onSurface.address, onSurface.id)))
+      ) {
+        fail(reply, 404, 'SURFACE_COMING_SOON', 'This address is not open yet.', { surface: onSurface.id });
+        return null;
+      }
       const audienceOf = (surface: CustomerSurface, asked: { everySurface: boolean; signInDoor: boolean }) =>
         audienceRefusal({
           surface,

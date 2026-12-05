@@ -89,6 +89,7 @@
     "@adminium/add-on-contracts": "workspace:*",
     "@adminium/engine": "workspace:*",
     "@adminium/i18n": "workspace:*",
+    "@adminium/legal-kit": "workspace:*",
     "@adminium/llm": "workspace:*",
     "@adminium/manifest": "workspace:*",
     "@adminium/meta": "workspace:*",

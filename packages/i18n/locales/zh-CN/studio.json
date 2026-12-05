@@ -3588,6 +3588,21 @@
     },
     "hidden": {
       "title": "此页面不可用。"
+    },
+    "comingSoon": {
+      "title": "即将开业",
+      "opens": "开业日期：{date}",
+      "legalNotice": "法律声明",
+      "privacy": "隐私",
+      "back": "返回",
+      "representative": "代表人：{name}",
+      "email": "电子邮件：{value}",
+      "phone": "电话：{value}",
+      "vatId": "增值税号：{value}",
+      "register": "注册信息：{value}",
+      "barTitle": "预览——尚未上线。",
+      "barOrders": "在此下的订单是真实的。",
+      "barEnd": "结束预览"
     }
   },
   "surfacesCard": {
@@ -3597,7 +3612,8 @@
       "open": "开放",
       "signedIn": "仅限已登录",
       "group": "仅限群组",
-      "closed": "已关闭"
+      "closed": "已关闭",
+      "soon": "即将开业"
     },
     "domains": "域名",
     "noDomain": "还没有域名。请先在“托管应用”中添加，再移到这里。",
@@ -3624,7 +3640,19 @@
     "add": "添加",
     "inviteSent": "已向 {email} 发送邀请。",
     "inviteHeld": "{email} 已在名单上。刚刚已向此地址发送了多封邀请，因此这次没有发送邮件。",
-    "inviteNoMail": "{email} 已在名单上，但无法发送邀请邮件。请检查此界面是否有域名、应用是否通过邮件让客户登录，以及邮件是否已设置。"
+    "inviteNoMail": "{email} 已在名单上，但无法发送邀请邮件。请检查此界面是否有域名、应用是否通过邮件让客户登录，以及邮件是否已设置。",
+    "stateLabel": "{name} 的状态",
+    "stateLive": "已上线",
+    "stateSoon": "即将开业",
+    "stateClosed": "已关闭",
+    "soonStill": "即将开业：访客看到开业页面，以及法律声明和隐私文本。支付服务和邮件链接照常可用。",
+    "soonHelp": "访客会看到一个页面，显示您的商户名称、这条消息、开业日期，以及指向法律声明和隐私文本的链接。在您设为上线之前，商店的任何内容都不会开放。",
+    "soonMessage": "页面上的消息",
+    "soonOpensOn": "开业日期",
+    "soonSave": "保存页面",
+    "preview": "预览网站",
+    "previewHelp": "预览会在新标签页中打开几个小时，仅供拥有此应用员工权限的人使用。预览期间下的订单是真实的。",
+    "previewNoDomain": "为此界面绑定域名后即可预览。"
   },
   "appSettings": {
     "notInstalled": "此应用未安装",

@@ -622,6 +622,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_KEY_OFF',
   /** The customer surface this request is on is switched off, or gone (403): only what the app keeps open everywhere answers. */
   'SURFACE_CLOSED',
+  /** The customer surface this request is on is coming soon (404): only its legal texts answer, and its owner's preview. */
+  'SURFACE_COMING_SOON',
   /** The customer surface is open to signed-in customers only, and this request has no signed-in session there (401). */
   'SURFACE_SIGN_IN_REQUIRED',
   /** The customer surface is open to its invited group only, and this signed-in person is not on its list (403). */
