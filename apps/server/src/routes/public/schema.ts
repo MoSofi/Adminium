@@ -312,6 +312,21 @@ export const publicRecordReply = z.object({
  * dashboard's envelope carries `details` and a `requestId`, both of which would
  * distinguish them.
  */
+/**
+ * `GET /public/session`: the session this page holds, as the server knows it,
+ * or null for none: its level, the customer surface it was opened on, and the
+ * address it proved (a verified sign-in's only; null otherwise).
+ */
+export const publicSessionReply = z.object({
+  data: z
+    .object({
+      level: z.enum(['lookup', 'verified']),
+      surface: z.string(),
+      email: z.string().nullable(),
+    })
+    .nullable(),
+});
+
 export const publicErrorReply = z.object({
   error: z.object({
     code: z.string(),

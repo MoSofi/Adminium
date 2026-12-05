@@ -22,6 +22,10 @@
       "types": "./dist/frame.d.ts",
       "default": "./dist/frame.js"
     },
+    "./gate": {
+      "types": "./dist/gate.d.ts",
+      "default": "./dist/gate.js"
+    },
     "./qr": {
       "types": "./dist/qr.d.ts",
       "default": "./dist/qr.js"

@@ -24,6 +24,10 @@
  * the only supported way to turn an API timestamp into a day and a time.
  */
 
+import { gateOfCode, type Gate } from './gate.js';
+
+export type { Gate } from './gate.js';
+
 /* --------------------------------------------------------------- errors */
 
 /**
@@ -871,6 +875,14 @@ export interface PublicClientOptions {
    */
   onSessionEnded?: (reason: SessionEnded) => void;
   /**
+   * Called when the server refuses a request for the customer surface's own
+   * reason (`SURFACE_SIGN_IN_REQUIRED`, `SURFACE_NOT_MEMBER`,
+   * `SURFACE_CLOSED`), with the gate it draws, before the error is thrown:
+   * the page moves its gate once, wherever the request came from. Hand it a
+   * gate's `refused` (`@adminiumjs/public-client/gate`). From 0.3.91.
+   */
+  onSurfaceRefused?: (gate: Gate) => void;
+  /**
    * A session this page kept from before a reload (what `session()` handed
    * it), held from the start as if it had just been opened. One already past
    * its `expiresAt` is not held. `signOut()` ends it on the server too.
@@ -1166,6 +1178,15 @@ export interface LinkOpened {
   home: string | null;
 }
 
+/** The session a page holds, as the server knows it: `signedInAs()`. */
+export interface SignedInAs {
+  level: ClaimLevel;
+  /** The customer surface it was opened on; `main` is surface one. */
+  surface: string;
+  /** The address the session proved; null where it proved none. */
+  email: string | null;
+}
+
 /** Where a sign-in link for another customer surface opens: `PublicApiError.elsewhere`. */
 export interface LinkElsewhere {
   surface: string;
@@ -1350,6 +1371,15 @@ export interface PublicClient {
    * instructions), for a VERIFIED session; `PUBLIC_REF_NOT_FOUND` otherwise.
    */
   addOnSettings: (key: string, signal?: AbortSignal) => Promise<Record<string, unknown>>;
+  /**
+   * Who is signed in on this page, as the server knows the session held: its
+   * level, the customer surface it was opened on, and the address it proved
+   * (null for a session that only found the person by their details). Null
+   * when no session is held. Answered on a surface for invited customers to a
+   * session whose address is not on the list too, so the gate can say who is
+   * signed in. Needs Adminium 0.3.91 (an older server refuses it).
+   */
+  signedInAs: (signal?: AbortSignal) => Promise<SignedInAs | null>;
   signOut: () => Promise<void>;
   /**
    * Sign the person out on every device, this one too, and take back any
@@ -1542,6 +1572,7 @@ export function createPublicClient(
   const humanCheck = options?.humanCheck;
   const csrfToken = options?.csrfToken;
   const onSessionEnded = options?.onSessionEnded;
+  const onSurfaceRefused = options?.onSurfaceRefused;
   const onSessionChange = options?.onSessionChange;
   const seeded = options?.session;
   let session: HeldSession | null =
@@ -1628,7 +1659,12 @@ export function createPublicClient(
       ended = why;
       onSessionEnded?.(why);
     }
-    if (!res.ok) throw await errorOf(res);
+    if (!res.ok) {
+      const error = await errorOf(res);
+      const gate = gateOfCode(error.code);
+      if (gate !== null) onSurfaceRefused?.(gate);
+      throw error;
+    }
     return { body: (await res.json()) as T, headers: res.headers, status: res.status };
   };
 
@@ -2095,6 +2131,20 @@ export function createPublicClient(
       if (signal !== undefined) init.signal = signal;
       const out = await request<{ data: { settings: Record<string, unknown> } }>(`/api/v1/public/add-ons/${encodeURIComponent(addOnKey)}/settings`, init);
       return out.data.settings;
+    },
+
+    async signedInAs(signal) {
+      if (session === null) return null;
+      const init: RequestInit = {};
+      if (signal !== undefined) init.signal = signal;
+      const out = await request<{ data: { level?: unknown; surface?: unknown; email?: unknown } | null }>('/api/v1/public/session', init);
+      if (out.data === null) return null;
+      const { level, surface, email } = out.data;
+      return {
+        level: level === 'lookup' ? 'lookup' : 'verified',
+        surface: typeof surface === 'string' && surface !== '' ? surface : 'main',
+        email: typeof email === 'string' && email !== '' ? email : null,
+      };
     },
 
     async signOut() {

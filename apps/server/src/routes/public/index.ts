@@ -277,6 +277,7 @@ import {
   publicLegalReply,
   publicLegalVersionParams,
   publicErrorReply,
+  publicSessionReply,
   publicTextStandingReply,
   publicTextsReply,
   linkPeekReply,
@@ -7058,6 +7059,45 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // A cross-origin `signOut()` is preflighted twice over: DELETE is not a
     // simple method, and it carries the session header.
     app.options('/public/session', { schema: { hide: true } }, preflight);
+
+    /*
+     * WHO IS SIGNED IN HERE: the session this page holds, or null. A sign-in
+     * door, so it answers on a surface for invited customers to a session
+     * whose address is not on the list (every other read there is
+     * `SURFACE_NOT_MEMBER`): the page can say who is signed in and offer
+     * another address. The address is the one the session proved, read from
+     * the person's own row; a session that only found them by their details,
+     * or a row's own link, names none.
+     */
+    app.get(
+      '/public/session',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { response: { 200: publicSessionReply, 401: publicErrorReply, 403: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const session = ok.session;
+        if (session === null) return reply.send({ data: null });
+        const claim = ok.key.scope.claim;
+        const signsIn = claim !== null && claim !== undefined && claim.email !== undefined && (claim.strategy === 'email-link' || claim.verify === 'email-code');
+        let email: string | null = null;
+        if (signsIn && session.kind !== 'token' && session.level === 'verified' && session.grant.ref === claim.ref) {
+          const found = await resolveResource(request, reply, ok, claim.ref, 'read', { bypassClaimGate: true });
+          if (found === null) return reply;
+          const rows = (await found.db
+            .selectFrom(found.table.id)
+            .selectAll()
+            .where((eb) => eb(found.db.dynamic.ref(session.grant.column), '=', session.grant.value as never))
+            .limit(2)
+            .execute()) as Row[];
+          const one = rows.length === 1 ? rows[0]?.[claim.email!] : null;
+          email = typeof one === 'string' && one !== '' ? one : null;
+        }
+        return reply.send({ data: { level: session.level, surface: session.surface ?? MAIN_SURFACE, email } });
+      },
+    );
 
     app.delete(
       '/public/session',

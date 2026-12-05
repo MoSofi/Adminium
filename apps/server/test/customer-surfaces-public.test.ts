@@ -327,6 +327,22 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
     expect(code(await read(ref('products'), 'trade.example', ada.session))).toBe('SURFACE_NOT_MEMBER');
   });
 
+  it.skipIf(!available)('tells a signed-in visitor the group keeps out who they are signed in as, and nothing more', async () => {
+    const session = (sessionToken: string | undefined, host: string) =>
+      served.composed.app.inject({ method: 'GET', url: '/api/v1/public/session', remoteAddress: from(), headers: served.headers(sessionToken, { host }) });
+    const ben = await signIn('trade.example', 'ben@example.org');
+    expect(code(await read(ref('products'), 'trade.example', ben.session))).toBe('SURFACE_NOT_MEMBER');
+    const asked = await session(ben.session, 'trade.example');
+    expect(asked.statusCode, asked.body).toBe(200);
+    expect(asked.json()).toEqual({ data: { level: 'verified', surface: 'trade', email: 'ben@example.org' } });
+    // No session, or one opened on another surface: nobody.
+    expect((await session(undefined, 'trade.example')).json()).toEqual({ data: null });
+    expect((await session(ben.session, 'shop.example')).json()).toEqual({ data: null });
+    // On the open surface, the same for a session of its own.
+    const open = await signIn('shop.example', 'ben@example.org');
+    expect((await session(open.session, 'shop.example')).json()).toEqual({ data: { level: 'verified', surface: 'main', email: 'ben@example.org' } });
+  });
+
   it.skipIf(!available)('answers only what stays open everywhere on a surface switched off, and on a host whose surface is gone', async () => {
     for (const host of ['shut.example', 'gone.example']) {
       const res = await read(ref('products'), host);
