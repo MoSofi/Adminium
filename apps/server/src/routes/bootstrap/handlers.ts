@@ -1209,6 +1209,7 @@ export async function bootstrapHandler(
         return surface === undefined ? [] : [{ install: { address: app.key, appKey: surface.appKey, connectionId: app.connectionId ?? null }, items: surface.manifest?.nav ?? [] }];
       }),
     async (permission) => typeof request.can !== 'function' || (await request.can(permission)),
+    permissions,
   );
   const hostedApps = everyHosted
     .filter((entry) => mayOpenStaff.has(addressForMount(placements, entry.appKey, entry.instance ?? null)))

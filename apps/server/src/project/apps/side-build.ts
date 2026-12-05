@@ -514,7 +514,7 @@ export function readSideNav(file: string, where: string): NavItem[] {
     }
     if (Object.keys(byLocale).length === 0) throw new CliError(`${at} needs a "label".`);
     if (requires !== undefined && (typeof requires !== 'string' || !NAV_REQUIRES_RE.test(requires))) {
-      throw new CliError(`${at}: "requires" is one of the app's table rights ("table:@settings:update") or "app:@:staff".`);
+      throw new CliError(`${at}: "requires" is one of the app's table rights ("table:@settings:update"), one of its roles ("role:@manager"), a column write ("column:@settings.theme:update" or ":create") or "app:@:staff".`);
     }
     return { id, path, ...(typeof icon === 'string' && icon !== '' ? { icon } : {}), ...(typeof requires === 'string' ? { requires } : {}), labels: byLocale };
   });
