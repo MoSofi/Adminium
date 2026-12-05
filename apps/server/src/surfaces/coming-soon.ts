@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * COMING SOON (plan 84, 84-T22): a customer address its owner has not opened
+ * COMING SOON: a customer address its owner has not opened
  * yet. Each customer address (an install's customer side, or one of its
  * customer surfaces) is live, coming soon, or off; while coming soon, every
  * public door of it answers the engine's coming-soon page to a browser and a
  * 404 `SURFACE_COMING_SOON` envelope to anything else. The app's bundle is
- * not loaded (Q26): the page, and the legal notice and privacy texts it links
+ * not loaded: the page, and the legal notice and privacy texts it links
  * to, are drawn here from the legal-text store.
  *
  * ── WHICH DOORS ARE THE ADDRESS'S ──────────────────────────────────────────
@@ -29,7 +29,7 @@
  * only knows its address once its key resolves, so `routes/public` asks
  * {@link ComingSoonService.previewHolds} beside its audience check.
  *
- * ── THE STAFF PREVIEW (Q24) ────────────────────────────────────────────────
+ * ── THE STAFF PREVIEW ─────────────────────────────────────────────────────
  * A customer host serves no staff sign-in and no staff cookie
  * (`isHostReservedPath`), so the owner gets in with a one-use ticket from
  * Studio ("Preview the site", `POST …/customer-surfaces/:surface/preview`).
@@ -43,7 +43,7 @@
  * minutes, as the held-skin preview's tickets are).
  *
  * Previewed pages carry a small bar: not live yet, orders placed are real
- * (Q25). `<mount>/_preview/end` takes the cookie away.
+ * (they are allowed, and said). `<mount>/_preview/end` takes the cookie away.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 

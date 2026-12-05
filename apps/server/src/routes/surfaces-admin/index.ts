@@ -686,7 +686,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
      * a one-use address on the surface's own host (its primary; surface one
      * with no domain: this host's mount of it) that sets the preview's cookie
      * there. Only for a person signed in here who holds the app's staff grant
-     * (Q24); an API key has no session to hang a preview on.
+     * (not every staff account); an API key has no session to hang a preview on.
      */
     app.post(
       '/surfaces/:appKey/customer-surfaces/:surface/preview',
