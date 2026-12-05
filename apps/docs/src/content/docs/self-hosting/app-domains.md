@@ -120,6 +120,9 @@ skin. Set them up on the app's page in Studio, on the **Customer surfaces** card
    domain that works once, for seven days. Continuing it signs them in there, and makes their
    customer record when the shop has none yet. Taking someone off shuts the surface to them on
    their very next request, and their unused invitation stops working.
+   From Adminium 0.3.91 a surface for signed-in or invited customers shows none of the install's
+   Landing pages inside the shop (the page list is read before anyone signs in); they stay on the
+   open surface and at `/x/pages/<address>`.
 4. Mail about a row a customer made on a surface (an order on the trade shop) links to that
    surface's primary domain.
 5. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same

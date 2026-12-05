@@ -144,6 +144,26 @@ export function hostsOfSurface(domains: Readonly<Record<string, DomainMapping>>,
   return hosts.map(([host]) => host).sort((a, b) => (a === primary ? -1 : b === primary ? 1 : 0));
 }
 
+/**
+ * Whether a customer surface shows the install's Landing pages to anyone
+ * (from Adminium 0.3.91): only an open surface that is switched on. A
+ * members-only surface (`signed-in`, `group`), one switched off, or a host
+ * whose surface is gone (null) keeps them out of its `surface-config.json`,
+ * its `_pages/` folder and the head of its in-site pages. Those are fetched
+ * without the customer's session (a session rides a header the public API
+ * reads; a picture or a page load sends none), so the visitor cannot be
+ * judged there and the pages stay with the app's own signed-in reads.
+ */
+export function showsPagesToAnyone(surface: CustomerSurface | null): boolean {
+  return surface !== null && surface.open && surface.audience === 'open';
+}
+
+/** The customer surface a request's host names for one install: surface one when unmapped; null when its surface is gone. */
+export function customerSurfaceForHost(settings: SurfaceSettings, address: string, host: string | undefined, normalize: (host: string) => string): CustomerSurface | null {
+  const id = surfaceIdForHost(settings, address, host, normalize);
+  return id === null ? null : customerSurfaceOf(settings, address, id);
+}
+
 /** What a customer surface tells its app in `surface-config.json`. */
 export interface SurfaceConfigEntry {
   id: string;

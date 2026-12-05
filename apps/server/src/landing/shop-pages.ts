@@ -11,7 +11,10 @@
  * `<mount>` is the customer side's own (`/apps/<key>/customer/`, an
  * instance's `/apps/<key>/<slug>/customer/`, or `/` on a host mapped to the
  * shop), and its `surface-config.json` names the folder (`pages: { base,
- * list }`) while a pages add-on serves this install.
+ * list }`) while a pages add-on serves this install. From 0.3.91 only on a
+ * surface open to everyone: one that keeps a visitor out (members-only,
+ * invited, switched off) names no `pages`, and its folder answers the one
+ * same 404 to everybody (`showsPagesToAnyone`, `plugins/surfaces.ts`).
  *
  * ─── WHICH PAGES: THIS INSTALL'S ONLY ─────────────────────────────────────
  * A page is answered for a mount only when a landing pages add-on is attached
@@ -132,7 +135,7 @@ export function servedDocumentOf(page: LandingPage, language: string, pictureOf:
 
 export interface ShopPagesDeps {
   meta: MetaDb;
-  catalog: Pick<LandingCatalog, 'servingAmong' | 'liveOf' | 'livePagesOf' | 'changes'>;
+  catalog: Pick<LandingCatalog, 'servingAmong' | 'liveOf' | 'livePagesOf' | 'changes'> & Partial<Pick<LandingCatalog, 'find'>>;
   /** A picture's bytes. */
   storage: Pick<FileStore, 'read'>;
   /** A page read is counted as the door's is; absent, nothing is counted. */
@@ -266,6 +269,22 @@ export function createShopPages(deps: ShopPagesDeps) {
     return pageProblems(document, { kind: 'served' }).length === 0 ? { live, document } : null;
   }
 
+  /**
+   * What an in-site page's head says (from 0.3.91): a live page's title,
+   * description and language, as `page` would answer them, and whether the
+   * pages door (`/x/pages/<address>`) serves this very page, so its address
+   * there may be named canonical. Null when `page` would answer nothing.
+   */
+  async function head(install: ShopInstall, address: string): Promise<{ title: string; description: string; door: boolean } | null> {
+    const found = await page(install, address, '');
+    if (found === null) return null;
+    const { live, document } = found;
+    // The door answers the first install holding a slug: another business's page there is never this one's address.
+    const atDoor = catalog.find === undefined ? null : await catalog.find(address).catch(() => null);
+    const door = atDoor?.state === 'live' && atDoor.live.installId === live.installId && atDoor.live.connectionId === live.connectionId && atDoor.live.key === live.key;
+    return { title: document.title, description: document.description, door };
+  }
+
   /** Where a picture of a page shown here is kept: only a file the shown page names, and only its own copy. */
   async function pictureOwner(install: ShopInstall, address: string, file: string) {
     if (!FILE_ID.test(file)) return null;
@@ -312,7 +331,7 @@ export function createShopPages(deps: ShopPagesDeps) {
     return data(found.document);
   }
 
-  return { serving, list, page, pictureOwner, answer };
+  return { serving, list, page, head, pictureOwner, answer };
 }
 
 export type ShopPages = ReturnType<typeof createShopPages>;

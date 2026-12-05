@@ -87,6 +87,9 @@ import { clearSessionCookie } from '../auth/sessions.js';
 import { resolveLabel, type HostedSurface, type SurfaceSide } from '../cli/surfaces-root.js';
 import { AppError, AppUnavailableError, ForbiddenError, NotFoundError, errorEnvelope } from '../errors.js';
 import { SHOP_PAGES_FOLDER, SHOP_PAGES_LIST, type ShopPages } from '../landing/shop-pages.js';
+import { canonicalAddress, pageAddresses, pagesHostsByName } from '../landing/hosts.js';
+import { storedPublicOrigin } from '../email/door-reach.js';
+import { withPageHead } from '../surfaces/page-head.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47, sameLanguage } from '../i18n/bcp47.js';
@@ -112,9 +115,9 @@ import { rehearsalConfig } from '../payments/rehearsal-state.js';
 import { installsOf } from '../installs/resolve.js';
 import { renderMovedPage, renderNotFoundPage, renderUnavailablePage, type MovedPageInput } from '../surfaces/unavailable-page.js';
 import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
-import { sendSurfaceIndex, type SurfaceAssistant } from './surface-index.js';
+import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
-import { customerSurfaceOf, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
+import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
@@ -787,9 +790,64 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       },
     });
     app.addHook('onSend', framing.onSend);
+    /*
+     * AN IN-SITE PAGE'S OWN HEAD (from 0.3.91, `surfaces/page-head.ts`): for
+     * an app whose served build's skin contract names `pages.prefix`, a path
+     * under it that names a live Landing page of this mount's install, on a
+     * surface that shows its pages to anyone. Anything else, or anything that
+     * fails on the way, sends the file as it is.
+     */
+    const inSitePageHead = async (request: FastifyRequest, surface: HostedSurface): Promise<PageRewrite | null> => {
+      if (surface.side !== 'customer' || opts.metaDb === undefined || !app.hasDecorator('shopPages') || app.surfaceSettings === null) return null;
+      try {
+        const prefix = (await servedContract(surface.root))?.contract.pages?.prefix;
+        if (prefix === undefined) return null;
+        const settings = await app.surfaceSettings.read();
+        const path = pathOf(request.url);
+        let slug: string | null;
+        let rest: string;
+        if (path.startsWith('/apps/')) {
+          const instance = parseInstancePath(path);
+          const own = instance === null ? parseSurfacePath(path) : null;
+          const parsed = instance ?? own;
+          if (parsed === null || parsed.appKey !== surface.appKey || parsed.side !== 'customer') return null;
+          slug = instance?.slug ?? null;
+          rest = parsed.rest;
+        } else {
+          const mapping = domainMappingFor(settings, request.host, normalizeHost);
+          if (mapping === null || mapping.appKey !== surface.appKey || mapping.side !== 'customer') return null;
+          slug = mapping.instance ?? null;
+          rest = path.slice(1);
+        }
+        const under = prefix.slice(1);
+        if (!rest.startsWith(under)) return null;
+        let address: string;
+        try {
+          address = decodeURIComponent(rest.slice(under.length));
+        } catch {
+          return null;
+        }
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(address)) return null;
+        const installAddress = addressForMount(settings, surface.appKey, slug);
+        if (!showsPagesToAnyone(customerSurfaceForHost(settings, installAddress, request.host, normalizeHost))) return null;
+        const connectionId = connectionForMount(settings, surface.appKey, slug);
+        if (slug !== null && connectionId === null) return null;
+        const install = await installOfMount(opts.metaDb, settings, surface.appKey, slug);
+        if (install === null) return null;
+        const bound = connectionId ?? (slug === null ? await installConnectionOf(opts.metaDb, surface.appKey) : null);
+        const page = await app.shopPages.head({ appKey: surface.appKey, installId: install.id, connectionId: bound }, address);
+        if (page === null) return null;
+        const canonical = page.door ? (canonicalAddress(pageAddresses(pagesHostsByName(settings.pages ?? {}), await storedPublicOrigin(opts.metaDb), address))?.url ?? null) : null;
+        const siteName = appNameOverrideOf(settings, installAddress);
+        return (html) => withPageHead(html, { title: page.title, description: page.description, canonical }, siteName);
+      } catch (error) {
+        request.log.warn({ err: error }, 'an in-site page head was not worked out; the page is sent as it is');
+        return null;
+      }
+    };
     app.decorate('sendSurfaceIndex', async (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => {
       await framing.mark(request, reply, surface);
-      return sendSurfaceIndex(request, reply, surface, opts.assistant);
+      return sendSurfaceIndex(request, reply, surface, opts.assistant, await inSitePageHead(request, surface));
     });
 
     app.decorate(
@@ -1116,8 +1174,17 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const legal = await servedLegal(metaDb, install?.id ?? null);
       // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
       const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
+      /*
+       * Never on a surface that keeps a visitor out (members-only, switched
+       * off; from 0.3.91): this document is fetched without the customer's
+       * session, so a stranger would read the page list before the site hears
+       * the gate. Its `_pages/` folder answers nothing either.
+       */
       const pages =
-        install !== null && request.server.hasDecorator('shopPages') && (await request.server.shopPages.serving({ appKey, installId: install.id, connectionId: bound }))
+        install !== null &&
+        showsPagesToAnyone(surface) &&
+        request.server.hasDecorator('shopPages') &&
+        (await request.server.shopPages.serving({ appKey, installId: install.id, connectionId: bound }))
           ? { base: pagesBase, list: `${pagesBase}${SHOP_PAGES_LIST}` }
           : null;
       return {
@@ -1693,6 +1760,12 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const connectionId = connectionForMount(settings, appKey, slug);
       if (slug !== null && connectionId === null) return missing();
       if (await app.surfaceGate(surface, request, reply, slug)) return reply;
+      /*
+       * A SURFACE THAT KEEPS A VISITOR OUT answers its folder to nobody (from
+       * 0.3.91): its config names no `pages`, and a read here carries no
+       * customer session to judge (a picture never can), so the one same 404.
+       */
+      if (!showsPagesToAnyone(customerSurfaceForHost(settings, addressForMount(settings, appKey, slug), request.host, normalizeHost))) return missing();
       const install = await installOfMount(opts.metaDb, settings, appKey, slug);
       const bound = connectionId ?? (slug === null ? await installConnectionOf(opts.metaDb, appKey) : null);
       let named: string;
