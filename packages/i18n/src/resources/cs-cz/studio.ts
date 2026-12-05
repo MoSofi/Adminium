@@ -3598,6 +3598,21 @@ export default {
     },
     "hidden": {
       "title": "Tato stránka není dostupná."
+    },
+    "comingSoon": {
+      "title": "Brzy otevíráme",
+      "opens": "Otevíráme {date}",
+      "legalNotice": "Právní informace",
+      "privacy": "Ochrana soukromí",
+      "back": "Zpět",
+      "representative": "Zastoupený: {name}",
+      "email": "E-mail: {value}",
+      "phone": "Telefon: {value}",
+      "vatId": "DIČ: {value}",
+      "register": "Rejstřík: {value}",
+      "barTitle": "Náhled – zatím není spuštěno.",
+      "barOrders": "Objednávky zde jsou skutečné.",
+      "barEnd": "Ukončit náhled"
     }
   },
   "surfacesCard": {
@@ -3607,7 +3622,8 @@ export default {
       "open": "Otevřeno",
       "signedIn": "Jen přihlášení",
       "group": "Jen skupina",
-      "closed": "Zavřeno"
+      "closed": "Zavřeno",
+      "soon": "Brzy otevíráme"
     },
     "domains": "Domény",
     "noDomain": "Zatím žádná doména. Přidejte ji v Hostovaných aplikacích a pak ji přesuňte sem.",
@@ -3634,7 +3650,19 @@ export default {
     "add": "Přidat",
     "inviteSent": "Pozvánka odeslána na {email}.",
     "inviteHeld": "{email} je na seznamu. Na tuto adresu teď odešlo několik pozvánek, proto tentokrát žádný e-mail neodešel.",
-    "inviteNoMail": "{email} je na seznamu, ale pozvánku se nepodařilo odeslat. Zkontrolujte, že tento prostor má doménu, aplikace přihlašuje zákazníky e-mailem a e-mail je nastavený."
+    "inviteNoMail": "{email} je na seznamu, ale pozvánku se nepodařilo odeslat. Zkontrolujte, že tento prostor má doménu, aplikace přihlašuje zákazníky e-mailem a e-mail je nastavený.",
+    "stateLabel": "Stav: {name}",
+    "stateLive": "Spuštěno",
+    "stateSoon": "Brzy otevíráme",
+    "stateClosed": "Zavřeno",
+    "soonStill": "Brzy otevíráme: návštěvníci uvidí úvodní stránku s právními informacemi a zásadami ochrany soukromí. Platební služby a odkazy v e-mailech dál fungují.",
+    "soonHelp": "Návštěvníci uvidí stránku s názvem vaší firmy, touto zprávou, dnem otevření a odkazy na právní informace a zásady ochrany soukromí. Z obchodu se nic neotevře, dokud ho nespustíte.",
+    "soonMessage": "Zpráva na stránce",
+    "soonOpensOn": "Den otevření",
+    "soonSave": "Uložit stránku",
+    "preview": "Náhled webu",
+    "previewHelp": "Náhled se otevře na nové kartě na několik hodin, pro lidi s přístupem personálu k této aplikaci. Objednávky během náhledu jsou skutečné.",
+    "previewNoDomain": "Pro náhled přiřaďte tomuto rozhraní doménu."
   },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",

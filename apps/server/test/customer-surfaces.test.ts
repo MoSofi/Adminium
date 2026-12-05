@@ -33,7 +33,7 @@ describe('customer surfaces of an install', () => {
       ['main', 'Birch Row', 'open', true],
       ['trade', 'Trade', 'group', true],
     ]);
-    expect(customerSurfacesOf({ ...settings, apps: {} }, 'shop')).toEqual([{ id: 'main', name: null, audience: 'open', open: true, skin: undefined }]);
+    expect(customerSurfacesOf({ ...settings, apps: {} }, 'shop')).toEqual([{ id: 'main', name: null, audience: 'open', open: true, skin: undefined, soon: null }]);
   });
 
   it('serves a host’s own surface to its own install only, and nothing for a surface that is gone', () => {
@@ -68,7 +68,7 @@ describe('customer surfaces of an install', () => {
 });
 
 describe('a surface’s audience', () => {
-  const surface = (over: Partial<CustomerSurface>): CustomerSurface => ({ id: 'trade', name: 'Trade', audience: 'open', open: true, skin: undefined, ...over });
+  const surface = (over: Partial<CustomerSurface>): CustomerSurface => ({ id: 'trade', name: 'Trade', audience: 'open', open: true, skin: undefined, soon: null, ...over });
   const verified = { level: 'verified' as const, addr: 'h1' };
   const ask = (over: Partial<CustomerSurface>, session: { level: 'lookup' | 'verified'; addr: string | null } | null, opts: { everySurface?: boolean; signInDoor?: boolean } = {}) =>
     audienceRefusal({ surface: surface(over), everySurface: opts.everySurface ?? false, signInDoor: opts.signInDoor ?? false, session, isMember: async (hash) => hash === 'h1' });

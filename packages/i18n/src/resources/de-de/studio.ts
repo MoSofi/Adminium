@@ -3598,6 +3598,21 @@ export default {
     },
     "hidden": {
       "title": "Diese Seite ist nicht verfügbar."
+    },
+    "comingSoon": {
+      "title": "Bald geöffnet",
+      "opens": "Eröffnung am {date}",
+      "legalNotice": "Impressum",
+      "privacy": "Datenschutz",
+      "back": "Zurück",
+      "representative": "Vertreten durch {name}",
+      "email": "E-Mail: {value}",
+      "phone": "Telefon: {value}",
+      "vatId": "USt-IdNr.: {value}",
+      "register": "Register: {value}",
+      "barTitle": "Vorschau – noch nicht online.",
+      "barOrders": "Bestellungen hier sind echt.",
+      "barEnd": "Vorschau beenden"
     }
   },
   "surfacesCard": {
@@ -3607,7 +3622,8 @@ export default {
       "open": "Offen",
       "signedIn": "Nur angemeldet",
       "group": "Nur Gruppe",
-      "closed": "Geschlossen"
+      "closed": "Geschlossen",
+      "soon": "Bald geöffnet"
     },
     "domains": "Domains",
     "noDomain": "Noch keine Domain. Fügen Sie unter „Gehostete Apps“ eine hinzu und verschieben Sie sie dann hierher.",
@@ -3634,7 +3650,19 @@ export default {
     "add": "Hinzufügen",
     "inviteSent": "Einladung an {email} gesendet.",
     "inviteHeld": "{email} steht auf der Liste. An diese Adresse gingen gerade mehrere Einladungen, daher wurde diesmal keine E-Mail gesendet.",
-    "inviteNoMail": "{email} steht auf der Liste, aber es konnte keine Einladung gesendet werden. Prüfen Sie, ob diese Seite eine Domain hat, die App Kunden per E-Mail anmeldet und E-Mail eingerichtet ist."
+    "inviteNoMail": "{email} steht auf der Liste, aber es konnte keine Einladung gesendet werden. Prüfen Sie, ob diese Seite eine Domain hat, die App Kunden per E-Mail anmeldet und E-Mail eingerichtet ist.",
+    "stateLabel": "Status von {name}",
+    "stateLive": "Online",
+    "stateSoon": "Bald geöffnet",
+    "stateClosed": "Geschlossen",
+    "soonStill": "Bald geöffnet: Besucher sehen die Eröffnungsseite mit Impressum und Datenschutzerklärung. Zahlungsdienste und Links in E-Mails funktionieren weiter.",
+    "soonHelp": "Besucher sehen eine Seite mit Ihrem Firmennamen, dieser Nachricht, dem Eröffnungstag und Links zu Impressum und Datenschutzerklärung. Vom Shop öffnet sich nichts, bis Sie ihn online schalten.",
+    "soonMessage": "Nachricht auf der Seite",
+    "soonOpensOn": "Eröffnungstag",
+    "soonSave": "Seite speichern",
+    "preview": "Website ansehen",
+    "previewHelp": "Die Vorschau öffnet sich in einem neuen Tab für einige Stunden, für Personen mit Mitarbeiterzugang zu dieser App. Bestellungen in der Vorschau sind echt.",
+    "previewNoDomain": "Ordnen Sie dieser Oberfläche eine Domain zu, um sie anzusehen."
   },
   "appSettings": {
     "notInstalled": "Diese App ist nicht installiert",

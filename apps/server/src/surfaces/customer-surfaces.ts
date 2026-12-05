@@ -21,7 +21,7 @@
  * A host mapped to a surface that no longer exists answers as no surface at
  * all (`null`): it draws "not available", never surface one's shop.
  */
-import { MAIN_SURFACE, type CustomerSurfaceSetting, type SurfaceAudience } from '@adminium/meta';
+import { MAIN_SURFACE, type ComingSoonSetting, type CustomerSurfaceSetting, type SurfaceAudience } from '@adminium/meta';
 
 import { addressKey, type DomainMapping, type SurfaceSettings } from './settings.js';
 
@@ -37,20 +37,41 @@ export interface CustomerSurface {
   open: boolean;
   /** A skin package key; null for none; undefined for the install's own. */
   skin: string | null | undefined;
+  /**
+   * Coming soon: every public door answers the engine's coming-soon page
+   * (`coming-soon.ts`). Null while live, and always on a surface switched
+   * off: the three states are one or another, and off wins.
+   */
+  soon: ComingSoon | null;
 }
 
-function surfaceFrom(entry: CustomerSurfaceSetting): CustomerSurface {
-  return { id: entry.id, name: entry.name ?? null, audience: entry.audience ?? 'open', open: entry.off !== true, skin: entry.skin };
+/** What a coming-soon address shows besides the business: both optional. */
+export interface ComingSoon {
+  message: string | null;
+  /** `YYYY-MM-DD`. */
+  opensOn: string | null;
 }
 
-/** Surface one, as an install that never described it has it. */
-const MAIN_DEFAULT: CustomerSurface = { id: MAIN_SURFACE, name: null, audience: 'open', open: true, skin: undefined };
+function soonOf(setting: ComingSoonSetting | undefined): ComingSoon | null {
+  return setting === undefined ? null : { message: setting.message ?? null, opensOn: setting.opensOn ?? null };
+}
+
+function surfaceFrom(entry: CustomerSurfaceSetting, soon: Readonly<Record<string, ComingSoonSetting>>): CustomerSurface {
+  const open = entry.off !== true;
+  return { id: entry.id, name: entry.name ?? null, audience: entry.audience ?? 'open', open, skin: entry.skin, soon: open ? soonOf(soon[entry.id]) : null };
+}
 
 /** An install's customer surfaces, surface one first. Never empty. */
 export function customerSurfacesOf(settings: SurfaceSettings, address: string): CustomerSurface[] {
   const listed = settings.apps[address]?.customerSurfaces ?? [];
-  const main = listed.find((entry) => entry.id === MAIN_SURFACE);
-  return [main === undefined ? MAIN_DEFAULT : surfaceFrom(main), ...listed.filter((entry) => entry.id !== MAIN_SURFACE).map(surfaceFrom)];
+  const soon = settings.comingSoon?.[address] ?? {};
+  const main = listed.find((entry) => entry.id === MAIN_SURFACE) ?? { id: MAIN_SURFACE };
+  return [surfaceFrom(main, soon), ...listed.filter((entry) => entry.id !== MAIN_SURFACE).map((entry) => surfaceFrom(entry, soon))];
+}
+
+/** Whether any customer address on this server is coming soon: the gate's fast path. */
+export function anyComingSoon(settings: SurfaceSettings): boolean {
+  return Object.values(settings.comingSoon ?? {}).some((surfaces) => Object.keys(surfaces).length > 0);
 }
 
 /** One surface of an install by id (null or absent is surface one); null when the install has no such surface. */

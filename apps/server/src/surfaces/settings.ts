@@ -29,7 +29,7 @@
  * instance was in before anyone attached a domain, and is always recoverable.
  */
 
-import { settingsRepo, type CustomerSurfaceSetting, type ManifestStatus, type MetaDb } from '@adminium/meta';
+import { settingsRepo, type ComingSoonSetting, type CustomerSurfaceSetting, type ManifestStatus, type MetaDb } from '@adminium/meta';
 
 import type { SurfaceSide } from '../cli/surfaces-root.js';
 
@@ -72,6 +72,8 @@ export interface SurfaceSettings {
   retired?: Record<string, { appKey: string; side: SurfaceSide }> | undefined;
   /** Hosts that serve the add-on pages, kept apart from `domains` (see the registry). */
   pages?: Record<string, PagesMapping> | undefined;
+  /** Customer addresses that are coming soon, by install address then surface id (`coming-soon.ts`). */
+  comingSoon?: Record<string, Record<string, ComingSoonSetting>> | undefined;
   /**
    * Each installed app's status, by ADDRESS: the app key for the install
    * that owns the bare addresses, `<key>~<slug>` for a later one. An app with
@@ -141,11 +143,13 @@ export function createSurfaceSettings(opts: SurfaceSettingsOptions): SurfaceSett
       // disagree for a few seconds after a save that changed both.
       // The app statuses ride the same refresh: the gate reads all three
       // together, and a disabled app must stop answering on the same save.
-      const [apps, domains, retired, pages, rows] = await Promise.all([
+      const [apps, domains, retired, pages, comingSoon, rows] = await Promise.all([
         settings.get('surfaces.apps'),
         settings.get('surfaces.domains'),
         settings.get('surfaces.retiredHosts'),
         settings.get('surfaces.pageHosts'),
+        // Coming soon rides the same refresh: a Studio save shows on the very next request, as a switch-off does.
+        settings.get('surfaces.comingSoon'),
         opts.meta.db
           .selectFrom('adminium_manifests')
           .select(['id', 'manifestKey', 'instanceSlug', 'status', 'connectionId'])
@@ -157,6 +161,7 @@ export function createSurfaceSettings(opts: SurfaceSettingsOptions): SurfaceSett
         domains: domains ?? {},
         retired: retired ?? {},
         pages: pages ?? {},
+        comingSoon: comingSoon ?? {},
         // By address: disabling Kiln's copy never switches Fernhill's off, nor the other way round.
         statuses: Object.fromEntries(rows.map((row) => [addressKey(row.manifestKey, row.instanceSlug), statusFrom(row.status)])),
         installs: Object.fromEntries(rows.map((row) => [addressKey(row.manifestKey, row.instanceSlug), { id: row.id, connectionId: row.connectionId }])),
@@ -399,6 +404,13 @@ export async function forgetAppSurfaceSettings(
     }
   }
   if (removedPlacement) await settings.set('surfaces.apps', next, { updatedBy });
+  // Its coming-soon pages go with it: a later install at the same address starts live.
+  const soon = await settings.get('surfaces.comingSoon');
+  if (Object.hasOwn(soon, address)) {
+    const kept = { ...soon };
+    delete kept[address];
+    await settings.set('surfaces.comingSoon', kept, { updatedBy });
+  }
 
   const mine = (target: DomainMapping) => target.appKey === appKey && (target.instance ?? '') === slug;
   const removedHosts = Object.entries(domains)

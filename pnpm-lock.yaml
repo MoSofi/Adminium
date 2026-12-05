@@ -422,6 +422,9 @@ importers:
       '@adminium/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@adminium/legal-kit':
+        specifier: workspace:*
+        version: link:../../packages/legal-kit
       '@adminium/llm':
         specifier: workspace:*
         version: link:../../packages/llm

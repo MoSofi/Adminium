@@ -3598,6 +3598,21 @@ export default {
     },
     "hidden": {
       "title": "Denne side er ikke tilgængelig."
+    },
+    "comingSoon": {
+      "title": "Åbner snart",
+      "opens": "Åbner {date}",
+      "legalNotice": "Juridisk information",
+      "privacy": "Privatliv",
+      "back": "Tilbage",
+      "representative": "Repræsenteret ved {name}",
+      "email": "E-mail: {value}",
+      "phone": "Telefon: {value}",
+      "vatId": "CVR/moms-nr.: {value}",
+      "register": "Register: {value}",
+      "barTitle": "Forhåndsvisning – endnu ikke åben.",
+      "barOrders": "Ordrer afgivet her er rigtige.",
+      "barEnd": "Afslut forhåndsvisning"
     }
   },
   "surfacesCard": {
@@ -3607,7 +3622,8 @@ export default {
       "open": "Åben",
       "signedIn": "Kun loggede ind",
       "group": "Kun gruppe",
-      "closed": "Lukket"
+      "closed": "Lukket",
+      "soon": "Åbner snart"
     },
     "domains": "Domæner",
     "noDomain": "Intet domæne endnu. Tilføj et under Hostede apps, og flyt det så hertil.",
@@ -3634,7 +3650,19 @@ export default {
     "add": "Tilføj",
     "inviteSent": "Invitation sendt til {email}.",
     "inviteHeld": "{email} er på listen. Der er lige sendt flere invitationer til denne adresse, så ingen e-mail blev sendt denne gang.",
-    "inviteNoMail": "{email} er på listen, men ingen invitation kunne sendes. Tjek at denne flade har et domæne, at appen logger kunder ind via e-mail, og at e-mail er sat op."
+    "inviteNoMail": "{email} er på listen, men ingen invitation kunne sendes. Tjek at denne flade har et domæne, at appen logger kunder ind via e-mail, og at e-mail er sat op.",
+    "stateLabel": "Status for {name}",
+    "stateLive": "Åben",
+    "stateSoon": "Åbner snart",
+    "stateClosed": "Lukket",
+    "soonStill": "Åbner snart: besøgende ser åbningssiden med juridisk information og privatlivspolitik. Betalingstjenester og links i e-mails virker fortsat.",
+    "soonHelp": "Besøgende ser en side med virksomhedens navn, denne besked, åbningsdagen og links til din juridiske information og privatlivspolitik. Intet af butikken åbner, før du sætter den live.",
+    "soonMessage": "Besked på siden",
+    "soonOpensOn": "Åbningsdag",
+    "soonSave": "Gem siden",
+    "preview": "Se sitet",
+    "previewHelp": "Forhåndsvisningen åbner i en ny fane i nogle timer, for personer med personaleadgang til denne app. Ordrer afgivet under forhåndsvisningen er rigtige.",
+    "previewNoDomain": "Knyt et domæne til denne flade for at se den."
   },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",

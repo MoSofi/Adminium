@@ -28,8 +28,10 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   connectionTenantConfig,
+  COMING_SOON_MESSAGE_MOST,
   CUSTOMER_SURFACES_MOST,
   customerSurfaceId,
+  isCalendarDay,
   MAIN_SURFACE,
   manifestsRepo,
   publicKeysRepo,
@@ -37,6 +39,7 @@ import {
   settingsRepo,
   surfaceMembersRepo,
   userPrefsRepo,
+  type ComingSoonSetting,
   type CustomerSurfaceSetting,
   type MetaDb,
 } from '@adminium/meta';
@@ -48,7 +51,7 @@ import { skinBlockOf } from '../../skins/state.js';
 import { customerSurfaceOf, customerSurfacesOf, hostsOfSurface, primaryHostIn, slugOfAddress } from '../../surfaces/customer-surfaces.js';
 
 import { audited } from '../../audit/coverage.js';
-import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { splitInstallKey } from '../../installs/resolve.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { normalizeHost } from '../../security/csrf.js';
@@ -91,6 +94,7 @@ import {
   surfaceMemberParams,
   surfaceMemberReply,
   surfaceMembersReply,
+  surfacePreviewReply,
   type SurfaceDomainTargetDto,
   type SurfaceSummaryDto,
 } from './schema.js';
@@ -541,6 +545,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
           domains: hostsOfSurface(current.domains, copy.key, copy.slug, surface.id),
           primary: primaryHostIn(current.domains, copy.key, copy.slug, surface.id) ?? null,
           members: counts[surface.id] ?? 0,
+          soon: surface.soon,
         })),
         skins: await skinsOf(copy.key, copy.installId),
         most: CUSTOMER_SURFACES_MOST,
@@ -575,6 +580,15 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         const seen = new Set<string>();
         const skins = new Set((await skinsOf(copy.key, copy.installId)).map((skin) => skin.key));
         const next: CustomerSurfaceSetting[] = [];
+        /*
+         * COMING SOON, per surface (`surfaces/coming-soon.ts`): `soon` an object
+         * is coming soon, null is live, absent keeps what is stored, so a
+         * caller that never heard of it opens nothing by saving. Closed and
+         * coming soon are one or the other.
+         */
+        const storedSoon = await settings.get('surfaces.comingSoon');
+        const soonBefore = storedSoon[copy.address] ?? {};
+        const soonNext: Record<string, ComingSoonSetting> = {};
         for (const entry of request.body.surfaces) {
           const id = customerSurfaceId.safeParse(entry.id);
           if (!id.success) {
@@ -594,6 +608,25 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
           if (entry.skin !== undefined && entry.skin !== null && !skins.has(entry.skin)) {
             issues.push({ path: entry.id, message: `"${entry.skin}" is not a skin package attached to this install.`, code: 'unknown_skin' });
             continue;
+          }
+          if (entry.soon !== undefined && entry.soon !== null) {
+            if (entry.open === false) {
+              issues.push({ path: entry.id, message: `"${entry.id}" cannot be closed and coming soon at once.`, code: 'soon_and_closed' });
+              continue;
+            }
+            const message = entry.soon.message?.trim() ?? '';
+            const opensOn = entry.soon.opensOn ?? '';
+            if ([...message].length > COMING_SOON_MESSAGE_MOST) {
+              issues.push({ path: entry.id, message: `The message of "${entry.id}" is longer than ${String(COMING_SOON_MESSAGE_MOST)} characters.`, code: 'soon_message_too_long' });
+              continue;
+            }
+            if (opensOn !== '' && !isCalendarDay(opensOn)) {
+              issues.push({ path: entry.id, message: `"${opensOn}" is not a day (YYYY-MM-DD).`, code: 'soon_day_invalid' });
+              continue;
+            }
+            soonNext[entry.id] = { ...(message === '' ? {} : { message }), ...(opensOn === '' ? {} : { opensOn }) };
+          } else if (entry.soon === undefined && entry.open !== false && soonBefore[entry.id] !== undefined) {
+            soonNext[entry.id] = soonBefore[entry.id]!;
           }
           const audience = entry.audience ?? 'open';
           const stored: CustomerSurfaceSetting = {
@@ -625,6 +658,13 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         if (Object.keys(own).length === 0) delete nextApps[copy.address];
         else nextApps[copy.address] = own;
         await settings.set('surfaces.apps', nextApps, { updatedBy });
+        // Coming soon is a key of its own (an older server never reads it): written only when it changed.
+        if (JSON.stringify(soonNext) !== JSON.stringify(soonBefore)) {
+          const nextSoon = { ...storedSoon };
+          if (Object.keys(soonNext).length === 0) delete nextSoon[copy.address];
+          else nextSoon[copy.address] = soonNext;
+          await settings.set('surfaces.comingSoon', nextSoon, { updatedBy });
+        }
         // A surface that goes takes its group with it.
         for (const id of removed) await members.removeSurface(copy.installId, id);
         app.surfaceSettings?.invalidate();
@@ -632,9 +672,45 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         await app.rbac.audit(request, {
           category: 'system',
           action: 'surfaces.customer',
-          changes: { before: { appKey: copy.address, surfaces: apps[copy.address]?.customerSurfaces ?? [] }, after: { appKey: copy.address, surfaces: next } },
+          changes: {
+            before: { appKey: copy.address, surfaces: apps[copy.address]?.customerSurfaces ?? [], comingSoon: soonBefore },
+            after: { appKey: copy.address, surfaces: next, comingSoon: soonNext },
+          },
         });
         return surfacesReply(copy, after);
+      },
+    );
+
+    /*
+     * A STAFF PREVIEW of a coming-soon surface (`surfaces/coming-soon.ts`):
+     * a one-use address on the surface's own host (its primary; surface one
+     * with no domain: this host's mount of it) that sets the preview's cookie
+     * there. Only for a person signed in here who holds the app's staff grant
+     * (Q24); an API key has no session to hang a preview on.
+     */
+    app.post(
+      '/surfaces/:appKey/customer-surfaces/:surface/preview',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: surfaceMemberParams, response: { 200: surfacePreviewReply } },
+      },
+      async (request) => {
+        const copy = await installOfCopy(request.params.appKey);
+        const current = await readSettings();
+        const surface = customerSurfaceOf(current, copy.address, request.params.surface);
+        if (surface === null) throw new NotFoundError(`${copy.key} has no customer surface "${request.params.surface}".`, { appKey: request.params.appKey, surface: request.params.surface });
+        const { user, session } = request;
+        if (user === null || session === null || !(await request.can(`app:${copy.address}:staff`))) {
+          throw new ForbiddenError('Only someone signed in who may open this app’s staff screens can preview its site.', 'FORBIDDEN', { reason: 'NO_STAFF_ACCESS', appKey: copy.address });
+        }
+        if (surface.soon === null) throw new AppError(409, 'SURFACE_NOT_COMING_SOON', 'This surface is not coming soon: open it as any visitor would.', { surface: surface.id });
+        const host = primaryHostIn(current.domains, copy.key, copy.slug, surface.id) ?? (surface.id === MAIN_SURFACE ? request.host : undefined);
+        if (host === undefined || host === '') throw new AppError(409, 'SURFACE_HAS_NO_ADDRESS', 'This surface has no domain yet: map one to it first.', { surface: surface.id });
+        const { ticket, expiresAt } = app.comingSoon.issueTicket({ sessionId: session.id, userId: user.id, address: copy.address, surfaceId: surface.id, host });
+        await app.rbac.audit(request, { category: 'system', action: 'surfaces.preview', changes: { after: { appKey: copy.address, surface: surface.id, host } } });
+        const mount = `/apps/${copy.key}/${copy.slug === '' ? '' : `${copy.slug}/`}customer/_preview/`;
+        return { url: `${request.protocol}://${host}${mount}${ticket}`, expiresAt };
       },
     );
 

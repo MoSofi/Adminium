@@ -3588,6 +3588,21 @@
     },
     "hidden": {
       "title": "This page is unavailable."
+    },
+    "comingSoon": {
+      "title": "Opening soon",
+      "opens": "Opens on {date}",
+      "legalNotice": "Legal notice",
+      "privacy": "Privacy",
+      "back": "Back",
+      "representative": "Represented by {name}",
+      "email": "E-mail: {value}",
+      "phone": "Phone: {value}",
+      "vatId": "VAT ID: {value}",
+      "register": "Register: {value}",
+      "barTitle": "Preview — not live yet.",
+      "barOrders": "Orders placed here are real.",
+      "barEnd": "End preview"
     }
   },
   "surfacesCard": {
@@ -3597,7 +3612,8 @@
       "open": "Open",
       "signedIn": "Signed-in only",
       "group": "Group only",
-      "closed": "Closed"
+      "closed": "Closed",
+      "soon": "Coming soon"
     },
     "domains": "Domains",
     "noDomain": "No domain yet. Add one on Hosted apps, then move it here.",
@@ -3624,7 +3640,19 @@
     "add": "Add",
     "inviteSent": "Invitation sent to {email}.",
     "inviteHeld": "{email} is on the list. Several invitations went to this address just now, so no e-mail went this time.",
-    "inviteNoMail": "{email} is on the list, but no invitation e-mail could go. Check that this surface has a domain, the app signs customers in by e-mail, and e-mail is set up."
+    "inviteNoMail": "{email} is on the list, but no invitation e-mail could go. Check that this surface has a domain, the app signs customers in by e-mail, and e-mail is set up.",
+    "stateLabel": "State of {name}",
+    "stateLive": "Live",
+    "stateSoon": "Coming soon",
+    "stateClosed": "Closed",
+    "soonStill": "Coming soon: visitors see the opening page, with the legal notice and privacy texts. Payment services and e-mail links keep working.",
+    "soonHelp": "Visitors see a page with your business name, this message, the opening day and links to your legal notice and privacy texts. Nothing of the shop opens until you set it live.",
+    "soonMessage": "Message on the page",
+    "soonOpensOn": "Opening day",
+    "soonSave": "Save the page",
+    "preview": "Preview the site",
+    "previewHelp": "The preview opens in a new tab for a few hours, for people with this app’s staff access. Orders placed while previewing are real.",
+    "previewNoDomain": "Map a domain to this surface to preview it."
   },
   "appSettings": {
     "notInstalled": "This app is not installed",

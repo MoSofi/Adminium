@@ -66,6 +66,7 @@ import { trialPolicy } from './trial/policy.js';
 import { livePreviewOf, onPreviewHost, registerLivePreview } from './designer/live-preview.js';
 import { operatorHostsOf, registerOperatorHosts } from './trial/operator-hosts.js';
 import { registerPublicPages } from './trial/public-pages.js';
+import { createComingSoon } from './surfaces/coming-soon.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
 import { createOperatorHolds } from './operator/holds.js';
 import { registerTrialReadOnly } from './trial/read-only.js';
@@ -638,7 +639,10 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   });
   // Pages strangers reach: hidden from search engines and without pay pages where the policy says so,
   // and hidden altogether while the operator holds them back or once a trial has ended (`trial/public-pages.ts`).
-  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null });
+  // Coming-soon customer addresses and their staff preview (`surfaces/coming-soon.ts`), gated in the same hook.
+  const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds });
+  app.decorate('comingSoon', comingSoon);
+  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
   // `staticRoot` rides along so core can hash the served index.html's inline

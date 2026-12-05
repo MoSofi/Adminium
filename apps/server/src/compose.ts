@@ -2125,6 +2125,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const paymentSources = createPayableSources({ meta, manager });
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
+  // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
+  if (app.hasDecorator('comingSoon')) app.comingSoon.attach(installIdentity);
   // Consent and the do-not-email list: one door for the mail door, the send
   // ledger, the erasure and the staff routes alike.
   const consentTables = consentTableSource({ meta, manager });
