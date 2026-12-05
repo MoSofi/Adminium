@@ -15,13 +15,15 @@
  * or the grant is gone; a forged cookie, a cookie of another address or of
  * another host, and a ticket spent twice open nothing; uninstall forgets it.
  */
-import { permissionsRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { payableProfilesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { linkSealFromSecret, mintLink } from '../src/payments/links.js';
 import { PREVIEW_COOKIE } from '../src/surfaces/coming-soon.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
+import { TEST_SECRET } from './helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 
@@ -232,6 +234,28 @@ describe.each(LEGS)('coming soon — %s', (dialect, available) => {
     // The trade surface's own host is not coming soon.
     const trade = await app().inject({ method: 'GET', url: `/api/v1/public/records/${h.real('products')}`, headers: served.headers(undefined, { host: 'trade.example' }) });
     expect(trade.statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('closes the install’s pay pages, whatever host asks, but not a staff test payment’s', async () => {
+    const snapshot = await snapshotsRepo(h.meta).latest(h.connectionId);
+    const real = h.real('products');
+    const table = (snapshot!.schema as { tables: { id: string; name: string }[] }).tables.find((one) => real === one.name || real.endsWith(`.${one.name}`))!.id;
+    await payableProfilesRepo(h.meta).create({ connectionId: h.connectionId, tableName: table, mapping: { kind: 'shape' } as never, ownerApp: 'studio', createdBy: null });
+    const ref = { kind: 'profile' as const, connectionId: h.connectionId, tableName: table, rowKey: '1' };
+    const live = await mintLink(h.meta, linkSealFromSecret(TEST_SECRET), { payable: ref, mode: 'live', createdBy: null });
+    for (const host of ['localhost', 'trade.example']) {
+      const res = await page(`/pay/${live.token}`, host);
+      expect(res.statusCode, host).toBe(200);
+      expect(res.body).toContain('Opening soon');
+      expect(res.body).toContain('Birch Row Pottery');
+    }
+    const api = await app().inject({ method: 'GET', url: `/pay/api/${live.token}`, headers: { host: 'localhost', accept: 'application/json' } });
+    expect(api.statusCode).toBe(404);
+    expect((api.json() as { error: { code: string } }).error.code).toBe('SURFACE_COMING_SOON');
+    // A checkout already begun comes back, and a staff test payment works on every install.
+    expect((await app().inject({ method: 'GET', url: '/pay/api/back/not-a-nonce', headers: { host: 'localhost', accept: 'application/json' } })).body).not.toContain('SURFACE_COMING_SOON');
+    const test = await mintLink(h.meta, linkSealFromSecret(TEST_SECRET), { payable: ref, mode: 'test', createdBy: null });
+    expect((await app().inject({ method: 'GET', url: `/pay/api/${test.token}`, headers: { host: 'localhost', accept: 'application/json' } })).body).not.toContain('SURFACE_COMING_SOON');
   });
 
   it.skipIf(!available)('lets the operator’s hold win', async () => {

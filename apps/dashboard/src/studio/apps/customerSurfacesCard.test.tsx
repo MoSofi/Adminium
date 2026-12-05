@@ -29,8 +29,8 @@ beforeEach(async () => {
   await installTestI18n();
   calls = [];
   surfaces = [
-    { id: 'main', name: null, audience: 'open', open: true, domains: ['shop.example', 'www.shop.example'], primary: 'shop.example', members: 0 },
-    { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop', domains: ['trade.shop.example'], primary: 'trade.shop.example', members: 1 },
+    { id: 'main', name: null, audience: 'open', open: true, domains: ['shop.example', 'www.shop.example'], primary: 'shop.example', members: 0, soon: null },
+    { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop', domains: ['trade.shop.example'], primary: 'trade.shop.example', members: 1, soon: null },
   ];
   domains = {
     'shop.example': { appKey: 'maker', side: 'customer', primary: true },
@@ -47,7 +47,12 @@ beforeEach(async () => {
       calls.push({ method, url, ...(body === undefined ? {} : { body }) });
       if (url.endsWith('/surfaces/maker/customer-surfaces') && method === 'PUT') {
         const sent = (body as { surfaces: { id: string; name?: string }[] }).surfaces;
-        surfaces = sent.map((one) => surfaces.find((s) => s.id === one.id) ?? { id: one.id, name: one.name ?? null, audience: 'open', open: true, domains: [], primary: null, members: 0 });
+        const sentFull = sent as { id: string; name?: string; open?: boolean; soon?: CustomerSurfaceDto['soon'] }[];
+        surfaces = sentFull.map((one) => {
+          const held = surfaces.find((s) => s.id === one.id);
+          if (held === undefined) return { id: one.id, name: one.name ?? null, audience: 'open', open: true, domains: [], primary: null, members: 0, soon: null };
+          return { ...held, open: one.open ?? held.open, soon: one.soon === undefined ? held.soon : one.soon };
+        });
         return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8 });
       }
       if (url.endsWith('/surfaces/maker/customer-surfaces')) return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8 });
@@ -62,6 +67,7 @@ beforeEach(async () => {
         return jsonResponse(200, { members });
       }
       if (url.endsWith('/customer-surfaces/trade/members')) return jsonResponse(200, { members });
+      if (url.endsWith('/customer-surfaces/main/preview') && method === 'POST') return jsonResponse(200, { url: 'https://shop.example/apps/maker/customer/_preview/t1', expiresAt: 1 });
       return jsonResponse(200, {});
     }),
   );
@@ -122,8 +128,8 @@ describe('the Customer surfaces card', () => {
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
     const sent = (calls.find((call) => call.method === 'PUT')!.body as { surfaces: unknown[] }).surfaces;
     expect(sent).toEqual([
-      { id: 'main', audience: 'open', open: true },
-      { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop' },
+      { id: 'main', audience: 'open', open: true, soon: null },
+      { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop', soon: null },
       { id: 'course-members', name: 'Course members', audience: 'open', open: true },
     ]);
   });
@@ -134,7 +140,45 @@ describe('the Customer surfaces card', () => {
     await userEvent.selectOptions(trade.getByLabelText('Skin'), '');
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
     const sent = (calls.find((call) => call.method === 'PUT')!.body as { surfaces: Record<string, unknown>[] }).surfaces;
-    expect(sent[1]).toEqual({ id: 'trade', name: 'Trade', audience: 'group', open: true });
+    expect(sent[1]).toEqual({ id: 'trade', name: 'Trade', audience: 'group', open: true, soon: null });
+  });
+
+  it('puts a surface in one of three states, coming soon with its page, and previews it', async () => {
+    card();
+    const main = await article('Birch Row');
+    await userEvent.selectOptions(main.getByLabelText('State of Birch Row'), 'soon');
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    const sent = (calls.find((call) => call.method === 'PUT')!.body as { surfaces: Record<string, unknown>[] }).surfaces;
+    expect(sent[0]).toEqual({ id: 'main', audience: 'open', open: true, soon: { message: null, opensOn: null } });
+    expect(await main.findByText('Coming soon', { selector: 'span' })).toBeTruthy();
+
+    calls.length = 0;
+    await userEvent.type(await main.findByLabelText('Message on the page'), 'Doors open in spring.');
+    await userEvent.type(main.getByLabelText('Opening day'), '2027-03-01');
+    await userEvent.click(main.getByRole('button', { name: 'Save the page' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    const page = (calls.find((call) => call.method === 'PUT')!.body as { surfaces: Record<string, unknown>[] }).surfaces;
+    expect(page[0]).toMatchObject({ open: true, soon: { message: 'Doors open in spring.', opensOn: '2027-03-01' } });
+
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    await userEvent.click(main.getByRole('button', { name: 'Preview the site' }));
+    await waitFor(() => expect(tab.location.href).toBe('https://shop.example/apps/maker/customer/_preview/t1'));
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.opener).toBeNull();
+
+    calls.length = 0;
+    await userEvent.selectOptions(main.getByLabelText('State of Birch Row'), 'closed');
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    expect((calls.find((call) => call.method === 'PUT')!.body as { surfaces: Record<string, unknown>[] }).surfaces[0]).toMatchObject({ open: false, soon: null });
+  });
+
+  it('says a surface with no domain cannot be previewed', async () => {
+    surfaces = [surfaces[0]!, { ...surfaces[1]!, domains: [], primary: null, soon: { message: null, opensOn: null } }];
+    card();
+    const trade = await article('Trade');
+    expect(trade.getByText('Map a domain to this surface to preview it.')).toBeTruthy();
+    expect((trade.getByRole('button', { name: 'Preview the site' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('invites an address to a group and takes one off', async () => {
