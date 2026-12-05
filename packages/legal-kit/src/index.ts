@@ -4,7 +4,8 @@
  * each app builds its legal pages and its "Cancel a contract" door from one
  * source. Pure data and functions: the drawing stays in each app.
  *
- * The manifest builders are their own entry, `@adminiumjs/legal-kit/manifest`.
+ * The manifest builders are their own entry, `@adminiumjs/legal-kit/manifest`;
+ * the legal pages' names (`labels`) are on both.
  * Product research, not legal advice.
  */
 export { EU_LANGUAGES, LOCALES, isLocale, localeOf, type InEvery, type Locale } from './locales.js';
@@ -24,6 +25,7 @@ export {
   type WithdrawValues,
 } from './withdraw-form.js';
 export { LEGAL_NEED_WORDS, legalNeedLines, NEEDED_KINDS, type LegalNeedLines, type LegalNeedsFacts, type LegalNeedWords, type NeedKey, type NeededKind } from './needs.js';
+export { labels, LANGUAGE_NAMES, type LabelKey, type Labels } from './manifest-words.js';
 export { LEGAL_EMAIL_WORDS, type EmailForm, type LegalEmailWords, type ReceiptWords } from './email-words.js';
 export {
   BUTTON_KINDS,
@@ -34,6 +36,7 @@ export {
   EARLY_START_REQUEST,
   ECOMMERCE_STEPS,
   ecommerceSteps,
+  FULL_STOP,
   NO_WITHDRAWAL,
   NO_WITHDRAWAL_BASIS,
   NO_WITHDRAWAL_REASONS,
