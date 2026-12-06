@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "En ny version af Adminium er tilgængelig",
           "view": "Vis",
+          "downloading": "Opdateringen hentes i baggrunden",
           "downloaded": "Opdateringen er klar til installation",
-          "restart": "Genstart nu"
+          "downloadedBody": "Genstart Adminium for at gøre opdateringen færdig.",
+          "restart": "Genstart nu",
+          "failed": "Opdateringen kunne ikke hentes"
         }
       },
       "legal": {

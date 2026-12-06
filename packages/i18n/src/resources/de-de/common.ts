@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "Eine neue Version von Adminium ist verfügbar",
           "view": "Anzeigen",
+          "downloading": "Das Update wird im Hintergrund heruntergeladen",
           "downloaded": "Update installationsbereit",
-          "restart": "Jetzt neu starten"
+          "downloadedBody": "Starten Sie Adminium neu, um das Update abzuschließen.",
+          "restart": "Jetzt neu starten",
+          "failed": "Das Update konnte nicht heruntergeladen werden"
         }
       },
       "legal": {

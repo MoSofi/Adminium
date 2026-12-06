@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "Une nouvelle version d’Adminium est disponible",
           "view": "Afficher",
+          "downloading": "Téléchargement de la mise à jour en arrière-plan",
           "downloaded": "Mise à jour prête à installer",
-          "restart": "Redémarrer maintenant"
+          "downloadedBody": "Redémarrez Adminium pour terminer la mise à jour.",
+          "restart": "Redémarrer maintenant",
+          "failed": "La mise à jour n’a pas pu être téléchargée"
         }
       },
       "legal": {
