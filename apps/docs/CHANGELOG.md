@@ -1,5 +1,13 @@
 # @adminium/docs
 
+## 0.3.92
+
+### Patch Changes
+
+- 83dc64d: **A customer accepting an order under the legal texts it already holds is now stamped as accepted.** A quote staff made takes the newest texts with no acceptance time; when the customer then accepts it and the texts have not changed, their change names that same version. It used to be dropped as a repeat, so `terms_accepted_at` stayed empty for the most common acceptance. The first such change by the customer now stamps it (not assumed); the version is kept, and a time already stamped never moves.
+- cc14ddf: **The EU switch can start at no, the cancellation link column is named, and a mail can carry no withdrawal parts at all.** `euSettingsColumns(columns, { default: false })` makes the owner's switch not nullable with a default of no, so the EU parts stay off until the owner says yes (Client Portal and Sales CRM patched this by hand). `receiptLinkColumn()` carries the kit's own "Cancellation" label in the eight languages. `legalEmailParts(source, locale, { withdrawal: "none" })` gives only the terms, for a contract the right of withdrawal does not cover at all, such as a medical treatment.
+- 7fe6627: **A skin's text reads right in a right-to-left page, the contract button can be pinned under a built-in look, and the page checks run in a browser.** A prop's text drawn by a skin is isolated (`<bdi>`), and a value with no letter (a phone number) runs left to right, so `+44 20 7946 0142` no longer reads backwards in an Arabic page. `contractButtonCss(important, scope)` puts the contract button's pinned rules under an app's own selector, for an app with built-in themes and no skin package. A list slot whose elements don't match a reusable slot's item now says which field is missing. New in `/testing`: `sameFace(a, b)`, two `font-family` values compared as lists. New entry `/testing/dom`: the page checks with no Node module, and `testing/dom.iife.js`, one file a Playwright page adds.
+
 ## 0.3.91
 
 ### Patch Changes
