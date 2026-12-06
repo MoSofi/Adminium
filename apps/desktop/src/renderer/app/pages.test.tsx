@@ -799,7 +799,10 @@ describe('the screens on the way into a folder', () => {
     pick([{ status: 'needs-newer', path: WHERE.path, last: '0.4.0', here: '0.3.22' }], { updateApp });
     fireEvent.click(await screen.findByRole('button', { name: 'Update Adminium' }));
     expect(await screen.findByText('Looking for a newer Adminium. The answer opens in a window of its own.')).toBeTruthy();
-    // The dialog's Download was chosen: the notice behind it follows the download, and a second update cannot start.
+    // The dialog's Download was chosen: the notice behind it follows the download from the click, and a second update
+    // cannot start.
+    pushUpdate({ type: 'downloading', version: '0.4.0' });
+    expect(screen.getByText('Downloading the newer Adminium… 0%')).toBeTruthy();
     pushUpdate({ type: 'progress', percent: 41.7 });
     expect(screen.getByText('Downloading the newer Adminium… 41%')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Update Adminium' }) as HTMLButtonElement).disabled).toBe(true);

@@ -211,7 +211,9 @@ export function StartScreen({ initial, onBuild, onConnect, onMakeIn, say }: { in
   useEffect(
     () =>
       desktopApi().onUpdateEvent((event) => {
-        if (event.type === 'progress') setAppUpdate({ kind: 'downloading', percent: Math.floor(event.percent ?? 0) });
+        // `downloading` comes at the click, before the first byte: the line says so at once rather than after a pause.
+        if (event.type === 'downloading') setAppUpdate({ kind: 'downloading', percent: 0 });
+        else if (event.type === 'progress') setAppUpdate({ kind: 'downloading', percent: Math.floor(event.percent ?? 0) });
         else if (event.type === 'downloaded') setAppUpdate({ kind: 'ready' });
         else if (event.type === 'error') setAppUpdate({ kind: 'failed' });
       }),
