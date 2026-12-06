@@ -285,6 +285,8 @@ export interface CustomerSurfacesReply {
   surfaces: CustomerSurfaceDto[];
   skins: { key: string; name: string }[];
   most: number;
+  /** The skin the server's admin chose for every install of this app (absent from an older server). */
+  everyInstall?: { key: string; version: string } | null;
 }
 
 /** What a save sends for one surface: everything but what the server works out. */

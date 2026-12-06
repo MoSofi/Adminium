@@ -126,6 +126,7 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
   if (surfaces.isPending) return <Spinner />;
   if (surfaces.isError) return null;
   const { surfaces: list, skins, most } = surfaces.data;
+  const everyInstall = surfaces.data.everyInstall ?? null;
   const busy = save.isPending || moveDomain.isPending;
 
   const change = (id: string, patch: SurfacePatch) => {
@@ -170,6 +171,7 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
             name={nameOf(surface)}
             others={list.filter((other) => other.id !== surface.id).map((other) => ({ id: other.id, name: nameOf(other) }))}
             skins={skins}
+            everyInstall={everyInstall}
             busy={busy}
             onChange={(patch) => change(surface.id, patch)}
             onRemove={surface.id === 'main' ? null : () => remove(surface.id)}
@@ -203,6 +205,8 @@ function SurfaceRow(props: {
   name: string;
   others: { id: string; name: string }[];
   skins: { key: string; name: string }[];
+  /** The every-install switch: a surface on "Same as the install" wears it, and its select is locked. */
+  everyInstall: { key: string; version: string } | null;
   busy: boolean;
   onChange: (patch: SurfacePatch) => void;
   onRemove: (() => void) | null;
@@ -212,6 +216,8 @@ function SurfaceRow(props: {
   const { surface, name, busy } = props;
   const heading = `surface-${surface.id}-h`;
   const skinValue = surface.skin === undefined ? '' : surface.skin === null ? '-' : surface.skin;
+  // Under the every-install switch only a surface that follows its install is covered; one with its own pick keeps it.
+  const locked = props.everyInstall !== null && surface.skin === undefined;
   const state = surfaceStateOf(surface);
   return (
     <article className="rounded-[12px] border border-border bg-surface-2 p-3.5" aria-labelledby={heading}>
@@ -286,10 +292,14 @@ function SurfaceRow(props: {
             <option value="group">{t('studio:surfacesCard.audienceGroup', 'Invited customers')}</option>
           </Select>
         </FormField>
-        <FormField label={t('studio:surfacesCard.skin', 'Skin')} className="min-w-0 flex-[1_1_180px]">
+        <FormField
+          label={t('studio:surfacesCard.skin', 'Skin')}
+          className="min-w-0 flex-[1_1_180px]"
+          {...(locked ? { helper: t('studio:surfacesCard.skinServer', 'Chosen for every install of this app in Add-ons › Skins: {skin}', { skin: props.everyInstall?.key ?? '' }) } : {})}
+        >
           <Select
             value={skinValue}
-            disabled={busy}
+            disabled={busy || locked}
             onChange={(event) => {
               const value = event.target.value;
               props.onChange({ skin: value === '' ? undefined : value === '-' ? null : value });

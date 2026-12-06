@@ -266,7 +266,8 @@ export default {
       "confirmOff": "Arrêter",
       "tabsLabel": "Modules et habillages",
       "tabAddOns": "Modules",
-      "tab": "Habillages"
+      "tab": "Habillages",
+      "chip": "Habillage"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "Enregistrer la page",
     "preview": "Prévisualiser le site",
     "previewHelp": "L’aperçu s’ouvre dans un nouvel onglet pendant quelques heures, pour les personnes ayant l’accès équipe à cette app. Les commandes passées pendant l’aperçu sont réelles.",
-    "previewNoDomain": "Associez un domaine à cette surface pour la prévisualiser."
+    "previewNoDomain": "Associez un domaine à cette surface pour la prévisualiser.",
+    "skinServer": "Choisi pour chaque installation de cette app dans Modules › Habillages : {skin}"
   },
   "appSettings": {
     "notInstalled": "Cette app n’est pas installée",

@@ -266,7 +266,8 @@ export default {
       "confirmOff": "Stop",
       "tabsLabel": "Add-ons and skins",
       "tabAddOns": "Add-ons",
-      "tab": "Skins"
+      "tab": "Skins",
+      "chip": "Skin"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "Save the page",
     "preview": "Preview the site",
     "previewHelp": "The preview opens in a new tab for a few hours, for people with this app’s staff access. Orders placed while previewing are real.",
-    "previewNoDomain": "Map a domain to this surface to preview it."
+    "previewNoDomain": "Map a domain to this surface to preview it.",
+    "skinServer": "Chosen for every install of this app in Add-ons › Skins: {skin}"
   },
   "appSettings": {
     "notInstalled": "This app is not installed",

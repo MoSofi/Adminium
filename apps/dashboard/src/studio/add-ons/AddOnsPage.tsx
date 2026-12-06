@@ -1120,6 +1120,7 @@ export function AddOnsPage() {
       .catch(() => undefined);
   }, [catalog.onlineEnabled, catalog.refreshing, catalog.catalogFetchedAt, queryClient]);
 
+  const [tab, setTab] = useState('add-ons');
   const byKey = new Map(installed.map((addOn) => [addOn.key, addOn]));
 
   return (
@@ -1161,7 +1162,7 @@ export function AddOnsPage() {
         </Alert>
       )}
 
-      <Tabs defaultValue="add-ons">
+      <Tabs value={tab} onValueChange={setTab}>
       <TabsList aria-label={t('studio:addOns.skins.tabsLabel', 'Add-ons and skins')}>
         <TabsTrigger value="add-ons">{t('studio:addOns.skins.tabAddOns', 'Add-ons')}</TabsTrigger>
         <TabsTrigger value="skins">{t('studio:addOns.skins.tab', 'Skins')}</TabsTrigger>
@@ -1277,7 +1278,16 @@ export function AddOnsPage() {
                   )}
 
                   {/* A shop's own skin package: whether each shop it dresses wears it, and why not. */}
-                  {!addOn.missing && addOn.skin !== undefined && <SkinPackageState addOnKey={addOn.key} />}
+                  {!addOn.missing && addOn.skin !== undefined && (
+                    <>
+                      <Badge tone="accent" className="self-start">
+                        <button type="button" className="underline-offset-2 hover:underline" onClick={() => setTab('skins')}>
+                          {t('studio:addOns.skins.chip', 'Skin')}
+                        </button>
+                      </Badge>
+                      <SkinPackageState addOnKey={addOn.key} />
+                    </>
+                  )}
 
                   {/* Held for the server operator's check: visitors are not served it until the check passes. */}
                   {addOn.review !== undefined && (

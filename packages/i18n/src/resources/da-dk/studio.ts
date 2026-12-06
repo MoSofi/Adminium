@@ -266,7 +266,8 @@ export default {
       "confirmOff": "Stop",
       "tabsLabel": "Tilføjelser og skins",
       "tabAddOns": "Tilføjelser",
-      "tab": "Skins"
+      "tab": "Skins",
+      "chip": "Skin"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "Gem siden",
     "preview": "Se sitet",
     "previewHelp": "Forhåndsvisningen åbner i en ny fane i nogle timer, for personer med personaleadgang til denne app. Ordrer afgivet under forhåndsvisningen er rigtige.",
-    "previewNoDomain": "Knyt et domæne til denne flade for at se den."
+    "previewNoDomain": "Knyt et domæne til denne flade for at se den.",
+    "skinServer": "Valgt til hver installation af denne app under Tilføjelser › Skins: {skin}"
   },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",
