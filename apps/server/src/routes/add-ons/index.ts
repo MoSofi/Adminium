@@ -147,7 +147,6 @@ import { packageIsInStore } from '../../add-ons/store.js';
 import type { AddOnStore, StagedPackage } from '../../add-ons/store.js';
 import { refusalReason, uploadRefusalMessage } from '../../add-ons/upload-refusal.js';
 import {
-  addOnEntryFromCache,
   downloadableFromCache,
   enqueueAddOnDownload,
   CATALOG_REFRESH_KIND,

@@ -48,7 +48,7 @@ import { hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
 import type { InviteMail, SurfaceInviteInput } from '../../public-api/surface-invite.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { skinBlockOf } from '../../skins/state.js';
-import type { SkinClaim } from '../../surfaces/coming-soon.js';
+import type { SkinClaim } from '../../skins/claim.js';
 import '../../skins/drafts.js';
 import { customerSurfaceOf, customerSurfacesOf, hostsOfSurface, primaryHostIn, slugOfAddress } from '../../surfaces/customer-surfaces.js';
 

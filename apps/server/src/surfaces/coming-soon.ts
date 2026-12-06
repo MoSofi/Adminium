@@ -55,6 +55,7 @@ import { parse as parseLegal } from '@adminium/legal-kit';
 import { legalTextsRepo, MAIN_SURFACE, sessionsRepo, usersRepo, type LegalIdentity, type MetaDb } from '@adminium/meta';
 
 import { sessionIdleMs } from '../auth/sessions.js';
+import type { SkinClaim } from '../skins/claim.js';
 import { deriveKey } from '../config/secrets.js';
 import { errorEnvelope } from '../errors.js';
 import { bcp47 } from '../i18n/bcp47.js';
@@ -218,13 +219,7 @@ export function liveTargetOf(settings: SurfaceSettings, host: string | undefined
 
 /* ───────────────────────────────────────────────── tickets and cookies */
 
-/**
- * What a preview may wear in place of the address's own skin: a stored
- * package (`p`, `key@version`, read from the add-on store, so Studio's
- * "Preview on my shop" and an update's Preview need nothing kept), or a
- * draft (`d`, its id in the server's draft store: the Designer's skin).
- */
-export type SkinClaim = { kind: 'pkg'; key: string; version: string } | { kind: 'draft'; id: string };
+export type { SkinClaim } from '../skins/claim.js';
 
 const SKIN_PKG_RE = /^([a-z][a-z0-9-]{1,79})@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 const DRAFT_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;

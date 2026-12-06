@@ -120,7 +120,7 @@ import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
 import type { SkinDrafts } from '../skins/drafts.js';
-import type { SkinClaim } from '../surfaces/coming-soon.js';
+import type { SkinClaim } from '../skins/claim.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
