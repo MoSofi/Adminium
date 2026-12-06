@@ -197,6 +197,16 @@ describe('validateSkin', () => {
   });
 });
 
+describe('a reusable slot drawn from a list', () => {
+  it("names the field the list's elements lack", () => {
+    const contract = clone(SHOP_CONTRACT) as unknown as { slots: Record<string, { props: Record<string, { props?: Record<string, unknown> }> }> };
+    contract.slots['product.card']!.props['item']!.props!['priceNote'] = { kind: 'text' };
+    const result = validateSkin(clone(FERNLIGHT), contract as unknown as typeof SHOP_CONTRACT, { files: FERNLIGHT_FILES });
+    expect(result.ok).toBe(false);
+    expect(messages(result.problems).some((m) => /not that slot's item: the slot's item has `priceNote`, the list's elements do not$/.test(m))).toBe(true);
+  });
+});
+
 describe('pages in a skin (kit 1.1)', () => {
   const FILES = [...FERNLIGHT_FILES, ...STORY_FILES];
   /** Fernlight at kit 1.1 with two pages, for the demo shop at 1.1. */

@@ -25,7 +25,7 @@
  *
  * Pure.
  */
-import { contractProblems, PAGES_KIT, reservedFamilies, sameSpec, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
+import { contractProblems, PAGES_KIT, reservedFamilies, sameSpec, specDifference, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
 import { isPageAddress, pageProblems, PAGES_MAX, type PageDocument } from './page.js';
 import { aaFailures, COLOR_TOKENS, FAMILY_RE, familyKey, needsBothThemes, resolveTokens, SKIN_TOKENS, tokenValueProblem, type ResolvedTokens, type ThemeTokens } from './tokens.js';
 import { fitProblem, KIT_VERSION } from './version.js';
@@ -477,7 +477,7 @@ function walk(w: Walk, b: unknown, path: (string | number)[], scope: Scope, dept
         const reused = w.contract.slots[target];
         if (reused?.reusable !== true) problem(`item "${item}" is not a slot that can be reused`);
         else if (target === w.slot) problem(`item "${item}" draws the slot inside itself`);
-        else if (!sameSpec(reused.props['item'], spec.of)) problem(`item "${item}" is drawn from ${String(each)}, whose elements are not that slot's item`);
+        else if (!sameSpec(reused.props['item'], spec.of)) problem(`item "${item}" is drawn from ${String(each)}, whose elements are not that slot's item: ${specDifference(reused.props['item'], spec.of) ?? 'they differ'}`);
       } else if (item === undefined) problem('each needs an item');
       else walk(w, item, [...path, 'item'], { ...scope, loops: { ...scope.loops, [loop]: spec.of } }, depth + 1, true, b as unknown as Block);
     }

@@ -19,6 +19,9 @@
  *    `inlineTokenProblems(root)`: a drawn page, read for what no skin may
  *    reach (no slot on a rules screen, the contract button outside every
  *    slot and never carrying the amount, no token value in a `style`).
+ *  - `sameFace(a, b)`: two `font-family` values compared as lists, however
+ *    each browser spells them. The DOM checks alone, with no Node module:
+ *    `@adminiumjs/skin-kit/testing/dom` (and its one-file `dom.iife.js`).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,6 +32,7 @@ import { validateSkin, type SkinProblem } from './validate.js';
 
 export { assertAdditive, diffContracts } from './diff.js';
 export { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems, type AppSurface } from './conformance.js';
+export { faceList, sameFace } from './face.js';
 
 /** The engine's and the browser's verdict on a package's data. */
 export function checkSkin(contract: SkinContract, skinJson: unknown, files: readonly string[]): { ok: boolean; problems: SkinProblem[] } {

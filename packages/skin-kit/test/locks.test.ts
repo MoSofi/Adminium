@@ -88,4 +88,13 @@ describe('the contract button', () => {
     const file = readFileSync(new URL('../src/contract.css', import.meta.url), 'utf8');
     expect(file.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toBe(contractButtonCss(false));
   });
+
+  it("goes under an app's own selector for a built-in look, every rule of it, and refuses anything but a selector", () => {
+    const scoped = contractButtonCss(true, ':root[data-skin]');
+    const sel = `.${CONTRACT_BUTTON.className}`;
+    expect(scoped).toBe(contractButtonCss(true).split(sel).join(`:root[data-skin] ${sel}`));
+    for (const line of scoped.split('\n')) expect(line.split('{')[0]!.split(',').every((part) => part.trim().startsWith(':root[data-skin] '))).toBe(true);
+    expect(() => contractButtonCss(true, 'a{}')).toThrow(/no selector/);
+    expect(contractButtonCss(false, '  ')).toBe(contractButtonCss(false));
+  });
 });

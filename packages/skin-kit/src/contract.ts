@@ -246,6 +246,29 @@ export function reservedFamilies(contract: Pick<SkinContract, 'reservedFaces'>):
 }
 
 /** Whether two prop specs describe the same value (a reused slot's `item` and the list that feeds it). */
+/**
+ * Where two prop specs part, in words, or null when they are the same
+ * ({@link sameSpec}): the first field one has and the other lacks, or the
+ * first field drawn as another kind. `a` is the slot's item, `b` what a list
+ * hands it, so a problem can say which field to add where.
+ */
+export function specDifference(a: PropSpec | undefined, b: PropSpec | undefined, at = ''): string | null {
+  const here = at === '' ? 'the item' : `\`${at}\``;
+  if (a === undefined || b === undefined) return a === b ? null : a === undefined ? `the list's elements have ${here}, the slot's item does not` : `the slot's item has ${here}, the list's elements do not`;
+  if (a.kind !== b.kind) return `${here} is a ${a.kind} in the slot's item and a ${b.kind} in the list's elements`;
+  if ((a.optional ?? false) !== (b.optional ?? false)) return `${here} is optional in ${a.optional === true ? "the slot's item" : "the list's elements"} only`;
+  if (a.kind === 'enum') return JSON.stringify(a.values ?? []) === JSON.stringify(b.values ?? []) ? null : `${here} takes other values in the slot's item than in the list's elements`;
+  if (a.kind === 'list') return specDifference(a.of, b.of, at === '' ? '[]' : `${at}[]`);
+  if (a.kind === 'object') {
+    const keys = [...new Set([...Object.keys(a.props ?? {}), ...Object.keys(b.props ?? {})])].sort();
+    for (const key of keys) {
+      const found = specDifference(a.props?.[key], b.props?.[key], at === '' ? key : `${at}.${key}`);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+
 export function sameSpec(a: PropSpec | undefined, b: PropSpec | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   if (a.kind !== b.kind || (a.optional ?? false) !== (b.optional ?? false)) return false;

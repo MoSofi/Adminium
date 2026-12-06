@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { contractProblems, parseContract } from '../src/contract.js';
+import { contractProblems, parseContract, specDifference, type PropSpec } from '../src/contract.js';
 import { assertAdditive, diffContracts } from '../src/diff.js';
 import { fits } from '../src/version.js';
 import { SHOP_CONTRACT } from './fixtures/shop-contract.js';
@@ -84,5 +84,21 @@ describe('pages in a contract (kit 1.1)', () => {
     expect(() => assertAdditive(SHOP_CONTRACT_PAGES, gone)).toThrow(/pages shows no pages/);
     const moved = { ...SHOP_CONTRACT_PAGES, contract: '1.2', pages: { prefix: '/pages/' } };
     expect(() => assertAdditive(SHOP_CONTRACT_PAGES, moved)).toThrow(/pages.prefix \/p\/ became \/pages\//);
+  });
+});
+
+describe('specDifference', () => {
+  const text: PropSpec = { kind: 'text' };
+  const item = (props: Record<string, PropSpec>): PropSpec => ({ kind: 'object', props });
+  it('is null for the same spec', () => {
+    expect(specDifference(item({ name: text }), item({ name: text }))).toBeNull();
+  });
+  it('names the field one side lacks, a kind drawn otherwise, and an optional field', () => {
+    expect(specDifference(item({ name: text, priceNote: text }), item({ name: text }))).toBe("the slot's item has `priceNote`, the list's elements do not");
+    expect(specDifference(item({ name: text }), item({ name: text, extra: text }))).toBe("the list's elements have `extra`, the slot's item does not");
+    expect(specDifference(item({ price: { kind: 'figure' } }), item({ price: text }))).toBe("`price` is a figure in the slot's item and a text in the list's elements");
+    expect(specDifference(item({ note: { kind: 'text', optional: true } }), item({ note: text }))).toBe("`note` is optional in the slot's item only");
+    expect(specDifference(item({ tags: { kind: 'list', of: item({ a: text }) } }), item({ tags: { kind: 'list', of: item({}) } }))).toBe("the slot's item has `tags[].a`, the list's elements do not");
+    expect(specDifference({ kind: 'enum', values: ['a'] }, { kind: 'enum', values: ['b'] })).toBe("the item takes other values in the slot's item than in the list's elements");
   });
 });
