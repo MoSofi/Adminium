@@ -15,6 +15,8 @@
 
 import { z } from 'zod';
 
+import { skinEntrySchema } from '../../skins/catalog.js';
+
 /** The manifest key grammar, restated for the wire (`@adminium/manifest`). */
 const addOnKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}$/);
 
@@ -659,6 +661,17 @@ export const catalogBrowseReply = z.object({
 });
 
 export const refreshCatalogReply = z.object({ jobId: z.string() });
+
+/** `GET /add-ons/skins`: the apps to keep skins for, and whether to fetch the list again. */
+export const skinsQuery = z.object({ app: z.string().max(2000).optional(), refresh: z.enum(['true', 'false']).optional() }).strict();
+export const skinsReply = z.object({
+  online: z.boolean(),
+  fetchedAt: z.number().int().nullable(),
+  /** Why a refresh asked for failed (`CATALOG_UNREACHABLE`…); the kept list is still given. */
+  refusal: z.string().nullable(),
+  skins: z.array(skinEntrySchema),
+  withdrawn: z.array(z.object({ key: z.string(), app: z.string(), at: z.string(), reason: z.string() })),
+});
 
 /**
  * The online-catalog switch.

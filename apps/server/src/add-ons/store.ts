@@ -64,6 +64,8 @@ const BACKUP_PREFIX = '.replaced-';
 
 /** Where `catalog-refresh` parks the last feed it fetched. */
 const CATALOG_CACHE_FILE = '.catalog-cache.json';
+/** The last skins list, beside it. */
+const SKINS_CACHE_FILE = '.skins-catalog.json';
 
 /**
  * The manifest key grammar, mirroring `@adminium/manifest`'s `identityShape`
@@ -187,6 +189,9 @@ export interface AddOnStore {
    */
   readCatalogCache(): Promise<{ fetchedAt: number; document: unknown } | null>;
   writeCatalogCache(document: unknown, at: number): Promise<void>;
+  /** The last skins list (`skins/catalog.ts`), kept beside the add-on catalogue; null when none. Optional for stand-ins. */
+  readSkinsCache?(): Promise<unknown>;
+  writeSkinsCache?(document: unknown): Promise<void>;
 }
 
 /** Where a package is staged: `<key>/<version>/`. */
@@ -659,6 +664,21 @@ export function createAddOnStore(opts: {
         // there is no cached catalog, so browse the bundled set.
         return null;
       }
+    },
+
+    async readSkinsCache() {
+      try {
+        return JSON.parse(await readFile(join(root, SKINS_CACHE_FILE), 'utf8')) as unknown;
+      } catch {
+        return null;
+      }
+    },
+
+    async writeSkinsCache(document) {
+      await mkdir(root, { recursive: true, mode: 0o700 });
+      const target = join(root, SKINS_CACHE_FILE);
+      await writeFile(`${target}.partial`, `${JSON.stringify(document)}\n`, { mode: 0o600 });
+      await rename(`${target}.partial`, target);
     },
 
     async writeCatalogCache(document, at) {

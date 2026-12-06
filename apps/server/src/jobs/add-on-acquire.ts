@@ -41,6 +41,7 @@ import {
 } from '../add-ons/catalog.js';
 import { LOCAL_KEY_PREFIX, LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import { recordDeciderTrust } from '../add-ons/decider-trust.js';
+import { isSkinKey, SkinCatalogMiss, skinEntryFromCache } from '../skins/catalog.js';
 import type { AddOnStore } from '../add-ons/store.js';
 import { APP_VERSION } from '../version.js';
 import { JobCancelledError, type JobHandlerContext, type JobRegistry } from './registry.js';
@@ -173,6 +174,22 @@ export async function addOnEntryFromCache(
 }
 
 /**
+ * The release a download is checked by: a catalog skin's from the skins list
+ * (`skins/catalog.ts`), anything else's from the add-on catalogue. A skin key
+ * never resolves from the add-on catalogue, and no other key from the skins
+ * list. Exported so the download route resolves it the same way.
+ */
+export async function downloadableFromCache(deps: Pick<AddOnAcquireDeps, 'meta' | 'store'>, key: string, version: string): Promise<Pick<CatalogEntry, 'key' | 'version' | 'integrity' | 'minAdminiumVersion'>> {
+  if (!isSkinKey(key)) return addOnEntryFromCache(deps.store, key, version);
+  try {
+    return await skinEntryFromCache(deps.store, key, version);
+  } catch (error) {
+    if (error instanceof SkinCatalogMiss) throw new AddOnCatalogError('UNKNOWN_ADD_ON', error.message);
+    throw error;
+  }
+}
+
+/**
  * One download of `(key, version)` into the store, checked against the cached
  * catalog's integrity: the `add-on-download` job's whole work, and what the
  * operator's reinstall (`operator/reinstall.ts`) runs for each package that is missing.
@@ -183,7 +200,7 @@ export async function downloadAddOnRelease(deps: AddOnAcquireDeps, payload: AddO
   const label = `${key}@${version}`;
 
   ctx.progress(5, { step: 'catalog', message: `Looking up ${label}` });
-  const entry = await addOnEntryFromCache(deps.store, key, version);
+  const entry = await downloadableFromCache(deps, key, version);
   /*
    * THE MINIMUM, BEFORE A BYTE IS FETCHED. The route checks it too, so the
    * page can say so at once; this checks again because the cache it reads
