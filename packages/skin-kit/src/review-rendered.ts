@@ -42,10 +42,13 @@ function domScript(): string {
   return readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'testing-dom.iife.js'), 'utf8');
 }
 
+const AXE_SCRIPT: string = 'axe-core/axe.min.js';
+
 function axeScript(): string | null {
   try {
     const require = createRequire(import.meta.url);
-    return readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+    // By name: axe is the caller's (an optional peer), read only when a drawn review runs.
+    return readFileSync(require.resolve(AXE_SCRIPT), 'utf8');
   } catch {
     return null;
   }

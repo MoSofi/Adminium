@@ -13,6 +13,9 @@ function distDir(): string {
   return dirname(fileURLToPath(import.meta.url));
 }
 
+/** Where Playwright may be found, in order. */
+const PLAYWRIGHT_NAMES: readonly string[] = ['@playwright/test', 'playwright'];
+
 export type BrowserName = 'chromium' | 'webkit' | 'firefox';
 
 /**
@@ -20,7 +23,17 @@ export type BrowserName = 'chromium' | 'webkit' | 'firefox';
  * slot. Needs `@playwright/test` (or `playwright`) and the browser installed.
  */
 export async function filterInBrowser(slots: Readonly<Record<string, string>>, context: { container: string; appColors?: readonly string[] }, browserName: BrowserName = 'chromium'): Promise<{ kept: Record<string, KeptRule[]>; dropped: Dropped[]; sheetText: string }> {
-  const playwright = (await import('@playwright/test').catch(() => import('playwright' as string))) as typeof import('@playwright/test');
+  // By name: Playwright is the caller's (a peer the kit never installs), loaded only when a check asks for a browser.
+  let playwright: typeof import('@playwright/test') | null = null;
+  for (const name of PLAYWRIGHT_NAMES) {
+    try {
+      playwright = (await import(name)) as typeof import('@playwright/test');
+      break;
+    } catch {
+      // the next name
+    }
+  }
+  if (playwright === null) throw new Error('Reading CSS in a browser needs Playwright (@playwright/test or playwright).');
   const browser = await playwright[browserName].launch();
   try {
     const page = await browser.newPage();
@@ -39,7 +52,9 @@ export async function filterInBrowser(slots: Readonly<Record<string, string>>, c
     await page.goto('http://kit.test/');
     return await page.evaluate(
       async ({ slots: input, ctx }) => {
-        const css = (await import('/css.js' as string)) as typeof import('./css.js');
+        // The kit's own filter, served to this page by the route above (a browser import, not Node's).
+        const filterModule = '/css.js';
+        const css = (await import(filterModule)) as typeof import('./css.js');
         const kept: Record<string, KeptRule[]> = {};
         const dropped: Dropped[] = [];
         for (const [slot, text] of Object.entries(input)) {
