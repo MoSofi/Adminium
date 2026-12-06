@@ -537,6 +537,40 @@ Works on a shop's skin: a folder holding `skin.json` (colours, faces, words
 and each slot drawn in blocks), a CSS file per slot and the OFL fonts it
 brings, for one app. See [Shop skins](/guides/shop-skins/).
 
+### `skin check`
+
+```
+adminium skin check [folder] [--catalog] [--fix] [--browsers] [--json] [--app <key>] [--version <x.y.z>] [--package <file>] [--contract <file>]
+```
+
+Reviews the folder against the skin contract of the app's released version
+(read from its package), the review the Designer and the catalog run: the
+format's own checks, what each font file really is (its family and licence
+from its name table; no colour or symbol fonts), the OFL text beside each
+font and its line in `SOURCES.txt`, complete languages, invisible marks and
+promises in the words, sizes. Exits `2` when something must be fixed. The drawn
+half runs in `skin preview --review`.
+
+| Flag | Description |
+|---|---|
+| `--catalog` | Hold it to the catalog's standards: no pictures or pages, each font the upstream file `SOURCES.txt` names, 600 KB of fonts in all |
+| `--fix` | Make the repairs that need no judgement (a default language, invisible marks, a picture block), write them to the folder, and check again. A fix never adds a licence |
+| `--browsers` | Read the CSS in Chromium and WebKit (Playwright must be installed) |
+| `--json` | Print the review as JSON |
+| `--contract <file>` | Check against a `skin-contract.json` on disk, with no download |
+
+### `skin pack`
+
+```
+adminium skin pack [folder] [--catalog] [--out <dir>]
+```
+
+Reviews the folder and packs it only when nothing must be fixed. A shop's own
+package keeps the folder's `manifest.json`, or is given one with a `local-`
+key and the publisher `local`; upload it in Studio › Add-ons with the
+fingerprint written beside it. With `--catalog` it is a submission for the
+form at adminium.dev, packed without a manifest.
+
 ### `skin preview`
 
 ```
