@@ -56,6 +56,7 @@ For each thing the person asks for, ask in this order:
 | What customers may read and write | The manifest (`manifest/access.json`) | `adminium-app`, `adminium-surface` |
 | Documents, numbering, anything an add-on provides | The add-on, declared in `manifest/add-ons.json` | `adminium-add-ons` |
 | How a screen looks and behaves | The side's own code (`staff/src`, `customer/src`) | `adminium-surface` |
+| A new look for a shop app that is already made (Maker Shop, Online Shop…) | A skin folder; list the skins that fit first | `adminium-skin` |
 | Code on the server: before or after a save, a button that runs your code | The project's `hooks/` and `actions/` | `adminium-project` |
 
 A packed app carries **no server code**. Hooks and actions belong to the project and stay in it.
