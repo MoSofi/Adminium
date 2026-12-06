@@ -1,5 +1,11 @@
 # @adminium/skin-kit
 
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- 8db33fc: **The skin kit reviews a skin the way the catalog will, and speaks kit 1.2.** `reviewSkin(contract, pkg, { profile })` (in `./testing`) gives one report for every door: the format's own checks, what each woff2 really is (its family and OFL licence from the name table, no colour, bitmap or symbol fonts), the OFL text beside each font and its line in `SOURCES.txt`, complete languages only, no empty or invisible-marked words, no name passing for Adminium, and, for the `catalog` profile, no pictures and no pages, upstream font files and 600 KB of fonts in all. `fixSkin` applies the repairs that need no judgement. `reviewRendered(page)` reads a drawn page: hosts covered or unreadable, words hidden or too faint, an ink check by screenshot, and axe. `readBuiltInSkin(page)` reads a built-in skin's tokens and faces off a page as the start of a copy. Kit 1.2 adds, in a contract, a derived share per theme, the contract button's pinned corner (`contractRadius`), hosts in a reusable card, a page title's heading level and `together` props; in a skin's CSS, token-only gradient patterns, `opacity` from 0.6, and caps on repeats and lengths. A preview can carry a picture the owner has not made live yet. A host something paints over no longer counts as readable.
+
 ## 0.3.92
 
 ### Patch Changes

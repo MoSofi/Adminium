@@ -1,5 +1,20 @@
 # @adminium/dashboard
 
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- d7232fe: **The desktop app says when an update is downloading.** Clicking "Download and Install" used to close the dialog and go quiet until the download finished. Now a toast shows at the click, "Downloading the update in the background", with the percent as it comes down. It then turns into "Update ready to install" with a "Restart now" button, or into "The update could not be downloaded" with a short reason. It is one toast that changes as the download goes on, whether the download was started from the menu or from the About page. The main process sends a new `downloading` update event at the click, and a failed download's reason is cut to its first line.
+- Updated dependencies [4520bd8]
+  - @adminium/i18n@0.3.93-rc.0
+  - @adminium/charts@0.3.93-rc.0
+  - @adminium/widgets@0.3.93-rc.0
+  - @adminium/engine@0.3.93-rc.0
+  - @adminium/add-on-contracts@0.3.93-rc.0
+  - @adminium/legal-kit@0.3.93-rc.0
+  - @adminium/tokens@0.3.93-rc.0
+  - @adminium/ui@0.3.93-rc.0
+
 ## 0.3.92
 
 ### Patch Changes
