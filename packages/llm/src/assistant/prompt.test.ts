@@ -40,21 +40,21 @@ describe('the prompt, pinned', () => {
   // If one of these fails, a template or a contract the model is shown changed.
   // Update the digests ONLY together with an ASSISTANT_PROMPT_VERSION bump.
   it('pins the template of a page that has a document', () => {
-    expect(digest(ASSISTANT_PROMPT_V1)).toBe('3133e1b3393ae5ef5c174727a355c62442a1629049b2deea8ee180104d3bab3c');
+    expect(digest(ASSISTANT_PROMPT_V1)).toBe('dc8b535d26b8742367ebd460c10b66cad258a59ddee150d2242d37866d9ad436');
   });
 
   it('pins the template of a page that drafts nothing', () => {
-    expect(digest(ASSISTANT_PROMPT_PLAIN_V1)).toBe('492970b492c595736210ce600e182209f9c2674534ec3070ab76f379cb39111d');
+    expect(digest(ASSISTANT_PROMPT_PLAIN_V1)).toBe('e1e8364c190dd0217099ba831c8981e08039a03682a8dc6f8102d8f06f3a9e29');
   });
 
   it('pins the reply contract each of them shows', () => {
     // The contract is rendered when a prompt is built, so the templates' digests do not see it move.
-    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: true })))).toBe('342bb5600c2439f5167c0934ddaf224539c4846b4efed2c669171423dcc102b6');
-    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: false })))).toBe('23621084aab0a26f0a3cf3bd8e174052a348f7cfb2c59f652df6418b0835a60c');
+    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: true })))).toBe('6fe13c2123517ebb3995bba1e5232cca1bcafd5f65fcb86ef13e306bcf0224eb');
+    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: false })))).toBe('e559b588b2de4643f7999c964c5f6253827280f21b0056e1ec5c87bd7813e47f');
   });
 
-  it('the pinned version is v1.5', () => {
-    expect(ASSISTANT_PROMPT_VERSION).toBe('adminium.assistant-prompt/v1.5');
+  it('the pinned version is v1.6', () => {
+    expect(ASSISTANT_PROMPT_VERSION).toBe('adminium.assistant-prompt/v1.6');
   });
 
   it('says the three things that keep the assistant inside its lane', () => {
@@ -228,7 +228,7 @@ describe('what may be proposed', () => {
 
   it('pins the contract with everything offered', () => {
     const all = ['row.create', 'row.change', 'row.delete', 'doc.save', 'doc.change', 'doc.delete', 'send.document', 'send.template'] as const;
-    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: true, propose: all })))).toBe('855acaa3b92ca95e420f61ce7044238d938b1ba517052094b0fe23c87adc3d84');
-    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: false, propose: all })))).toBe('99ff1f26bac4e386eda7083c2f22b4cf7520995c99babe2681118afdedd718f4');
+    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: true, propose: all })))).toBe('59401492362dc4dd0c0186e8d1ad2133b2f804c7c753deec3a88b365ea1a56c4');
+    expect(digest(JSON.stringify(assistantTurnJsonSchema({ document: false, propose: all })))).toBe('89baeb2366aa3c1b461cfe7a8e0be3a7540fb00093653413b4e3f40a115f8f00');
   });
 });

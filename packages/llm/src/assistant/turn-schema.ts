@@ -294,7 +294,13 @@ const ONE_MOVE_MESSAGE = 'Use at most one of calls, ask and result in a single r
  */
 const assistantTurnFields = z.object({
   schema_version: z.literal(ASSISTANT_SCHEMA_VERSION),
-  say: z.string().max(2000),
+  /*
+   * Empty when left out. A reply that only makes calls has nothing to say yet, and models leave
+   * the key out there: live on 2026-12-06 Sonnet 4.6 did on the first round of 6 questions of 6,
+   * Haiku 5.5 sometimes, and each miss cost a repair round re-sending the whole prompt. A plain
+   * answer with no words is still asked again (the runner's `NOTHING_SAID_MESSAGE`).
+   */
+  say: z.string().max(2000).default(''),
   calls: z.array(assistantToolCallSchema).min(1).max(ASSISTANT_MAX_CALLS_PER_REPLY).optional(),
   ask: assistantAskSchema.optional(),
   result: assistantResultSchema.optional(),
