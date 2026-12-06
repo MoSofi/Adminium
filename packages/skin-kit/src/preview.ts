@@ -39,10 +39,37 @@ export type PreviewValue = string | number | boolean | null;
 /** A row of one of a Look screen's lists: plain values only. */
 export type PreviewRow = Record<string, PreviewValue>;
 
+/** A picture the owner uploaded but hasn't made live (kit 1.2): its bytes, sent to the preview tab only. */
+export interface PreviewPicture {
+  type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/avif';
+  bytes: ArrayBuffer;
+}
+
 /** The unsaved look: its settings columns, and its lists. */
 export interface PreviewValues {
   settings: Record<string, string | boolean | null>;
   lists: Record<string, PreviewRow[]>;
+  /**
+   * Kit 1.2: pictures not yet written, by the settings column they will fill. The tab shows each through an
+   * object URL (`pictureUrls`), made in its own memory; nothing is uploaded or stored.
+   */
+  pictures?: Record<string, PreviewPicture>;
+  /** Filled by `startPreview` for the app: each picture's object URL, by column. */
+  pictureUrls?: Record<string, string>;
+}
+
+/** The most a preview picture may weigh. */
+export const PREVIEW_PICTURE_MAX = 4 * 1024 * 1024;
+
+/** The picture type its first bytes say, or null when they are no picture a preview takes. */
+export function pictureTypeOf(bytes: ArrayBuffer): PreviewPicture['type'] | null {
+  const b = new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength));
+  const at = (i: number, ...xs: number[]) => xs.every((x, k) => b[i + k] === x);
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  if (at(4, 0x66, 0x74, 0x79, 0x70) && (at(8, 0x61, 0x76, 0x69, 0x66) || at(8, 0x61, 0x76, 0x69, 0x73))) return 'image/avif';
+  return null;
 }
 
 /**
@@ -54,6 +81,8 @@ export interface PreviewShape {
   prefix: string;
   columns: Readonly<Record<string, (value: string | boolean | null) => boolean>>;
   lists?: Readonly<Record<string, { max?: number; row?: (row: PreviewRow) => boolean }>>;
+  /** Kit 1.2: the settings columns a preview may fill with an unsaved picture, and how much each may weigh. */
+  pictures?: Readonly<Record<string, { maxBytes?: number }>>;
 }
 
 export type PreviewMessage =
@@ -126,7 +155,19 @@ export function readPreviewMessage(data: unknown, shape: PreviewShape): PreviewM
         if (rows === null) return null;
         lists[name] = rows;
       }
-      return { kind: 'values', nonce, values: { settings, lists } };
+      const pictures: Record<string, PreviewPicture> = {};
+      const rawPictures = isRecord(values['pictures']) ? values['pictures'] : {};
+      for (const [column, spec] of Object.entries(shape.pictures ?? {})) {
+        const given = Object.hasOwn(rawPictures, column) ? rawPictures[column] : undefined;
+        if (given === undefined) continue;
+        const bytes = isRecord(given) ? given['bytes'] : undefined;
+        if (!(bytes instanceof ArrayBuffer) || bytes.byteLength === 0 || bytes.byteLength > Math.min(spec.maxBytes ?? PREVIEW_PICTURE_MAX, PREVIEW_PICTURE_MAX)) return null;
+        // The bytes say what they are: a type that doesn't match them (an SVG, a page) is refused.
+        const type = pictureTypeOf(bytes);
+        if (type === null || (given as Record<string, unknown>)['type'] !== type) return null;
+        pictures[column] = { type, bytes };
+      }
+      return { kind: 'values', nonce, values: { settings, lists, ...(Object.keys(pictures).length > 0 ? { pictures } : {}) } };
     }
     default:
       return null;
@@ -160,7 +201,13 @@ export interface PreviewTab {
  */
 export function startPreview(
   shape: PreviewShape,
-  handlers: { origins: readonly string[]; onValues: (values: PreviewValues) => void; onSaved?: (ok: boolean) => void },
+  handlers: {
+    origins: readonly string[];
+    onValues: (values: PreviewValues) => void;
+    onSaved?: (ok: boolean) => void;
+    /** Make and drop an object URL (the browser's own by default). */
+    objectUrl?: { create: (blob: Blob) => string; revoke: (url: string) => void };
+  },
   win: PreviewWindow = globalThis as unknown as PreviewWindow,
   hash: string = win.location.hash,
 ): PreviewTab | null {
@@ -170,11 +217,26 @@ export function startPreview(
   const trusted = [...new Set(handlers.origins.filter((o) => /^https?:\/\/[^/\s]+$/.test(o)))];
   if (trusted.length === 0) return null;
   const kinds = previewKinds(shape.prefix);
+  const urls = handlers.objectUrl ?? { create: (blob: Blob) => URL.createObjectURL(blob), revoke: (url: string) => URL.revokeObjectURL(url) };
+  let made: string[] = [];
+  const dropUrls = () => {
+    for (const url of made) urls.revoke(url);
+    made = [];
+  };
   const onMessage = (event: MessageEvent) => {
     if (event.source !== (opener as unknown) || !trusted.includes(event.origin)) return;
     const message = readPreviewMessage(event.data, shape);
     if (message === null || message.nonce !== nonce) return;
-    if (message.kind === 'values') handlers.onValues(message.values);
+    if (message.kind === 'values') {
+      dropUrls();
+      const pictureUrls: Record<string, string> = {};
+      for (const [column, picture] of Object.entries(message.values.pictures ?? {})) {
+        const url = urls.create(new Blob([picture.bytes], { type: picture.type }));
+        made.push(url);
+        pictureUrls[column] = url;
+      }
+      handlers.onValues(Object.keys(pictureUrls).length > 0 ? { ...message.values, pictureUrls } : message.values);
+    }
     else if (message.kind === 'saved') handlers.onSaved?.(message.ok);
   };
   win.addEventListener('message', onMessage);
@@ -186,6 +248,7 @@ export function startPreview(
   return {
     stop: () => {
       stopped = true;
+      dropUrls();
       win.removeEventListener('message', onMessage);
     },
     askLive: () => {

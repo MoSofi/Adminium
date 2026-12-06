@@ -8,7 +8,7 @@
  * gave out once, only at the customer side's origin.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createPreviewHost, newPreviewNonce, previewKinds, previewNonceOf, readPreviewMessage, startPreview, type PreviewShape, type PreviewWindow } from '../src/preview.js';
+import { createPreviewHost, newPreviewNonce, pictureTypeOf, previewKinds, previewNonceOf, readPreviewMessage, startPreview, type PreviewShape, type PreviewWindow } from '../src/preview.js';
 import { checkTarget } from '../src/target.js';
 
 const NONCE = 'a'.repeat(32);
@@ -167,5 +167,42 @@ describe('the staff page', () => {
     deliver({ kind: 'maker-look-preview-live', nonce }, 'https://shop.example', tab);
     await new Promise((r) => setTimeout(r, 0));
     expect(tab.got).toEqual([{ message: { kind: 'maker-look-preview-saved', nonce, ok: false }, origin: 'https://shop.example' }]);
+  });
+});
+
+describe('an unsaved picture in the preview (kit 1.2)', () => {
+  const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).buffer;
+  const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>').buffer as ArrayBuffer;
+  const PICTURED: PreviewShape = { ...SHAPE, pictures: { hero_picture: { maxBytes: 64 } } };
+  const kind = previewKinds('maker-look-preview').values;
+
+  it('reads the picture by its bytes, and refuses one that is not what it says', () => {
+    expect(pictureTypeOf(PNG)).toBe('image/png');
+    expect(pictureTypeOf(SVG)).toBeNull();
+    const read = (pictures: unknown) => readPreviewMessage({ kind, nonce: NONCE, values: { settings: SETTINGS, pictures } }, PICTURED);
+    expect(read({ hero_picture: { type: 'image/png', bytes: PNG } })).toMatchObject({ values: { pictures: { hero_picture: { type: 'image/png' } } } });
+    expect(read({ hero_picture: { type: 'image/png', bytes: SVG } })).toBeNull();
+    expect(read({ hero_picture: { type: 'image/jpeg', bytes: PNG } })).toBeNull();
+    expect(read({ hero_picture: { type: 'image/png', bytes: new ArrayBuffer(65) } })).toBeNull();
+    // A column the shape names no picture for is ignored.
+    expect(read({ other: { type: 'image/png', bytes: PNG } })?.kind).toBe('values');
+    expect((read({ other: { type: 'image/png', bytes: PNG } }) as { values: { pictures?: unknown } }).values.pictures).toBeUndefined();
+  });
+
+  it('hands the app an object URL made in the tab, and drops it on the next values and on stop', () => {
+    const { win, deliver } = fakeWindow(true);
+    const made: string[] = [];
+    const revoked: string[] = [];
+    const objectUrl = { create: () => { made.push(`blob:x/${String(made.length)}`); return made.at(-1)!; }, revoke: (u: string) => revoked.push(u) };
+    const onValues = vi.fn();
+    const tab = startPreview(PICTURED, { origins: ['https://shop.example'], onValues, objectUrl }, win)!;
+    deliver({ kind, nonce: NONCE, values: { settings: SETTINGS, pictures: { hero_picture: { type: 'image/png', bytes: PNG } } } }, 'https://shop.example');
+    expect(onValues.mock.calls[0]?.[0].pictureUrls).toEqual({ hero_picture: 'blob:x/0' });
+    deliver({ kind, nonce: NONCE, values: { settings: SETTINGS } }, 'https://shop.example');
+    expect(revoked).toEqual(['blob:x/0']);
+    expect(onValues.mock.calls[1]?.[0].pictureUrls).toBeUndefined();
+    deliver({ kind, nonce: NONCE, values: { settings: SETTINGS, pictures: { hero_picture: { type: 'image/png', bytes: PNG } } } }, 'https://shop.example');
+    tab.stop();
+    expect(revoked).toEqual(['blob:x/0', 'blob:x/1']);
   });
 });
