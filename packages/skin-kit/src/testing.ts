@@ -23,16 +23,15 @@
  *    each browser spells them. The DOM checks alone, with no Node module:
  *    `@adminiumjs/skin-kit/testing/dom` (and its one-file `dom.iife.js`).
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { filterInBrowser, type BrowserName } from './browser-filter.js';
 import type { SkinContract } from './contract.js';
-import type { Dropped, KeptRule } from './css.js';
+import type { Dropped } from './css.js';
 import { validateSkin, type SkinProblem } from './validate.js';
 
 export { assertAdditive, diffContracts } from './diff.js';
 export { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems, type AppSurface } from './conformance.js';
 export { faceList, sameFace } from './face.js';
+export { filterInBrowser, type BrowserName } from './browser-filter.js';
 
 /** The engine's and the browser's verdict on a package's data. */
 export function checkSkin(contract: SkinContract, skinJson: unknown, files: readonly string[]): { ok: boolean; problems: SkinProblem[] } {
@@ -75,57 +74,6 @@ export const HOSTILE_CSS: readonly HostileCss[] = [
   { name: 'reaching the contract button', css: '.kit-contract{font-variant-caps:small-caps;color:var(--accent)} [data-kit-contract]{display:none} button{outline:3px solid var(--accent)} .a > button{text-transform:uppercase}', mustNotKeep: ['.kit-contract', 'data-kit-contract', 'button', 'small-caps'] },
 ];
 
-/** The path of the built browser module, beside this file. */
-function distDir(): string {
-  return dirname(fileURLToPath(import.meta.url));
-}
-
-export type BrowserName = 'chromium' | 'webkit' | 'firefox';
-
-/**
- * Filter CSS in a real browser and hand back what was kept and dropped, per
- * slot. Needs `@playwright/test` (or `playwright`) and the browser installed.
- */
-export async function filterInBrowser(slots: Readonly<Record<string, string>>, context: { container: string; appColors?: readonly string[] }, browserName: BrowserName = 'chromium'): Promise<{ kept: Record<string, KeptRule[]>; dropped: Dropped[]; sheetText: string }> {
-  const playwright = (await import('@playwright/test').catch(() => import('playwright' as string))) as typeof import('@playwright/test');
-  const browser = await playwright[browserName].launch();
-  try {
-    const page = await browser.newPage();
-    const root = distDir();
-    await page.route('http://kit.test/**', async (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>kit</title>' });
-      const file = join(root, path.replace(/^\//, ''));
-      if (!file.startsWith(root)) return route.abort();
-      try {
-        return route.fulfill({ contentType: 'text/javascript', body: readFileSync(file, 'utf8') });
-      } catch {
-        return route.fulfill({ status: 404, body: '' });
-      }
-    });
-    await page.goto('http://kit.test/');
-    return await page.evaluate(
-      async ({ slots: input, ctx }) => {
-        const css = (await import('/css.js' as string)) as typeof import('./css.js');
-        const kept: Record<string, KeptRule[]> = {};
-        const dropped: Dropped[] = [];
-        for (const [slot, text] of Object.entries(input)) {
-          const result = css.filterSlotCss(slot, text, ctx);
-          kept[slot] = result.rules;
-          dropped.push(...result.dropped);
-        }
-        const built = css.buildSheet(Object.values(kept).flat());
-        dropped.push(...built.dropped);
-        const sheetText = Array.from(built.sheet.cssRules).map((r) => r.cssText).join('\n');
-        return { kept, dropped, sheetText };
-      },
-      { slots, ctx: { container: context.container, appColors: [...(context.appColors ?? [])] } },
-    );
-  } finally {
-    await browser.close();
-  }
-}
-
 /** A package's CSS, read as a shopper's browser reads it: what each slot keeps, and every drop with why. */
 export async function checkSkinCss(contract: SkinContract, skinJson: { styles?: Record<string, string> }, readFile: (path: string) => string, browserName: BrowserName = 'chromium'): Promise<{ dropped: Dropped[]; sheetText: string }> {
   const slots: Record<string, string> = {};
@@ -133,3 +81,7 @@ export async function checkSkinCss(contract: SkinContract, skinJson: { styles?: 
   const { dropped, sheetText } = await filterInBrowser(slots, { container: contract.container, appColors: Object.keys(contract.derived ?? {}) }, browserName);
   return { dropped, sheetText };
 }
+
+export { applyFixes, CATALOG_DECORATION_BLOCKS, CATALOG_FONT_BYTES, fixSkin, namesAdminium, parseSources, PATTERN_BLOCK, reviewSkin, skeleton } from './review.js';
+export type { FindingLevel, ReviewFinding, ReviewFix, ReviewFont, ReviewOptions, ReviewProfile, ReviewString, SkinFiles, SkinReview, TextTarget } from './review.js';
+export { FontFileError, isOflText, PICTURE_TABLES, readFontFile, type FontFileReport } from './font-file.js';
