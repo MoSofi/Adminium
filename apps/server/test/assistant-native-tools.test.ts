@@ -77,6 +77,22 @@ describe('a native tool call', () => {
   });
 });
 
+describe('a plain answer after a native tool result', () => {
+  const PROSE: RunResult = { blocks: [{ type: 'text', text: 'Federal Shipping carried the most orders, with 7.' }], stop: 'end', malformed: [] };
+
+  it('is read as "say" on a page that drafts nothing', async () => {
+    const { runner } = scriptedRunner([PROSE]);
+    const reply = await nativeRound({ runner, tools: TOOLS }, nativeToolsOf(TOOLS), { system: 's', messages: [], model: 'm', maxTokens: 100, round: 1, plainAnswers: true });
+    expect(JSON.parse(reply.text)).toEqual({ schema_version: ASSISTANT_SCHEMA_VERSION, say: 'Federal Shipping carried the most orders, with 7.' });
+  });
+
+  it('is left as it is where a page drafts, so a draft written as prose is repaired, not lost', async () => {
+    const { runner } = scriptedRunner([PROSE]);
+    const reply = await nativeRound({ runner, tools: TOOLS }, nativeToolsOf(TOOLS), { system: 's', messages: [], model: 'm', maxTokens: 100, round: 1, plainAnswers: false });
+    expect(reply.text).toBe('Federal Shipping carried the most orders, with 7.');
+  });
+});
+
 describe('a turn on native tool calls', () => {
   it('runs the tool the model called, sends its result back, and ends on the answer', async () => {
     const answer = JSON.stringify({ schema_version: ASSISTANT_SCHEMA_VERSION, say: 'There are 18 orders.' });

@@ -315,7 +315,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export async function nativeRound(
   native: NonNullable<TurnRunInput['native']>,
   tools: RunTool[],
-  req: { system: string; messages: readonly TurnMessage[]; model: string; maxTokens: number; round: number; signal?: AbortSignal | undefined },
+  req: {
+    system: string;
+    messages: readonly TurnMessage[];
+    model: string;
+    maxTokens: number;
+    round: number;
+    signal?: AbortSignal | undefined;
+    /**
+     * Read a reply that holds no JSON object at all as a plain answer in `say`. Only where a page drafts nothing:
+     * after a real tool result, Claude Sonnet 5.5 answered in plain words 3 times in 9 questions (live, 2026-12-06),
+     * each costing a repair round that asked for the same words in JSON. A drafting page keeps the repair, or a
+     * draft written as prose would be lost.
+     */
+    plainAnswers?: boolean | undefined;
+  },
 ): Promise<{ text: string; usage?: { inputTokens: number; outputTokens: number } }> {
   const result = await native.runner.run({
     system: req.system,
@@ -331,6 +345,9 @@ export async function nativeRound(
   if (calls.length === 0) {
     if (words.trim() === '') {
       throw new ProviderError({ provider: native.runner.id, code: 'empty_response', message: `${native.runner.id}: response contained no text content${result.detail === undefined ? '' : ` (${result.detail})`}` });
+    }
+    if (req.plainAnswers === true && !words.includes('{')) {
+      return { text: JSON.stringify({ schema_version: ASSISTANT_SCHEMA_VERSION, say: words.trim().slice(0, 2000) }), ...usage };
     }
     return { text: words, ...usage };
   }
@@ -439,6 +456,7 @@ export async function runAssistantTurn(input: TurnRunInput): Promise<TurnOutcome
               maxTokens: input.maxTokens,
               round,
               signal: input.signal,
+              plainAnswers: input.document === undefined,
             });
     } catch (error) {
       // An EMPTY reply is the model's doing, not the wire's: some answer a request for JSON with
