@@ -194,7 +194,9 @@ and let the customer press again. Staff never change it (`409 LEGAL_VERSION_FIXE
 customer's own change may name a newer version: a change of dates that makes a new duty to pay is
 accepted under the texts the page showed, taken as on a create (newest, or the one before it for two
 hours) and stamped again. A version older than the one the row holds is `409 LEGAL_VERSION_FIXED`;
-naming the same version again changes nothing.
+naming the same version again keeps the version as it is. From 0.3.92 the customer's first change that
+names the version the row already holds stamps `terms_accepted_at` (a quote staff made, accepted
+under the texts it was made under); a time already stamped never moves.
 The public client surfaces both as themselves from 0.3.87 (`error.code`, and
 `error.legalVersionMoved.latest` for the newest number); 0.3.86 and earlier reported them as
 `PUBLIC_UPSTREAM_UNAVAILABLE`, so a page built on those read the status (409) and `params.latest`.

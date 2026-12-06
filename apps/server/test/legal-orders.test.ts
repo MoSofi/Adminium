@@ -676,6 +676,42 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
     expect(await change({ legal_version: after.id }, guest)).toBe('ok');
   });
 
+  it.skipIf(!available)("stamps a customer's first acceptance of the version a staff-made order already holds, once", async () => {
+    const held = (await legalTextsRepo(h.meta).latest(aId))!;
+    const view = (await createPublicViews(h.meta).viewFor(h.connectionId))!;
+    const writes = createWriteService({ sequences: documentSequencesRepo(h.meta), hooks: () => withLegalVersions(NO_RECORD_HOOKS, { meta: h.meta }) });
+    const { db, dialect: engine } = await h.manager.data(h.connectionId);
+    const target = { connectionId: h.connectionId, view, table: view.table(await tableId(h.connectionId, 'shop_orders')), db, dialect: engine, timezone: 'Europe/London' };
+    const guest: WriteContext = { origin: 'public', hops: 0, actor: { kind: 'public', id: null, label: `public:${aPublicKey}` }, request: null };
+    const desk: WriteContext = { origin: 'dashboard', hops: 0, actor: { kind: 'user', id: 'usr_desk', label: 'Desk' }, request: null };
+    // A quote staff made: the newest texts, nobody's acceptance yet.
+    const made = await staff('admin', 'POST', `/data/${h.connectionId}/${encodeURIComponent(target.table.id)}`, { values: { email: 'quote@kestrel-cycles.dev' } });
+    expect(made.statusCode, made.body).toBe(201);
+    const orderId = Number((made.json() as { data: { id: unknown } }).data.id);
+    expect((await orderRow(orderId))['legal_version']).toBe(held.id);
+    expect((await orderRow(orderId))['terms_accepted_at']).toBeNull();
+    const change = (values: Doc, context: WriteContext) =>
+      writes.update({ target, pk: { id: orderId }, values, context, announce: async () => {} }).then(
+        () => 'ok',
+        (error: { code?: string }) => error.code,
+      );
+
+    // Staff repeating the version stamp nothing.
+    expect(await change({ legal_version: held.id, email: 'quote2@kestrel-cycles.dev' }, desk)).toBe('ok');
+    expect((await orderRow(orderId))['terms_accepted_at']).toBeNull();
+    // The customer accepts under the same texts, by the number the page showed: stamped, not assumed, the version kept.
+    expect(await change({ legal_version: held.number }, guest)).toBe('ok');
+    const accepted = await orderRow(orderId);
+    expect(accepted['legal_version']).toBe(held.id);
+    expect(accepted['terms_accepted_at']).not.toBeNull();
+    expect([false, 0, '0']).toContain(accepted['legal_version_assumed']);
+    // Once: the same acceptance again never moves the moment.
+    const first = String(accepted['terms_accepted_at']);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await change({ legal_version: held.id }, guest)).toBe('ok');
+    expect(String((await orderRow(orderId))['terms_accepted_at'])).toBe(first);
+  });
+
   it.skipIf(!available)("keeps B's owner's draft when B's update brings the old texts after B published in Studio", async () => {
     // B's owner published version 1 (above) and is now writing a new terms draft.
     expect((await staff('admin', 'PUT', `/legal/apps/${bKey}/drafts/terms`, { body: 'Oaktide draft edit' }, { 'x-adminium-install': bId })).statusCode).toBe(200);
