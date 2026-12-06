@@ -372,6 +372,21 @@ describe('onUpdateEvent', () => {
     expect(ipc.listeners).toHaveLength(0);
   });
 
+  it('carries the whole download lifecycle the update toast reads, unchanged and in order', () => {
+    const ipc = new FakeIpc();
+    const seen: unknown[] = [];
+    build(ipc).onUpdateEvent((event) => seen.push(event));
+    const lifecycle = [
+      { type: 'available', version: '1.4.0' },
+      { type: 'downloading', version: '1.4.0' },
+      { type: 'progress', percent: 37 },
+      { type: 'downloaded', version: '1.4.0' },
+      { type: 'error', message: 'Cannot download "x", status 404' },
+    ];
+    for (const event of lifecycle) ipc.emit(IPC_CHANNELS.updateEvent, event);
+    expect(seen).toEqual(lifecycle);
+  });
+
   it('gives each subscriber its own unsubscriber', () => {
     const ipc = new FakeIpc();
     const api = build(ipc);

@@ -3927,6 +3927,18 @@
     "srcHash": "c2d0473b143a",
     "status": "mt"
   },
+  "common.about.desktop.updates.toast.downloadedBody": {
+    "status": "mt",
+    "srcHash": "f1f7938084e5"
+  },
+  "common.about.desktop.updates.toast.downloading": {
+    "status": "mt",
+    "srcHash": "a1dbd833ec6f"
+  },
+  "common.about.desktop.updates.toast.failed": {
+    "status": "mt",
+    "srcHash": "f13cb9a6fb1f"
+  },
   "common.about.desktop.updates.toast.restart": {
     "srcHash": "af2c3d8ef2fe",
     "status": "mt"

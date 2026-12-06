@@ -1137,8 +1137,11 @@
         "toast": {
           "available": "A new version of Adminium is available",
           "view": "View",
+          "downloading": "Downloading the update in the background",
           "downloaded": "Update ready to install",
-          "restart": "Restart now"
+          "downloadedBody": "Restart Adminium to finish updating.",
+          "restart": "Restart now",
+          "failed": "The update could not be downloaded"
         }
       },
       "legal": {
