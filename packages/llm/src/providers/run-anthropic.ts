@@ -140,116 +140,126 @@ export function createAnthropicRunner(config: ProviderConfig): ProviderRunner {
 
   return {
     id: 'anthropic',
-    async run(req: RunRequest): Promise<RunResult> {
-      const blocks: RunBlock[] = [];
-      const malformed: MalformedCall[] = [];
-      /** The block being received, by the stream's own index. */
-      const open = new Map<number, { kind: 'text'; at: number } | { kind: 'tool'; at: number; raw: string }>();
-      let stop: RunStop = 'end';
-      let inputTokens: number | undefined;
-      let outputTokens: number | undefined;
-      let finished = false;
-      /** The service's own word for why it stopped, and the kinds of block it sent that are not kept. */
-      let reason = '';
-      const passed: string[] = [];
+    run: (req: RunRequest): Promise<RunResult> => streamAnthropic({ apiKey, baseUrl }, req, anthropicRunBody(req)),
+  };
+}
 
-      const stream = streamRequest({
-        provider: 'anthropic',
-        url: `${baseUrl}/v1/messages`,
-        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': ANTHROPIC_VERSION },
-        body: anthropicRunBody(req),
-        apiKey,
-        signal: req.signal,
-        firstByteTimeoutMs: req.firstByteTimeoutMs ?? RUN_FIRST_BYTE_TIMEOUT_MS,
-        idleTimeoutMs: req.idleTimeoutMs ?? RUN_IDLE_TIMEOUT_MS,
-        mode: 'sse',
-      });
+/**
+ * One streamed call to the Messages API, read into a {@link RunResult}. The runner sends
+ * {@link anthropicRunBody}; the client's `complete()` sends the same body plus what only it
+ * may add (a pinned temperature on the models that still take one). Streaming is what lets a
+ * long answer through: a reply that is still arriving is never cut off by a whole-request
+ * timeout, only by one that stopped arriving.
+ */
+export async function streamAnthropic(conn: { apiKey: string; baseUrl: string }, req: RunRequest, body: Record<string, unknown>): Promise<RunResult> {
+  const { apiKey, baseUrl } = conn;
+  const blocks: RunBlock[] = [];
+  const malformed: MalformedCall[] = [];
+  /** The block being received, by the stream's own index. */
+  const open = new Map<number, { kind: 'text'; at: number } | { kind: 'tool'; at: number; raw: string }>();
+  let stop: RunStop = 'end';
+  let inputTokens: number | undefined;
+  let outputTokens: number | undefined;
+  let finished = false;
+  /** The service's own word for why it stopped, and the kinds of block it sent that are not kept. */
+  let reason = '';
+  const passed: string[] = [];
 
-      for await (const item of stream) {
-        const event = parseItem('anthropic', item, apiKey);
-        const type = event['type'];
-        if (type === 'message_start') {
-          const sent = sentTokens((event['message'] as { usage?: Usage } | undefined)?.usage);
-          if (sent !== undefined) inputTokens = sent;
-        } else if (type === 'content_block_start') {
-          const index = Number(event['index']);
-          const block = event['content_block'] as { type?: unknown; id?: unknown; name?: unknown; text?: unknown } | undefined;
-          if (block?.type === 'text') {
-            blocks.push({ type: 'text', text: typeof block.text === 'string' ? block.text : '' });
-            open.set(index, { kind: 'text', at: blocks.length - 1 });
-          } else if (block?.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
-            blocks.push({ type: 'tool_call', id: block.id, name: block.name, input: {} });
-            open.set(index, { kind: 'tool', at: blocks.length - 1, raw: '' });
-            req.onEvent?.({ type: 'tool_call', id: block.id, name: block.name });
-          }
-          // Any other block (thinking, a server tool) is not part of what we keep.
-          else if (typeof block?.type === 'string') passed.push(block.type);
-        } else if (type === 'content_block_delta') {
-          const at = open.get(Number(event['index']));
-          const delta = event['delta'] as { type?: unknown; text?: unknown; partial_json?: unknown } | undefined;
-          if (at?.kind === 'text' && delta?.type === 'text_delta' && typeof delta.text === 'string') {
-            const block = blocks[at.at];
-            if (block?.type === 'text') block.text += delta.text;
-            req.onEvent?.({ type: 'text', delta: delta.text });
-          } else if (at?.kind === 'tool' && delta?.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
-            at.raw += delta.partial_json;
-          }
-        } else if (type === 'content_block_stop') {
-          const index = Number(event['index']);
-          const at = open.get(index);
-          open.delete(index);
-          if (at?.kind === 'tool') {
-            const block = blocks[at.at];
-            const parsed = parseCallArguments(at.raw);
-            if (block?.type === 'tool_call') {
-              if ('input' in parsed) block.input = parsed.input;
-              else malformed.push({ id: block.id, name: block.name, raw: parsed.raw, error: parsed.error });
-            }
-          }
-        } else if (type === 'message_delta') {
-          const given = (event['delta'] as { stop_reason?: unknown } | undefined)?.stop_reason;
-          if (typeof given === 'string') {
-            stop = STOPS[given] ?? 'end';
-            reason = given;
-          }
-          const usage = event['usage'] as (Usage & { output_tokens?: unknown }) | undefined;
-          if (typeof usage?.output_tokens === 'number') outputTokens = usage.output_tokens;
-          // The closing count, when the API gives one, is read the same way: its `input_tokens` alone would drop what the cache carried.
-          const sent = sentTokens(usage);
-          // Never below what the opening event counted: a closing event that gives the bare number again does not take the cache's share away.
-          if (sent !== undefined) inputTokens = Math.max(inputTokens ?? 0, sent);
-        } else if (type === 'message_stop') {
-          finished = true;
-        } else if (type === 'error') {
-          const error = event['error'] as { type?: unknown; message?: unknown } | undefined;
-          throw streamError(
-            'anthropic',
-            errorCode(error?.type),
-            `the reply broke off: ${typeof error?.message === 'string' ? error.message : String(error?.type ?? 'error')}`,
-            apiKey,
-          );
-        }
-        // `ping` and anything new are passed over.
+  const stream = streamRequest({
+    provider: 'anthropic',
+    url: `${baseUrl}/v1/messages`,
+    headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': ANTHROPIC_VERSION },
+    body,
+    apiKey,
+    signal: req.signal,
+    firstByteTimeoutMs: req.firstByteTimeoutMs ?? RUN_FIRST_BYTE_TIMEOUT_MS,
+    idleTimeoutMs: req.idleTimeoutMs ?? RUN_IDLE_TIMEOUT_MS,
+    mode: 'sse',
+  });
+
+  for await (const item of stream) {
+    const event = parseItem('anthropic', item, apiKey);
+    const type = event['type'];
+    if (type === 'message_start') {
+      const sent = sentTokens((event['message'] as { usage?: Usage } | undefined)?.usage);
+      if (sent !== undefined) inputTokens = sent;
+    } else if (type === 'content_block_start') {
+      const index = Number(event['index']);
+      const block = event['content_block'] as { type?: unknown; id?: unknown; name?: unknown; text?: unknown } | undefined;
+      if (block?.type === 'text') {
+        blocks.push({ type: 'text', text: typeof block.text === 'string' ? block.text : '' });
+        open.set(index, { kind: 'text', at: blocks.length - 1 });
+      } else if (block?.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
+        blocks.push({ type: 'tool_call', id: block.id, name: block.name, input: {} });
+        open.set(index, { kind: 'tool', at: blocks.length - 1, raw: '' });
+        req.onEvent?.({ type: 'tool_call', id: block.id, name: block.name });
       }
-
-      if (!finished) throw streamError('anthropic', 'bad_response', 'the reply ended before it was complete', apiKey);
-      // A call cut off by the token limit never got its closing event: it cannot be run.
-      for (const at of open.values()) {
-        if (at.kind !== 'tool') continue;
+      // Any other block (thinking, a server tool) is not part of what we keep.
+      else if (typeof block?.type === 'string') passed.push(block.type);
+    } else if (type === 'content_block_delta') {
+      const at = open.get(Number(event['index']));
+      const delta = event['delta'] as { type?: unknown; text?: unknown; partial_json?: unknown } | undefined;
+      if (at?.kind === 'text' && delta?.type === 'text_delta' && typeof delta.text === 'string') {
         const block = blocks[at.at];
+        if (block?.type === 'text') block.text += delta.text;
+        req.onEvent?.({ type: 'text', delta: delta.text });
+      } else if (at?.kind === 'tool' && delta?.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
+        at.raw += delta.partial_json;
+      }
+    } else if (type === 'content_block_stop') {
+      const index = Number(event['index']);
+      const at = open.get(index);
+      open.delete(index);
+      if (at?.kind === 'tool') {
+        const block = blocks[at.at];
+        const parsed = parseCallArguments(at.raw);
         if (block?.type === 'tool_call') {
-          malformed.push({ id: block.id, name: block.name, raw: at.raw.slice(0, 2000), error: 'the call was cut off before its arguments were complete' });
+          if ('input' in parsed) block.input = parsed.input;
+          else malformed.push({ id: block.id, name: block.name, raw: parsed.raw, error: parsed.error });
         }
       }
-      const kept = blocks.filter((block) => block.type !== 'text' || block.text.length > 0);
-      return {
-        blocks: kept,
-        stop: kept.some((block) => block.type === 'tool_call') && stop === 'end' ? 'tool_calls' : stop,
-        malformed,
-        ...(typeof inputTokens === 'number' && typeof outputTokens === 'number' ? { usage: { inputTokens, outputTokens } } : {}),
-        // Only for a reply with nothing kept in it: that is the one a log line has to explain.
-        ...(kept.length > 0 || (reason === '' && passed.length === 0) ? {} : { detail: `stop_reason ${reason === '' ? 'not given' : reason}${passed.length === 0 ? '' : `; blocks not kept: ${passed.join(', ')}`}` }),
-      };
-    },
+    } else if (type === 'message_delta') {
+      const given = (event['delta'] as { stop_reason?: unknown } | undefined)?.stop_reason;
+      if (typeof given === 'string') {
+        stop = STOPS[given] ?? 'end';
+        reason = given;
+      }
+      const usage = event['usage'] as (Usage & { output_tokens?: unknown }) | undefined;
+      if (typeof usage?.output_tokens === 'number') outputTokens = usage.output_tokens;
+      // The closing count, when the API gives one, is read the same way: its `input_tokens` alone would drop what the cache carried.
+      const sent = sentTokens(usage);
+      // Never below what the opening event counted: a closing event that gives the bare number again does not take the cache's share away.
+      if (sent !== undefined) inputTokens = Math.max(inputTokens ?? 0, sent);
+    } else if (type === 'message_stop') {
+      finished = true;
+    } else if (type === 'error') {
+      const error = event['error'] as { type?: unknown; message?: unknown } | undefined;
+      throw streamError(
+        'anthropic',
+        errorCode(error?.type),
+        `the reply broke off: ${typeof error?.message === 'string' ? error.message : String(error?.type ?? 'error')}`,
+        apiKey,
+      );
+    }
+    // `ping` and anything new are passed over.
+  }
+
+  if (!finished) throw streamError('anthropic', 'bad_response', 'the reply ended before it was complete', apiKey);
+  // A call cut off by the token limit never got its closing event: it cannot be run.
+  for (const at of open.values()) {
+    if (at.kind !== 'tool') continue;
+    const block = blocks[at.at];
+    if (block?.type === 'tool_call') {
+      malformed.push({ id: block.id, name: block.name, raw: at.raw.slice(0, 2000), error: 'the call was cut off before its arguments were complete' });
+    }
+  }
+  const kept = blocks.filter((block) => block.type !== 'text' || block.text.length > 0);
+  return {
+    blocks: kept,
+    stop: kept.some((block) => block.type === 'tool_call') && stop === 'end' ? 'tool_calls' : stop,
+    malformed,
+    ...(typeof inputTokens === 'number' && typeof outputTokens === 'number' ? { usage: { inputTokens, outputTokens } } : {}),
+    // Only for a reply with nothing kept in it: that is the one a log line has to explain.
+    ...(kept.length > 0 || (reason === '' && passed.length === 0) ? {} : { detail: `stop_reason ${reason === '' ? 'not given' : reason}${passed.length === 0 ? '' : `; blocks not kept: ${passed.join(', ')}`}` }),
   };
 }
