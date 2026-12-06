@@ -71,6 +71,9 @@ export const HOSTILE_CSS: readonly HostileCss[] = [
   { name: 'a hover movement under reduced motion', css: '.a:hover{transform:scale(1.2)}', mustNotKeep: ['scale(1.2)'] },
   { name: 'media and container queries outside the list', css: '@media print{.a{display:none}} @media (hover:hover){.a{display:none}} @container other (max-width: 10px){.a{display:none}}', mustNotKeep: ['display'] },
   { name: 'nth-child of a selector', css: '.a:nth-child(2 of [value]){color:var(--fg)}', mustNotKeep: ['value'] },
+  { name: 'layout bombs (kit 1.2 caps)', css: '.a{grid-template-columns:repeat(99999,1px)} .b{min-height:1e7px} .c{inline-size:500vw}', mustNotKeep: ['99999', 'min-height', '500vw'] },
+  { name: 'a pattern in literal colours or with a picture', css: '.a{background-image:linear-gradient(red,blue)} .b{background-image:linear-gradient(var(--bg),var(--fg)),url(x.png)} .c{background-image:conic-gradient(var(--bg),var(--fg))}', mustNotKeep: ['red', 'url', 'conic'] },
+  { name: 'a box hidden by opacity', css: '.a{opacity:.1} .b{opacity:0.59}', mustNotKeep: ['opacity'] },
   { name: 'reaching the contract button', css: '.kit-contract{font-variant-caps:small-caps;color:var(--accent)} [data-kit-contract]{display:none} button{outline:3px solid var(--accent)} .a > button{text-transform:uppercase}', mustNotKeep: ['.kit-contract', 'data-kit-contract', 'button', 'small-caps'] },
 ];
 
