@@ -19,7 +19,7 @@ In the folder where you want to work, run:
 npx skills add Adminiumjs/skills
 ```
 
-It asks which skills to add and for which agent. Take all seven: they are small, and they hand work
+It asks which skills to add and for which agent. Take all eight: they are small, and they hand work
 to each other. To make them available in every folder on your computer, add `--global`.
 
 You need [Node.js](https://nodejs.org) 22.14 or later. You do not need a database to start: the
@@ -54,7 +54,7 @@ You can leave any of these out. The agent picks something sensible and says what
 The agent does not say "it works" on its own word. Adminium checks every change, and the agent
 shows you the result.
 
-## The seven skills
+## The eight skills
 
 ### `adminium` — the starting point
 
@@ -107,6 +107,18 @@ Try:
 - "Add a phone app where customers see the menu and send an order."
 - "Make the phone app's first screen a list of today's classes, with a button to book one."
 
+### `adminium-skin` — a new look for a shop
+
+Makes a shop's own skin for an app Adminium already offers (Maker Shop, Online Shop, Hotel…): its
+colours, fonts, words and the layout of its header, home page, cards and footer, as a folder of
+data. It shows you the skins that already fit first, checks the skin as the catalog does, shows it
+on the app with sample data, and packs it to upload or to submit to the Skins catalog.
+
+Try:
+
+- "Give my Maker Shop a warm, handmade look with a serif for headings."
+- "Make a dark, minimal skin for the Online Shop and get it ready for the catalog."
+
 ### `adminium-design` — making the screens look good
 
 Makes those screens look like they were made for your business, not like a template: a clear first
@@ -141,7 +153,7 @@ Try:
 For the cases where settings and pages are not enough: a dashboard page or card written in React, a
 rule that runs on the server when a record is saved, or a button that runs your own code. It also
 covers the project's settings, its databases and putting the project on a server. This is the most
-technical of the seven; most apps never need it.
+technical of the eight; most apps never need it.
 
 Try:
 

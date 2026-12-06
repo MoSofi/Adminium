@@ -45,6 +45,10 @@ export default {
     { area: 'manifest', page: 'reference/manifest.md', flat: true },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
+  'adminium-skin': [
+    { area: 'guides', page: 'guides/shop-skins.md' },
+    { area: 'cli', page: 'reference/cli.md', flat: true },
+  ],
   'adminium-surface': [
     { area: 'guides', page: 'guides/apps/building-a-side.md' },
     { area: 'guides', page: 'guides/apps/from-a-template.md' },
