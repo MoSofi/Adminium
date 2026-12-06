@@ -183,7 +183,11 @@ export default {
       "line": "Det blev sidst åbnet med Adminium ‹{last}›. Denne computer har ‹{here}›.",
       "lineUnknown": "Det blev sidst åbnet med en nyere Adminium. Denne computer har ‹{here}›.",
       "update": "Opdater Adminium",
-      "looking": "Leder efter en nyere Adminium. Den tilbydes her, når den er fundet.",
+      "checking": "Leder efter en nyere Adminium. Svaret åbner i sit eget vindue.",
+      "downloading": "Henter den nyere Adminium… {percent} %",
+      "ready": "Den nyere Adminium er hentet. Genstart for at begynde at bruge den.",
+      "restart": "Genstart nu",
+      "failed": "Den nyere Adminium kunne ikke hentes. Prøv igen, eller hent den på adminium.dev.",
       "cannot": "Denne kopi af Adminium opdaterer ikke sig selv. Hent den nyeste på adminium.dev."
     },
     "running": {

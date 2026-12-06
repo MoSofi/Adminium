@@ -8,7 +8,11 @@ import { AdminiumMark } from '@adminium/ui';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-export function PlainShell({ children }: { children: ReactNode }): ReactNode {
+/**
+ * `wide`: Start, whose cards and recent projects (their paths above all) need the room; every other screen is a form
+ * and reads best narrow. Either way the column is fluid below its width.
+ */
+export function PlainShell({ children, wide = false }: { children: ReactNode; wide?: boolean }): ReactNode {
   return (
     <div className="flex h-full flex-col bg-bg text-fg">
       <div className="flex shrink-0 items-center gap-2.5 px-7 py-[18px]">
@@ -22,7 +26,7 @@ export function PlainShell({ children }: { children: ReactNode }): ReactNode {
       </div>
       {/* The screens measure themselves against this area, not the window: a narrow one stacks Start's cards. */}
       <main className="@container flex min-h-0 flex-1 justify-center overflow-auto px-7 pb-16 pt-5">
-        <div className="flex w-full max-w-[640px] flex-col">{children}</div>
+        <div className={`flex w-full flex-col ${wide ? 'max-w-[1040px]' : 'max-w-[640px]'}`}>{children}</div>
       </main>
     </div>
   );

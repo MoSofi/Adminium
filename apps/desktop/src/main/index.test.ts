@@ -2011,6 +2011,27 @@ describe('createDesktopApp opening on Start', () => {
     expect(check).toHaveBeenCalledTimes(2);
   });
 
+  it('"Update Adminium" on Start is answered in the same dialog as the menu check, never by a bare check', async () => {
+    const s = startHarness();
+    const check = vi.fn<AboutDialogs['checkForUpdates']>(() => Promise.resolve());
+    const bare = vi.fn(() => Promise.resolve({ status: 'none' as const }));
+    const deps: DesktopBootDeps = {
+      ...s.deps,
+      aboutDialogs: { about: () => Promise.resolve(), checkForUpdates: check },
+      createUpdateManager: (input) => {
+        const made = s.deps.createUpdateManager(input);
+        return made === null ? null : { ...made, checkForUpdates: bare };
+      },
+    };
+    void createDesktopApp(deps).start();
+    await settle();
+    expect(s.h.bridge()?.start?.()?.updateApp()).toBe(true);
+    expect(check).toHaveBeenCalledOnce();
+    // The dialog runs the check itself; the bare one, whose answer nobody on Start would see, is not called.
+    expect(bare).not.toHaveBeenCalled();
+    expect(check.mock.calls[0]?.[0].manager.checkForUpdates).toBe(bare);
+  });
+
   it('File → "Open a project…" takes an export file to Start, and from an open project closes it first; never into it', async () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'adminium-boot-export-')));
     try {

@@ -173,7 +173,11 @@
       "line": "它上次是用 Adminium ‹{last}› 打开的。这台电脑上是 ‹{here}›。",
       "lineUnknown": "它上次是用更新版本的 Adminium 打开的。这台电脑上是 ‹{here}›。",
       "update": "更新 Adminium",
-      "looking": "正在查找更新版本的 Adminium。找到后会在此处提供。",
+      "checking": "正在查找更新版本的 Adminium。结果会在单独的窗口中显示。",
+      "downloading": "正在下载更新版本的 Adminium… {percent}%",
+      "ready": "更新版本的 Adminium 已下载。重新启动即可开始使用。",
+      "restart": "立即重新启动",
+      "failed": "无法下载更新版本的 Adminium。请重试，或从 adminium.dev 获取。",
       "cannot": "此 Adminium 副本不会自行更新。请从 adminium.dev 获取最新版本。"
     },
     "running": {
