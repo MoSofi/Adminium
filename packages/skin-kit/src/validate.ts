@@ -241,6 +241,8 @@ interface Scope {
   words: ReadonlySet<string>;
   skinWords: ReadonlySet<string>;
   loops: Readonly<Record<string, PropSpec>>;
+  /** Every prop path a slot reads (not through a loop), for `together`. */
+  used?: Set<string>;
 }
 
 /** The spec a path names in a scope, or why it names nothing. */
@@ -257,6 +259,7 @@ function resolve(scope: Scope, path: readonly string[]): PropSpec | string {
   }
   let spec: PropSpec | undefined = scope.loops[root] ?? scope.props[root];
   if (spec === undefined) return `unknown prop \`${path.join('.')}\``;
+  if (scope.loops[root] === undefined) scope.used?.add(path.join('.'));
   for (const seg of rest) {
     if (spec.kind === 'image' && ['url', 'alt', 'w', 'h'].includes(seg)) return `reads \`${path.join('.')}\`: a picture is drawn whole, through src`;
     if (spec.kind !== 'object') return `unknown prop \`${path.join('.')}\``;
@@ -367,6 +370,7 @@ function walk(w: Walk, b: unknown, path: (string | number)[], scope: Scope, dept
       if (!('hole' in piece)) continue;
       const spec = resolve(scope, piece.hole);
       if (typeof spec === 'string') problem(spec);
+      else if (spec.heading !== undefined && (type !== 'heading' || b['level'] !== spec.heading || pieces.length !== 1 || key !== 'text')) problem(`{${piece.hole.join('.')}} is the page's title: draw it alone as a level-${String(spec.heading)} heading`);
       else if (spec.kind === 'rich') {
         if (!allowRich || pieces.length !== 1) problem(`{${piece.hole.join('.')}} is rich text: a text block's text, alone`);
       } else if (!TEXT_KINDS.has(spec.kind)) problem(`{${piece.hole.join('.')}} is ${spec.kind === 'image' ? 'a picture (use src)' : `a ${spec.kind}`}, not text`);
@@ -606,8 +610,13 @@ export function validateSkin(input: unknown, contract: SkinContract, options: Va
         continue;
       }
       const w: Walk = { contract, slot, spec, problems, files, blocks: 0, hosts: new Map(), skinWords };
-      const scope: Scope = { props: spec.props, words: new Set(spec.words ?? []), skinWords, loops: {} };
+      const used = new Set<string>();
+      const scope: Scope = { props: spec.props, words: new Set(spec.words ?? []), skinWords, loops: {}, used };
       walk(w, tree, [], scope, 0, false, null);
+      for (const group of spec.together ?? []) {
+        const shown = group.filter((p) => used.has(p) || [...used].some((u) => u.startsWith(`${p}.`)));
+        if (shown.length > 0 && shown.length < group.length) problem(at(slot), `shows ${shown.map((p) => `{${p}}`).join(', ')} without ${group.filter((p) => !shown.includes(p)).map((p) => `{${p}}`).join(', ')}: they go together`);
+      }
       if (w.blocks > LIMITS.blocksPerSlot) problem(at(slot), `has ${String(w.blocks)} blocks; a slot holds up to ${String(LIMITS.blocksPerSlot)}`);
       total += w.blocks;
       for (const group of spec.requiredHosts ?? []) {
