@@ -537,6 +537,20 @@ Works on a shop's skin: a folder holding `skin.json` (colours, faces, words
 and each slot drawn in blocks), a CSS file per slot and the OFL fonts it
 brings, for one app. See [Shop skins](/guides/shop-skins/).
 
+### `skin new`
+
+```
+adminium skin new <app> [folder] [--from <folder|key>] [--name <text>] [--author <text>]
+```
+
+Writes a skin folder for the app (default `./<app>-skin`): `skin.json`
+against the skin contract of the app's released version, a neutral palette
+that passes the contrast checks in both themes, no slot drawn yet (the app
+draws each in those colours until you redraw it), a `local-` manifest,
+`AUTHORS.txt` and `SOURCES.txt`. `--from` copies another skin folder or a
+catalog skin (`skin-<app>-<name>`, downloaded and checked against the skins
+list), and `AUTHORS.txt` says what it is based on. Look at `skin list` first.
+
 ### `skin list`
 
 ```
