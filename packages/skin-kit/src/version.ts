@@ -11,9 +11,12 @@
 
 /**
  * The block vocabulary and envelope this package speaks. 1.1 added pages: a
- * skin's own pages and an app's contract's page prefix.
+ * skin's own pages and an app's contract's page prefix. 1.2 added, in the
+ * contract, per-theme derived shares, the contract button's pinned corner,
+ * hosts in a reusable slot, a page title's heading level and `together`
+ * props; in the CSS, token-only patterns and caps on repeats and lengths.
  */
-export const KIT_VERSION = '1.1';
+export const KIT_VERSION = '1.2';
 
 const VERSION_RE = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 

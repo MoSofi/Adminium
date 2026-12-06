@@ -65,8 +65,11 @@ export interface SkinRuntime {
   words: (slot: string) => Readonly<Record<string, string>>;
   renderLink: (props: SkinLinkProps) => ReactNode;
   renderIcon: (name: string, className: string | undefined) => ReactNode;
-  /** The app's own controls: what each host draws (or HOST_OFF). */
-  hosts: Readonly<Record<string, () => ReactNode | typeof HOST_OFF>>;
+  /**
+   * The app's own controls: what each host draws (or HOST_OFF). In a reusable slot (kit 1.2) a host is handed the
+   * element it is drawn for (the slot's `item`).
+   */
+  hosts: Readonly<Record<string, (item?: unknown) => ReactNode | typeof HOST_OFF>>;
 }
 
 /** The kind of screen a view is, by the contract. */
@@ -482,7 +485,7 @@ function renderBlock(runtime: SkinRuntime, block: Block, scope: Scope, depth: nu
     case 'host': {
       const name = block.name ?? '';
       if (!(runtime.contract.slots[scope.slot]?.hosts ?? []).includes(name)) throw new Error('a host outside the slot');
-      const drawn = runtime.hosts[name]?.() ?? HOST_OFF;
+      const drawn = (runtime.contract.slots[scope.slot]?.reusable === true ? runtime.hosts[name]?.(scope.props['item']) : runtime.hosts[name]?.()) ?? HOST_OFF;
       const off = drawn === HOST_OFF ? { 'data-kit-host-off': '' } : {};
       return (
         <span key={key} className="kit-host" data-kit-host={name} {...off} {...(here === null ? {} : { 'data-kit-on': here })} style={{ '--kit-area': block.area ?? 'auto' }}>

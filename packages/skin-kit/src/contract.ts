@@ -18,6 +18,12 @@ import { KIT_VERSION, fitProblem, parseVersion } from './version.js';
 
 /** The kit version that added pages. */
 export const PAGES_KIT = '1.1';
+/**
+ * The kit version that added per-theme derived shares, the contract button's
+ * pinned corner, hosts in a reusable slot, a page title's heading level and
+ * `together` props.
+ */
+export const KIT_1_2 = '1.2';
 
 /** What a prop holds, and so where a skin may put it. */
 export const PROP_KINDS = ['text', 'figure', 'bool', 'enum', 'image', 'route', 'target', 'anchor', 'icon', 'rich', 'object', 'list'] as const;
@@ -33,6 +39,11 @@ export interface PropSpec {
   of?: PropSpec;
   /** `enum`: the values it takes. */
   values?: readonly string[];
+  /**
+   * Kit 1.2, a `text` prop: it is the page's title, drawn as a heading of this
+   * level (a skin drawing it must use a heading block of that level).
+   */
+  heading?: 1 | 2;
 }
 
 export interface SlotSpec {
@@ -43,8 +54,16 @@ export interface SlotSpec {
   hosts?: readonly string[];
   /** Groups of hosts: each group needs one of its hosts in the slot (and visible). */
   requiredHosts?: readonly (readonly string[])[];
-  /** Another slot may draw this one for each element of a list (only the product card). */
+  /**
+   * Another slot may draw this one for each element of a list (only the product card). From kit 1.2 a reusable
+   * slot may place hosts: each is drawn for the element it stands in (the app's host is handed the item).
+   */
   reusable?: boolean;
+  /**
+   * Kit 1.2: groups of prop paths a skin shows together or not at all (`[["price", "priceNote"]]`): a slot that
+   * draws one draws every one of its group.
+   */
+  together?: readonly (readonly string[])[];
 }
 
 export interface HostSpec {
@@ -65,10 +84,15 @@ export interface SkinContract {
   container: string;
   /** Every family the app's font stacks name, served or system: a skin may not declare one. */
   reservedFaces: readonly string[];
-  /** The app's own derived tokens: `[from, over, share]`. */
+  /** The app's own derived tokens: `[from, over, share]` (kit 1.2: the share may be `{ light, dark }`). */
   derived?: Readonly<Record<string, Derivation>>;
   /** The pairs the app draws on its derived tokens, checked as the kit's are. */
   aaPairs?: readonly AppAaPair[];
+  /**
+   * Kit 1.2: the contract button's corner, pinned like the app's faces (`--app-contract-radius`): `0px`–`48px` or
+   * `999px`. No skin sets it.
+   */
+  contractRadius?: string;
   /** Literal route ids a skin may link to. Routes with a parameter come as `route` props. */
   routes: readonly string[];
   /** Icon ids the app draws (its own set). */
@@ -118,7 +142,7 @@ function stringList(value: unknown, re: RegExp): string[] | null {
   return [...new Set(value as string[])].length === value.length ? (value as string[]) : null;
 }
 
-function propProblems(spec: unknown, path: string, out: ContractProblem[], depth = 0): void {
+function propProblems(spec: unknown, path: string, out: ContractProblem[], depth = 0, kit12 = false): void {
   if (depth > 8) {
     out.push({ path, message: 'props nest too deep' });
     return;
@@ -127,7 +151,11 @@ function propProblems(spec: unknown, path: string, out: ContractProblem[], depth
     out.push({ path, message: 'must be a prop spec' });
     return;
   }
-  for (const key of Object.keys(spec)) if (!['kind', 'optional', 'props', 'of', 'values'].includes(key)) out.push({ path, message: `unknown field "${key}"` });
+  for (const key of Object.keys(spec)) if (!['kind', 'optional', 'props', 'of', 'values', 'heading'].includes(key)) out.push({ path, message: `unknown field "${key}"` });
+  if (spec['heading'] !== undefined) {
+    if (!kit12) out.push({ path, message: `heading needs kit ${KIT_1_2}` });
+    else if (spec['kind'] !== 'text' || (spec['heading'] !== 1 && spec['heading'] !== 2)) out.push({ path, message: 'heading is 1 or 2, on a text prop' });
+  }
   const kind = spec['kind'];
   if (!(PROP_KINDS as readonly string[]).includes(kind as string)) {
     out.push({ path, message: `kind must be one of ${PROP_KINDS.join(', ')}` });
@@ -138,10 +166,10 @@ function propProblems(spec: unknown, path: string, out: ContractProblem[], depth
     if (!isRecord(spec['props'])) out.push({ path, message: 'an object needs props' });
     else for (const [name, inner] of Object.entries(spec['props'])) {
       if (!NAME_RE.test(name)) out.push({ path: `${path}.${name}`, message: 'is not a prop name' });
-      propProblems(inner, `${path}.${name}`, out, depth + 1);
+      propProblems(inner, `${path}.${name}`, out, depth + 1, kit12);
     }
   } else if (spec['props'] !== undefined) out.push({ path, message: 'only an object has props' });
-  if (kind === 'list') propProblems(spec['of'], `${path}[]`, out, depth + 1);
+  if (kind === 'list') propProblems(spec['of'], `${path}[]`, out, depth + 1, kit12);
   else if (spec['of'] !== undefined) out.push({ path, message: 'only a list has of' });
   if (kind === 'enum') {
     if (stringList(spec['values'], ROUTE_RE) === null || (spec['values'] as unknown[]).length === 0) out.push({ path, message: 'an enum needs distinct lower-case values' });
@@ -159,20 +187,28 @@ export function parseContract(input: unknown): SkinContract {
 export function contractProblems(input: unknown): ContractProblem[] {
   const out: ContractProblem[] = [];
   if (!isRecord(input)) return [{ path: '', message: 'must be an object' }];
-  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', 'pages', '$comment'];
+  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'contractRadius', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', 'pages', '$comment'];
   for (const key of Object.keys(input)) if (!allowed.includes(key)) out.push({ path: key, message: 'unknown field' });
   if (typeof input['app'] !== 'string' || !APP_KEY_RE.test(input['app'])) out.push({ path: 'app', message: 'must be an app key' });
   if (parseVersion(input['contract']) === null) out.push({ path: 'contract', message: 'must be major.minor' });
   const kitProblem = fitProblem('the kit', KIT_VERSION, String(input['kit']));
   if (kitProblem !== null) out.push({ path: 'kit', message: kitProblem });
+  const kit12 = kitProblem === null && fitProblem('', String(input['kit']), KIT_1_2) === null;
+  if (input['contractRadius'] !== undefined) {
+    if (!kit12) out.push({ path: 'contractRadius', message: `contractRadius needs kit ${KIT_1_2}` });
+    else if (typeof input['contractRadius'] !== 'string' || !(input['contractRadius'] === '999px' || (/^(0|[1-9]\d?)px$/.test(input['contractRadius']) && Number.parseInt(input['contractRadius'], 10) <= 48))) out.push({ path: 'contractRadius', message: 'must be 0px to 48px, or 999px' });
+  }
   if (typeof input['container'] !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(input['container'])) out.push({ path: 'container', message: 'must be a container name' });
   if (!Array.isArray(input['reservedFaces']) || input['reservedFaces'].some((f) => typeof f !== 'string' || f.trim() === '')) out.push({ path: 'reservedFaces', message: 'must list font families' });
   if (input['derived'] !== undefined) {
     if (!isRecord(input['derived'])) out.push({ path: 'derived', message: 'must map tokens to [from, over, share]' });
     else
       for (const [name, d] of Object.entries(input['derived'])) {
-        const ok = /^--[a-z][a-z0-9-]{0,31}$/.test(name) && Array.isArray(d) && d.length === 3 && typeof d[0] === 'string' && typeof d[1] === 'string' && typeof d[2] === 'number' && d[2] >= 0 && d[2] <= 100;
-        if (!ok) out.push({ path: `derived.${name}`, message: 'must be [from token, over token, share 0–100]' });
+        const share = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100;
+        const perTheme = Array.isArray(d) && isRecord(d[2]) && Object.keys(d[2]).sort().join() === 'dark,light' && share(d[2]['light']) && share(d[2]['dark']);
+        const ok = /^--[a-z][a-z0-9-]{0,31}$/.test(name) && Array.isArray(d) && d.length === 3 && typeof d[0] === 'string' && typeof d[1] === 'string' && (share(d[2]) || perTheme);
+        if (!ok) out.push({ path: `derived.${name}`, message: 'must be [from token, over token, share 0–100] (or, from kit 1.2, a share { light, dark })' });
+        else if (perTheme && !kit12) out.push({ path: `derived.${name}`, message: `a share per theme needs kit ${KIT_1_2}` });
         if ((COLOR_TOKENS as readonly string[]).includes(name) || (DERIVED_TOKENS as readonly string[]).includes(name)) out.push({ path: `derived.${name}`, message: 'is a kit token' });
       }
   }
@@ -199,12 +235,12 @@ export function contractProblems(input: unknown): ContractProblem[] {
         out.push({ path: at, message: 'must be a slot spec' });
         continue;
       }
-      for (const key of Object.keys(raw)) if (!['props', 'words', 'hosts', 'requiredHosts', 'reusable'].includes(key)) out.push({ path: `${at}.${key}`, message: 'unknown field' });
+      for (const key of Object.keys(raw)) if (!['props', 'words', 'hosts', 'requiredHosts', 'reusable', 'together'].includes(key)) out.push({ path: `${at}.${key}`, message: 'unknown field' });
       if (!isRecord(raw['props'])) out.push({ path: `${at}.props`, message: 'must map prop names to specs' });
       else
         for (const [name, spec] of Object.entries(raw['props'])) {
           if (!NAME_RE.test(name) || name === 't' || name === 'w') out.push({ path: `${at}.props.${name}`, message: 'is not a prop name (t and w are taken)' });
-          propProblems(spec, `${at}.props.${name}`, out);
+          propProblems(spec, `${at}.props.${name}`, out, 0, kit12);
         }
       if (raw['words'] !== undefined && stringList(raw['words'], NAME_RE) === null) out.push({ path: `${at}.words`, message: 'must list distinct word keys' });
       const slotHosts = raw['hosts'] === undefined ? [] : stringList(raw['hosts'], NAME_RE);
@@ -221,7 +257,15 @@ export function contractProblems(input: unknown): ContractProblem[] {
         if (raw['reusable'] !== true || !isRecord(item) || item['kind'] !== 'object' || Object.keys(raw['props'] as object).length !== 1) {
           out.push({ path: `${at}.reusable`, message: 'a reusable slot has exactly one prop, item, an object' });
         }
-        if ((slotHosts ?? []).length > 0) out.push({ path: `${at}.reusable`, message: 'a reusable slot places no host' });
+        if ((slotHosts ?? []).length > 0 && !kit12) out.push({ path: `${at}.reusable`, message: `a reusable slot places a host only from kit ${KIT_1_2}` });
+      }
+      if (raw['together'] !== undefined) {
+        const groups = raw['together'];
+        const props = isRecord(raw['props']) ? (raw['props'] as Record<string, PropSpec>) : {};
+        if (!kit12) out.push({ path: `${at}.together`, message: `together needs kit ${KIT_1_2}` });
+        else if (!Array.isArray(groups) || groups.some((g) => !Array.isArray(g) || g.length < 2 || new Set(g).size !== g.length || g.some((p) => typeof p !== 'string' || propAt(props, p.split('.')) === null))) {
+          out.push({ path: `${at}.together`, message: 'must be groups of two or more of this slot\'s prop paths' });
+        }
       }
     }
   const screens = isRecord(input['screens']) ? input['screens'] : null;
@@ -238,6 +282,13 @@ export function contractProblems(input: unknown): ContractProblem[] {
     if (kitProblem === null && fitProblem('pages', String(input['kit']), PAGES_KIT) !== null) out.push({ path: 'pages', message: `pages need kit ${PAGES_KIT}: the contract says kit ${String(input['kit'])}` });
   }
   return out;
+}
+
+/** The spec a dotted prop path names in a slot's props, or null. */
+export function propAt(props: Readonly<Record<string, PropSpec>>, path: readonly string[]): PropSpec | null {
+  let spec: PropSpec | undefined = props[path[0] ?? ''];
+  for (const seg of path.slice(1)) spec = spec?.kind === 'object' ? spec.props?.[seg] : undefined;
+  return spec ?? null;
 }
 
 /** The reserved families, as compared. */

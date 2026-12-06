@@ -257,7 +257,14 @@ export function over(rgba: { r: number; g: number; b: number; a: number }, groun
 }
 
 /** A derived token: `[from, over, share]` is `from` at `share`% over `over`. */
-export type Derivation = readonly [string, string, number];
+/** A share for both themes, or (kit 1.2) one per theme. */
+export type DerivedShare = number | Readonly<{ light: number; dark: number }>;
+export type Derivation = readonly [string, string, DerivedShare];
+
+/** A derivation's share in one theme. */
+export function shareIn(share: DerivedShare, theme: 'light' | 'dark'): number {
+  return typeof share === 'number' ? share : share[theme];
+}
 
 /** The kit's own derived tokens, before an app's. */
 export const KIT_DERIVED: Readonly<Record<string, Derivation>> = {
@@ -268,13 +275,13 @@ export const KIT_DERIVED: Readonly<Record<string, Derivation>> = {
 };
 
 /** The derived values of one theme, as hex: the kit's, then the app's own list. */
-export function deriveTheme(theme: Readonly<Record<string, string>>, appDerived: Readonly<Record<string, Derivation>> = {}): Record<string, string> {
+export function deriveTheme(theme: Readonly<Record<string, string>>, appDerived: Readonly<Record<string, Derivation>> = {}, which: 'light' | 'dark' = 'light'): Record<string, string> {
   const out: Record<string, string> = {};
   const read = (name: string): string | undefined => out[name] ?? theme[name];
   for (const [name, [from, ground, share]] of Object.entries({ ...KIT_DERIVED, ...appDerived })) {
     const a = read(from);
     const b = read(ground);
-    if (a !== undefined && b !== undefined && HEX_RE.test(a) && HEX_RE.test(b)) out[name] = mix(a, b, share);
+    if (a !== undefined && b !== undefined && HEX_RE.test(a) && HEX_RE.test(b)) out[name] = mix(a, b, shareIn(share, which));
   }
   const accent = read('--accent');
   if (accent !== undefined) out['--focus-ring'] = accent;
@@ -302,7 +309,7 @@ export function aaPairs(tokens: ResolvedTokens): AaPair[] {
   const out: AaPair[] = [];
   for (const theme of ['light', 'dark'] as const) {
     const t = tokens[theme];
-    const derived = deriveTheme(t);
+    const derived = deriveTheme(t, {}, theme);
     const add = (fg: string, on: string, need: number, fgValue = t[fg], onValue = t[on]) => {
       if (fgValue === undefined || onValue === undefined || !HEX_RE.test(fgValue) || !HEX_RE.test(onValue)) return;
       out.push({ theme, fg, on, ratio: contrast(fgValue, onValue), need });
@@ -335,7 +342,7 @@ export interface AppAaPair {
 export function appAaPairs(tokens: ResolvedTokens, pairs: readonly AppAaPair[], appDerived: Readonly<Record<string, Derivation>> = {}): AaPair[] {
   const out: AaPair[] = [];
   for (const theme of ['light', 'dark'] as const) {
-    const all = { ...tokens[theme], ...deriveTheme(tokens[theme], appDerived) };
+    const all = { ...tokens[theme], ...deriveTheme(tokens[theme], appDerived, theme) };
     for (const pair of pairs) {
       const fg = all[pair.fg];
       const on = all[pair.on];

@@ -149,7 +149,7 @@ export interface ApplyOptions {
   /** The attribute the app sets on <html> for a chosen theme (`light`/`dark`). */
   themeAttribute?: string;
   /** The app's own derived tokens (its contract's `derived`). */
-  contract?: Pick<SkinContract, 'derived'>;
+  contract?: Pick<SkinContract, 'derived' | 'contractRadius'>;
   /** The owner's values, over the skin's; already moved to read by `applyTokens` or `holdOwnerTheme`. */
   tokens?: ResolvedTokens;
   /**
@@ -178,7 +178,7 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   const doc = options.documentImpl ?? document;
   const attr = options.themeAttribute ?? 'data-theme';
   const tokens = options.tokens ?? loaded.tokens;
-  const derivedOf = (theme: 'light' | 'dark') => deriveTheme(tokens[theme], options.contract?.derived ?? {});
+  const derivedOf = (theme: 'light' | 'dark') => deriveTheme(tokens[theme], options.contract?.derived ?? {}, theme);
   const tokenSheet = new CSSStyleSheet();
   const rule = (selector: string) => tokenSheet.cssRules[tokenSheet.insertRule(`${selector} {}`, tokenSheet.cssRules.length)] as CSSStyleRule;
   writeTokens(rule(':root[data-kit-skin]').style, tokens.light, derivedOf('light'));
@@ -186,6 +186,8 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   const darkAuto = media.cssRules[media.insertRule(`:root[data-kit-skin]:not([${attr}="light"]) {}`, 0)] as CSSStyleRule;
   writeTokens(darkAuto.style, tokens.dark, derivedOf('dark'));
   writeTokens(rule(`:root[data-kit-skin][${attr}="dark"]`).style, tokens.dark, derivedOf('dark'));
+  // The contract button's corner, pinned by the contract (kit 1.2): no skin's control corner reaches it.
+  if (options.contract?.contractRadius !== undefined) rule(':root[data-kit-skin]').style.setProperty('--app-contract-radius', options.contract.contractRadius);
   // On a rules screen the app's main content keeps the app's own text faces.
   rule('[data-kit-rules-main]').style.setProperty('--font-text', 'var(--app-font-text)');
   rule('[data-kit-rules-main]').style.setProperty('--font-mono', 'var(--app-font-mono)');
