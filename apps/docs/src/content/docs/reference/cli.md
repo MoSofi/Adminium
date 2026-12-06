@@ -537,6 +537,17 @@ Works on a shop's skin: a folder holding `skin.json` (colours, faces, words
 and each slot drawn in blocks), a CSS file per slot and the OFL fonts it
 brings, for one app. See [Shop skins](/guides/shop-skins/).
 
+### `skin list`
+
+```
+adminium skin list --app <key> [--json] [--version <x.y.z>] [--package <file>] [--contract <file>]
+```
+
+Lists the catalog's skins for the app, each with whether it fits the skin
+contract of the app's released version, who made it and the languages it has
+in full. Look here before making a new skin: install one that fits as it is,
+or start a copy from one that is close.
+
 ### `skin check`
 
 ```
