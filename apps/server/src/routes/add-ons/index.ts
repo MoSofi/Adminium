@@ -1549,7 +1549,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
         const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
         const results: { address: string; change: 'installed' | 'attached' | 'enabled' | 'unchanged' }[] = [];
-        for (const address of request.body.installs) {
+        const addresses = request.body.installs === 'all' ? Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort() : request.body.installs;
+        for (const address of addresses) {
           if (address !== appKey && !address.startsWith(`${appKey}~`)) throw new ValidationFailedError(`${address} is not an install of ${appKey}, which ${key} is for.`, { reason: 'OTHER_APP', address });
           const install = current?.installs?.[address];
           if (install === undefined) throw new NotFoundError(`${address} is not installed here.`, { address });

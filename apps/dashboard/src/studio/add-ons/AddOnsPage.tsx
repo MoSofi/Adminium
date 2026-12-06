@@ -35,6 +35,7 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from '@tans
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { SkinPackageState } from './SkinPackageState.js';
+import { SkinsView } from './SkinsView.js';
 import { ArrowRight, Blocks, Plug, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import {
   Alert,
@@ -52,6 +53,10 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
@@ -1156,6 +1161,12 @@ export function AddOnsPage() {
         </Alert>
       )}
 
+      <Tabs defaultValue="add-ons">
+      <TabsList aria-label={t('studio:addOns.skins.tabsLabel', 'Add-ons and skins')}>
+        <TabsTrigger value="add-ons">{t('studio:addOns.skins.tabAddOns', 'Add-ons')}</TabsTrigger>
+        <TabsTrigger value="skins">{t('studio:addOns.skins.tab', 'Skins')}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="add-ons" className="flex flex-col gap-5">
       <AddOnBrowser
         catalog={catalog}
         busy={busy}
@@ -1643,6 +1654,11 @@ export function AddOnsPage() {
           )}
         </p>
       )}
+      </TabsContent>
+      <TabsContent value="skins">
+        <SkinsView />
+      </TabsContent>
+      </Tabs>
     </PageSurface>
   );
 }

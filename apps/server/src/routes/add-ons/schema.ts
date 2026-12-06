@@ -663,7 +663,7 @@ export const catalogBrowseReply = z.object({
 export const refreshCatalogReply = z.object({ jobId: z.string() });
 
 /** "Use on…": a staged skin package, and the installs (addresses: `<app>` or `<app>~<slug>`) to wear it. */
-export const useSkinBody = z.object({ version: z.string().min(1).max(64), installs: z.array(z.string().min(1).max(160)).min(1).max(200) }).strict();
+export const useSkinBody = z.object({ version: z.string().min(1).max(64), installs: z.union([z.literal('all'), z.array(z.string().min(1).max(160)).min(1).max(200)]) }).strict();
 export const useSkinReply = z.object({ key: z.string(), version: z.string(), app: z.string(), installs: z.array(z.object({ address: z.string(), change: z.enum(['installed', 'attached', 'enabled', 'unchanged']) })) });
 
 /** The every-install switch: a skin package for every install of the app, or off. */

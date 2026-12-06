@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Studio › Add-ons › Skins: the catalog's skins for the apps this server
+ * runs, as the server judges them.
+ *
+ * Each card says who made it ("Published by …, reviewed and approved by
+ * Adminium"), its languages, and whether it fits the app this server serves
+ * (one build per app, so a fit is per app: a skin that doesn't fit shows its
+ * line and nothing to press). One that fits can be installed and used on
+ * every install of its app in one go, previewed on the shop first, and
+ * chosen for every install (the switch), which wears it on each surface that
+ * follows its install while a surface with its own pick keeps it. A
+ * withdrawn skin says why; copies already installed keep working.
+ *
+ * The list is fetched again from the catalog when this view opens.
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Alert, Badge, Button, Card, CardBody, EmptyState, Modal, ModalBody, ModalFooter, ModalHeader } from '@adminium/ui';
+import { Palette } from 'lucide-react';
+
+import { getI18nInstance, t } from '../../i18n/t.js';
+import { downloadAddOn, getAddOnJob } from './addOnsApi.js';
+import { localized, previewOnShop, setEveryInstall, SKINS_QUERY_KEY, skinsQuery, useSkinOn, type CatalogSkin, type EveryInstallReply } from './skinsApi.js';
+
+const language = (): string => getI18nInstance()?.language ?? 'en';
+
+/** The fit line a card shows. */
+export function fitLine(skin: CatalogSkin): string {
+  if (skin.fit.fits) return t('studio:addOns.skins.fits', 'Fits {app} on this server', { app: skin.app.key });
+  if (skin.fit.why === 'NO_APP') return t('studio:addOns.skins.noApp', '{app} is not on this server', { app: skin.app.key });
+  return t('studio:addOns.skins.needsUpdate', 'Needs a newer {app}: update the app first', { app: skin.app.key });
+}
+
+export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
+  const queryClient = useQueryClient();
+  const list = useQuery(skinsQuery(true));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ skin: CatalogSkin; on: boolean } | null>(null);
+  const [changed, setChanged] = useState<EveryInstallReply | null>(null);
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: SKINS_QUERY_KEY });
+  const act = async (key: string, work: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    setDone(null);
+    try {
+      await work();
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const download = async (skin: CatalogSkin) => {
+    const { jobId } = await downloadAddOn(skin.key, skin.version);
+    for (;;) {
+      const job = await getAddOnJob(jobId);
+      if (job.status === 'succeeded') return;
+      if (job.status === 'failed' || job.status === 'cancelled') throw new Error(job.lastError ?? t('studio:addOns.job.failed', 'The download did not finish. Nothing was installed.'));
+      await new Promise((resolve) => setTimeout(resolve, jobPollMs));
+    }
+  };
+
+  if (list.isPending) return <p className="text-sm text-fg-muted">{t('studio:addOns.skins.loading', 'Looking for skins…')}</p>;
+  if (list.isError) return <Alert tone="danger" title={t('studio:addOns.skins.unreachable', 'The skins list could not be read')}>{list.error.message}</Alert>;
+  const data = list.data;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!data.online && (
+        <Alert tone="info" title={t('studio:addOns.skins.offline', 'The online catalog is off')}>
+          {t('studio:addOns.skins.offlineBody', 'Switch the online catalog on under Browse to see the skins made for your apps.')}
+        </Alert>
+      )}
+      {data.refusal !== null && (
+        <Alert tone="warn" title={t('studio:addOns.skins.stale', 'The catalog could not be reached')}>
+          {t('studio:addOns.skins.staleBody', 'These are the skins it listed last time.')}
+        </Alert>
+      )}
+      {error !== null && <Alert tone="danger" title={t('studio:addOns.error', 'Something went wrong')}>{error}</Alert>}
+      {done !== null && <Alert tone="pos" title={done} />}
+      {changed !== null && (
+        <Alert tone="info" title={t('studio:addOns.skins.switchDone', 'Every install of {app} now follows this choice', { app: changed.appKey })}>
+          <ul className="list-disc ps-5">
+            {changed.installs.map((install) => (
+              <li key={install.address}>
+                {install.keeps.length === 0
+                  ? t('studio:addOns.skins.switchAll', '{shop}: every surface', { shop: install.address })
+                  : t('studio:addOns.skins.switchKeeps', '{shop}: {kept} keep their own choice', { shop: install.address, kept: install.keeps.map((k) => k.id).join(', ') })}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
+      {data.skins.length === 0 && data.withdrawn.length === 0 ? (
+        <EmptyState icon={<Palette aria-hidden />} title={t('studio:addOns.skins.empty', 'No skins for your apps yet')} body={t('studio:addOns.skins.emptyBody', 'Skins made for the apps on this server will show here.')} />
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2" aria-label={t('studio:addOns.skins.listLabel', 'Skins')}>
+          {data.skins.map((skin) => {
+            const name = localized(skin.name, language());
+            const chosen = data.everyInstall[skin.app.key];
+            const isChosen = chosen?.key === skin.key;
+            const installed = skin.installed.includes(skin.version);
+            const update = !installed && skin.installed.length > 0;
+            return (
+              <li key={skin.key}>
+                <Card>
+                  <CardBody className="flex flex-col gap-2">
+                    {skin.shots[0] !== undefined && <img src={skin.shots[0].thumb ?? skin.shots[0].src} alt="" className="aspect-video w-full rounded-xl object-cover" loading="lazy" />}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-base font-semibold">{name}</h3>
+                      <Badge tone={skin.fit.fits ? 'pos' : 'neutral'}>{skin.fit.fits ? t('studio:addOns.skins.fitsChip', 'Fits') : t('studio:addOns.skins.noFitChip', 'Does not fit')}</Badge>
+                    </div>
+                    <p className="text-sm text-fg-muted">{localized(skin.tagline, language())}</p>
+                    <p className="text-sm">{t('studio:addOns.skins.publishedBy', 'Published by {author}, reviewed and approved by Adminium', { author: skin.author.name })}</p>
+                    {skin.languages.length > 0 && <p className="text-xs text-fg-subtle">{t('studio:addOns.skins.languages', 'In full: {languages}', { languages: skin.languages.join(', ') })}</p>}
+                    <p className="text-xs text-fg-subtle">{fitLine(skin)}</p>
+                    {skin.fit.fits && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {!installed && (
+                          <Button
+                            size="sm"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              void act(skin.key, async () => {
+                                await download(skin);
+                                await useSkinOn(skin.key, skin.version, 'all');
+                                setDone(update ? t('studio:addOns.skins.updated', '{name} {version} is installed', { name, version: skin.version }) : t('studio:addOns.skins.installed', '{name} is installed on every {app} shop', { name, app: skin.app.key }));
+                              })
+                            }
+                          >
+                            {update ? t('studio:addOns.skins.update', 'Update to {version}', { version: skin.version }) : t('studio:addOns.skins.install', 'Install')}
+                          </Button>
+                        )}
+                        {installed && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              void act(skin.key, async () => {
+                                const { url } = await previewOnShop(skin.app.key, `${skin.key}@${skin.version}`);
+                                window.open(url, '_blank', 'noopener');
+                              })
+                            }
+                          >
+                            {t('studio:addOns.skins.preview', 'Preview on my shop')}
+                          </Button>
+                        )}
+                        {installed && (
+                          <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => setConfirm({ skin, on: !isChosen })}>
+                            {isChosen ? t('studio:addOns.skins.switchOff', 'Stop using it on every install') : t('studio:addOns.skins.switchOn', 'Use on every install of {app}', { app: skin.app.key })}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </CardBody>
+                </Card>
+              </li>
+            );
+          })}
+          {data.withdrawn.map((gone) => (
+            <li key={gone.key}>
+              <Card>
+                <CardBody className="flex flex-col gap-1">
+                  <h3 className="text-base font-semibold">{gone.key}</h3>
+                  <p className="text-sm">{t('studio:addOns.skins.withdrawn', 'Withdrawn from the catalog: {reason}', { reason: gone.reason })}</p>
+                  <p className="text-xs text-fg-subtle">{t('studio:addOns.skins.withdrawnKeeps', 'Shops that wear it keep it; it can no longer be installed.')}</p>
+                </CardBody>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {confirm !== null && (
+        <Modal open onOpenChange={(open) => (open ? undefined : setConfirm(null))}>
+          <ModalHeader
+            title={confirm.on ? t('studio:addOns.skins.confirmOnTitle', 'Use {name} on every install of {app}?', { name: localized(confirm.skin.name, language()), app: confirm.skin.app.key }) : t('studio:addOns.skins.confirmOffTitle', 'Stop using it on every install?')}
+            closeLabel={t('studio:addOns.confirm.close', 'Close')}
+          />
+          <ModalBody>
+            {confirm.on
+              ? t('studio:addOns.skins.confirmOnBody', 'Every shop of this app wears it on each page that follows its shop’s choice. A page with a skin of its own keeps it. Nothing is lost: switching it off brings back each shop’s own choice.')
+              : t('studio:addOns.skins.confirmOffBody', 'Each shop goes back to its own choice.')}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setConfirm(null)}>
+              {t('studio:addOns.skins.cancel', 'Cancel')}
+            </Button>
+            <Button
+              onClick={() => {
+                const { skin, on } = confirm;
+                setConfirm(null);
+                void act(skin.key, async () => {
+                  setChanged(await setEveryInstall(skin.app.key, on ? { key: skin.key, version: skin.version } : null));
+                });
+              }}
+            >
+              {confirm.on ? t('studio:addOns.skins.confirmOn', 'Use on every install') : t('studio:addOns.skins.confirmOff', 'Stop')}
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+    </div>
+  );
+}
