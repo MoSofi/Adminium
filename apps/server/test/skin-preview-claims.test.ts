@@ -61,7 +61,7 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
     h = await installInvoicing(dialect, {
       ...invoicingManifest([{ ref: 'products', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] }]),
       publicAccess: [{ table: 'products', methods: ['GET'], select: ['id', 'title'] }],
-      frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html' }],
+      frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html', skin: { contract: '1.0' } }],
     }, undefined, {
       'customer/index.html': '<!doctype html><html><head><title>Shop</title></head><body><div id="root"></div></body></html>',
       'customer/skin-contract.json': JSON.stringify(CONTRACT),
@@ -142,5 +142,30 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
     expect((await config(cookie)).json().skin).toBeUndefined();
     // Someone else's draft is not theirs to preview.
     expect((await staff('POST', '/surfaces/studio/customer-surfaces/main/preview', clerk, { skin: { draft: (again.json() as { draftId: string }).draftId } })).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('uses a skin on every install, chooses it for every install, and keeps its last copy while chosen', async () => {
+    const use = await staff('POST', '/add-ons/skins/local-kiln-skin/use', desk, { version: '1.0.0', installs: 'all' });
+    expect(use.statusCode, use.body).toBe(200);
+    expect((use.json() as { app: string; installs: { address: string }[] }).installs.map((i) => i.address)).toEqual(['studio']);
+    // Another app's skin, an address of another app: refused.
+    expect((await staff('POST', '/add-ons/skins/local-elsewhere-skin/use', desk, { version: '1.0.0', installs: ['studio'] })).statusCode).toBe(422);
+
+    // The switch needs both permissions: the clerk has neither.
+    expect((await staff('PUT', '/add-ons/skins/every-install/studio', clerk, { skin: { key: 'local-kiln-skin', version: '1.0.0' } })).statusCode).toBe(403);
+    expect((await staff('PUT', '/add-ons/skins/every-install/studio', desk, { skin: { key: 'local-elsewhere-skin', version: '1.0.0' } })).statusCode).toBe(404);
+    const on = await staff('PUT', '/add-ons/skins/every-install/studio', desk, { skin: { key: 'local-kiln-skin', version: '1.0.0' } });
+    expect(on.statusCode, on.body).toBe(200);
+    expect(on.json()).toMatchObject({ appKey: 'studio', skin: { key: 'local-kiln-skin', version: '1.0.0' }, installs: [{ address: 'studio', follows: ['main'], keeps: [] }] });
+    const worn = (await config()).json().skin as { key: string; set?: string };
+    expect([worn.key, worn.set]).toEqual(['local-kiln-skin', 'server']);
+
+    // Its last copy can't be uninstalled while chosen.
+    const gone = await app().inject({ method: 'DELETE', url: '/api/v1/add-ons/local-kiln-skin', headers: { cookie: desk }, payload: {} });
+    expect(gone.statusCode, gone.body).toBe(409);
+    expect(gone.body).toContain('SKIN_FOR_EVERY_INSTALL');
+
+    const off = await staff('PUT', '/add-ons/skins/every-install/studio', desk, { skin: null });
+    expect((off.json() as { skin: unknown }).skin).toBeNull();
   });
 });
