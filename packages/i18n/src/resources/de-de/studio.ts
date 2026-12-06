@@ -266,7 +266,8 @@ export default {
       "confirmOff": "Beenden",
       "tabsLabel": "Add-ons und Skins",
       "tabAddOns": "Add-ons",
-      "tab": "Skins"
+      "tab": "Skins",
+      "chip": "Skin"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "Seite speichern",
     "preview": "Website ansehen",
     "previewHelp": "Die Vorschau öffnet sich in einem neuen Tab für einige Stunden, für Personen mit Mitarbeiterzugang zu dieser App. Bestellungen in der Vorschau sind echt.",
-    "previewNoDomain": "Ordnen Sie dieser Oberfläche eine Domain zu, um sie anzusehen."
+    "previewNoDomain": "Ordnen Sie dieser Oberfläche eine Domain zu, um sie anzusehen.",
+    "skinServer": "Für jede Installation dieser App unter Add-ons › Skins gewählt: {skin}"
   },
   "appSettings": {
     "notInstalled": "Diese App ist nicht installiert",

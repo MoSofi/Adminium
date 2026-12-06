@@ -266,7 +266,8 @@ export default {
       "confirmOff": "停止",
       "tabsLabel": "附加元件和外觀",
       "tabAddOns": "附加元件",
-      "tab": "外觀"
+      "tab": "外觀",
+      "chip": "外觀"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "儲存頁面",
     "preview": "預覽網站",
     "previewHelp": "預覽會在新分頁中開啟幾個小時，僅供擁有此應用程式員工權限的人使用。預覽期間下的訂單是真實的。",
-    "previewNoDomain": "為此介面綁定網域後即可預覽。"
+    "previewNoDomain": "為此介面綁定網域後即可預覽。",
+    "skinServer": "已在「附加元件 › 外觀」中為此應用程式的每個安裝選擇：{skin}"
   },
   "appSettings": {
     "notInstalled": "此應用程式未安裝",

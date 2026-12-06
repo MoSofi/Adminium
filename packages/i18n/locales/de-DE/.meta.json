@@ -26791,6 +26791,10 @@
     "status": "mt",
     "srcHash": "77dfd2135f4d"
   },
+  "studio.addOns.skins.chip": {
+    "status": "src",
+    "srcHash": "8f57bd613278"
+  },
   "studio.addOns.skins.confirmOff": {
     "status": "mt",
     "srcHash": "9e253470c876"
@@ -48134,6 +48138,10 @@
   "studio.surfacesCard.skinNone": {
     "status": "mt",
     "srcHash": "f1adf8caa528"
+  },
+  "studio.surfacesCard.skinServer": {
+    "status": "mt",
+    "srcHash": "f6994c789c38"
   },
   "studio.surfacesCard.soonHelp": {
     "status": "mt",

@@ -24,10 +24,12 @@ let surfaces: CustomerSurfaceDto[];
 let domains: Record<string, SurfaceDomainTarget>;
 let members: { id: string; email: string; invitedAt: number }[];
 let calls: { method: string; url: string; body?: unknown }[];
+let everyInstall: { key: string; version: string } | null = null;
 
 beforeEach(async () => {
   await installTestI18n();
   calls = [];
+  everyInstall = null;
   surfaces = [
     { id: 'main', name: null, audience: 'open', open: true, domains: ['shop.example', 'www.shop.example'], primary: 'shop.example', members: 0, soon: null },
     { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop', domains: ['trade.shop.example'], primary: 'trade.shop.example', members: 1, soon: null },
@@ -55,7 +57,7 @@ beforeEach(async () => {
         });
         return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8 });
       }
-      if (url.endsWith('/surfaces/maker/customer-surfaces')) return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8 });
+      if (url.endsWith('/surfaces/maker/customer-surfaces')) return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8, everyInstall });
       if (url.endsWith('/surfaces/domains') && method === 'PUT') return jsonResponse(200, body as Record<string, unknown>);
       if (url.endsWith('/api/v1/surfaces')) return jsonResponse(200, { surfaces: [], domains, instances: {} });
       if (url.endsWith('/customer-surfaces/trade/members') && method === 'POST') {
@@ -101,6 +103,18 @@ describe('the Customer surfaces card', () => {
     expect((trade.getByLabelText('Who can open it') as HTMLSelectElement).value).toBe('group');
     expect((trade.getByLabelText('Skin') as HTMLSelectElement).value).toBe('local-workshop');
     expect(await trade.findByText('buyer@trade.example')).toBeTruthy();
+  });
+
+  it('locks the skin of a surface that follows its install while a skin is chosen for every install', async () => {
+    everyInstall = { key: 'skin-maker-glaze', version: '1.0.0' };
+    card();
+    const main = await article('Birch Row');
+    const select = main.getByLabelText('Skin') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(main.getByText('Chosen for every install of this app in Add-ons › Skins: skin-maker-glaze')).toBeTruthy();
+    // A surface with its own pick keeps it, and may change it.
+    const trade = await article('Trade');
+    expect((trade.getByLabelText('Skin') as HTMLSelectElement).disabled).toBe(false);
   });
 
   it('makes a domain its surface’s primary, and moves one to another surface', async () => {

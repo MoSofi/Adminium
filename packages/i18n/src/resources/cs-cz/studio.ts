@@ -266,7 +266,8 @@ export default {
       "confirmOff": "Přestat",
       "tabsLabel": "Doplňky a vzhledy",
       "tabAddOns": "Doplňky",
-      "tab": "Vzhledy"
+      "tab": "Vzhledy",
+      "chip": "Vzhled"
     }
   },
   "capability": {
@@ -3705,7 +3706,8 @@ export default {
     "soonSave": "Uložit stránku",
     "preview": "Náhled webu",
     "previewHelp": "Náhled se otevře na nové kartě na několik hodin, pro lidi s přístupem personálu k této aplikaci. Objednávky během náhledu jsou skutečné.",
-    "previewNoDomain": "Pro náhled přiřaďte tomuto rozhraní doménu."
+    "previewNoDomain": "Pro náhled přiřaďte tomuto rozhraní doménu.",
+    "skinServer": "Vybráno pro každou instalaci této aplikace v Doplňky › Vzhledy: {skin}"
   },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",

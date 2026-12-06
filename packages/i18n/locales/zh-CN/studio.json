@@ -256,7 +256,8 @@
       "confirmOff": "停止",
       "tabsLabel": "附加组件和皮肤",
       "tabAddOns": "附加组件",
-      "tab": "皮肤"
+      "tab": "皮肤",
+      "chip": "皮肤"
     }
   },
   "capability": {
@@ -3695,7 +3696,8 @@
     "soonSave": "保存页面",
     "preview": "预览网站",
     "previewHelp": "预览会在新标签页中打开几个小时，仅供拥有此应用员工权限的人使用。预览期间下的订单是真实的。",
-    "previewNoDomain": "为此界面绑定域名后即可预览。"
+    "previewNoDomain": "为此界面绑定域名后即可预览。",
+    "skinServer": "已在“附加组件 › 皮肤”中为此应用的每个安装选择：{skin}"
   },
   "appSettings": {
     "notInstalled": "此应用未安装",
