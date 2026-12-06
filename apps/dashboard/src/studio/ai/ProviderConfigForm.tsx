@@ -296,6 +296,30 @@ export function ProviderConfigForm({
         </p>
       </div>
 
+      {/* A model the server's environment names, with nothing saved here: the one in use, so it can be tested
+          like a saved one (the routes fall back to it). Saving a provider below takes its place. */}
+      {config.provider === null && config.environment?.inUse === true && config.environment.selected !== null ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4" data-testid="ai-environment-model">
+          <p className="m-0 text-body-sm text-fg">
+            {t('studio:settingsAi.environment.inUse', 'This server uses {model}, set in its environment. A provider saved below takes its place.', {
+              model: config.environment.selected,
+            })}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" disabled={testMutation.isPending} loading={testMutation.isPending} onClick={() => testMutation.mutate()}>
+              {t('studio:settingsAi.test', 'Test connection')}
+            </Button>
+            {assistantName === undefined ? null : (
+              <Button variant="secondary" disabled={assistantTest.isPending} loading={assistantTest.isPending} onClick={() => assistantTest.mutate()}>
+                {t('studio:settingsAi.assistantTest.button', 'Test {name} with this model', { name: assistantName })}
+              </Button>
+            )}
+          </div>
+          <TestResult mutation={testMutation} />
+          {assistantName === undefined ? null : <AssistantTestResult mutation={assistantTest} name={assistantName} />}
+        </div>
+      ) : null}
+
       {/* Never hide, always explain (`Empty States.dc.html`): an
           air-gapped install keeps the whole form visible and readable, and says
           why saving a key here would buy nothing. The copy-paste round-trip

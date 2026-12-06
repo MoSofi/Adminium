@@ -2730,6 +2730,9 @@
       "what": "Each picture the Designer makes is charged to the account of the key it is made with. The service is chosen in the Designer’s picture dialog.",
       "zero": "0 turns making pictures off",
       "save": "Save"
+    },
+    "environment": {
+      "inUse": "This server uses {model}, set in its environment. A provider saved below takes its place."
     }
   },
   "settingsHub": {

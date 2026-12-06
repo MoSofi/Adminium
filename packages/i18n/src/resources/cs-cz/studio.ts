@@ -2740,6 +2740,9 @@ export default {
       "what": "Každý obrázek, který Designer vytvoří, se účtuje na účet klíče, se kterým byl vytvořen. Služba se vybírá v dialogu obrázků v Designeru.",
       "zero": "0 vytváření obrázků vypne",
       "save": "Uložit"
+    },
+    "environment": {
+      "inUse": "Tento server používá {model}, nastavený v jeho prostředí. Poskytovatel uložený níže jej nahradí."
     }
   },
   "settingsHub": {

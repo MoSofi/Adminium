@@ -71,6 +71,11 @@ export interface LlmConfig {
    * reached at one. Locked, the form shows them read-only. Absent from an older server.
    */
   locks?: { baseUrl: { allowed: boolean; reason: string | null }; customProviders: { allowed: boolean; reason: string | null } };
+  /**
+   * What the server's environment names (`ADMINIUM_AI_*`): `selected` is `<provider>/<model>`, and
+   * `inUse` is true when nothing is saved here and that model is the one in use. Absent from an older server.
+   */
+  environment?: { selected: string | null; inUse: boolean };
 }
 
 /**

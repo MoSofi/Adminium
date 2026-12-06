@@ -2730,6 +2730,9 @@
       "what": "Hvert billede, Designeren laver, betales af kontoen for den nøgle, det laves med. Tjenesten vælges i Designerens billeddialog.",
       "zero": "0 slår billeder fra",
       "save": "Gem"
+    },
+    "environment": {
+      "inUse": "Denne server bruger {model}, angivet i dens miljø. En udbyder, der gemmes nedenfor, træder i stedet."
     }
   },
   "settingsHub": {

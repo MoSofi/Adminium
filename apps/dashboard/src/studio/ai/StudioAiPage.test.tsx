@@ -9,7 +9,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { Suspense } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -302,6 +302,24 @@ describe('StudioAiPage', () => {
     await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
     await user.click(button);
     expect(await screen.findByText(/This model can run Milo\. 2 rounds, 3,100 ms\./)).toBeDefined();
+  });
+
+  it('tests the model the server’s environment names, with nothing saved here', async () => {
+    const user = userEvent.setup();
+    renderPage({ config: makeConfig({ environment: { selected: 'anthropic/claude-haiku-5-5', inUse: true } }) });
+    const block = await screen.findByTestId('ai-environment-model');
+    expect(block.textContent).toContain('This server uses anthropic/claude-haiku-5-5, set in its environment.');
+
+    await user.click(within(block).getByRole('button', { name: 'Test connection' }));
+    expect(await within(block).findByText(/Connected to claude-sonnet-5-5 in 87 ms/)).toBeDefined();
+    await user.click(within(block).getByRole('button', { name: 'Test Milo with this model' }));
+    expect(await within(block).findByText(/This model can run Milo\./)).toBeDefined();
+  });
+
+  it('shows no environment model when a provider is saved, or the environment names none', async () => {
+    renderPage({ config: makeConfig({ provider: 'anthropic', model: 'claude-sonnet-5-5', apiKeySet: true, apiKeyLast4: '1234', environment: { selected: 'anthropic/claude-haiku-5-5', inUse: false } }) });
+    await screen.findByRole('heading', { name: 'Configure Anthropic' });
+    expect(screen.queryByTestId('ai-environment-model')).toBeNull();
   });
 
   it('names a model that answers but cannot run the assistant', async () => {

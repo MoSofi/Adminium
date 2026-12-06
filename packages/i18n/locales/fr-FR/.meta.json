@@ -45211,6 +45211,10 @@
     "status": "src",
     "srcHash": "c7b22145f13e"
   },
+  "studio.settingsAi.environment.inUse": {
+    "status": "mt",
+    "srcHash": "c4c112be9b5c"
+  },
   "studio.settingsAi.field.baseUrl": {
     "srcHash": "1dbd61f556fe",
     "status": "mt"

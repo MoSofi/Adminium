@@ -2740,6 +2740,9 @@ export default {
       "what": "Jedes Bild, das der Designer erstellt, wird dem Konto des Schlüssels berechnet, mit dem es erstellt wird. Der Dienst wird im Bilderdialog des Designers ausgewählt.",
       "zero": "0 schaltet das Erstellen von Bildern aus",
       "save": "Speichern"
+    },
+    "environment": {
+      "inUse": "Dieser Server verwendet {model}, festgelegt in seiner Umgebung. Ein unten gespeicherter Anbieter tritt an seine Stelle."
     }
   },
   "settingsHub": {

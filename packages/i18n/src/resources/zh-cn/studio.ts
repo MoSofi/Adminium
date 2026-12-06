@@ -2740,6 +2740,9 @@ export default {
       "what": "Designer 生成的每张图片，都会向生成时所用密钥的账户计费。服务在 Designer 的图片对话框中选择。",
       "zero": "0 表示关闭图片生成",
       "save": "保存"
+    },
+    "environment": {
+      "inUse": "此服务器使用 {model}，在其环境中设置。下方保存的提供方将取而代之。"
     }
   },
   "settingsHub": {

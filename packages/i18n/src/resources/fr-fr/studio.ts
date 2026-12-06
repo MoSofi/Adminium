@@ -2740,6 +2740,9 @@ export default {
       "what": "Chaque image créée par le Designer est facturée sur le compte de la clé utilisée pour la créer. Le service se choisit dans la fenêtre Images du Designer.",
       "zero": "0 désactive la création d’images",
       "save": "Enregistrer"
+    },
+    "environment": {
+      "inUse": "Ce serveur utilise {model}, défini dans son environnement. Un fournisseur enregistré ci-dessous le remplace."
     }
   },
   "settingsHub": {

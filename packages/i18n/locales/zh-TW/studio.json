@@ -2730,6 +2730,9 @@
       "what": "Designer 生成的每張圖片，都會向生成時所用金鑰的帳戶計費。服務在 Designer 的圖片對話框中選擇。",
       "zero": "0 表示關閉圖片生成",
       "save": "儲存"
+    },
+    "environment": {
+      "inUse": "此伺服器使用 {model}，於其環境中設定。下方儲存的提供者將取而代之。"
     }
   },
   "settingsHub": {
