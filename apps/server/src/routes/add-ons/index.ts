@@ -111,6 +111,7 @@ import {
   pickLocalized,
   type CatalogClient,
 } from '../../add-ons/catalog.js';
+import { readSkinsCache, writeSkinsCache } from '../../skins/catalog.js';
 import { addOnHttpClientFor } from '../../add-ons/egress.js';
 import {
   addOnManifestFromStore,
@@ -146,6 +147,7 @@ import type { AddOnStore, StagedPackage } from '../../add-ons/store.js';
 import { refusalReason, uploadRefusalMessage } from '../../add-ons/upload-refusal.js';
 import {
   addOnEntryFromCache,
+  downloadableFromCache,
   enqueueAddOnDownload,
   CATALOG_REFRESH_KIND,
   enqueueCatalogRefresh,
@@ -184,6 +186,8 @@ import {
   downloadAddOnBody,
   downloadAddOnReply,
   refreshCatalogReply,
+  skinsQuery,
+  skinsReply,
   stagedPackageReply,
   stagedParams,
   startOAuthBody,
@@ -1462,6 +1466,43 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /*
+     * THE SKINS CATALOG (`skins/catalog.ts`): what Studio's Skins view lists.
+     * Fetched when someone opens Skins (`?refresh=true`) or when no list is
+     * kept, behind the add-on catalogue's own switches; the kept list is what
+     * a skin's download is checked against. `?app=` keeps the skins for those
+     * apps; the list kept is always the whole one.
+     */
+    app.get(
+      '/add-ons/skins',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        schema: { querystring: skinsQuery, response: { 200: skinsReply } },
+      },
+      async (request) => {
+        const apps = (request.query.app ?? '').split(',').map((a) => a.trim()).filter((a) => a !== '');
+        const online = (await deps.catalog?.isEnabled()) ?? false;
+        let catalog = await readSkinsCache(deps.store);
+        let refusal: string | null = null;
+        if (online && deps.catalog?.fetchSkins !== undefined && (request.query.refresh === 'true' || catalog === null)) {
+          try {
+            catalog = await deps.catalog.fetchSkins([]);
+            await writeSkinsCache(deps.store, catalog);
+          } catch (error) {
+            refusal = error instanceof AddOnCatalogError ? error.reason : 'UNKNOWN';
+          }
+        }
+        const forApps = <T extends { app: unknown }>(rows: readonly T[], appOf: (row: T) => string) => (apps.length === 0 ? [...rows] : rows.filter((row) => apps.includes(appOf(row))));
+        return {
+          online,
+          fetchedAt: catalog?.fetchedAt ?? null,
+          refusal,
+          skins: forApps(catalog?.skins ?? [], (s) => s.app.key),
+          withdrawn: forApps(catalog?.withdrawn ?? [], (w) => w.app),
+        };
+      },
+    );
+
     app.post(
       '/add-ons/catalog/refresh',
       {
@@ -1511,7 +1552,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
          */
         let entry;
         try {
-          entry = await addOnEntryFromCache(deps.store, key, version);
+          entry = await downloadableFromCache({ meta: deps.meta, store: deps.store }, key, version);
         } catch (error) {
           if (error instanceof AddOnCatalogError) {
             throw new ValidationFailedError(error.message, { code: error.reason });

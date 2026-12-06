@@ -55,6 +55,7 @@ import {
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
+import { parseSkinsDocument, SKINS_ENDPOINT, SKINS_FORMAT, skinsUrl, type SkinsCatalog } from '../skins/catalog.js';
 import { APP_VERSION } from '../version.js';
 
 /**
@@ -629,6 +630,8 @@ export interface CatalogClientDeps {
    */
   networkFeatures: boolean;
   endpoint?: string | undefined;
+  /** Tests only; production always reads {@link SKINS_ENDPOINT}. */
+  skinsEndpoint?: string | undefined;
   /** Tests only; production always downloads from {@link DOWNLOAD_HOST}. */
   downloadBase?: string | undefined;
   /** Injected so tests can observe calls; defaults to the global fetch. */
@@ -664,6 +667,12 @@ export interface CatalogClient {
    * here — this returns bytes, never a verdict on them.
    */
   fetchTarball(entry: Pick<CatalogEntry, 'key' | 'version'>, signal?: AbortSignal): Promise<Uint8Array>;
+  /**
+   * The skins list for these apps (`skins/catalog.ts`): behind the same two
+   * switches, through the same transport. Optional so a test's catalogue
+   * stand-in need not have one.
+   */
+  fetchSkins?(apps: readonly string[], signal?: AbortSignal): Promise<SkinsCatalog>;
 }
 
 export function createCatalogClient(deps: CatalogClientDeps): CatalogClient {
@@ -733,6 +742,20 @@ export function createCatalogClient(deps: CatalogClientDeps): CatalogClient {
         throw new AddOnCatalogError('CATALOG_MALFORMED', `${endpoint} did not answer in ${MARKETPLACE_FORMAT}`);
       }
       return addOnCatalogFromShelf(shelf);
+    },
+
+    async fetchSkins(apps, signal) {
+      await assertEnabled();
+      const { bytes } = await request(skinsUrl(apps, APP_VERSION, deps.skinsEndpoint ?? SKINS_ENDPOINT), 'application/json', MAX_CATALOG_BYTES, 'CATALOG_UNREACHABLE', signal);
+      let body: unknown;
+      try {
+        body = JSON.parse(Buffer.from(bytes).toString('utf8'));
+      } catch (err) {
+        throw new AddOnCatalogError('CATALOG_UNREACHABLE', `the skins list did not return JSON: ${String(err)}`);
+      }
+      const parsed = parseSkinsDocument(body, Date.now());
+      if (parsed === null) throw new AddOnCatalogError('CATALOG_MALFORMED', `the skins list did not answer in ${SKINS_FORMAT}`);
+      return parsed;
     },
 
     async fetchTarball(entry, signal) {
