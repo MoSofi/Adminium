@@ -26787,6 +26787,158 @@
     "status": "mt",
     "srcHash": "a93a539767d5"
   },
+  "studio.addOns.skins.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "studio.addOns.skins.confirmOff": {
+    "status": "mt",
+    "srcHash": "9e253470c876"
+  },
+  "studio.addOns.skins.confirmOffBody": {
+    "status": "mt",
+    "srcHash": "23818d205f89"
+  },
+  "studio.addOns.skins.confirmOffTitle": {
+    "status": "mt",
+    "srcHash": "09e6153e9424"
+  },
+  "studio.addOns.skins.confirmOn": {
+    "status": "mt",
+    "srcHash": "a03bb50e4634"
+  },
+  "studio.addOns.skins.confirmOnBody": {
+    "status": "mt",
+    "srcHash": "89af4868030e"
+  },
+  "studio.addOns.skins.confirmOnTitle": {
+    "status": "mt",
+    "srcHash": "aedb530ec63c"
+  },
+  "studio.addOns.skins.empty": {
+    "status": "mt",
+    "srcHash": "cc300e68e6de"
+  },
+  "studio.addOns.skins.emptyBody": {
+    "status": "mt",
+    "srcHash": "9f4832b7e07f"
+  },
+  "studio.addOns.skins.fits": {
+    "status": "mt",
+    "srcHash": "76d8db9c3525"
+  },
+  "studio.addOns.skins.fitsChip": {
+    "status": "mt",
+    "srcHash": "c724782af11c"
+  },
+  "studio.addOns.skins.install": {
+    "status": "mt",
+    "srcHash": "fd6c3ebf7bef"
+  },
+  "studio.addOns.skins.installed": {
+    "status": "mt",
+    "srcHash": "5b1560ed4eca"
+  },
+  "studio.addOns.skins.languages": {
+    "status": "mt",
+    "srcHash": "c9801b506d9e"
+  },
+  "studio.addOns.skins.listLabel": {
+    "status": "src",
+    "srcHash": "3e03229d39e4"
+  },
+  "studio.addOns.skins.loading": {
+    "status": "mt",
+    "srcHash": "39f2332f7604"
+  },
+  "studio.addOns.skins.needsUpdate": {
+    "status": "mt",
+    "srcHash": "b058d3a68087"
+  },
+  "studio.addOns.skins.noApp": {
+    "status": "mt",
+    "srcHash": "eadd6e259083"
+  },
+  "studio.addOns.skins.noFitChip": {
+    "status": "mt",
+    "srcHash": "087b637f3add"
+  },
+  "studio.addOns.skins.offline": {
+    "status": "mt",
+    "srcHash": "79e3f793d4b7"
+  },
+  "studio.addOns.skins.offlineBody": {
+    "status": "mt",
+    "srcHash": "2b43693e28e2"
+  },
+  "studio.addOns.skins.preview": {
+    "status": "mt",
+    "srcHash": "54b66b3bc808"
+  },
+  "studio.addOns.skins.publishedBy": {
+    "status": "mt",
+    "srcHash": "d5209f65ed54"
+  },
+  "studio.addOns.skins.stale": {
+    "status": "mt",
+    "srcHash": "145f9926a282"
+  },
+  "studio.addOns.skins.staleBody": {
+    "status": "mt",
+    "srcHash": "fb555d53c96c"
+  },
+  "studio.addOns.skins.switchAll": {
+    "status": "mt",
+    "srcHash": "237958337f90"
+  },
+  "studio.addOns.skins.switchDone": {
+    "status": "mt",
+    "srcHash": "94c4bafbaaf1"
+  },
+  "studio.addOns.skins.switchKeeps": {
+    "status": "mt",
+    "srcHash": "e561876ad165"
+  },
+  "studio.addOns.skins.switchOff": {
+    "status": "mt",
+    "srcHash": "fa0016a3aa69"
+  },
+  "studio.addOns.skins.switchOn": {
+    "status": "mt",
+    "srcHash": "4bfbd96bf3ea"
+  },
+  "studio.addOns.skins.tab": {
+    "status": "src",
+    "srcHash": "3e03229d39e4"
+  },
+  "studio.addOns.skins.tabAddOns": {
+    "status": "src",
+    "srcHash": "41b634ed2413"
+  },
+  "studio.addOns.skins.tabsLabel": {
+    "status": "mt",
+    "srcHash": "0e35897971b5"
+  },
+  "studio.addOns.skins.unreachable": {
+    "status": "mt",
+    "srcHash": "3d862fb9b783"
+  },
+  "studio.addOns.skins.update": {
+    "status": "mt",
+    "srcHash": "ac9d89181b1c"
+  },
+  "studio.addOns.skins.updated": {
+    "status": "mt",
+    "srcHash": "d73c72827759"
+  },
+  "studio.addOns.skins.withdrawn": {
+    "status": "mt",
+    "srcHash": "1b5e3d0e2ae2"
+  },
+  "studio.addOns.skins.withdrawnKeeps": {
+    "status": "mt",
+    "srcHash": "800baf9a54cd"
+  },
   "studio.addOns.subtitle": {
     "status": "mt",
     "srcHash": "fc64ec561f56"
