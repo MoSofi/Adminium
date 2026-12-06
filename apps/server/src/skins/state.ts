@@ -186,6 +186,8 @@ export interface SkinConfigEntry {
   base: string;
   data: { path: string; integrity: string };
   files: Record<string, string>;
+  /** `server`: worn because the server's admin chose it for every install of the app (the every-install switch). */
+  set?: 'server';
 }
 
 /** The config entry for a package whose verdict is ok, its files under `base`. */

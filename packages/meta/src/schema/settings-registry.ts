@@ -565,6 +565,19 @@ export const SETTINGS_REGISTRY = {
     {},
     'Customer addresses that answer a coming-soon page, with the owner’s message and opening day',
   ),
+  /*
+   * The every-install switch of Studio's Skins view: per app, the skin
+   * package (key and exact version) every install of that app wears, on
+   * each surface set to "Same as the install". A read-time override
+   * (`plugins/surfaces.ts`, `skinPackageOf`): no install's own pick is
+   * rewritten, so switching it off brings each install's own choice back.
+   * Not portable: the packages it names are this server's.
+   */
+  'skins.everyInstall': def<Record<string, { key: string; version: string }>>(
+    z.record(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict()),
+    {},
+    'Per app, the skin package every install of it wears on surfaces that follow the install',
+  ),
   'auth.passwordMinLength': def(z.number().int().min(8).max(128), 10, 'Minimum password length', P),
   'email.smtp': def<z.infer<typeof smtpSchema>>(smtpSchema, null, 'SMTP transport; email features degrade gracefully when unset', { secret: true, portable: true }),
   // ── email documents ───────────────────────────────────────────────────────

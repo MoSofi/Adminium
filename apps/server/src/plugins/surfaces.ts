@@ -1223,9 +1223,24 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * now, nothing stored). Its files are served beside this mount, so a
      * partner's shop on its own domain reads them from that domain.
      */
-    async function skinPackageOf(appKey: string, hostInstall: string | null, pick?: string | null): Promise<{ key: string; version: string; document: unknown } | null> {
+    async function skinPackageOf(appKey: string, hostInstall: string | null, pick?: string | null): Promise<{ key: string; version: string; document: unknown; set?: 'server' } | null> {
       const metaDb = opts.metaDb;
       if (metaDb === undefined || hostInstall === null || pick === null) return null;
+      /*
+       * THE EVERY-INSTALL SWITCH: the server's admin chose one skin for every
+       * install of this app. A read-time override: it is worn on each surface
+       * that follows its install (no pick of its own), in place of whatever is
+       * attached there; a surface that picked something keeps it, and nothing
+       * stored changes, so switching it off brings each install's own back.
+       */
+      if (pick === undefined) {
+        const chosen = (await settingsRepo(metaDb).get('skins.everyInstall'))[appKey];
+        if (chosen !== undefined) {
+          const row = await metaDb.db.selectFrom('adminium_manifests').select(['manifest']).where('manifestKey', '=', chosen.key).where('version', '=', chosen.version).where('kind', '=', 'add-on').where('status', '=', 'installed').executeTakeFirst();
+          const document = row === undefined ? null : readJson<unknown>(row.manifest);
+          if (document !== null && skinBlockOf(document) !== null) return { key: chosen.key, version: chosen.version, document, set: 'server' };
+        }
+      }
       const rows = await metaDb.db
         .selectFrom('adminium_manifest_attachments as a')
         .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
@@ -1333,7 +1348,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const state = await skinStateFor(appKey, hostInstall, request, surface.skin, claim);
       // Held for the operator's check: the shop draws its own look until the check passes.
       if (state === null || !state.verdict.ok || state.held !== null) return null;
-      return skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
+      const entry = skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
+      return (state.pkg as { set?: 'server' }).set === 'server' ? { ...entry, set: 'server' } : entry;
     }
     app.decorate('skinStateFor', skinStateFor);
 

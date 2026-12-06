@@ -662,6 +662,20 @@ export const catalogBrowseReply = z.object({
 
 export const refreshCatalogReply = z.object({ jobId: z.string() });
 
+/** "Use on…": a staged skin package, and the installs (addresses: `<app>` or `<app>~<slug>`) to wear it. */
+export const useSkinBody = z.object({ version: z.string().min(1).max(64), installs: z.array(z.string().min(1).max(160)).min(1).max(200) }).strict();
+export const useSkinReply = z.object({ key: z.string(), version: z.string(), app: z.string(), installs: z.array(z.object({ address: z.string(), change: z.enum(['installed', 'attached', 'enabled', 'unchanged']) })) });
+
+/** The every-install switch: a skin package for every install of the app, or off. */
+export const everyInstallParams = z.object({ appKey: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/) });
+export const everyInstallBody = z.object({ skin: z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict().nullable() }).strict();
+export const everyInstallReply = z.object({
+  appKey: z.string(),
+  skin: z.object({ key: z.string(), version: z.string() }).nullable(),
+  /** Each install of the app: the surfaces it reaches, and those keeping their own pick. */
+  installs: z.array(z.object({ address: z.string(), follows: z.array(z.string()), keeps: z.array(z.object({ id: z.string(), skin: z.string().nullable() })) })),
+});
+
 /** `GET /add-ons/skins`: the apps to keep skins for, and whether to fetch the list again. */
 export const skinsQuery = z.object({ app: z.string().max(2000).optional(), refresh: z.enum(['true', 'false']).optional() }).strict();
 export const skinsReply = z.object({

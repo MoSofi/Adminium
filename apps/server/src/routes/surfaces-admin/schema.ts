@@ -216,6 +216,8 @@ export const customerSurfacesReply = z.object({
   /** The skin packages attached to this install, for each surface's Skin select. */
   skins: z.array(z.object({ key: z.string(), name: z.string() })),
   most: z.number().int(),
+  /** The skin the server's admin chose for every install of this app, worn on surfaces with no pick (Studio locks their select). */
+  everyInstall: z.object({ key: z.string(), version: z.string() }).nullable(),
 });
 
 export const customerSurfacesBody = z.object({
