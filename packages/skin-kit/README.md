@@ -13,7 +13,8 @@ What is in it:
 | `@adminiumjs/skin-kit` | Node and browsers | the `skin.json` envelope and block vocabulary, `validateSkin(skinJson, contract)`, the token set and its value grammars, the AA contrast checks, contract helpers (`parseContract`, `fits`, `diffContracts`), the page vocabulary (`validatePage`); for apps: `holdOwnerTheme`, `SHAPE_RADII`, `allowedFace`, `sectionOrder`, the shared prop types and `richOf`, `checkTarget`, `screenKindOf`, the locked faces and the contract button's names |
 | `@adminiumjs/skin-kit/loader` | browsers | `loadSkin` (2.5 s budget, integrity-checked fetches, the CSS filter through the browser's own parser), `applySkin`, `?skin=off` |
 | `@adminiumjs/skin-kit/react` | browsers | `SkinProvider` and `SkinSlot`: each slot drawn from its block tree in its own error boundary, the app's own controls placed but never changed; `PageView`, `SkinPage` and `skinPages` for pages (kit 1.1); `makeSlot`, `ContractButton`, `useHostShown`, `usePageHead` |
-| `@adminiumjs/skin-kit/testing` | Node | `checkSkin`, `checkSkinCss` (Playwright), `assertAdditive` for an app's released contracts, the hostile cases every app should refuse, and `contractConformance` with three checks of a drawn page |
+| `@adminiumjs/skin-kit/testing` | Node | `checkSkin`, `checkSkinCss` (Playwright), `assertAdditive` for an app's released contracts, the hostile cases every app should refuse, `contractConformance` with three checks of a drawn page, and `sameFace` |
+| `@adminiumjs/skin-kit/testing/dom` | browsers | the three checks of a drawn page and `sameFace`, with no Node module; `testing/dom.iife.js` is the same as one file a Playwright page adds (`AdminiumSkinKitDom`) |
 | `@adminiumjs/skin-kit/boot` | browsers | `createSkinBoot`: an app's skin start-up (load, apply, drop, re-read, the provider, the default link), screens failing closed |
 | `@adminiumjs/skin-kit/preview` | browsers | the Look preview handshake between an app's staff side and a customer tab it opened |
 | `@adminiumjs/skin-kit/page.css` | browsers | the look of a page drawn by `PageView`, on the shared tokens |
@@ -88,7 +89,8 @@ export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop
 - **The contract button.** Every press that creates a payment duty is `<ContractButton>Order and pay</ContractButton>`:
   the app's text face and its `--app-contract-bg`, `-fg`, `-edge`, `-ring` and `-radius` colours, no small capitals, no
   skin outline, and never the amount (show the total above it). Draw it outside every slot; import
-  `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page. It is never natively
+  `@adminiumjs/skin-kit/contract.css` once. `contractButtonProblems` checks a drawn page. An app with a built-in
+  look of its own pins it there too: `contractButtonCss(true, ':root[data-skin]')`. It is never natively
   disabled: `busy` keeps focus while a press runs, `unavailable` keeps it in the tab order with `aria-disabled` and
   the app's reason (`reasonId`) as its description, and swallows the press; `icon` is a decorative picture before the
   words, hidden from screen readers. Style the unavailable button with `.kit-contract[aria-disabled="true"]`: a

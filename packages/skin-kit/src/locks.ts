@@ -143,10 +143,17 @@ export function contractButtonDeclarations(important = false): { base: string; f
  * The contract button's rules: on the button and everything in it; then what
  * is in it (its icon, its words) takes neither corners nor a fill of its own,
  * so the button's corners never clip its icon; the focus ring on the button.
+ *
+ * `scope` puts every rule under a selector of the app's own. An app that
+ * wears a built-in look of its own (not a skin package, so no guard sheet
+ * pins the button) writes `contractButtonCss(true, ':root[data-skin]')` into
+ * a sheet loaded after its own: while that look is worn, no rule of the app's
+ * (`.my-btn`) restyles the button.
  */
-export function contractButtonCss(important = false): string {
+export function contractButtonCss(important = false, scope = ''): string {
+  if (/[{};]/.test(scope)) throw new Error(`contractButtonCss: "${scope}" is no selector`);
   const { base, focus } = contractButtonDeclarations(important);
   const bang = important ? ' !important' : '';
-  const sel = `.${CONTRACT_BUTTON.className}`;
+  const sel = `${scope.trim() === '' ? '' : `${scope.trim()} `}.${CONTRACT_BUTTON.className}`;
   return `${sel}, ${sel} * { ${base} }\n${sel} * { border-radius: 0${bang}; background-color: transparent${bang}; }\n${sel}:focus-visible { ${focus} }`;
 }

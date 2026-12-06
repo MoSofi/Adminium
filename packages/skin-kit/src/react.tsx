@@ -298,7 +298,10 @@ function holds(runtime: SkinRuntime, scope: Scope, when: string): boolean {
   return m[1] === '!' ? !result : result;
 }
 
-/** A text template drawn as text nodes; a figure in the app's own face. */
+/** Any letter, of any script: a value without one (digits, signs, spaces) has no direction of its own. */
+const LETTER = /\p{L}/u;
+
+/** A text template drawn as text nodes; a prop's value isolated (`<bdi>`); a figure in the app's own face. */
 function renderTemplate(runtime: SkinRuntime, scope: Scope, template: string, keyBase: string): ReactNode[] {
   const pieces = parseTemplate(template);
   if (typeof pieces === 'string') throw new Error(pieces);
@@ -308,12 +311,20 @@ function renderTemplate(runtime: SkinRuntime, scope: Scope, template: string, ke
     const spec = specAt(runtime.contract, scope.slot, scope.loopSpecs, piece.hole);
     if (spec?.kind === 'rich') return <Fragment key={`${keyBase}${String(i)}`}>{renderRich(runtime, value)}</Fragment>;
     const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-    return spec?.kind === 'figure' ? (
-      <span key={`${keyBase}${String(i)}`} className="kit-figure">
+    if (spec?.kind === 'figure') {
+      return (
+        <span key={`${keyBase}${String(i)}`} className="kit-figure">
+          {text}
+        </span>
+      );
+    }
+    if (text === '') return <Fragment key={`${keyBase}${String(i)}`} />;
+    // The app's data, in whatever script it is written: isolated from the words around it, so a Latin name or a phone
+    // number in an Arabic page reads as written. A value with no letter at all (a phone number) runs left to right.
+    return (
+      <bdi key={`${keyBase}${String(i)}`} {...(LETTER.test(text) ? {} : { dir: 'ltr' })}>
         {text}
-      </span>
-    ) : (
-      <Fragment key={`${keyBase}${String(i)}`}>{text}</Fragment>
+      </bdi>
     );
   });
 }

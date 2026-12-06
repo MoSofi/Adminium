@@ -30,6 +30,11 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./testing/dom": {
+      "types": "./dist/testing-dom.d.ts",
+      "default": "./dist/testing-dom.js"
+    },
+    "./testing/dom.iife.js": "./dist/testing-dom.iife.js",
     "./boot": {
       "types": "./dist/boot.d.ts",
       "default": "./dist/boot.js"
@@ -42,7 +47,7 @@
     "./contract.css": "./dist/contract.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"for (const f of ['page.css', 'contract.css']) require('node:fs').copyFileSync('src/' + f, 'dist/' + f)\" && node ../../scripts/stamp-dist-spdx.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/bundle-dom.mjs && node -e \"for (const f of ['page.css', 'contract.css']) require('node:fs').copyFileSync('src/' + f, 'dist/' + f)\" && node ../../scripts/stamp-dist-spdx.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --coverage",
@@ -66,6 +71,7 @@
     "@types/node": "22.15.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "esbuild": "^0.28.0",
     "eslint": "catalog:",
     "happy-dom": "^18.0.1",
     "react": "^19.2.8",

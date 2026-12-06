@@ -243,6 +243,18 @@ fixed layers (toasts, sheets, a drawer, a cookie banner): a container is the box
 placed in, so they would scroll with the page and be cut off by it. Put the fixed layers beside the
 container, not inside it.
 
+From kit 0.3.92 a prop's text (a name, an address, a phone number) is drawn isolated from the words
+around it (`<bdi>`), so a Latin name or a number in an Arabic page reads as written. A value with no
+letter at all, such as a phone number, runs left to right. Words the skin writes itself are drawn as
+they are.
+
+A skin's rules sit in a cascade layer, and an app's rule outside any layer wins over every layered
+rule, however specific. So an app's element rule such as `a { color: var(--accent) }` also colours
+the links inside a slot, over the skin's own colour (accent on an accent ground). Keep the app's
+element rules off the slots (`:where(:not([data-kit-slot] *))`, or a class), or, where the skin
+always colours its links, hand them back: `[data-kit-slot] a { color: revert-layer }`. The kit does
+not do this for every app: a link the skin leaves alone would fall back to the browser's blue.
+
 ### An owner's link
 
 `checkTarget(raw, { routes, tel })` is the one check for a link an owner typed. It gives back a route
@@ -270,6 +282,11 @@ place:
 - Draw both states with the `--app-contract-*` tokens on `.kit-contract[aria-disabled="true"]`.
 - `icon` puts a small decorative picture before the words. Screen readers skip it, and the skin
   guard pins it with the rest of the button.
+
+The skin guard pins the button only for a skin package. An app that wears a built-in look of its
+own (its own themes, no package) and has button rules of its own (`.my-btn`) that reach the contract
+button puts the same pinned rules under its own selector, in a sheet loaded after its own, from kit
+0.3.92: `contractButtonCss(true, ':root[data-skin]')`, written into a `<style>` once.
 
 ### Rules screens in an app that styles inline
 
@@ -302,6 +319,20 @@ controls, routes, words or icons, and when a view of the app's router is in none
 rules, bare and free. Three checks run over a drawn page: `rulesScreenProblems` (a slot inside a rules
 screen's main content), `contractButtonProblems` (a contract button inside a slot, with a skin class, or
 with the amount) and `inlineTokenProblems` (a kit token set in a `style` attribute).
+
+`sameFace(a, b)` compares two `font-family` values as lists (from kit 0.3.92): browsers drop or keep
+quotes their own way, so compare a computed face with the token that set it this way, not as strings.
+
+An app whose tests have no DOM library takes the page checks from `@adminiumjs/skin-kit/testing/dom`,
+which imports no Node module (from kit 0.3.92). Its one-file build, `testing/dom.iife.js`, goes into
+a Playwright page as it is:
+
+```ts
+import { createRequire } from 'node:module';
+const kitDom = createRequire(import.meta.url).resolve('@adminiumjs/skin-kit/testing/dom.iife.js');
+await page.addScriptTag({ path: kitDom });
+const problems = await page.evaluate(() => AdminiumSkinKitDom.contractButtonProblems(document.body));
+```
 
 ## Moving a server
 

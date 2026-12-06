@@ -74,6 +74,17 @@ describe('the renderer', () => {
     expect(el.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
+  it("isolates a prop's text from the words around it; a value with no letter runs left to right", () => {
+    const named = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: 'Fernlight', link: null }} fallback={null} /></SkinProvider>);
+    const word = named.querySelector('bdi');
+    expect(word?.textContent).toBe('Fernlight');
+    expect(word?.hasAttribute('dir')).toBe(false);
+    act(() => root?.unmount());
+    const phone = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: '+44 20 7946 0142', link: null }} fallback={null} /></SkinProvider>);
+    expect(phone.querySelector('bdi')?.getAttribute('dir')).toBe('ltr');
+    expect(phone.querySelector('bdi')?.textContent).toBe('+44 20 7946 0142');
+  });
+
   it('never links a target off the allowed schemes, in any case or dress', () => {
     for (const to of ['javascript:alert(1)', 'JavaScript:alert(1)', '\x01javascript:alert(1)', 'DATA:text/html,x', '//evil.example', '/\\evil.example', 'https:evil.example', 'mailto:a@b.example%0aBcc:c']) {
       const el = draw(<SkinProvider runtime={runtime()} viewKey="home"><SkinSlot name="announcement" props={{ text: 'Hi', link: { label: 'Go', to } }} fallback={null} /></SkinProvider>);
