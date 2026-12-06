@@ -30,6 +30,7 @@ import { introspectCommand } from './commands/introspect.js';
 import { migrateCommand } from './commands/migrate.js';
 import { newCommand } from './commands/new.js';
 import { pullCommand } from './commands/pull.js';
+import { skinCommand } from './commands/skin.js';
 import { startCommand } from './commands/start.js';
 import { workspaceCommand } from './commands/workspace.js';
 import { CliError, CliUsageError, EXIT_ERROR, EXIT_OK, type ExitCode } from './exit.js';
@@ -47,6 +48,7 @@ export const COMMANDS: readonly Command[] = [
   startCommand,
   checkCommand,
   appCommand,
+  skinCommand,
   workspaceCommand,
   ownerCommand,
   pullCommand,

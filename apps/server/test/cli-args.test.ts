@@ -163,6 +163,7 @@ describe('command registry', () => {
       'start',
       'check',
       'app',
+      'skin',
       'workspace',
       'owner',
       'pull',
