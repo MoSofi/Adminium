@@ -52,6 +52,7 @@
     "@adminium/meta",
     "@adminium/schema-import",
     "@adminium/skin-kit",
+    "@adminium/skin-kit/testing",
     "@adminium/widgets/generate",
     "@adminium/widgets/page-config"
   ],
