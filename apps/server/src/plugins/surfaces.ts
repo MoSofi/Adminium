@@ -183,6 +183,8 @@ declare module 'fastify' {
     /** The live Landing pages an app's customer side shows, per install (`landing/shop-pages.ts`); decorated by compose. */
     shopPages: ShopPages;
     /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
+    /** The skin contract an app's served customer build speaks, or null. */
+    servedSkinContractOf: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
     skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict; held: Held | null; preview: boolean } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
@@ -1352,6 +1354,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return (state.pkg as { set?: 'server' }).set === 'server' ? { ...entry, set: 'server' } : entry;
     }
     app.decorate('skinStateFor', skinStateFor);
+    // The skin contract each app's served customer build speaks (or null): what a catalog skin's fit is judged by.
+    app.decorate('servedSkinContractOf', async (appKey: string) => {
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      return surface === undefined ? null : ((await servedContract(surface.root))?.contract ?? null);
+    });
 
 
     /**

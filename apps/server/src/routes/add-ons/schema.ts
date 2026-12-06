@@ -683,8 +683,17 @@ export const skinsReply = z.object({
   fetchedAt: z.number().int().nullable(),
   /** Why a refresh asked for failed (`CATALOG_UNREACHABLE`…); the kept list is still given. */
   refusal: z.string().nullable(),
-  skins: z.array(skinEntrySchema),
+  skins: z.array(
+    skinEntrySchema.extend({
+      /** Whether it fits the app this server serves: `NO_APP` (the app isn't here) or `CONTRACT` (the app's build speaks another contract). */
+      fit: z.object({ fits: z.boolean(), speaks: z.string().nullable(), why: z.enum(['NO_APP', 'CONTRACT']).nullable() }),
+      /** The versions of it installed on this server. */
+      installed: z.array(z.string()),
+    }),
+  ),
   withdrawn: z.array(z.object({ key: z.string(), app: z.string(), at: z.string(), reason: z.string() })),
+  /** The every-install switch, per app. */
+  everyInstall: z.record(z.string(), z.object({ key: z.string(), version: z.string() })),
 });
 
 /**
