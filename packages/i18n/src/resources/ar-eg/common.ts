@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "يتوفّر إصدار جديد من Adminium",
           "view": "عرض",
+          "downloading": "جارٍ تنزيل التحديث في الخلفية",
           "downloaded": "التحديث جاهز للتثبيت",
-          "restart": "أعد التشغيل الآن"
+          "downloadedBody": "أعد تشغيل Adminium لإكمال التحديث.",
+          "restart": "أعد التشغيل الآن",
+          "failed": "تعذّر تنزيل التحديث"
         }
       },
       "legal": {

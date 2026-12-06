@@ -25,7 +25,8 @@
  *  where "downloads only on user action, and installs on restart" lives.
  *  - {@link DesktopUpdateToaster} is mounted app-wide by `AppShell` so a `notify`
  *    mode user who is NOT on the About page still learns a version shipped — the
- *    "surfaces availability" half. The real notification center is still the M7
+ *    "surfaces availability" half — and so a download started anywhere (the
+ *    menu's native dialog included) shows its progress and its outcome. The real notification center is still the M7
  * placeholder, so a toast is the honest minimal surface; when that center lands
  *    it should consume `onUpdateEvent` here instead.
  *
@@ -41,6 +42,7 @@
 import { useCallback, useEffect, useReducer, useRef, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { DesktopUpdateEvent } from '@adminium/desktop/api';
+import type { PushToastOptions } from '@adminium/ui';
 
 import { t } from '../i18n/t.js';
 import { useCommonWords } from '../i18n/commonWords.js';
@@ -127,6 +129,16 @@ export function desktopUpdateFlowReducer(
       switch (event.type) {
         case 'available':
           return { ...initialFlowState, phase: 'available', version: event.version ?? null };
+        case 'downloading':
+          // Sent at the click — including one from the menu's native dialog,
+          // which this card never saw — so the card follows it too.
+          return {
+            ...state,
+            phase: 'downloading',
+            version: event.version ?? state.version,
+            percent: 0,
+            errorMessage: null,
+          };
         case 'progress':
           return {
             ...state,
@@ -208,18 +220,34 @@ export function useDesktopUpdateFlow(): DesktopUpdateFlow {
 // ─── The app-wide notify surface ─────────────────────────────────────────────
 
 /**
+ * The one toast id the whole update lifecycle shares, so each step REPLACES the
+ * last one instead of stacking: available → downloading (with its percent) →
+ * ready to restart, or failed.
+ */
+export const DESKTOP_UPDATE_TOAST_ID = 'desktop-update';
+
+/**
  * Mounted once by `AppShell` (inside the toast provider): the app-global surface
- * that keeps `notify` mode from being silently dead. When the scheduled check
- * finds a version, broadcasts `available`; this raises a toast with a "View"
- * action to the About panel, so the user hears about it wherever they are — not
- * only if they happen to open About. On `downloaded` it offers "Restart now".
+ * that keeps `notify` mode from being silently dead, and the one place a
+ * download the user started is seen through to the end — wherever it was
+ * started (the menu's native "Download and Install", the About card).
+ *
+ * - `available` — a toast with a "View" action to the About panel, so the user
+ *   hears about it wherever they are. Deduped by version: the 24 h re-check
+ *   re-emits `available` for a version still pending, and one toast per version
+ *   is a notice, not nagging.
+ * - `downloading` / `progress` — "Downloading the update in the background",
+ *   with the percent, kept open (a `loading` toast) and patched in place as the
+ *   percent moves. Dismissing it is respected: later percents do not bring it
+ *   back; only the outcome does.
+ * - `downloaded` — "Update ready to install" with "Restart now", kept open
+ *   until dismissed: it is the step the user has to take.
+ * - `error` — "The update could not be downloaded" with the short reason the
+ *   main process sends (or our own words when it sends none), kept open.
  *
  * Renders nothing and does nothing off the desktop shell (the subscribe guard),
  * so it is inert in a browser tab, on self-host, and in any test whose bridge
  * stub omits `onUpdateEvent`.
- *
- * Deduped by version: the 24 h re-check re-emits `available` for a version still
- * pending, and one toast per version is a notice, not nagging.
  */
 export function DesktopUpdateToaster(): ReactNode {
   // This screen's words load with it, not with the first paint.
@@ -227,15 +255,30 @@ export function DesktopUpdateToaster(): ReactNode {
   const toasts = useAppToasts();
   const navigate = useNavigate();
   const notified = useRef<Set<string>>(new Set());
+  /** The percent the downloading toast shows; `null` while no download toast is up. */
+  const shownPercent = useRef<number | null>(null);
 
-  useEffect(
-    () =>
-      subscribeDesktopUpdateEvents((event) => {
-        if (event.type === 'available') {
+  useEffect(() => {
+    /** Show the lifecycle toast afresh — even when the user dismissed the last step. */
+    const show = (options: Omit<PushToastOptions, 'id'>): void => {
+      toasts.dismiss(DESKTOP_UPDATE_TOAST_ID);
+      toasts.push({ ...options, id: DESKTOP_UPDATE_TOAST_ID });
+    };
+    const downloading = (percent: number): Omit<PushToastOptions, 'id'> => ({
+      variant: 'loading',
+      title: t('about.desktop.updates.toast.downloading', 'Downloading the update in the background'),
+      description: t('about.desktop.updates.downloading', 'Downloading… {percent}%', { percent }),
+      duration: null,
+    });
+
+    return subscribeDesktopUpdateEvents((event) => {
+      switch (event.type) {
+        case 'available': {
           const key = event.version ?? 'unknown';
           if (notified.current.has(key)) return;
           notified.current.add(key);
-          toasts.push({
+          shownPercent.current = null;
+          show({
             variant: 'info',
             title: t('about.desktop.updates.toast.available', 'A new version of Adminium is available'),
             ...(event.version === undefined
@@ -250,19 +293,56 @@ export function DesktopUpdateToaster(): ReactNode {
               onAction: () => void navigate({ to: '/about' }),
             },
           });
-        } else if (event.type === 'downloaded') {
-          toasts.push({
+          return;
+        }
+        case 'downloading':
+          // The click itself: always shown, so a retry after a failure (or
+          // after the user closed the last one) is seen again.
+          shownPercent.current = 0;
+          show(downloading(0));
+          return;
+        case 'progress': {
+          const percent = clampPercent(event.percent);
+          if (shownPercent.current === null) {
+            // A window that opened mid-download never saw `downloading`.
+            shownPercent.current = percent;
+            show(downloading(percent));
+            return;
+          }
+          if (percent === shownPercent.current) return;
+          shownPercent.current = percent;
+          // A no-op once the user dismissed it — which is the point.
+          toasts.update(DESKTOP_UPDATE_TOAST_ID, downloading(percent));
+          return;
+        }
+        case 'downloaded':
+          shownPercent.current = null;
+          show({
             variant: 'success',
             title: t('about.desktop.updates.toast.downloaded', 'Update ready to install'),
+            description: t('about.desktop.updates.toast.downloadedBody', 'Restart Adminium to finish updating.'),
             action: {
               label: t('about.desktop.updates.toast.restart', 'Restart now'),
               onAction: () => void installDesktopUpdate(),
             },
+            duration: null,
           });
-        }
-      }),
-    [toasts, navigate],
-  );
+          return;
+        case 'error':
+          shownPercent.current = null;
+          show({
+            variant: 'error',
+            title: t('about.desktop.updates.toast.failed', 'The update could not be downloaded'),
+            description:
+              event.message !== undefined && event.message.trim() !== ''
+                ? event.message
+                : t('about.desktop.updates.downloadError', 'The download did not finish. You can try again.'),
+            duration: null,
+          });
+          return;
+      }
+    });
+  }, [toasts, navigate]);
 
   return null;
 }
