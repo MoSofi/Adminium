@@ -1,5 +1,26 @@
 # @adminium/server
 
+## 0.3.92
+
+### Patch Changes
+
+- 83dc64d: **A customer accepting an order under the legal texts it already holds is now stamped as accepted.** A quote staff made takes the newest texts with no acceptance time; when the customer then accepts it and the texts have not changed, their change names that same version. It used to be dropped as a repeat, so `terms_accepted_at` stayed empty for the most common acceptance. The first such change by the customer now stamps it (not assumed); the version is kept, and a time already stamped never moves.
+- 371c659: **An app update no longer stops at its derived-columns step when the database gives it up in a lock race.** The update fills the columns Adminium works out for the rows already there in one transaction, beside the live app's own writes; when Postgres or MySQL gave that transaction up (a deadlock) the update stopped with "Update it again to finish". The fill is rolled back whole and lands the same result however often it runs, so it now runs again, up to three times, and the update finishes on its own.
+- Updated dependencies [cc14ddf]
+- Updated dependencies [7fe6627]
+  - @adminium/legal-kit@0.3.92
+  - @adminium/skin-kit@0.3.92
+  - @adminium/adapter-mysql@0.3.92
+  - @adminium/adapter-postgres@0.3.92
+  - @adminium/adapter-sqlite@0.3.92
+  - @adminium/add-on-contracts@0.3.92
+  - @adminium/engine@0.3.92
+  - @adminium/i18n@0.3.92
+  - @adminium/llm@0.3.92
+  - @adminium/manifest@0.3.92
+  - @adminium/meta@0.3.92
+  - @adminium/schema-import@0.3.92
+
 ## 0.3.91
 
 ### Patch Changes

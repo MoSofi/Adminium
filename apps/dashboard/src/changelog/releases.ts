@@ -67,6 +67,18 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.92',
+    date: '2026-12-06',
+    title: 'Updates that finish on their own, and accepted quotes that say so',
+    summary:
+      'An app update no longer stops halfway when your shop is busy, a customer accepting a quote is recorded as accepting it, and skins read right in right-to-left languages.',
+    changes: [
+      { tag: 'Improved', text: 'An app update that met your live shop writing at the same moment no longer stops with “Update it again to finish”: it tries that step again by itself and finishes.' },
+      { tag: 'Improved', text: 'When a customer accepts a quote your team made, and the legal texts have not changed since, the time they accepted is now recorded on it.' },
+      { tag: 'Improved', text: 'In a skin, names, addresses and phone numbers read as written in Arabic and other right-to-left pages, instead of coming out backwards.' },
+    ],
+  },
+  {
     version: '0.3.91',
     date: '2026-12-05',
     title: 'Pages that preview well, and a members site that keeps its pages to itself',
