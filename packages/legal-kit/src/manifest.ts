@@ -181,7 +181,7 @@ export const RECEIPT_LINK = 'withdrawal_id';
 
 /** The outbox table's column that links a message to its declaration. */
 export function receiptLinkColumn(): Column {
-  return { ref: RECEIPT_LINK, type: 'fk', references: WITHDRAWALS, ...opt };
+  return { ref: RECEIPT_LINK, type: 'fk', references: WITHDRAWALS, ...opt, label: labels('cancellation') };
 }
 
 /** Receipts a day an install sends at most by default; past it a receipt waits, held, until staff release it. */
@@ -340,6 +340,13 @@ export interface LegalEmailOptions {
    */
   noWithdrawal?: NoWithdrawalReason;
   /**
+   * `"none"`: the contract is one the right of withdrawal does not cover at
+   * all (a medical treatment): the mail carries no withdrawal parts and no
+   * exception line, only the terms. The app says what it must in its own
+   * words. Wins over `noWithdrawal`.
+   */
+  withdrawal?: 'none';
+  /**
    * No-withdrawal lines said above the withdrawal parts while the EU parts
    * show, for a shop whose orders may hold such a piece (made to the
    * customer's design) beside items that carry the right.
@@ -359,9 +366,10 @@ export interface LegalEmailOptions {
  * The line under a confirmation's heading while the EU parts show: keep this
  * mail, it holds the contract.
  */
-export function legalEmailIntro(source: LegalSource, locale: Locale, options: Pick<LegalEmailOptions, 'noWithdrawal' | 'onlyVersioned'> = {}): EmailBlock {
+export function legalEmailIntro(source: LegalSource, locale: Locale, options: Pick<LegalEmailOptions, 'noWithdrawal' | 'withdrawal' | 'onlyVersioned'> = {}): EmailBlock {
   const w = LEGAL_EMAIL_WORDS[locale];
-  return versioned(source, options)(only(text('keep-it', options.noWithdrawal === undefined ? w.keepIt : w.keepItNoWithdrawal), source.euOn));
+  const withdrawing = options.noWithdrawal === undefined && options.withdrawal !== 'none';
+  return versioned(source, options)(only(text('keep-it', withdrawing ? w.keepIt : w.keepItNoWithdrawal), source.euOn));
 }
 
 /** The blocks tied to the order's version, when asked: each sent only while that variable holds one. */
@@ -392,6 +400,7 @@ function partsOf(source: LegalSource, locale: Locale, options: LegalEmailOptions
   const eu = (block: EmailBlock) => only(block, source.euOn);
   const blocks: EmailBlock[] = (options.lines ?? []).map((reason) => eu(text(`no-withdrawal-${reason}`, NO_WITHDRAWAL[locale][reason])));
   blocks.push(only(heading('terms-title', w.termsTitle, 2), source.terms), only(text('terms', `{{${source.terms}}}`), source.terms));
+  if (options.withdrawal === 'none') return blocks;
   if (options.noWithdrawal !== undefined) {
     blocks.push(eu(text('no-withdrawal', NO_WITHDRAWAL[locale][options.noWithdrawal])));
     return blocks;
@@ -406,15 +415,25 @@ function partsOf(source: LegalSource, locale: Locale, options: LegalEmailOptions
   return blocks;
 }
 
+export interface EuSettingsOptions {
+  /**
+   * `false`: the owner's switch is no until they say yes (not nullable, default
+   * no), so the EU parts stay off for a business that has not answered. Left
+   * out: nullable, and an empty switch follows the country, as before.
+   */
+  default?: false;
+}
+
 /**
  * The settings' EU columns: the owner's yes or no, and `eu_on`, worked out
  * by Adminium on every write of the row (1 while the EU parts show, empty
  * while they do not). The app keeps its country column itself, as a nullable
  * two-letter code; `columns.country: null` for an app that keeps none.
  */
-export function euSettingsColumns(columns: EuColumns = EU_COLUMNS): Column[] {
+export function euSettingsColumns(columns: EuColumns = EU_COLUMNS, options: EuSettingsOptions = {}): Column[] {
+  const owner: Column = options.default === false ? { ref: columns.switch, type: 'bool', default: false, label: labels('sellsEu') } : { ref: columns.switch, type: 'bool', ...opt, label: labels('sellsEu') };
   return [
-    { ref: columns.switch, type: 'bool', ...opt, label: labels('sellsEu') },
+    owner,
     { ref: 'eu_on', type: 'int', ...opt, label: labels('euOn'), rules: { personal: false, formula: euOnFormula(columns) } },
   ];
 }

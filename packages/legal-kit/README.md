@@ -125,4 +125,14 @@ source's `version`, `order.legal.version` for `versionSource('order.legal')`; a 
 order taken before the shop kept its texts with Adminium then gets none of them, rather than a withdrawal heading
 over "not written yet".
 
+`{ withdrawal: "none" }` is for a contract the right of withdrawal does not cover at all (a medical treatment):
+the mail carries only the terms, with no withdrawal information, model form or exception line, and the intro
+line drops its mention of withdrawal. The app says what it must in its own words.
+
+## The EU switch
+
+`euSettingsColumns()` gives the settings the owner's yes or no (`sells_eu`, nullable: an empty switch follows the
+business's country) and `eu_on`, worked out from it. `euSettingsColumns(EU_COLUMNS, { default: false })` makes the
+switch no until the owner says yes (not nullable, default no), for an app whose EU parts must stay off until then.
+
 Adminium's guide: https://adminium.dev/

@@ -329,6 +329,16 @@ describe('the legal parts of an order e-mail', () => {
     ]);
   });
 
+  it('carry no withdrawal parts at all for a contract the right does not cover (a treatment)', () => {
+    const blocks = legalEmailParts(SETTINGS_SOURCE, 'de-DE', { withdrawal: 'none', noWithdrawal: 'lodgingSetDates' });
+    expect(ids(blocks).map(([b]) => b)).toEqual(['terms-title', 'terms']);
+    expect(legalEmailIntro(SETTINGS_SOURCE, 'en-US', { withdrawal: 'none' }).data['paras']).toEqual([
+      'This e-mail confirms the contract. Keep it: it holds what was agreed and our terms.',
+    ]);
+    const versioned = legalEmailParts(versionSource('order.legal'), 'en-US', { withdrawal: 'none', onlyVersioned: true });
+    expect(versioned.every((b) => b.showWhen?.var === 'order.legal.version')).toBe(true);
+  });
+
   it('go only to an order placed under a version, when asked', () => {
     const source = versionSource('order.legal');
     expect(source.version).toBe('order.legal.version');
@@ -381,5 +391,20 @@ describe('the settings', () => {
     expect(euOn).toMatchObject({ ref: 'eu_on', type: 'int', nullable: true });
     expect(JSON.stringify(euOn!.rules)).toContain('home_country');
     expect(legalTextColumns().map((c) => c.ref)).toEqual(['legal_notice', 'terms', 'privacy', 'withdrawal_info']);
+  });
+
+  it('keep the EU parts off until the owner says yes, when asked', () => {
+    const [switchColumn, euOn] = euSettingsColumns(undefined, { default: false });
+    expect(switchColumn).toEqual({ ref: 'sells_eu', type: 'bool', default: false, label: euSettingsColumns()[0]!.label });
+    expect(switchColumn).not.toHaveProperty('nullable');
+    expect(euOn).toEqual(euSettingsColumns()[1]);
+    const [own] = euSettingsColumns({ switch: 'eu_sales', country: null }, { default: false });
+    expect(own).toMatchObject({ ref: 'eu_sales', default: false });
+  });
+
+  it('name the receipt link column in every language', () => {
+    const column = receiptLinkColumn();
+    expect(Object.keys(column.label ?? {}).sort()).toEqual([...LOCALES].sort());
+    expect(column.label?.['de-DE']).toBe('Widerruf');
   });
 });
