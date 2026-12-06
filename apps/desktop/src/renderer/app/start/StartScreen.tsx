@@ -32,11 +32,11 @@ export function openedWhen(iso: string, now: Date, tag: string): string {
 interface Choice {
   key: 'build' | 'open' | 'connect' | 'db';
   icon: LucideIcon;
-  primary?: boolean;
 }
 
+// All four look alike: each card IS the button, so none is drawn as chosen before it is clicked.
 const CHOICES: readonly Choice[] = [
-  { key: 'build', icon: Sparkles, primary: true },
+  { key: 'build', icon: Sparkles },
   { key: 'open', icon: FolderOpen },
   { key: 'connect', icon: MonitorSmartphone },
   { key: 'db', icon: Database },
@@ -51,28 +51,19 @@ function ChoiceCard({ choice, title, line, disabled, onChoose }: { choice: Choic
       disabled={disabled}
       onClick={onChoose}
       className={[
-        // A narrow window: a row. From 1200 wide (1144 inside the shell's padding): a card, the tile above the words.
-        'flex cursor-pointer flex-row items-center gap-3.5 rounded-[14px] px-4 py-3 text-start text-fg transition-[border-color,background-color,box-shadow] duration-150',
-        '@[1144px]:min-h-[156px] @[1144px]:flex-col @[1144px]:items-start @[1144px]:p-5',
-        'hover:border-accent disabled:cursor-not-allowed disabled:opacity-45',
-        choice.primary === true
-          ? 'border border-accent bg-[color-mix(in_srgb,var(--accent)_6%,var(--surface))] shadow-[0_0_0_1px_var(--accent),var(--shadow)]'
-          : 'border border-border bg-surface',
+        // The tile, then the title on its row. Narrower than 720 inside the shell's padding (a zoomed window): one row,
+        // the line under the title. Wider: two cards a row, the line under the tile and title, across the card.
+        'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-3.5 gap-y-[3px] rounded-[14px] border border-border bg-surface px-4 py-3 text-start text-fg shadow-card transition-[border-color,background-color,box-shadow] duration-150',
+        '@[720px]:gap-y-2.5 @[720px]:px-5 @[720px]:py-[18px]',
+        'hover:border-accent hover:bg-surface-2 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-border disabled:hover:bg-surface',
       ].join(' ')}
     >
-      <span
-        aria-hidden="true"
-        className={[
-          'flex size-[34px] shrink-0 items-center justify-center rounded-[11px] @[1144px]:size-10',
-          choice.primary === true ? 'bg-accent text-accent-fg' : 'bg-surface-3 text-fg-muted',
-        ].join(' ')}
-      >
+      <span aria-hidden="true" className="row-span-2 flex size-[34px] shrink-0 items-center justify-center self-start rounded-[11px] bg-surface-3 text-fg-muted @[720px]:row-span-1 @[720px]:size-10 @[720px]:self-center">
         <Icon className="size-[19px]" />
       </span>
-      <span className="flex min-w-0 flex-col gap-[5px]">
-        <span className="text-[15px] font-extrabold tracking-[-0.015em]">{title}</span>
-        <span className="text-[13px] font-medium leading-[1.5] text-fg-muted [text-wrap:pretty]">{line}</span>
-      </span>
+      <span className="text-[15px] font-extrabold tracking-[-0.015em] @[720px]:text-[18px] @[720px]:tracking-[-0.02em]">{title}</span>
+      <span className="col-start-2 text-[13px] font-medium leading-[1.5] text-fg-muted [text-wrap:pretty] @[720px]:col-span-2 @[720px]:col-start-1 @[720px]:text-[13.5px]">{line}</span>
     </button>
   );
 }
@@ -462,10 +453,10 @@ export function StartScreen({ initial, onBuild, onConnect, onMakeIn, say }: { in
   }
 
   return (
-    <div className="flex w-full flex-col pt-1 @[1144px]:pt-10">
+    <div className="flex w-full flex-col pt-1 @[720px]:pt-8">
       {initial.firstLaunch ? <p className="m-0 mb-2.5 text-[15px] font-bold text-accent">{t('desktop:start.welcome', 'Welcome to Adminium.')}</p> : null}
       <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.03em]">{t('desktop:start.heading', 'What would you like to do?')}</h1>
-      <div className="mt-5 grid grid-cols-1 gap-2 @[1144px]:mt-7 @[1144px]:grid-cols-2 @[1144px]:gap-3.5">
+      <div className="mt-5 grid grid-cols-1 gap-2 @[720px]:mt-7 @[720px]:grid-cols-2 @[720px]:gap-3.5">
         {CHOICES.map((choice) => (
           <ChoiceCard
             key={choice.key}

@@ -49,7 +49,7 @@ export function App({ initial }: { initial: DesktopStartState }): ReactNode {
   );
 
   return (
-    <PlainShell>
+    <PlainShell wide={screen === 'start'}>
       {screen === 'connect' ? (
         <ConnectScreen
           onBack={() => {
