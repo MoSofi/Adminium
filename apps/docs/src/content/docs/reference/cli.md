@@ -527,6 +527,45 @@ It writes `<key>-<version>.tgz` (or `--out`) and prints its fingerprint. What
 travels, Check's groups and who may save what are in
 [Save as app](/guides/your-own-apps/save-as-app/).
 
+## `skin`
+
+```
+adminium skin <command> [folder] [options]
+```
+
+Works on a shop's skin: a folder holding `skin.json` (colours, faces, words
+and each slot drawn in blocks), a CSS file per slot and the OFL fonts it
+brings, for one app. See [Shop skins](/guides/shop-skins/).
+
+### `skin preview`
+
+```
+adminium skin preview [folder] [--app <key>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>] [--port <n>] [--review] [--shots <dir>] [--path <p>]…
+```
+
+Starts a throwaway Adminium on `127.0.0.1` with an empty SQLite database,
+installs the app's released package and its sample data, and wears the folder
+as the app's skin. The package is the version the marketplace offers (or
+`--version`), downloaded from `downloads.adminium.dev` and kept only when its
+sha512 is the marketplace's; the add-ons it requires come the same way. The
+folder is read again on every request: save a file, then reload the page.
+Nothing of yours is changed, and Ctrl-C ends it.
+
+| Flag | Description |
+|---|---|
+| `--app <key>` | The app the skin is for. Default: `skin.json`'s `of.app` |
+| `--version <x.y.z>` | The released version to show it on. Default: the one the marketplace offers |
+| `--package <file>` | An app package already on disk (`<key>-<version>.tgz`), in place of a download |
+| `--add-ons <dir>` | A folder of add-on packages the app needs (`<key>-<version>.tgz` with `.tgz.integrity`), in place of a download |
+| `--port <n>` | The loopback port. Default: a free one |
+| `--review` | Open each page in Chromium and run the kit's drawn review (hosts readable and uncovered, every word shown and readable, axe), print what to fix, and stop. Exits `2` when something must be fixed |
+| `--shots <dir>` | Write a phone and a desktop shot of each page, light and dark, and stop |
+| `--path <p>` | A customer page to review or shoot, under the customer side (repeat it). Default: its home |
+| `--json` | With `--review`: print the findings as JSON |
+
+`--review` and `--shots` need Playwright where the command runs
+(`npm i -D playwright && npx playwright install chromium`).
+
 ## `workspace`
 
 ```

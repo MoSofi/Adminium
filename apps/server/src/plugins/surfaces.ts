@@ -118,6 +118,7 @@ import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
+import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
@@ -684,6 +685,8 @@ async function keepsPagesOpen(meta: MetaDb, settings: SurfaceSettings, appKey: s
 
 export const surfacesPlugin = fp<SurfacesPluginOptions>(
   async (app, opts) => {
+    // The add-on store's skin files, and a folder `adminium skin preview` wears (never on a real server: `skins/dev-folder.ts`).
+    const skinFiles = opts.skinFiles === undefined ? undefined : withDevFolders(opts.skinFiles);
     const surfaces = opts.surfaces ?? [];
     const installed = opts.installed ?? null;
 
@@ -1259,8 +1262,16 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     }
 
     async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null) {
-      const files = opts.skinFiles;
+      const files = skinFiles;
       if (files === undefined) return null;
+      // A folder `adminium skin preview` wears, read from disk: in place of anything attached, on its throwaway server only.
+      const worn = devSkinPackage(appKey);
+      if (worn !== null) {
+        const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+        const contract = surface === undefined ? null : await servedContract(surface.root);
+        const verdict = await skinVerdict(files, worn, appKey, contract);
+        return verdict === null ? null : { pkg: worn, verdict, held: null, preview: true };
+      }
       const preview = await skinPreviewOf(request, appKey);
       let pkg = await skinPackageOf(appKey, hostInstall, pick);
       if (preview !== null) {
@@ -1660,7 +1671,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      */
     app.addHook('onRequest', async (request, reply) => {
       if (request.method !== 'GET' && request.method !== 'HEAD') return;
-      if (opts.skinFiles === undefined) return;
+      if (skinFiles === undefined) return;
       const path = pathOf(request.url);
       let appKey: string;
       let slug: string | null;
@@ -1704,7 +1715,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
       let bytes: Buffer;
       try {
-        bytes = (await opts.skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;
+        bytes = (await skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;
       } catch {
         return missing();
       }

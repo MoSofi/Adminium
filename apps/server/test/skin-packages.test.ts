@@ -32,6 +32,7 @@ import { buildServer } from '../src/app.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { generatePublishableKey, sealPublishableKey } from '../src/public-api/keys.js';
+import { wearFolderForThisRun } from '../src/skins/dev-folder.js';
 import { forgetSkinVerdicts } from '../src/skins/state.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { makeEnv } from './helpers.js';
@@ -243,6 +244,37 @@ for (const engine of META_ENGINES) {
       expect((await server!.inject({ method: 'GET', url: `${fern!.base}../manifest.json` })).statusCode).toBe(404);
       expect((await server!.inject({ method: 'GET', url: '/apps/shop/customer/_skin/1.0.0-000000000000/skin.json' })).statusCode).toBe(404);
       expect((await server!.inject({ method: 'GET', url: '/apps/shop/nowhere/customer/_skin/x/skin.json' })).statusCode).toBe(404);
+    });
+
+    it('wears a folder `adminium skin preview` registered, read again on every request, never cached', async () => {
+      await twoShops();
+      const folder = await mkdtemp(join(tmpdir(), 'adminium-skin-folder-'));
+      for (const [path, text] of Object.entries(skinFiles('Folder'))) {
+        await mkdir(join(folder, path, '..'), { recursive: true });
+        await writeFile(join(folder, path), text);
+      }
+      await writeFile(join(folder, 'notes.md'), 'not a skin file');
+      const unwear = wearFolderForThisRun('shop', folder, 'test');
+      try {
+        const worn = (await config('/apps/shop/kiln/customer/surface-config.json')).skin;
+        expect(worn?.key).toBe('dev-folder-shop');
+        expect(Object.keys(worn?.files ?? {}).sort()).toEqual(['css/header.css', 'img/hero.webp']);
+        const data = await server!.inject({ method: 'GET', url: `${worn!.base}skin.json` });
+        expect(data.json().name).toBe('Folder');
+        expect(data.headers['cache-control']).toBe('no-store');
+        // A save is a new pin: the old address is gone, the new one serves the new bytes.
+        await writeFile(join(folder, 'skin.json'), JSON.stringify({ ...JSON.parse(skinFiles('Folder')['skin.json']!), name: 'Folder two' }));
+        const after = (await config('/apps/shop/kiln/customer/surface-config.json')).skin;
+        expect(after?.base).not.toBe(worn?.base);
+        expect((await server!.inject({ method: 'GET', url: `${after!.base}skin.json` })).json().name).toBe('Folder two');
+        expect((await server!.inject({ method: 'GET', url: `${worn!.base}skin.json` })).statusCode).toBe(404);
+      } finally {
+        unwear();
+        await rm(folder, { recursive: true, force: true });
+      }
+      // Unworn, each install wears its own package again.
+      expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.key).toBe('local-kiln-skin');
+      expect(() => wearFolderForThisRun('shop', '/x', 'production')).toThrow('never with NODE_ENV=production');
     });
 
     it('serves a skin on a domain mapped to the instance, at the root', async () => {

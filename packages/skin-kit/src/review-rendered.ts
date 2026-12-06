@@ -11,7 +11,9 @@
  *  - axe, when `axe-core` can be loaded: serious and critical findings inside
  *    a slot.
  *
- * Node only (Playwright drives the page).
+ * Node only (Playwright drives the page). The page's context is opened with
+ * `bypassCSP: true`: the checks are scripts of the reviewer's, which a shop's
+ * own policy would refuse.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
