@@ -296,6 +296,27 @@ for (const engine of META_ENGINES) {
       expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.key).toBe('local-kiln-skin');
     });
 
+    it('wears the every-install switch on surfaces that follow their install, and says the server chose it', async () => {
+      const { meta } = await twoShops();
+      await settingsRepo(meta).set('skins.everyInstall', { shop: { key: 'local-fern-skin', version: '1.0.0' } });
+      const fern = (await config('/apps/shop/customer/surface-config.json')).skin as { key: string; set?: string } | undefined;
+      const kiln = (await config('/apps/shop/kiln/customer/surface-config.json')).skin as { key: string; base: string; set?: string } | undefined;
+      expect([fern?.key, fern?.set]).toEqual(['local-fern-skin', 'server']);
+      expect([kiln?.key, kiln?.set]).toEqual(['local-fern-skin', 'server']);
+      // Its files are served on Kiln's own address too.
+      expect((await server!.inject({ method: 'GET', url: `${kiln!.base}skin.json` })).json().name).toBe('Fern');
+      // A surface with its own pick keeps it: Kiln's main surface picks the shop's own look.
+      await settingsRepo(meta).set('surfaces.apps', { 'shop~kiln': { customerSurfaces: [{ id: 'main', skin: null }] } } as never);
+      server!.surfaceSettings?.invalidate();
+      expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin).toBeUndefined();
+      // Off: each install's own choice again; nothing stored per install was changed.
+      await settingsRepo(meta).set('surfaces.apps', {} as never);
+      await settingsRepo(meta).set('skins.everyInstall', {});
+      server!.surfaceSettings?.invalidate();
+      expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.key).toBe('local-kiln-skin');
+      expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin).not.toHaveProperty('set');
+    });
+
     it('leaves a skin out that fails the kit\'s checks, and says where and why', async () => {
       await twoShops({ kilnFg: '#eeeeee' });
       expect((await config('/apps/shop/customer/surface-config.json')).skin?.key).toBe('local-fern-skin');

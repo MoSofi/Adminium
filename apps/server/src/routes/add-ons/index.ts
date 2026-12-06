@@ -112,6 +112,7 @@ import {
   type CatalogClient,
 } from '../../add-ons/catalog.js';
 import { readSkinsCache, writeSkinsCache } from '../../skins/catalog.js';
+import { customerSurfacesOf } from '../../surfaces/customer-surfaces.js';
 import { addOnHttpClientFor } from '../../add-ons/egress.js';
 import {
   addOnManifestFromStore,
@@ -188,6 +189,11 @@ import {
   refreshCatalogReply,
   skinsQuery,
   skinsReply,
+  everyInstallBody,
+  everyInstallParams,
+  everyInstallReply,
+  useSkinBody,
+  useSkinReply,
   stagedPackageReply,
   stagedParams,
   startOAuthBody,
@@ -1503,6 +1509,102 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /*
+     * "USE ON…": a skin package on chosen installs of its app, in one call.
+     * Skins install per database, so for each install it is installed into
+     * that install's database where it isn't yet, then attached there. A
+     * surface's own pick stays the surfaces page's (`PUT …/customer-surfaces`).
+     * The package must be staged (uploaded, or downloaded from the catalog).
+     */
+    app.post(
+      '/add-ons/skins/:key/use',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: addOnKeyParams, body: useSkinBody, response: { 200: useSkinReply } },
+      },
+      async (request) => {
+        const { key } = request.params;
+        const { version } = request.body;
+        let document: unknown = null;
+        try {
+          document = JSON.parse((await deps.store.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown;
+        } catch {
+          document = (await manifests.listByKey(key)).find((one) => one.row.version === version)?.document ?? null;
+        }
+        const block = document === null ? null : skinBlockOf(document);
+        if (block === null) throw new NotFoundError(`No skin package ${key}@${version} is on this server: download or upload it first.`, { key, version });
+        const appKey = block.of.app;
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const results: { address: string; change: 'installed' | 'attached' | 'enabled' | 'unchanged' }[] = [];
+        for (const address of request.body.installs) {
+          if (address !== appKey && !address.startsWith(`${appKey}~`)) throw new ValidationFailedError(`${address} is not an install of ${appKey}, which ${key} is for.`, { reason: 'OTHER_APP', address });
+          const install = current?.installs?.[address];
+          if (install === undefined) throw new NotFoundError(`${address} is not installed here.`, { address });
+          const connectionId = install.connectionId ?? undefined;
+          const present = (await manifests.listByKey(key)).find((one) => one.row.status === 'installed' && (connectionId === undefined || one.row.connectionId === connectionId));
+          if (present === undefined) {
+            await installAddOn(installer, { key, version, attachTo: [appKey], connectionId, actor: actorOf(request), host: { log: request.log } });
+            results.push({ address, change: 'installed' });
+          } else {
+            const { change } = await attachAddOn(installer, { key, host: appKey, connectionId, actor: actorOf(request) });
+            results.push({ address, change: change ?? 'unchanged' });
+          }
+        }
+        return { key, version, app: appKey, installs: results };
+      },
+    );
+
+    /*
+     * THE EVERY-INSTALL SWITCH: one skin worn by every install of an app, on
+     * each surface that follows its install; a surface with its own pick
+     * keeps it (`skinPackageOf` reads it at serve time; nothing stored per
+     * install changes). Needs both manifests and settings: it changes every
+     * partner's shop. The reply and the audit entry list exactly what it
+     * changes: the installs, and the surfaces it does not reach.
+     */
+    app.put(
+      '/add-ons/skins/every-install/:appKey',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: everyInstallParams, body: everyInstallBody, response: { 200: everyInstallReply } },
+      },
+      async (request) => {
+        if (!(await request.can(PERMISSIONS.settingsManage))) throw new ForbiddenError('Choosing a skin for every install also needs the server settings permission.', 'FORBIDDEN', { reason: 'NO_SETTINGS_ACCESS' });
+        const { appKey } = request.params;
+        const settings = settingsRepo(deps.meta);
+        const all = await settings.get('skins.everyInstall');
+        const before = all[appKey] ?? null;
+        const next = { ...all };
+        if (request.body.skin === null) delete next[appKey];
+        else {
+          const { key, version } = request.body.skin;
+          const row = (await manifests.listByKey(key)).find((one) => one.row.version === version && one.row.status === 'installed' && one.row.kind === 'add-on');
+          const block = row === undefined ? null : skinBlockOf(row.document);
+          if (block === null || block.of.app !== appKey) throw new NotFoundError(`No installed skin ${key}@${version} for ${appKey} is on this server.`, { key, version });
+          next[appKey] = { key, version };
+        }
+        await settings.set('skins.everyInstall', next, { updatedBy: request.user?.id ?? null, at: Date.now() });
+        // What it reaches: each install of the app, and each surface; one with its own pick keeps it.
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        surfaceSettings?.invalidate?.();
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const addresses = Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort();
+        const installs = addresses.map((address) => {
+          const surfaces = current === null ? [] : customerSurfacesOf(current, address);
+          return {
+            address,
+            follows: surfaces.filter((surface) => surface.skin === undefined).map((surface) => surface.id),
+            keeps: surfaces.filter((surface) => surface.skin !== undefined).map((surface) => ({ id: surface.id, skin: surface.skin ?? null })),
+          };
+        });
+        await app.rbac.audit(request, { category: 'system', action: 'skins.every-install', changes: { before: { appKey, skin: before }, after: { appKey, skin: next[appKey] ?? null, installs } } });
+        return { appKey, skin: next[appKey] ?? null, installs };
+      },
+    );
+
     app.post(
       '/add-ons/catalog/refresh',
       {
@@ -2788,6 +2890,11 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const requiring = needs.filter((need) => need.need === 'requires');
         if (requiring.length > 0) throw requiredByError(key, requiring, 'removed');
         const features = needs.filter((need) => need.need === 'feature');
+        // The skin the server chose for every install of an app keeps its last copy: switch it off first.
+        const chosenFor = Object.entries(await settingsRepo(deps.meta).get('skins.everyInstall')).filter(([, chosen]) => chosen.key === key).map(([appKey]) => appKey);
+        if (chosenFor.length > 0 && (await manifests.listByKey(key)).filter((one) => one.row.status === 'installed').length <= 1) {
+          throw new AppError(409, 'SKIN_FOR_EVERY_INSTALL', `"${key}" is the skin every install of ${chosenFor.join(', ')} wears. Switch "Use on every install" off in Skins first.`, { apps: chosenFor });
+        }
 
         /*
          * The shared removal. For an add-on that keeps tables of its own:

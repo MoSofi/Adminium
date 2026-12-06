@@ -554,6 +554,8 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         })),
         skins: await skinsOf(copy.key, copy.installId),
         most: CUSTOMER_SURFACES_MOST,
+        // The server's every-install switch: worn on each surface above with no pick of its own.
+        everyInstall: (await settings.get('skins.everyInstall'))[copy.key] ?? null,
       };
     };
 
