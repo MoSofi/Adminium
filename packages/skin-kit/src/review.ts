@@ -117,7 +117,18 @@ export const CATALOG_DECORATION_BLOCKS = 40;
 const MARK_RANGES: readonly [number, number][] = [[0xad, 0xad], [0x61c, 0x61c], [0x180e, 0x180e], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2064], [0x2066, 0x206f], [0xfeff, 0xfeff]];
 const MARKS_RE = new RegExp(`[${MARK_RANGES.map(([a, b]) => `${String.fromCodePoint(a)}-${String.fromCodePoint(b)}`).join('')}]`, 'gu');
 const URL_RE = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]{2,}\.(?:com|net|org|io|dev|app|shop|store|co|de|uk|fr|nl|es|it|eu|info|biz)\b/iu;
-const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/iu;
+/** Whether a text holds an e-mail address: a word with an `@` and a dotted domain after it (no regex to backtrack). */
+function holdsEmail(text: string): boolean {
+  return text.split(/\s/u).some((word) => {
+    const at = word.indexOf('@');
+    if (at <= 0) return false;
+    const domain = word.slice(at + 1);
+    const dot = domain.lastIndexOf('.');
+    let end = domain.length;
+    while (end > dot + 1 && !/[a-z]/iu.test(domain[end - 1] ?? '')) end--;
+    return dot > 0 && /^[a-z]{2,}$/iu.test(domain.slice(dot + 1, end));
+  });
+}
 const PHONE_RE = /\+?\d[\d\s().\-/]{6,}\d/u;
 const CURRENCY_RE = /[$€£¥₹₺₽₪₩฿]|\b(?:USD|EUR|GBP|CHF|AED|SAR|JPY|CAD|AUD)\b|\d[.,]\d{2}\b/u;
 const PERCENT_RE = /\d\s?[%٪]|[%٪]\s?\d/u;
@@ -190,7 +201,8 @@ function assetStrings(value: unknown, path: (string | number)[] = []): (string |
 export function parseSources(text: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const raw of text.split(/\r?\n/u)) {
-    const line = raw.replace(/#.*$/u, '').trim();
+    const hash = raw.indexOf('#');
+    const line = (hash === -1 ? raw : raw.slice(0, hash)).trim();
     if (line === '') continue;
     const [file, url] = line.split(/\s+/u);
     if (file !== undefined && url !== undefined) out.set(file, url);
@@ -317,7 +329,7 @@ export async function reviewSkin(contract: SkinContract, pkg: SkinFiles, options
     }
     if (namesAdminium(plain)) add(strict, 'text-adminium', s.where, `"${s.text}" reads as Adminium's own name: a skin speaks for the shop, never for Adminium`);
     if (plain.normalize('NFKC') !== plain) add('note', 'text-compatibility', s.where, 'uses compatibility characters (full-width letters, ligatures); plain ones read the same everywhere');
-    if (URL_RE.test(plain) || EMAIL_RE.test(plain)) add(catalog ? 'should-fix' : 'note', 'text-address', s.where, `"${s.text}" holds an address: a catalog skin's words fit any shop, and send no one anywhere`);
+    if (URL_RE.test(plain) || holdsEmail(plain)) add(catalog ? 'should-fix' : 'note', 'text-address', s.where, `"${s.text}" holds an address: a catalog skin's words fit any shop, and send no one anywhere`);
     if (PHONE_RE.test(plain)) add(catalog ? 'should-fix' : 'note', 'text-phone', s.where, `"${s.text}" holds what looks like a phone number`);
     if (CURRENCY_RE.test(plain) || PERCENT_RE.test(plain)) add(catalog ? 'should-fix' : 'note', 'text-promise', s.where, `"${s.text}" names a price or a share: a skin's words never promise what a shop must keep`);
   }
@@ -426,6 +438,8 @@ function kb(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${String(Math.ceil(bytes / 1024))} KB`;
 }
 
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
 /** The empty box a picture block becomes: an author styles `pattern` in the slot's CSS. */
 export const PATTERN_BLOCK = { t: 'stack', cls: 'pattern' } as const;
 
@@ -457,8 +471,12 @@ export function applyFixes(pkg: SkinFiles, fixes: readonly ReviewFix[]): SkinFil
       const strip = (s: string) => s.replace(MARKS_RE, '');
       if (fix.target.kind === 'name' && typeof skin['name'] === 'string') skin['name'] = strip(skin['name']);
       if (fix.target.kind === 'word') {
-        const entries = isRecord(skin['words']) ? skin['words'][fix.target.language] : undefined;
-        if (isRecord(entries) && typeof entries[fix.target.key] === 'string') entries[fix.target.key] = strip(String(entries[fix.target.key]));
+        const { language, key } = fix.target;
+        // Only a word the skin has, by its own key: never a key that reaches an object's prototype.
+        if (UNSAFE_KEYS.has(language) || UNSAFE_KEYS.has(key)) continue;
+        const words = skin['words'];
+        const entries = isRecord(words) && Object.hasOwn(words, language) ? words[language] : undefined;
+        if (isRecord(entries) && Object.hasOwn(entries, key) && typeof entries[key] === 'string') entries[key] = strip(String(entries[key]));
       }
     }
   }

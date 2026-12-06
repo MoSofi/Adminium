@@ -182045,6 +182045,46 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "fit": {
+                            "type": "object",
+                            "properties": {
+                              "fits": {
+                                "type": "boolean"
+                              },
+                              "speaks": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "why": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "NO_APP",
+                                      "CONTRACT"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fits",
+                              "speaks",
+                              "why"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "installed": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -182061,7 +182101,9 @@
                           "version",
                           "integrity",
                           "minAdminiumVersion",
-                          "size"
+                          "size",
+                          "fit",
+                          "installed"
                         ],
                         "additionalProperties": false
                       }
@@ -182092,6 +182134,28 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "everyInstall": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -182099,7 +182163,8 @@
                     "fetchedAt",
                     "refusal",
                     "skins",
-                    "withdrawn"
+                    "withdrawn",
+                    "everyInstall"
                   ],
                   "additionalProperties": false
                 }
@@ -182124,14 +182189,24 @@
                     "maxLength": 64
                   },
                   "installs": {
-                    "minItems": 1,
-                    "maxItems": 200,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 160
-                    }
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "all"
+                        ]
+                      },
+                      {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [

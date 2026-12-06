@@ -106,7 +106,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | Group | Ops | |
 |---|---:|---|
 | `/api/v1/about/*` | 2 | Build version, edition, and the update check |
-| `/api/v1/add-ons/*` | 48 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
+| `/api/v1/add-ons/*` | 51 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
 | `/api/v1/apps/*` | 89 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
@@ -175,7 +175,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
 | `/api/v1/storage/*` | 8 | Where uploaded and generated files are stored — configure destinations (this server’s disk, an S3-compatible bucket, a WebDAV server), test one, choose the default, and move existing files between them |
-| `/api/v1/surfaces/*` | 12 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
+| `/api/v1/surfaces/*` | 13 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
 | `/api/v1/system/*` | 2 | Version and instance information |
 | `/api/v1/teams/*` | 6 | Teams and who leads them: a lead reaches the rows of the people in the team |
 | `/api/v1/texts/*` | 10 | Customers’ texts and the answers to them: the conversations a person may read (every one with `texts.read` or `texts.reply`, one app’s with its role’s `texts:@:read` or `texts:@:reply`), one conversation, a reply through the send path, marking it read, each app’s replies switch (`sms.manage`), and a text to the number on a record the person reaches. Every read and reply is audited; an API key reaches none of them |
@@ -228,6 +228,9 @@ POST /api/v1/add-ons/{key}/connect/accounts/link
 POST /api/v1/add-ons/{key}/connect/accounts/{id}/disconnect
 GET /api/v1/add-ons/catalog
 PUT /api/v1/add-ons/catalog
+GET /api/v1/add-ons/skins
+POST /api/v1/add-ons/skins/{key}/use
+PUT /api/v1/add-ons/skins/every-install/{appKey}
 POST /api/v1/add-ons/catalog/refresh
 POST /api/v1/add-ons/download
 POST /api/v1/add-ons/upload
@@ -1367,6 +1370,7 @@ PUT /api/v1/surfaces/domains
 GET /api/v1/surfaces/{appKey}/customer-surfaces
 PUT /api/v1/surfaces/{appKey}/customer-surfaces
 POST /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/preview
+PUT /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/skin-draft
 GET /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members
 POST /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members
 DELETE /api/v1/surfaces/{appKey}/customer-surfaces/{surface}/members/{id}
