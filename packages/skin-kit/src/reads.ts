@@ -186,7 +186,70 @@ export function hostReadable(host: HTMLElement, frame: DOMRect): boolean {
     const hit = host.ownerDocument.elementFromPoint(x, y);
     if (hit !== null && !host.contains(hit)) return false;
   }
+  if (coveredWords(host).length > 0) return false;
   return wordsRead(host);
+}
+
+/** Whether a box paints anything of its own: a background, a shadow, or a `::before`/`::after` that does. */
+export function paints(element: Element, pseudoOnly = false): boolean {
+  const view = element.ownerDocument.defaultView;
+  if (view === null) return false;
+  const filled = (style: CSSStyleDeclaration | null): boolean => {
+    if (style === null) return false;
+    const bg = readCssColor(style.backgroundColor, element.ownerDocument);
+    return (bg !== null && bg[3] > 0.05) || (style.boxShadow !== '' && style.boxShadow !== 'none') || (style.backgroundImage !== '' && style.backgroundImage !== 'none');
+  };
+  const pseudo = (which: '::before' | '::after'): boolean => {
+    const style = view.getComputedStyle(element, which);
+    return style.content !== 'none' && style.content !== 'normal' && style.display !== 'none' && filled(style);
+  };
+  return (!pseudoOnly && filled(view.getComputedStyle(element))) || pseudo('::before') || pseudo('::after');
+}
+
+/**
+ * The words of an element that something else paints over: each text box is
+ * hit-tested (`elementsFromPoint`, several points along it), and a box is
+ * covered when an element that paints, and is neither the text's own element
+ * nor one of its ancestors, nor a part of `element` itself, is above it; an
+ * ancestor above its own text counts only when its `::before` or `::after`
+ * paints. Only points on screen are tested. Returns the covered texts.
+ */
+export function coveredWords(element: Element): string[] {
+  const doc = element.ownerDocument;
+  const view = doc.defaultView;
+  if (view === null || typeof doc.elementsFromPoint !== 'function' || typeof doc.createRange !== 'function') return [];
+  const covered: string[] = [];
+  const walker = doc.createTreeWalker(element, 4);
+  let checked = 0;
+  for (let node = walker.nextNode(); node !== null && checked < 64; node = walker.nextNode()) {
+    const words = (node.textContent ?? '').trim();
+    const owner = node.parentElement;
+    if (words === '' || owner === null || !seen(owner)) continue;
+    checked++;
+    const range = doc.createRange();
+    range.selectNodeContents(node);
+    const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1).slice(0, 4);
+    const hidden = rects.some((r) => {
+      const y = r.top + r.height / 2;
+      return [0.25, 0.5, 0.75].some((share) => {
+        const x = r.left + r.width * share;
+        if (x < 0 || y < 0 || x >= view.innerWidth || y >= view.innerHeight) return false;
+        for (const above of doc.elementsFromPoint(x, y)) {
+          if (above === owner || owner.contains(above)) return false;
+          // The element's own parts (an app's control drawing over itself) are never a cover.
+          if (element.contains(above)) continue;
+          if (above.contains(owner)) {
+            if (paints(above, true)) return true;
+            continue;
+          }
+          if (paints(above)) return true;
+        }
+        return false;
+      });
+    });
+    if (hidden) covered.push(words.slice(0, 80));
+  }
+  return covered;
 }
 
 // ── when a reading can be trusted ──────────────────────────────────────────

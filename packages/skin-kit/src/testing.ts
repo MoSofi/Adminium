@@ -85,3 +85,5 @@ export async function checkSkinCss(contract: SkinContract, skinJson: { styles?: 
 export { applyFixes, CATALOG_DECORATION_BLOCKS, CATALOG_FONT_BYTES, fixSkin, namesAdminium, parseSources, PATTERN_BLOCK, reviewSkin, skeleton } from './review.js';
 export type { FindingLevel, ReviewFinding, ReviewFix, ReviewFont, ReviewOptions, ReviewProfile, ReviewString, SkinFiles, SkinReview, TextTarget } from './review.js';
 export { FontFileError, isOflText, PICTURE_TABLES, readFontFile, type FontFileReport } from './font-file.js';
+export { reviewRendered, type RenderedReview, type ReviewPage } from './review-rendered.js';
+export { renderedProblems } from './rendered.js';

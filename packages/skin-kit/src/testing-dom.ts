@@ -13,3 +13,5 @@
  */
 export { contractButtonProblems, inlineTokenProblems, rulesScreenProblems } from './conformance.js';
 export { faceList, sameFace } from './face.js';
+export { coveredWords, paints } from './reads.js';
+export { hiddenWhy, LARGE_TEXT_PX, MIN_TEXT_PX, ownContrast, renderedProblems } from './rendered.js';
