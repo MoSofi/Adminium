@@ -107,6 +107,7 @@ import { createAppFiles, type AppFiles } from './app-files.js';
 import type { InstallActor, InstallCore, InstallHost } from '../add-ons/install-core.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { addedDerivedColumns, fillDerivedColumns, type DerivedFillResult } from './derived-fill.js';
+import { retryLockRace } from '../crud/db-errors.js';
 import { addedCarries, carryPeople } from './people-carry.js';
 import { addedRetirements, retireColumns } from './retired-columns.js';
 import { importLegalTexts, importingInstall, type LegalImportDeps } from '../legal/import.js';
@@ -4502,8 +4503,10 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const view = await loadSnapshotView(deps.meta, connectionId, { lists: true });
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const currency = async (): Promise<string | null> => (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
-    const fill = await source.db.transaction().execute((trx) =>
-      fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency }),
+    // One transaction, filled whole or not at all; given up in a lock race with the live app's writes (a deadlock), run again.
+    const fill = await retryLockRace(
+      () => source.db.transaction().execute((trx) => fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency })),
+      { onRetry: (attempt, error) => host.log.info({ app: manifest.key, attempt, err: error }, 'the columns this version works out lost a lock race with a write; filling them again') },
     );
     if (fill.skipped.length > 0) host.log.info({ app: manifest.key, skipped: fill.skipped }, 'columns this version works out, left as they were');
     return { rules, fill };
