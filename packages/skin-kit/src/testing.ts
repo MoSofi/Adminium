@@ -87,3 +87,4 @@ export type { FindingLevel, ReviewFinding, ReviewFix, ReviewFont, ReviewOptions,
 export { FontFileError, isOflText, PICTURE_TABLES, readFontFile, type FontFileReport } from './font-file.js';
 export { reviewRendered, type RenderedReview, type ReviewPage } from './review-rendered.js';
 export { renderedProblems } from './rendered.js';
+export { readBuiltInSkin, type BuiltInCopy, type ReadBuiltInOptions, type ReadPage } from './read-built-in.js';
