@@ -1,5 +1,7 @@
 # @adminium/public-client
 
+## 0.3.93-rc.0
+
 ## 0.3.92
 
 ## 0.3.91
