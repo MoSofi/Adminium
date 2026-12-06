@@ -66,6 +66,7 @@ import { trialPolicy } from './trial/policy.js';
 import { livePreviewOf, onPreviewHost, registerLivePreview } from './designer/live-preview.js';
 import { operatorHostsOf, registerOperatorHosts } from './trial/operator-hosts.js';
 import { registerPublicPages } from './trial/public-pages.js';
+import { createSkinDrafts } from './skins/drafts.js';
 import { createComingSoon } from './surfaces/coming-soon.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
 import { createOperatorHolds } from './operator/holds.js';
@@ -642,6 +643,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // Coming-soon customer addresses and their staff preview (`surfaces/coming-soon.ts`), gated in the same hook.
   const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds });
   app.decorate('comingSoon', comingSoon);
+  const skinDrafts = createSkinDrafts();
+  app.decorate('skinDrafts', skinDrafts);
   registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
@@ -694,6 +697,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
     // A shop's own skin packages are add-ons: their files are read from the add-on store (plan 83 C2).
     skinFiles: createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }),
+    // A skin not yet packed (the Designer's), worn by a staff preview only.
+    skinDrafts,
     // A skin the operator has not passed is served to nobody, and to its renderer only on the preview's address.
     packageReviews,
     onPreviewHost: (request) => onPreviewHost(livePreview, request),

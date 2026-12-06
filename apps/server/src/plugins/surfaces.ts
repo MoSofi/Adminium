@@ -119,6 +119,8 @@ import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './sur
 import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
+import type { SkinDrafts } from '../skins/drafts.js';
+import type { SkinClaim } from '../surfaces/coming-soon.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
@@ -254,6 +256,8 @@ export interface SurfacesPluginOptions {
    * customer config carries a skin and no skin file is served.
    */
   skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
+  /** Skins not yet packed, held in memory for a preview to wear (`skins/drafts.ts`). */
+  skinDrafts?: SkinDrafts | undefined;
   /**
    * The operator's check of uploaded packages: a held skin is left out of the
    * config and its files are a 404, except to a preview a one-use ticket
@@ -686,7 +690,7 @@ async function keepsPagesOpen(meta: MetaDb, settings: SurfaceSettings, appKey: s
 export const surfacesPlugin = fp<SurfacesPluginOptions>(
   async (app, opts) => {
     // The add-on store's skin files, and a folder `adminium skin preview` wears (never on a real server: `skins/dev-folder.ts`).
-    const skinFiles = opts.skinFiles === undefined ? undefined : withDevFolders(opts.skinFiles);
+    const skinFiles = opts.skinFiles === undefined ? undefined : withDevFolders(opts.skinDrafts === undefined ? opts.skinFiles : opts.skinDrafts.wrap(opts.skinFiles));
     const surfaces = opts.surfaces ?? [];
     const installed = opts.installed ?? null;
 
@@ -1261,9 +1265,36 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return session !== null && session.appKey === appKey ? session : null;
     }
 
-    async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null) {
+    /** The skin a staff preview of this address wears (a stored package, or a draft), or null. */
+    async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+      if (!app.hasDecorator('comingSoon')) return null;
+      const claim = await app.comingSoon.previewSkinOf(request, address, surfaceId);
+      // With the operator's review on, a draft is shown only on the preview's own address.
+      if (claim?.kind === 'draft' && opts.packageReviews?.on === true && opts.onPreviewHost?.(request) !== true) return null;
+      return claim;
+    }
+
+    async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null, claim: SkinClaim | null = null) {
       const files = skinFiles;
       if (files === undefined) return null;
+      if (claim !== null) {
+        // A staff preview wearing a skin in place of the address's own: a stored package, or a draft.
+        let pkg: { key: string; version: string; document: unknown } | null = null;
+        if (claim.kind === 'draft') pkg = opts.skinDrafts?.packageOf(claim.id, appKey) ?? null;
+        else {
+          try {
+            pkg = { key: claim.key, version: claim.version, document: JSON.parse((await files.readFile(claim.key, claim.version, 'manifest.json')).toString('utf8')) as unknown };
+          } catch {
+            pkg = null;
+          }
+        }
+        if (pkg !== null) {
+          const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+          const contract = surface === undefined ? null : await servedContract(surface.root);
+          const verdict = await skinVerdict(files, pkg, appKey, contract);
+          return verdict === null ? null : { pkg, verdict, held: null, preview: true };
+        }
+      }
       // A folder `adminium skin preview` wears, read from disk: in place of anything attached, on its throwaway server only.
       const worn = devSkinPackage(appKey);
       if (worn !== null) {
@@ -1298,7 +1329,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     }
 
     async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest, surface: CustomerSurface): Promise<SkinConfigEntry | null> {
-      const state = await skinStateFor(appKey, hostInstall, request, surface.skin);
+      const claim = await claimedSkin(request, addressForMount(settings, appKey, slug), surface.id);
+      const state = await skinStateFor(appKey, hostInstall, request, surface.skin, claim);
       // Held for the operator's check: the shop draws its own look until the check passes.
       if (state === null || !state.verdict.ok || state.held !== null) return null;
       return skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
@@ -1710,7 +1742,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
       const onSurface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
       if (onSurface === null) return missing();
-      const state = await skinStateFor(appKey, install?.id ?? null, request, onSurface.skin);
+      const state = await skinStateFor(appKey, install?.id ?? null, request, onSurface.skin, await claimedSkin(request, address, onSurface.id));
       const type = skinContentType(file);
       if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
       let bytes: Buffer;

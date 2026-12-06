@@ -48,6 +48,8 @@ import { hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
 import type { InviteMail, SurfaceInviteInput } from '../../public-api/surface-invite.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { skinBlockOf } from '../../skins/state.js';
+import type { SkinClaim } from '../../surfaces/coming-soon.js';
+import '../../skins/drafts.js';
 import { customerSurfaceOf, customerSurfacesOf, hostsOfSurface, primaryHostIn, slugOfAddress } from '../../surfaces/customer-surfaces.js';
 
 import { audited } from '../../audit/coverage.js';
@@ -94,7 +96,10 @@ import {
   surfaceMemberParams,
   surfaceMemberReply,
   surfaceMembersReply,
+  surfacePreviewBody,
   surfacePreviewReply,
+  skinDraftBody,
+  skinDraftReply,
   type SurfaceDomainTargetDto,
   type SurfaceSummaryDto,
 } from './schema.js';
@@ -693,7 +698,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
       {
         preHandler: app.requireAuth,
         config: { audit: audited('rbac') },
-        schema: { params: surfaceMemberParams, response: { 200: surfacePreviewReply } },
+        schema: { params: surfaceMemberParams, body: surfacePreviewBody, response: { 200: surfacePreviewReply } },
       },
       async (request) => {
         const copy = await installOfCopy(request.params.appKey);
@@ -704,13 +709,63 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         if (user === null || session === null || !(await request.can(`app:${copy.address}:staff`))) {
           throw new ForbiddenError('Only someone signed in who may open this app’s staff screens can preview its site.', 'FORBIDDEN', { reason: 'NO_STAFF_ACCESS', appKey: copy.address });
         }
-        if (surface.soon === null) throw new AppError(409, 'SURFACE_NOT_COMING_SOON', 'This surface is not coming soon: open it as any visitor would.', { surface: surface.id });
+        const asked = request.body?.skin;
+        let skin: SkinClaim | undefined;
+        if (asked !== undefined && 'pkg' in asked) {
+          // A package this server holds, written for this app: "Preview on my shop" before it goes live.
+          const at = asked.pkg.lastIndexOf('@');
+          const [key, version] = [asked.pkg.slice(0, at), asked.pkg.slice(at + 1)];
+          const row = await deps.meta.db.selectFrom('adminium_manifests').select(['manifest']).where('manifestKey', '=', key).where('version', '=', version).where('kind', '=', 'add-on').executeTakeFirst();
+          const block = row === undefined ? null : skinBlockOf(readJson<unknown>(row.manifest));
+          if (block === null || block.of.app !== copy.key) throw new NotFoundError(`No skin package ${asked.pkg} for ${copy.key} is on this server.`, { skin: asked.pkg });
+          skin = { kind: 'pkg', key, version };
+        } else if (asked !== undefined) {
+          // A draft is previewed by the person who staged it, on the address it was staged for.
+          const owner = app.skinDrafts.ownerOf(asked.draft);
+          if (owner === null || owner.sessionId !== session.id || owner.address !== copy.address) throw new NotFoundError('That draft is gone: stage it again.', { draft: asked.draft });
+          skin = { kind: 'draft', id: asked.draft };
+        }
+        // A live surface is previewed only to try a skin on it; anything else is open to anyone already.
+        if (surface.soon === null && skin === undefined) throw new AppError(409, 'SURFACE_NOT_COMING_SOON', 'This surface is not coming soon: open it as any visitor would.', { surface: surface.id });
         const host = primaryHostIn(current.domains, copy.key, copy.slug, surface.id) ?? (surface.id === MAIN_SURFACE ? request.host : undefined);
         if (host === undefined || host === '') throw new AppError(409, 'SURFACE_HAS_NO_ADDRESS', 'This surface has no domain yet: map one to it first.', { surface: surface.id });
-        const { ticket, expiresAt } = app.comingSoon.issueTicket({ sessionId: session.id, userId: user.id, address: copy.address, surfaceId: surface.id, host });
-        await app.rbac.audit(request, { category: 'system', action: 'surfaces.preview', changes: { after: { appKey: copy.address, surface: surface.id, host } } });
+        const { ticket, expiresAt } = app.comingSoon.issueTicket({ sessionId: session.id, userId: user.id, address: copy.address, surfaceId: surface.id, host, ...(skin === undefined ? {} : { skin }) });
+        await app.rbac.audit(request, { category: 'system', action: 'surfaces.preview', changes: { after: { appKey: copy.address, surface: surface.id, host, ...(skin === undefined ? {} : { skin: skin.kind === 'pkg' ? `${skin.key}@${skin.version}` : 'draft' }) } } });
         const mount = `/apps/${copy.key}/${copy.slug === '' ? '' : `${copy.slug}/`}customer/_preview/`;
         return { url: `${request.protocol}://${host}${mount}${ticket}`, expiresAt };
+      },
+    );
+
+    /*
+     * A SKIN DRAFT FOR A PREVIEW: the Designer's skin, not yet packed, staged
+     * in this server's memory (`skins/drafts.ts`) for the person's own
+     * preview of one surface. One per session and address; staging again
+     * replaces it. Needs the Designer and the app's staff screens.
+     */
+    app.put(
+      '/surfaces/:appKey/customer-surfaces/:surface/skin-draft',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.designerUse),
+        bodyLimit: 30 * 1024 * 1024,
+        config: { audit: audited('rbac') },
+        schema: { params: surfaceMemberParams, body: skinDraftBody, response: { 200: skinDraftReply } },
+      },
+      async (request) => {
+        const copy = await surfaceOfCopy(request.params.appKey, request.params.surface);
+        const { session } = request;
+        if (session === null || !(await request.can(`app:${copy.address}:staff`))) {
+          throw new ForbiddenError('Only someone who may open this app’s staff screens can stage a skin for its site.', 'FORBIDDEN', { reason: 'NO_STAFF_ACCESS', appKey: copy.address });
+        }
+        const files = new Map<string, Buffer>();
+        for (const [path, base64] of Object.entries(request.body.files)) files.set(path, Buffer.from(base64, 'base64'));
+        let draft;
+        try {
+          draft = app.skinDrafts.stage({ appKey: copy.key, sessionId: session.id, address: copy.address, files });
+        } catch (error) {
+          throw new ValidationFailedError(error instanceof Error ? error.message : String(error), { reason: 'SKIN_DRAFT_REFUSED' });
+        }
+        await app.rbac.audit(request, { category: 'system', action: 'surfaces.skin-draft', changes: { after: { appKey: copy.address, surface: request.params.surface, bytes: draft.bytes } } });
+        return { draftId: draft.id, bytes: draft.bytes };
       },
     );
 

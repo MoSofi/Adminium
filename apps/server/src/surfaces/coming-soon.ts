@@ -190,11 +190,70 @@ export function soonTargetOf(settings: SurfaceSettings, host: string | undefined
   return { appKey: mounted.appKey, slug, address, surfaceId, soon: surface.soon, root: mountOf(mounted.appKey, slug), rest: mounted.rest };
 }
 
+/** A live (not coming soon) customer address a request names, for a skin's preview on it; null otherwise. */
+export function liveTargetOf(settings: SurfaceSettings, host: string | undefined, path: string): Pick<SoonTarget, 'appKey' | 'slug' | 'address' | 'surfaceId' | 'root' | 'rest'> | null {
+  const mapping = domainMappingFor(settings, host, normalizeHost);
+  if (mapping !== null && mapping.side === 'customer') {
+    const slug = mapping.instance ?? '';
+    const address = addressForMount(settings, mapping.appKey, slug === '' ? null : slug);
+    const surfaceId = surfaceIdForHost(settings, address, host, normalizeHost);
+    if (surfaceId === null) return null;
+    const surface = customerSurfaceOf(settings, address, surfaceId);
+    if (surface === null || surface.soon !== null) return null;
+    const mounted = parseInstancePath(path) ?? parseSurfacePath(path);
+    const rest = mounted !== null && mounted.appKey === mapping.appKey && mounted.side === 'customer' ? mounted.rest : path.replace(/^\/+/, '');
+    return { appKey: mapping.appKey, slug, address, surfaceId, root: '/', rest };
+  }
+  const instance = parseInstancePath(path);
+  const mounted = instance ?? (instance === null ? parseSurfacePath(path) : null);
+  if (mounted === null || mounted.side !== 'customer') return null;
+  const slug = instance === null ? '' : instance.slug;
+  if (slug !== '' && connectionForMount(settings, mounted.appKey, slug) === null) return null;
+  const address = addressForMount(settings, mounted.appKey, slug === '' ? null : slug);
+  const surfaceId = surfaceIdForHost(settings, address, host, normalizeHost) ?? MAIN_SURFACE;
+  const surface = customerSurfaceOf(settings, address, surfaceId);
+  if (surface === null || surface.soon !== null) return null;
+  return { appKey: mounted.appKey, slug, address, surfaceId, root: mountOf(mounted.appKey, slug), rest: mounted.rest };
+}
+
 /* ───────────────────────────────────────────────── tickets and cookies */
+
+/**
+ * What a preview may wear in place of the address's own skin: a stored
+ * package (`p`, `key@version`, read from the add-on store, so Studio's
+ * "Preview on my shop" and an update's Preview need nothing kept), or a
+ * draft (`d`, its id in the server's draft store: the Designer's skin).
+ */
+export type SkinClaim = { kind: 'pkg'; key: string; version: string } | { kind: 'draft'; id: string };
+
+const SKIN_PKG_RE = /^([a-z][a-z0-9-]{1,79})@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+const DRAFT_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** A skin claim as signed: `{ p: 'key@version' }` or `{ d: '<id>' }`. */
+type SignedSkin = { p: string } | { d: string };
+
+function skinOfSigned(sk: unknown): SkinClaim | null | undefined {
+  if (sk === undefined) return undefined;
+  if (typeof sk !== 'object' || sk === null) return null;
+  const p = (sk as { p?: unknown }).p;
+  const d = (sk as { d?: unknown }).d;
+  if (typeof p === 'string' && d === undefined) {
+    const m = SKIN_PKG_RE.exec(p);
+    return m === null ? null : { kind: 'pkg', key: m[1] ?? '', version: m[2] ?? '' };
+  }
+  if (typeof d === 'string' && p === undefined) return DRAFT_ID_RE.test(d) ? { kind: 'draft', id: d } : null;
+  return null;
+}
+
+function signedOfSkin(skin: SkinClaim): SignedSkin {
+  return skin.kind === 'pkg' ? { p: `${skin.key}@${skin.version}` } : { d: skin.id };
+}
 
 interface PreviewClaims {
   /** `t` a ticket, `c` a cookie: one is never the other. */
   k: 't' | 'c';
+  /** A skin worn in the preview, in place of the address's own. */
+  sk?: SignedSkin;
   /** The staff session it came from. */
   s: string;
   u: string;
@@ -229,6 +288,7 @@ export function readClaims(key: Buffer, token: string): PreviewClaims | null {
     const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Partial<PreviewClaims>;
     const strings = [claims.s, claims.u, claims.a, claims.v, claims.h, claims.n];
     if ((claims.k !== 't' && claims.k !== 'c') || strings.some((one) => typeof one !== 'string') || typeof claims.e !== 'number') return null;
+    if (skinOfSigned(claims.sk) === null) return null;
     return claims as PreviewClaims;
   } catch {
     return null;
@@ -273,6 +333,8 @@ export interface PreviewTicketInput {
   surfaceId: string;
   /** The host the ticket will be spent on. */
   host: string;
+  /** A skin the preview wears. With one, a live address may be previewed too. */
+  skin?: SkinClaim;
 }
 
 export interface ComingSoonService {
@@ -282,6 +344,8 @@ export interface ComingSoonService {
   issueTicket(input: PreviewTicketInput): { ticket: string; expiresAt: number };
   /** Whether the request carries a live preview of this address and surface, on its own host. */
   previewHolds(request: FastifyRequest, address: string, surfaceId: string): Promise<boolean>;
+  /** The skin a live preview of this address and surface wears, or null. */
+  previewSkinOf(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null>;
   /**
    * The gate, from the public pages' `onRequest` hook: answers the request
    * (and returns the reply) when it is for a coming-soon address and no
@@ -331,6 +395,12 @@ export function createComingSoon(deps: ComingSoonDeps): ComingSoonService {
   async function previewHolds(request: FastifyRequest, address: string, surfaceId: string): Promise<boolean> {
     const claims = await cookieClaims(request);
     return claims !== null && claims.a === address && claims.v === surfaceId;
+  }
+
+  async function previewSkinOf(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+    const claims = await cookieClaims(request);
+    if (claims === null || claims.a !== address || claims.v !== surfaceId) return null;
+    return skinOfSigned(claims.sk) ?? null;
   }
 
   /** The reader's language: their browser's, else the workspace's. */
@@ -422,9 +492,11 @@ export function createComingSoon(deps: ComingSoonDeps): ComingSoonService {
   }
 
   /** Spends a ticket at `<root>_preview/<ticket>`: the cookie, then the address's root. */
-  async function redeem(request: FastifyRequest, reply: FastifyReply, target: SoonTarget, ticket: string): Promise<FastifyReply | null> {
+  async function redeem(request: FastifyRequest, reply: FastifyReply, target: Pick<SoonTarget, 'address' | 'surfaceId' | 'root'>, ticket: string, live = false): Promise<FastifyReply | null> {
     if (key === null || request.method !== 'GET') return null;
     const claims = readClaims(key, ticket);
+    // A live address is previewed only wearing a skin: a ticket without one opens nothing there.
+    if (live && claims?.sk === undefined) return null;
     const at = now();
     for (const [nonce, until] of spent) if (until <= at) spent.delete(nonce);
     if (claims === null || claims.k !== 't' || claims.e <= at || spent.has(claims.n)) return null;
@@ -453,16 +525,35 @@ export function createComingSoon(deps: ComingSoonDeps): ComingSoonService {
     issueTicket(input) {
       if (key === null) throw new Error('a preview ticket needs the server secret');
       const expiresAt = now() + PREVIEW_TICKET_MS;
-      const ticket = signClaims(key, { k: 't', s: input.sessionId, u: input.userId, a: input.address, v: input.surfaceId, h: normalizeHost(input.host), e: expiresAt, n: randomBytes(16).toString('base64url') });
+      const ticket = signClaims(key, { k: 't', s: input.sessionId, u: input.userId, a: input.address, v: input.surfaceId, h: normalizeHost(input.host), e: expiresAt, n: randomBytes(16).toString('base64url'), ...(input.skin === undefined ? {} : { sk: signedOfSkin(input.skin) }) });
       return { ticket, expiresAt };
     },
     previewHolds,
+    previewSkinOf,
     async gate(app, request, reply) {
       const cache = app.hasDecorator('surfaceSettings') ? app.surfaceSettings : null;
       if (cache === null || cache === undefined) return null;
       const settings = await cache.read();
-      if (!anyComingSoon(settings)) return null;
       const path = pathOf(request.url);
+      // A live address is previewed only to try a skin on it: its preview door, and the bar on its pages.
+      const live = liveTargetOf(settings, request.host, path);
+      if (live !== null && availabilityOf(settings, live.address, 'customer') === 'ok') {
+        const rest = live.rest ?? '';
+        if (rest === `${PREVIEW_FOLDER}/end`) {
+          return reply.code(303).header('cache-control', 'no-store').header('set-cookie', `${PREVIEW_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${request.protocol === 'https' ? '; Secure' : ''}`).header('location', live.root).send();
+        }
+        if (rest.startsWith(`${PREVIEW_FOLDER}/`)) {
+          const spentHere = await redeem(request, reply, live, rest.slice(PREVIEW_FOLDER.length + 1), true);
+          // A ticket that doesn't open is no preview: the address as anyone sees it.
+          return spentHere ?? reply.code(303).header('cache-control', 'no-store').header('location', live.root).send();
+        }
+        if (wantsPage(request) && (await previewSkinOf(request, live.address, live.surfaceId)) !== null) {
+          const { t } = await readerI18n(request);
+          markPreviewing(request, previewBarHtml({ end: `${live.root}${PREVIEW_FOLDER}/end`, t }));
+        }
+        // Everything else of a live host goes on to the rules below (a pay page is its link's install's).
+      }
+      if (!anyComingSoon(settings)) return null;
       if (alwaysOpenWhileSoon(path)) return null;
       let target: SoonTarget | null = null;
       if (isPayPath(path)) {
@@ -520,5 +611,6 @@ export const NO_COMING_SOON: ComingSoonService = {
     throw new Error('this server keeps no coming-soon addresses');
   },
   previewHolds: async () => false,
+  previewSkinOf: async () => null,
   gate: async () => null,
 };

@@ -246,6 +246,21 @@ export const customerSurfacesBody = z.object({
 
 /** A staff preview of a coming-soon surface: the one-use address to open, and when it stops working. */
 export const surfacePreviewReply = z.object({ url: z.string(), expiresAt: z.number().int() });
+/** What a preview wears in place of the surface's own skin: a stored package (`key@version`) or a staged draft. */
+export const surfacePreviewBody = z
+  .object({
+    skin: z
+      .union([
+        z.object({ pkg: z.string().regex(/^[a-z][a-z0-9-]{1,79}@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/) }).strict(),
+        z.object({ draft: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) }).strict(),
+      ])
+      .optional(),
+  })
+  .strict()
+  .nullish();
+/** A skin draft staged for a preview: every file by its package path, base64. */
+export const skinDraftBody = z.object({ files: z.record(z.string().max(200), z.string().max(28 * 1024 * 1024)) }).strict();
+export const skinDraftReply = z.object({ draftId: z.string(), bytes: z.number().int() });
 
 export const surfaceMemberDto = z.object({ id: z.string(), email: z.string(), invitedAt: z.number().int() });
 export const surfaceMembersReply = z.object({ members: z.array(surfaceMemberDto) });

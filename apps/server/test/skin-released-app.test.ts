@@ -33,7 +33,7 @@ function fakeFetch(files: Record<string, Buffer | object>): { fetch: typeof fetc
     const path = String(url).split('?')[0]!;
     const found = files[path];
     if (found === undefined) return new Response('', { status: 404 });
-    return Buffer.isBuffer(found) ? new Response(found) : new Response(JSON.stringify(found), { headers: { 'content-type': 'application/json' } });
+    return Buffer.isBuffer(found) ? new Response(new Uint8Array(found)) : new Response(JSON.stringify(found), { headers: { 'content-type': 'application/json' } });
   }) as unknown as typeof fetch;
   return { fetch: fetchFn, asked };
 }
