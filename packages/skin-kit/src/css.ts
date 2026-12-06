@@ -92,7 +92,7 @@ const WIDTH_CONDITION_RE = /^\((?:min|max)-width:\s*\d{1,4}px\)(?:\s+and\s+\((?:
 
 // ── properties and values ────────────────────────────────────────────────────
 
-type Category = 'color' | 'length' | 'radius' | 'shadow' | 'face' | 'textSize' | 'weight' | 'motion' | 'grid' | 'plain' | 'content' | 'transform';
+type Category = 'color' | 'length' | 'radius' | 'shadow' | 'face' | 'textSize' | 'weight' | 'motion' | 'grid' | 'plain' | 'content' | 'transform' | 'pattern' | 'opacity';
 
 /** Every property a skin may set, longhand or shorthand, and what its value may hold. */
 const PROPERTIES: Readonly<Record<string, Category>> = {
@@ -178,6 +178,8 @@ const PROPERTIES: Readonly<Record<string, Category>> = {
   color: 'color',
   background: 'color',
   'background-color': 'color',
+  'background-image': 'pattern',
+  opacity: 'opacity',
   'background-size': 'length',
   'background-position': 'length',
   'background-repeat': 'plain',
@@ -381,6 +383,112 @@ function tokens(value: string): string[] | null {
   return out;
 }
 
+/** The longest a length may be (kit 1.2): a skin's box can't grow past what any screen shows. */
+export const LENGTH_CAPS = { px: 4000, em: 250, rem: 250, ch: 500, ex: 500, lh: 250, vw: 400, vh: 400, svh: 400, lvh: 400, dvh: 400, vmin: 400, vmax: 400, cqi: 400, cqb: 400, cqw: 400, cqh: 400 } as const;
+/** The most a `repeat()` may repeat (kit 1.2). */
+export const REPEAT_CAP = 24;
+/** The most layers and colour stops a pattern may have (kit 1.2). */
+export const PATTERN_CAPS = { layers: 4, stops: 12 } as const;
+/** The least opacity a skin may give a box (kit 1.2): a pattern softened, never a host hidden. */
+export const OPACITY_MIN = 0.6;
+
+const GRADIENTS = new Set(['linear-gradient', 'radial-gradient', 'repeating-linear-gradient', 'repeating-radial-gradient']);
+const GRADIENT_WORDS = new Set(['to', 'top', 'bottom', 'left', 'right', 'center', 'at', 'circle', 'ellipse', 'closest-side', 'closest-corner', 'farthest-side', 'farthest-corner', 'transparent']);
+
+/** Why a lengths or repeats run past their caps, or null. */
+function capProblem(list: readonly string[]): string | null {
+  for (let i = 0; i < list.length; i++) {
+    const tok = list[i] ?? '';
+    if (tok.toLowerCase() === 'repeat' && list[i + 1] === '(') {
+      const count = list[i + 2] ?? '';
+      if (/^\d+$/.test(count) && Number(count) > REPEAT_CAP) return `repeat() repeats at most ${String(REPEAT_CAP)} times`;
+    }
+    const m = /^[+-]?((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z]+)$/i.exec(tok);
+    if (m === null) continue;
+    const cap = (LENGTH_CAPS as Readonly<Record<string, number>>)[(m[2] ?? '').toLowerCase()];
+    if (cap !== undefined && Math.abs(Number(m[1])) > cap) return `a length is at most ${String(cap)}${(m[2] ?? '').toLowerCase()}`;
+  }
+  return null;
+}
+
+/** A colour inside a pattern: a colour token, transparent, or `color-mix()` of those. */
+function patternColorEnd(list: readonly string[], i: number, context: FilterContext): number | string {
+  const tok = (list[i] ?? '').toLowerCase();
+  const isToken = (name: string) => COLOR_VARS.has(name) || (context.appColors ?? []).includes(name);
+  if (tok === 'transparent') return i + 1;
+  if (tok === 'var' && list[i + 1] === '(') {
+    if (list[i + 3] !== ')') return 'var() takes one token and no fallback';
+    if (!isToken(list[i + 2] ?? '')) return `var(${list[i + 2] ?? ''}) is not a colour token`;
+    return i + 4;
+  }
+  if (tok === 'color-mix' && list[i + 1] === '(') {
+    if ((list[i + 2] ?? '').toLowerCase() !== 'in' || !['srgb', 'oklab', 'oklch'].includes((list[i + 3] ?? '').toLowerCase()) || list[i + 4] !== ',') return 'color-mix() is "in srgb|oklab|oklch, colour [share], colour [share]"';
+    let j = i + 5;
+    for (let side = 0; side < 2; side++) {
+      const end = patternColorEnd(list, j, context);
+      if (typeof end === 'string') return end;
+      j = end;
+      if (/^\d+(\.\d+)?%$/.test(list[j] ?? '')) j++;
+      if (side === 0) {
+        if (list[j] !== ',') return 'color-mix() mixes two colours';
+        j++;
+      }
+    }
+    if (list[j] !== ')') return 'color-mix() mixes two colours';
+    return j + 1;
+  }
+  return `"${list[i] ?? ''}" is not a colour token`;
+}
+
+/**
+ * Why a `background-image` isn't a token-only pattern (kit 1.2), or null: up
+ * to four linear or radial gradients (repeating ones too), each colour stop a
+ * colour token, `transparent` or a `color-mix()` of those, its positions in
+ * lengths, percentages or angles. No picture, no address.
+ */
+export function patternProblem(value: string, context: FilterContext): string | null {
+  if (value.trim() === 'none') return null;
+  const list = tokens(value);
+  if (list === null) return 'holds a character no pattern has';
+  let i = 0;
+  let layers = 0;
+  while (i < list.length) {
+    const fn = (list[i] ?? '').toLowerCase();
+    if (!GRADIENTS.has(fn) || list[i + 1] !== '(') return `a pattern is made of ${[...GRADIENTS].join(', ')}`;
+    if (++layers > PATTERN_CAPS.layers) return `a pattern has at most ${String(PATTERN_CAPS.layers)} layers`;
+    i += 2;
+    let stops = 0;
+    while (i < list.length && list[i] !== ')') {
+      const tok = list[i] ?? '';
+      const word = tok.toLowerCase();
+      if (tok === ',') {
+        i++;
+        continue;
+      }
+      if (word === 'var' || word === 'color-mix' || word === 'transparent') {
+        const end = patternColorEnd(list, i, context);
+        if (typeof end === 'string') return end;
+        if (++stops > PATTERN_CAPS.stops) return `a gradient has at most ${String(PATTERN_CAPS.stops)} colour stops`;
+        i = end;
+        continue;
+      }
+      if (NUMBER_RE.test(tok) || GRADIENT_WORDS.has(word)) {
+        i++;
+        continue;
+      }
+      return `"${tok}" is not a value a pattern may hold`;
+    }
+    if (list[i] !== ')') return 'has an unmatched "("';
+    if (stops < 2) return 'a gradient needs two colour stops';
+    i++;
+    if (i < list.length) {
+      if (list[i] !== ',') return 'pattern layers are separated by commas';
+      i++;
+    }
+  }
+  return capProblem(list);
+}
+
 /** Why a value can't stand for its property, or null when it reads. */
 export function valueProblem(property: string, value: string, context: FilterContext, selector: string): string | null {
   const category = PROPERTIES[property];
@@ -388,6 +496,12 @@ export function valueProblem(property: string, value: string, context: FilterCon
   const v = value.trim();
   if (v === '') return 'is empty';
   if (/[\\;{}!@<>]|url\(|image|attr\(|env\(|src\(|expression|element\(/i.test(v)) return 'holds something a skin may not load or write';
+  if (category === 'pattern') return patternProblem(v, context);
+  if (category === 'opacity') {
+    const m = /^(\d*\.?\d+)(%?)$/.exec(v);
+    const n = m === null ? NaN : Number(m[1]) / (m[2] === '%' ? 100 : 1);
+    return Number.isFinite(n) && n >= OPACITY_MIN && n <= 1 ? null : `opacity is ${String(OPACITY_MIN)} to 1`;
+  }
   if (category === 'content') return v === '""' || v === 'none' || v === "''" ? (/::(before|after)$/.test(selector.trim()) ? null : 'content is only for ::before and ::after') : 'content is only ""';
   if (category === 'face') return /^var\(--font-(display|heading|text|mono)\)$/.test(v) ? null : 'font-family is var(--font-display|heading|text|mono)';
   if (category === 'shadow') return v === 'none' || /^var\(--shadow(-md|-lg)?\)$/.test(v) ? null : `${property} is none or var(--shadow), var(--shadow-md), var(--shadow-lg)`;
@@ -448,6 +562,8 @@ export function valueProblem(property: string, value: string, context: FilterCon
     return `"${tok}" is not a value a skin may write`;
   }
   if (depth !== 0) return 'has an unmatched "("';
+  const capped = capProblem(list);
+  if (capped !== null) return capped;
   if (SIDED.has(property)) {
     const parts = v.split(/\s+(?![^(]*\))/);
     if (parts.length === 4 && parts[1] !== parts[3]) return `${property} with four values sets right and left apart; use the logical properties`;

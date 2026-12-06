@@ -19,6 +19,15 @@ test('Fernlight keeps every rule it writes', async ({}, info) => {
   expect(sheetText).toContain('var(--border-strong)');
 });
 
+test('kit 1.2: a token-only pattern and a softened box are kept', async ({}, info) => {
+  const css = '.dots{background-image:radial-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--bg)), var(--bg));background-size:12px 12px;background-repeat:repeat;opacity:.8}';
+  const { dropped, sheetText } = await filterInBrowser({ header: css }, context, browserOf(info));
+  expect(dropped, JSON.stringify(dropped, null, 1)).toEqual([]);
+  expect(sheetText).toContain('radial-gradient(');
+  expect(sheetText).toContain('color-mix(');
+  expect(sheetText).toMatch(/opacity: 0\.8/);
+});
+
 for (const attack of HOSTILE_CSS) {
   test(`T08b: ${attack.name}`, async ({}, info) => {
     const { sheetText } = await filterInBrowser({ header: attack.css }, context, browserOf(info));
