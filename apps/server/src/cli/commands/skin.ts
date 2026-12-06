@@ -12,11 +12,12 @@ import type { Command } from '../command.js';
 import { CliUsageError, EXIT_OK } from '../exit.js';
 import { skinCheckCommand } from './skin/check.js';
 import { skinListCommand } from './skin/list.js';
+import { skinNewCommand } from './skin/new.js';
 import { skinPackCommand } from './skin/pack.js';
 import { skinPreviewCommand } from './skin/preview.js';
 
 /** In the order a person meets them. */
-export const SKIN_COMMANDS: readonly Command[] = [skinListCommand, skinCheckCommand, skinPreviewCommand, skinPackCommand];
+export const SKIN_COMMANDS: readonly Command[] = [skinListCommand, skinNewCommand, skinCheckCommand, skinPreviewCommand, skinPackCommand];
 
 function listing(): string {
   const width = Math.max(...SKIN_COMMANDS.map((command) => command.name.length));
