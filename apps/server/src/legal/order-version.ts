@@ -29,7 +29,9 @@
  *  - Nothing is published yet: the column stays empty, and the order is
  *    taken (the owner is told the texts are missing, never anything paused).
  *  - A change that repeats the version a row holds, by its id or by its
- *    number in the row's own install, is dropped.
+ *    number in the row's own install, is dropped. A customer's own such
+ *    change still stamps the moment, once, on a row with none yet (a quote
+ *    staff made, accepted under the texts it was made under).
  *  - A customer's own change may name a NEWER version (a change of dates
  *    that makes a new duty to pay is accepted under the texts the page
  *    showed): taken as on a create (the newest, or the one it replaced while
@@ -152,6 +154,12 @@ export async function judgeLegalVersion(deps: LegalVersionDeps, event: Pick<Befo
     if (!has(found.column)) return;
     const stored = record?.[found.column];
     if ((empty(values[found.column]) && empty(stored)) || String(values[found.column] ?? '').toLowerCase() === String(stored ?? '').toLowerCase() || (await repeatsNumber(deps.meta, event, values[found.column], stored))) {
+      // The customer's first acceptance of the version the row already holds (a quote staff made, accepted under the
+      // same texts): the moment is stamped. The version stays as it is, and an acceptance already stamped never moves.
+      if (customers(event.context) && !empty(values[found.column]) && found.acceptedAt !== undefined && empty(record?.[found.acceptedAt])) {
+        values[found.acceptedAt] = new Date(deps.now?.() ?? Date.now()).toISOString();
+        if (found.assumed !== undefined) values[found.assumed] = false;
+      }
       delete values[found.column];
       return;
     }
