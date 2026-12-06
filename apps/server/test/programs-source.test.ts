@@ -73,7 +73,8 @@ describe('who may start a program', () => {
   });
 });
 
-const COPIERS = ['project/adopt.ts', 'project/apps/own-build.ts', 'project/apps/pack-app.ts', 'project/apps/side-build.ts'];
+// The skin commands copy between an author's own skin folders and a staging folder of their own.
+const COPIERS = ['cli/commands/skin/new.ts', 'project/adopt.ts', 'project/apps/own-build.ts', 'project/apps/pack-app.ts', 'project/apps/side-build.ts', 'project/skins/skin-folder.ts'];
 
 describe('what is read from the server’s own package', () => {
   it('only a project’s own folders are copied', () => {

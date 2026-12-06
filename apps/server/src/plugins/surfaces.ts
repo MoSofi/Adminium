@@ -1238,8 +1238,13 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (pick === undefined) {
         const chosen = (await settingsRepo(metaDb).get('skins.everyInstall'))[appKey];
         if (chosen !== undefined) {
-          const row = await metaDb.db.selectFrom('adminium_manifests').select(['manifest']).where('manifestKey', '=', chosen.key).where('version', '=', chosen.version).where('kind', '=', 'add-on').where('status', '=', 'installed').executeTakeFirst();
-          const document = row === undefined ? null : readJson<unknown>(row.manifest);
+          // The package's own manifest, from the store: one version of a package is every copy's document.
+          let document: unknown = null;
+          try {
+            document = skinFiles === undefined ? null : (JSON.parse((await skinFiles.readFile(chosen.key, chosen.version, 'manifest.json')).toString('utf8')) as unknown);
+          } catch {
+            document = null;
+          }
           if (document !== null && skinBlockOf(document) !== null) return { key: chosen.key, version: chosen.version, document, set: 'server' };
         }
       }
