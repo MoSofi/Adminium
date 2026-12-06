@@ -19,6 +19,12 @@ export type OpeningStep = Extract<DesktopOpenProjectResult, { status: 'running' 
 
 export type KeyAnswer = 'env' | 'fresh' | 'new';
 
+/**
+ * Where the app's own update stands, once "Update Adminium" led to a download: its dialog asks the questions, and the
+ * notice behind it says how the download goes, so the answer is still there when the dialog is gone.
+ */
+export type AppUpdate = { readonly kind: 'downloading'; readonly percent: number } | { readonly kind: 'ready' } | { readonly kind: 'failed' };
+
 export interface OpeningActions {
   /** The screen was read: go on. */
   readonly onContinue: () => void;
@@ -28,6 +34,8 @@ export interface OpeningActions {
   readonly onLookAgain: () => void;
   readonly onUpdateProject: () => void;
   readonly onUpdateApp: () => void;
+  /** The newer Adminium is downloaded: quit and install it. */
+  readonly onRestartApp: () => void;
   readonly onKeyAnswer: (answer: KeyAnswer) => void;
   readonly onChooseAnother: () => void;
   readonly onMakeHere: () => void;
@@ -62,7 +70,7 @@ function Marked({ text, className }: { text: string; className: string }): React
 }
 
 /** One shape for every small notice: a tile in its tone, a heading, a line, the quiet button first. */
-function Notice({ icon: Icon, tone, title, line, primary, quiet, busy }: { icon: LucideIcon; tone: keyof typeof TONES; title: string; line: string; primary: { label: string; onClick: () => void }; quiet?: { label: string; onClick: () => void } | undefined; busy?: string | null | undefined }): ReactNode {
+function Notice({ icon: Icon, tone, title, line, primary, quiet, busy }: { icon: LucideIcon; tone: keyof typeof TONES; title: string; line: string; primary: { label: string; onClick: () => void; disabled?: boolean | undefined }; quiet?: { label: string; onClick: () => void } | undefined; busy?: string | null | undefined }): ReactNode {
   return (
     <div className="mx-auto flex w-full max-w-[580px] flex-col pt-24">
       <span aria-hidden="true" className={`flex size-11 items-center justify-center rounded-[13px] ${TONES[tone]}`}>
@@ -85,7 +93,7 @@ function Notice({ icon: Icon, tone, title, line, primary, quiet, busy }: { icon:
             {quiet.label}
           </button>
         )}
-        <button type="button" className={PRIMARY} onClick={primary.onClick} disabled={busy != null}>
+        <button type="button" className={PRIMARY} onClick={primary.onClick} disabled={busy != null || primary.disabled === true}>
           {primary.label}
         </button>
       </div>
@@ -330,7 +338,7 @@ function Accounts({ accounts, onContinue }: { accounts: DesktopFolderAccounts; o
 }
 
 /** Whichever screen the step is. `busy`: main is at work for this screen (a pick, an update); `problem`: why it did not go through. */
-export function OpeningScreen({ step, platform, busy, problem, actions }: { step: OpeningStep; platform: string; busy: boolean; problem: string | null; actions: OpeningActions }): ReactNode {
+export function OpeningScreen({ step, platform, busy, problem, actions, appUpdate = null }: { step: OpeningStep; platform: string; busy: boolean; problem: string | null; actions: OpeningActions; appUpdate?: AppUpdate | null }): ReactNode {
   const t = useT();
   switch (step.status) {
     case 'found':
@@ -364,22 +372,34 @@ export function OpeningScreen({ step, platform, busy, problem, actions }: { step
           busy={busy ? t('desktop:notice.older.working', 'Updating this project…') : null}
         />
       );
-    case 'needs-newer':
+    case 'needs-newer': {
+      // Close stays enabled while it downloads: the download goes on behind Start, and its dialog asks to restart.
+      const line =
+        appUpdate?.kind === 'downloading'
+          ? t('desktop:notice.newer.downloading', 'Downloading the newer Adminium… {percent}%', { percent: appUpdate.percent })
+          : appUpdate?.kind === 'ready'
+            ? t('desktop:notice.newer.ready', 'The newer Adminium is downloaded. Restart to start using it.')
+            : appUpdate?.kind === 'failed'
+              ? t('desktop:notice.newer.failed', 'The newer Adminium could not be downloaded. Try again, or get it from adminium.dev.')
+              : (problem ??
+                (step.last === null
+                  ? t('desktop:notice.newer.lineUnknown', 'It was last opened with a newer Adminium. This computer has ‹{here}›.', { here: step.here })
+                  : t('desktop:notice.newer.line', 'It was last opened with Adminium ‹{last}›. This computer has ‹{here}›.', { last: step.last, here: step.here })));
       return (
         <Notice
           icon={CircleAlert}
           tone="warn"
           title={t('desktop:notice.newer.title', 'This project needs a newer Adminium.')}
-          line={
-            problem ??
-            (step.last === null
-              ? t('desktop:notice.newer.lineUnknown', 'It was last opened with a newer Adminium. This computer has ‹{here}›.', { here: step.here })
-              : t('desktop:notice.newer.line', 'It was last opened with Adminium ‹{last}›. This computer has ‹{here}›.', { last: step.last, here: step.here }))
+          line={line}
+          primary={
+            appUpdate?.kind === 'ready'
+              ? { label: t('desktop:notice.newer.restart', 'Restart now'), onClick: actions.onRestartApp }
+              : { label: t('desktop:notice.newer.update', 'Update Adminium'), onClick: actions.onUpdateApp, disabled: appUpdate?.kind === 'downloading' }
           }
-          primary={{ label: t('desktop:notice.newer.update', 'Update Adminium'), onClick: actions.onUpdateApp }}
           quiet={{ label: t('desktop:opening.close', 'Close'), onClick: actions.onClose }}
         />
       );
+    }
     case 'running':
       return (
         <Notice

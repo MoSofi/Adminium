@@ -183,7 +183,11 @@ export default {
       "line": "它上次是用 Adminium ‹{last}› 開啟的。這台電腦上是 ‹{here}›。",
       "lineUnknown": "它上次是用較新版本的 Adminium 開啟的。這台電腦上是 ‹{here}›。",
       "update": "更新 Adminium",
-      "looking": "正在尋找較新版本的 Adminium。找到後會在此處提供。",
+      "checking": "正在尋找較新版本的 Adminium。結果會在獨立的視窗中顯示。",
+      "downloading": "正在下載較新版本的 Adminium… {percent}%",
+      "ready": "較新版本的 Adminium 已下載。重新啟動即可開始使用。",
+      "restart": "立即重新啟動",
+      "failed": "無法下載較新版本的 Adminium。請再試一次，或從 adminium.dev 取得。",
       "cannot": "此 Adminium 副本不會自行更新。請從 adminium.dev 取得最新版本。"
     },
     "running": {

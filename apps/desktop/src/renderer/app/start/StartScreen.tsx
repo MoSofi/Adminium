@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { DesktopOpenStep, DesktopRecentProject, DesktopStartState } from '../../../preload/api.js';
 import { desktopApi, startApi } from '../bridge.js';
 import { ImportExportScreen } from './ImportExport.js';
-import { OpeningScreen, type OpeningActions, type OpeningStep } from './Opening.js';
+import { OpeningScreen, type AppUpdate, type OpeningActions, type OpeningStep } from './Opening.js';
 import { PackagesDialog, type PackagesQuestion } from './PackagesDialog.js';
 import { TrustDialog, type TrustQuestion } from './TrustDialog.js';
 
@@ -214,6 +214,18 @@ export function StartScreen({ initial, onBuild, onConnect, onMakeIn, say }: { in
   const [stepBusy, setStepBusy] = useState(false);
   const [stepProblem, setStepProblem] = useState<string | null>(null);
   const seen = useRef<DesktopOpenStep[]>([]);
+  // The app's own update, as its events tell it: "Update Adminium" asks in a dialog, and a download it starts is
+  // followed here, from the first percent to "Restart now" (or a download that failed).
+  const [appUpdate, setAppUpdate] = useState<AppUpdate | null>(null);
+  useEffect(
+    () =>
+      desktopApi().onUpdateEvent((event) => {
+        if (event.type === 'progress') setAppUpdate({ kind: 'downloading', percent: Math.floor(event.percent ?? 0) });
+        else if (event.type === 'downloaded') setAppUpdate({ kind: 'ready' });
+        else if (event.type === 'error') setAppUpdate({ kind: 'failed' });
+      }),
+    [],
+  );
   const open = async (path: string, agreed: boolean, land: 'designer' | 'dashboard' = agreed ? landing.current : 'designer', fresh = true): Promise<void> => {
     landing.current = land;
     // A new opening starts with nothing read; "Continue" on one of its screens keeps what was.
@@ -345,9 +357,15 @@ export function StartScreen({ initial, onBuild, onConnect, onMakeIn, say }: { in
         .finally(() => setStepBusy(false));
     },
     onUpdateApp: () => {
+      setAppUpdate(null);
       void startApi()
         .updateApp()
-        .then((looking) => setStepProblem(looking ? t('desktop:notice.newer.looking', 'Looking for a newer Adminium. It is offered here when it is found.') : t('desktop:notice.newer.cannot', 'This copy of Adminium does not update itself. Get the newest one from adminium.dev.')))
+        .then((looking) => setStepProblem(looking ? t('desktop:notice.newer.checking', 'Looking for a newer Adminium. The answer opens in a window of its own.') : t('desktop:notice.newer.cannot', 'This copy of Adminium does not update itself. Get the newest one from adminium.dev.')))
+        .catch((error: unknown) => say(error instanceof Error ? error.message : String(error), 'error'));
+    },
+    onRestartApp: () => {
+      void desktopApi()
+        .quitAndInstall()
         .catch((error: unknown) => say(error instanceof Error ? error.message : String(error), 'error'));
     },
     onKeyAnswer: (answer) => {
@@ -428,7 +446,7 @@ export function StartScreen({ initial, onBuild, onConnect, onMakeIn, say }: { in
   if (step !== null) {
     return (
       <>
-        <OpeningScreen step={step} platform={platformName()} busy={stepBusy || opening} problem={stepProblem} actions={stepActions} />
+        <OpeningScreen step={step} platform={platformName()} busy={stepBusy || opening} problem={stepProblem} actions={stepActions} appUpdate={appUpdate} />
         <TrustDialog
           question={question}
           busy={opening}

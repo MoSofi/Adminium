@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { I18nInstance } from '@adminium/i18n';
 import { I18nProvider } from '@adminium/i18n/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AdminiumDesktopApi, DesktopOpenProjectResult, DesktopShareInfo, DesktopRecentProject, DesktopStartApi, DesktopStartState } from '../../preload/api.js';
+import type { AdminiumDesktopApi, DesktopOpenProjectResult, DesktopShareInfo, DesktopRecentProject, DesktopStartApi, DesktopStartState, DesktopUpdateEvent } from '../../preload/api.js';
 import { App, SharedApp, screenFromHash } from './App.js';
 import { desktopApi } from './bridge.js';
 import { refusalWords, warningWords } from './new/NewProjectScreen.js';
@@ -79,8 +79,25 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'adminiumDesktop');
 });
 
+/** An update event as main pushes it to `onUpdateEvent`, sent by hand; and the restart the page asks main for. */
+let pushUpdate: (event: DesktopUpdateEvent) => void = () => {};
+let quitAndInstall = vi.fn(() => Promise.resolve());
+
 function show(start: DesktopStartApi, state: DesktopStartState = STATE): void {
-  Object.defineProperty(window, 'adminiumDesktop', { value: { platform: 'darwin', start } as unknown as AdminiumDesktopApi, configurable: true });
+  const listeners = new Set<(event: DesktopUpdateEvent) => void>();
+  pushUpdate = (event) => {
+    act(() => {
+      for (const listener of listeners) listener(event);
+    });
+  };
+  quitAndInstall = vi.fn(() => Promise.resolve());
+  const onUpdateEvent = (listener: (event: DesktopUpdateEvent) => void): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+  Object.defineProperty(window, 'adminiumDesktop', { value: { platform: 'darwin', start, onUpdateEvent, quitAndInstall } as unknown as AdminiumDesktopApi, configurable: true });
   const wrap = (children: ReactNode): ReactNode => <I18nProvider i18n={i18n}>{children}</I18nProvider>;
   render(wrap(<App initial={state} />));
 }
@@ -768,13 +785,41 @@ describe('the screens on the way into a folder', () => {
     expect(await screen.findByRole('heading', { name: 'This project needs a newer Adminium.' })).toBeTruthy();
     expect(screen.getByText(/It was last opened with Adminium/).textContent).toBe('It was last opened with Adminium 0.4.0. This computer has 0.3.22.');
     fireEvent.click(screen.getByRole('button', { name: 'Update Adminium' }));
-    expect(await screen.findByText('Looking for a newer Adminium. It is offered here when it is found.')).toBeTruthy();
+    expect(await screen.findByText('Looking for a newer Adminium. The answer opens in a window of its own.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Update Adminium' }));
     expect(await screen.findByText('This copy of Adminium does not update itself. Get the newest one from adminium.dev.')).toBeTruthy();
     expect(openProject).toHaveBeenCalledTimes(1);
     cleanup();
     pick([{ status: 'needs-newer', path: WHERE.path, last: null, here: '0.3.22' }]);
     expect(await screen.findByText(/It was last opened with a newer Adminium/)).toBeTruthy();
+  });
+
+  it('follows a download "Update Adminium" started, from the first percent to "Restart now"', async () => {
+    const updateApp = vi.fn<DesktopStartApi['updateApp']>().mockResolvedValue(true);
+    pick([{ status: 'needs-newer', path: WHERE.path, last: '0.4.0', here: '0.3.22' }], { updateApp });
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Adminium' }));
+    expect(await screen.findByText('Looking for a newer Adminium. The answer opens in a window of its own.')).toBeTruthy();
+    // The dialog's Download was chosen: the notice behind it follows the download, and a second update cannot start.
+    pushUpdate({ type: 'progress', percent: 41.7 });
+    expect(screen.getByText('Downloading the newer Adminium… 41%')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Update Adminium' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Close' }) as HTMLButtonElement).disabled).toBe(false);
+    pushUpdate({ type: 'downloaded', version: '0.4.0' });
+    expect(screen.getByText('The newer Adminium is downloaded. Restart to start using it.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
+    expect(quitAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it('says so when the download fails, and "Update Adminium" tries again', async () => {
+    const updateApp = vi.fn<DesktopStartApi['updateApp']>().mockResolvedValue(true);
+    pick([{ status: 'needs-newer', path: WHERE.path, last: '0.4.0', here: '0.3.22' }], { updateApp });
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Adminium' }));
+    pushUpdate({ type: 'progress', percent: 12 });
+    pushUpdate({ type: 'error', message: 'net::ERR_INTERNET_DISCONNECTED' });
+    expect(screen.getByText('The newer Adminium could not be downloaded. Try again, or get it from adminium.dev.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Update Adminium' }));
+    expect(await screen.findByText('Looking for a newer Adminium. The answer opens in a window of its own.')).toBeTruthy();
+    expect(updateApp).toHaveBeenCalledTimes(2);
   });
 
   it('a project a terminal has says where, and "Look again" asks anew', async () => {

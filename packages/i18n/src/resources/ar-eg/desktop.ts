@@ -183,7 +183,11 @@ export default {
       "line": "فُتح آخر مرة بإصدار Adminium ‹{last}›. على هذا الحاسوب ‹{here}›.",
       "lineUnknown": "فُتح آخر مرة بإصدار أحدث من Adminium. على هذا الحاسوب ‹{here}›.",
       "update": "تحديث Adminium",
-      "looking": "جارٍ البحث عن إصدار أحدث من Adminium. سيُعرض هنا عند العثور عليه.",
+      "checking": "جارٍ البحث عن إصدار أحدث من Adminium. تظهر الإجابة في نافذة مستقلة.",
+      "downloading": "جارٍ تنزيل الإصدار الأحدث من Adminium… {percent}%",
+      "ready": "تم تنزيل الإصدار الأحدث من Adminium. أعد التشغيل لبدء استخدامه.",
+      "restart": "أعد التشغيل الآن",
+      "failed": "تعذّر تنزيل الإصدار الأحدث من Adminium. حاول مرة أخرى، أو احصل عليه من adminium.dev.",
       "cannot": "هذه النسخة من Adminium لا تحدّث نفسها. احصل على الأحدث من adminium.dev."
     },
     "running": {

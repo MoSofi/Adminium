@@ -17699,6 +17699,18 @@
     "status": "mt",
     "srcHash": "e2b45bb2bcb1"
   },
+  "desktop.notice.newer.checking": {
+    "status": "mt",
+    "srcHash": "cb649fa2e046"
+  },
+  "desktop.notice.newer.downloading": {
+    "status": "mt",
+    "srcHash": "f0e1e9b3578c"
+  },
+  "desktop.notice.newer.failed": {
+    "status": "mt",
+    "srcHash": "9538df390bad"
+  },
   "desktop.notice.newer.line": {
     "status": "mt",
     "srcHash": "8c642abaee29"
@@ -17707,9 +17719,13 @@
     "status": "mt",
     "srcHash": "6433ae058881"
   },
-  "desktop.notice.newer.looking": {
+  "desktop.notice.newer.ready": {
     "status": "mt",
-    "srcHash": "7afa668189e0"
+    "srcHash": "d7f84bac51ac"
+  },
+  "desktop.notice.newer.restart": {
+    "status": "mt",
+    "srcHash": "af2c3d8ef2fe"
   },
   "desktop.notice.newer.title": {
     "status": "mt",

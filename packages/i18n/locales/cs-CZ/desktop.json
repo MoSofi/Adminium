@@ -173,7 +173,11 @@
       "line": "Naposledy byl otevřen v Adminiu ‹{last}›. Tento počítač má ‹{here}›.",
       "lineUnknown": "Naposledy byl otevřen v novějším Adminiu. Tento počítač má ‹{here}›.",
       "update": "Aktualizovat Adminium",
-      "looking": "Hledá se novější Adminium. Až se najde, nabídne se zde.",
+      "checking": "Hledá se novější Adminium. Odpověď se otevře ve vlastním okně.",
+      "downloading": "Stahuje se novější Adminium… {percent} %",
+      "ready": "Novější Adminium je stažené. Restartujte, abyste ho mohli začít používat.",
+      "restart": "Restartovat nyní",
+      "failed": "Novější Adminium se nepodařilo stáhnout. Zkuste to znovu, nebo ho získejte na adminium.dev.",
       "cannot": "Tato kopie Adminia se sama neaktualizuje. Nejnovější získáte na adminium.dev."
     },
     "running": {

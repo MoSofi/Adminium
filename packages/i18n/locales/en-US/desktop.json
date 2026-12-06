@@ -173,7 +173,11 @@
       "line": "It was last opened with Adminium ‹{last}›. This computer has ‹{here}›.",
       "lineUnknown": "It was last opened with a newer Adminium. This computer has ‹{here}›.",
       "update": "Update Adminium",
-      "looking": "Looking for a newer Adminium. It is offered here when it is found.",
+      "checking": "Looking for a newer Adminium. The answer opens in a window of its own.",
+      "downloading": "Downloading the newer Adminium… {percent}%",
+      "ready": "The newer Adminium is downloaded. Restart to start using it.",
+      "restart": "Restart now",
+      "failed": "The newer Adminium could not be downloaded. Try again, or get it from adminium.dev.",
       "cannot": "This copy of Adminium does not update itself. Get the newest one from adminium.dev."
     },
     "running": {

@@ -1603,11 +1603,13 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
                 ...(windows.openGuest === undefined ? {} : { openGuest: (guest) => windows.openGuest?.(guest) ?? Promise.resolve() }),
                 ...(windows.clearGuest === undefined ? {} : { clearGuest: (origin) => windows.clearGuest?.(origin) ?? Promise.resolve() }),
                 // "Update Adminium", asked from a folder a newer one wrote: the app's own updater, made now if no
-                // boot has made one yet (Start has no server, and so had none).
+                // boot has made one yet (Start has no server, and so had none). Answered the way the menu's "Check
+                // for Updates…" is, in a dialog every time: up to date, could not check, or one to download and
+                // restart into. A bare check here answered nothing: Start has no toaster to show an `available` in.
                 updateApp: () => {
                   updateManager ??= makeUpdateManager((config ?? loaded.config).updates.mode);
                   if (updateManager === null) return false;
-                  void updateManager.checkForUpdates();
+                  checkFromMenu(updateManager);
                   return true;
                 },
                 onChoice: choose,
