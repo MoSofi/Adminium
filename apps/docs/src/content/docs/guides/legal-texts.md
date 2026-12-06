@@ -270,7 +270,8 @@ while they do not. Name it as `legal.eu` (`euLegalSwitch()`): from Adminium 0.3.
 of a column Adminium works out reads as "off", so a business with a country outside the EU is not
 told it lacks the terms and withdrawal information the EU asks for. A business with no country set
 still is. An empty yes/no the owner fills in themselves stays "not said", which counts those texts
-as needed.
+as needed. From legal-kit 0.3.92, `euSettingsColumns(EU_COLUMNS, { default: false })` makes the owner's
+switch no until they say yes, for an app whose EU parts stay off until then.
 
 Its `./manifest` entry builds the "Cancel a contract" door and the legal parts of an order e-mail:
 
