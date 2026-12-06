@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "الإضافات والمظاهر",
       "tabAddOns": "الإضافات",
       "tab": "المظاهر",
-      "chip": "مظهر"
+      "chip": "مظهر",
+      "languageGap": "غير متوفر بـ {language}: يرى المتسوقون الذين يقرؤونها كلمات المظهر بـ {fallback}."
     }
   },
   "capability": {

@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "Modules et habillages",
       "tabAddOns": "Modules",
       "tab": "Habillages",
-      "chip": "Habillage"
+      "chip": "Habillage",
+      "languageGap": "Pas en {language} : les clients qui le lisent voient les mots de l’habillage en {fallback}."
     }
   },
   "capability": {

@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "Doplňky a vzhledy",
       "tabAddOns": "Doplňky",
       "tab": "Vzhledy",
-      "chip": "Vzhled"
+      "chip": "Vzhled",
+      "languageGap": "Není v jazyce {language}: zákazníci, kteří ho čtou, uvidí slova vzhledu v jazyce {fallback}."
     }
   },
   "capability": {

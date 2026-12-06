@@ -13,7 +13,7 @@ import { createQueryClient } from '../../app/query.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse } from '../../test/fixtures.js';
 import type { CatalogSkin, SkinsList } from './skinsApi.js';
-import { SkinsView } from './SkinsView.js';
+import { languageGap, SkinsView } from './SkinsView.js';
 
 let restore: () => void;
 beforeAll(() => {
@@ -81,6 +81,12 @@ describe('the Skins view', () => {
     expect(await screen.findByText('Every install of maker now follows this choice')).toBeTruthy();
     expect(screen.getByText('maker~kiln: trade keep their own choice')).toBeTruthy();
     expect(JSON.parse(String(calls.find((c) => c.init?.method === 'PUT')?.init?.body))).toEqual({ skin: { key: 'skin-maker-glaze', version: '1.0.0' } });
+  });
+
+  it('says when a skin lacks the reader\'s language, and which words they see instead', () => {
+    expect(languageGap(skin({ languages: ['en', 'de'] }), 'de-DE')).toBeNull();
+    expect(languageGap(skin({ languages: ['en'] }), 'fr-FR')).toBe('fr-FR');
+    expect(languageGap(skin({ languages: [] }), 'fr-FR')).toBeNull();
   });
 
   it('says when the catalog is off, and when there is nothing yet', async () => {

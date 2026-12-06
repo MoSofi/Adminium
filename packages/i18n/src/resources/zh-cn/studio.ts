@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "附加组件和皮肤",
       "tabAddOns": "附加组件",
       "tab": "皮肤",
-      "chip": "皮肤"
+      "chip": "皮肤",
+      "languageGap": "没有 {language} 版本：使用该语言的顾客会看到皮肤的 {fallback} 文字。"
     }
   },
   "capability": {
