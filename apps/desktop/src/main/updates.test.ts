@@ -23,10 +23,12 @@ import {
   FEED_REPO,
   LAUNCH_CHECK_GRACE_MS,
   MAX_RELEASE_PAGES,
+  MAX_UPDATE_REASON_LENGTH,
   PERIODIC_CHECK_MS,
   RELEASES_URL,
   resolveDesktopRelease,
   resolveUpdateMode,
+  shortUpdateReason,
   type CreateUpdateManagerOptions,
   type UpdaterCheckResult,
   type UpdaterEventName,
@@ -740,7 +742,122 @@ describe('self-replacing packages delegate download + install', () => {
       scheduler: fakeScheduler().scheduler,
     });
     await expect(manager?.downloadUpdate()).rejects.toThrow('disk full');
-    expect(emitted).toEqual([{ type: 'error', message: 'disk full' }]);
+    expect(emitted).toEqual([{ type: 'downloading' }, { type: 'error', message: 'disk full' }]);
+  });
+});
+
+// ─── the toast's messages: click → progress → restart, or failed ─────────────
+
+describe('a download the user starts is told to the app from the click on', () => {
+  function started(): { fake: FakeUpdater; emitted: DesktopUpdateEvent[]; manager: ReturnType<typeof createUpdateManager> } {
+    const fake = fakeUpdater(null);
+    const emitted: DesktopUpdateEvent[] = [];
+    const manager = createUpdateManager({
+      mode: 'notify',
+      getUpdater: () => fake.updater,
+      emit: (event) => emitted.push(event),
+      canSelfUpdate: true,
+      scheduler: fakeScheduler().scheduler,
+    });
+    return { fake, emitted, manager };
+  }
+
+  it('sends `downloading` at the click, before the updater reports a byte', async () => {
+    const { fake, emitted, manager } = started();
+    const seenWhenAsked: DesktopUpdateEvent[] = [];
+    fake.downloadUpdate.mockImplementationOnce(() => {
+      seenWhenAsked.push(...emitted);
+      return Promise.resolve([]);
+    });
+    await manager?.downloadUpdate();
+    // By the time the updater is asked, `downloading` is already out.
+    expect(seenWhenAsked).toEqual([{ type: 'downloading' }]);
+  });
+
+  it('names the version the last check found', async () => {
+    const { fake, emitted, manager } = started();
+    fake.fire('update-available', { version: '1.4.0' });
+    await manager?.downloadUpdate();
+    expect(emitted.map((event) => event.type)).toEqual(['available', 'downloading']);
+    expect(emitted[1]).toEqual({ type: 'downloading', version: '1.4.0' });
+  });
+
+  it('runs available → downloading → progress → downloaded, in that order', async () => {
+    const { fake, emitted, manager } = started();
+    fake.downloadUpdate.mockImplementationOnce(() => {
+      fake.fire('download-progress', { percent: 12.4 });
+      fake.fire('download-progress', { percent: 100 });
+      fake.fire('update-downloaded', { version: '1.4.0' });
+      return Promise.resolve([]);
+    });
+    fake.fire('update-available', { version: '1.4.0' });
+    await manager?.downloadUpdate();
+    expect(emitted).toEqual([
+      { type: 'available', version: '1.4.0' },
+      { type: 'downloading', version: '1.4.0' },
+      { type: 'progress', percent: 12 },
+      { type: 'progress', percent: 100 },
+      { type: 'downloaded', version: '1.4.0' },
+    ]);
+  });
+
+  it('a failure carries one short line, not the HTTP headers that follow it', async () => {
+    const { fake, emitted, manager } = started();
+    const httpError = new Error(
+      'Cannot download "https://github.com/MoSofi/Adminium/releases/download/desktop-v1.4.0/Adminium-1.4.0-mac.zip", status 404:\n' +
+        'Headers: {\n  "server": "github.com",\n  "content-type": "text/plain"\n}',
+    );
+    fake.downloadUpdate.mockRejectedValueOnce(httpError);
+    await expect(manager?.downloadUpdate()).rejects.toBe(httpError);
+    const failure = emitted.at(-1);
+    expect(failure?.type).toBe('error');
+    expect(failure?.message).not.toContain('Headers');
+    expect(failure?.message).not.toContain('\n');
+    expect(failure?.message?.length).toBeLessThanOrEqual(MAX_UPDATE_REASON_LENGTH);
+  });
+
+  it('a failure with nothing to say sends no message, so the app uses its own words', async () => {
+    const { fake, emitted, manager } = started();
+    fake.downloadUpdate.mockRejectedValueOnce(new Error('   '));
+    await expect(manager?.downloadUpdate()).rejects.toThrow();
+    expect(emitted.at(-1)).toEqual({ type: 'error' });
+  });
+
+  it('deb/rpm sends nothing: it never starts a download', async () => {
+    const fake = fakeUpdater(null);
+    const emit = vi.fn();
+    const manager = createUpdateManager({
+      mode: 'notify',
+      getUpdater: () => fake.updater,
+      emit,
+      canSelfUpdate: false,
+      scheduler: fakeScheduler().scheduler,
+    });
+    await expect(manager?.downloadUpdate()).rejects.toThrow(RELEASES_URL);
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('shortUpdateReason', () => {
+  it('keeps a short one-line message as it is', () => {
+    expect(shortUpdateReason(new Error('net::ERR_INTERNET_DISCONNECTED'))).toBe('net::ERR_INTERNET_DISCONNECTED');
+  });
+
+  it('takes the first non-empty line and drops its trailing colon', () => {
+    expect(shortUpdateReason(new Error('\n  Cannot download "x", status 500:\nHeaders: {}'))).toBe(
+      'Cannot download "x", status 500',
+    );
+  });
+
+  it('cuts a long line to the limit with an ellipsis', () => {
+    const reason = shortUpdateReason(new Error('x'.repeat(500)));
+    expect(reason).toHaveLength(MAX_UPDATE_REASON_LENGTH);
+    expect(reason.endsWith('…')).toBe(true);
+  });
+
+  it('reads a thrown non-Error too', () => {
+    expect(shortUpdateReason('disk full')).toBe('disk full');
+    expect(shortUpdateReason(new Error(''))).toBe('');
   });
 });
 

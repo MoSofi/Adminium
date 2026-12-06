@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "有新版本的 Adminium 可用",
           "view": "檢視",
+          "downloading": "正在背景下載更新",
           "downloaded": "更新已可安裝",
-          "restart": "立即重新啟動"
+          "downloadedBody": "重新啟動 Adminium 以完成更新。",
+          "restart": "立即重新啟動",
+          "failed": "無法下載更新"
         }
       },
       "legal": {

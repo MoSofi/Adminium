@@ -512,6 +512,16 @@ describe('updates', () => {
       percent: 42,
     });
   });
+
+  it('pushes the click-time `downloading` and a failed download on the same channel', () => {
+    const { handlers, broadcast } = harness();
+    handlers.emitUpdateEvent({ type: 'downloading', version: '1.4.0' });
+    handlers.emitUpdateEvent({ type: 'error', message: 'disk full' });
+    expect(broadcast.mock.calls).toEqual([
+      [IPC_CHANNELS.updateEvent, { type: 'downloading', version: '1.4.0' }],
+      [IPC_CHANNELS.updateEvent, { type: 'error', message: 'disk full' }],
+    ]);
+  });
 });
 
 // ─── Capabilities ────────────────────────────────────────────────────────────

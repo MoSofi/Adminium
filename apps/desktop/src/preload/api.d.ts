@@ -233,7 +233,13 @@ export interface DesktopUpdateCheckResult {
   readonly version?: string | undefined;
 }
 
-export type DesktopUpdateEventType = 'available' | 'progress' | 'downloaded' | 'error';
+/**
+ * The update lifecycle, in order: `available` (a check found a version),
+ * `downloading` (the user started the download — sent at the click, before the
+ * first byte, so the app can say so at once), `progress` (0–100), then
+ * `downloaded` (restart to install) or `error` (the download failed).
+ */
+export type DesktopUpdateEventType = 'available' | 'downloading' | 'progress' | 'downloaded' | 'error';
 
 /** `onUpdateEvent`. */
 export interface DesktopUpdateEvent {
@@ -241,6 +247,7 @@ export interface DesktopUpdateEvent {
   readonly version?: string | undefined;
   /** 0–100, on `progress`. */
   readonly percent?: number | undefined;
+  /** On `available`, the release notes; on `error`, a short one-line reason. */
   readonly message?: string | undefined;
 }
 

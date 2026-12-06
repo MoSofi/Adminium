@@ -1147,8 +1147,11 @@ export default {
         "toast": {
           "available": "Je dostupná nová verze Adminia",
           "view": "Zobrazit",
+          "downloading": "Aktualizace se stahuje na pozadí",
           "downloaded": "Aktualizace je připravena k instalaci",
-          "restart": "Restartovat nyní"
+          "downloadedBody": "Restartujte Adminium a dokončete aktualizaci.",
+          "restart": "Restartovat nyní",
+          "failed": "Aktualizaci se nepodařilo stáhnout"
         }
       },
       "legal": {
