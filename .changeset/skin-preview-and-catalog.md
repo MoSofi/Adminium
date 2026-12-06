@@ -1,6 +1,6 @@
 ---
-'@adminium/server': minor
-'@adminium/meta': minor
+'@adminium/server': patch
+'@adminium/meta': patch
 '@adminium/docs': patch
 ---
 
