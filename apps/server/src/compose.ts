@@ -1993,6 +1993,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           assistant: {
             manager,
             // The saved connection, else the model the environment selects; the address is checked at the dial.
+            // The same connection as a runner, for Anthropic's own tool calls (the job decides when).
+            resolveRunner: async () => {
+              const chosen = await aiConnections.default();
+              if (chosen === null) throw new ProviderNotConfiguredError();
+              return aiConnections.runner(chosen.connection.id, chosen.model ?? '');
+            },
             resolveClient: async () => {
               const chosen = await aiConnections.default();
               if (chosen === null) throw new ProviderNotConfiguredError();

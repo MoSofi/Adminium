@@ -158,6 +158,7 @@ export interface JobsAndRealtimeOptions {
     | {
         manager: ConnectionManager;
         resolveClient: AssistantTurnDeps['resolveClient'];
+        resolveRunner?: AssistantTurnDeps['resolveRunner'];
         can: AssistantTurnDeps['can'];
         /** The add-ons this server has and could have: what `list_add_ons` answers and a suggestion is checked against. */
         addOns?: AssistantTurnDeps['addOns'];
@@ -252,6 +253,7 @@ export async function registerJobsAndRealtime(
       meta,
       manager: opts.assistant.manager,
       resolveClient: opts.assistant.resolveClient,
+      ...(opts.assistant.resolveRunner === undefined ? {} : { resolveRunner: opts.assistant.resolveRunner }),
       can: opts.assistant.can,
       // Not passed, the tool that lists add-ons would say "not available" for ever and no
       // suggestion would survive its check: a feature switched off by a missing argument.

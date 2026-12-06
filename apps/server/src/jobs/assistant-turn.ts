@@ -22,10 +22,10 @@
 
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import { assistantSessionsRepo, automationsRepo, emailTemplatesRepo, invoiceDocumentsRepo, reportDocumentsRepo, type AssistantContextKey, type MetaDb } from '@adminium/meta';
-import { ASSISTANT_INPUT_TOKEN_LIMIT, assistantStepEventMessage } from '@adminium/llm';
+import { ASSISTANT_INPUT_TOKEN_LIMIT, assistantStepEventMessage, type ProviderRunner } from '@adminium/llm';
 import { z } from 'zod';
 
-import { runAssistantTurn } from '../assistant/turn-runner.js';
+import { NATIVE_TOOLS_NOTE, runAssistantTurn } from '../assistant/turn-runner.js';
 import { fitsContextWindow, setUpTurn } from '../assistant/turn-setup.js';
 import { readAllowance, roundTokens, spend } from '../assistant/allowance.js';
 import { listedAddOns } from '../assistant/tools/add-ons.js';
@@ -50,6 +50,11 @@ export interface AssistantTurnDeps {
   manager: ConnectionManager;
   /** The GUARDED resolver — see this file's header. */
   resolveClient: () => Promise<ResolvedProviderClient>;
+  /**
+   * The same connection as a runner, for a provider whose own tool calls the assistant uses (Anthropic; see
+   * `TurnRunInput.native`). Absent, every provider is asked through `resolveClient` as before.
+   */
+  resolveRunner?: (() => Promise<{ runner: ProviderRunner }>) | undefined;
   /** A system permission, for one user, outside a request. */
   can: (userId: string | null, permission: string) => Promise<boolean>;
   /** The add-ons this server has and could have, for the tool that lists them and for checking a suggestion. */
@@ -218,12 +223,15 @@ export async function executeAssistantTurn(
   }
 
   const document = setup.adapter.document;
+  // Anthropic is asked with the tools as its own (see `TurnRunInput.native`); the prompt says so in one line.
+  const runner = resolved.provider === 'anthropic' && deps.resolveRunner !== undefined ? await deps.resolveRunner().catch(() => null) : null;
   const outcome = await runAssistantTurn({
     client: resolved.client,
+    ...(runner === null ? {} : { native: { runner: runner.runner, tools: setup.specs } }),
     model: resolved.model,
     provider: resolved.provider,
     maxTokens: deps.maxTokens ?? ASSISTANT_MAX_OUTPUT_TOKENS,
-    system: setup.system,
+    system: runner === null ? setup.system : `${setup.system}\n\n${NATIVE_TOOLS_NOTE}`,
     // What the page held when the prompt was built — reported as the turn's
     // first step, before anything is asked.
     pageFacts: setup.facts as Record<string, string | number | boolean>,

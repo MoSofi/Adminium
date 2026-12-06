@@ -29,9 +29,12 @@
  */
 
 import {
+  ASSISTANT_MAX_CALLS_PER_REPLY,
   ASSISTANT_MAX_CALLS_PER_TURN,
   ASSISTANT_MAX_ROUNDS,
+  ASSISTANT_SCHEMA_VERSION,
   ASSISTANT_STEP_ICON_FALLBACK,
+  ASSISTANT_STEP_ICONS,
   assistantArtefactErrorsMessage,
   assistantLineDiff,
   assistantMoveOf,
@@ -49,6 +52,8 @@ import {
   type AssistantTurnV1,
   type LlmValidationError,
   type ProviderClient,
+  type ProviderRunner,
+  type RunTool,
 } from '@adminium/llm';
 
 import { buildRepairMessage, DEFAULT_MAX_REPAIRS, type RunFailureError } from '../llm/direct-runner.js';
@@ -75,6 +80,16 @@ export interface TurnStep {
 /** What the runner is asked to do. */
 export interface TurnRunInput {
   client: ProviderClient;
+  /**
+   * The provider's own tool calls, where it has them (Anthropic): each round is asked through `runner` with the
+   * tools offered natively, and a native call is read as the same `calls` reply the JSON contract describes, so
+   * everything after it is unchanged. A reply in the JSON contract is still read as before.
+   *
+   * Why (live, 2026-12-06): asked to write its calls as JSON text, Claude Sonnet 5.5 sometimes wrote its own
+   * trained call syntax instead (`<invoke name="describe_schema">`), once looping on it until 8,000 tokens were
+   * spent; Haiku 4.5 wrapped calls in `<function_calls>`. Offered as real tools, there is nothing to improvise.
+   */
+  native?: { runner: ProviderRunner; tools: readonly { name: string; description: string; args: unknown }[] } | undefined;
   model: string;
   provider: string;
   maxTokens: number;
@@ -259,8 +274,90 @@ const BUDGET_ERROR: LlmValidationError = {
   message: 'Today\'s allowance for the assistant is used up.',
 };
 
+/** What a step looks like as a native tool's input: the same three fields a call's `step` has in the JSON contract. */
+const STEP_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    icon: { type: 'string', enum: [...ASSISTANT_STEP_ICONS] },
+    label: { type: 'string', description: 'What the person sees while it runs, at most 60 characters.' },
+    detail: { type: 'string', description: 'One more line, at most 160 characters.' },
+  },
+  required: ['icon', 'label', 'detail'],
+  additionalProperties: false,
+} as const;
+
+/** Said after the system prompt when the tools are offered natively. Kept out of the pinned templates on purpose. */
+export const NATIVE_TOOLS_NOTE =
+  'The tools above are also offered as the API\'s own tools, each taking "args" and "step" as a call in "calls" does. Call them that way or in "calls", never both in one reply and never as XML or other text. Your other replies stay one JSON object as described.';
+
+/** The session's tools as the provider's own: input `{ args, step }`, so a native call says what a JSON call says. */
+export function nativeToolsOf(tools: readonly { name: string; description: string; args: unknown }[]): RunTool[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    inputSchema: {
+      type: 'object',
+      properties: { args: tool.args ?? { type: 'object' }, step: STEP_INPUT_SCHEMA },
+      required: ['args', 'step'],
+      additionalProperties: false,
+    },
+  }));
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * One round through the provider's own tool calls, read back as the reply the JSON contract describes: native calls
+ * become `calls` (ids shortened to the contract's 24 characters, a missing step given one), words beside them become
+ * `say`. A reply with no call is its text, read exactly as a JSON-contract reply. No text and no call is the same
+ * `empty_response` the client gives.
+ */
+export async function nativeRound(
+  native: NonNullable<TurnRunInput['native']>,
+  tools: RunTool[],
+  req: { system: string; messages: readonly TurnMessage[]; model: string; maxTokens: number; round: number; signal?: AbortSignal | undefined },
+): Promise<{ text: string; usage?: { inputTokens: number; outputTokens: number } }> {
+  const result = await native.runner.run({
+    system: req.system,
+    messages: req.messages.map((message) => ({ role: message.role, content: [{ type: 'text' as const, text: message.content }] })),
+    tools,
+    model: req.model,
+    maxTokens: req.maxTokens,
+    ...(req.signal === undefined ? {} : { signal: req.signal }),
+  });
+  const words = result.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
+  const calls = result.blocks.flatMap((block) => (block.type === 'tool_call' ? [block] : [])).slice(0, ASSISTANT_MAX_CALLS_PER_REPLY);
+  const usage = result.usage === undefined ? {} : { usage: result.usage };
+  if (calls.length === 0) {
+    if (words.trim() === '') {
+      throw new ProviderError({ provider: native.runner.id, code: 'empty_response', message: `${native.runner.id}: response contained no text content${result.detail === undefined ? '' : ` (${result.detail})`}` });
+    }
+    return { text: words, ...usage };
+  }
+  const text = JSON.stringify({
+    schema_version: ASSISTANT_SCHEMA_VERSION,
+    say: words.trim().slice(0, 2000),
+    calls: calls.map((call, index) => {
+      const step = isRecord(call.input['step']) ? call.input['step'] : {};
+      const label = typeof step['label'] === 'string' && step['label'].trim() !== '' ? step['label'].slice(0, 60) : call.name.slice(0, 60);
+      return {
+        id: `r${String(req.round + 1)}c${String(index + 1)}`,
+        tool: call.name,
+        args: isRecord(call.input['args']) ? call.input['args'] : {},
+        step: {
+          icon: typeof step['icon'] === 'string' ? step['icon'] : ASSISTANT_STEP_ICON_FALLBACK,
+          label,
+          detail: typeof step['detail'] === 'string' ? step['detail'].slice(0, 160) : '',
+        },
+      };
+    }),
+  });
+  return { text, ...usage };
+}
+
 export async function runAssistantTurn(input: TurnRunInput): Promise<TurnOutcome> {
   const maxRepairs = input.maxRepairs ?? DEFAULT_MAX_REPAIRS;
+  const nativeTools = input.native === undefined ? [] : nativeToolsOf(input.native.tools);
   const messages: TurnMessage[] = input.messages.map((message) => ({ ...message }));
 
   const steps: TurnStep[] = [];
@@ -324,15 +421,25 @@ export async function runAssistantTurn(input: TurnRunInput): Promise<TurnOutcome
 
     let reply: { text: string; usage?: { inputTokens: number; outputTokens: number } };
     try {
-      reply = await input.client.complete({
-        system: input.system,
-        messages: messages.map((message) => ({ ...message })),
-        model: input.model,
-        maxTokens: input.maxTokens,
-        // Zero, always. A provider that ignores the field samples at its own
-        // default; one that honours it gives the same draft twice.
-        temperature: 0,
-      });
+      reply =
+        input.native === undefined
+          ? await input.client.complete({
+              system: input.system,
+              messages: messages.map((message) => ({ ...message })),
+              model: input.model,
+              maxTokens: input.maxTokens,
+              // Zero, always. A provider that ignores the field samples at its own
+              // default; one that honours it gives the same draft twice.
+              temperature: 0,
+            })
+          : await nativeRound(input.native, nativeTools, {
+              system: input.system,
+              messages,
+              model: input.model,
+              maxTokens: input.maxTokens,
+              round,
+              signal: input.signal,
+            });
     } catch (error) {
       // An EMPTY reply is the model's doing, not the wire's: some answer a request for JSON with
       // a call in their own tool format and no text. It is sent back like any reply that cannot
