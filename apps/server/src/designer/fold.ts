@@ -17,8 +17,17 @@ import type { RunBlock, RunMessage } from '@adminium/llm';
 
 /** The newest messages, left exactly as they are: the model is still working from them. */
 export const FOLD_KEEP_LAST = 6;
-/** Reference pages kept whole: the newest few. A build seldom works from more at once. */
+/** Reference pages always kept whole: the newest few distinct pages, whatever their size. */
 export const FOLD_KEEP_REFERENCES = 4;
+/**
+ * Beyond those, older distinct pages stay whole while together they fit in this many characters (a page is 2–8k).
+ *
+ * Live on 2026-12-06, keeping only the newest FOUR reads made Claude Fable 5.2 thrash: it reads about five pages a
+ * step, so its own earlier reads were cut almost at once ("read_reference gives it again") and it read them again —
+ * 470 reads of 38 distinct pages in one build (up to 25 of one page), a step limit hit twice, ~7× the input of Opus
+ * 5.5 on the same request. A page the model has read stays readable, so reading it again gains nothing.
+ */
+export const FOLD_REFERENCE_CHARS = 60_000;
 /** What is left of a cut text. */
 const HEAD = 160;
 
@@ -97,8 +106,41 @@ export function foldSpent(messages: readonly RunMessage[]): RunMessage[] {
     );
   };
   const lastCheck = [...steps].reverse().find((step) => step.call.name === 'check_app');
-  const references = steps.filter((step) => step.call.name === 'read_reference');
-  const keptReferences = new Set(references.slice(-FOLD_KEEP_REFERENCES));
+  // The size of each step's answer, for the reference budget.
+  const answerLength = new Map<Step, number>();
+  for (const [at, message] of messages.entries()) {
+    if (message.role !== 'user') continue;
+    for (const block of message.content) {
+      if (block.type !== 'tool_result') continue;
+      const step = answered(at, block.callId);
+      if (step !== undefined) answerLength.set(step, block.content.length);
+    }
+  }
+  /**
+   * Which reference reads stay whole: newest first, the newest read of each page only (an older copy of a page read
+   * again later is a duplicate), every one of the first FOLD_KEEP_REFERENCES pages, then more while they fit in
+   * FOLD_REFERENCE_CHARS. A read that was refused (a guessed name) counts as a page of its own.
+   */
+  const keptReferences = new Set<Step>();
+  const readAgain = new Set<Step>();
+  {
+    const pages = new Set<string>();
+    let chars = 0;
+    for (const step of [...steps].reverse()) {
+      if (step.call.name !== 'read_reference') continue;
+      const page = step.failed ? `\u0000${String(step.at)}` : String(step.call.input['name'] ?? '').replace(/^skills\//, '').replace(/^references\//, '');
+      if (pages.has(page)) {
+        readAgain.add(step);
+        continue;
+      }
+      pages.add(page);
+      const length = answerLength.get(step) ?? 0;
+      if (pages.size <= FOLD_KEEP_REFERENCES || chars + length <= FOLD_REFERENCE_CHARS) {
+        keptReferences.add(step);
+        chars += length;
+      }
+    }
+  }
 
   return messages.map((message, at) => {
     if (at >= edge) return message;
@@ -109,7 +151,9 @@ export function foldSpent(messages: readonly RunMessage[]): RunMessage[] {
         if (step === undefined) return block;
         const { name } = step.call;
         let next = block.content;
-        if (name === 'read_reference' && !keptReferences.has(step)) {
+        if (name === 'read_reference' && readAgain.has(step)) {
+          next = cut(block.content, 'of this page; it was read again later, and that copy is kept whole');
+        } else if (name === 'read_reference' && !keptReferences.has(step)) {
           next = cut(block.content, 'of this page, read earlier; read_reference gives it again');
         } else if (name === 'read_file' && later(step, ['read_file', 'write_file', 'edit_file', 'delete_file'])) {
           next = cut(block.content, 'of the file as it was then; it was read or changed after this, and read_file gives it as it is now');
