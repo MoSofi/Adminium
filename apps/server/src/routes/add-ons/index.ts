@@ -1541,6 +1541,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         try {
           document = JSON.parse((await deps.store.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown;
         } catch {
+          // key-wide: one version of a package is every copy's document.
           document = (await manifests.listByKey(key)).find((one) => one.row.version === version)?.document ?? null;
         }
         const block = document === null ? null : skinBlockOf(document);
@@ -1593,8 +1594,14 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (request.body.skin === null) delete next[appKey];
         else {
           const { key, version } = request.body.skin;
-          const row = (await manifests.listByKey(key)).find((one) => one.row.version === version && one.row.status === 'installed' && one.row.kind === 'add-on');
-          const block = row === undefined ? null : skinBlockOf(row.document);
+          const installedSomewhere = (await manifests.listByKey(key)).some((one) => one.row.version === version && one.row.status === 'installed' && one.row.kind === 'add-on');
+          let document: unknown = null;
+          try {
+            document = JSON.parse((await deps.store.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown;
+          } catch {
+            document = null;
+          }
+          const block = !installedSomewhere || document === null ? null : skinBlockOf(document);
           if (block === null || block.of.app !== appKey) throw new NotFoundError(`No installed skin ${key}@${version} for ${appKey} is on this server.`, { key, version });
           next[appKey] = { key, version };
         }

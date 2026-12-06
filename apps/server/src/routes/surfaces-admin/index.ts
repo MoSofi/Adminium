@@ -717,6 +717,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
           // A package this server holds, written for this app: "Preview on my shop" before it goes live.
           const at = asked.pkg.lastIndexOf('@');
           const [key, version] = [asked.pkg.slice(0, at), asked.pkg.slice(at + 1)];
+          // key-wide: the package's document, which is every copy's (one version of a package runs on a server).
           const row = await deps.meta.db.selectFrom('adminium_manifests').select(['manifest']).where('manifestKey', '=', key).where('version', '=', version).where('kind', '=', 'add-on').executeTakeFirst();
           const block = row === undefined ? null : skinBlockOf(readJson<unknown>(row.manifest));
           if (block === null || block.of.app !== copy.key) throw new NotFoundError(`No skin package ${asked.pkg} for ${copy.key} is on this server.`, { skin: asked.pkg });
