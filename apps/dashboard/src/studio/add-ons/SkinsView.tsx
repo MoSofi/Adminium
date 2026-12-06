@@ -32,6 +32,13 @@ export function fitLine(skin: CatalogSkin): string {
   return t('studio:addOns.skins.needsUpdate', 'Needs a newer {app}: update the app first', { app: skin.app.key });
 }
 
+/** The reader's language when the skin has its words in full in another one only; null when it has it (or says nothing). */
+export function languageGap(skin: CatalogSkin, reader: string = language()): string | null {
+  if (skin.languages.length === 0) return null;
+  const base = reader.split('-')[0] ?? reader;
+  return skin.languages.some((l) => l === reader || l.split('-')[0] === base) ? null : reader;
+}
+
 export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
   const queryClient = useQueryClient();
   const list = useQuery(skinsQuery(true));
@@ -119,6 +126,11 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
                     <p className="text-sm text-fg-muted">{localized(skin.tagline, language())}</p>
                     <p className="text-sm">{t('studio:addOns.skins.publishedBy', 'Published by {author}, reviewed and approved by Adminium', { author: skin.author.name })}</p>
                     {skin.languages.length > 0 && <p className="text-xs text-fg-subtle">{t('studio:addOns.skins.languages', 'In full: {languages}', { languages: skin.languages.join(', ') })}</p>}
+                    {languageGap(skin) !== null && (
+                      <p role="note" className="text-xs text-warn">
+                        {t('studio:addOns.skins.languageGap', 'Not in {language}: shoppers reading it see the skin’s {fallback} words.', { language: languageGap(skin) ?? '', fallback: skin.languages.find((l) => l === 'en' || l.startsWith('en-')) ?? skin.languages[0] ?? '' })}
+                      </p>
+                    )}
                     <p className="text-xs text-fg-subtle">{fitLine(skin)}</p>
                     {skin.fit.fits && (
                       <div className="flex flex-wrap gap-2 pt-1">

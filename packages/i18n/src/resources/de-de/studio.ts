@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "Add-ons und Skins",
       "tabAddOns": "Add-ons",
       "tab": "Skins",
-      "chip": "Skin"
+      "chip": "Skin",
+      "languageGap": "Nicht auf {language}: Kundschaft, die es liest, sieht die Wörter des Skins auf {fallback}."
     }
   },
   "capability": {

@@ -267,7 +267,8 @@ export default {
       "tabsLabel": "Tilføjelser og skins",
       "tabAddOns": "Tilføjelser",
       "tab": "Skins",
-      "chip": "Skin"
+      "chip": "Skin",
+      "languageGap": "Ikke på {language}: kunder, der læser det, ser skinnets ord på {fallback}."
     }
   },
   "capability": {

@@ -257,7 +257,8 @@
       "tabsLabel": "附加元件和外觀",
       "tabAddOns": "附加元件",
       "tab": "外觀",
-      "chip": "外觀"
+      "chip": "外觀",
+      "languageGap": "沒有 {language} 版本：使用該語言的顧客會看到外觀的 {fallback} 文字。"
     }
   },
   "capability": {
