@@ -27,9 +27,34 @@ export const DESIGNER_DIR = join('.adminium', 'designer');
 export const DESIGNER_TARGETS = ['auto', 'dashboard', 'web', 'mobile'] as const;
 export type DesignerTarget = (typeof DESIGNER_TARGETS)[number];
 
+/**
+ * What a skin session makes (`kind: 'skin'`): a skin for one install of a marketplace app this server runs, as data in
+ * `skins/<folder>/` of the project. The app is never written; its served `skin-contract.json` is what the skin is
+ * held to.
+ */
+export interface SkinSessionTarget {
+  /** The skin's folder: `skins/<folder>/`. */
+  folder: string;
+  /** The app the skin is for (the session's `appKey` too). */
+  app: string;
+  /** The contract version the skin was started against: `skin.json`'s `of.contract`. */
+  contract: string;
+  /** The install whose shop the preview wears it on: its address; null on a server with one install. */
+  address: string | null;
+  /** What the skin was started from: a blank, or a copy (`S2`). */
+  from: { kind: 'blank' } | { kind: 'built-in'; look: string } | { kind: 'installed'; key: string; version: string } | { kind: 'catalog'; key: string; version: string } | { kind: 'own'; key: string; version: string };
+}
+
 export interface DesignerSession {
   id: string;
-  /** The app this session builds: `apps/<appKey>/`. */
+  /**
+   * What the session makes: an app (absent, the first kind there was) or a skin. A skin session has its own prompt and
+   * tools, and writes only its skin's folder: an app session pays nothing for it.
+   */
+  kind?: 'skin';
+  /** A skin session's skin. */
+  skin?: SkinSessionTarget;
+  /** The app this session builds: `apps/<appKey>/`. A skin session's app: the marketplace app the skin is for. */
   appKey: string;
   title: string;
   target: DesignerTarget;

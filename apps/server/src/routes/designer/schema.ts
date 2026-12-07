@@ -30,6 +30,17 @@ export const designerSession = z.object({
   version: z.number().int().nullable(),
   createdApp: z.boolean(),
   tokens: z.object({ in: z.number().int(), out: z.number().int() }),
+  /** A skin session (`designer/skin/`): absent for an app's. */
+  kind: z.literal('skin').optional(),
+  skin: z
+    .object({
+      folder: z.string(),
+      app: z.string(),
+      contract: z.string(),
+      address: z.string().nullable(),
+      from: z.object({ kind: z.enum(['blank', 'built-in', 'installed', 'catalog', 'own']) }).passthrough(),
+    })
+    .optional(),
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
@@ -88,6 +99,15 @@ export const designerSessionCreateBody = z.object({
   text: z.string().min(1).max(20_000).optional(),
   /** With a first message: the page that sends it will show the preview, and say what it sees of each build. */
   sees: z.boolean().optional(),
+  /** A skin, not an app (`designer/skin/`): which marketplace app it is for, what it is called, and whose shop the preview wears it on. */
+  kind: z.literal('skin').optional(),
+  skin: z
+    .object({
+      app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
+      name: z.string().min(1).max(60),
+      address: z.string().max(200).nullable().optional(),
+    })
+    .optional(),
 });
 
 const styleKey = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);

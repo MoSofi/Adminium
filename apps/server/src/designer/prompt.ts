@@ -32,6 +32,7 @@ import { hasOwnBuild } from '../project/apps/own-build.js';
 import { APPS_DIR } from '../project/apps/read-app.js';
 import { starterParts } from '../project/apps/scaffold-app.js';
 import type { DesignerSession } from './session-store.js';
+import { skinSystem } from './skin/prompt.js';
 import type { Skills } from './skills.js';
 import { ownCodeAllows } from '../trial/own-code.js';
 
@@ -122,6 +123,8 @@ export interface PromptDeps {
   needsName?: (session: DesignerSession) => boolean;
   /** The published apps this server could install: shown to the model while a new app has no name, so one can be offered before it is built. */
   listApps?: () => Promise<AppLine[]>;
+  /** The skin contract an app's served customer build speaks (a skin session's), or null. */
+  skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
 }
 
 /** A skill file, or nothing. */
@@ -546,8 +549,8 @@ export interface PromptOpts {
 }
 
 export function createPrompt(deps: PromptDeps) {
-  return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
-    const provider = await deps.providerOf(session);
+  /** The system text of an app session. */
+  const appSystem = async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts): Promise<string> => {
     const stylesDir = deps.stylesDir === undefined ? builtInStylesDir() : deps.stylesDir;
     const app = appNow(deps.root, deps.version, session.appKey, stylesDir, deps.needsName?.(session) === true);
     const said = messages.flatMap((message) => (message.role === 'user' ? [firstText(message)] : [])).join(' ');
@@ -575,7 +578,12 @@ export function createPrompt(deps: PromptDeps) {
     const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    const system = `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    return `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+  };
+  return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
+    const provider = await deps.providerOf(session);
+    // A skin session is told its own words, and none of the app's: an app session pays nothing for skins.
+    const system = session.kind === 'skin' ? await skinSystem({ root: deps.root, skills: deps.skills, contractOf: deps.skinContractOf ?? (() => Promise.resolve(null)) }, session) : await appSystem(session, messages, opts);
 
     // The limit is what a request may carry; the reply has its own room beyond it. The tools go with every request.
     const limit = ASSISTANT_INPUT_TOKEN_LIMIT[provider];
