@@ -62,14 +62,23 @@ export function skinFolderFor(root: string, name: string): string {
  * Write the start of a skin and say what the session holds of it. Refused for an app whose served customer build
  * speaks no contract: there is nothing to hold the skin to.
  */
-export async function startSkin(root: string, start: SkinStart, contractOf: (appKey: string) => Promise<SkinContract | null>, by: { label: string }, sources?: SkinSources): Promise<SkinSessionTarget> {
+/** Who a skin's AUTHORS.txt names when the person gave no name of their own: never their e-mail. */
+export const NEUTRAL_AUTHOR = "The shop's owner";
+
+/** A skin's author for AUTHORS.txt: the person's display name, never an e-mail address; {@link NEUTRAL_AUTHOR} without one. */
+export function skinAuthor(by: { name?: string | null | undefined }): string {
+  const name = (by.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  return name === '' || name.includes('@') ? NEUTRAL_AUTHOR : name;
+}
+
+export async function startSkin(root: string, start: SkinStart, contractOf: (appKey: string) => Promise<SkinContract | null>, by: { name?: string | null | undefined }, sources?: SkinSources): Promise<SkinSessionTarget> {
   const name = start.name.trim().replace(/\s+/g, ' ');
   if (name === '' || name.length > 60) throw new ValidationFailedError('A skin’s name is 1 to 60 characters.', { reason: 'NAME' });
   const contract = await contractOf(start.app).catch(() => null);
   if (contract === null) {
     throw new ConflictError(`${start.app} takes no skin here: its customer side is not served on this server, or speaks no skin contract.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT', app: start.app });
   }
-  const author = by.label.slice(0, 80) || 'A shop';
+  const author = skinAuthor(by);
   if (start.from !== undefined) return copySkin(root, start as SkinStart & { from: NonNullable<SkinStart['from']> }, name, author, contract, sources);
   const folder = skinFolderFor(root, name);
   const dir = join(root, SKINS_DIR, folder);

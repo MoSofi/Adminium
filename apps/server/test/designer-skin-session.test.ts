@@ -21,7 +21,7 @@ import type { DesignerSession } from '../src/designer/session-store.js';
 import { createSkills } from '../src/designer/skills.js';
 import { createSkinJail } from '../src/designer/skin/jail.js';
 import { contractInWords, SKIN_PREAMBLE } from '../src/designer/skin/prompt.js';
-import { packSkin, skinAware, skinFolderFor, skinPipeline, skinState, startSkin } from '../src/designer/skin/session.js';
+import { NEUTRAL_AUTHOR, packSkin, skinAuthor, skinAware, skinFolderFor, skinPipeline, skinState, startSkin } from '../src/designer/skin/session.js';
 import { createSkinSources } from '../src/designer/skin/sources.js';
 import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from '../src/designer/skin/offer.js';
 import { answerFor, type DesignerCard } from '../src/designer/cards.js';
@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 async function skinSession(name = 'Harbour'): Promise<DesignerSession> {
-  const skin = await startSkin(root, { app: CONTRACT.app, name }, contractOf, { label: 'Mo' });
+  const skin = await startSkin(root, { app: CONTRACT.app, name }, contractOf, { name: 'Mo' });
   return { id: 'ds_000000000000000000000001', kind: 'skin', skin, appKey: CONTRACT.app, title: name, target: 'web', connectionId: 'env:ollama', model: 'm', createdAt: 0, updatedAt: 0, turns: 0, version: null, createdApp: false, tokens: { in: 0, out: 0 } };
 }
 
@@ -147,8 +147,17 @@ describe('starting a skin', () => {
     expect(events).toEqual([{ kind: 'check', ok: true, findings: [] }]);
   });
 
+  it('names the person by their display name in AUTHORS.txt, never by their e-mail', async () => {
+    await startSkin(root, { app: CONTRACT.app, name: 'Quay' }, contractOf, { id: 'u1', label: 'owner@adminium.localhost' } as never);
+    expect(readFileSync(join(root, 'skins', 'quay', 'AUTHORS.txt'), 'utf8')).toBe(`Quay\n${NEUTRAL_AUTHOR}\n`);
+    expect(skinAuthor({ name: '  Ana   Ruiz ' })).toBe('Ana Ruiz');
+    expect(skinAuthor({ name: 'ana@example.com' })).toBe(NEUTRAL_AUTHOR);
+    expect(skinAuthor({ name: '' })).toBe(NEUTRAL_AUTHOR);
+    expect(skinAuthor({})).toBe(NEUTRAL_AUTHOR);
+  });
+
   it('is refused for an app whose served build speaks no contract', async () => {
-    await expect(startSkin(root, { app: 'repairs', name: 'X' }, contractOf, { label: 'Mo' })).rejects.toThrow(/takes no skin here/);
+    await expect(startSkin(root, { app: 'repairs', name: 'X' }, contractOf, { name: 'Mo' })).rejects.toThrow(/takes no skin here/);
     expect(existsSync(join(root, 'skins'))).toBe(false);
   });
 
@@ -228,7 +237,7 @@ describe('starting from a skin on this server', () => {
   }
 
   beforeEach(async () => {
-    await startSkin(root, { app: CONTRACT.app, name: 'Seed' }, contractOf, { label: 'Mo' });
+    await startSkin(root, { app: CONTRACT.app, name: 'Seed' }, contractOf, { name: 'Mo' });
   });
 
   it('lists the skins installed for the app, the shop’s own marked', async () => {
@@ -240,7 +249,7 @@ describe('starting from a skin on this server', () => {
   });
 
   it('copies someone’s skin without its manifest, saying whose it was', async () => {
-    const skin = await startSkin(root, { app: CONTRACT.app, name: 'Tide Night', from: { kind: 'installed', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } }, contractOf, { label: 'Mo' }, sources());
+    const skin = await startSkin(root, { app: CONTRACT.app, name: 'Tide Night', from: { kind: 'installed', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } }, contractOf, { name: 'Mo' }, sources());
     expect(skin).toMatchObject({ folder: 'tide-night', from: { kind: 'installed', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } });
     const dir = join(root, 'skins', 'tide-night');
     expect(JSON.parse(readFileSync(join(dir, 'skin.json'), 'utf8'))).toMatchObject({ name: 'Tide Night' });
@@ -251,10 +260,10 @@ describe('starting from a skin on this server', () => {
   });
 
   it('opens a new version of the shop’s own skin with its manifest, and only of its own', async () => {
-    await startSkin(root, { app: CONTRACT.app, name: 'Dune', from: { kind: 'own', key: 'local-dune-skin', version: '1.2.0' } }, contractOf, { label: 'Mo' }, sources());
+    await startSkin(root, { app: CONTRACT.app, name: 'Dune', from: { kind: 'own', key: 'local-dune-skin', version: '1.2.0' } }, contractOf, { name: 'Mo' }, sources());
     expect(JSON.parse(readFileSync(join(root, 'skins', 'dune', 'manifest.json'), 'utf8'))).toMatchObject({ key: 'local-dune-skin', version: '1.2.0' });
-    await expect(startSkin(root, { app: CONTRACT.app, name: 'Mine', from: { kind: 'own', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } }, contractOf, { label: 'Mo' }, sources())).rejects.toThrow(/not this shop's own/);
-    await expect(startSkin(root, { app: CONTRACT.app, name: 'Gone', from: { kind: 'installed', key: 'skin-x', version: '9.9.9' } }, contractOf, { label: 'Mo' }, sources())).rejects.toThrow(/No skin skin-x 9.9.9/);
+    await expect(startSkin(root, { app: CONTRACT.app, name: 'Mine', from: { kind: 'own', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } }, contractOf, { name: 'Mo' }, sources())).rejects.toThrow(/not this shop's own/);
+    await expect(startSkin(root, { app: CONTRACT.app, name: 'Gone', from: { kind: 'installed', key: 'skin-x', version: '9.9.9' } }, contractOf, { name: 'Mo' }, sources())).rejects.toThrow(/No skin skin-x 9.9.9/);
   });
 });
 
