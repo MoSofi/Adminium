@@ -79,13 +79,14 @@ export function TopBar({ middle, end, dashboardLink = false, build = false }: { 
           {dark ? <Sun aria-hidden="true" className={build ? 'size-4' : 'size-[17px]'} /> : <Moon aria-hidden="true" className={build ? 'size-4' : 'size-[17px]'} />}
         </button>
         <DropdownMenu modal={false}>
+          {/* Named by its content: the language it shows is visible text (Label in Name, WCAG 2.5.3). */}
           <DropdownMenuTrigger
-            aria-label={t('designer:topbar.language', 'Language')}
             className={`flex shrink-0 items-center justify-center gap-[7px] rounded-[10px] border border-border bg-surface text-[12.5px] font-bold text-fg-muted hover:border-border-strong hover:text-fg ${
               build ? 'h-[34px] min-w-[34px] min-[1180px]:px-2.5' : 'h-[38px] px-2.5'
             }`}
           >
             <Languages aria-hidden="true" className={build ? 'size-4' : 'size-[17px]'} />
+            <span className="sr-only">{t('designer:topbar.language', 'Language')}</span>
             <span className={`hidden ${build ? 'min-[1180px]:inline' : 'sm:inline'}`}>{current?.native ?? ''}</span>
             <ChevronDown aria-hidden="true" className={`hidden size-3.5 ${build ? 'min-[1180px]:inline' : 'sm:inline'}`} />
           </DropdownMenuTrigger>

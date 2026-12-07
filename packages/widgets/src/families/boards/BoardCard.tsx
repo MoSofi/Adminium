@@ -111,7 +111,7 @@ export function BoardCard({
             )}
           </div>
         )}
-        <p className="mb-2.5 text-[13px] font-bold leading-[1.35] text-fg">{card.title}</p>
+        <p data-part="board-card-title" className="mb-2.5 text-[13px] font-bold leading-[1.35] text-fg">{card.title}</p>
         <div className="flex items-center gap-[7px]">
           {initials !== undefined && <Avatar size="sm" name={card.owner ?? ''} className="size-[22px]" {...(locale === undefined ? {} : { locale })} />}
           <span className="min-w-0 truncate text-[11px] text-fg-subtle">{card.foot ?? card.id}</span>
@@ -133,7 +133,7 @@ export function BoardCard({
           )}
           {gripMark}
         </div>
-        <p className="mb-[11px] text-[13.5px] font-bold leading-[1.35] text-fg">{card.title}</p>
+        <p data-part="board-card-title" className="mb-[11px] text-[13.5px] font-bold leading-[1.35] text-fg">{card.title}</p>
         {(hasPct || initials !== undefined) && (
           <div className="mb-1.5 flex items-center justify-between gap-2">
             {hasPct ? <span className="text-[11px] font-semibold text-fg-subtle">{t('ui:widgets.boards.pct', '{pct}%', { pct })}</span> : <span />}
@@ -170,7 +170,7 @@ export function BoardCard({
 
       {/* With nothing to put in the first line (no priority on the table), the grip stands beside the title. */}
       <div className={`mb-[5px] flex items-start gap-2${card.tag === undefined && card.priority === undefined && card.points === undefined && actionsSpace ? ' pe-7' : ''}`}>
-        <p className="min-w-0 flex-1 text-[14px] font-bold tracking-[-0.01em] text-fg">{card.title}</p>
+        <p data-part="board-card-title" className="min-w-0 flex-1 text-[14px] font-bold tracking-[-0.01em] text-fg">{card.title}</p>
         {card.tag === undefined && card.priority === undefined && card.points === undefined ? gripMark : null}
       </div>
 

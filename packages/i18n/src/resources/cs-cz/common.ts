@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "Hledat…",
     "notifications": "Oznámení",
+    "notificationsUnread": "Oznámení, nepřečtená: {count}",
     "notificationsLoading": "Načítání oznámení",
     "notificationsError": "Oznámení se nepodařilo načíst.",
     "notificationsEmpty": "Vše vyřízeno.",

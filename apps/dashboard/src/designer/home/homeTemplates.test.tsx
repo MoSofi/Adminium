@@ -81,7 +81,7 @@ describe('the site templates on Home', () => {
     const card = await screen.findByRole('region', { name: 'Site templates in this project' });
     expect(card.textContent).toContain('There are site templates in this project.');
     expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['harbor bakery!: rename this folder to use it (letters, digits, space, . _ -)', 'lantern-booksStart from it', 'tidewater-yogaStart from it']);
-    expect(within(card).getByRole('button', { name: 'Start from tidewater-yoga' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Start from it: tidewater-yoga' })).toBeTruthy();
     expect(card.textContent).toContain('and 4 more');
   });
 

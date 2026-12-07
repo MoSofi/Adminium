@@ -17,6 +17,13 @@ import { PageCalendar } from './page-calendar/PageCalendar.js';
 import { PageCrud } from './page-crud/PageCrud.js';
 import { PageRecord, type PageRecordRelated, type RecordAttachment } from './page-record/PageRecord.js';
 
+/** The one day cell of a calendar grid for an ISO day (its name is the long date, so it is found by `data-date`). */
+function dayCell(iso: string, root: ParentNode = document): HTMLElement {
+  const found = root.querySelectorAll<HTMLElement>(`[role="gridcell"][data-date="${iso}"]`);
+  if (found.length !== 1) throw new Error(`expected one day cell for ${iso}, found ${String(found.length)}`);
+  return found[0] as HTMLElement;
+}
+
 const ENDED = 'Read-only: this trial has ended';
 const CAPPED = 'Read-only: the database is over the trial’s limit';
 
@@ -204,7 +211,7 @@ describe('a board under the locks', () => {
   const writes = (onEvent: ReturnType<typeof vi.fn>) => onEvent.mock.calls.filter((call) => (call[1] as { type: string }).type === 'mutate');
 
   function keyboardMove(title: string): void {
-    const card = screen.getByRole('button', { name: title });
+    const card = screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(title) });
     fireEvent.keyDown(card, { key: 'Enter' });
     fireEvent.keyDown(card, { key: 'ArrowRight' });
     fireEvent.keyDown(card, { key: 'Enter' });
@@ -277,7 +284,7 @@ describe('a calendar under the locks', () => {
     const agenda = screen.getByTestId('agenda-compose-open');
     expect(agenda.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(agenda);
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-09-28' }));
+    fireEvent.click(dayCell('2026-09-28'));
     expect(onCreate).not.toHaveBeenCalled();
     act(() => make.focus());
     expect((await screen.findAllByText(ENDED)).length).toBeGreaterThan(0);

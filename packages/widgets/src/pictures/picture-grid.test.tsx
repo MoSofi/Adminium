@@ -32,7 +32,7 @@ describe('the grid of pictures', () => {
     const list = screen.getByRole('listbox', { name: 'Pictures for Hero' });
     const options = screen.getAllByRole('option');
     expect(options.map((option) => option.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
-    expect(options[0]?.getAttribute('aria-label')).toBe('Picture 0 by Ana, Credit needed');
+    expect(screen.getByRole('option', { name: 'Picture 0 by Ana, Credit needed' })).toBe(options[0]);
     expect(list.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(list.querySelector('[data-part="picker-caption"]')?.textContent).toBe('Picture 0');
     expect(list.querySelector('.aspect-\\[16\\/10\\]')).not.toBeNull();

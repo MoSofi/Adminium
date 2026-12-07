@@ -14,6 +14,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PageCalendar } from './PageCalendar.js';
 
+/** The one day cell of a calendar grid for an ISO day (its name is the long date, so it is found by `data-date`). */
+function dayCell(iso: string, root: ParentNode = document): HTMLElement {
+  const found = root.querySelectorAll<HTMLElement>(`[role="gridcell"][data-date="${iso}"]`);
+  if (found.length !== 1) throw new Error(`expected one day cell for ${iso}, found ${String(found.length)}`);
+  return found[0] as HTMLElement;
+}
+
 afterEach(cleanup);
 
 const CAL_CONFIG = {
@@ -84,10 +91,10 @@ describe('page-calendar with the page’s own form', () => {
   it('opens it from a click on an empty day, and not from a day that has visits', () => {
     const onCreate = vi.fn();
     renderPage(onCreate);
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-09-28' }));
+    fireEvent.click(dayCell('2026-09-28'));
     expect(onCreate).toHaveBeenCalledWith({ starts_at: '2026-09-28T00:00:00.000Z' });
     onCreate.mockClear();
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-09-25' }));
+    fireEvent.click(dayCell('2026-09-25'));
     expect(onCreate).not.toHaveBeenCalled();
     expect(screen.getAllByText('Grace Hopper').length).toBeGreaterThan(0);
   });

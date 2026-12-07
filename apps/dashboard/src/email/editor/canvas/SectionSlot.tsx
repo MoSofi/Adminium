@@ -104,7 +104,8 @@ export function SectionSlot({ block, def, label, index, selected, files, readOnl
       <button
         type="button"
         data-testid="email-insert-above"
-        aria-label={t('email:canvas.insertAbove', 'Insert a section above {label}', { label })}
+        // Starts with the word on the button (Label in Name, WCAG 2.5.3): "Add: Insert a section above Quote".
+        aria-label={`${t('email:canvas.add', 'Add')}: ${t('email:canvas.insertAbove', 'Insert a section above {label}', { label })}`}
         onClick={(event) => {
           event.stopPropagation();
           onInsertAbove();

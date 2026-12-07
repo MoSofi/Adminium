@@ -228,7 +228,6 @@ export function KanbanSwimlaneGrid({
       key={card.id}
       card={card}
       grabbed={moves.isGrabbed(card.id)}
-      ariaLabel={card.title}
       className="cursor-grab rounded-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       onKeyDown={(event) => onCardKeyDown(event, card)}
       {...(locked(card.id) ? { disabled: true, tabbable: onCardOpen !== undefined } : {})}

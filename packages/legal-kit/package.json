@@ -32,7 +32,7 @@
   "devDependencies": {
     "@adminium/config": "workspace:*",
     "@adminium/manifest": "workspace:*",
-    "@types/node": "22.15.3",
+    "@types/node": "22.20.7",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

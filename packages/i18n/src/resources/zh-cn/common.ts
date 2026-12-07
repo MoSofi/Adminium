@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "搜索…",
     "notifications": "通知",
+    "notificationsUnread": "通知，{count} 条未读",
     "notificationsLoading": "正在加载通知",
     "notificationsError": "无法加载通知。",
     "notificationsEmpty": "没有新通知。",

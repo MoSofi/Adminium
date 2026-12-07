@@ -347,7 +347,8 @@ function Explorer({ docs }: { docs: ApiDocs }): ReactNode {
         <button
           type="button"
           title={t('apiDocs:copyBase', 'Copy base URL')}
-          aria-label={t('apiDocs:copyBase', 'Copy base URL')}
+          // Ends with the address the button shows (Label in Name, WCAG 2.5.3).
+          aria-label={`${t('apiDocs:copyBase', 'Copy base URL')}: ${baseUrl}`}
           onClick={() => copy('base', baseUrl)}
           className="ms-2.5 flex min-w-0 max-w-[340px] items-center gap-2 rounded-[9px] border border-border bg-surface-2 px-[11px] py-1.5"
         >

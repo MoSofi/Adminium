@@ -130,7 +130,8 @@ export function InlineEditableFieldWidget({ config, data, instanceId, onEvent }:
           type="button"
           data-part="inline-display"
           data-empty={empty}
-          aria-label={config.editLabel ?? config.label ?? config.title ?? t('ui:widgets.forms.inlineEditableField.edit', 'Edit')}
+          // Named by its content: what it is to edit in hidden text, then the value it shows. An
+          // aria-label without the value fails Label in Name (WCAG 2.5.3).
           onClick={() => setEditing(true)}
           className={cn(
             'w-full truncate rounded-md px-1.5 py-0.5 text-start text-body-sm transition-colors duration-150',
@@ -138,6 +139,7 @@ export function InlineEditableFieldWidget({ config, data, instanceId, onEvent }:
             empty ? 'text-fg-subtle italic' : 'text-fg',
           )}
         >
+          <span className="sr-only">{`${config.editLabel ?? config.label ?? config.title ?? t('ui:widgets.forms.inlineEditableField.edit', 'Edit')}: `}</span>
           {/* An empty value would be a zero-width click target — the placeholder
               copy is what keeps the field reachable at all. */}
           {empty ? (config.emptyValueLabel ?? t('ui:widgets.forms.inlineEditableField.empty', 'Empty')) : text}

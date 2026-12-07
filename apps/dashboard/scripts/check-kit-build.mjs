@@ -114,6 +114,26 @@ function selectorsOf(css) {
   return found;
 }
 
+/**
+ * Whether the element a selector styles (its last compound) is under the wrapper.
+ * Tailwind 4.3.5 writes a `peer-*` utility as
+ * `:is(:where(.peer)[data-x]~:is(.adm-kit .peer-data-x))`: the peer may stand
+ * anywhere, but what gets the style is `.adm-kit .peer-data-x`.
+ */
+function subjectInKit(selector) {
+  let s = selector;
+  if (s.startsWith(':is(') && s.endsWith(')')) s = s.slice(4, -1);
+  let depth = 0;
+  let last = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '(') depth += 1;
+    else if (c === ')') depth -= 1;
+    else if (depth === 0 && (c === ' ' || c === '>' || c === '~' || c === '+')) last = i + 1;
+  }
+  return depth === 0 && /^:is\(\.adm-kit [^,]*\)$/.test(s.slice(last).trim());
+}
+
 let rules = 0;
 manifest.styles.forEach((sheet, index) => {
   const css = readFileSync(join(dist, 'assets', 'kit', sheet), 'utf8');
@@ -125,7 +145,7 @@ manifest.styles.forEach((sheet, index) => {
     // An escaped character (the `\,` inside an arbitrary-value class) is part of a name, not of the list.
     for (const one of selector.replace(/\\./g, '_').split(/,(?![^(]*\))/)) {
       // Tailwind writes "every child but the last" (`space-y-*`) as `:where(.adm-kit .x > :not(:last-child))`: still under the wrapper.
-      if (!one.trim().replace(/^:where\(/, '').startsWith('.adm-kit')) fail(`${sheet} styles "${one.trim()}" outside the kit's wrapper${inside.length > 0 ? ` (in ${inside.join(' ')})` : ''}.`);
+      if (!one.trim().replace(/^:where\(/, '').startsWith('.adm-kit') && !subjectInKit(one.trim())) fail(`${sheet} styles "${one.trim()}" outside the kit's wrapper${inside.length > 0 ? ` (in ${inside.join(' ')})` : ''}.`);
     }
   }
   for (const found of css.matchAll(/@property\s+(--[\w-]+)/g)) {

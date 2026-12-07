@@ -20,6 +20,13 @@ import {
   zoneMidnightInstant,
 } from '../planning/planning-lib.js';
 
+/** The one day cell of a calendar grid for an ISO day (its name is the long date, so it is found by `data-date`). */
+function dayCell(iso: string, root: ParentNode = document): HTMLElement {
+  const found = root.querySelectorAll<HTMLElement>(`[role="gridcell"][data-date="${iso}"]`);
+  if (found.length !== 1) throw new Error(`expected one day cell for ${iso}, found ${String(found.length)}`);
+  return found[0] as HTMLElement;
+}
+
 afterEach(cleanup);
 
 const CONN = 'conn_1';
@@ -88,7 +95,7 @@ describe('PageCalendar', () => {
     render(
       <PageCalendar config={calendarPage()} states={{ 'cal-1': recordList(ROWS) }} referenceDate={TODAY} timeZone="UTC" />,
     );
-    const day = screen.getByRole('gridcell', { name: '2026-07-15' });
+    const day = dayCell('2026-07-15');
     expect(within(day).getByText('Billing service')).toBeDefined();
   });
 
@@ -105,7 +112,7 @@ describe('PageCalendar', () => {
     );
     // Today is preselected: its event is on the agenda.
     expect(screen.getByRole('button', { name: /Billing service/ })).toBeDefined();
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-07-16' }));
+    fireEvent.click(dayCell('2026-07-16'));
     fireEvent.click(screen.getByRole('button', { name: /Search reindex/ }));
     expect(onEvent).toHaveBeenCalledWith('cal-1', {
       type: 'record-open',
@@ -126,7 +133,7 @@ describe('PageCalendar', () => {
         onEvent={onEvent}
       />,
     );
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-07-17' }));
+    fireEvent.click(dayCell('2026-07-17'));
     fireEvent.click(screen.getByRole('button', { name: 'Add event' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hotfix rollout' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -150,7 +157,7 @@ describe('PageCalendar', () => {
         timeZone="UTC"
       />,
     );
-    const day15 = () => screen.getByRole('gridcell', { name: '2026-07-15' });
+    const day15 = () => dayCell('2026-07-15');
     expect(within(day15()).getByText('Billing service')).toBeDefined();
     // Uncheck the 'release' category in the legend.
     fireEvent.click(within(screen.getByTestId('legend-slot-legend-1')).getByRole('checkbox', { name: 'release' }));
@@ -191,8 +198,8 @@ describe('PageCalendar', () => {
       expect(screen.getByTestId('calendar-range-picker')).toBeDefined();
     });
     const picker = screen.getByTestId('calendar-range-picker');
-    fireEvent.click(within(picker).getByRole('gridcell', { name: '2026-07-16' }));
-    fireEvent.click(within(picker).getByRole('gridcell', { name: '2026-07-17' }));
+    fireEvent.click(dayCell('2026-07-16', picker));
+    fireEvent.click(dayCell('2026-07-17', picker));
     expect(onParamsChange).toHaveBeenCalledWith({
       'dateRange.start': '2026-07-16',
       'dateRange.end': '2026-07-17',
@@ -307,7 +314,7 @@ describe('PageCalendar — title through a related table', () => {
         onEvent={onEvent}
       />,
     );
-    fireEvent.click(screen.getByRole('gridcell', { name: '2026-07-17' }));
+    fireEvent.click(dayCell('2026-07-17'));
     fireEvent.click(screen.getByRole('button', { name: 'Add event' }));
     expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.change(screen.getByRole('combobox', { name: 'What this event is for' }), {
@@ -443,8 +450,8 @@ describe('PageCalendar — time zones', () => {
         timeZone={BERLIN}
       />,
     );
-    const today = screen.getByRole('gridcell', { name: SEP_21 });
-    const yesterday = screen.getByRole('gridcell', { name: '2026-09-20' });
+    const today = dayCell(SEP_21);
+    const yesterday = dayCell('2026-09-20');
     expect(within(today).getByText('Early standup')).toBeDefined();
     expect(within(yesterday).queryByText('Early standup')).toBeNull();
     // Today is preselected, so the agenda lists it.
@@ -579,7 +586,7 @@ describe('PageCalendar — the answer’s words for a category and a status', ()
     const legend = screen.getByTestId('legend-slot-legend-1');
     expect(within(legend).getByText('Freigabe')).toBeDefined();
     expect(within(legend).getByText('meeting')).toBeDefined();
-    const day15 = () => screen.getByRole('gridcell', { name: '2026-07-15' });
+    const day15 = () => dayCell('2026-07-15');
     fireEvent.click(within(legend).getByRole('checkbox', { name: 'Freigabe' }));
     expect(within(day15()).queryByText('Billing service')).toBeNull();
   });

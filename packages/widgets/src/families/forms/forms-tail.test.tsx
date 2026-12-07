@@ -821,7 +821,8 @@ describe('inline-editable-field (annex)', () => {
     );
     const display = document.querySelector('[data-part="inline-display"]') as HTMLElement;
     expect(display.getAttribute('data-empty')).toBe('true');
-    expect(display.textContent).toBe('Untitled');
+    // What it is to edit, in hidden text, then the placeholder it shows.
+    expect(display.textContent).toBe('Edit: Untitled');
   });
 
   /**

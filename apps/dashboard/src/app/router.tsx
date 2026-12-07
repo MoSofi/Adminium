@@ -492,7 +492,7 @@ const stateRoute = createRoute({
 
 // --- authed layout: session guard + error → system-state mapping ------------
 
-function AppErrorComponent({ error }: { error: Error }) {
+function AppErrorComponent({ error }: { error: unknown }) {
   // Replaces `AppShell`, so there is no topbar to name the tab from.
   return <SystemStateScreen stateId={stateIdForError(error)} requestId={requestIdForError(error)} />;
 }
@@ -575,7 +575,7 @@ async function loadPageDocument(
 }
 
 /** Page-scoped failure: system state inside the outlet — shell stays usable. */
-function PageRouteErrorComponent({ error }: { error: Error }) {
+function PageRouteErrorComponent({ error }: { error: unknown }) {
   return (
     <StatePage stateId={stateIdForError(error)} requestId={requestIdForError(error)} fullPage={false} />
   );

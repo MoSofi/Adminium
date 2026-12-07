@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "Rechercher…",
     "notifications": "Notifications",
+    "notificationsUnread": "Notifications, {count} non lues",
     "notificationsLoading": "Chargement des notifications",
     "notificationsError": "Impossible de charger les notifications.",
     "notificationsEmpty": "Vous êtes à jour.",

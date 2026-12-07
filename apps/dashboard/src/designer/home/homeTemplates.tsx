@@ -103,7 +103,14 @@ export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { li
                         <span className="min-w-0 flex-1 text-[12.5px]">
                           <Mono>{entry.name}</Mono>
                         </span>
-                        <button type="button" className={`${start} px-[13px] py-[7px] text-[12.5px]`} aria-label={t('designer:template.startFrom', 'Start from {name}', { name: entry.name })} onClick={() => onStart(entry.name)}>
+                        {/* The name starts with the words on the button, then says which template
+                            (Label in Name, WCAG 2.5.3): "Start from it: lantern-books". */}
+                        <button
+                          type="button"
+                          className={`${start} px-[13px] py-[7px] text-[12.5px]`}
+                          aria-label={`${t('designer:template.startFromIt', 'Start from it')}: ${entry.name}`}
+                          onClick={() => onStart(entry.name)}
+                        >
                           {t('designer:template.startFromIt', 'Start from it')}
                         </button>
                       </>

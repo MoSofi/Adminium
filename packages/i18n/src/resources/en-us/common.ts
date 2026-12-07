@@ -166,6 +166,7 @@ export default {
   "topbar": {
     "search": "Search…",
     "notifications": "Notifications",
+    "notificationsUnread": "Notifications, {count} unread",
     "notificationsLoading": "Loading notifications",
     "notificationsError": "Couldn’t load notifications.",
     "notificationsEmpty": "You’re all caught up.",

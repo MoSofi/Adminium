@@ -30,7 +30,7 @@ const LANES: LaneDef[] = [
   { id: 'b', name: 'Lane B', tone: 'info' },
 ];
 const card = (id: string, column: string, extra: Partial<BoardCardData> = {}): BoardCardData => ({ id, title: `Card ${id}`, column, ...extra });
-const cardEl = (title: string): HTMLElement => screen.getByRole('button', { name: title });
+const cardEl = (title: string): HTMLElement => screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(title) });
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -118,7 +118,7 @@ describe('kanban-board: a keyboard move is followed', () => {
       fireEvent.keyDown(el, { key: 'Enter' });
       await Promise.resolve();
     });
-    const moved = within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: 'Card 1' });
+    const moved = within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: /Card 1/ });
     expect(moved).not.toBe(el);
     expect(document.activeElement).toBe(moved);
     expect(container.contains(document.activeElement)).toBe(true);
@@ -131,7 +131,7 @@ describe('kanban-board: a keyboard move is followed', () => {
     fireEvent.keyDown(el, { key: ' ' });
     fireEvent.keyDown(el, { key: 'ArrowRight' });
     fireEvent.keyDown(el, { key: 'Escape' });
-    expect(document.activeElement).toBe(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' }));
+    expect(document.activeElement).toBe(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ }));
   });
 
   it('after a refused move the card is back in its column, and focused', async () => {
@@ -146,7 +146,7 @@ describe('kanban-board: a keyboard move is followed', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(container.querySelector('[data-part="board-move-refused"]')).not.toBeNull());
-    const back = within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' });
+    const back = within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ });
     expect(document.activeElement).toBe(back);
   });
 
@@ -188,7 +188,7 @@ describe('kanban-swimlane-grid: a keyboard move is followed', () => {
       fireEvent.keyDown(el, { key: 'Enter' });
       await Promise.resolve();
     });
-    const moved = within(screen.getByTestId('cell-drop-b-in_progress')).getByRole('button', { name: 'Card 1' });
+    const moved = within(screen.getByTestId('cell-drop-b-in_progress')).getByRole('button', { name: /Card 1/ });
     expect(document.activeElement).toBe(moved);
   });
 
