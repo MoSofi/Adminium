@@ -9,6 +9,9 @@
  * in as is made here with a random password never shown, and is gone with the
  * folder.
  *
+ * With `look` in place of a folder it wears one of the app's built-in looks,
+ * bare (no skin over it): what `adminium skin new <app> --from <look>` reads.
+ *
  * It is also the catalog's review harness: the review CI and the form's
  * check start it, open the routes they list, and run the kit's rendered
  * review and shots on each.
@@ -25,14 +28,16 @@ import { trustForThisRun } from '../../add-ons/dev-trust.js';
 import { hashPassword } from '../../auth/passwords.js';
 import { loadCliEnv, openRuntime as defaultOpenRuntime, type CliDeps } from '../../cli/runtime.js';
 import { composeServer } from '../../compose.js';
-import { wearFolderForThisRun } from '../../skins/dev-folder.js';
+import { wearFolderForThisRun, wearLookForThisRun } from '../../skins/dev-folder.js';
 import { forgetSkinVerdicts } from '../../skins/state.js';
 import type { ReleasedApp } from './released-app.js';
 
 export interface SkinPreviewOptions {
   app: ReleasedApp;
-  /** The skin folder (holding `skin.json`). */
-  folder: string;
+  /** The skin folder (holding `skin.json`). One of `folder` and `look`. */
+  folder?: string;
+  /** One of the app's built-in looks (its contract's `looks` id), worn with no skin over it. */
+  look?: string;
   /** A folder of add-on packages the app needs (`<key>-<version>.tgz` + `.tgz.integrity`). */
   addOnsDir?: string;
   /** The loopback port; 0 picks a free one. */
@@ -46,7 +51,7 @@ export interface SkinPreviewOptions {
 export interface SkinPreview {
   /** `http://127.0.0.1:<port>` */
   origin: string;
-  /** The customer side wearing the folder: `<origin>/apps/<key>/customer/`. */
+  /** The customer side wearing the folder (or the look): `<origin>/apps/<key>/customer/`. */
   customerUrl: string;
   /** The temp folder. */
   dir: string;
@@ -63,7 +68,8 @@ function why(reply: { status: number; json: unknown }): string {
 
 /** Start the preview server. Throws, having cleaned up, when the app can't be installed. */
 export async function startSkinPreview(opts: SkinPreviewOptions): Promise<SkinPreview> {
-  if (!existsSync(join(opts.folder, 'skin.json'))) throw new Error(`${opts.folder} holds no skin.json.`);
+  if ((opts.folder === undefined) === (opts.look === undefined)) throw new Error('A skin preview wears a skin folder or a built-in look: one of them.');
+  if (opts.folder !== undefined && !existsSync(join(opts.folder, 'skin.json'))) throw new Error(`${opts.folder} holds no skin.json.`);
   const { key, version } = opts.app;
   const say = opts.onStep ?? (() => undefined);
   const dir = mkdtempSync(join(tmpdir(), `adminium-skin-preview-${key}-`));
@@ -72,7 +78,7 @@ export async function startSkinPreview(opts: SkinPreviewOptions): Promise<SkinPr
   const tried = opts.addOnsDir !== undefined && existsSync(opts.addOnsDir) ? [...new Set(readdirSync(opts.addOnsDir).flatMap((name) => /^(.+)-\d+\.\d+\.\d+[^/]*\.tgz$/.exec(name)?.slice(1, 2) ?? []))] : [];
   // The released app's own server code runs here as in any shop; add-ons handed over are trusted for this run alone.
   const untrust = trustForThisRun([key, ...tried]);
-  const unwear = wearFolderForThisRun(key, opts.folder);
+  const unwear = opts.folder !== undefined ? wearFolderForThisRun(key, opts.folder) : wearLookForThisRun(key, opts.look!);
   const env = loadCliEnv(
     { ADMINIUM_SECRET: randomBytes(32).toString('hex'), ADMINIUM_PUBLIC_API_ORIGINS: 'self', ADMINIUM_LOG_LEVEL: 'fatal' },
     { host: '127.0.0.1', ...(opts.port === undefined || opts.port === 0 ? {} : { port: opts.port }), dataDir: join(dir, 'data') },
