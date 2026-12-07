@@ -150,6 +150,6 @@ test.describe(`template fit [${ENGINE}]`, () => {
       const pad = (n: number): string => String(n).padStart(2, '0');
       return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     });
-    await expect(page.getByRole('gridcell', { name: today }).getByText('First visit')).toBeVisible();
+    await expect(page.locator(`[role="gridcell"][data-date="${today}"]`).getByText('First visit')).toBeVisible();
   });
 });

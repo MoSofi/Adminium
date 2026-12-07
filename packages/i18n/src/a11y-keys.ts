@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4260 entries. */
+/** `namespace:key` — 4263 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1210,6 +1210,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:template.listLabel',
   'designer:template.remove',
   'designer:template.sendWaits',
+  'designer:template.startFromIt',
   'designer:topbar.dashboard',
   'designer:topbar.home',
   'designer:topbar.toDark',
@@ -1318,6 +1319,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'email:branding.fromEmail',
   'email:branding.fromName',
   'email:branding.yourLogo',
+  'email:canvas.add',
   'email:canvas.desktop',
   'email:canvas.device',
   'email:canvas.imagePlaceholder',
@@ -2739,6 +2741,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:pages.form.section.label',
   'studio:pages.form.section.remove',
   'studio:pages.form.section.unnamed',
+  'studio:pages.icon.none',
   'studio:pages.icon.search',
   'studio:pages.loadFailed.title',
   'studio:pages.origin.generated',

@@ -737,8 +737,10 @@ async function seedDeals(page: Page): Promise<Record<string, string>> {
 }
 
 const column = (page: Page, id: string) => page.locator(`#board [data-board-column="${id}"]`);
-const cardsIn = (page: Page, id: string): Promise<string[]> => column(page, id).locator('[data-board-card]').evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label') ?? ''));
-const card = (page: Page, title: string) => page.locator('#board').getByRole('button', { name: title, exact: true });
+const cardsIn = (page: Page, id: string): Promise<string[]> => column(page, id).locator('[data-board-card]').evaluateAll((cards) => cards.map((card) => card.querySelector('[data-part="board-card-title"]')?.textContent ?? ''));
+// A card is named by all it shows, so it is found by its title line.
+const card = (page: Page, title: string) =>
+  page.locator('#board [data-board-card]').filter({ has: page.locator('[data-part="board-card-title"]').getByText(title, { exact: true }) });
 const saves = (page: Page): Promise<Save[]> => page.evaluate(() => (window as unknown as { kitScreen: { saves: Save[] } }).kitScreen.saves);
 const spoken = (page: Page) => page.locator('#board [data-board-liveregion]');
 
