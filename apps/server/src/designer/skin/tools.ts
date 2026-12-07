@@ -18,9 +18,11 @@ import { JailError } from '../jail.js';
 import type { Skills } from '../skills.js';
 import type { DesignerSession } from '../session-store.js';
 import type { DesignerTool, ToolOutcome } from '../tool-types.js';
-import { cssFileOf, cssRefusals, folderAssets, problemLines, problemsOf, problemsUnder, readSkinDoc, tokenPatchProblems, wordGaps, type SkinDoc } from './edit.js';
+import { cssFileOf, cssRefusals, folderAssets, patchSkinTokens, problemLines, problemsOf, problemsUnder, readSkinDoc, wordGaps, type SkinDoc } from './edit.js';
 import { fetchFont, FontError, oflFileName, type FontFetcher } from './fonts.js';
 import { createSkinJail, SKINS_DIR } from './jail.js';
+import { filesMark, renderedInWords, type RenderedReports } from './rendered.js';
+import { stagedFiles } from './staged.js';
 
 /** The names of a skin session's tools, in the order the model is told them. */
 export const SKIN_TOOL_NAMES = ['offer_skin', 'read_file', 'write_file', 'edit_file', 'delete_file', 'set_skin_tokens', 'use_font', 'write_slot', 'write_slot_css', 'set_skin_words', 'check_skin', 'read_reference', 'ask_person'] as const;
@@ -39,6 +41,8 @@ export interface SkinToolsDeps {
   fetchFont?: FontFetcher;
   /** `offer_skin` (`offer.ts`): the skins that already fit, before the blank is changed. */
   offer?: DesignerTool;
+  /** The look check the person's preview ran in the browser (`rendered.ts`); absent, `check_skin` reads the files only. */
+  rendered?: RenderedReports;
 }
 
 const text = (content: string, label: string, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({ content, label, ...extra });
@@ -181,17 +185,12 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
       running: () => 'Changing the colours',
       run: async (input) =>
         withContract('Could not change the colours', async (contract) => {
-          const doc = readSkinDoc(deps.root, target.folder);
-          const declared = new Set((doc.faces ?? []).map((face) => face.family));
           const patches = { light: record(input['light']), dark: record(input['dark']) };
-          const malformed = [...tokenPatchProblems(patches.light, 'light', declared), ...tokenPatchProblems(patches.dark, 'dark', declared)];
-          if (malformed.length > 0) return refused(`Nothing was changed:\n${malformed.map((line) => `- ${line}`).join('\n')}`, 'Could not change the colours');
-          if (Object.keys(patches.light).length + Object.keys(patches.dark).length === 0) return refused('Give "light", "dark" or both: the tokens to change.', 'Changed nothing');
-          const tokens = { light: { ...(doc.tokens?.light ?? {}), ...(patches.light as Record<string, string>) }, dark: { ...(doc.tokens?.dark ?? {}), ...(patches.dark as Record<string, string>) } };
-          const next: SkinDoc = { ...doc, tokens };
-          writeDoc(next);
-          const left = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), 'tokens');
-          return text(left.length === 0 ? 'Changed. Every pair reads.' : `Changed, and these must be fixed:\n${problemLines(left)}`, `Changed ${String(Object.keys(patches.light).length + Object.keys(patches.dark).length)} tokens`, { facts: { count: left.length } });
+          const done = patchSkinTokens(deps.root, target.folder, contract, patches, (content) => jail.write(`${jail.root}/skin.json`, content));
+          if ('refused' in done) {
+            return done.refused.length > 0 ? refused(`Nothing was changed:\n${done.refused.map((line) => `- ${line}`).join('\n')}`, 'Could not change the colours') : refused('Give "light", "dark" or both: the tokens to change.', 'Changed nothing');
+          }
+          return text(done.left.length === 0 ? 'Changed. Every pair reads.' : `Changed, and these must be fixed:\n${problemLines(done.left)}`, `Changed ${String(done.changed)} tokens`, { facts: { count: done.left.length } });
         }),
     },
     {
@@ -337,10 +336,13 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
           return refused(error instanceof Error ? error.message : String(error), 'Could not check the skin');
         }
         const review = await reviewSkin(contract, folder, { profile: input['catalog'] === true ? 'catalog' : 'private' });
-        const must = review.findings.filter((finding) => finding.level === 'must-fix').length;
-        const words = review.findings.length === 0 ? 'Nothing to fix.' : findingsInWords(review.findings);
+        // The browser's half: what the person's preview read on the page, when it is of the skin as it is now.
+        const browser = deps.rendered === undefined ? null : renderedInWords(deps.rendered.get(session.id), filesMark(stagedFiles(deps.root, target.folder).files));
+        const must = review.findings.filter((finding) => finding.level === 'must-fix').length + (browser?.must ?? 0);
+        const words = review.findings.length === 0 ? 'Nothing to fix in the files.' : findingsInWords(review.findings);
         const languages = `Languages it speaks: ${review.languages.join(', ') || 'none'}${review.incomplete.length === 0 ? '' : `; missing words in ${review.incomplete.map((gap) => `${gap.language} (${gap.missing.slice(0, 8).join(', ')}${gap.missing.length > 8 ? '…' : ''})`).join(', ')}`}.`;
-        return text(`${review.verdict === 'pass' ? 'Passes' : `${String(must)} must be fixed`}.\n${words}\n${languages}`, review.verdict === 'pass' ? 'The skin passes' : `${String(must)} to fix`, {
+        const passes = must === 0;
+        return text(`${passes ? 'Passes' : `${String(must)} must be fixed`}.\n${words}${browser === null ? '' : `\n${browser.words}`}\n${languages}`, passes ? 'The skin passes' : `${String(must)} to fix`, {
           facts: { count: must },
           ...(review.findings.length === 0 ? {} : { detail: findingsInWords(review.findings.slice(0, 5)) }),
         });

@@ -14,25 +14,15 @@
  * faces, languages and the parts it draws, then the check, each finding with
  * "Fix it" (a message to the Designer in the person's place).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 
+import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
-import { designerApi, designerKeys, type DesignerSession, type SkinFinding, type SkinState } from '../api.js';
+import { designerApi, designerKeys, type DesignerSession, type SkinFinding, type SkinRendered, type SkinState } from '../api.js';
 import { SkinActions } from './SkinActions.js';
-
-/** The colour tokens a panel shows, in the kit's order. */
-const SWATCHES = ['--bg', '--surface', '--fg', '--fg-muted', '--accent', '--accent-fg', '--accent-2', '--accent-2-fg', '--border', '--pos', '--warn', '--danger'] as const;
-
-/** A short mark of the files, so the preview is staged again only when they changed. */
-function filesMark(state: SkinState | undefined): string {
-  if (state === undefined) return '';
-  return Object.entries(state.files)
-    .map(([path, base64]) => `${path}:${String(base64.length)}:${base64.slice(-24)}`)
-    .sort()
-    .join('|');
-}
+import { SkinColours } from './SkinColours.js';
 
 export function SkinWorkArea({ session, turnsDone, working, onFix }: { session: DesignerSession; turnsDone: number; working: boolean; onFix: (message: string) => void }) {
   const queries = useQueryClient();
@@ -43,42 +33,89 @@ export function SkinWorkArea({ session, turnsDone, working, onFix }: { session: 
     void queries.invalidateQueries({ queryKey: ['designer', 'session', session.id, 'skin'] });
   }, [queries, session.id, session.updatedAt, turnsDone]);
 
+  const [rendered, setRendered] = useState<SkinRendered | null>(null);
   return (
     <div className="flex min-h-0 flex-1">
-      <SkinPreview session={session} state={state.data} working={working} />
+      <SkinPreview session={session} state={state.data} working={working} catalog={catalog} onRendered={setRendered} />
       <aside aria-label={t('designer:skin.panel', 'The skin')} className="nb-scroll flex w-[360px] shrink-0 flex-col gap-5 overflow-y-auto border-s border-border bg-surface px-4 py-4">
         {state.isError ? (
           <p role="alert" className="m-0 text-[13px] text-danger">
             {t('designer:skin.unreadable', 'The skin could not be read: {message}', { message: state.error instanceof Error ? state.error.message : '' })}
           </p>
         ) : state.data === undefined ? null : (
-          <SkinPanel state={state.data} catalog={catalog} onCatalog={setCatalog} onFix={working ? undefined : onFix} session={session} />
+          <SkinPanel state={state.data} rendered={rendered} catalog={catalog} onCatalog={setCatalog} onFix={working ? undefined : onFix} session={session} />
         )}
       </aside>
     </div>
   );
 }
 
-function SkinPreview({ session, state, working }: { session: DesignerSession; state: SkinState | undefined; working: boolean }) {
-  const [preview, setPreview] = useState<{ url: string; framed: boolean } | { error: string } | null>(null);
+/** Where the preview runs: framed on the preview's own address, or (a server with none) the shop's own pages. */
+type PreviewMode = { kind: 'frame'; origin: string; root: string; first: string } | { kind: 'shop' } | null;
+/** What the framed page reports (`designer/skin/frame-script.ts` on the server). */
+const FRAME_REPORT = 'adminium:skin-frame';
+const FRAME_VIEW = 'adminium:skin-view';
+
+function isFrameReport(data: unknown): data is Omit<SkinRendered, 'mark'> & { type: string; skinned: boolean; ran: boolean } {
+  if (typeof data !== 'object' || data === null) return false;
+  const r = data as Record<string, unknown>;
+  return r['type'] === FRAME_REPORT && typeof r['path'] === 'string' && typeof r['rules'] === 'boolean' && (r['theme'] === 'light' || r['theme'] === 'dark') && typeof r['lang'] === 'string' && Array.isArray(r['findings']);
+}
+
+const LEVELS = new Set(['must-fix', 'should-fix', 'note']);
+const clip = (value: unknown, most: number): string => String(value ?? '').slice(0, most);
+
+function SkinPreview({ session, state, working, catalog, onRendered }: { session: DesignerSession; state: SkinState | undefined; working: boolean; catalog: boolean; onRendered: (report: SkinRendered | null) => void }) {
+  const [mode, setMode] = useState<PreviewMode>(null);
+  const [shopUrl, setShopUrl] = useState<{ url: string; framed: boolean } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [width, setWidth] = useState<'phone' | 'desktop'>('desktop');
-  const [reloads, setReloads] = useState(0);
-  const mark = useMemo(() => filesMark(state), [state]);
+  const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>('auto');
+  const [language, setLanguage] = useState('');
+  const [path, setPath] = useState('');
+  const [typed, setTyped] = useState('');
+  const [rules, setRules] = useState(false);
+  const [loads, setLoads] = useState(0);
+  const [restage, setRestage] = useState(0);
+  const frame = useRef<HTMLIFrameElement>(null);
   const staged = useRef('');
+  /** The files the frame's newest load wore: what its reports are of. */
+  const worn = useRef('');
+  const mark = state?.mark ?? '';
   const address = session.skin?.address ?? session.skin?.app ?? session.appKey;
 
+  // Stage the draft whenever the files change, then show it: the frame loads again; a shop page gets a new ticket.
   useEffect(() => {
-    if (state === undefined || mark === '' || (mark === staged.current && reloads === 0)) return;
+    if (state === undefined || mark === '' || mark === staged.current) return;
     let cancelled = false;
     const run = async () => {
       try {
         const draft = await designerApi.stageSkinDraft(address, 'main', state.files);
-        const { url } = await designerApi.previewSkinDraft(address, 'main', draft.draftId);
         if (cancelled) return;
         staged.current = mark;
-        setPreview({ url, framed: new URL(url, window.location.href).origin === window.location.origin });
+        if (mode === null) {
+          try {
+            const opened = await designerApi.skinFrame(session.id);
+            if (cancelled) return;
+            worn.current = mark;
+            setMode({ kind: 'frame', origin: opened.origin, root: opened.root, first: opened.url });
+            return;
+          } catch (error) {
+            if (!(error instanceof ApiError) || error.status !== 404) throw error;
+            if (!cancelled) setMode({ kind: 'shop' });
+          }
+        }
+        if (mode?.kind === 'frame') {
+          worn.current = mark;
+          setLoads((n) => n + 1);
+          return;
+        }
+        const { url } = await designerApi.previewSkinDraft(address, 'main', draft.draftId);
+        if (cancelled) return;
+        setShopUrl({ url, framed: new URL(url, window.location.href).origin === window.location.origin });
+        setFailed(null);
       } catch (error) {
-        if (!cancelled) setPreview({ error: error instanceof Error ? error.message : String(error) });
+        if (!cancelled) setFailed(error instanceof Error ? error.message : String(error));
       }
     };
     // While a turn writes, the preview follows each step, a moment after it.
@@ -87,60 +124,175 @@ function SkinPreview({ session, state, working }: { session: DesignerSession; st
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [address, mark, reloads, state, working]);
+    // `restage` is the reload button on a shop page: it clears `staged`, so the files are staged again.
+  }, [address, mark, mode, restage, session.id, state, working]);
 
-  const url = preview !== null && 'url' in preview ? preview.url : null;
+  // The frame's reports: from its own window and origin only; anything else is not the preview's.
+  useEffect(() => {
+    if (mode?.kind !== 'frame') return;
+    const heard = (event: MessageEvent) => {
+      if (event.origin !== mode.origin || event.source !== frame.current?.contentWindow || !isFrameReport(event.data)) return;
+      const data = event.data;
+      const shown = data.path.startsWith(mode.root) ? `/${data.path.slice(mode.root.length)}` : data.path;
+      setPath(shown);
+      setTyped(shown);
+      setRules(data.rules);
+      const report: SkinRendered = {
+        mark: worn.current,
+        path: clip(shown, 500),
+        rules: data.rules,
+        theme: data.theme,
+        lang: clip(data.lang, 35),
+        findings: data.findings
+          .filter((f) => typeof f === 'object' && f !== null && LEVELS.has(String((f as { level?: unknown }).level)))
+          .slice(0, 60)
+          .map((f) => ({ level: (f as { level: SkinRendered['findings'][number]['level'] }).level, code: clip(f.code, 60), where: clip(f.where, 200), words: clip(f.words, 400) })),
+      };
+      onRendered(report);
+      void designerApi.reportSkinRendered(session.id, report).catch(() => undefined);
+    };
+    window.addEventListener('message', heard);
+    return () => window.removeEventListener('message', heard);
+  }, [mode, onRendered, session.id]);
+
+  // The view the frame is told: light or dark, the language its browser claims, and the check's levels.
+  const tell = useCallback(() => {
+    if (mode?.kind !== 'frame') return;
+    frame.current?.contentWindow?.postMessage({ type: FRAME_VIEW, theme, lang: language, profile: catalog ? 'catalog' : 'private' }, mode.origin);
+  }, [catalog, language, mode, theme]);
+  useEffect(() => tell(), [tell]);
+
+  const go = (next: string) => {
+    const clean = `/${next.trim().replace(/^\/+/, '')}`;
+    setPath(clean);
+    setTyped(clean);
+    setLoads((n) => n + 1);
+  };
+  const openTab = async () => {
+    try {
+      const opened = await designerApi.skinFrame(session.id, path);
+      window.open(opened.url, '_blank', 'noopener');
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const src = mode?.kind !== 'frame' ? null : loads === 0 ? mode.first : framePage(mode.origin, mode.root, path);
+  const languages = state?.review?.languages ?? [];
+  const control = 'inline-flex h-[30px] items-center gap-1.5 px-2.5 text-[12.5px] font-bold focus-visible:outline-2 focus-visible:outline-accent';
   return (
     <section aria-label={t('designer:skin.preview', 'The shop wearing the skin')} className="flex min-w-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
+        {mode?.kind === 'frame' ? (
+          <form
+            className="flex min-w-[160px] flex-1 items-center gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              go(typed);
+            }}
+          >
+            <label className="sr-only" htmlFor={`skin-path-${session.id}`}>
+              {t('designer:skin.page', 'Page')}
+            </label>
+            <input
+              id={`skin-path-${session.id}`}
+              dir="ltr"
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder="/"
+              className="h-[30px] min-w-0 flex-1 rounded-[9px] border border-border bg-surface-2 px-2.5 font-mono text-[12px] text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            />
+            {rules ? <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11.5px] font-bold text-fg-muted">{t('designer:skin.rulesChip', 'rules screen')}</span> : null}
+          </form>
+        ) : (
+          <span className="flex-1" />
+        )}
         <div role="group" aria-label={t('designer:skin.width', 'Width')} className="flex rounded-[9px] border border-border">
           {(['desktop', 'phone'] as const).map((one) => (
-            <button
-              key={one}
-              type="button"
-              aria-pressed={width === one}
-              onClick={() => setWidth(one)}
-              className={`inline-flex h-[30px] items-center gap-1.5 px-2.5 text-[12.5px] font-bold focus-visible:outline-2 focus-visible:outline-accent ${width === one ? 'bg-surface-3 text-fg' : 'text-fg-muted hover:text-fg'}`}
-            >
+            <button key={one} type="button" aria-pressed={width === one} onClick={() => setWidth(one)} className={`${control} ${width === one ? 'bg-surface-3 text-fg' : 'text-fg-muted hover:text-fg'}`}>
               {one === 'desktop' ? <Monitor aria-hidden="true" className="size-[14px]" /> : <Smartphone aria-hidden="true" className="size-[14px]" />}
               {one === 'desktop' ? t('designer:skin.desktop', 'Desktop') : t('designer:skin.phone', 'Phone')}
             </button>
           ))}
         </div>
-        <span className="flex-1" />
+        {mode?.kind === 'frame' ? (
+          <>
+            <div role="group" aria-label={t('designer:skin.theme', 'Light or dark')} className="flex rounded-[9px] border border-border">
+              {(['auto', 'light', 'dark'] as const).map((one) => (
+                <button key={one} type="button" aria-pressed={theme === one} onClick={() => setTheme(one)} className={`${control} ${theme === one ? 'bg-surface-3 text-fg' : 'text-fg-muted hover:text-fg'}`}>
+                  {one === 'auto' ? t('designer:skin.themeAuto', 'Auto') : one === 'light' ? t('designer:skin.light', 'Light') : t('designer:skin.dark', 'Dark')}
+                </button>
+              ))}
+            </div>
+            <label className="sr-only" htmlFor={`skin-lang-${session.id}`}>
+              {t('designer:skin.previewLanguage', 'Preview language')}
+            </label>
+            <select
+              id={`skin-lang-${session.id}`}
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+              className="h-[30px] rounded-[9px] border border-border bg-surface-2 px-2 text-[12.5px] font-semibold text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <option value="">{t('designer:skin.browserLanguage', 'Your browser’s language')}</option>
+              {[...new Set([...languages, 'en', 'de', 'ar'])].map((one) => (
+                <option key={one} value={one}>
+                  {one}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
         <button
           type="button"
-          onClick={() => setReloads((n) => n + 1)}
-          aria-label={t('designer:skin.reload', 'Reload the preview')}
-          className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-        >
+          onClick={() => {
+            if (mode?.kind === 'frame') setLoads((n) => n + 1);
+            else {
+              staged.current = '';
+              setRestage((n) => n + 1);
+            }
+          }}
+          aria-label={t('designer:skin.reload', 'Reload the preview')} className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
           <RotateCw aria-hidden="true" className="size-[15px]" />
         </button>
-        {url === null ? null : (
-          <a href={url} target="_blank" rel="noopener" className="inline-flex h-[30px] items-center gap-1.5 rounded-[9px] border border-border-strong px-2.5 text-[12.5px] font-bold text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent">
+        {mode?.kind === 'frame' ? (
+          <button type="button" onClick={() => void openTab()} className={`${control} rounded-[9px] border border-border-strong text-fg hover:bg-surface-2`}>
+            <ExternalLink aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
+            {t('designer:skin.newTab', 'Open in a new tab')}
+          </button>
+        ) : shopUrl === null ? null : (
+          <a href={shopUrl.url} target="_blank" rel="noopener" className={`${control} rounded-[9px] border border-border-strong text-fg hover:bg-surface-2`}>
             <ExternalLink aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
             {t('designer:skin.newTab', 'Open in a new tab')}
           </a>
         )}
       </div>
+      {rules && mode?.kind === 'frame' ? (
+        <p className="m-0 border-b border-border bg-surface-2 px-3 py-1.5 text-[12.5px] text-fg-muted">
+          {t('designer:skin.rulesNote', 'This is a rules screen: your skin draws only {slots} here.', { slots: (state?.rulesSlots ?? []).join(', ') })}
+        </p>
+      ) : null}
       <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-bg p-3">
-        {preview === null ? (
-          <p className="m-auto text-[13px] text-fg-muted">{t('designer:skin.staging', 'Putting the skin on the shop…')}</p>
-        ) : 'error' in preview ? (
+        {failed !== null ? (
           <p role="alert" className="m-auto max-w-[420px] text-pretty text-center text-[13px] text-fg-muted">
-            {t('designer:skin.previewFailed', 'The shop could not be shown wearing the skin: {message}', { message: preview.error })}
+            {t('designer:skin.previewFailed', 'The shop could not be shown wearing the skin: {message}', { message: failed })}
           </p>
-        ) : preview.framed ? (
+        ) : src !== null ? (
           <iframe
-            key={preview.url}
+            ref={frame}
+            key={`${String(loads)}`}
             title={t('designer:skin.preview', 'The shop wearing the skin')}
-            src={preview.url}
+            src={src}
+            onLoad={tell}
             className={`h-full rounded-[10px] border border-border bg-surface ${width === 'phone' ? 'w-[390px]' : 'w-full'}`}
           />
+        ) : shopUrl === null ? (
+          <p className="m-auto text-[13px] text-fg-muted">{t('designer:skin.staging', 'Putting the skin on the shop…')}</p>
+        ) : shopUrl.framed ? (
+          <iframe key={shopUrl.url} title={t('designer:skin.preview', 'The shop wearing the skin')} src={shopUrl.url} className={`h-full rounded-[10px] border border-border bg-surface ${width === 'phone' ? 'w-[390px]' : 'w-full'}`} />
         ) : (
           <div className="m-auto flex max-w-[420px] flex-col items-center gap-3 text-center">
             <p className="m-0 text-pretty text-[13px] text-fg-muted">{t('designer:skin.ownDomain', 'This shop has its own address, which can’t be shown inside the Designer. Open it in a tab: it wears the skin as it is now, for you alone.')}</p>
-            <a href={preview.url} target="_blank" rel="noopener" className="inline-flex h-[34px] items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-bold text-accent-fg focus-visible:outline-2 focus-visible:outline-accent">
+            <a href={shopUrl.url} target="_blank" rel="noopener" className="inline-flex h-[34px] items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-bold text-accent-fg focus-visible:outline-2 focus-visible:outline-accent">
               <ExternalLink aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
               {t('designer:skin.newTab', 'Open in a new tab')}
             </a>
@@ -151,7 +303,7 @@ function SkinPreview({ session, state, working }: { session: DesignerSession; st
   );
 }
 
-function SkinPanel({ state, catalog, onCatalog, onFix, session }: { state: SkinState; catalog: boolean; onCatalog: (on: boolean) => void; onFix: ((message: string) => void) | undefined; session: DesignerSession }) {
+function SkinPanel({ state, rendered, catalog, onCatalog, onFix, session }: { state: SkinState; rendered: SkinRendered | null; catalog: boolean; onCatalog: (on: boolean) => void; onFix: ((message: string) => void) | undefined; session: DesignerSession }) {
   const skin = state.skin ?? {};
   const drawn = new Set(Object.keys(skin.slots ?? {}));
   const findings = state.review?.findings ?? [];
@@ -166,21 +318,7 @@ function SkinPanel({ state, catalog, onCatalog, onFix, session }: { state: SkinS
       </header>
 
       <PanelPart title={t('designer:skin.colours', 'Colours')}>
-        {(['light', 'dark'] as const).map((theme) => (
-          <div key={theme} className="flex items-center gap-2">
-            <span className="w-[42px] text-[12px] font-semibold text-fg-muted">{theme === 'light' ? t('designer:skin.light', 'Light') : t('designer:skin.dark', 'Dark')}</span>
-            <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-              {SWATCHES.map((token) => {
-                const value = skin.tokens?.[theme]?.[token];
-                return value === undefined ? null : (
-                  <li key={token} title={`${token} ${value}`} className="size-[20px] rounded-[5px] border border-border bg-[var(--skin-swatch)]" style={{ '--skin-swatch': value }}>
-                    <span className="sr-only">{`${token} ${value}`}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        <SkinColours session={session} state={state} waiting={onFix === undefined} />
       </PanelPart>
 
       <PanelPart title={t('designer:skin.faces', 'Faces')}>
@@ -237,6 +375,20 @@ function SkinPanel({ state, catalog, onCatalog, onFix, session }: { state: SkinS
             <FindingLine key={`${finding.code}-${String(index)}`} finding={finding} onFix={onFix} />
           ))}
         </ul>
+        <h4 className="m-0 mt-1 text-[12px] font-bold text-fg">{t('designer:skin.lookCheck', 'In your browser')}</h4>
+        {rendered === null ? (
+          <p className="m-0 text-[12.5px] text-fg-muted">{t('designer:skin.lookNeedsPreview', 'The look check needs the preview open: it runs in your browser.')}</p>
+        ) : rendered.mark !== state.mark ? (
+          <p className="m-0 text-[12.5px] text-fg-muted">{t('designer:skin.lookEarlier', 'Reading the page again after the last change…')}</p>
+        ) : rendered.findings.length === 0 ? (
+          <p className="m-0 text-[12.5px] text-fg">{t('designer:skin.lookClear', 'Nothing to fix on {page}.', { page: rendered.path })}</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {rendered.findings.slice(0, 20).map((finding, index) => (
+              <FindingLine key={`r-${finding.code}-${String(index)}`} finding={{ ...finding, where: `${rendered.path} · ${finding.where}` }} onFix={onFix} />
+            ))}
+          </ul>
+        )}
       </PanelPart>
 
       <SkinActions session={session} state={state} catalog={catalog} />
@@ -271,4 +423,19 @@ function PanelPart({ title, children }: { title: string; children: ReactNode }) 
       {children}
     </section>
   );
+}
+
+/**
+ * The preview origin's address for a typed shop path. The path is the person's
+ * own text: it is URI-encoded, and anything that would leave the preview origin
+ * (`//host`, a scheme) falls back to the shop's root.
+ */
+function framePage(origin: string, root: string, path: string): string {
+  const base = `${origin}${root}`;
+  try {
+    const page = new URL(encodeURI(path.replace(/^\/+/, '')), base);
+    return page.origin === origin ? page.href : base;
+  } catch {
+    return base;
+  }
 }

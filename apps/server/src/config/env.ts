@@ -408,6 +408,7 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_DEPLOY_LINK',
   'ADMINIUM_OPERATOR_DOMAINS',
   'ADMINIUM_PREVIEW_ORIGIN',
+  'ADMINIUM_OPERATOR_ORIGIN',
   'ADMINIUM_OPERATOR_TOKEN',
   'ADMINIUM_OPERATOR_LISTEN',
   'ADMINIUM_OPERATOR_EVENTS_URL',
@@ -1461,6 +1462,28 @@ export const envSchema = z.object({
         return origin;
       }),
   ),
+  /*
+   * The operator's own admin page (`https://operator.example.com`), where a
+   * person checks a held package: it may frame that package's preview on
+   * ADMINIUM_PREVIEW_ORIGIN, and nothing else there (`plugins/surfaces.ts`).
+   * One origin; http only for this machine. Needs ADMINIUM_PREVIEW_ORIGIN.
+   */
+  ADMINIUM_OPERATOR_ORIGIN: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(500)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return undefined;
+        const origin = parseServerOrigin(value);
+        if (origin === null) {
+          ctx.addIssue({ code: 'custom', message: 'must be one https:// origin with no path, e.g. https://operator.example.com (http:// only for this machine)' });
+          return z.NEVER;
+        }
+        return origin;
+      }),
+  ),
   /* The operator endpoint's bearer token: 32 random bytes or more, per instance. A secret. */
   ADMINIUM_OPERATOR_TOKEN: z.preprocess(
     emptyToUndefined,
@@ -1652,6 +1675,11 @@ export const envSchema = z.object({
         `is ${preview}, an address this instance already answers on. The preview needs a host of its own, on a different site (another registrable domain), so that what runs in it cannot use a signed-in person's session.`,
       );
     }
+    need(
+      env.ADMINIUM_OPERATOR_ORIGIN !== undefined && env.ADMINIUM_PREVIEW_ORIGIN === undefined,
+      'ADMINIUM_OPERATOR_ORIGIN',
+      'is set, but ADMINIUM_PREVIEW_ORIGIN is not: the operator frames a held package\'s preview, which is served only on the preview\'s address. Set it as well, e.g. https://shop.preview-example.com',
+    );
     if (env.ADMINIUM_OPERATOR_PROJECT) {
       need(!env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE, 'ADMINIUM_OPERATOR_PROJECT', 'is on, but neither ADMINIUM_TRIAL_MODE nor ADMINIUM_HOSTED_MODE is: an operator project is for a trial or a hosted installation.');
     }
@@ -1946,6 +1974,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_HOSTED_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a paid installation on the operator's server: needs ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
   ADMINIUM_OPERATOR_DOMAINS: 'CSV of the user\'s own verified domains: plain lower-case host names, e.g. shop.example.com',
   ADMINIUM_PREVIEW_ORIGIN: 'the address the Designer\'s preview is served on, on a different site from ADMINIUM_PUBLIC_ORIGIN, e.g. https://shop.preview-example.com (needs ADMINIUM_PUBLIC_ORIGIN)',
+  ADMINIUM_OPERATOR_ORIGIN: 'the operator\'s own admin page, e.g. https://operator.example.com: it may frame a held package\'s preview, and nothing else (needs ADMINIUM_PREVIEW_ORIGIN)',
   ADMINIUM_OPERATOR_TOKEN: 'the operator endpoint\'s bearer token and the key instance events are signed with, 32 random bytes or more, e.g. `openssl rand -hex 32` (needs ADMINIUM_OPERATOR_LISTEN or ADMINIUM_OPERATOR_EVENTS_URL)',
   ADMINIUM_OPERATOR_LISTEN: 'address:port of the operator listener on the operator network, e.g. 10.0.0.2:4601 (needs ADMINIUM_OPERATOR_TOKEN)',
   ADMINIUM_OPERATOR_EVENTS_URL: 'where signed instance events go: https://…, or http:// to a private address (needs ADMINIUM_OPERATOR_TOKEN)',

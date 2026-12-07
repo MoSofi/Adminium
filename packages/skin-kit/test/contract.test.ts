@@ -102,3 +102,34 @@ describe('specDifference', () => {
     expect(specDifference({ kind: 'enum', values: ['a'] }, { kind: 'enum', values: ['b'] })).toBe("the item takes other values in the slot's item than in the list's elements");
   });
 });
+
+describe('built-in looks in a contract', () => {
+  const looks = [
+    { id: 'workshop', name: 'Workshop', author: 'Adminium' },
+    { id: 'editorial', name: 'Editorial', author: 'Adminium' },
+  ];
+  it('takes a list of looks, and no list at all', () => {
+    expect(contractProblems({ ...SHOP_CONTRACT, looks })).toEqual([]);
+    expect(contractProblems({ ...SHOP_CONTRACT, looks: [] })).toEqual([]);
+    expect(parseContract(clone({ ...SHOP_CONTRACT, looks })).looks?.map((l) => l.id)).toEqual(['workshop', 'editorial']);
+  });
+  it('refuses a bad id, a repeated id, a missing name and an unknown field', () => {
+    const bad = [
+      { id: 'Workshop', name: 'Workshop', author: 'Adminium' },
+      { id: 'editorial', name: 'Editorial', author: 'Adminium' },
+      { id: 'editorial', name: 'Again', author: 'Adminium' },
+      { id: 'night', name: ' ', author: 'Adminium', colour: 'dark' },
+    ];
+    expect(contractProblems({ ...SHOP_CONTRACT, looks: bad })).toEqual([
+      { path: 'looks[0].id', message: 'must be lower-case words joined by dashes' },
+      { path: 'looks[2].id', message: '"editorial" is listed twice' },
+      { path: 'looks[3].colour', message: 'unknown field' },
+      { path: 'looks[3].name', message: 'must be a non-empty string' },
+    ]);
+    expect(contractProblems({ ...SHOP_CONTRACT, looks: { workshop: 'Workshop' } })).toEqual([{ path: 'looks', message: 'must list { id, name, author }' }]);
+    expect(contractProblems({ ...SHOP_CONTRACT, looks: ['workshop'] })).toEqual([{ path: 'looks[0]', message: 'must be { id, name, author }' }]);
+  });
+  it('does not need a new contract version to list looks', () => {
+    expect(() => assertAdditive(SHOP_CONTRACT, { ...clone(SHOP_CONTRACT), looks })).not.toThrow();
+  });
+});

@@ -319,6 +319,8 @@ export interface ComingSoonDeps {
   /** The operator's holds: the workspace logo the page shows (as the hidden page does). */
   holds: OperatorHolds | null;
   now?: () => number;
+  /** Whether the request is the Designer's framed skin preview of this address (`designer/preview.ts`): it opens it, unmarked. */
+  skinFrameOn?: (request: FastifyRequest, address: string) => boolean;
 }
 
 export interface PreviewTicketInput {
@@ -586,6 +588,7 @@ export function createComingSoon(deps: ComingSoonDeps): ComingSoonService {
         return answer(settings, request, reply, { ...target, rest: '' });
       }
       if (target.rest !== null && (rest === LEGAL_FOLDER || rest.startsWith(`${LEGAL_FOLDER}/`))) return answer(settings, request, reply, target);
+      if (deps.skinFrameOn?.(request, target.address) === true) return null;
       if (await previewHolds(request, target.address, target.surfaceId)) {
         // The bar goes on page loads only: the words are read once, never for a script or a picture.
         if (wantsPage(request)) {

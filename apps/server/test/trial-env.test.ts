@@ -354,7 +354,8 @@ describe('the operator-decided list', () => {
     const fromSchema = Object.keys(envSchema.shape).filter((name) => pattern.test(name)).sort();
     expect([...OPERATOR_DECIDED_ENV].sort()).toEqual(fromSchema);
     // 33, the build box's five (the operator project, the user's database, its host, the deny list, the build key), and
-    // the Designer's preview address, and the operator's check of uploads (the switch and its daily cap).
-    expect(fromSchema.length).toBe(41);
+    // the Designer's preview address, the operator's check of uploads (the switch and its daily cap), and the
+    // operator's own admin page that frames a held package's preview.
+    expect(fromSchema.length).toBe(42);
   });
 });

@@ -118,8 +118,9 @@ import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
-import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
-import type { SkinDrafts } from '../skins/drafts.js';
+import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.js';
+import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
+import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
@@ -260,6 +261,8 @@ export interface SurfacesPluginOptions {
   skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
   /** Skins not yet packed, held in memory for a preview to wear (`skins/drafts.ts`). */
   skinDrafts?: SkinDrafts | undefined;
+  /** Whether a request came in on the Designer's preview name, where a skin session's frame wears its draft. */
+  onSkinFrameHost?: ((request: FastifyRequest) => boolean) | undefined;
   /**
    * The operator's check of uploaded packages: a held skin is left out of the
    * config and its files are a 404, except to a preview a one-use ticket
@@ -268,6 +271,12 @@ export interface SurfacesPluginOptions {
   packageReviews?: PackageReviews | undefined;
   /** Whether a request came in on the preview's own address (`designer/live-preview.ts`). */
   onPreviewHost?: ((request: FastifyRequest) => boolean) | undefined;
+  /**
+   * `ADMINIUM_OPERATOR_ORIGIN`: the operator's own admin page, which may frame
+   * a held skin's preview for the person checking it, and nothing else on the
+   * preview's address. Absent ⇒ only the instance's own addresses frame it.
+   */
+  operatorOrigin?: string | null | undefined;
 }
 
 /** The value of one cookie of a request, read from its header. */
@@ -856,7 +865,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     };
     app.decorate('sendSurfaceIndex', async (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => {
       await framing.mark(request, reply, surface);
-      return sendSurfaceIndex(request, reply, surface, opts.assistant, await inSitePageHead(request, surface));
+      const headed = await inSitePageHead(request, surface);
+      // The Designer's framed skin preview: its helper first, before the shop's own code (`designer/skin/frame-script.ts`).
+      const frame = surface.side === 'customer' ? skinFrameOf(request) : null;
+      if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, headed);
+      return sendSurfaceIndex(request, reply, surface, opts.assistant, (html) => withSkinFrameScript(headed?.(html) ?? html, frame.parentOrigin));
     });
 
     app.decorate(
@@ -1181,6 +1194,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
       const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
       const legal = await servedLegal(metaDb, install?.id ?? null);
+      // A built-in look `adminium skin new --from <look>` wears on its throwaway: the app draws it, with no skin over it.
+      const look = wornLookOf(appKey);
       // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
       const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
       /*
@@ -1211,6 +1226,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
+        ...(look === null ? {} : { look }),
         ...(pages === null ? {} : { pages }),
         // What this install takes of its legal texts (`legal/served.ts`): one build serving several installs sends a version only where this says so.
         ...(legal === null ? {} : { legal: legal.served }),
@@ -1290,7 +1306,19 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     }
 
     /** The skin a staff preview of this address wears (a stored package, or a draft), or null. */
+    /** The Designer's framed skin preview this request belongs to (on the preview's own address, by its cookie), or null. */
+    function skinFrameOf(request: FastifyRequest): SkinFrame | null {
+      if (opts.skinDrafts === undefined || opts.onSkinFrameHost?.(request) !== true) return null;
+      return skinFrameOfCookies(opts.skinDrafts, request.headers.cookie);
+    }
+
     async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+      // The Designer's frame of a skin session: the person's newest draft of this address, on every surface of it.
+      const frame = skinFrameOf(request);
+      if (frame !== null && frame.address === address) {
+        const id = opts.skinDrafts?.latestOf(frame.sessionId, frame.address) ?? null;
+        if (id !== null) return { kind: 'draft', id };
+      }
       if (!app.hasDecorator('comingSoon')) return null;
       const claim = await app.comingSoon.previewSkinOf(request, address, surfaceId);
       // With the operator's review on, a draft is shown only on the preview's own address.
@@ -1301,6 +1329,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null, claim: SkinClaim | null = null) {
       const files = skinFiles;
       if (files === undefined) return null;
+      // A built-in look worn for this run (`skins/dev-folder.ts`) is drawn bare: no skin, attached or claimed, over it.
+      if (wornLookOf(appKey) !== null) return null;
       if (claim !== null) {
         // A staff preview wearing a skin in place of the address's own: a stored package, or a draft.
         let pkg: { key: string; version: string; document: unknown } | null = null;
@@ -1699,7 +1729,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * (anywhere else it is no page), once. It sets the preview's cookie for
      * that app's customer side and sends the renderer on to its first page.
      * No session is read on that address but the preview user's, so whoever
-     * opens it is a viewer with no role.
+     * opens it is a viewer with no role. Spent inside a frame (the operator's
+     * admin page, another site), the cookie is made for that frame: a Lax one
+     * is neither kept nor sent there, and `Partitioned` keeps it to frames
+     * under that page.
      */
     app.addHook('onRequest', async (request, reply) => {
       if (request.method !== 'GET') return;
@@ -1712,15 +1745,42 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (!/^[A-Za-z0-9_-]{20,100}$/.test(ticket)) return gone();
       const opened = reviews.redeem(ticket);
       if (opened === null) return gone();
-      const secure = request.protocol === 'https' ? '; Secure' : '';
+      const dest = request.headers['sec-fetch-dest'];
+      const framed = dest === 'iframe' || dest === 'frame';
+      // `None` needs `Secure`, which browsers allow on `localhost` over plain http too.
+      const site = framed ? 'SameSite=None; Secure; Partitioned' : `SameSite=Lax${request.protocol === 'https' ? '; Secure' : ''}`;
       const maxAge = Math.max(1, Math.floor((opened.session.expiresAt - Date.now()) / 1000));
       return reply
         .code(303)
         .header('cache-control', 'no-store')
-        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; SameSite=Lax${secure}`)
+        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; ${site}`)
         .header('location', opened.session.path)
         .send();
     });
+
+    /*
+     * THE OPERATOR'S FRAME OF A HELD SKIN'S PREVIEW. The person who checks a
+     * held package looks at it on the operator's own admin page
+     * (`ADMINIUM_OPERATOR_ORIGIN`), another site from the preview's. So a page
+     * of that app's customer side, asked on the preview's address with a
+     * preview cookie that is still good, may also be framed by that one
+     * origin. Nothing else there is: not the Designer's preview, not the staff
+     * side, not a page asked without the cookie.
+     */
+    const operatorOrigin = opts.operatorOrigin ?? null;
+    if (operatorOrigin !== null) {
+      app.addHook('onSend', async (request, reply, payload) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return payload;
+        const policy = reply.getHeader('content-security-policy');
+        if (typeof policy !== 'string' || !/frame-ancestors [^;]*/.test(policy)) return payload;
+        const customer = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer(?:\/|$)/.exec(pathOf(request.url));
+        if (customer === null || customer[2] === 'staff' || customer[2] === 'customer') return payload;
+        if ((await skinPreviewOf(request, customer[1]!)) === null) return payload;
+        reply.header('content-security-policy', policy.replace(/frame-ancestors ([^;]*)/, (_all, list: string) => `frame-ancestors ${list.trim()} ${operatorOrigin}`));
+        reply.removeHeader('x-frame-options');
+        return payload;
+      });
+    }
 
     /*
      * A SHOP'S OWN SKIN FILES, before any page or SPA

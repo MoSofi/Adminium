@@ -60,10 +60,36 @@ export interface SkinDrafts {
   wrap(store: StoreFiles): StoreFiles;
   /** Bytes held in all. */
   size(): number;
+  /** The newest draft a session staged for an address, or null. */
+  latestOf(sessionId: string, address: string): string | null;
+  /**
+   * A frame of the Designer's skin preview on the preview's own address: a token its cookie carries, standing for a
+   * session's drafts of one address (whichever is newest when a page is asked for), until {@link DRAFT_IDLE_MS}.
+   */
+  openFrame(frame: Omit<SkinFrame, 'expires'>): string;
+  /** What a frame's token stands for, or null when it is unknown or old. */
+  frameOf(token: string): SkinFrame | null;
 }
+
+/** A framed skin preview: whose drafts, of which address, and who may hear what the frame reports. */
+export interface SkinFrame {
+  appKey: string;
+  sessionId: string;
+  address: string;
+  /** The Designer's own origin: the one window the framed page reports to. */
+  parentOrigin: string;
+  expires: number;
+}
+
+/** The framed skin preview's helper, served on the preview's own address (`designer/skin/frame-script.ts`). */
+export const SKIN_FRAME_SCRIPT = '/designer-preview/skin-frame.js';
+
+/** The cookie a framed skin preview carries on the preview's own address. */
+export const SKIN_FRAME_COOKIE = 'adminium_skin_frame';
 
 export function createSkinDrafts(now: () => number = Date.now): SkinDrafts {
   const drafts = new Map<string, SkinDraft>();
+  const frames = new Map<string, SkinFrame>();
   const total = () => [...drafts.values()].reduce((sum, d) => sum + d.bytes, 0);
   const sweep = () => {
     const at = now();
@@ -142,5 +168,45 @@ export function createSkinDrafts(now: () => number = Date.now): SkinDrafts {
       };
     },
     size: total,
+    latestOf(sessionId, address) {
+      sweep();
+      for (const draft of drafts.values()) if (draft.sessionId === sessionId && draft.address === address) return draft.id;
+      return null;
+    },
+    openFrame(frame) {
+      const at = now();
+      for (const [token, held] of frames) if (held.expires <= at) frames.delete(token);
+      // A server holds at most a few hundred frames: the oldest go first.
+      while (frames.size >= 500) {
+        const first = frames.keys().next().value;
+        if (first === undefined) break;
+        frames.delete(first);
+      }
+      const token = randomBytes(24).toString('base64url');
+      frames.set(token, { ...frame, expires: at + DRAFT_IDLE_MS });
+      return token;
+    },
+    frameOf(token) {
+      const frame = frames.get(token);
+      if (frame === undefined) return null;
+      if (frame.expires <= now()) {
+        frames.delete(token);
+        return null;
+      }
+      return frame;
+    },
   };
+}
+
+/** The framed skin preview a request's cookies name (`cookie` is its header), or null. Where it came in is the caller's to check. */
+export function skinFrameOfCookies(drafts: SkinDrafts, cookie: string | string[] | undefined): SkinFrame | null {
+  if (typeof cookie !== 'string') return null;
+  for (const part of cookie.split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === SKIN_FRAME_COOKIE) {
+      const token = part.slice(at + 1).trim();
+      return token === '' ? null : drafts.frameOf(token);
+    }
+  }
+  return null;
 }

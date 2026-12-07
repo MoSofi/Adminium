@@ -45,6 +45,7 @@ import { MetaUrlError, openMetaStore, sqlitePathFromUrl, type MetaStoreHandle, t
 import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
 import type { ProjectServerOptions } from '../project/service.js';
+import type { OpenLookPage } from '../project/skins/review-pages.js';
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
 import { trialPolicy } from '../trial/policy.js';
@@ -667,6 +668,12 @@ export interface CliDeps {
   spawnDevServer?: SpawnDevServer;
   /** Stops a command that runs until Ctrl-C (`dev`) when it aborts. */
   signal?: AbortSignal;
+  /**
+   * Opens a released app's customer side wearing one of its built-in looks
+   * (`skin new --from <look>`): a test's stand-in for the throwaway server and
+   * Chromium.
+   */
+  openLookPage?: OpenLookPage;
 }
 
 /** Runs `adminium <args>` as a child process with this folder and environment. */
