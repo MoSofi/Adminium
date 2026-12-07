@@ -275,7 +275,15 @@ export default {
       "fonts": "Skrifttyper",
       "size": "Størrelse",
       "shots": "Billeder af skinnet",
-      "page": "Dets side i kataloget"
+      "page": "Dets side i kataloget",
+      "updateTitle": "Opdater {name} til {version}?",
+      "useOnTitle": "Brug {name} i…",
+      "whatChanged": "Hvad er ændret",
+      "updateShops": "Det ændrer, hvordan disse butikker ser ud: {shops}",
+      "useOnLegend": "Butikkerne, der bærer det. En side med sit eget skin beholder det.",
+      "usedOn": "{name} er på {shops}",
+      "updateConfirm": "Opdater",
+      "useOnConfirm": "Installer og brug"
     }
   },
   "capability": {

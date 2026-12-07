@@ -265,7 +265,15 @@
       "fonts": "Fonts",
       "size": "Size",
       "shots": "Pictures of the skin",
-      "page": "Its page in the catalog"
+      "page": "Its page in the catalog",
+      "updateTitle": "Update {name} to {version}?",
+      "useOnTitle": "Use {name} on…",
+      "whatChanged": "What changed",
+      "updateShops": "It changes how these shops look: {shops}",
+      "useOnLegend": "The shops that wear it. A page with a skin of its own keeps it.",
+      "usedOn": "{name} is on {shops}",
+      "updateConfirm": "Update",
+      "useOnConfirm": "Install and use"
     }
   },
   "capability": {

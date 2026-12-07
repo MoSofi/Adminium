@@ -275,7 +275,15 @@ export default {
       "fonts": "الخطوط",
       "size": "الحجم",
       "shots": "صور المظهر",
-      "page": "صفحته في الكتالوج"
+      "page": "صفحته في الكتالوج",
+      "updateTitle": "تحديث {name} إلى {version}؟",
+      "useOnTitle": "استخدام {name} في…",
+      "whatChanged": "ما الذي تغيّر",
+      "updateShops": "يغيّر شكل هذه المتاجر: {shops}",
+      "useOnLegend": "المتاجر التي ترتديه. الصفحة التي لها مظهرها الخاص تحتفظ به.",
+      "usedOn": "{name} على {shops}",
+      "updateConfirm": "تحديث",
+      "useOnConfirm": "تثبيت واستخدام"
     }
   },
   "capability": {

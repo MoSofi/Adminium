@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 const skin = (over: Partial<CatalogSkin>): CatalogSkin => ({
   key: 'skin-maker-glaze', name: { en: 'Glaze' }, tagline: { en: 'Soft and bright' }, app: { key: 'maker', contract: '1.1' }, author: { name: 'Mira Okafor' },
   license: 'MIT', fonts: [], languages: ['en', 'de'], shots: [], page: '', version: '1.0.0', integrity: 'sha512-x', minAdminiumVersion: '0.3.93', size: 1000,
-  fit: { fits: true, speaks: '1.1', why: null }, installed: [], ...over,
+  fit: { fits: true, speaks: '1.1', why: null }, installed: [], shops: [], ...over,
 });
 
 function draw(list: SkinsList, more: (url: string, init?: RequestInit) => Response | undefined = () => undefined) {
@@ -42,7 +42,7 @@ function draw(list: SkinsList, more: (url: string, init?: RequestInit) => Respon
   return calls;
 }
 
-const LIST = (skins: CatalogSkin[], over: Partial<SkinsList> = {}): SkinsList => ({ online: true, fetchedAt: 1, refusal: null, skins, withdrawn: [], everyInstall: {}, ...over });
+const LIST = (skins: CatalogSkin[], over: Partial<SkinsList> = {}): SkinsList => ({ online: true, fetchedAt: 1, refusal: null, skins, withdrawn: [], everyInstall: {}, installs: { maker: ['maker', 'maker~kiln'] }, ...over });
 
 describe('the Skins view', () => {
   it('credits the author and Adminium, says the fit, and offers Install only to a skin that fits', async () => {
@@ -56,7 +56,7 @@ describe('the Skins view', () => {
     expect(screen.getByText('Withdrawn from the catalog: It copied a real shop')).toBeTruthy();
   });
 
-  it('installs and uses a skin on every install of its app', async () => {
+  it('installs a skin on the shops chosen', async () => {
     const calls = draw(LIST([skin({})]), (url) => {
       if (url.endsWith('/add-ons/download')) return jsonResponse(200, { jobId: 'j1' });
       if (url.includes('/jobs/j1')) return jsonResponse(200, { data: { id: 'j1', status: 'succeeded' } });
@@ -64,9 +64,32 @@ describe('the Skins view', () => {
       return undefined;
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
-    expect(await screen.findByText('Glaze is installed on every maker shop')).toBeTruthy();
+    // Every shop is ticked; one is taken off.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'maker~kiln' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install and use' }));
+    expect(await screen.findByText('Glaze is on maker')).toBeTruthy();
     const use = calls.find((c) => c.url.endsWith('/use'));
-    expect(JSON.parse(String(use?.init?.body))).toEqual({ version: '1.0.0', installs: 'all' });
+    expect(JSON.parse(String(use?.init?.body))).toEqual({ version: '1.0.0', installs: ['maker'] });
+  });
+
+  it('says what an update changes and which shops it changes, then updates those', async () => {
+    const calls = draw(
+      LIST([skin({ version: '1.2.0', installed: ['1.0.0'], shops: ['maker~kiln'], changes: [{ version: '1.2.0', line: { en: 'Darker cards' } }, { version: '1.1.0', line: { en: 'German words' } }, { version: '1.0.0', line: { en: 'First' } }] })]),
+      (url) => {
+        if (url.endsWith('/add-ons/download')) return jsonResponse(200, { jobId: 'j1' });
+        if (url.includes('/jobs/j1')) return jsonResponse(200, { data: { id: 'j1', status: 'succeeded' } });
+        if (url.endsWith('/use')) return jsonResponse(200, { key: 'skin-maker-glaze', version: '1.2.0', app: 'maker', installs: [] });
+        return undefined;
+      },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Update to 1.2.0' }));
+    expect(screen.getByText('1.2.0: Darker cards')).toBeTruthy();
+    expect(screen.getByText('1.1.0: German words')).toBeTruthy();
+    expect(screen.queryByText('1.0.0: First')).toBeNull();
+    expect(screen.getByText('It changes how these shops look: maker~kiln')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    expect(await screen.findByText('Glaze 1.2.0 is installed')).toBeTruthy();
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/use'))?.init?.body))).toEqual({ version: '1.2.0', installs: ['maker~kiln'] });
   });
 
   it('switches an installed skin on for every install after a confirm, and lists what it reached', async () => {

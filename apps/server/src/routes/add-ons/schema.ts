@@ -689,8 +689,12 @@ export const skinsReply = z.object({
       fit: z.object({ fits: z.boolean(), speaks: z.string().nullable(), why: z.enum(['NO_APP', 'CONTRACT']).nullable() }),
       /** The versions of it installed on this server. */
       installed: z.array(z.string()),
+      /** The shops (installs of its app) whose database has it, any version: what an update changes. */
+      shops: z.array(z.string()),
     }),
   ),
+  /** Each app's installs (shops) on this server, by address: what "Use on…" chooses from. */
+  installs: z.record(z.string(), z.array(z.string())),
   withdrawn: z.array(z.object({ key: z.string(), app: z.string(), at: z.string(), reason: z.string() })),
   /** The every-install switch, per app. */
   everyInstall: z.record(z.string(), z.object({ key: z.string(), version: z.string() })),

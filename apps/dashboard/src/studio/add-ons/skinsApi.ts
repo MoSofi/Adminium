@@ -29,6 +29,8 @@ export interface CatalogSkin {
   changes?: { version: string; line: Record<string, string> }[];
   fit: { fits: boolean; speaks: string | null; why: 'NO_APP' | 'CONTRACT' | null };
   installed: string[];
+  /** The shops (installs of its app) whose database has it, any version: what an update changes. */
+  shops: string[];
 }
 
 export interface SkinsList {
@@ -38,6 +40,8 @@ export interface SkinsList {
   skins: CatalogSkin[];
   withdrawn: { key: string; app: string; at: string; reason: string }[];
   everyInstall: Record<string, { key: string; version: string }>;
+  /** Each app's installs (shops) here, by address. */
+  installs: Record<string, string[]>;
 }
 
 /** The skins list; `refresh` asks the catalog again (Studio does when Skins opens). */
