@@ -110,7 +110,26 @@ export interface SkinContract {
    * pages for this app.
    */
   pages?: PagesSpec;
+  /**
+   * The app's built-in looks (looks it draws with its own code), in the order
+   * the app offers them. A data skin can start as a copy of one
+   * (`adminium skin new <app> --from <id>`). Absent: the app has none to copy.
+   */
+  looks?: readonly BuiltInLook[];
 }
+
+/** One of an app's built-in looks. */
+export interface BuiltInLook {
+  /** What the app's look setting stores (`data-look` on the page): lower-case words joined by dashes. */
+  id: string;
+  /** Its name, as the app shows it. */
+  name: string;
+  /** Who made it. */
+  author: string;
+}
+
+/** A built-in look's id. */
+export const LOOK_ID_RE = /^[a-z][a-z0-9-]*$/;
 
 /** Where an app shows pages. */
 export interface PagesSpec {
@@ -187,7 +206,7 @@ export function parseContract(input: unknown): SkinContract {
 export function contractProblems(input: unknown): ContractProblem[] {
   const out: ContractProblem[] = [];
   if (!isRecord(input)) return [{ path: '', message: 'must be an object' }];
-  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'contractRadius', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', 'pages', '$comment'];
+  const allowed = ['app', 'contract', 'kit', 'container', 'reservedFaces', 'derived', 'aaPairs', 'contractRadius', 'routes', 'icons', 'hosts', 'slots', 'screens', 'rulesSlots', 'guards', 'pages', 'looks', '$comment'];
   for (const key of Object.keys(input)) if (!allowed.includes(key)) out.push({ path: key, message: 'unknown field' });
   if (typeof input['app'] !== 'string' || !APP_KEY_RE.test(input['app'])) out.push({ path: 'app', message: 'must be an app key' });
   if (parseVersion(input['contract']) === null) out.push({ path: 'contract', message: 'must be major.minor' });
@@ -281,7 +300,31 @@ export function contractProblems(input: unknown): ContractProblem[] {
     if (!isRecord(pages) || Object.keys(pages).some((k) => k !== 'prefix') || typeof pages['prefix'] !== 'string' || !PAGE_PREFIX_RE.test(pages['prefix'])) out.push({ path: 'pages', message: 'must be { prefix: "/p/" }' });
     if (kitProblem === null && fitProblem('pages', String(input['kit']), PAGES_KIT) !== null) out.push({ path: 'pages', message: `pages need kit ${PAGES_KIT}: the contract says kit ${String(input['kit'])}` });
   }
+  if (input['looks'] !== undefined) lookProblems(input['looks'], out);
   return out;
+}
+
+function lookProblems(looks: unknown, out: ContractProblem[]): void {
+  if (!Array.isArray(looks)) {
+    out.push({ path: 'looks', message: 'must list { id, name, author }' });
+    return;
+  }
+  const seen = new Set<string>();
+  looks.forEach((look: unknown, i) => {
+    const at = `looks[${i}]`;
+    if (!isRecord(look)) {
+      out.push({ path: at, message: 'must be { id, name, author }' });
+      return;
+    }
+    for (const key of Object.keys(look)) if (!['id', 'name', 'author'].includes(key)) out.push({ path: `${at}.${key}`, message: 'unknown field' });
+    const id = look['id'];
+    if (typeof id !== 'string' || !LOOK_ID_RE.test(id)) out.push({ path: `${at}.id`, message: 'must be lower-case words joined by dashes' });
+    else if (seen.has(id)) out.push({ path: `${at}.id`, message: `"${id}" is listed twice` });
+    else seen.add(id);
+    for (const field of ['name', 'author'] as const) {
+      if (typeof look[field] !== 'string' || (look[field] as string).trim() === '') out.push({ path: `${at}.${field}`, message: 'must be a non-empty string' });
+    }
+  });
 }
 
 /** The spec a dotted prop path names in a slot's props, or null. */
