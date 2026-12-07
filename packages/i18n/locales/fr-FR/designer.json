@@ -1603,7 +1603,15 @@
     "apiOffBody": "Les pages de la boutique lisent les produits, les prix et le panier par l’API publique. Activez « Servir l’API publique » sur la page API publique du Studio, puis rechargez l’aperçu.",
     "apiOffOpen": "Ouvrir la page API publique",
     "apiUnservedTitle": "La boutique ne peut pas lire ses produits ici : ce serveur ne sert pas son API publique.",
-    "apiUnservedBody": "Définissez ADMINIUM_PUBLIC_API_ORIGINS (par exemple sur self) et redémarrez le serveur, puis rechargez l’aperçu."
+    "apiUnservedBody": "Définissez ADMINIUM_PUBLIC_API_ORIGINS (par exemple sur self) et redémarrez le serveur, puis rechargez l’aperçu.",
+    "copyReading": "Lecture de {name} sur la boutique : ses couleurs et ses polices…",
+    "copyNotWorn": "La boutique n’a jamais indiqué qu’elle porte {name} : cette version ne prend peut-être pas encore de style depuis ses réglages. Rien n’a été écrit.",
+    "copyUnread": "Le style n’a pas pu être lu : {message}",
+    "copyRefused": "La copie n’a pas pu être écrite : {message}",
+    "copyAgain": "Réessayer",
+    "copyNoFrame": "Un style intégré se lit dans l’aperçu propre au Designer, et ce serveur n’a pas d’adresse d’aperçu : l’habillage reste vierge, sur l’apparence de l’app.",
+    "copyLosses": "Ce que la copie n’a pas pu reprendre",
+    "copyOf": "Une copie de {name} par {author} : ses couleurs et ses polices."
   },
   "skinHome": {
     "title": "Des habillages pour vos boutiques",
@@ -1615,6 +1623,8 @@
     "blank": "Une page vierge, sur l’apparence de l’app",
     "copyOf": "Une copie de {name} par {author}",
     "nextVersion": "La prochaine version de {name} ({version})",
-    "start": "Commencer"
+    "start": "Commencer",
+    "copyOfLook": "Une copie de {name} (intégré)",
+    "lookNote": "Une copie reprend les couleurs et les polices du style. Ses dessins (sa mise en page, les décorations des éléments propres à la boutique) sont du code dans l’app et restent en arrière : chaque élément commence tel que l’app le dessine, dans les couleurs et les polices copiées. L’aperçu lit le style à l’ouverture de l’habillage."
   }
 }

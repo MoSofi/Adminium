@@ -13,6 +13,13 @@
  * The panel draws the skin from its files and the kit's review: its colours,
  * faces, languages and the parts it draws, then the check, each finding with
  * "Fix it" (a message to the Designer in the person's place).
+ *
+ * A skin started as a copy of one of the app's built-in looks is read here
+ * first: the frame is served wearing the look (only this person's frame), and
+ * once it reports, it is asked to read itself (`adminium:skin-copy`, with the
+ * contract the frame ticket came with). Its answer is handed to the server,
+ * which checks and writes it; the frame then wears the skin again, and the
+ * panel names what the copy could not take.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,7 +27,7 @@ import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
-import { designerApi, designerKeys, type DesignerEvent, type DesignerSession, type SkinFinding, type SkinRendered, type SkinState } from '../api.js';
+import { designerApi, designerKeys, type BuiltInLook, type DesignerEvent, type DesignerSession, type SkinFinding, type SkinLookCopy, type SkinRendered, type SkinState } from '../api.js';
 import { SkinActions } from './SkinActions.js';
 import { SkinColours } from './SkinColours.js';
 
@@ -64,6 +71,28 @@ type PreviewMode = { kind: 'frame'; origin: string; root: string; first: string 
 /** What the framed page reports (`designer/skin/frame-script.ts` on the server). */
 const FRAME_REPORT = 'adminium:skin-frame';
 const FRAME_VIEW = 'adminium:skin-view';
+const FRAME_COPY = 'adminium:skin-copy';
+const FRAME_COPIED = 'adminium:skin-copied';
+
+/** The frame's answer to {@link FRAME_COPY}: the look read, or why it could not be. */
+type FrameCopied = { type: string; look: string } & ({ error: string; words?: string } | { skin: unknown; files: Record<string, string>; losses: string[] });
+
+function isFrameCopied(data: unknown): data is FrameCopied {
+  if (typeof data !== 'object' || data === null) return false;
+  const r = data as Record<string, unknown>;
+  if (r['type'] !== FRAME_COPIED || typeof r['look'] !== 'string') return false;
+  if (typeof r['error'] === 'string') return true;
+  const files = r['files'];
+  return (
+    typeof r['skin'] === 'object' &&
+    r['skin'] !== null &&
+    typeof files === 'object' &&
+    files !== null &&
+    Object.values(files).every((value) => typeof value === 'string') &&
+    Array.isArray(r['losses']) &&
+    (r['losses'] as unknown[]).every((loss) => typeof loss === 'string')
+  );
+}
 
 function isFrameReport(data: unknown): data is Omit<SkinRendered, 'mark'> & { type: string; skinned: boolean; ran: boolean } {
   if (typeof data !== 'object' || data === null) return false;
@@ -92,6 +121,13 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
   const worn = useRef('');
   const mark = state?.mark ?? '';
   const address = session.skin?.address ?? session.skin?.app ?? session.appKey;
+  const queries = useQueryClient();
+  /** A built-in look still to be read: the frame wears it, and is asked once to read itself. */
+  const copy = useRef<{ look: BuiltInLook; contract: unknown; asked: boolean } | null>(null);
+  const from = session.skin?.from;
+  const copying = from?.kind === 'built-in' && from.copied !== true;
+  const lookName = from?.name ?? from?.look ?? '';
+  const [copyFailed, setCopyFailed] = useState<string | null>(null);
 
   // Stage the draft whenever the files change, then show it: the frame loads again; a shop page gets a new ticket.
   useEffect(() => {
@@ -106,6 +142,7 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
           try {
             const opened = await designerApi.skinFrame(session.id);
             if (cancelled) return;
+            copy.current = opened.copy === undefined ? null : { ...opened.copy, asked: false };
             worn.current = mark;
             setMode({ kind: 'frame', origin: opened.origin, root: opened.root, first: opened.url });
             return;
@@ -139,13 +176,51 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
   // The frame's reports: from its own window and origin only; anything else is not the preview's.
   useEffect(() => {
     if (mode?.kind !== 'frame') return;
+    // The look as the frame read it: to the server, which checks and writes it; the frame then wears the skin again.
+    const copied = async (data: FrameCopied) => {
+      const asking = copy.current;
+      if (asking === null || data.look !== asking.look.id) return;
+      // A failed read is asked again only from "Try again": the frame's next report would ask straight away.
+      if ('error' in data) {
+        setCopyFailed(
+          data.error === 'not-worn'
+            ? t('designer:skin.copyNotWorn', 'The shop never said it wears {name}: this release may not take a look from its settings yet. Nothing was written.', { name: asking.look.name })
+            : t('designer:skin.copyUnread', 'The look could not be read: {message}', { message: clip(data.words ?? data.error, 300) }),
+        );
+        return;
+      }
+      const body: SkinLookCopy = { look: asking.look.id, skin: data.skin, files: data.files, losses: data.losses.slice(0, 200).map((loss) => clip(loss, 1000)) };
+      try {
+        await designerApi.copySkinLook(session.id, body);
+        copy.current = null;
+        setCopyFailed(null);
+        // The session says it is copied, the files are the copy: staged again, the frame reloads wearing it.
+        await queries.invalidateQueries({ queryKey: designerKeys.session(session.id) });
+      } catch (error) {
+        setCopyFailed(t('designer:skin.copyRefused', 'The copy could not be written: {message}', { message: error instanceof Error ? error.message : String(error) }));
+      }
+    };
     const heard = (event: MessageEvent) => {
-      if (event.origin !== mode.origin || event.source !== frame.current?.contentWindow || !isFrameReport(event.data)) return;
+      if (event.origin !== mode.origin || event.source !== frame.current?.contentWindow) return;
+      if (isFrameCopied(event.data)) {
+        void copied(event.data);
+        return;
+      }
+      if (!isFrameReport(event.data)) return;
       const data = event.data;
       const shown = data.path.startsWith(mode.root) ? `/${data.path.slice(mode.root.length)}` : data.path;
       setPath(shown);
       setTyped(shown);
       setRules(data.rules);
+      // A frame wearing a built-in look to copy: asked once to read itself; what it shows is the look, not the skin.
+      const asking = copy.current;
+      if (asking !== null) {
+        if (!asking.asked) {
+          asking.asked = true;
+          frame.current?.contentWindow?.postMessage({ type: FRAME_COPY, look: asking.look, contract: asking.contract }, mode.origin);
+        }
+        return;
+      }
       const report: SkinRendered = {
         mark: worn.current,
         path: clip(shown, 500),
@@ -162,7 +237,7 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
     };
     window.addEventListener('message', heard);
     return () => window.removeEventListener('message', heard);
-  }, [mode, onRendered, session.id]);
+  }, [mode, onRendered, queries, session.id]);
 
   // The view the frame is told: light or dark, the language its browser claims, and the check's levels.
   const tell = useCallback(() => {
@@ -280,6 +355,32 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
           {t('designer:skin.rulesNote', 'This is a rules screen: your skin draws only {slots} here.', { slots: (state?.rulesSlots ?? []).join(', ') })}
         </p>
       ) : null}
+      {copying && mode?.kind === 'frame' ? (
+        copyFailed === null ? (
+          <p role="status" className="m-0 border-b border-border bg-surface-2 px-3 py-1.5 text-[12.5px] text-fg-muted">
+            {t('designer:skin.copyReading', 'Reading {name} off the shop: its colours and faces…', { name: lookName })}
+          </p>
+        ) : (
+          <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-1.5 text-[12.5px]">
+            <span className="min-w-0 flex-1 text-pretty text-danger">{copyFailed}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (copy.current !== null) copy.current.asked = false;
+                setCopyFailed(null);
+                setLoads((n) => n + 1);
+              }}
+              className="rounded-[8px] border border-border-strong bg-surface px-2.5 py-1 text-[12px] font-bold text-fg hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {t('designer:skin.copyAgain', 'Try again')}
+            </button>
+          </div>
+        )
+      ) : copying && mode?.kind === 'shop' ? (
+        <p role="status" className="m-0 border-b border-border bg-surface-2 px-3 py-1.5 text-[12.5px] text-fg-muted">
+          {t('designer:skin.copyNoFrame', 'A built-in look is read in the Designer’s own preview, and this server has no preview address: the skin stays a blank, on the app’s own look.')}
+        </p>
+      ) : null}
       {state?.publicApi === 'off' || state?.publicApi === 'unserved' ? <PublicApiOff state={state.publicApi} /> : null}
       <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-bg p-3">
         {failed !== null ? (
@@ -353,6 +454,8 @@ function SkinPanel({ state, rendered, catalog, onCatalog, onFix, session }: { st
         <h2 className="m-0 text-[16px] font-bold text-fg">{skin.name ?? session.title}</h2>
         <p className="m-0 text-[12.5px] text-fg-muted">{t('designer:skin.forApp', 'For {app}, skin contract {contract}', { app: state.app, contract: state.contract })}</p>
       </header>
+
+      <LookCopyLosses session={session} />
 
       <PanelPart title={t('designer:skin.colours', 'Colours')}>
         <SkinColours session={session} state={state} waiting={onFix === undefined} />
@@ -430,6 +533,25 @@ function SkinPanel({ state, rendered, catalog, onCatalog, onFix, session }: { st
 
       <SkinActions session={session} state={state} catalog={catalog} />
     </>
+  );
+}
+
+/** A skin copied from one of the app's built-in looks: whose look it is, and what the copy could not take. */
+function LookCopyLosses({ session }: { session: DesignerSession }) {
+  const from = session.skin?.from;
+  if (from?.kind !== 'built-in' || from.copied !== true) return null;
+  const losses = from.losses ?? [];
+  return (
+    <PanelPart title={t('designer:skin.copyLosses', 'What the copy could not take')}>
+      <p className="m-0 text-[12.5px] text-fg">{t('designer:skin.copyOf', 'A copy of {name} by {author}: its colours and faces.', { name: from.name ?? from.look ?? '', author: from.author ?? '' })}</p>
+      {losses.length === 0 ? null : (
+        <ul className="m-0 flex list-disc flex-col gap-1 ps-4 text-[12.5px] leading-[1.45] text-fg-muted">
+          {losses.map((loss, index) => (
+            <li key={`${String(index)}-${loss.slice(0, 24)}`}>{loss}</li>
+          ))}
+        </ul>
+      )}
+    </PanelPart>
   );
 }
 

@@ -1613,7 +1613,15 @@ export default {
     "apiOffBody": "Die Seiten des Shops lesen Produkte, Preise und Warenkorb über die öffentliche API. Schalte „Öffentliche API ausliefern“ auf der Seite „Öffentliche API“ im Studio ein und lade dann die Vorschau neu.",
     "apiOffOpen": "Seite „Öffentliche API“ öffnen",
     "apiUnservedTitle": "Der Shop kann hier seine Produkte nicht lesen: Dieser Server liefert seine öffentliche API nicht aus.",
-    "apiUnservedBody": "Setze ADMINIUM_PUBLIC_API_ORIGINS (zum Beispiel auf self), starte den Server neu und lade dann die Vorschau neu."
+    "apiUnservedBody": "Setze ADMINIUM_PUBLIC_API_ORIGINS (zum Beispiel auf self), starte den Server neu und lade dann die Vorschau neu.",
+    "copyReading": "{name} wird aus dem Shop gelesen: seine Farben und Schriften…",
+    "copyNotWorn": "Der Shop hat nie gesagt, dass er {name} trägt: Diese Version nimmt vielleicht noch keinen Look aus ihren Einstellungen. Es wurde nichts geschrieben.",
+    "copyUnread": "Der Look konnte nicht gelesen werden: {message}",
+    "copyRefused": "Die Kopie konnte nicht geschrieben werden: {message}",
+    "copyAgain": "Erneut versuchen",
+    "copyNoFrame": "Ein eingebauter Look wird in der eigenen Vorschau des Designers gelesen, und dieser Server hat keine Vorschauadresse: Der Skin bleibt leer, auf dem eigenen Aussehen der App.",
+    "copyLosses": "Was die Kopie nicht übernehmen konnte",
+    "copyOf": "Eine Kopie von {name} von {author}: seine Farben und Schriften."
   },
   "skinHome": {
     "title": "Skins für deine Shops",
@@ -1625,6 +1633,8 @@ export default {
     "blank": "Leer, auf dem eigenen Aussehen der App",
     "copyOf": "Eine Kopie von {name} von {author}",
     "nextVersion": "Die nächste Version von {name} ({version})",
-    "start": "Starten"
+    "start": "Starten",
+    "copyOfLook": "Eine Kopie von {name} (eingebaut)",
+    "lookNote": "Eine Kopie übernimmt die Farben und Schriften des Looks. Seine Zeichnungen (sein Layout, die Verzierungen an den eigenen Teilen des Shops) sind Code in der App und bleiben zurück: Jeder Teil beginnt so, wie die App ihn zeichnet, in den kopierten Farben und Schriften. Die Vorschau liest den Look, wenn sich der Skin öffnet."
   }
 } as const;

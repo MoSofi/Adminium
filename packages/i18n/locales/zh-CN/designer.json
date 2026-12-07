@@ -1603,7 +1603,15 @@
     "apiOffBody": "店铺的页面通过公开 API 读取商品、价格和购物车。请在工作室的“公开 API”页面打开“提供公开 API”，然后重新加载预览。",
     "apiOffOpen": "打开“公开 API”页面",
     "apiUnservedTitle": "店铺无法在这里读取商品：此服务器不提供它的公开 API。",
-    "apiUnservedBody": "请设置 ADMINIUM_PUBLIC_API_ORIGINS（例如设为 self）并重启服务器，然后重新加载预览。"
+    "apiUnservedBody": "请设置 ADMINIUM_PUBLIC_API_ORIGINS（例如设为 self）并重启服务器，然后重新加载预览。",
+    "copyReading": "正在从店铺读取 {name}：它的颜色和字体…",
+    "copyNotWorn": "店铺始终没有表明它穿着 {name}：这个版本可能还不能从设置中取用外观。没有写入任何内容。",
+    "copyUnread": "无法读取这个外观：{message}",
+    "copyRefused": "无法写入副本：{message}",
+    "copyAgain": "再试一次",
+    "copyNoFrame": "内置外观要在 Designer 自己的预览里读取，而这台服务器没有预览地址：皮肤保持空白，基于应用自己的外观。",
+    "copyLosses": "副本没能带走的内容",
+    "copyOf": "{author} 的 {name} 的副本：它的颜色和字体。"
   },
   "skinHome": {
     "title": "为你的店铺准备的皮肤",
@@ -1615,6 +1623,8 @@
     "blank": "空白，基于应用自己的外观",
     "copyOf": "{author} 的 {name} 的副本",
     "nextVersion": "{name} 的下一个版本（{version}）",
-    "start": "开始"
+    "start": "开始",
+    "copyOfLook": "{name} 的副本（内置）",
+    "lookNote": "副本会带走这个外观的颜色和字体。它的绘制（布局、店铺自身部件上的装饰）是应用里的代码，会留在原处：每个部件都从应用自己的画法开始，使用复制来的颜色和字体。皮肤打开时，预览会读取这个外观。"
   }
 }

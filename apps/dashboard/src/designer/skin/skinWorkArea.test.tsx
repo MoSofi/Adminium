@@ -63,7 +63,7 @@ const STATE = (over: Partial<SkinState> = {}): SkinState => ({
   ...over,
 });
 
-function draw(state: SkinState, more: (url: string, init?: RequestInit) => Response | undefined = () => undefined) {
+function draw(state: SkinState, more: (url: string, init?: RequestInit) => Response | undefined = () => undefined, session: DesignerSession = SESSION) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -81,7 +81,7 @@ function draw(state: SkinState, more: (url: string, init?: RequestInit) => Respo
   const onFix = vi.fn();
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <SkinWorkArea session={SESSION} turnsDone={1} working={false} onFix={onFix} />
+      <SkinWorkArea session={session} turnsDone={1} working={false} onFix={onFix} />
     </QueryClientProvider>,
   );
   return { calls, onFix };
@@ -274,6 +274,7 @@ describe('Your skins on Designer Home', () => {
     name: 'Online Shop',
     contract: '1.3',
     installed: [{ key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', own: true, contract: '1.3' }],
+    looks: [{ id: 'poster', name: 'Poster', author: 'the Shop authors' }],
     sessions: [{ id: 'ds_000000000000000000000009', title: 'Harbour', folder: 'harbour', updatedAt: Date.now() }],
   };
   const home = (apps: SkinApp[], more: (url: string, init?: RequestInit) => Response | undefined = () => undefined) => {
@@ -317,6 +318,95 @@ describe('Your skins on Designer Home', () => {
       kind: 'skin',
       target: 'web',
     });
+  });
+
+  it('starts a copy of a built-in look, saying first what a copy can’t take', async () => {
+    const { calls } = home([APP], (url, init) => (url === '/api/v1/designer/sessions' && init?.method === 'POST' ? jsonResponse(201, { session: { ...SESSION, id: 'ds_000000000000000000000003' }, turn: null }) : undefined));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a skin' }));
+    fireEvent.change(screen.getByLabelText('Its name'), { target: { value: 'Harbour' } });
+    expect(screen.getByRole('option', { name: 'A copy of Poster (built in)' })).toBeTruthy();
+    expect(screen.queryByText(/A copy takes the look’s colours and faces/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'look|poster' } });
+    const note = screen.getByText(/A copy takes the look’s colours and faces\. Its drawings/);
+    expect(screen.getByLabelText('Start from').getAttribute('aria-describedby')).toBe(note.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/design/$sessionId', params: { sessionId: 'ds_000000000000000000000003' } }));
+    expect(JSON.parse(String(calls.find((call) => call.init?.method === 'POST')?.init?.body)).skin).toEqual({ app: 'ecommerce-shop', name: 'Harbour', from: { kind: 'look', id: 'poster' } });
+  });
+});
+
+describe('a skin started as a copy of a built-in look', () => {
+  const PREVIEW = 'https://preview.example.test';
+  const LOOK = { id: 'poster', name: 'Poster', author: 'the Shop authors' };
+  const COPYING: DesignerSession = { ...SESSION, skin: { ...SESSION.skin!, from: { kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Shop authors', copied: false } } };
+  const CONTRACT = { app: 'ecommerce-shop', contract: '1.3' };
+  const FRAME = { url: `${PREVIEW}/designer-preview/enter?ticket=t&to=%2F`, origin: PREVIEW, root: '/apps/ecommerce-shop/customer/', copy: { look: LOOK, contract: CONTRACT } };
+  const REPORT = { type: 'adminium:skin-frame', path: '/apps/ecommerce-shop/customer/', rules: false, skinned: false, ran: true, theme: 'light', lang: 'en', look: 'poster', findings: [] };
+  const COPIED = { type: 'adminium:skin-copied', look: 'poster', skin: { name: 'Poster copy' }, files: { 'fonts/OFL-Lora.txt': 'T0ZM' }, losses: ['The drawings stay behind.'] };
+
+  async function framed(more: (url: string, init?: RequestInit) => Response | undefined = () => undefined) {
+    const drawn = draw(STATE(), (url, init) => (url.endsWith('/skin/frame') ? jsonResponse(200, FRAME) : (more(url, init) ?? (url.endsWith('/skin/rendered') ? new Response(null, { status: 204 }) : undefined))), COPYING);
+    const frame = (await screen.findByTitle('The shop wearing the skin')) as HTMLIFrameElement;
+    const told = vi.fn();
+    const inside = { postMessage: told } as unknown as Window;
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, get: () => inside });
+    const asks = () => told.mock.calls.filter((call) => (call[0] as { type: string }).type === 'adminium:skin-copy');
+    const send = (data: unknown, origin = PREVIEW, source: unknown = inside) => window.dispatchEvent(new MessageEvent('message', { data, origin, source: source as Window }));
+    return { ...drawn, asks, send };
+  }
+
+  it('asks the frame wearing the look to read itself once, and hands its copy to the server', async () => {
+    const { calls, asks, send } = await framed((url) => (url.endsWith('/skin/copy') ? jsonResponse(200, { losses: ['The drawings stay behind.'] }) : undefined));
+    expect(screen.getByText('Reading Poster off the shop: its colours and faces…')).toBeTruthy();
+    send(REPORT);
+    send(REPORT);
+    expect(asks()).toEqual([[{ type: 'adminium:skin-copy', look: LOOK, contract: CONTRACT }, PREVIEW]]);
+    // What a frame wearing the look shows is not the skin's look check.
+    expect(calls.some((call) => call.url.endsWith('/skin/rendered'))).toBe(false);
+    // Its answer is heard from the frame alone.
+    send(COPIED, 'https://elsewhere.test');
+    send(COPIED, PREVIEW, window);
+    expect(calls.some((call) => call.url.endsWith('/skin/copy'))).toBe(false);
+    send(COPIED);
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/skin/copy'))).toBe(true));
+    const put = calls.find((call) => call.url.endsWith('/skin/copy'));
+    expect(put?.url).toBe(`/api/v1/designer/sessions/${SESSION.id}/skin/copy`);
+    expect(put?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(put?.init?.body))).toEqual({ look: 'poster', skin: { name: 'Poster copy' }, files: { 'fonts/OFL-Lora.txt': 'T0ZM' }, losses: ['The drawings stay behind.'] });
+  });
+
+  it('says when the shop never wore the look, and asks again after Try again', async () => {
+    const { asks, send } = await framed();
+    send(REPORT);
+    send({ type: 'adminium:skin-copied', look: 'poster', error: 'not-worn' });
+    expect(await screen.findByText('The shop never said it wears Poster: this release may not take a look from its settings yet. Nothing was written.')).toBeTruthy();
+    expect(asks()).toHaveLength(1);
+    // Try again loads the frame again; its next report is asked once more.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByText(/never said it wears Poster/)).toBeNull();
+    expect(screen.getByText('Reading Poster off the shop: its colours and faces…')).toBeTruthy();
+    const frame = (await screen.findByTitle('The shop wearing the skin')) as HTMLIFrameElement;
+    const again = vi.fn();
+    const inside = { postMessage: again } as unknown as Window;
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, get: () => inside });
+    send(REPORT, PREVIEW, inside);
+    expect(again).toHaveBeenCalledWith({ type: 'adminium:skin-copy', look: LOOK, contract: CONTRACT }, PREVIEW);
+  });
+
+  it('says why a copy the server refused was not written', async () => {
+    const { send } = await framed((url) => (url.endsWith('/skin/copy') ? jsonResponse(409, { error: { code: 'CONFLICT', message: 'The skin is being changed. Try again in a moment.' } }) : undefined));
+    send(REPORT);
+    send(COPIED);
+    expect(await screen.findByText('The copy could not be written: The skin is being changed. Try again in a moment.')).toBeTruthy();
+  });
+
+  it('names what the copy could not take once it is written', async () => {
+    const copied: DesignerSession = { ...SESSION, skin: { ...SESSION.skin!, from: { kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Shop authors', copied: true, losses: ['The drawings stay behind.', 'Light --font-display was left out.'] } } };
+    draw(STATE(), () => undefined, copied);
+    expect(await screen.findByText('What the copy could not take')).toBeTruthy();
+    expect(screen.getByText('A copy of Poster by the Shop authors: its colours and faces.')).toBeTruthy();
+    expect(screen.getByText('Light --font-display was left out.')).toBeTruthy();
+    expect(screen.queryByText(/Reading Poster off the shop/)).toBeNull();
   });
 });
 

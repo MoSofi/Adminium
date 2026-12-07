@@ -52,7 +52,40 @@ export interface DesignerSession {
   tokens: { in: number; out: number };
   /** A skin session: its own prompt, tools and panel. Absent for an app's. */
   kind?: 'skin';
-  skin?: { folder: string; app: string; contract: string; address: string | null; from: { kind: 'blank' | 'built-in' | 'installed' | 'catalog' | 'own'; key?: string; version?: string } };
+  skin?: {
+    folder: string;
+    app: string;
+    contract: string;
+    address: string | null;
+    /**
+     * What it started from. A copy of one of the app's built-in looks (`built-in`) names the look, its name and
+     * author, whether the preview has read it yet (`copied`) and what the copy could not take (`losses`).
+     */
+    from: { kind: 'blank' | 'built-in' | 'installed' | 'catalog' | 'own'; key?: string; version?: string; look?: string; name?: string; author?: string; copied?: boolean; losses?: string[] };
+  };
+}
+
+/** One of an app's built-in looks, as its skin contract lists it. */
+export interface BuiltInLook {
+  id: string;
+  name: string;
+  author: string;
+}
+
+/** A skin session's frame: the page to open first, and, while a built-in look is still to be read, the look and contract. */
+export interface SkinFrame {
+  url: string;
+  origin: string;
+  root: string;
+  copy?: { look: BuiltInLook; contract: unknown };
+}
+
+/** A built-in look as the framed preview read it (the kit's `readBuiltInSkin`), its files base64. */
+export interface SkinLookCopy {
+  look: string;
+  skin: unknown;
+  files: Record<string, string>;
+  losses: string[];
 }
 
 /** A skin installed on this server, for one app. */
@@ -71,6 +104,8 @@ export interface SkinApp {
   name: string;
   contract: string;
   installed: InstalledSkin[];
+  /** The app's built-in looks: a skin can start as a copy of one. */
+  looks: BuiltInLook[];
   sessions: { id: string; title: string; folder: string; updatedAt: number }[];
 }
 
@@ -1001,7 +1036,9 @@ export const designerApi = {
   previewSkinDraft: (address: string, surface: string, draft: string) =>
     api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/preview`, { skin: { draft } }),
   /** A frame of the preview on the preview's own address, wearing this person's newest draft; 404 `NO_PREVIEW` without one. */
-  skinFrame: (id: string, path?: string) => api.post<{ url: string; origin: string; root: string }>(`${BASE}/sessions/${id}/skin/frame`, path === undefined ? {} : { path }),
+  skinFrame: (id: string, path?: string) => api.post<SkinFrame>(`${BASE}/sessions/${id}/skin/frame`, path === undefined ? {} : { path }),
+  /** A built-in look's copy, read by the frame wearing it: written into the skin, with what it could not take. */
+  copySkinLook: (id: string, copy: SkinLookCopy) => api.put<{ losses: string[] }>(`${BASE}/sessions/${id}/skin/copy`, copy),
   /** Hand the frame's look check to the server, for the Designer's own check. */
   reportSkinRendered: (id: string, report: SkinRendered) => api.put<void>(`${BASE}/sessions/${id}/skin/rendered`, report),
   /** The person's own change to the skin's colours. */
@@ -1011,7 +1048,7 @@ export const designerApi = {
   uploadSkin,
   useSkin: (key: string, version: string, addresses: string[]) =>
     api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: addresses }),
-  createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } }; text?: string }) =>
+  createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } | { kind: 'look'; id: string } }; text?: string }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, input),

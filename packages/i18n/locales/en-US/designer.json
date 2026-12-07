@@ -1603,7 +1603,15 @@
     "apiOffBody": "The shop’s pages read their products, prices and basket through the public API. Turn on “Serve the public API” on Studio’s Public API page, then reload the preview.",
     "apiOffOpen": "Open the Public API page",
     "apiUnservedTitle": "The shop can’t read its products here: this server doesn’t serve its public API.",
-    "apiUnservedBody": "Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview."
+    "apiUnservedBody": "Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview.",
+    "copyReading": "Reading {name} off the shop: its colours and faces…",
+    "copyNotWorn": "The shop never said it wears {name}: this release may not take a look from its settings yet. Nothing was written.",
+    "copyUnread": "The look could not be read: {message}",
+    "copyRefused": "The copy could not be written: {message}",
+    "copyAgain": "Try again",
+    "copyNoFrame": "A built-in look is read in the Designer’s own preview, and this server has no preview address: the skin stays a blank, on the app’s own look.",
+    "copyLosses": "What the copy could not take",
+    "copyOf": "A copy of {name} by {author}: its colours and faces."
   },
   "skinHome": {
     "title": "Skins for your shops",
@@ -1615,6 +1623,8 @@
     "blank": "A blank, on the app’s own look",
     "copyOf": "A copy of {name} by {author}",
     "nextVersion": "The next version of {name} ({version})",
-    "start": "Start"
+    "start": "Start",
+    "copyOfLook": "A copy of {name} (built in)",
+    "lookNote": "A copy takes the look’s colours and faces. Its drawings (its layout, the decorations on the shop’s own parts) are code in the app and stay behind: every part starts as the app draws it, in the copied colours and faces. The preview reads the look when the skin opens."
   }
 }
