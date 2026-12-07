@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A skin session's work area (plan 86 S4, S5): the shop wearing the skin as
+ * A skin session's work area: the shop wearing the skin as
  * it is now, and the skin's panel beside it.
  *
- * The preview is E1's: the skin's files are staged as this person's draft for
+ * The preview is the server's skin draft: the skin's files are staged as this person's draft for
  * the install's main surface (`PUT …/skin-draft`), and a preview ticket opens
  * the shop wearing it, "Preview, not live yet". It is staged again whenever the
  * skin's files change (after each step and each turn). A preview on this

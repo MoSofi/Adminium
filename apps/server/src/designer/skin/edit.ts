@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A skin's `skin.json`, changed one piece at a time (plan 86 S3).
+ * A skin's `skin.json`, changed one piece at a time.
  *
  * Each change is made in memory, then the whole skin is checked by the kit
  * (`validateSkin`) against the app's contract, with the folder's files as the

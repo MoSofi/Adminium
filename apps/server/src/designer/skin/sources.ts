@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE SKINS A SKIN SESSION CAN START FROM (plan 86 S2), and copying one.
+ * THE SKINS A SKIN SESSION CAN START FROM, and copying one.
  *
  *  - a blank (`startSkin`, the app's default as ground);
  *  - a copy of a skin on this server: its files, its author kept in
@@ -10,7 +10,7 @@
  *
  * A catalog skin's new version goes through the site's "New version of"
  * (F-8), not here; a built-in skin's copy needs the app's look read from a
- * rendered page (K2) and comes with it.
+ * rendered page and comes with it.
  */
 import { skinBlockOf } from '../../skins/state.js';
 

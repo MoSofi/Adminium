@@ -41,7 +41,7 @@ export interface SkinSessionTarget {
   contract: string;
   /** The install whose shop the preview wears it on: its address; null on a server with one install. */
   address: string | null;
-  /** What the skin was started from: a blank, or a copy (`S2`). */
+  /** What the skin was started from: a blank, or a copy . */
   from: { kind: 'blank' } | { kind: 'built-in'; look: string } | { kind: 'installed'; key: string; version: string } | { kind: 'catalog'; key: string; version: string } | { kind: 'own'; key: string; version: string };
 }
 

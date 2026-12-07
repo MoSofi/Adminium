@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Designer's skin sessions (plan 86 S1): a session of its own kind, with
+ * The Designer's skin sessions: a session of its own kind, with
  * its own prompt and tools, writing only `skins/<folder>/`.
  *
  * What is held here: an app session is told nothing about skins and a skin
@@ -193,7 +193,7 @@ describe('a skin session’s turn', () => {
   });
 });
 
-describe('starting from a skin on this server (S2)', () => {
+describe('starting from a skin on this server', () => {
   /** Two skins of the shop installed here: someone's, and the shop's own. */
   function sources() {
     const skinJson = (name: string) => JSON.stringify({ ...JSON.parse(readFileSync(join(root, 'skins', 'seed', 'skin.json'), 'utf8')), name });
@@ -254,7 +254,7 @@ describe('starting from a skin on this server (S2)', () => {
   });
 });
 
-describe('the skin tools (S3)', () => {
+describe('the skin tools', () => {
   const run = async (session: DesignerSession, name: string, input: Record<string, unknown>, extra: Partial<Parameters<typeof createSkinTools>[0]> = {}) => {
     const tool = createSkinTools({ root, skills: createSkills(), contractOf, ...extra }, session).find((one) => one.name === name);
     if (tool === undefined) throw new Error(name);
@@ -327,7 +327,7 @@ describe('the skin tools (S3)', () => {
   });
 });
 
-describe('a skin’s state and its package (S4, S5)', () => {
+describe('a skin’s state and its package', () => {
   it('hands the page every file but the manifest, and the review', async () => {
     const session = await skinSession();
     writeFileSync(join(root, 'skins', 'harbour', 'manifest.json'), '{}');
@@ -359,7 +359,7 @@ describe('a skin’s state and its package (S4, S5)', () => {
   });
 });
 
-describe('skins offered before a new look is made (S7)', () => {
+describe('skins offered before a new look is made', () => {
   const installed = [
     { key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', own: true, contract: CONTRACT.contract },
     { key: 'skin-old', version: '1.0.0', name: 'Old', author: 'Ana', own: false, contract: '9.0' },
@@ -382,7 +382,7 @@ describe('skins offered before a new look is made (S7)', () => {
     expect(await skinsThatFit(deps, 'hotel', 'hotel')).toEqual([]);
   });
 
-  it('offers a copy the skins of the app it was copied from (Q15 B)', () => {
+  it('offers a copy the skins of the app it was copied from', () => {
     keepOrigin(root, 'my-shop', { app: CONTRACT.app, version: '0.2.33' });
     expect(readOrigins(root)).toEqual({ 'my-shop': { app: CONTRACT.app, version: '0.2.33' } });
     expect(skinAppOf(root, { appKey: 'my-shop' } as DesignerSession)).toEqual({ app: CONTRACT.app, served: 'my-shop' });

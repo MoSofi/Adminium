@@ -3,7 +3,7 @@
  * A SKIN session's tools: its own list, never the app session's.
  *
  * Every file tool is held to the skin jail (`skins/<folder>/`, `jail.ts`).
- * `check_skin` is the kit's review (`reviewSkin`, K1a) against the contract
+ * `check_skin` is the kit's review (`reviewSkin`) against the contract
  * the app's served build speaks: what must be fixed, what should, and what is
  * only a note. The CSS is read in the person's browser, by the preview.
  */

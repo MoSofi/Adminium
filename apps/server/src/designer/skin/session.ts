@@ -3,7 +3,7 @@
  * A SKIN session's start and its turn's ends.
  *
  * A skin session (`kind: 'skin'`) makes a skin for one install of a
- * marketplace app this server runs (Q11 A): the app's served customer build
+ * marketplace app this server runs: the app's served customer build
  * must speak a skin contract. Its files are `skins/<folder>/` of the project;
  * the app's folder, hooks and actions are never touched, and none of the app
  * session's checks, builds, sights or cards run for it. At the end of a turn
@@ -157,7 +157,7 @@ export function skinAware(deps: RunnerDeps, skin: { pipeline(session: DesignerSe
   };
 }
 
-/** A skin session's skin as its page draws it, and the files the page stages for the preview (E1's draft). */
+/** A skin session's skin as its page draws it, and the files the page stages for the preview (the server's skin draft). */
 export interface SkinState {
   folder: string;
   app: string;

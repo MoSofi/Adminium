@@ -577,7 +577,7 @@ export function createPrompt(deps: PromptDeps) {
     // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
     const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
     const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
-    // A "Start with an app" copy is offered its source's skins before a new look is made (plan 86 S7, Q15 B).
+    // A "Start with an app" copy is offered its source's skins before a new look is made.
     const skinOffer = (opts.tools ?? []).some((tool) => tool.name === OFFER_SKIN) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_SKIN)) ? `\n\n${OFFER_SKIN_LINE}` : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
