@@ -1578,7 +1578,7 @@
     "pairRatio": "{ratio}:1，需要 {need}:1",
     "fixPair": "修正：{token} {value}",
     "coloursSaved": "已儲存。每一組都清楚可讀。",
-    "coloursSavedLeft": "已儲存。仍有 {count} 組對比度不足。",
+    "coloursSavedLeft": "已儲存。仍有 {count, plural, other {# 組}}對比度不足。",
     "editTheme": "淺色或深色主題的顏色",
     "useNextTitle": "版本 {version} 已在 {shop} 上線。另存為 {next} 並使用？",
     "useNextBody": "版本一旦上線就不能再修改。",
