@@ -708,6 +708,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // A skin the operator has not passed is served to nobody, and to its renderer only on the preview's address.
     packageReviews,
     onPreviewHost: (request) => onPreviewHost(livePreview, request),
+    // The operator's admin page may frame a held skin's preview, there and nowhere else.
+    operatorOrigin: livePreview === null ? null : (env.ADMINIUM_OPERATOR_ORIGIN ?? null),
     onSkinFrameHost: designerPreviewHost,
   });
   await app.register(staticPlugin, { root: opts.staticRoot });

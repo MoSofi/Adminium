@@ -136,6 +136,14 @@ describe('ADMINIUM_PREVIEW_ORIGIN', () => {
     expect(livePreviewOf(makeEnv(ADDRESSES), operatorHostsOf(makeEnv(ADDRESSES)))).toBeNull();
   });
 
+  it('names the operator’s admin page only beside a preview address, as one origin', () => {
+    const OPERATOR = 'https://operator.example.org';
+    expect(parse({ ...ADDRESSES, ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}`, ADMINIUM_OPERATOR_ORIGIN: OPERATOR }).success).toBe(true);
+    expect(said({ ...ADDRESSES, ADMINIUM_OPERATOR_ORIGIN: OPERATOR })).toMatch(/ADMINIUM_OPERATOR_ORIGIN: is set, but ADMINIUM_PREVIEW_ORIGIN is not/);
+    expect(said({ ...ADDRESSES, ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}`, ADMINIUM_OPERATOR_ORIGIN: `${OPERATOR}/admin/` })).toContain('ADMINIUM_OPERATOR_ORIGIN');
+    expect(said({ ...ADDRESSES, ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}`, ADMINIUM_OPERATOR_ORIGIN: 'http://operator.example.org' })).toContain('ADMINIUM_OPERATOR_ORIGIN');
+  });
+
   it('reads a session only on the address it belongs to', () => {
     const env = makeEnv({ ...ADDRESSES, ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}` });
     const preview = livePreviewOf(env, operatorHostsOf(env));
@@ -256,14 +264,18 @@ describe('a server people reach, with a preview address', { timeout: 120_000 }, 
   });
 
   it('lets the instance’s own addresses frame the preview, and nothing else', async () => {
-    const client = await server({ ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}` });
+    // The operator's admin page frames a held package's preview only (`package-review.test.ts`), never the Designer's.
+    const client = await server({ ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}`, ADMINIUM_OPERATOR_ORIGIN: 'https://operator.example.org' });
     const own = await client.get(OWN, '/api/v1/system/info');
     expect(String(own.headers['content-security-policy'])).toContain(`frame-src 'self' https://${PREVIEW}`);
     expect(own.headers['x-frame-options']).toBe('SAMEORIGIN');
     const preview = await client.get(PREVIEW, '/api/v1/system/info');
     expect(String(preview.headers['content-security-policy'])).toContain(`frame-ancestors 'self' https://${OWN} https://${DOMAIN}`);
     expect(String(preview.headers['content-security-policy'])).not.toContain('frame-src');
+    expect(String(preview.headers['content-security-policy'])).not.toContain('operator.example.org');
     expect(preview.headers['x-frame-options']).toBeUndefined();
+    const staff = await client.get(PREVIEW, '/apps/repairs/staff/');
+    expect(String(staff.headers['content-security-policy'])).not.toContain('operator.example.org');
   });
 });
 

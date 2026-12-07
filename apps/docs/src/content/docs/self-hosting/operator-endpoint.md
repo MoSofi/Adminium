@@ -388,6 +388,11 @@ with the verdict. It is served only on `ADMINIUM_PREVIEW_ORIGIN` (`409` `NO_PREV
 without one), never on the installation's own addresses, and nobody is signed in there. A package
 that draws no page a visitor opens is `409` `NOTHING_TO_PREVIEW`: read its files instead.
 
+To show it to a person inside your own admin page, set `ADMINIUM_OPERATOR_ORIGIN` to that page's
+origin and open `open` in a frame there. The preview's pages of that app's customer side may then
+be framed by that origin, while the cookie is good; nothing else on the preview's address may. A
+ticket spent inside a frame gets a cookie made for it (`SameSite=None; Secure; Partitioned`).
+
 ## Not in the OpenAPI document
 
 These routes are not in
