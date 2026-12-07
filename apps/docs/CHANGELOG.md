@@ -1,5 +1,7 @@
 # @adminium/docs
 
+## 0.3.93-rc.1
+
 ## 0.3.93-rc.0
 
 ### Patch Changes
