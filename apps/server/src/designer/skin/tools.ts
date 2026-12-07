@@ -18,10 +18,12 @@ import { JailError } from '../jail.js';
 import type { Skills } from '../skills.js';
 import type { DesignerSession } from '../session-store.js';
 import type { DesignerTool, ToolOutcome } from '../tool-types.js';
+import { cssFileOf, cssRefusals, folderAssets, problemLines, problemsOf, problemsUnder, readSkinDoc, tokenPatchProblems, wordGaps, type SkinDoc } from './edit.js';
+import { fetchFont, FontError, oflFileName, type FontFetcher } from './fonts.js';
 import { createSkinJail, SKINS_DIR } from './jail.js';
 
 /** The names of a skin session's tools, in the order the model is told them. */
-export const SKIN_TOOL_NAMES = ['read_file', 'write_file', 'edit_file', 'delete_file', 'check_skin', 'read_reference', 'ask_person'] as const;
+export const SKIN_TOOL_NAMES = ['read_file', 'write_file', 'edit_file', 'delete_file', 'set_skin_tokens', 'use_font', 'write_slot', 'write_slot_css', 'set_skin_words', 'check_skin', 'read_reference', 'ask_person'] as const;
 
 /** The most of a file one read gives. */
 const MAX_READ_BYTES = 65_536;
@@ -33,6 +35,8 @@ export interface SkinToolsDeps {
   skills: Skills;
   /** The contract the app's served customer build speaks, or null. */
   contractOf(appKey: string): Promise<SkinContract | null>;
+  /** How a font's package is fetched; absent (or refusing) where this server calls nothing outside. */
+  fetchFont?: FontFetcher;
 }
 
 const text = (content: string, label: string, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({ content, label, ...extra });
@@ -72,6 +76,23 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
       return error instanceof Error ? error.message : String(error);
     }
   };
+
+  const writeDoc = (doc: SkinDoc): void => {
+    jail.write(`${jail.root}/skin.json`, `${JSON.stringify(doc, null, 2)}\n`);
+  };
+  /** A step that needs the contract and a readable skin.json: said plainly when either is missing. */
+  const withContract = async (label: string, step: (contract: SkinContract) => Promise<ToolOutcome>): Promise<ToolOutcome> => {
+    const contract = await deps.contractOf(target.app).catch(() => null);
+    if (contract === null) return refused(`${target.app} serves no skin contract on this server now. Tell the person.`, label);
+    try {
+      return await step(contract);
+    } catch (error) {
+      if (error instanceof JailError) return refused(error.message, label);
+      if (error instanceof SyntaxError) return refused(`skin.json is not readable JSON (${error.message}): write it again whole with write_file.`, label);
+      throw error;
+    }
+  };
+  const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
   return [
     {
@@ -144,6 +165,158 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
           return text(`Deleted ${jail.root}/${jail.inner(path)}.`, `Deleted ${shown(path)}`);
         });
       },
+    },
+    {
+      name: 'set_skin_tokens',
+      description:
+        'Change some of the skin’s tokens: "light" and "dark" each map a token to its value (colours #rrggbb in both themes; corners, shadows, faces and --scrim-photo once, in light). Only what is given changes. Says which colour pairs miss their contrast: fix those before you finish.',
+      inputSchema: {
+        type: 'object',
+        properties: { light: { type: 'object', additionalProperties: { type: 'string' } }, dark: { type: 'object', additionalProperties: { type: 'string' } } },
+        additionalProperties: false,
+      },
+      running: () => 'Changing the colours',
+      run: async (input) =>
+        withContract('Could not change the colours', async (contract) => {
+          const doc = readSkinDoc(deps.root, target.folder);
+          const declared = new Set((doc.faces ?? []).map((face) => face.family));
+          const patches = { light: record(input['light']), dark: record(input['dark']) };
+          const malformed = [...tokenPatchProblems(patches.light, 'light', declared), ...tokenPatchProblems(patches.dark, 'dark', declared)];
+          if (malformed.length > 0) return refused(`Nothing was changed:\n${malformed.map((line) => `- ${line}`).join('\n')}`, 'Could not change the colours');
+          if (Object.keys(patches.light).length + Object.keys(patches.dark).length === 0) return refused('Give "light", "dark" or both: the tokens to change.', 'Changed nothing');
+          const tokens = { light: { ...(doc.tokens?.light ?? {}), ...(patches.light as Record<string, string>) }, dark: { ...(doc.tokens?.dark ?? {}), ...(patches.dark as Record<string, string>) } };
+          const next: SkinDoc = { ...doc, tokens };
+          writeDoc(next);
+          const left = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), 'tokens');
+          return text(left.length === 0 ? 'Changed. Every pair reads.' : `Changed, and these must be fixed:\n${problemLines(left)}`, `Changed ${String(Object.keys(patches.light).length + Object.keys(patches.dark).length)} tokens`, { facts: { count: left.length } });
+        }),
+    },
+    {
+      name: 'use_font',
+      description:
+        'Bring an OFL font of Google’s catalogue into the skin (fetched from Fontsource, the Latin faces): "family" as Google Fonts writes it, "weights" (e.g. [400, 700]), "italic" to bring the italics too, and "use": the face tokens it becomes (display, heading, text). The files, their OFL text and SOURCES.txt lines are written for you.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          family: { type: 'string' },
+          weights: { type: 'array', items: { type: 'integer', enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] }, minItems: 1, maxItems: 4 },
+          italic: { type: 'boolean' },
+          use: { type: 'array', items: { type: 'string', enum: ['display', 'heading', 'text'] }, maxItems: 3 },
+        },
+        required: ['family', 'weights'],
+        additionalProperties: false,
+      },
+      running: (input) => `Bringing the font ${String(input['family'] ?? '').slice(0, 40)}`,
+      run: async (input, ctx) =>
+        withContract('Font not added', async (contract) => {
+          if (deps.fetchFont === undefined) return refused('This server fetches nothing from outside, so no font can be brought in: the skin keeps the app’s faces. Tell the person.', 'Font not added');
+          const family = str(input, 'family') ?? '';
+          const weights = Array.isArray(input['weights']) ? (input['weights'] as unknown[]).filter((w): w is number => typeof w === 'number') : [];
+          let font;
+          try {
+            font = await fetchFont({ family, weights, italic: input['italic'] === true, reserved: contract.reservedFaces }, deps.fetchFont, ctx.signal);
+          } catch (error) {
+            if (error instanceof FontError) return refused(error.message, 'Font not added');
+            throw error;
+          }
+          const doc = readSkinDoc(deps.root, target.folder);
+          const others = (doc.faces ?? []).filter((face) => face.family !== font.family);
+          if (others.length + font.faces.length > 8) return refused(`A skin carries at most 8 faces, and this would make ${String(others.length + font.faces.length)}. Bring fewer weights, or drop a font.`, 'Font not added');
+          for (const face of font.faces) jail.writeBytes(face.file, face.bytes);
+          jail.writeBytes(`fonts/${oflFileName(font.family)}`, Buffer.from(font.license, 'utf8'));
+          const sourcesPath = join(deps.root, SKINS_DIR, target.folder, 'SOURCES.txt');
+          const kept = existsSync(sourcesPath) ? readFileSync(sourcesPath, 'utf8').split('\n').filter((line) => !font.faces.some((face) => line.startsWith(`${face.file} `))) : [];
+          jail.write(`${jail.root}/SOURCES.txt`, `${[...kept.filter((line) => line !== ''), ...font.faces.map((face) => `${face.file} ${face.source}`)].join('\n')}\n`);
+          const uses = Array.isArray(input['use']) ? (input['use'] as unknown[]).filter((u): u is string => u === 'display' || u === 'heading' || u === 'text') : [];
+          const generic = /mono/i.test(font.family) ? 'monospace' : /serif|lora|garamond|playfair|merriweather|baskerville|caslon/i.test(font.family) && !/sans/i.test(font.family) ? 'serif' : 'sans-serif';
+          const light = { ...(doc.tokens?.light ?? {}) };
+          for (const use of uses) light[`--font-${use}`] = `"${font.family}", ${generic}`;
+          const next: SkinDoc = {
+            ...doc,
+            faces: [...others, ...font.faces.map((face) => ({ family: face.family, file: face.file, weight: String(face.weight), ...(face.style === 'italic' ? { style: 'italic' as const } : {}) }))],
+            tokens: { light, dark: { ...(doc.tokens?.dark ?? {}) } },
+          };
+          writeDoc(next);
+          const left = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), 'faces', 'tokens');
+          return text(
+            `Brought ${font.family} (${font.faces.map((face) => `${String(face.weight)}${face.style === 'italic' ? ' italic' : ''}`).join(', ')}) from ${font.from}, with its OFL text.${uses.length === 0 ? ' It is no face token yet: set --font-display, --font-heading or --font-text to it with set_skin_tokens.' : ` It is now ${uses.map((use) => `--font-${use}`).join(', ')}.`}${left.length === 0 ? '' : `\nTo fix:\n${problemLines(left)}`}`,
+            `Added the font ${font.family}`,
+          );
+        }),
+    },
+    {
+      name: 'write_slot',
+      description:
+        'Draw one slot the app opens to skins: "slot" (its id in the contract) and "block", the layout (see skin.json’s blocks). The slot is checked against the contract first and written only when it draws; null takes the slot out, and the app draws it again.',
+      inputSchema: { type: 'object', properties: { slot: { type: 'string' }, block: { type: ['object', 'null'] } }, required: ['slot', 'block'], additionalProperties: false },
+      running: (input) => `Drawing ${String(input['slot'] ?? 'a part')}`,
+      run: async (input) =>
+        withContract('Could not draw it', async (contract) => {
+          const slot = str(input, 'slot') ?? '';
+          if (contract.slots[slot] === undefined) return refused(`"${slot}" is not a slot of ${contract.app}: ${Object.keys(contract.slots).join(', ')}.`, 'Could not draw it');
+          const doc = readSkinDoc(deps.root, target.folder);
+          const slots = { ...(doc.slots ?? {}) };
+          const styles = { ...(doc.styles ?? {}) };
+          if (input['block'] === null) {
+            delete slots[slot];
+            delete styles[slot];
+            writeDoc({ ...doc, slots, styles });
+            return text(`${slot} is the app’s own again.`, `Took out ${slot}`);
+          }
+          slots[slot] = input['block'];
+          const next: SkinDoc = { ...doc, slots };
+          const broken = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), slot);
+          if (broken.length > 0) return refused(`${slot} was not written: it would not draw.\n${problemLines(broken)}`, `Could not draw ${slot}`);
+          writeDoc(next);
+          return text(`${slot} is drawn.${styles[slot] === undefined ? ` Style it with write_slot_css.` : ''}`, `Drew ${slot}`);
+        }),
+    },
+    {
+      name: 'write_slot_css',
+      description:
+        'Write one slot’s CSS (its own classes, inside the slot; colours only var(--token) and color-mix() of tokens; "@container <name>" for narrow screens). The slot must be drawn first. The preview reads it in the browser and says what it dropped.',
+      inputSchema: { type: 'object', properties: { slot: { type: 'string' }, css: { type: 'string' } }, required: ['slot', 'css'], additionalProperties: false },
+      running: (input) => `Styling ${String(input['slot'] ?? 'a part')}`,
+      run: async (input) =>
+        withContract('Could not style it', async () => {
+          const slot = str(input, 'slot') ?? '';
+          const css = str(input, 'css') ?? '';
+          const doc = readSkinDoc(deps.root, target.folder);
+          if ((doc.slots ?? {})[slot] === undefined) return refused(`${slot} is not drawn by the skin: draw it with write_slot first.`, 'Could not style it');
+          if (Buffer.byteLength(css, 'utf8') > 64 * 1024) return refused('A slot’s CSS is at most 64 KB.', 'Could not style it');
+          const refusals = cssRefusals(css);
+          if (refusals.length > 0) return refused(`Nothing was written: a skin’s CSS has no ${refusals.join(', no ')}.`, `Could not style ${slot}`);
+          const file = cssFileOf(slot);
+          jail.write(`${jail.root}/${file}`, css);
+          writeDoc({ ...doc, styles: { ...(doc.styles ?? {}), [slot]: file } });
+          return text(`${slot} is styled by ${file}.`, `Styled ${slot}`);
+        }),
+    },
+    {
+      name: 'set_skin_words',
+      description:
+        'Set the skin’s own words in one language ("language": "en", "de", "ar"…; "words": key → text). The default language’s keys are the words a slot reads as {w.<key>}; every other language must have all of them. Says what each language still lacks.',
+      inputSchema: {
+        type: 'object',
+        properties: { language: { type: 'string' }, words: { type: 'object', additionalProperties: { type: 'string' } } },
+        required: ['language', 'words'],
+        additionalProperties: false,
+      },
+      running: (input) => `Writing the words in ${String(input['language'] ?? '')}`,
+      run: async (input) =>
+        withContract('Could not set the words', async (contract) => {
+          const language = str(input, 'language') ?? '';
+          const given = record(input['words']);
+          if (Object.values(given).some((value) => typeof value !== 'string' || value.trim() === '')) return refused('Every word is text, never empty.', 'Could not set the words');
+          const doc = readSkinDoc(deps.root, target.folder);
+          const words = { ...(doc.words ?? {}), [language]: { ...(doc.words?.[language] ?? {}), ...(given as Record<string, string>) } };
+          const next: SkinDoc = { ...doc, words, defaultLanguage: doc.defaultLanguage ?? 'en' };
+          const broken = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), 'words', 'defaultLanguage');
+          if (broken.length > 0) return refused(`Not written:\n${problemLines(broken)}`, 'Could not set the words');
+          writeDoc(next);
+          const gaps = wordGaps(next);
+          return text(`Set ${String(Object.keys(given).length)} words in ${language}.${gaps.length === 0 ? '' : ` Still missing: ${gaps.map((gap) => `${gap.language} (${gap.missing.slice(0, 10).join(', ')})`).join('; ')}.`}`, `Words in ${language}`);
+        }),
     },
     {
       name: 'check_skin',

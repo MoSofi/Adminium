@@ -4100,7 +4100,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           windowOf: async (session) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(session.connectionId))?.provider ?? 'openai-compatible'],
           tools: (session) =>
             session.kind === 'skin'
-              ? createSkinTools({ root, skills: designerSkills, contractOf: skinContractOf }, session)
+              ? createSkinTools(
+                  {
+                    root,
+                    skills: designerSkills,
+                    contractOf: skinContractOf,
+                    // Fonts come from Fontsource's packages on the npm registry, where this server may call outside.
+                    ...(designerOutside() ? { fetchFont: (url: string, fetchOpts: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }) => safeFetch(url, fetchOpts) } : {}),
+                  },
+                  session,
+                )
               : createDesignerTools(
               {
                 root,
