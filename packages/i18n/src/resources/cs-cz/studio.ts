@@ -3723,7 +3723,8 @@ export default {
     "preview": "Náhled webu",
     "previewHelp": "Náhled se otevře na nové kartě na několik hodin, pro lidi s přístupem personálu k této aplikaci. Objednávky během náhledu jsou skutečné.",
     "previewNoDomain": "Pro náhled přiřaďte tomuto rozhraní doménu.",
-    "skinServer": "Vybráno pro každou instalaci této aplikace v Doplňky › Vzhledy: {skin}"
+    "skinServer": "Vybráno pro každou instalaci této aplikace v Doplňky › Vzhledy: {skin}",
+    "skinInstallNamed": "Stejně jako instalace ({skin})"
   },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",

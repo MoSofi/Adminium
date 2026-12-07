@@ -68,9 +68,9 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
     });
     const made = h.reply['publicAccess'] as { keyId: string };
     await settingsRepo(h.meta).set('surfaces.domains', { 'shop.example': { appKey: 'studio', side: 'customer' } });
-    // Two packages on the server: Kiln for this app, Elsewhere for another.
+    // Three packages on the server: Salt and Kiln for this app, Elsewhere for another.
     const store = createAddOnStore({ dataDir: h.dataDir });
-    for (const [key, app] of [['local-kiln-skin', 'studio'], ['local-elsewhere-skin', 'other']] as const) {
+    for (const [key, app] of [['local-salt-skin', 'studio'], ['local-kiln-skin', 'studio'], ['local-elsewhere-skin', 'other']] as const) {
       const tarball = packageTarball({ 'manifest.json': JSON.stringify(skinManifest(key, app)), 'skin.json': skinJson(key) });
       await store.stage({ key, version: '1.0.0', tarball, expectedIntegrity: sha512Integrity(tarball) });
       await manifestsRepo(h.meta, IDENTITY).install({ manifestKey: key, version: '1.0.0', kind: 'add-on', source: 'upload', scopeKey: h.connectionId, connectionId: h.connectionId, document: skinManifest(key, app) });
@@ -145,9 +145,14 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
   });
 
   it.skipIf(!available)('uses a skin on every install, chooses it for every install, and keeps its last copy while chosen', async () => {
+    // A shop that already wears one skin wears the one used on it next: "Use on this shop" is its own choice.
+    expect((await staff('POST', '/add-ons/skins/local-salt-skin/use', desk, { version: '1.0.0', installs: ['studio'] })).statusCode).toBe(200);
+    expect(((await config()).json().skin as { key: string }).key).toBe('local-salt-skin');
     const use = await staff('POST', '/add-ons/skins/local-kiln-skin/use', desk, { version: '1.0.0', installs: 'all' });
     expect(use.statusCode, use.body).toBe(200);
     expect((use.json() as { app: string; installs: { address: string }[] }).installs.map((i) => i.address)).toEqual(['studio']);
+    expect(((await config()).json().skin as { key: string }).key).toBe('local-kiln-skin');
+    expect((await staff('GET', '/surfaces/studio/customer-surfaces', desk)).json()).toMatchObject({ installSkin: 'local-kiln-skin' });
     // The skins list names each app's shops, what "Use on…" chooses from.
     const listed = await staff('GET', '/add-ons/skins?app=studio', desk);
     expect(listed.statusCode, listed.body).toBe(200);

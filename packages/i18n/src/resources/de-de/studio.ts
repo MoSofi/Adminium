@@ -3723,7 +3723,8 @@ export default {
     "preview": "Website ansehen",
     "previewHelp": "Die Vorschau öffnet sich in einem neuen Tab für einige Stunden, für Personen mit Mitarbeiterzugang zu dieser App. Bestellungen in der Vorschau sind echt.",
     "previewNoDomain": "Ordnen Sie dieser Oberfläche eine Domain zu, um sie anzusehen.",
-    "skinServer": "Für jede Installation dieser App unter Add-ons › Skins gewählt: {skin}"
+    "skinServer": "Für jede Installation dieser App unter Add-ons › Skins gewählt: {skin}",
+    "skinInstallNamed": "Wie die Installation ({skin})"
   },
   "appSettings": {
     "notInstalled": "Diese App ist nicht installiert",

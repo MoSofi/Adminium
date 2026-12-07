@@ -3713,7 +3713,8 @@
     "preview": "Se sitet",
     "previewHelp": "Forhåndsvisningen åbner i en ny fane i nogle timer, for personer med personaleadgang til denne app. Ordrer afgivet under forhåndsvisningen er rigtige.",
     "previewNoDomain": "Knyt et domæne til denne flade for at se den.",
-    "skinServer": "Valgt til hver installation af denne app under Tilføjelser › Skins: {skin}"
+    "skinServer": "Valgt til hver installation af denne app under Tilføjelser › Skins: {skin}",
+    "skinInstallNamed": "Som installationen ({skin})"
   },
   "appSettings": {
     "notInstalled": "Denne app er ikke installeret",

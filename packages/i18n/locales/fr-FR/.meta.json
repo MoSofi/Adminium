@@ -48455,6 +48455,10 @@
     "status": "mt",
     "srcHash": "01f8ccd19376"
   },
+  "studio.surfacesCard.skinInstallNamed": {
+    "status": "mt",
+    "srcHash": "c050acfc56d5"
+  },
   "studio.surfacesCard.skinNone": {
     "status": "mt",
     "srcHash": "f1adf8caa528"

@@ -287,6 +287,8 @@ export interface CustomerSurfacesReply {
   most: number;
   /** The skin the server's admin chose for every install of this app (absent from an older server). */
   everyInstall?: { key: string; version: string } | null;
+  /** The skin key a surface on "Same as the install" wears in this shop; null for none (absent from an older server). */
+  installSkin?: string | null;
 }
 
 /** What a save sends for one surface: everything but what the server works out. */

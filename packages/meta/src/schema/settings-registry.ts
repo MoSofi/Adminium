@@ -578,6 +578,19 @@ export const SETTINGS_REGISTRY = {
     {},
     'Per app, the skin package every install of it wears on surfaces that follow the install',
   ),
+  /*
+   * Each shop's own skin choice: per install (its manifest row id), the skin
+   * package key its surfaces set to "Same as the install" wear, while that
+   * package is attached to it and switched on. Set by "Use on this shop" and
+   * "Use on…"; read after the every-install switch and before "the first
+   * attached" (`plugins/surfaces.ts`, `skinPackageOf`). A surface with a pick
+   * of its own keeps it. Not portable: the installs it names are this server's.
+   */
+  'skins.installChoice': def<Record<string, string>>(
+    z.record(z.string().min(1).max(80), z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)),
+    {},
+    'Per install, the skin package its surfaces that follow the install wear',
+  ),
   'auth.passwordMinLength': def(z.number().int().min(8).max(128), 10, 'Minimum password length', P),
   'email.smtp': def<z.infer<typeof smtpSchema>>(smtpSchema, null, 'SMTP transport; email features degrade gracefully when unset', { secret: true, portable: true }),
   // ── email documents ───────────────────────────────────────────────────────
