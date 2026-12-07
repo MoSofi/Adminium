@@ -80,6 +80,10 @@ import {
   designerEventsReply,
   designerSessionCreateBody,
   designerSkinAppsReply,
+  designerSkinPackBody,
+  designerSkinPackReply,
+  designerSkinStateQuery,
+  designerSkinStateReply,
   designerSessionCreateReply,
   designerSessionParams,
   designerSessionPatchBody,
@@ -343,6 +347,24 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
 
     // "Your skins": the apps a skin can be made for, what is installed for each, and the skin sessions made.
     app.get('/designer/skins', { preHandler: guard, config: RATE, schema: { response: { 200: designerSkinAppsReply } } }, async () => ({ apps: await designer.skinApps() }));
+
+    // A skin session's skin: what its page stages as the preview's draft (`PUT …/skin-draft`), and the kit's review.
+    app.get(
+      '/designer/sessions/:id/skin',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, querystring: designerSkinStateQuery, response: { 200: designerSkinStateReply } } },
+      async (request) => designer.skinState(request.params.id, { catalog: request.query.catalog === 'true' }),
+    );
+
+    // A skin session's skin, packed: to download, to submit to the catalog, or to upload and use on the shop.
+    app.post(
+      '/designer/sessions/:id/skin/pack',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('packing is audited by the Designer itself; the upload and use that may follow are audited by their routes') },
+        schema: { params: designerSessionParams, body: designerSkinPackBody, response: { 200: designerSkinPackReply } },
+      },
+      async (request) => designer.packSkin(request.params.id, request.body.kind, actorOf(request)),
+    );
 
     app.post(
       '/designer/sessions',

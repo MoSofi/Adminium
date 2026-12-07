@@ -15807,6 +15807,226 @@
     "status": "mt",
     "srcHash": "8513500cbe0b"
   },
+  "designer.skin.catalogOff": {
+    "status": "mt",
+    "srcHash": "4586da407dcb"
+  },
+  "designer.skin.check": {
+    "status": "mt",
+    "srcHash": "4b5e84be0e45"
+  },
+  "designer.skin.colours": {
+    "status": "mt",
+    "srcHash": "eb4e9125510f"
+  },
+  "designer.skin.dark": {
+    "status": "mt",
+    "srcHash": "ae1ef0143294"
+  },
+  "designer.skin.desktop": {
+    "status": "src",
+    "srcHash": "532c67fe1b5a"
+  },
+  "designer.skin.download": {
+    "status": "mt",
+    "srcHash": "1ba384528ba4"
+  },
+  "designer.skin.downloaded": {
+    "status": "mt",
+    "srcHash": "a9d8670946e9"
+  },
+  "designer.skin.drawn": {
+    "status": "mt",
+    "srcHash": "5a9cc054a2ea"
+  },
+  "designer.skin.faces": {
+    "status": "mt",
+    "srcHash": "fdbb8fef1941"
+  },
+  "designer.skin.fixFirst": {
+    "status": "mt",
+    "srcHash": "543e193d9f87"
+  },
+  "designer.skin.fixIt": {
+    "status": "mt",
+    "srcHash": "4c45f9d8df90"
+  },
+  "designer.skin.fixMessage": {
+    "status": "mt",
+    "srcHash": "ae7f043c79dc"
+  },
+  "designer.skin.forApp": {
+    "status": "mt",
+    "srcHash": "02a387e2b582"
+  },
+  "designer.skin.forCatalog": {
+    "status": "mt",
+    "srcHash": "85faf7d66890"
+  },
+  "designer.skin.held": {
+    "status": "mt",
+    "srcHash": "b5a2c493d9c9"
+  },
+  "designer.skin.languages": {
+    "status": "mt",
+    "srcHash": "db07be184479"
+  },
+  "designer.skin.levelMust": {
+    "status": "mt",
+    "srcHash": "316b0765f806"
+  },
+  "designer.skin.levelNote": {
+    "status": "mt",
+    "srcHash": "4acb8297cb7c"
+  },
+  "designer.skin.levelShould": {
+    "status": "mt",
+    "srcHash": "63f0279bb12e"
+  },
+  "designer.skin.light": {
+    "status": "mt",
+    "srcHash": "a36ef8aba229"
+  },
+  "designer.skin.missingWords": {
+    "status": "mt",
+    "srcHash": "70b0b363100d"
+  },
+  "designer.skin.mustFix": {
+    "status": "mt",
+    "srcHash": "0a0a30866380"
+  },
+  "designer.skin.newTab": {
+    "status": "mt",
+    "srcHash": "b22f39c9558f"
+  },
+  "designer.skin.noReview": {
+    "status": "mt",
+    "srcHash": "c64ca732e7b9"
+  },
+  "designer.skin.noWords": {
+    "status": "mt",
+    "srcHash": "a2e326966a39"
+  },
+  "designer.skin.ownDomain": {
+    "status": "mt",
+    "srcHash": "220556cfc7a7"
+  },
+  "designer.skin.ownFaces": {
+    "status": "mt",
+    "srcHash": "fd18c6ce6b01"
+  },
+  "designer.skin.panel": {
+    "status": "mt",
+    "srcHash": "bf471b62bd7f"
+  },
+  "designer.skin.parts": {
+    "status": "mt",
+    "srcHash": "7e948b57b0e9"
+  },
+  "designer.skin.phone": {
+    "status": "mt",
+    "srcHash": "77064d526523"
+  },
+  "designer.skin.preview": {
+    "status": "mt",
+    "srcHash": "6b3fd48f12d9"
+  },
+  "designer.skin.previewFailed": {
+    "status": "mt",
+    "srcHash": "730ccef813ff"
+  },
+  "designer.skin.ready": {
+    "status": "mt",
+    "srcHash": "20a1bc9b621b"
+  },
+  "designer.skin.readyCatalog": {
+    "status": "mt",
+    "srcHash": "a30b6d64be37"
+  },
+  "designer.skin.reload": {
+    "status": "mt",
+    "srcHash": "aca0cb564602"
+  },
+  "designer.skin.rulesLine": {
+    "status": "mt",
+    "srcHash": "b5e602f076b0"
+  },
+  "designer.skin.shopsOwn": {
+    "status": "mt",
+    "srcHash": "737bf6d5754b"
+  },
+  "designer.skin.staging": {
+    "status": "mt",
+    "srcHash": "c6b901bb75b9"
+  },
+  "designer.skin.submit": {
+    "status": "mt",
+    "srcHash": "b03eb5a2a62b"
+  },
+  "designer.skin.submitted": {
+    "status": "mt",
+    "srcHash": "00cc2a753e81"
+  },
+  "designer.skin.unreadable": {
+    "status": "mt",
+    "srcHash": "c0f609b61314"
+  },
+  "designer.skin.use": {
+    "status": "mt",
+    "srcHash": "6656be0dacb8"
+  },
+  "designer.skin.used": {
+    "status": "mt",
+    "srcHash": "00d1af1646e1"
+  },
+  "designer.skin.using": {
+    "status": "mt",
+    "srcHash": "80bfc8ab3115"
+  },
+  "designer.skin.width": {
+    "status": "mt",
+    "srcHash": "a58ddf50c5ea"
+  },
+  "designer.skinHome.blank": {
+    "status": "mt",
+    "srcHash": "b4ce35ddb892"
+  },
+  "designer.skinHome.continueSkin": {
+    "status": "mt",
+    "srcHash": "392d0a2f4dc7"
+  },
+  "designer.skinHome.copyOf": {
+    "status": "mt",
+    "srcHash": "467beea8861c"
+  },
+  "designer.skinHome.from": {
+    "status": "mt",
+    "srcHash": "62a53f0baa7a"
+  },
+  "designer.skinHome.lead": {
+    "status": "mt",
+    "srcHash": "a23bd5dbbce5"
+  },
+  "designer.skinHome.make": {
+    "status": "mt",
+    "srcHash": "577297add7f4"
+  },
+  "designer.skinHome.name": {
+    "status": "mt",
+    "srcHash": "376b0e8cf4cd"
+  },
+  "designer.skinHome.nextVersion": {
+    "status": "mt",
+    "srcHash": "ee5b449a9427"
+  },
+  "designer.skinHome.start": {
+    "status": "mt",
+    "srcHash": "952f375412e8"
+  },
+  "designer.skinHome.title": {
+    "status": "mt",
+    "srcHash": "0fff80116147"
+  },
   "designer.spend.newSession": {
     "status": "mt",
     "srcHash": "a6d200884816"

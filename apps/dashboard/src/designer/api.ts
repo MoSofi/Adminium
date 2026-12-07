@@ -50,6 +50,57 @@ export interface DesignerSession {
   version: number | null;
   createdApp: boolean;
   tokens: { in: number; out: number };
+  /** A skin session (plan 86): its own prompt, tools and panel. Absent for an app's. */
+  kind?: 'skin';
+  skin?: { folder: string; app: string; contract: string; address: string | null; from: { kind: 'blank' | 'built-in' | 'installed' | 'catalog' | 'own'; key?: string; version?: string } };
+}
+
+/** A skin installed on this server, for one app. */
+export interface InstalledSkin {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  own: boolean;
+  contract: string;
+}
+
+/** An app a skin can be made for here. */
+export interface SkinApp {
+  key: string;
+  name: string;
+  contract: string;
+  installed: InstalledSkin[];
+  sessions: { id: string; title: string; folder: string; updatedAt: number }[];
+}
+
+export interface SkinFinding {
+  level: 'must-fix' | 'should-fix' | 'note' | string;
+  code: string;
+  where: string;
+  words: string;
+}
+
+/** A skin session's skin: what its page stages as the preview's draft, and the kit's review. */
+export interface SkinState {
+  folder: string;
+  app: string;
+  address: string | null;
+  contract: string;
+  skin: {
+    name?: string;
+    defaultLanguage?: string;
+    tokens?: { light?: Record<string, string>; dark?: Record<string, string> };
+    faces?: { family: string; file: string; weight?: string; style?: string }[];
+    words?: Record<string, Record<string, string>>;
+    slots?: Record<string, unknown>;
+    styles?: Record<string, string>;
+  } | null;
+  slots: string[];
+  rulesSlots: string[];
+  files: Record<string, string>;
+  bytes: number;
+  review: { verdict: 'pass' | 'changes'; findings: SkinFinding[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
 }
 
 export interface DesignerState {
@@ -672,6 +723,8 @@ export const designerKeys = {
   models: ['designer', 'models'] as const,
   styles: ['designer', 'styles'] as const,
   session: (id: string) => ['designer', 'session', id] as const,
+  skinApps: ['designer', 'skins'] as const,
+  skinState: (id: string, catalog: boolean) => ['designer', 'session', id, 'skin', catalog] as const,
   figma: ['designer', 'figma'] as const,
   versions: (id: string) => ['designer', 'versions', id] as const,
   architecture: (id: string) => ['designer', 'architecture', id] as const,
@@ -811,6 +864,20 @@ async function uploadFigma(sessionId: string, importId: string, part: 'picture' 
   return (body as { attachment: DesignerAttachment }).attachment;
 }
 
+/** A packed skin's bytes to the add-on upload route: raw, with its sha512, and the CSRF header `api` would add. */
+async function uploadSkin(bytes: Uint8Array, integrity: string): Promise<{ key: string; version: string; held: boolean }> {
+  const response = await fetch(`/api/v1/add-ons/upload?${new URLSearchParams({ expectedSha512: integrity }).toString()}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...csrfHeaders() },
+    body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+  });
+  const body = (await response.json().catch(() => null)) as { key?: string; version?: string; review?: unknown; error?: { message?: unknown; code?: unknown } } | null;
+  if (!response.ok) throw new ApiError(response.status, typeof body?.error?.code === 'string' ? body.error.code : 'UPLOAD_FAILED', typeof body?.error?.message === 'string' ? body.error.message : `Upload failed with status ${String(response.status)}.`, null);
+  // Held for the operator's check on a review-on server: it is used on the shop once it passes.
+  return { key: String(body?.key ?? ''), version: String(body?.version ?? ''), held: body?.review !== undefined && body.review !== null };
+}
+
 export const designerApi = {
   figma: () => api.get<FigmaStatus>(`${BASE}/figma`),
   /** Checked with Figma before it is kept; a token Figma refuses is not kept. */
@@ -896,6 +963,20 @@ export const designerApi = {
   /** A one-use link that signs this project's local owner in from the system's browser, landing on `to` (a path). */
   browserLink: (to: string) => api.post<{ data: { url: string } }>('/api/v1/auth/design-link', { to }),
   setOwnerPassword: (input: { email: string; password: string }) => api.post<{ email: string }>(`${BASE}/owner-password`, input),
+  skinApps: () => api.get<{ apps: SkinApp[] }>(`${BASE}/skins`),
+  skinState: (id: string, catalog: boolean) => api.get<SkinState>(`${BASE}/sessions/${id}/skin${catalog ? '?catalog=true' : ''}`),
+  /** Stage the skin as this person's draft for one surface of the install (E1), then open a preview wearing it. */
+  stageSkinDraft: (address: string, surface: string, files: Record<string, string>) =>
+    api.put<{ draftId: string; bytes: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/skin-draft`, { files }),
+  previewSkinDraft: (address: string, surface: string, draft: string) =>
+    api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/preview`, { skin: { draft } }),
+  packSkin: (id: string, kind: 'private' | 'catalog') => api.post<{ fileName: string; key: string; version: string; integrity: string; tarball: string }>(`${BASE}/sessions/${id}/skin/pack`, { kind }),
+  /** The shop's own package, uploaded as a sideload (the route checks its sha512), then used on the install (E3). */
+  uploadSkin,
+  useSkin: (key: string, version: string, address: string) =>
+    api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: [address] }),
+  createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } }; text?: string }) =>
+    api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, input),
   /** The operator's start prompt, run once after the first-run account step: 404 without one, 409 once it ran. */

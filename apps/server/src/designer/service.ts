@@ -45,7 +45,7 @@ import { approvedAll, readTemplatePlan } from './site/template-plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
-import { skinAware, skinPipeline, startSkin, type SkinStart } from './skin/session.js';
+import { packSkin, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -228,6 +228,10 @@ export interface Designer {
    * contract, the skins installed for it, and the skin sessions made for it.
    */
   skinApps(): Promise<SkinApp[]>;
+  /** A skin session's skin: its files (for the preview's draft) and the kit's review of it. */
+  skinState(sessionId: string, opts?: { catalog?: boolean }): Promise<SkinState>;
+  /** Pack a skin session's skin: the shop's own package, or a catalog submission. */
+  packSkin(sessionId: string, kind: 'private' | 'catalog', by: Actor): Promise<PackedSkinReply>;
   shutdown(): Promise<void>;
 }
 
@@ -1390,6 +1394,13 @@ export function createDesigner(host: DesignerHost): Designer {
       } finally {
         hold.release();
       }
+    },
+    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, opts),
+    async packSkin(sessionId, kind, by) {
+      const session = store.read(sessionId);
+      const packed = await packSkin(host.root, session, kind, skinContractOf, host.skinSources);
+      await host.audit('designer.skin.packed', by, { sessionId, appKey: session.appKey, kind, key: packed.key, version: packed.version });
+      return packed;
     },
     async skinApps() {
       const apps = (await host.installedApps?.().catch(() => [])) ?? [];
