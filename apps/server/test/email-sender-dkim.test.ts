@@ -124,11 +124,12 @@ describe('DKIM signing', () => {
     expect(verifyDkim(message.replace('Subject: Autumn news', 'Subject: Autumn newz'), pair.publicKey).signatureOk).toBe(false);
   });
 
-  it('is needed: nodemailer’s own header list leaves List-Unsubscribe-Post unsigned, and signs Date and Message-ID', async () => {
+  // Since nodemailer 10.6 its own list signs List-Unsubscribe-Post too; ours is still needed for Date and Message-ID.
+  it('is needed: nodemailer’s own header list signs Date and Message-ID', async () => {
     const message = await sendSigned({ domainName: 'meridian.example', keySelector: 'adminium', privateKey: pair.privateKey });
     const signed = (verifyDkim(message, pair.publicKey).tags.get('h') ?? '').split(':');
     expect(signed).toContain('list-unsubscribe');
-    expect(signed).not.toContain('list-unsubscribe-post');
+    expect(signed).toContain('list-unsubscribe-post');
     expect(signed).toContain('date');
     expect(signed).toContain('message-id');
     expect(DKIM_HEADER_FIELDS.split(':').at(-1)).toBe('List-Unsubscribe-Post');
