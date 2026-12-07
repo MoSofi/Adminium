@@ -26,6 +26,7 @@ import { createSkinSources } from '../src/designer/skin/sources.js';
 import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from '../src/designer/skin/offer.js';
 import { answerFor, type DesignerCard } from '../src/designer/cards.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
+import { upstreamFile } from '../src/designer/skin/fonts.js';
 import { createDesignerTools } from '../src/designer/tools.js';
 import type { RunnerDeps } from '../src/designer/runner.js';
 import { JailError } from '../src/designer/jail.js';
@@ -302,11 +303,12 @@ describe('the skin tools', () => {
   it('brings an OFL font with its licence and source lines, and refuses one the app owns', async () => {
     const session = await skinSession();
     const pkg = join(root, 'font-pkg');
-    mkdirSync(join(pkg, 'files'), { recursive: true });
-    writeFileSync(join(pkg, 'LICENSE'), OFL_TEXT);
-    writeFileSync(join(pkg, 'files', 'lora-latin-400-normal.woff2'), fakeWoff2({ family: 'Lora' }));
-    writeFileSync(join(pkg, 'files', 'lora-latin-700-normal.woff2'), fakeWoff2({ family: 'Lora' }));
+    mkdirSync(join(pkg, 'package', 'files'), { recursive: true });
+    writeFileSync(join(pkg, 'package', 'LICENSE'), OFL_TEXT);
+    writeFileSync(join(pkg, 'package', 'files', 'lora-latin-400-normal.woff2'), fakeWoff2({ family: 'Lora' }));
+    writeFileSync(join(pkg, 'package', 'files', 'lora-latin-700-normal.woff2'), fakeWoff2({ family: 'Lora' }));
     const tarball = Buffer.from((await packStagedTree(pkg)).tarball);
+    const upstreamTarball = tarball;
     const asked: string[] = [];
     const fetchFont = async (url: string) => {
       asked.push(url);
@@ -317,7 +319,10 @@ describe('the skin tools', () => {
     expect(done.content).toMatch(/^Brought Lora \(400, 700\) from @fontsource\/lora@5.3.1, with its OFL text\. It is now --font-heading, --font-display\./);
     const dir = join(root, 'skins', session.skin?.folder ?? '');
     expect(readFileSync(join(dir, 'fonts', 'OFL-Lora.txt'), 'utf8')).toBe(OFL_TEXT);
-    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).toContain('fonts/lora-700.woff2 https://cdn.jsdelivr.net/npm/@fontsource/lora@5.3.1/files/lora-latin-700-normal.woff2');
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).toContain('fonts/lora-700.woff2 https://registry.npmjs.org/@fontsource/lora/-/lora-5.3.1.tgz#package/files/lora-latin-700-normal.woff2');
+    // The catalog's comparison reads that file out of the tarball.
+    const fetched = await upstreamFile('https://registry.npmjs.org/@fontsource/lora/-/lora-5.3.1.tgz#package/files/lora-latin-700-normal.woff2', async () => new Uint8Array(upstreamTarball));
+    expect(Buffer.from(fetched).equals(Buffer.from(fakeWoff2({ family: 'Lora' })))).toBe(true);
     expect(doc(session).faces).toEqual([{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }, { family: 'Lora', file: 'fonts/lora-700.woff2', weight: '700' }]);
     expect(doc(session).tokens.light['--font-heading']).toBe('"Lora", serif');
     expect(asked[0]).toBe('https://registry.npmjs.org/@fontsource%2Flora/latest');

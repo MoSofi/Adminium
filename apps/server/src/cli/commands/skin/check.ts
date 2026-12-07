@@ -7,6 +7,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { upstreamFile } from '../../../designer/skin/fonts.js';
 import { fixSkin, reviewSkin, type ReviewFinding, type SkinReview } from '@adminium/skin-kit/testing';
 
 import { parseFlags, type FlagSpecs } from '../../args.js';
@@ -51,7 +52,7 @@ export const skinCheckCommand: Command = {
     const options = {
       profile: values['catalog'] === true ? ('catalog' as const) : ('private' as const),
       ...(values['browsers'] === true ? { browsers: ['chromium', 'webkit'] as const } : {}),
-      ...(values['catalog'] === true ? { fetchUpstream: async (url: string) => new Uint8Array(await (await fetch(url, { redirect: 'error' })).arrayBuffer()) } : {}),
+      ...(values['catalog'] === true ? { fetchUpstream: (url: string) => upstreamFile(url, async (one) => new Uint8Array(await (await fetch(one, { redirect: 'error' })).arrayBuffer())) } : {}),
     };
     let review: SkinReview;
     if (values['fix'] === true) {
