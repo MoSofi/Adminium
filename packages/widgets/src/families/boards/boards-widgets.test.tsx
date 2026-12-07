@@ -45,7 +45,7 @@ function card(id: string, column: string, extra: Partial<BoardCardData> = {}): B
 }
 
 function grabCardEl(title: string): HTMLElement {
-  return screen.getByRole('button', { name: title });
+  return screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(title) });
 }
 
 describe('board-lib helpers', () => {
@@ -209,7 +209,7 @@ describe('kanban-board keyboard move (drives the same optimistic path as a point
     expect(onMove).toHaveBeenCalledTimes(1);
     expect(onMove).toHaveBeenCalledWith('1', 'todo', 'done');
     // The card now lives in the Done column.
-    expect(within(screen.getByTestId('column-drop-done')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-done')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     expect(within(screen.getByTestId('column-drop-todo')).queryByRole('button')).toBeNull();
   });
 
@@ -221,7 +221,7 @@ describe('kanban-board keyboard move (drives the same optimistic path as a point
     fireEvent.keyDown(el, { key: 'ArrowRight' });
     fireEvent.keyDown(el, { key: 'Escape' });
     expect(onMove).not.toHaveBeenCalled();
-    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
   });
 
   it('announces the move through the aria-live region', () => {
@@ -247,7 +247,7 @@ describe('kanban-board keyboard move (drives the same optimistic path as a point
     });
     await waitFor(() => {
       // Card is back in its original column.
-      expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+      expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     });
     expect(container.querySelector('[data-board-liveregion]')!.textContent).toContain('Could not move');
   });
@@ -309,7 +309,7 @@ describe('kanban-board: a move whose save is refused', () => {
 
   it('puts the card back, and says why on the board and aloud', async () => {
     const { container } = await refuse(() => Promise.reject(new Error('A won deal cannot be moved.')));
-    await waitFor(() => expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy());
     const notice = container.querySelector('[data-part="board-move-refused"]')!;
     expect(notice.textContent).toContain('Card 1 was not moved.');
     expect(notice.textContent).toContain('A won deal cannot be moved.');
@@ -339,7 +339,7 @@ describe('kanban-board: a move whose save is refused', () => {
 
   it('is the same under RTL: back in its column, the reason said', async () => {
     const { container } = await refuse(() => Promise.reject(new Error('Not yours.')), 'rtl');
-    await waitFor(() => expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: 'Card 1' })).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: /Card 1/ })).toBeTruthy());
     expect(container.querySelector('[data-part="board-move-refused"]')!.textContent).toContain('Not yours.');
   });
 });
@@ -382,7 +382,7 @@ describe('kanban-board: answers that arrive late, and saves that have answered',
       await Promise.resolve();
     });
     // The card is in Done: nothing says it "went back", on the board or aloud.
-    expect(within(screen.getByTestId('column-drop-done')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-done')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     expect(container.querySelector('[data-part="board-move-refused"]')).toBeNull();
     expect(container.querySelector('[data-board-liveregion]')!.textContent).not.toContain('Could not move');
     // The latest move's own refusal is still said.
@@ -391,7 +391,7 @@ describe('kanban-board: answers that arrive late, and saves that have answered',
       await Promise.resolve();
     });
     await waitFor(() => expect(container.querySelector('[data-part="board-move-refused"]')!.textContent).toContain('Closed.'));
-    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
   });
 
   it('lets go of a saved move with the next cards to arrive, whatever they say', async () => {
@@ -401,14 +401,14 @@ describe('kanban-board: answers that arrive late, and saves that have answered',
     step('Card 1');
     // Cards that arrive BEFORE the save has answered do not undo the drop.
     rerender(<KanbanBoard cards={[card('1', 'todo')]} columns={COLUMNS} onCardMove={() => save.promise} />);
-    expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     await act(async () => {
       save.resolve({});
       await Promise.resolve();
     });
     // Saved, and the server kept the card where it was (a rule of its own): the next cards are the truth.
     rerender(<KanbanBoard cards={[card('1', 'todo')]} columns={COLUMNS} onCardMove={() => save.promise} />);
-    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     expect(within(screen.getByTestId('column-drop-in_progress')).queryByRole('button')).toBeNull();
   });
 
@@ -421,11 +421,11 @@ describe('kanban-board: answers that arrive late, and saves that have answered',
       await act(async () => {
         await Promise.resolve();
       });
-      expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+      expect(within(screen.getByTestId('column-drop-in_progress')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
       act(() => {
         vi.advanceTimersByTime(SETTLED_OVERRIDE_WAIT_MS);
       });
-      expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+      expect(within(screen.getByTestId('column-drop-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -511,8 +511,8 @@ describe('kanban-swimlane-grid', () => {
         lanes={LANES}
       />,
     );
-    expect(within(screen.getByTestId('cell-drop-growth-todo')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
-    expect(within(screen.getByTestId('cell-drop-platform-done')).getByRole('button', { name: 'Card 2' })).toBeTruthy();
+    expect(within(screen.getByTestId('cell-drop-growth-todo')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
+    expect(within(screen.getByTestId('cell-drop-platform-done')).getByRole('button', { name: /Card 2/ })).toBeTruthy();
   });
 
   it('encode/decode round-trips a cell key', () => {
@@ -539,7 +539,7 @@ describe('kanban-swimlane-grid', () => {
       { lane: 'growth', column: 'todo' },
       { lane: 'platform', column: 'in_progress' },
     );
-    expect(within(screen.getByTestId('cell-drop-platform-in_progress')).getByRole('button', { name: 'Card 1' })).toBeTruthy();
+    expect(within(screen.getByTestId('cell-drop-platform-in_progress')).getByRole('button', { name: /Card 1/ })).toBeTruthy();
   });
 
   it('lines the column headers up with the cells: the header row starts with a space as wide as the lane names', () => {

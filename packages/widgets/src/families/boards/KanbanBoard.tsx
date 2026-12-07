@@ -405,7 +405,6 @@ export function KanbanBoard({
                         card={card}
                         grabbed={moves.isGrabbed(card.id)}
                         {...(locked(card.id) ? { disabled: true, tabbable: onCardOpen !== undefined } : opensByKey ? { ariaDescribedBy: openHintId } : {})}
-                        ariaLabel={card.title}
                         className={`${withMenu ? 'peer ' : ''}cursor-grab rounded-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
                         onKeyDown={(event) => onCardKeyDown(event, card)}
                         {...(onCardOpen === undefined ? {} : { onClick: () => onCardOpen(card.id) })}

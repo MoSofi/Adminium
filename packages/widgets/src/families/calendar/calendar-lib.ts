@@ -250,6 +250,7 @@ export function weekDays(startIso: string, firstJs: number): { key: string; date
 const weekdayFmts = new Map<string, Intl.DateTimeFormat>();
 const monthTitleFmts = new Map<string, Intl.DateTimeFormat>();
 const dayLabelFmts = new Map<string, Intl.DateTimeFormat>();
+const fullDateFmts = new Map<string, Intl.DateTimeFormat>();
 /**
  * Short month names get their OWN cache. `memoFmt` keys on the resolved tag, so
  * two option sets sharing a map would collide on the first tag they see and the
@@ -297,6 +298,15 @@ export function weekdayHeaders(tag: string, firstJs: number): string[] {
 /** "Wednesday, July 15" — weekday + month + day for the agenda header. */
 export function fmtDayLabel(tag: string, date: Date): string {
   return memoFmt(dayLabelFmts, tag, { weekday: 'long', month: 'long', day: 'numeric' }).format(date);
+}
+
+/**
+ * "Wednesday, July 15, 2026": a day cell's accessible name. It holds the day
+ * number in the same digits the cell draws, so the name contains the visible
+ * text (Label in Name, WCAG 2.5.3).
+ */
+export function fmtFullDate(tag: string, date: Date): string {
+  return memoFmt(fullDateFmts, tag, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
 }
 
 /** Short weekday + day for compact column headers ("Wed 15"). */

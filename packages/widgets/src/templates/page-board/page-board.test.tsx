@@ -64,7 +64,7 @@ const recordList = (rows: Record<string, unknown>[]) => ({
 
 /** Keyboard move: grab → ArrowRight ×n → commit (same machinery as a drop). */
 function keyboardMove(cardTitle: string, steps: number) {
-  const card = screen.getByRole('button', { name: cardTitle });
+  const card = screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(cardTitle) });
   fireEvent.keyDown(card, { key: 'Enter' });
   for (let i = 0; i < steps; i += 1) fireEvent.keyDown(card, { key: 'ArrowRight' });
   fireEvent.keyDown(card, { key: 'Enter' });
@@ -134,7 +134,7 @@ describe('PageBoard — kanban', () => {
     render(
       <PageBoard config={boardConfig(KANBAN_CONFIG)} states={{ 'board-1': recordList(ROWS) }} onEvent={onEvent} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Ship exports' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ship exports/ }));
     expect(onEvent).toHaveBeenCalledWith('board-1', {
       type: 'record-open',
       connectionId: CONN,
@@ -744,7 +744,7 @@ describe('PageBoard — what a named board’s headings, cards and note show', (
   ];
   const listed = { status: 'success' as const, data: { rows: DEALS, columns: [{ name: 'expected_close', logicalType: 'date' }, { name: 'entered_stage_at', logicalType: 'timestamptz' }], total: DEALS.length, people: { [U1]: 'Dana Whitlock' } } };
   const STAGES = { status: 'success' as const, columns: [{ id: '1', value: 1, label: 'Proposal', count: 4, total: 'Amount £87,000.00 · Weighted value £43,500.00', badge: '50%' }] };
-  const cardOf = (title: string): HTMLElement => screen.getByRole('button', { name: title });
+  const cardOf = (title: string): HTMLElement => screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(title) });
   const draw = (over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) =>
     render(<PageBoard config={boardConfig({ ...PIPELINE, ...over })} states={{ 'board-1': listed }} boardColumns={STAGES} locale="en-US" formatAmount={(_column, amount) => `£${amount.toFixed(2)}`} {...props} />);
 
@@ -926,12 +926,12 @@ describe('PageBoard — a toolbar, a second money line and what the days are', (
 
   it('draws a card’s second money line after its label, and the days with what they are', () => {
     draw();
-    const card = screen.getByRole('button', { name: 'Desk rows' });
+    const card = screen.getByRole('button', { name: /Desk rows/ });
     expect(within(card).getByText('£52800.00')).toBeDefined();
     expect(card.querySelector('[data-part="board-card-second-amount"]')?.textContent).toBe('w £26400.00');
     expect(within(card).getByText('12 days in stage')).toBeDefined();
     // A row with no second figure draws no second line.
-    const bare = screen.getByRole('button', { name: 'No weight yet' });
+    const bare = screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes('No weight yet') });
     expect(bare.querySelector('[data-part="board-card-second-amount"]')).toBeNull();
     expect(within(bare).getByText('1 day in stage')).toBeDefined();
   });

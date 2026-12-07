@@ -468,9 +468,10 @@ function GanttTaskRow({
             style={{ '--adm-at': `${String(left)}%` }}
           />
         ) : (
+          // Named by its content: the task in hidden text, then the percent it shows (Label in Name,
+          // WCAG 2.5.3). An aria-label would not match, as the percent is drawn twice.
           <button
             type="button"
-            aria-label={label}
             title={label}
             data-testid={`gantt-task-${task.id}`}
             data-start-pct={String(left)}
@@ -479,6 +480,7 @@ function GanttTaskRow({
             className={`absolute top-1/2 start-[var(--adm-at)] z-[1] flex h-[22px] w-[var(--adm-w)] min-w-1.5 -translate-y-1/2 items-center overflow-hidden rounded-[7px] border transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${TINT[tone]} ${onTaskOpen === undefined ? 'cursor-default' : 'cursor-pointer'}`}
             style={{ '--adm-at': `${String(left)}%`, '--adm-w': `${String(width)}%` }}
           >
+            <span className="sr-only">{pct > 0 ? `${task.label} · ` : task.label}</span>
             {pct > 0 ? (
               <MonoText className="whitespace-nowrap ps-2 text-[10px] font-semibold text-fg-muted">{formatPercent(task.pct)}</MonoText>
             ) : null}

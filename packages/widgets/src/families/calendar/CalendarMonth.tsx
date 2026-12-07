@@ -10,6 +10,7 @@ import {
   categoryTone,
   fmtDayNumber,
   fmtEventTime,
+  fmtFullDate,
   fmtMonthTitle,
   firstJsWeekday,
   isoDayKey,
@@ -293,7 +294,9 @@ export function CalendarMonth({
                   type="button"
                   role="gridcell"
                   key={cell.key}
-                  aria-label={cell.key}
+                  // Named by its content (the date in hidden text, then its events), not an aria-label:
+                  // the events are visible text, and Label in Name (WCAG 2.5.3) wants them in the name.
+                  data-date={cell.key}
                   aria-current={isToday ? 'date' : undefined}
                   aria-selected={isSelected}
                   data-part="calendar-day"
@@ -309,7 +312,9 @@ export function CalendarMonth({
                     isSelected ? 'bg-accent-soft' : cell.inMonth ? 'bg-surface hover:bg-surface-2' : 'bg-surface-2 hover:bg-surface-3/60',
                   ].join(' ')}
                 >
+                  <span className="sr-only">{fmtFullDate(tag, cell.date)}</span>
                   <span
+                    aria-hidden="true"
                     className={[
                       'grid size-[22px] shrink-0 place-items-center self-start rounded-full text-[12.5px] font-bold tabular-nums',
                       // One text colour, chosen once: these classes are joined raw (no tailwind-merge).

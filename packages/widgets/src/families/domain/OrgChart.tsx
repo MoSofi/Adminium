@@ -206,7 +206,8 @@ function OrgCard({ entry, tone, locale, collapsible, reportsLabel, onToggle }: O
     <div
       role="treeitem"
       aria-level={entry.depth + 1}
-      aria-label={node.label}
+      // Named by its content (name, role, team, reports), not an aria-label holding the name alone:
+      // all of it is visible text (Label in Name, WCAG 2.5.3).
       {...(expandable ? { 'aria-expanded': !entry.collapsed } : {})}
       data-testid={`org-node-${node.id}`}
       data-depth={entry.depth}
@@ -225,6 +226,7 @@ function OrgCard({ entry, tone, locale, collapsible, reportsLabel, onToggle }: O
     >
       <Avatar
         name={node.label}
+        aria-hidden="true"
         size={isRoot ? 'lg' : 'md'}
         locale={locale}
         {...(node.meta?.avatar === undefined ? {} : { src: node.meta.avatar })}
