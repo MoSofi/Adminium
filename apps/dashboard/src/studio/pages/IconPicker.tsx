@@ -187,7 +187,8 @@ export function IconPicker({ value, onChange, label, testId }: IconPickerProps) 
           type="button"
           variant="outline"
           className="justify-start gap-2"
-          aria-label={label}
+          // Ends with what the button shows (Label in Name, WCAG 2.5.3): "Choose the page icon: file".
+          aria-label={`${label}: ${value === '' ? t('studio:pages.icon.none', 'Choose an icon') : value}`}
           data-testid={testId}
         >
           <Current className="size-4 shrink-0 text-fg-muted" aria-hidden />

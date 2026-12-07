@@ -584,7 +584,7 @@ test('a template in the project’s site-templates is offered on Home and in the
   await expect(note).toHaveCount(0);
 
   // "Start from it": the box's first words, the template with the message; sent, it goes in by its name.
-  await card.getByRole('button', { name: 'Start from harbor-bakery' }).click();
+  await card.getByRole('button', { name: 'Start from it: harbor-bakery' }).click();
   const box = page.getByRole('textbox', { name: 'Describe your app' });
   await expect(box).toHaveValue('Make an app from harbor-bakery.');
   await expect(box).toBeFocused();
