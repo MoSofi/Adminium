@@ -258,7 +258,14 @@
       "tabAddOns": "附加组件",
       "tab": "皮肤",
       "chip": "皮肤",
-      "languageGap": "没有 {language} 版本：使用该语言的顾客会看到皮肤的 {fallback} 文字。"
+      "languageGap": "没有 {language} 版本：使用该语言的顾客会看到皮肤的 {fallback} 文字。",
+      "details": "详情",
+      "version": "版本",
+      "license": "许可",
+      "fonts": "字体",
+      "size": "大小",
+      "shots": "皮肤的图片",
+      "page": "它在目录中的页面"
     }
   },
   "capability": {

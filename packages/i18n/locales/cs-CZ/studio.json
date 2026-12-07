@@ -258,7 +258,14 @@
       "tabAddOns": "Doplňky",
       "tab": "Vzhledy",
       "chip": "Vzhled",
-      "languageGap": "Není v jazyce {language}: zákazníci, kteří ho čtou, uvidí slova vzhledu v jazyce {fallback}."
+      "languageGap": "Není v jazyce {language}: zákazníci, kteří ho čtou, uvidí slova vzhledu v jazyce {fallback}.",
+      "details": "Podrobnosti",
+      "version": "Verze",
+      "license": "Licence",
+      "fonts": "Písma",
+      "size": "Velikost",
+      "shots": "Obrázky vzhledu",
+      "page": "Jeho stránka v katalogu"
     }
   },
   "capability": {

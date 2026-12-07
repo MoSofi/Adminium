@@ -258,7 +258,14 @@
       "tabAddOns": "Add-ons",
       "tab": "Skins",
       "chip": "Skin",
-      "languageGap": "Not in {language}: shoppers reading it see the skin’s {fallback} words."
+      "languageGap": "Not in {language}: shoppers reading it see the skin’s {fallback} words.",
+      "details": "Details",
+      "version": "Version",
+      "license": "Licence",
+      "fonts": "Fonts",
+      "size": "Size",
+      "shots": "Pictures of the skin",
+      "page": "Its page in the catalog"
     }
   },
   "capability": {

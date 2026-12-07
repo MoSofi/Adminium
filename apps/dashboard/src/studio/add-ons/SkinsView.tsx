@@ -132,6 +132,41 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
                       </p>
                     )}
                     <p className="text-xs text-fg-subtle">{fitLine(skin)}</p>
+                    <details className="text-xs">
+                      <summary className="cursor-pointer text-fg-muted">{t('studio:addOns.skins.details', 'Details')}</summary>
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        <dt className="text-fg-subtle">{t('studio:addOns.skins.version', 'Version')}</dt>
+                        <dd>{skin.version}</dd>
+                        <dt className="text-fg-subtle">{t('studio:addOns.skins.license', 'Licence')}</dt>
+                        <dd>{skin.license}</dd>
+                        {skin.fonts.length > 0 && (
+                          <>
+                            <dt className="text-fg-subtle">{t('studio:addOns.skins.fonts', 'Fonts')}</dt>
+                            <dd>{skin.fonts.map((f) => `${f.family} (${f.license})`).join(', ')}</dd>
+                          </>
+                        )}
+                        {skin.size !== null && (
+                          <>
+                            <dt className="text-fg-subtle">{t('studio:addOns.skins.size', 'Size')}</dt>
+                            <dd>{`${String(Math.max(1, Math.round(skin.size / 1024)))} KB`}</dd>
+                          </>
+                        )}
+                      </dl>
+                      {skin.shots.length > 1 && (
+                        <ul className="mt-2 grid grid-cols-3 gap-2" aria-label={t('studio:addOns.skins.shots', 'Pictures of the skin')}>
+                          {skin.shots.slice(1, 7).map((shot) => (
+                            <li key={shot.src}>
+                              <img src={shot.thumb ?? shot.src} alt={shot.label === undefined ? '' : localized(shot.label, language())} className="aspect-video w-full rounded-xl object-cover" loading="lazy" />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {skin.page !== '' && (
+                        <a className="mt-2 inline-block underline" href={skin.page} target="_blank" rel="noopener noreferrer">
+                          {t('studio:addOns.skins.page', 'Its page in the catalog')}
+                        </a>
+                      )}
+                    </details>
                     {skin.fit.fits && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {!installed && (

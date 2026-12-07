@@ -268,7 +268,14 @@ export default {
       "tabAddOns": "Tilføjelser",
       "tab": "Skins",
       "chip": "Skin",
-      "languageGap": "Ikke på {language}: kunder, der læser det, ser skinnets ord på {fallback}."
+      "languageGap": "Ikke på {language}: kunder, der læser det, ser skinnets ord på {fallback}.",
+      "details": "Detaljer",
+      "version": "Version",
+      "license": "Licens",
+      "fonts": "Skrifttyper",
+      "size": "Størrelse",
+      "shots": "Billeder af skinnet",
+      "page": "Dets side i kataloget"
     }
   },
   "capability": {

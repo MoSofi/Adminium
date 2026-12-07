@@ -26819,6 +26819,10 @@
     "status": "mt",
     "srcHash": "aedb530ec63c"
   },
+  "studio.addOns.skins.details": {
+    "status": "mt",
+    "srcHash": "dc3decbb9384"
+  },
   "studio.addOns.skins.empty": {
     "status": "mt",
     "srcHash": "cc300e68e6de"
@@ -26835,6 +26839,10 @@
     "status": "mt",
     "srcHash": "c724782af11c"
   },
+  "studio.addOns.skins.fonts": {
+    "status": "mt",
+    "srcHash": "ffe688a50143"
+  },
   "studio.addOns.skins.install": {
     "status": "mt",
     "srcHash": "fd6c3ebf7bef"
@@ -26850,6 +26858,10 @@
   "studio.addOns.skins.languages": {
     "status": "mt",
     "srcHash": "c9801b506d9e"
+  },
+  "studio.addOns.skins.license": {
+    "status": "src",
+    "srcHash": "fef8e889dc3b"
   },
   "studio.addOns.skins.listLabel": {
     "status": "mt",
@@ -26879,6 +26891,10 @@
     "status": "mt",
     "srcHash": "2b43693e28e2"
   },
+  "studio.addOns.skins.page": {
+    "status": "mt",
+    "srcHash": "aacd1de17dea"
+  },
   "studio.addOns.skins.preview": {
     "status": "mt",
     "srcHash": "54b66b3bc808"
@@ -26886,6 +26902,14 @@
   "studio.addOns.skins.publishedBy": {
     "status": "mt",
     "srcHash": "d5209f65ed54"
+  },
+  "studio.addOns.skins.shots": {
+    "status": "mt",
+    "srcHash": "827d61b5fafc"
+  },
+  "studio.addOns.skins.size": {
+    "status": "mt",
+    "srcHash": "b7152342a267"
   },
   "studio.addOns.skins.stale": {
     "status": "mt",
@@ -26938,6 +26962,10 @@
   "studio.addOns.skins.updated": {
     "status": "mt",
     "srcHash": "d73c72827759"
+  },
+  "studio.addOns.skins.version": {
+    "status": "mt",
+    "srcHash": "2da600bf9404"
   },
   "studio.addOns.skins.withdrawn": {
     "status": "mt",

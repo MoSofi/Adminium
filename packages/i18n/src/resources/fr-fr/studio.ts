@@ -268,7 +268,14 @@ export default {
       "tabAddOns": "Modules",
       "tab": "Habillages",
       "chip": "Habillage",
-      "languageGap": "Pas en {language} : les clients qui le lisent voient les mots de l’habillage en {fallback}."
+      "languageGap": "Pas en {language} : les clients qui le lisent voient les mots de l’habillage en {fallback}.",
+      "details": "Détails",
+      "version": "Version",
+      "license": "Licence",
+      "fonts": "Polices",
+      "size": "Taille",
+      "shots": "Images de l’habillage",
+      "page": "Sa page dans le catalogue"
     }
   },
   "capability": {

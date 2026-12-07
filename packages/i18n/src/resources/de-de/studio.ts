@@ -268,7 +268,14 @@ export default {
       "tabAddOns": "Add-ons",
       "tab": "Skins",
       "chip": "Skin",
-      "languageGap": "Nicht auf {language}: Kundschaft, die es liest, sieht die Wörter des Skins auf {fallback}."
+      "languageGap": "Nicht auf {language}: Kundschaft, die es liest, sieht die Wörter des Skins auf {fallback}.",
+      "details": "Details",
+      "version": "Version",
+      "license": "Lizenz",
+      "fonts": "Schriften",
+      "size": "Größe",
+      "shots": "Bilder des Skins",
+      "page": "Seine Seite im Katalog"
     }
   },
   "capability": {
