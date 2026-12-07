@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "Søg…",
     "notifications": "Notifikationer",
+    "notificationsUnread": "Notifikationer, {count} ulæste",
     "notificationsLoading": "Indlæser notifikationer",
     "notificationsError": "Notifikationerne kunne ikke indlæses.",
     "notificationsEmpty": "Du er helt ajour.",

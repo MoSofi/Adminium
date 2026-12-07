@@ -58,9 +58,9 @@ async function board(props: Partial<BoardProps> = {}): Promise<void> {
   });
 }
 
-const card = (title: string): HTMLElement => screen.getByRole('button', { name: title });
+const card = (title: string): HTMLElement => screen.getByRole('button', { name: (name, el) => el.hasAttribute('data-board-card') && name.includes(title) });
 const column = (id: string): HTMLElement => host.querySelector<HTMLElement>(`[data-board-column="${id}"]`)!;
-const titlesIn = (id: string): string[] => [...column(id).querySelectorAll('[data-board-card]')].map((el) => el.getAttribute('aria-label') ?? '');
+const titlesIn = (id: string): string[] => [...column(id).querySelectorAll('[data-board-card]')].map((el) => el.querySelector('[data-part="board-card-title"]')?.textContent ?? '');
 const said = (): string => host.querySelector('[data-board-liveregion]')?.textContent?.replace('​', '') ?? '';
 
 /** Picks a card up, steps it sideways and drops it; back once the save's answer has been heard. */

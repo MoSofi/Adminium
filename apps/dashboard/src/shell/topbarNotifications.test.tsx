@@ -143,7 +143,7 @@ describe('the notification bell in the real Topbar', () => {
     renderTopbar();
     await screen.findByText('1');
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Notifications' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Notifications/ }));
 
     // The real /me/notifications rows — title + body — render in the popover.
     expect(await screen.findByText('Report ready: Weekly customers')).toBeDefined();
@@ -164,7 +164,7 @@ describe('the notification bell in the real Topbar', () => {
     await screen.findByText('1');
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    await user.click(screen.getByRole('button', { name: /^Notifications/ }));
     await user.click(await screen.findByText('Report ready: Weekly customers'));
 
     expect(historyPush).toHaveBeenCalledWith('/exports');
@@ -187,7 +187,7 @@ describe('the notification bell in the real Topbar', () => {
     await screen.findByText('1');
     const user = userEvent.setup();
     const follow = async (title: string): Promise<void> => {
-      await user.click(screen.getByRole('button', { name: 'Notifications' }));
+      await user.click(screen.getByRole('button', { name: /^Notifications/ }));
       await user.click(await screen.findByText(title));
     };
 
@@ -209,7 +209,7 @@ describe('the notification bell in the real Topbar', () => {
     stubFetch({ items: [], unreadCount: 0, nextCursor: null });
     renderTopbar();
 
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Notifications' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Notifications/ }));
 
     expect(await screen.findByText('You’re all caught up.')).toBeDefined();
     // The stale deferral copy, which named a milestone, is gone for good.
@@ -220,7 +220,7 @@ describe('the notification bell in the real Topbar', () => {
     stubFetch(FEED);
     renderTopbar();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    await user.click(await screen.findByRole('button', { name: /^Notifications/ }));
 
     await user.click(await screen.findByRole('button', { name: 'Notification settings' }));
 

@@ -130,7 +130,7 @@ describe('the picture dialog', () => {
     const grid = await screen.findByRole('listbox', { name: 'Pictures for Hero' });
     expect(calls.find((call) => call.url.includes('/pictures/search'))?.url).toContain('q=fried+chicken');
     const tiles = within(grid).getAllByRole('option');
-    expect(tiles[0]?.getAttribute('aria-label')).toBe('Fried chicken on a board by Maya Lind, Credit needed');
+    expect(screen.getByRole('option', { name: 'Fried chicken on a board by Maya Lind, Credit needed' })).toBe(tiles[0]);
     fireEvent.keyDown(grid, { key: 'Enter' });
     const pane = await screen.findByRole('region', { name: 'Fried chicken on a board' });
     expect(within(pane).getByText('Credit needed')).toBeTruthy();
@@ -212,7 +212,7 @@ describe('the picture dialog', () => {
     // The host's licence can be ticked off, by its source's name.
     expect((screen.getByRole('checkbox', { name: 'Pixabay licence' }) as HTMLInputElement).checked).toBe(true);
     const grid = screen.getByRole('listbox', { name: 'Pictures for Hero' });
-    expect(within(grid).getAllByRole('option')[0]?.getAttribute('aria-label')).toBe('cake, bakery, sweet by ana_bakes, Pixabay licence');
+    expect(within(grid).getByRole('option', { name: 'cake, bakery, sweet by ana_bakes, Pixabay licence' })).toBe(within(grid).getAllByRole('option')[0]);
     fireEvent.keyDown(grid, { key: 'Enter' });
     const pane = await screen.findByRole('region', { name: 'cake, bakery, sweet' });
     expect(within(pane).getByText('Pixabay licence')).toBeTruthy();

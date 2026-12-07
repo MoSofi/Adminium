@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4263 entries. */
+/** `namespace:key` — 4260 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -844,9 +844,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:theme.toLight',
   'common:topbar.notifications',
   'common:topbar.notificationsLoading',
+  'common:topbar.notificationsUnread',
   'common:topbar.search',
   'common:topbar.toggleSidebar',
-  'common:topbar.userMenu',
   'common:undo.done',
   'common:undo.failed',
   'common:views.baseView',
@@ -1210,10 +1210,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:template.listLabel',
   'designer:template.remove',
   'designer:template.sendWaits',
-  'designer:template.startFrom',
   'designer:topbar.dashboard',
   'designer:topbar.home',
-  'designer:topbar.language',
   'designer:topbar.toDark',
   'designer:topbar.toLight',
   'designer:turn.putBackDone',
@@ -4112,7 +4110,6 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'ui:widgets.forms.filterChipBar.a11yLabel',
   'ui:widgets.forms.filterChipBar.all',
   'ui:widgets.forms.flowBuilder.remove',
-  'ui:widgets.forms.inlineEditableField.edit',
   'ui:widgets.forms.inlineEditableField.valueLabel',
   'ui:widgets.forms.modalWizard.closeLabel',
   'ui:widgets.forms.modalWizard.done',

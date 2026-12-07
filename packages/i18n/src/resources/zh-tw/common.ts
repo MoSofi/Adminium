@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "搜尋…",
     "notifications": "通知",
+    "notificationsUnread": "通知，{count} 則未讀",
     "notificationsLoading": "正在載入通知",
     "notificationsError": "無法載入通知。",
     "notificationsEmpty": "沒有新通知。",

@@ -192,6 +192,7 @@ export default {
   "topbar": {
     "search": "بحث…",
     "notifications": "الإشعارات",
+    "notificationsUnread": "الإشعارات، غير المقروءة: {count}",
     "notificationsLoading": "جارٍ تحميل الإشعارات",
     "notificationsError": "تعذّر تحميل الإشعارات.",
     "notificationsEmpty": "لا إشعارات جديدة.",
