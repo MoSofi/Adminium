@@ -57,9 +57,16 @@ export function fontsourcePackage(family: string): string {
   return `@fontsource/${family.trim().toLowerCase().replace(/\s+/g, '-')}`;
 }
 
-/** A family's OFL text file name: `OFL-Playfair-Display.txt`. */
+/** A family's OFL text file name, as the shops' own skins name theirs (Fernlight's `OFL-DMSerifDisplay.txt`): `OFL-PlayfairDisplay.txt`. */
 export function oflFileName(family: string): string {
-  return `OFL-${family.trim().replace(/\s+/g, '-')}.txt`;
+  return `OFL-${family.trim().replace(/\s+/g, '')}.txt`;
+}
+
+/** Whether a `fonts/` text is the OFL text of a family, however its name is spelled (`OFL-DM-Serif-Display.txt`, `OFL-DMSerifDisplay.txt`). */
+export function isOflFileOf(file: string, family: string): boolean {
+  const name = /^(?:.*\/)?OFL-(.+)\.txt$/i.exec(file)?.[1];
+  const fold = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return name !== undefined && fold(name) === fold(family);
 }
 
 /**

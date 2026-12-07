@@ -7,11 +7,11 @@
  * the app's served build speaks: what must be fixed, what should, and what is
  * only a note. The CSS is read in the person's browser, by the preview.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { SkinContract } from '@adminium/skin-kit';
-import { reviewSkin, type ReviewFinding } from '@adminium/skin-kit/testing';
+import { familyKey, type SkinContract } from '@adminium/skin-kit';
+import { faceList, readFontFile, reviewSkin, type ReviewFinding } from '@adminium/skin-kit/testing';
 
 import { readSkinFolder } from '../../project/skins/skin-folder.js';
 import { JailError } from '../jail.js';
@@ -19,7 +19,7 @@ import type { Skills } from '../skills.js';
 import type { DesignerSession } from '../session-store.js';
 import type { DesignerTool, ToolOutcome } from '../tool-types.js';
 import { cssFileOf, cssRefusals, folderAssets, patchSkinTokens, problemLines, problemsOf, problemsUnder, readSkinDoc, wordGaps, type SkinDoc } from './edit.js';
-import { fetchFont, FontError, oflFileName, type FontFetcher } from './fonts.js';
+import { fetchFont, FontError, isOflFileOf, oflFileName, type FontFetcher } from './fonts.js';
 import { createSkinJail, SKINS_DIR } from './jail.js';
 import { filesMark, renderedInWords, type RenderedReports } from './rendered.js';
 import { stagedFiles } from './staged.js';
@@ -100,6 +100,68 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
   };
   const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
+  const sourcesPath = join(deps.root, SKINS_DIR, target.folder, 'SOURCES.txt');
+  /** SOURCES.txt without the lines of these font files. */
+  const dropSources = (files: readonly string[]): boolean => {
+    if (files.length === 0 || !existsSync(sourcesPath)) return false;
+    const lines = readFileSync(sourcesPath, 'utf8').split('\n');
+    const kept = lines.filter((line) => !files.some((file) => line.startsWith(`${file} `)));
+    if (kept.length === lines.length) return false;
+    jail.write(`${jail.root}/SOURCES.txt`, kept.join('\n'));
+    return true;
+  };
+  /** The plain files of the skin's `fonts/` folder (`fonts/<name>`); none when there is no such folder. */
+  const fontFolder = (): string[] => {
+    const dir = join(deps.root, SKINS_DIR, target.folder, 'fonts');
+    if (!existsSync(dir) || !lstatSync(dir).isDirectory()) return [];
+    return readdirSync(dir, { withFileTypes: true })
+      .flatMap((entry) => (entry.isFile() ? [`fonts/${entry.name}`] : []))
+      .sort();
+  };
+  /** The families a font file names itself by (empty when it can't be read). */
+  const familiesOf = (file: string): string[] => {
+    try {
+      const report = readFontFile(readFileSync(join(deps.root, SKINS_DIR, target.folder, ...file.split('/'))));
+      return [...(report.typographic === null ? [] : [report.typographic]), ...report.families];
+    } catch {
+      return [];
+    }
+  };
+  /**
+   * After a font came in: the font files no face names any more go, with their SOURCES.txt lines, and the OFL texts
+   * of the families they were (or a second spelling of a family's OFL text). What a face still uses stays.
+   */
+  const sweepFonts = (before: SkinDoc, after: SkinDoc): string[] => {
+    const faces = after.faces ?? [];
+    const used = new Set(faces.map((face) => face.file));
+    const families = [...new Set(faces.map((face) => String(face.family)))];
+    const gone = new Set((before.faces ?? []).map((face) => String(face.family)).filter((family) => !families.includes(family)));
+    const files = fontFolder();
+    const removed: string[] = [];
+    const remove = (file: string): void => {
+      try {
+        jail.delete(`${jail.root}/${file}`);
+        removed.push(file);
+      } catch (error) {
+        if (!(error instanceof JailError)) throw error;
+      }
+    };
+    for (const file of files.filter((one) => one.endsWith('.woff2') && !used.has(one))) {
+      for (const family of familiesOf(file)) gone.add(family);
+      remove(file);
+    }
+    for (const file of files.filter((one) => /^fonts\/OFL-.+\.txt$/i.test(one))) {
+      const of = families.find((family) => isOflFileOf(file, family));
+      if (of !== undefined) {
+        if (file !== `fonts/${oflFileName(of)}` && files.includes(`fonts/${oflFileName(of)}`)) remove(file);
+      } else if ([...gone].some((family) => isOflFileOf(file, family))) {
+        remove(file);
+      }
+    }
+    dropSources(removed.filter((file) => file.endsWith('.woff2')));
+    return removed;
+  };
+
   return [
     ...(deps.offer === undefined ? [] : [deps.offer]),
     {
@@ -160,16 +222,36 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
     },
     {
       name: 'delete_file',
-      description: 'Delete one CSS file of the skin (a slot you no longer style). skin.json is never deleted.',
+      description: 'Delete one file of the skin: a css/ file (a slot you no longer style), or a font file or OFL text under fonts/ that no face uses (a font you replaced). skin.json is never deleted.',
       inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false },
       running: (input) => `Deleting ${shown(String(input['path'] ?? ''))}`,
       run: async (input) => {
         const path = str(input, 'path');
         if (path === null) return refused('Give the "path" to delete.', 'Deleted nothing');
         return jailed(`Could not delete ${shown(path)}`, () => {
-          if (!/^css\//.test(jail.inner(path))) return refused('Only a css/ file of the skin is deleted here.', `Kept ${shown(path)}`);
+          const inner = jail.inner(path);
+          if (!/^(css|fonts)\//.test(inner)) return refused('Only a css/ file or a fonts/ file of the skin is deleted here.', `Kept ${shown(path)}`);
+          if (inner.startsWith('fonts/')) {
+            let doc: SkinDoc;
+            try {
+              doc = readSkinDoc(deps.root, target.folder);
+            } catch (error) {
+              if (error instanceof SyntaxError) return refused(`skin.json is not readable JSON (${error.message}), so which faces use ${inner} can't be told: write skin.json again whole first.`, `Kept ${shown(path)}`);
+              throw error;
+            }
+            const faces = doc.faces ?? [];
+            const naming = faces.filter((face) => face.file === inner);
+            if (naming.length > 0) return refused(`${inner} is the file of ${naming[0]?.family ?? 'a face'} in skin.json's faces: take that face out of faces first (or bring another font with use_font, which replaces it).`, `Kept ${shown(path)}`);
+            if (inner.endsWith('.txt')) {
+              const others = fontFolder().filter((file) => file !== inner && file.endsWith('.txt'));
+              const of = faces.find((face) => isOflFileOf(inner, String(face.family)));
+              const stillNeeded = of !== undefined ? !others.some((file) => isOflFileOf(file, String(of.family))) : faces.length > 0 && others.length === 0;
+              if (stillNeeded) return refused(`${inner} is the OFL text of ${of?.family ?? 'the skin’s fonts'}, which a face still uses: it stays while that font does.`, `Kept ${shown(path)}`);
+            }
+          }
           jail.delete(path);
-          return text(`Deleted ${jail.root}/${jail.inner(path)}.`, `Deleted ${shown(path)}`);
+          const sourced = inner.endsWith('.woff2') && dropSources([inner]);
+          return text(`Deleted ${jail.root}/${inner}${sourced ? ', and its SOURCES.txt line' : ''}.`, `Deleted ${shown(path)}`);
         });
       },
     },
@@ -222,26 +304,31 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
             throw error;
           }
           const doc = readSkinDoc(deps.root, target.folder);
-          const others = (doc.faces ?? []).filter((face) => face.family !== font.family);
-          if (others.length + font.faces.length > 8) return refused(`A skin carries at most 8 faces, and this would make ${String(others.length + font.faces.length)}. Bring fewer weights, or drop a font.`, 'Font not added');
-          for (const face of font.faces) jail.writeBytes(face.file, face.bytes);
-          jail.writeBytes(`fonts/${oflFileName(font.family)}`, Buffer.from(font.license, 'utf8'));
-          const sourcesPath = join(deps.root, SKINS_DIR, target.folder, 'SOURCES.txt');
-          const kept = existsSync(sourcesPath) ? readFileSync(sourcesPath, 'utf8').split('\n').filter((line) => !font.faces.some((face) => line.startsWith(`${face.file} `))) : [];
-          jail.write(`${jail.root}/SOURCES.txt`, `${[...kept.filter((line) => line !== ''), ...font.faces.map((face) => `${face.file} ${face.source}`)].join('\n')}\n`);
           const uses = Array.isArray(input['use']) ? (input['use'] as unknown[]).filter((u): u is string => u === 'display' || u === 'heading' || u === 'text') : [];
           const generic = /mono/i.test(font.family) ? 'monospace' : /serif|lora|garamond|playfair|merriweather|baskerville|caslon/i.test(font.family) && !/sans/i.test(font.family) ? 'serif' : 'sans-serif';
           const light = { ...(doc.tokens?.light ?? {}) };
+          const dark = { ...(doc.tokens?.dark ?? {}) };
+          // The families the face tokens it takes over named: one no face token names after this is replaced, and goes.
+          const replaced = new Set(uses.flatMap((use) => [...faceList(light[`--font-${use}`] ?? ''), ...faceList(dark[`--font-${use}`] ?? '')]));
           for (const use of uses) light[`--font-${use}`] = `"${font.family}", ${generic}`;
+          const named = new Set([light, dark].flatMap((theme) => Object.entries(theme).flatMap(([token, value]) => (token.startsWith('--font-') && typeof value === 'string' ? faceList(value) : []))));
+          const others = (doc.faces ?? []).filter((face) => familyKey(String(face.family)) !== familyKey(font.family) && !(replaced.has(familyKey(String(face.family))) && !named.has(familyKey(String(face.family)))));
+          if (others.length + font.faces.length > 8) return refused(`A skin carries at most 8 faces, and this would make ${String(others.length + font.faces.length)}. Bring fewer weights, or drop a font.`, 'Font not added');
+          for (const face of font.faces) jail.writeBytes(face.file, face.bytes);
+          jail.writeBytes(`fonts/${oflFileName(font.family)}`, Buffer.from(font.license, 'utf8'));
+          const kept = existsSync(sourcesPath) ? readFileSync(sourcesPath, 'utf8').split('\n').filter((line) => !font.faces.some((face) => line.startsWith(`${face.file} `))) : [];
+          jail.write(`${jail.root}/SOURCES.txt`, `${[...kept.filter((line) => line !== ''), ...font.faces.map((face) => `${face.file} ${face.source}`)].join('\n')}\n`);
           const next: SkinDoc = {
             ...doc,
             faces: [...others, ...font.faces.map((face) => ({ family: face.family, file: face.file, weight: String(face.weight), ...(face.style === 'italic' ? { style: 'italic' as const } : {}) }))],
-            tokens: { light, dark: { ...(doc.tokens?.dark ?? {}) } },
+            tokens: { light, dark },
           };
           writeDoc(next);
+          // The files of a family this font replaced, that no face uses now, go: never left for the person to delete.
+          const swept = sweepFonts(doc, next);
           const left = problemsUnder(problemsOf(next, contract, folderAssets(deps.root, target.folder)), 'faces', 'tokens');
           return text(
-            `Brought ${font.family} (${font.faces.map((face) => `${String(face.weight)}${face.style === 'italic' ? ' italic' : ''}`).join(', ')}) from ${font.from}, with its OFL text.${uses.length === 0 ? ' It is no face token yet: set --font-display, --font-heading or --font-text to it with set_skin_tokens.' : ` It is now ${uses.map((use) => `--font-${use}`).join(', ')}.`}${left.length === 0 ? '' : `\nTo fix:\n${problemLines(left)}`}`,
+            `Brought ${font.family} (${font.faces.map((face) => `${String(face.weight)}${face.style === 'italic' ? ' italic' : ''}`).join(', ')}) from ${font.from}, with its OFL text.${uses.length === 0 ? ' It is no face token yet: set --font-display, --font-heading or --font-text to it with set_skin_tokens.' : ` It is now ${uses.map((use) => `--font-${use}`).join(', ')}.`}${swept.length === 0 ? '' : ` Took out what no face uses now: ${swept.join(', ')}.`}${left.length === 0 ? '' : `\nTo fix:\n${problemLines(left)}`}`,
             `Added the font ${font.family}`,
           );
         }),
