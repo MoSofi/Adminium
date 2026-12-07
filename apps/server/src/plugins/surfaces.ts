@@ -271,6 +271,12 @@ export interface SurfacesPluginOptions {
   packageReviews?: PackageReviews | undefined;
   /** Whether a request came in on the preview's own address (`designer/live-preview.ts`). */
   onPreviewHost?: ((request: FastifyRequest) => boolean) | undefined;
+  /**
+   * `ADMINIUM_OPERATOR_ORIGIN`: the operator's own admin page, which may frame
+   * a held skin's preview for the person checking it, and nothing else on the
+   * preview's address. Absent ⇒ only the instance's own addresses frame it.
+   */
+  operatorOrigin?: string | null | undefined;
 }
 
 /** The value of one cookie of a request, read from its header. */
@@ -1723,7 +1729,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * (anywhere else it is no page), once. It sets the preview's cookie for
      * that app's customer side and sends the renderer on to its first page.
      * No session is read on that address but the preview user's, so whoever
-     * opens it is a viewer with no role.
+     * opens it is a viewer with no role. Spent inside a frame (the operator's
+     * admin page, another site), the cookie is made for that frame: a Lax one
+     * is neither kept nor sent there, and `Partitioned` keeps it to frames
+     * under that page.
      */
     app.addHook('onRequest', async (request, reply) => {
       if (request.method !== 'GET') return;
@@ -1736,15 +1745,42 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if (!/^[A-Za-z0-9_-]{20,100}$/.test(ticket)) return gone();
       const opened = reviews.redeem(ticket);
       if (opened === null) return gone();
-      const secure = request.protocol === 'https' ? '; Secure' : '';
+      const dest = request.headers['sec-fetch-dest'];
+      const framed = dest === 'iframe' || dest === 'frame';
+      // `None` needs `Secure`, which browsers allow on `localhost` over plain http too.
+      const site = framed ? 'SameSite=None; Secure; Partitioned' : `SameSite=Lax${request.protocol === 'https' ? '; Secure' : ''}`;
       const maxAge = Math.max(1, Math.floor((opened.session.expiresAt - Date.now()) / 1000));
       return reply
         .code(303)
         .header('cache-control', 'no-store')
-        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; SameSite=Lax${secure}`)
+        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; ${site}`)
         .header('location', opened.session.path)
         .send();
     });
+
+    /*
+     * THE OPERATOR'S FRAME OF A HELD SKIN'S PREVIEW. The person who checks a
+     * held package looks at it on the operator's own admin page
+     * (`ADMINIUM_OPERATOR_ORIGIN`), another site from the preview's. So a page
+     * of that app's customer side, asked on the preview's address with a
+     * preview cookie that is still good, may also be framed by that one
+     * origin. Nothing else there is: not the Designer's preview, not the staff
+     * side, not a page asked without the cookie.
+     */
+    const operatorOrigin = opts.operatorOrigin ?? null;
+    if (operatorOrigin !== null) {
+      app.addHook('onSend', async (request, reply, payload) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return payload;
+        const policy = reply.getHeader('content-security-policy');
+        if (typeof policy !== 'string' || !/frame-ancestors [^;]*/.test(policy)) return payload;
+        const customer = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer(?:\/|$)/.exec(pathOf(request.url));
+        if (customer === null || customer[2] === 'staff' || customer[2] === 'customer') return payload;
+        if ((await skinPreviewOf(request, customer[1]!)) === null) return payload;
+        reply.header('content-security-policy', policy.replace(/frame-ancestors ([^;]*)/, (_all, list: string) => `frame-ancestors ${list.trim()} ${operatorOrigin}`));
+        reply.removeHeader('x-frame-options');
+        return payload;
+      });
+    }
 
     /*
      * A SHOP'S OWN SKIN FILES, before any page or SPA

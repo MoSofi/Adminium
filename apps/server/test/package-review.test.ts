@@ -13,7 +13,8 @@
  *  - an installed skin with no verdict (restored, put back, from before the
  *    switch) is not served to visitors, and is told to the operator at start;
  *  - the preview ticket opens once, on the preview's address only, for that
- *    app's customer side only, and ends;
+ *    app's customer side only, and ends; the operator's own admin page may
+ *    frame that preview, and nothing else there;
  *  - a day's uploads are capped; verdicts are never archived.
  */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -353,6 +354,7 @@ function skinTarball(name: string, version = '1.0.0'): Uint8Array {
 
 const PUBLIC = 'shop.example.com';
 const PREVIEW = 'shop.preview-example.net';
+const OPERATOR = 'https://operator.example.org';
 let dist: string;
 let surfacesDir: string;
 let surfaces: HostedSurface[];
@@ -440,11 +442,11 @@ for (const engine of META_ENGINES) {
       expect((await skinOf(PUBLIC))?.version).toBe('1.0.0');
     });
 
-    it('opens a held version once, on the preview address only, for that shop only, while the live one stays', async () => {
+    /** The live 1.0.0 passed, 1.1.0 held and waiting, and the operator's preview ticket for it. */
+    async function heldPreview(env: Record<string, string>) {
       const held = skinTarball('Kiln', '1.1.0');
-      const { meta } = await shop(REVIEW, held);
+      const { meta } = await shop(env, held);
       const reviews = server!.packageReviews;
-      // The live 1.0.0 passed; 1.1.0 waits.
       await reviews.sweep([{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0' }]);
       const [live] = await packageReviewsRepo(meta).list();
       await reviews.verdict(live!.id, { verdict: 'pass', sha512: live!.sha512, reason: null }, REQUEST);
@@ -457,7 +459,11 @@ for (const engine of META_ENGINES) {
         customerMounts: async () => ['/apps/shop/customer/'],
         previewOrigin: `https://${PREVIEW}`,
       });
-      const preview = await packages.preview(waiting!.id);
+      return { reviews, waiting: waiting!, preview: await packages.preview(waiting!.id) };
+    }
+
+    it('opens a held version once, on the preview address only, for that shop only, while the live one stays', async () => {
+      const { reviews, waiting, preview } = await heldPreview(REVIEW);
       expect(preview.open).toBe(`https://${PREVIEW}/_package-preview/${preview.ticket}`);
       expect(preview.pages).toEqual([`https://${PREVIEW}/apps/shop/customer/`]);
 
@@ -469,6 +475,8 @@ for (const engine of META_ENGINES) {
       const setCookie = String(opened.headers['set-cookie']);
       expect(setCookie).toContain('HttpOnly');
       expect(setCookie).toContain('Path=/apps/shop/');
+      expect(setCookie).toContain('SameSite=Lax');
+      expect(setCookie).not.toContain('Partitioned');
       const cookie = setCookie.split(';')[0]!;
       expect(cookie.startsWith(`${PREVIEW_COOKIE}=`)).toBe(true);
       // Once.
@@ -486,8 +494,42 @@ for (const engine of META_ENGINES) {
       expect((await skinOf(PREVIEW))?.version).toBe('1.0.0');
 
       // A verdict ends the preview.
-      await reviews.verdict(waiting!.id, { verdict: 'refuse', sha512: waiting!.sha512, reason: 'No.' }, REQUEST);
+      await reviews.verdict(waiting.id, { verdict: 'refuse', sha512: waiting.sha512, reason: 'No.' }, REQUEST);
       expect((await skinOf(PREVIEW, cookie))?.version).toBe('1.0.0');
+      // With no operator origin, nobody else may frame it.
+      expect(String((await get('/apps/shop/customer/', PREVIEW, cookie)).headers['content-security-policy'])).not.toContain(OPERATOR);
+    });
+
+    it('lets the operator’s admin page frame the held preview, and nothing else on the preview’s address', async () => {
+      const { reviews, waiting, preview } = await heldPreview({ ...REVIEW, ADMINIUM_OPERATOR_ORIGIN: OPERATOR });
+      // Spent inside the operator's frame, another site: only a SameSite=None (so Secure), partitioned cookie is kept there.
+      const opened = await server!.inject({ method: 'GET', url: `/_package-preview/${preview.ticket}`, headers: { host: PREVIEW, 'sec-fetch-dest': 'iframe' } });
+      expect(opened.statusCode).toBe(303);
+      const setCookie = String(opened.headers['set-cookie']);
+      expect(setCookie).toContain('HttpOnly; SameSite=None; Secure; Partitioned');
+      expect(setCookie).toContain('Path=/apps/shop/');
+      const cookie = setCookie.split(';')[0]!;
+      const policyOf = async (url: string, host: string, withCookie?: string) => {
+        const res = await get(url, host, withCookie);
+        return { policy: String(res.headers['content-security-policy']), frameOptions: res.headers['x-frame-options'], status: res.statusCode };
+      };
+
+      const framed = await policyOf('/apps/shop/customer/', PREVIEW, cookie);
+      expect(framed.status).toBe(200);
+      expect(framed.policy).toMatch(/frame-ancestors 'self' https:\/\/shop\.example\.com https:\/\/operator\.example\.org(;|$)/);
+      expect(framed.frameOptions).toBeUndefined();
+      expect((await policyOf('/apps/shop/customer/basket', PREVIEW, cookie)).policy).toContain(OPERATOR);
+      // Not without the cookie, not the staff side, not the Designer's preview, not the shop's own address.
+      expect((await policyOf('/apps/shop/customer/', PREVIEW)).policy).not.toContain(OPERATOR);
+      expect((await policyOf('/apps/shop/customer/', PREVIEW, `${PREVIEW_COOKIE}=not-a-preview`)).policy).not.toContain(OPERATOR);
+      expect((await policyOf('/apps/shop/staff/', PREVIEW, cookie)).policy).not.toContain(OPERATOR);
+      expect((await policyOf('/api/v1/system/info', PREVIEW, cookie)).policy).not.toContain(OPERATOR);
+      const own = await policyOf('/apps/shop/customer/', PUBLIC, cookie);
+      expect(own.policy).not.toContain(OPERATOR);
+      expect(own.frameOptions).toBe('SAMEORIGIN');
+      // A verdict ends the preview, and the frame with it.
+      await reviews.verdict(waiting.id, { verdict: 'pass', sha512: waiting.sha512, reason: null }, REQUEST);
+      expect((await policyOf('/apps/shop/customer/', PREVIEW, cookie)).policy).not.toContain(OPERATOR);
     });
   });
 }
