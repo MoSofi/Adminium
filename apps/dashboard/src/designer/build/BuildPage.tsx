@@ -42,6 +42,8 @@ import {
   AddOnCard,
   AppOfferCard,
   appsPagePath,
+  SkinsOfferCard,
+  SKINS_PAGE,
   PackageCard,
   RowsCard,
   PersonMessage,
@@ -553,6 +555,37 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
                   // The yes is kept first, so the turn ends on it; then the Apps page opens on the app, where it is installed.
                   onUse={() => answer.mutate({ cardId: card.id, value: { accept: true } }, { onSuccess: () => leaveTo(appsPagePath(card.key)) })}
                   onSkip={() => answer.mutate({ cardId: card.id, value: { accept: false } })}
+                />
+              );
+            }
+            if (card.type === 'skins') {
+              const pick = (given as { pick?: { key: string; action: 'use' | 'start' } | null } | undefined)?.pick;
+              return (
+                <SkinsOfferCard
+                  key={card.id}
+                  card={card}
+                  answered={answered}
+                  closed={!live}
+                  picked={pick}
+                  busy={busy}
+                  // The answer is kept first, so the turn ends on it; then Studio opens on Skins.
+                  onUse={(key) => answer.mutate({ cardId: card.id, value: { pick: { key, action: 'use' } } }, { onSuccess: () => leaveTo(SKINS_PAGE) })}
+                  onStart={(key) =>
+                    answer.mutate(
+                      { cardId: card.id, value: { pick: { key, action: 'start' } } },
+                      {
+                        onSuccess: () => {
+                          const skin = card.skins.find((one) => one.key === key);
+                          if (skin === undefined || data === undefined) return;
+                          void designerApi
+                            .createSkinSession({ connectionId: data.session.connectionId, model: data.session.model, skin: { app: card.app, name: skin.name, from: { kind: skin.own === true ? 'own' : 'installed', key: skin.key, version: skin.version } } })
+                            .then((created) => navigate({ to: '/design/$sessionId', params: { sessionId: created.session.id } }))
+                            .catch((error: unknown) => toasts.push({ variant: 'error', title: t('designer:home.failed', 'The Designer could not start'), description: error instanceof Error ? error.message : String(error) }));
+                        },
+                      },
+                    )
+                  }
+                  onNew={() => answer.mutate({ cardId: card.id, value: { pick: null } })}
                 />
               );
             }

@@ -23,6 +23,8 @@ import { createSkinJail } from '../src/designer/skin/jail.js';
 import { contractInWords, SKIN_PREAMBLE } from '../src/designer/skin/prompt.js';
 import { packSkin, skinAware, skinFolderFor, skinPipeline, skinState, startSkin } from '../src/designer/skin/session.js';
 import { createSkinSources } from '../src/designer/skin/sources.js';
+import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from '../src/designer/skin/offer.js';
+import { answerFor, type DesignerCard } from '../src/designer/cards.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
 import { createDesignerTools } from '../src/designer/tools.js';
 import type { RunnerDeps } from '../src/designer/runner.js';
@@ -64,7 +66,7 @@ describe('a skin session is told its own words', () => {
     // Nothing of the app session's: not its preamble, not its skills.
     expect(system).not.toContain('You build an app on Adminium');
     expect(system).not.toContain('===== adminium-app/SKILL.md');
-    expect(tools.map((tool) => tool.name)).toEqual([...SKIN_TOOL_NAMES]);
+    expect(tools.map((tool) => tool.name)).toEqual(SKIN_TOOL_NAMES.filter((name) => name !== 'offer_skin'));
 
     // What goes with every request is the system prompt and the tools: on the smallest window they leave room to talk.
     const sent = estimateTokens(system) + toolTokens(tools);
@@ -354,5 +356,70 @@ describe('a skin’s state and its package (S4, S5)', () => {
     mkdirSync(join(root, 'skins', 'harbour', 'pictures'));
     writeFileSync(join(root, 'skins', 'harbour', 'pictures', 'hero.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     await expect(packSkin(root, session, 'catalog', contractOf, undefined)).rejects.toThrow(/must be fixed first/);
+  });
+});
+
+describe('skins offered before a new look is made (S7)', () => {
+  const installed = [
+    { key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', own: true, contract: CONTRACT.contract },
+    { key: 'skin-old', version: '1.0.0', name: 'Old', author: 'Ana', own: false, contract: '9.0' },
+  ];
+  const entry = (key: string, contract: string, app = CONTRACT.app) => ({
+    key, name: { en: key.slice(5) }, tagline: { en: 'Calm and clear' }, app: { key: app, contract }, author: { name: 'Mira' }, license: 'MIT', fonts: [], languages: ['en'], shots: [], page: '',
+    version: '1.0.0', integrity: 'sha512-x', minAdminiumVersion: '0.3.93', size: 1,
+  });
+  const deps = {
+    sources: { installed: async (app: string) => (app === CONTRACT.app ? installed : []), read: async () => null },
+    catalog: async () => ({ fetchedAt: 1, skins: [entry('skin-ecommerce-shop-tide', CONTRACT.contract), entry('skin-ecommerce-shop-far', '9.0'), entry('skin-maker-glaze', '1.1', 'maker')], withdrawn: [] }) as never,
+    contractOf,
+  };
+
+  it('lists what fits: installed first, then the catalog’s, never one whose contract the shop doesn’t speak', async () => {
+    expect(await skinsThatFit(deps, CONTRACT.app, CONTRACT.app)).toEqual([
+      { key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', source: 'installed', own: true },
+      { key: 'skin-ecommerce-shop-tide', version: '1.0.0', name: 'ecommerce-shop-tide', author: 'Mira', source: 'catalog', line: 'Calm and clear' },
+    ]);
+    expect(await skinsThatFit(deps, 'hotel', 'hotel')).toEqual([]);
+  });
+
+  it('offers a copy the skins of the app it was copied from (Q15 B)', () => {
+    keepOrigin(root, 'my-shop', { app: CONTRACT.app, version: '0.2.33' });
+    expect(readOrigins(root)).toEqual({ 'my-shop': { app: CONTRACT.app, version: '0.2.33' } });
+    expect(skinAppOf(root, { appKey: 'my-shop' } as DesignerSession)).toEqual({ app: CONTRACT.app, served: 'my-shop' });
+    expect(skinAppOf(root, { appKey: 'repairs' } as DesignerSession)).toEqual({ app: 'repairs', served: 'repairs' });
+  });
+
+  it('takes an answer only for a skin it offered, and "start" only from one installed', () => {
+    const card = { id: 'c1', type: 'skins', app: CONTRACT.app, skins: [{ key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'x', source: 'installed' }, { key: 'skin-t', version: '1.0.0', name: 'T', author: 'y', source: 'catalog' }] } as DesignerCard;
+    expect(answerFor(card, { pick: { key: 'local-dune-skin', action: 'start' } })).toEqual({ type: 'skins', pick: { key: 'local-dune-skin', action: 'start' } });
+    expect(answerFor(card, { pick: { key: 'skin-t', action: 'use' } })).toEqual({ type: 'skins', pick: { key: 'skin-t', action: 'use' } });
+    expect(answerFor(card, { pick: { key: 'skin-t', action: 'start' } })).toBeNull();
+    expect(answerFor(card, { pick: { key: 'skin-nope', action: 'use' } })).toBeNull();
+    expect(answerFor(card, { pick: null })).toEqual({ type: 'skins', pick: null });
+  });
+
+  it('asks once, and tells the model what the person chose', async () => {
+    const session = await skinSession();
+    let offered = false;
+    const asked: unknown[] = [];
+    const tool = offerSkinTool({ root, ...deps, allowed: async () => true, offered: () => offered });
+    const ctx = (answer: unknown) => ({ session, turn: 1, signal: new AbortController().signal, handle: { by: { id: 'u1', label: 'Mo' } } as never, ask: async (card: unknown) => { asked.push(card); return answer as never; } });
+    const chose = await tool.run({}, ctx({ type: 'skins', pick: { key: 'skin-ecommerce-shop-tide', action: 'use' } }));
+    expect(chose.content).toMatch(/^The person chose ecommerce-shop-tide by Mira\. Studio › Add-ons › Skins is open/);
+    expect(asked[0]).toMatchObject({ type: 'skins', app: CONTRACT.app });
+    expect((await tool.run({}, ctx({ type: 'skins', pick: null }))).content).toMatch(/new look of their own/);
+    offered = true;
+    expect((await tool.run({}, ctx({ type: 'skins', pick: null }))).isError).toBe(true);
+    // A person who may not install skins is offered none.
+    const closed = offerSkinTool({ root, ...deps, allowed: async () => false, offered: () => false });
+    expect((await closed.run({}, ctx(null))).label).toBe('No skins offered');
+  });
+
+  it('is said in a blank skin session’s prompt, and not once the skin was started from a copy', async () => {
+    const session = await skinSession();
+    const prompt = createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => 'ollama', skinContractOf: contractOf });
+    const said = async (s: DesignerSession) => (await prompt(s, [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }])).system;
+    expect(await said(session)).toContain('call offer_skin first');
+    expect(await said({ ...session, skin: { ...(session.skin as NonNullable<DesignerSession['skin']>), from: { kind: 'installed', key: 'k', version: '1.0.0' } } })).not.toContain('call offer_skin first');
   });
 });

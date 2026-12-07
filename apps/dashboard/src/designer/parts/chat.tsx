@@ -952,6 +952,89 @@ export function AppOfferCard({
   );
 }
 
+/** Where Studio lists skins to install and use: Add-ons, on its Skins tab. */
+export const SKINS_PAGE = '/studio/add-ons#skins';
+
+/**
+ * Skins that already fit the shop (plan 86 S7): each with "Use it" (installed and used in Studio › Add-ons › Skins)
+ * and, for one installed here, "Start from this one" (a skin session copying it); or a new look of their own.
+ */
+export function SkinsOfferCard({
+  card,
+  answered,
+  closed = false,
+  picked,
+  busy,
+  onUse,
+  onStart,
+  onNew,
+}: {
+  card: Extract<DesignerCard, { type: 'skins' }>;
+  answered: boolean;
+  closed?: boolean;
+  /** The answer given: the skin taken, or null for a new one. */
+  picked?: { key: string; action: 'use' | 'start' } | null | undefined;
+  busy: boolean;
+  onUse: (key: string) => void;
+  onStart: (key: string) => void;
+  onNew: () => void;
+}): ReactNode {
+  const chosen = picked === null || picked === undefined ? undefined : card.skins.find((skin) => skin.key === picked.key);
+  return (
+    <CardShell cardId={card.id} icon={<LayoutGrid className="size-[15px]" />} title={t('designer:card.skins', '{count, plural, one {A skin already fits this shop} other {# skins already fit this shop}}', { count: card.skins.length })}>
+      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">{t('designer:card.skinsSends', 'Taking one spends none of your AI. A skin from the catalog is installed in Studio › Add-ons › Skins first.')}</p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {card.skins.map((skin) => (
+          <li key={skin.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-border px-2.5 py-2">
+            <span className="flex min-w-0 flex-[1_1_180px] flex-col">
+              <span dir="auto" className="text-[13px] font-bold text-fg">
+                {skin.name}
+              </span>
+              <span dir="auto" className="text-[12px] text-fg-muted">
+                {skin.source === 'installed' ? t('designer:card.skinHere', 'By {author}, on this server', { author: skin.author }) : t('designer:card.skinCatalog', 'By {author}, in the catalog', { author: skin.author })}
+                {skin.line === undefined ? null : ` · ${skin.line}`}
+              </span>
+            </span>
+            {answered || closed ? null : (
+              <span className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => onUse(skin.key)} className={SECONDARY}>
+                  {t('designer:card.skinUse', 'Use it')}
+                </button>
+                {skin.source === 'installed' ? (
+                  <button type="button" disabled={busy} onClick={() => onStart(skin.key)} className={SECONDARY}>
+                    {t('designer:card.skinStart', 'Start from this one')}
+                  </button>
+                ) : null}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        chosen === undefined ? (
+          <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.skinsNew', 'A new look is being made instead.')}</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.appYes', 'You chose {name}.', { name: chosen.name })}</p>
+            {picked?.action === 'use' ? (
+              <a href={SKINS_PAGE} className={SECONDARY}>
+                {t('designer:card.skinsOpen', 'Open Studio › Add-ons › Skins')}
+                <ArrowRight aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
+              </a>
+            ) : null}
+          </div>
+        )
+      ) : (
+        <button type="button" disabled={busy} onClick={onNew} className={`${PRIMARY} self-start`}>
+          {t('designer:card.skinsMake', 'Make a new one')}
+        </button>
+      )}
+    </CardShell>
+  );
+}
+
 /** What a press of an add-on's step sends the Designer: the add-on by the server's name, and what it is for. */
 export function addOnStepMessage(step: Extract<NextStep, { kind: 'add-on' }>): string {
   return step.installed

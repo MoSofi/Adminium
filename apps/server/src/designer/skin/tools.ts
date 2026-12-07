@@ -23,7 +23,7 @@ import { fetchFont, FontError, oflFileName, type FontFetcher } from './fonts.js'
 import { createSkinJail, SKINS_DIR } from './jail.js';
 
 /** The names of a skin session's tools, in the order the model is told them. */
-export const SKIN_TOOL_NAMES = ['read_file', 'write_file', 'edit_file', 'delete_file', 'set_skin_tokens', 'use_font', 'write_slot', 'write_slot_css', 'set_skin_words', 'check_skin', 'read_reference', 'ask_person'] as const;
+export const SKIN_TOOL_NAMES = ['offer_skin', 'read_file', 'write_file', 'edit_file', 'delete_file', 'set_skin_tokens', 'use_font', 'write_slot', 'write_slot_css', 'set_skin_words', 'check_skin', 'read_reference', 'ask_person'] as const;
 
 /** The most of a file one read gives. */
 const MAX_READ_BYTES = 65_536;
@@ -37,6 +37,8 @@ export interface SkinToolsDeps {
   contractOf(appKey: string): Promise<SkinContract | null>;
   /** How a font's package is fetched; absent (or refusing) where this server calls nothing outside. */
   fetchFont?: FontFetcher;
+  /** `offer_skin` (`offer.ts`): the skins that already fit, before the blank is changed. */
+  offer?: DesignerTool;
 }
 
 const text = (content: string, label: string, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({ content, label, ...extra });
@@ -95,6 +97,7 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
   const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
   return [
+    ...(deps.offer === undefined ? [] : [deps.offer]),
     {
       name: 'read_file',
       description: `Read a file of the skin: ${jail.root}/skin.json, a css/<slot>.css, AUTHORS.txt, SOURCES.txt.`,

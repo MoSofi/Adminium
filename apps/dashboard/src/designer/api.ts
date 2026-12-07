@@ -314,6 +314,8 @@ export type DesignerCard =
   | { id: string; type: 'add-on'; key: string; name: string; version: string | null; line: string; listOff?: true; here?: true; tables?: number }
   /** A published app that already does what was asked for, offered before one is built. A yes opens the Apps page on it. `copy`: this server can also copy it into the project to be changed. */
   | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
+  /** Skins that already fit the shop, offered before a new look is made (plan 86 S7). */
+  | { id: string; type: 'skins'; app: string; skins: { key: string; version: string; name: string; author: string; source: 'installed' | 'catalog'; line?: string; own?: true }[] }
   | {
       id: string;
       type: 'removal';

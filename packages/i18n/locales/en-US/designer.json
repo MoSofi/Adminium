@@ -289,7 +289,16 @@
     "appOpen": "Open Studio → Apps",
     "appNo": "Your own app is being built instead.",
     "appUse": "Use {name}",
-    "appOwn": "Build my own"
+    "appOwn": "Build my own",
+    "skins": "{count, plural, one {A skin already fits this shop} other {# skins already fit this shop}}",
+    "skinsSends": "Taking one spends none of your AI. A skin from the catalog is installed in Studio › Add-ons › Skins first.",
+    "skinHere": "By {author}, on this server",
+    "skinCatalog": "By {author}, in the catalog",
+    "skinUse": "Use it",
+    "skinStart": "Start from this one",
+    "skinsNew": "A new look is being made instead.",
+    "skinsOpen": "Open Studio › Add-ons › Skins",
+    "skinsMake": "Make a new one"
   },
   "step": {
     "addOns": "Looking at the add-ons",

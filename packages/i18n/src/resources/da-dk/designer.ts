@@ -299,7 +299,16 @@ export default {
     "appOpen": "Åbn Studio → Apps",
     "appNo": "Din egen app bygges i stedet.",
     "appUse": "Brug {name}",
-    "appOwn": "Byg min egen"
+    "appOwn": "Byg min egen",
+    "skins": "{count, plural, one {Et skin passer allerede til denne butik} other {# skins passer allerede til denne butik}}",
+    "skinsSends": "At tage et koster intet af din AI. Et skin fra kataloget installeres først i Studio › Add-ons › Skins.",
+    "skinHere": "Af {author}, på denne server",
+    "skinCatalog": "Af {author}, i kataloget",
+    "skinUse": "Brug det",
+    "skinStart": "Start fra dette",
+    "skinsNew": "Der laves et nyt udseende i stedet.",
+    "skinsOpen": "Åbn Studio › Add-ons › Skins",
+    "skinsMake": "Lav et nyt"
   },
   "step": {
     "addOns": "Ser på tilføjelserne",

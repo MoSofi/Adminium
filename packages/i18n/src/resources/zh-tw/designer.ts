@@ -299,7 +299,16 @@ export default {
     "appOpen": "開啟 Studio → 應用程式",
     "appNo": "改為建置你自己的應用程式。",
     "appUse": "使用 {name}",
-    "appOwn": "建置我自己的"
+    "appOwn": "建置我自己的",
+    "skins": "{count, plural, other {已有 # 個外觀適合這家商店}}",
+    "skinsSends": "選用一個不會花費你的 AI。目錄中的外觀需先在 Studio › Add-ons › 外觀 中安裝。",
+    "skinHere": "作者 {author}，在此伺服器上",
+    "skinCatalog": "作者 {author}，在目錄中",
+    "skinUse": "使用它",
+    "skinStart": "從這個開始",
+    "skinsNew": "改為製作新的外觀。",
+    "skinsOpen": "開啟 Studio › Add-ons › 外觀",
+    "skinsMake": "新做一個"
   },
   "step": {
     "addOns": "正在查看附加元件",

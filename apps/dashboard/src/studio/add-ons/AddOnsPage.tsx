@@ -1120,7 +1120,8 @@ export function AddOnsPage() {
       .catch(() => undefined);
   }, [catalog.onlineEnabled, catalog.refreshing, catalog.catalogFetchedAt, queryClient]);
 
-  const [tab, setTab] = useState('add-ons');
+  // `#skins` opens the Skins tab: the Designer's skin offer sends a person there (plan 86 S7).
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#skins' ? 'skins' : 'add-ons'));
   const byKey = new Map(installed.map((addOn) => [addOn.key, addOn]));
 
   return (

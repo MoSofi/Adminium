@@ -228,6 +228,8 @@ import type { PictureSites } from './designer/tool-types.js';
 import { createDesignerTools } from './designer/tools.js';
 import { createSkinTools } from './designer/skin/tools.js';
 import { createSkinSources } from './designer/skin/sources.js';
+import { OFFER_SKIN, offerSkinTool, readOrigins } from './designer/skin/offer.js';
+import { readSkinsCache } from './skins/catalog.js';
 import { createNeedsAsker } from './designer/ask-needs.js';
 import { figmaPicturesIn } from './designer/figma/tool.js';
 import { createRegistry } from './designer/registry.js';
@@ -4016,6 +4018,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         const skinContractOf = async (appKey: string) => (app.hasDecorator('servedSkinContractOf') ? await app.servedSkinContractOf(appKey) : null);
         // The skins installed here a skin session can start from (`designer/skin/sources.ts`).
         const skinSources = createSkinSources({ addOns: async () => (await appManifests.list('add-on')).map((one) => ({ row: { key: one.row.manifestKey, version: one.row.version, status: one.row.status }, document: one.document })), readFile: (key, version, path) => addOnStore.readFile(key, version, path) });
+        // Skins that already fit, offered before a new look is made (`designer/skin/offer.ts`): in a skin session, and in a "Start with an app" copy.
+        const skinOffer = () =>
+          offerSkinTool({
+            root,
+            sources: skinSources,
+            catalog: () => readSkinsCache(addOnStore),
+            contractOf: skinContractOf,
+            allowed: async (by) => by.id !== null && permissionSetAllows(await permissionsOf(by.id), 'system:manifests:manage'),
+            offered: (id) => {
+              const blocks = designer?.store.messages(id).flatMap((entry) => entry.message.content) ?? [];
+              const calls = new Set(blocks.flatMap((block) => (block.type === 'tool_call' && block.name === OFFER_SKIN ? [block.id] : [])));
+              return blocks.some((block) => block.type === 'tool_result' && calls.has(block.callId) && block.isError !== true);
+            },
+          });
         designer = createDesigner({
           skinContractOf,
           skinSources,
@@ -4107,6 +4123,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                     contractOf: skinContractOf,
                     // Fonts come from Fontsource's packages on the npm registry, where this server may call outside.
                     ...(designerOutside() ? { fetchFont: (url: string, fetchOpts: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }) => safeFetch(url, fetchOpts) } : {}),
+                    offer: skinOffer(),
                   },
                   session,
                 )
@@ -4145,7 +4162,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
               },
               session.appKey,
               session.id,
-            ),
+            ).concat(readOrigins(root)[session.appKey] === undefined ? [] : [skinOffer()]),
         });
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
         if (startPromptText !== null) {
