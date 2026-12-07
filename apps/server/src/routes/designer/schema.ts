@@ -106,8 +106,13 @@ export const designerSessionCreateBody = z.object({
       app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
       name: z.string().min(1).max(60),
       address: z.string().max(200).nullable().optional(),
-      /** A skin on this server to start from: a copy of it, or (the shop's own) a new version of it. Absent: a blank. */
-      from: z.object({ kind: z.enum(['installed', 'own']), key: z.string().max(80), version: z.string().max(64) }).optional(),
+      /**
+       * What to start from, absent for a blank: a skin on this server (a copy of it, or the shop's own next version),
+       * or one of the app's built-in looks (`look`, one of its contract's `looks`), read off the preview wearing it.
+       */
+      from: z
+        .union([z.object({ kind: z.enum(['installed', 'own']), key: z.string().max(80), version: z.string().max(64) }), z.object({ kind: z.literal('look'), id: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/) })])
+        .optional(),
     })
     .optional(),
 });
@@ -775,6 +780,8 @@ export const designerSkinAppsReply = z.object({
       name: z.string(),
       contract: z.string(),
       installed: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), own: z.boolean(), contract: z.string() })),
+      /** The app's built-in looks, as its contract lists them: a skin can start as a copy of one. */
+      looks: z.array(z.object({ id: z.string(), name: z.string(), author: z.string() })),
       sessions: z.array(z.object({ id: z.string(), title: z.string(), folder: z.string(), updatedAt: z.number() })),
     }),
   ),
@@ -817,7 +824,23 @@ export const designerSkinFrameReply = z.object({
   origin: z.string(),
   /** The shop's root there: a page is `origin + root + path`. */
   root: z.string(),
+  /**
+   * While the skin is still a copy of a built-in look to read: the frame wears the look, and the page asks it to
+   * read itself against the contract (`designer/skin/copy-look.ts`).
+   */
+  copy: z.object({ look: z.object({ id: z.string(), name: z.string(), author: z.string() }), contract: z.unknown() }).optional(),
 });
+
+/** A built-in look's copy, read by the framed preview wearing it: the kit's `readBuiltInSkin`, its files base64. */
+export const designerSkinCopyBody = z
+  .object({
+    look: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/),
+    skin: z.unknown(),
+    files: z.record(z.string().max(120), z.string()),
+    losses: z.array(z.string().max(1000)).max(200),
+  })
+  .strict();
+export const designerSkinCopyReply = z.object({ losses: z.array(z.string()) });
 
 /** What the preview's look check found in the browser, handed on by the Designer's page (`designer/skin/rendered.ts`). */
 const renderedFinding = z.object({ level: z.enum(['must-fix', 'should-fix', 'note']), code: z.string().max(60), where: z.string().max(200), words: z.string().max(400) }).strict();

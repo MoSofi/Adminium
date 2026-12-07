@@ -17,12 +17,14 @@ import type { SkinContract } from '@adminium/skin-kit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createPrompt, toolTokens } from '../src/designer/prompt.js';
-import type { DesignerSession } from '../src/designer/session-store.js';
+import type { BuiltInLookFrom, DesignerSession } from '../src/designer/session-store.js';
 import { createSkills } from '../src/designer/skills.js';
 import { createSkinJail } from '../src/designer/skin/jail.js';
 import { contractInWords, SKIN_PREAMBLE } from '../src/designer/skin/prompt.js';
 import { NEUTRAL_AUTHOR, packSkin, skinAuthor, skinAware, skinFolderFor, skinPipeline, skinState, startSkin } from '../src/designer/skin/session.js';
 import { createSkinSources } from '../src/designer/skin/sources.js';
+import { copyingLook, lookOf, writeLookCopy } from '../src/designer/skin/copy-look.js';
+import { ValidationFailedError } from '../src/errors.js';
 import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from '../src/designer/skin/offer.js';
 import { answerFor, type DesignerCard } from '../src/designer/cards.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
@@ -597,5 +599,127 @@ describe('skins offered before a new look is made', () => {
     const said = async (s: DesignerSession) => (await prompt(s, [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }])).system;
     expect(await said(session)).toContain('call offer_skin first');
     expect(await said({ ...session, skin: { ...(session.skin as NonNullable<DesignerSession['skin']>), from: { kind: 'installed', key: 'k', version: '1.0.0' } } })).not.toContain('call offer_skin first');
+  });
+});
+
+describe('starting from one of the app’s built-in looks', () => {
+  const LOOKED: SkinContract = { ...CONTRACT, looks: [{ id: 'poster', name: 'Poster', author: 'the Demo Shop authors' }] };
+  const looksOf = async (key: string): Promise<SkinContract | null> => (key === LOOKED.app ? LOOKED : null);
+  const owned = CONTRACT.reservedFaces[0] ?? 'Manrope';
+  const b64 = (bytes: Uint8Array | string) => Buffer.from(bytes).toString('base64');
+
+  async function lookSession(): Promise<DesignerSession & { skin: NonNullable<DesignerSession['skin']> }> {
+    const skin = await startSkin(root, { app: LOOKED.app, name: 'Harbour', from: { kind: 'look', id: 'poster' } }, looksOf, { name: 'Mo' });
+    return { id: 'ds_000000000000000000000003', kind: 'skin', skin, appKey: LOOKED.app, title: 'Harbour', target: 'web', connectionId: 'env:ollama', model: 'm', createdAt: 0, updatedAt: 0, turns: 0, version: null, createdApp: false, tokens: { in: 0, out: 0 } };
+  }
+  const folderOf = (session: DesignerSession) => join(root, 'skins', session.skin?.folder ?? '');
+  /** The copy as the frame's `readBuiltInSkin` posts it: the blank's colours, a face of Lora, a face the app owns. */
+  function copyOf(session: DesignerSession, over: { skin?: Record<string, unknown>; files?: Record<string, string>; look?: string } = {}) {
+    const blank = JSON.parse(readFileSync(join(folderOf(session), 'skin.json'), 'utf8')) as { tokens: { light: Record<string, string>; dark: Record<string, string> } };
+    const skin = {
+      kit: LOOKED.kit,
+      of: { app: LOOKED.app, contract: LOOKED.contract },
+      name: 'Poster copy',
+      defaultLanguage: 'en',
+      tokens: { light: { ...blank.tokens.light, '--font-heading': "'Lora', serif", '--font-text': `'${owned}', sans-serif` }, dark: blank.tokens.dark },
+      faces: [{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }],
+      slots: {},
+      ...over.skin,
+    };
+    const files = {
+      'fonts/lora-400.woff2': b64(fakeWoff2({ family: 'Lora' })),
+      'fonts/OFL-Lora.txt': b64(OFL_TEXT),
+      'AUTHORS.txt': b64('Poster copy\nBased on "Poster" by someone (its colours and faces, read from https://preview.test/).\n'),
+      'SOURCES.txt': b64('# header\n# fonts/lora-400.woff2: copied from https://preview.test/apps/shop/customer/fonts/lora.woff2; replace this line\n'),
+      ...over.files,
+    };
+    return { look: over.look ?? 'poster', skin, files, losses: ['Light --font-display named "nowhere", which the copy doesn\'t carry: the stack goes on without it.'] };
+  }
+
+  it('is offered only for a look the contract lists, and starts as a blank until the preview reads it', async () => {
+    const session = await lookSession();
+    expect(session.skin.from).toEqual({ kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Demo Shop authors', copied: false });
+    expect(existsSync(join(folderOf(session), 'skin.json'))).toBe(true);
+    await expect(startSkin(root, { app: LOOKED.app, name: 'Nope', from: { kind: 'look', id: 'gallery' } }, looksOf, { name: 'Mo' })).rejects.toMatchObject({ statusCode: 422, details: { reason: 'NO_SUCH_LOOK', looks: ['poster'] } });
+    // An app whose contract lists no looks has none to copy.
+    await expect(startSkin(root, { app: CONTRACT.app, name: 'Nope', from: { kind: 'look', id: 'poster' } }, contractOf, { name: 'Mo' })).rejects.toMatchObject({ statusCode: 422 });
+    // The model is told the copy is still being read, then what it could not take.
+    const prompt = createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => 'ollama', skinContractOf: looksOf });
+    const said = async (s: DesignerSession) => (await prompt(s, [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }])).system;
+    expect(await said(session)).toContain('is to start as a copy of the app\'s built-in look "Poster"');
+    expect(await said({ ...session, skin: { ...session.skin, from: { ...session.skin.from, copied: true, losses: ['A loss.'] } as never } })).toContain('What the copy could not take:\n  - A loss.');
+  });
+
+  it('writes the copy the preview read: its colours, its OFL faces with their texts, whose look it was', async () => {
+    const session = await lookSession();
+    const target = session.skin as Parameters<typeof writeLookCopy>[1];
+    const look = lookOf(LOOKED, 'poster')!;
+    const from = writeLookCopy(root, target, look, LOOKED, copyOf(session), { author: 'Mo' });
+    expect(from).toMatchObject({ kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Demo Shop authors', copied: true });
+    expect(from.losses?.[0]).toMatch(/named "nowhere"/);
+    const dir = folderOf(session);
+    const written = JSON.parse(readFileSync(join(dir, 'skin.json'), 'utf8')) as Record<string, any>;
+    // The name it was started with; the face; the app's own face kept by name; no slot drawn.
+    expect(written['name']).toBe('Harbour');
+    expect(written['faces']).toEqual([{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }]);
+    expect(written['tokens'].light['--font-heading']).toBe("'Lora', serif");
+    expect(written['tokens'].light['--font-text']).toBe(`'${owned}', sans-serif`);
+    expect(written['slots']).toEqual({});
+    expect(readFileSync(join(dir, 'fonts', 'OFL-Lora.txt'), 'utf8')).toBe(OFL_TEXT);
+    expect(readFileSync(join(dir, 'AUTHORS.txt'), 'utf8')).toBe(`Harbour\nMo\nBased on "Poster" by the Demo Shop authors (a built-in look of ${LOOKED.app}: its colours and faces).\n`);
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).toContain('# fonts/lora-400.woff2: copied from https://preview.test/apps/shop/customer/fonts/lora.woff2; replace this line with');
+    const review = (await skinState(root, { ...session, skin: { ...session.skin, from } }, looksOf)).review;
+    expect(review?.findings.filter((finding) => finding.level === 'must-fix')).toEqual([]);
+  });
+
+  it('drops a face it can’t take as use_font would, and names it', async () => {
+    const session = await lookSession();
+    const target = session.skin as Parameters<typeof writeLookCopy>[1];
+    const look = lookOf(LOOKED, 'poster')!;
+    const copy = copyOf(session, {
+      skin: { faces: [{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }, { family: 'Oddity', file: 'fonts/oddity.woff2' }, { family: owned, file: 'fonts/own.woff2' }] },
+      files: { 'fonts/oddity.woff2': b64(fakeWoff2({ family: 'Oddity', license: 'All rights reserved.' })), 'fonts/OFL-Oddity.txt': b64(OFL_TEXT), 'fonts/own.woff2': b64(fakeWoff2({ family: owned })) },
+    });
+    (copy.skin as { tokens: { light: Record<string, string> } }).tokens.light['--font-display'] = "'Oddity', serif";
+    const from = writeLookCopy(root, target, look, LOOKED, copy, { author: 'Mo' });
+    const said = (from.losses ?? []).join('\n');
+    expect(said).toMatch(/The face "Oddity" \(fonts\/oddity.woff2\) was left out: .*SIL Open Font License/);
+    expect(said).toMatch(new RegExp(`The face "${owned}" .* a face the app owns`));
+    expect(said).toMatch(/Light --font-display named "oddity", which was left out/);
+    const dir = folderOf(session);
+    const written = JSON.parse(readFileSync(join(dir, 'skin.json'), 'utf8')) as Record<string, any>;
+    expect(written['faces'].map((face: { family: string }) => face.family)).toEqual(['Lora']);
+    expect(written['tokens'].light['--font-display']).toBe('serif');
+    expect(existsSync(join(dir, 'fonts', 'oddity.woff2'))).toBe(false);
+    expect(existsSync(join(dir, 'fonts', 'own.woff2'))).toBe(false);
+    // A face whose OFL text didn't come along is left out too.
+    const bare = await lookSession();
+    const noText = copyOf(bare, { files: { 'fonts/OFL-Lora.txt': b64('Just a note.') } });
+    const left = writeLookCopy(root, bare.skin as Parameters<typeof writeLookCopy>[1], look, LOOKED, noText, { author: 'Mo' });
+    expect((left.losses ?? []).join('\n')).toMatch(/"Lora" .* no OFL text came with it/);
+    expect(existsSync(join(folderOf(bare), 'fonts', 'lora-400.woff2'))).toBe(false);
+  });
+
+  it('refuses what is not a copy of this look for this contract, and writes nothing', async () => {
+    const session = await lookSession();
+    const target = session.skin as Parameters<typeof writeLookCopy>[1];
+    const look = lookOf(LOOKED, 'poster')!;
+    const before = readFileSync(join(folderOf(session), 'skin.json'), 'utf8');
+    const refused = (copy: ReturnType<typeof copyOf>) => {
+      expect(() => writeLookCopy(root, target, look, LOOKED, copy, { author: 'Mo' })).toThrow(ValidationFailedError);
+    };
+    refused(copyOf(session, { look: 'gallery' }));
+    refused(copyOf(session, { skin: { slots: { header: { t: 'row', c: [] } } } }));
+    refused(copyOf(session, { skin: { of: { app: 'other', contract: LOOKED.contract } } }));
+    refused(copyOf(session, { skin: { styles: { x: 'y' } } }));
+    refused(copyOf(session, { files: { 'css/header.css': b64('.a{}') } }));
+    refused(copyOf(session, { files: { 'fonts/../skin.json': b64('{}') } }));
+    refused(copyOf(session, { files: { 'fonts/big.woff2': b64(new Uint8Array(3 * 1024 * 1024)) } }));
+    refused(copyOf(session, { files: { 'fonts/lora-400.woff2': 'not base64!' } }));
+    expect(readFileSync(join(folderOf(session), 'skin.json'), 'utf8')).toBe(before);
+    // A copy is written once; a session that is not copying a look is not one.
+    expect(copyingLook(session.skin)).toBe(true);
+    expect(copyingLook({ ...session.skin, from: { ...(session.skin.from as BuiltInLookFrom), copied: true } })).toBe(false);
+    expect(copyingLook({ ...session.skin, from: { kind: 'blank' } })).toBe(false);
   });
 });

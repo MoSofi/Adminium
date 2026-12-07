@@ -42,8 +42,25 @@ export interface SkinSessionTarget {
   /** The install whose shop the preview wears it on: its address; null on a server with one install. */
   address: string | null;
   /** What the skin was started from: a blank, or a copy . */
-  from: { kind: 'blank' } | { kind: 'built-in'; look: string } | { kind: 'installed'; key: string; version: string } | { kind: 'catalog'; key: string; version: string } | { kind: 'own'; key: string; version: string };
+  from: { kind: 'blank' } | BuiltInLookFrom | { kind: 'installed'; key: string; version: string } | { kind: 'catalog'; key: string; version: string } | { kind: 'own'; key: string; version: string };
 }
+
+/**
+ * A skin started as a copy of one of the app's built-in looks: a blank until the person's preview has read the look
+ * off the shop wearing it (`designer/skin/copy-look.ts`), then the copy, with what it could not take.
+ */
+export type BuiltInLookFrom = {
+  kind: 'built-in';
+  /** The look's id, one of the contract's `looks`. */
+  look: string;
+  /** Its name and who made it, as the contract says. */
+  name?: string;
+  author?: string;
+  /** Whether the copy was written; until then the preview wears the look itself. */
+  copied?: boolean;
+  /** What the copy could not take, in plain words. */
+  losses?: string[];
+};
 
 export interface DesignerSession {
   id: string;
