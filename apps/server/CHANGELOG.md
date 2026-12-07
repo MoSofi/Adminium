@@ -1,5 +1,50 @@
 # @adminium/server
 
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- 7b82525: **The Designer makes skins.** A skin is a shop's own look for an app it runs here: its colours, faces, words and the layout of its header, home sections, cards and footer. Until now a skin was made by hand or with `adminium skin new`; now the Designer makes one with you.
+  
+  - **Make a skin** from the Designer's home, for any installed app whose shop takes a skin. Start from a blank on the app's own look, from a copy of a skin installed on this server (its AUTHORS.txt keeps whose it was), or from the next version of your shop's own skin.
+  - **A skin session is its own kind of session.** It is told only what a skin is and the app's skin contract, so it sends about 3,000 tokens with each request where an app session sends about 15,700. It writes only the skin's folder (`skins/<name>/`), never the app.
+  - **Its tools:** colours with a contrast check on every change, OFL fonts brought in from Google's catalogue with their licence and source lines, each part of the shop drawn and checked against the contract before it is written, each part's CSS, and the skin's own words per language.
+  - **The preview** shows your shop wearing the skin as it is after each step, for you alone, "Preview, not live yet". A shop on its own domain opens in a tab.
+  - **The panel** shows the colours, faces, languages and which parts the skin draws, and the check: each finding with **Fix it**. Then **Use on this shop**, **Download package**, or **Submit to the catalog** once the catalog's check passes.
+  - **Skins that already fit are offered first.** Before a new look is made, the Designer shows the skins installed here and the catalog's that fit the shop, so a skin that already exists costs none of your AI. A "Start with an app" copy is offered the skins of the app it was copied from.
+  - **Using a skin on a shop makes it that shop's choice.** Before, a shop that already had a skin kept wearing the first one attached, and a second "Use on…" changed nothing visible. Now the skin last used on a shop is what its pages set to "Same as the install" wear; a page with a skin of its own keeps it, and the every-install switch still comes first. The surfaces page names that skin: "Same as the install (Harbour)".
+  - **Studio › Add-ons › Skins:** Install asks which shops to use the skin on, and an update says what changed and which shops it changes.
+- 061257a: **Milo uses Claude's own tool calls.** Milo used to ask every model to write its tool calls as JSON text. Claude models sometimes wrote their own tool syntax instead, and once Claude Sonnet 5.5 repeated it until it had used 8,000 tokens on a single reply. On an Anthropic model, Milo now offers its tools as real tools of the API. A call arrives as a call, and a call written as JSON is still read as before. After a tool result, Claude often answers in plain words; on a page that drafts nothing, those words are now taken as the answer instead of being sent back for a repair. In a live run of nine questions on Claude Sonnet 5.5, this left no unreadable replies (three before) and no stray tool syntax. The slowest answer dropped from 46 s to 28 s, and the output tokens halved. Other providers are asked exactly as before.
+- 03e6fa4: **The operator can show a held skin inside its own admin page.** A new setting, `ADMINIUM_OPERATOR_ORIGIN`, names the operator's admin page. That one origin may frame a held package's preview on `ADMINIUM_PREVIEW_ORIGIN`, so the person who checks the package sees the shop wearing it before they pass or refuse it. Only that app's customer pages, asked with the preview's cookie, may be framed there; the Designer's preview and every other page keep their framing as before. A preview ticket spent inside a frame now gets a cookie that works there (`SameSite=None; Secure; Partitioned`). Unset, nothing changes.
+- 3e30139: **A skin can start as a copy of an app's built-in look.**
+  
+  - **The skin contract may list the app's built-in looks:** `looks: [{ id, name, author }]`, in the order the app offers them. Listing them needs no new contract version.
+  - **`adminium skin new <app> --from <look id>`** starts the released app on a throwaway Adminium wearing that look, opens its home in Chromium, and writes its colours and faces as a skin folder with a local manifest. What the copy can't take (the look's own drawings, above all) is printed. An id that is no look names the looks the app has. `--from` is read in order: a folder that exists, a catalog key, a look.
+  - **`adminium skin list --app <key>`** also lists the app's built-in looks and, run inside a project, the skins installed there for the app (own or catalog). `--json` carries both.
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [3e30139]
+  - @adminium/llm@0.3.93-rc.1
+  - @adminium/i18n@0.3.93-rc.1
+  - @adminium/meta@0.3.93-rc.1
+  - @adminium/skin-kit@0.3.93-rc.1
+  - @adminium/engine@0.3.93-rc.1
+  - @adminium/adapter-mysql@0.3.93-rc.1
+  - @adminium/adapter-postgres@0.3.93-rc.1
+  - @adminium/adapter-sqlite@0.3.93-rc.1
+  - @adminium/schema-import@0.3.93-rc.1
+  - @adminium/add-on-contracts@0.3.93-rc.1
+  - @adminium/legal-kit@0.3.93-rc.1
+  - @adminium/manifest@0.3.93-rc.1
+
 ## 0.3.93-rc.0
 
 ### Patch Changes
