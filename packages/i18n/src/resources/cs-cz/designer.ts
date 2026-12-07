@@ -299,7 +299,16 @@ export default {
     "appOpen": "Otevřít Studio → Aplikace",
     "appNo": "Místo toho se staví vaše vlastní aplikace.",
     "appUse": "Použít {name}",
-    "appOwn": "Postavit vlastní"
+    "appOwn": "Postavit vlastní",
+    "skins": "{count, plural, one {K tomuto obchodu už sedí jeden vzhled} few {K tomuto obchodu už sedí # vzhledy} many {K tomuto obchodu už sedí # vzhledu} other {K tomuto obchodu už sedí # vzhledů}}",
+    "skinsSends": "Když si jeden vezmete, neutratíte nic ze své AI. Vzhled z katalogu se nejdřív instaluje ve Studiu › Add-ons › Vzhledy.",
+    "skinHere": "Od {author}, na tomto serveru",
+    "skinCatalog": "Od {author}, v katalogu",
+    "skinUse": "Použít",
+    "skinStart": "Začít od tohoto",
+    "skinsNew": "Místo toho se vytváří nový vzhled.",
+    "skinsOpen": "Otevřít Studio › Add-ons › Vzhledy",
+    "skinsMake": "Vytvořit nový"
   },
   "step": {
     "addOns": "Prohlíží doplňky",

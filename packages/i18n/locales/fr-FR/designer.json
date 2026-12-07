@@ -289,7 +289,16 @@
     "appOpen": "Ouvrir Studio → Apps",
     "appNo": "Votre propre application est construite à la place.",
     "appUse": "Utiliser {name}",
-    "appOwn": "Construire la mienne"
+    "appOwn": "Construire la mienne",
+    "skins": "{count, plural, one {Un habillage convient déjà à cette boutique} other {# habillages conviennent déjà à cette boutique}}",
+    "skinsSends": "En prendre un ne coûte rien de votre IA. Un habillage du catalogue s’installe d’abord dans Studio › Modules › Habillages.",
+    "skinHere": "Par {author}, sur ce serveur",
+    "skinCatalog": "Par {author}, dans le catalogue",
+    "skinUse": "L’utiliser",
+    "skinStart": "Partir de celui-ci",
+    "skinsNew": "Une nouvelle apparence est créée à la place.",
+    "skinsOpen": "Ouvrir Studio › Modules › Habillages",
+    "skinsMake": "En créer un nouveau"
   },
   "step": {
     "addOns": "Examine les extensions",

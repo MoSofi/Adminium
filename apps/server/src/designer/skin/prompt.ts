@@ -18,6 +18,7 @@ import type { PropSpec, SkinContract } from '@adminium/skin-kit';
 import type { DesignerSession } from '../session-store.js';
 import type { Skills } from '../skills.js';
 import { SKINS_DIR } from './jail.js';
+import { OFFER_SKIN_LINE } from './offer.js';
 
 export const SKIN_PREAMBLE = `You are Adminium Designer, making a SKIN: a shop's own look for an app it runs on Adminium. You write the skin's files; you never touch the app.
 
@@ -146,7 +147,9 @@ export async function skinSystem(deps: SkinPromptDeps, session: DesignerSession)
   const guides = (references ?? '').split('\n').filter((line) => line.startsWith('| `references/guides/shop-skins--') && !/for-an-app|moving-a-server/.test(line));
   const index = guides.length === 0 ? '' : `\n\n===== Guides (read one with read_reference, by its name) =====\n${guides.map((line) => `- adminium-skin/${(/`([^`]+)`/.exec(line)?.[1] ?? '')}`).join('\n')}`;
   const app = contract === null ? `The app ${session.appKey} serves no skin contract now: its customer side is not running here, or takes no skin. Tell the person so, and write nothing.` : contractInWords(contract);
-  return `${preamble}${index}\n\n===== The app's skin contract =====\n${app}\n\n===== The skin now =====\n${skinNow(deps.root, session)}`;
+  // A skin still the blank it started as: the skins that fit are offered first (S7).
+  const offer = session.skin?.from.kind === 'blank' ? `\n- ${OFFER_SKIN_LINE}` : '';
+  return `${preamble}${offer}${index}\n\n===== The app's skin contract =====\n${app}\n\n===== The skin now =====\n${skinNow(deps.root, session)}`;
 }
 
 /** The tokens a skin sets, in words: colours both themes, the rest once. */

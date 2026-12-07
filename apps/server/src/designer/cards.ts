@@ -113,6 +113,17 @@ export type DesignerCard =
     }
   | {
       id: string;
+      /**
+       * Skins that already fit the shop, offered before a new look is made (plan 86 S7). Every word is the server's: the
+       * model asked with no key. A pick installs nothing here: the page takes the person to Studio › Add-ons › Skins, or
+       * opens a skin session copying an installed one.
+       */
+      type: 'skins';
+      app: string;
+      skins: import('./skin/offer.js').OfferedSkin[];
+    }
+  | {
+      id: string;
       /** Rows of a CSV the person attached, into a table of the app. Every word is the server's: the file's label, the table, the counts. */
       type: 'rows';
       attachment: string;
@@ -180,6 +191,8 @@ export type CardAnswer =
   /** Yes: the published app, in place of one built here. */
   | { type: 'app'; accept: boolean }
   | { type: 'rows'; accept: boolean }
+  /** A skin the person took ("use": in Studio; "start": a skin session copying it), or null: make a new one. */
+  | { type: 'skins'; pick: { key: string; action: 'use' | 'start' } | null }
   /** Yes: keep the picture on its screen. */
   | { type: 'keep-spot'; accept: boolean }
   | { type: 'access-change'; accept: boolean }
@@ -210,6 +223,14 @@ export function answerFor(card: DesignerCard, value: unknown): CardAnswer | null
   // The spots card is answered by an Apply of the picture dialog, never on the card.
   if (card.type === 'spots') return null;
   if (card.type === 'template-plan') return planAnswerFor(card, value);
+  if (card.type === 'skins') {
+    const pick = given['pick'] as { key?: unknown; action?: unknown } | null | undefined;
+    if (pick === null || pick === undefined) return { type: 'skins', pick: null };
+    // Only a skin the card offered; "start" only from one installed here.
+    const offered = card.skins.find((skin) => skin.key === pick.key);
+    if (offered === undefined || (pick.action !== 'use' && pick.action !== 'start') || (pick.action === 'start' && offered.source !== 'installed')) return null;
+    return { type: 'skins', pick: { key: offered.key, action: pick.action } };
+  }
   return typeof given['accept'] === 'boolean' ? { type: card.type, accept: given['accept'] } : null;
 }
 
@@ -229,6 +250,8 @@ export function noAnswer(card: DesignerCard): CardAnswer | null {
       return null;
     case 'template-plan':
       return planAnswerFor(card, {});
+    case 'skins':
+      return { type: 'skins', pick: null };
     default:
       return { type: card.type, accept: false };
   }

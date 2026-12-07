@@ -32,6 +32,7 @@ import { hasOwnBuild } from '../project/apps/own-build.js';
 import { APPS_DIR } from '../project/apps/read-app.js';
 import { starterParts } from '../project/apps/scaffold-app.js';
 import type { DesignerSession } from './session-store.js';
+import { OFFER_SKIN, OFFER_SKIN_LINE } from './skin/offer.js';
 import { skinSystem } from './skin/prompt.js';
 import type { Skills } from './skills.js';
 import { ownCodeAllows } from '../trial/own-code.js';
@@ -576,9 +577,11 @@ export function createPrompt(deps: PromptDeps) {
     // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
     const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
     const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
+    // A "Start with an app" copy is offered its source's skins before a new look is made (plan 86 S7, Q15 B).
+    const skinOffer = (opts.tools ?? []).some((tool) => tool.name === OFFER_SKIN) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_SKIN)) ? `\n\n${OFFER_SKIN_LINE}` : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    return `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    return `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
   };
   return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
     const provider = await deps.providerOf(session);

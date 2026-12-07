@@ -299,7 +299,16 @@ export default {
     "appOpen": "Studio → Apps öffnen",
     "appNo": "Stattdessen wird Ihre eigene App gebaut.",
     "appUse": "{name} verwenden",
-    "appOwn": "Eigene App bauen"
+    "appOwn": "Eigene App bauen",
+    "skins": "{count, plural, one {Ein Skin passt schon zu diesem Shop} other {# Skins passen schon zu diesem Shop}}",
+    "skinsSends": "Einen zu nehmen kostet nichts von deiner KI. Ein Skin aus dem Katalog wird zuerst unter Studio › Add-ons › Skins installiert.",
+    "skinHere": "Von {author}, auf diesem Server",
+    "skinCatalog": "Von {author}, im Katalog",
+    "skinUse": "Verwenden",
+    "skinStart": "Damit beginnen",
+    "skinsNew": "Stattdessen wird ein neues Aussehen erstellt.",
+    "skinsOpen": "Studio › Add-ons › Skins öffnen",
+    "skinsMake": "Neuen erstellen"
   },
   "step": {
     "addOns": "Sieht sich die Add-ons an",

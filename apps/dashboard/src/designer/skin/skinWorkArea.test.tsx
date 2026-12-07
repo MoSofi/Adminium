@@ -16,6 +16,7 @@ import { jsonResponse } from '../../test/fixtures.js';
 import type { DesignerSession, SkinApp, SkinState } from '../api.js';
 import { YourSkins } from '../home/YourSkins.js';
 import { SkinWorkArea } from './SkinWorkArea.js';
+import { SkinsOfferCard } from '../parts/chat.js';
 
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', async (load) => ({ ...(await load<typeof import('@tanstack/react-router')>()), useNavigate: () => navigate }));
@@ -176,5 +177,41 @@ describe('Your skins on Designer Home', () => {
       kind: 'skin',
       target: 'web',
     });
+  });
+});
+
+describe('the skins offered before a new look is made', () => {
+  const CARD = {
+    id: 'c1',
+    type: 'skins' as const,
+    app: 'ecommerce-shop',
+    skins: [
+      { key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', source: 'installed' as const, own: true as const },
+      { key: 'skin-ecommerce-shop-tide', version: '1.0.0', name: 'Tide', author: 'Mira', source: 'catalog' as const, line: 'Calm and clear' },
+    ],
+  };
+
+  it('offers Use it on each, Start from this one only on one installed here, and a new one', () => {
+    const onUse = vi.fn();
+    const onStart = vi.fn();
+    const onNew = vi.fn();
+    render(<SkinsOfferCard card={CARD} answered={false} busy={false} onUse={onUse} onStart={onStart} onNew={onNew} />);
+    expect(screen.getByText('2 skins already fit this shop')).toBeTruthy();
+    expect(screen.getByText('By Mira, in the catalog · Calm and clear')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Use it' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Start from this one' })).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Use it' })[1] as HTMLElement);
+    expect(onUse).toHaveBeenCalledWith('skin-ecommerce-shop-tide');
+    fireEvent.click(screen.getByRole('button', { name: 'Start from this one' }));
+    expect(onStart).toHaveBeenCalledWith('local-dune-skin');
+    fireEvent.click(screen.getByRole('button', { name: 'Make a new one' }));
+    expect(onNew).toHaveBeenCalled();
+  });
+
+  it('says what was chosen once answered', () => {
+    render(<SkinsOfferCard card={CARD} answered picked={{ key: 'skin-ecommerce-shop-tide', action: 'use' }} busy={false} onUse={vi.fn()} onStart={vi.fn()} onNew={vi.fn()} />);
+    expect(screen.getByText('You chose Tide.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open Studio › Add-ons › Skins/ }).getAttribute('href')).toBe('/studio/add-ons#skins');
+    expect(screen.queryByRole('button', { name: 'Use it' })).toBeNull();
   });
 });

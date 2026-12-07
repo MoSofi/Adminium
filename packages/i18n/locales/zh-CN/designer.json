@@ -289,7 +289,16 @@
     "appOpen": "打开 Studio → 应用",
     "appNo": "改为构建你自己的应用。",
     "appUse": "使用 {name}",
-    "appOwn": "构建我自己的"
+    "appOwn": "构建我自己的",
+    "skins": "{count, plural, other {已有 # 个皮肤适合这家店铺}}",
+    "skinsSends": "选用一个不会花费你的 AI。目录中的皮肤需先在 Studio › Add-ons › 皮肤 中安装。",
+    "skinHere": "作者 {author}，在此服务器上",
+    "skinCatalog": "作者 {author}，在目录中",
+    "skinUse": "使用它",
+    "skinStart": "从这个开始",
+    "skinsNew": "改为制作新的外观。",
+    "skinsOpen": "打开 Studio › Add-ons › 皮肤",
+    "skinsMake": "新做一个"
   },
   "step": {
     "addOns": "正在查看附加组件",

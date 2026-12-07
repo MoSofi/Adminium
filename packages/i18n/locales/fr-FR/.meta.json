@@ -12803,6 +12803,42 @@
     "status": "mt",
     "srcHash": "404214afb86d"
   },
+  "designer.card.skinCatalog": {
+    "status": "mt",
+    "srcHash": "80c3e3da3747"
+  },
+  "designer.card.skinHere": {
+    "status": "mt",
+    "srcHash": "8ae589513f71"
+  },
+  "designer.card.skinStart": {
+    "status": "mt",
+    "srcHash": "e91a5a6f4d9e"
+  },
+  "designer.card.skinUse": {
+    "status": "mt",
+    "srcHash": "377f415dafbf"
+  },
+  "designer.card.skins": {
+    "status": "mt",
+    "srcHash": "b27aea129a4a"
+  },
+  "designer.card.skinsMake": {
+    "status": "mt",
+    "srcHash": "77052150adaa"
+  },
+  "designer.card.skinsNew": {
+    "status": "mt",
+    "srcHash": "c9a0b3cf856e"
+  },
+  "designer.card.skinsOpen": {
+    "status": "mt",
+    "srcHash": "3ac3b668fa3f"
+  },
+  "designer.card.skinsSends": {
+    "status": "mt",
+    "srcHash": "fca2f62c7400"
+  },
   "designer.card.typeBelow": {
     "status": "mt",
     "srcHash": "b7ca289abac9"
