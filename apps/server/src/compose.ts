@@ -227,6 +227,7 @@ import { createPictureSites } from './designer/picture-sites.js';
 import type { PictureSites } from './designer/tool-types.js';
 import { createDesignerTools } from './designer/tools.js';
 import { createSkinTools } from './designer/skin/tools.js';
+import { createSkinSources } from './designer/skin/sources.js';
 import { createNeedsAsker } from './designer/ask-needs.js';
 import { figmaPicturesIn } from './designer/figma/tool.js';
 import { createRegistry } from './designer/registry.js';
@@ -4013,8 +4014,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         if (designerOpts.mode !== 'local' && figmaEnvToken !== '') app.log.warn('ADMINIUM_FIGMA_TOKEN is used only by `adminium design`: on a server each person connects their own Figma token.');
         // The contract an app's served customer build speaks: what a skin session's skin is held to (`designer/skin/`).
         const skinContractOf = async (appKey: string) => (app.hasDecorator('servedSkinContractOf') ? await app.servedSkinContractOf(appKey) : null);
+        // The skins installed here a skin session can start from (`designer/skin/sources.ts`).
+        const skinSources = createSkinSources({ addOns: async () => (await appManifests.list('add-on')).map((one) => ({ row: { key: one.row.manifestKey, version: one.row.version, status: one.row.status }, document: one.document })), readFile: (key, version, path) => addOnStore.readFile(key, version, path) });
         designer = createDesigner({
           skinContractOf,
+          skinSources,
+          installedApps: async () => {
+            const seen = new Map<string, string>();
+            for (const one of await appManifests.list('app')) {
+              const name = (one.document as { name?: unknown } | null)?.name;
+              if (!seen.has(one.row.manifestKey)) seen.set(one.row.manifestKey, typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, 80) : one.row.manifestKey);
+            }
+            return [...seen].map(([key, name]) => ({ key, name }));
+          },
           root,
           version: APP_VERSION,
           meta,

@@ -106,6 +106,10 @@ export interface DesignerHost {
   operatorScope?: boolean;
   /** The skin contract an app's served customer build speaks, or null: what a skin session is held to. Absent: no skin sessions. */
   skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+  /** The skins installed here a skin session can start from. */
+  skinSources?: import('./skin/sources.js').SkinSources;
+  /** The apps installed on this server (marketplace ones included), each once: a skin is made for one that takes one. */
+  installedApps?: () => Promise<{ key: string; name: string }[]>;
 }
 
 /** What the picture dialog draws: the app's spots and rows, where pictures may come from, and the mode. */
@@ -219,7 +223,21 @@ export interface Designer {
   buildAndApply(key: string, signal?: AbortSignal): Promise<string[]>;
   /** Whether a session on this connection is held to the operator's dashboard scope (`operator-scope.ts`). */
   scopedConnection(connectionId: string): boolean;
+  /**
+   * What a skin can be made for here (`skin/`): each installed app whose served customer build speaks a skin
+   * contract, the skins installed for it, and the skin sessions made for it.
+   */
+  skinApps(): Promise<SkinApp[]>;
   shutdown(): Promise<void>;
+}
+
+/** An app a skin can be made for, as the Designer lists it. */
+export interface SkinApp {
+  key: string;
+  name: string;
+  contract: string;
+  installed: import('./skin/sources.js').InstalledSkin[];
+  sessions: { id: string; title: string; folder: string; updatedAt: number }[];
 }
 
 /** A file as a hand save sends it: its path, its whole text, and the hash it had when the person opened it. */
@@ -1069,7 +1087,7 @@ export function createDesigner(host: DesignerHost): Designer {
         if (input.skin === undefined) throw new ValidationFailedError('A skin session says which app the skin is for and what it is called.', { reason: 'SKIN' });
         // A skin is what customers see: never on the operator's AI held to dashboards.
         if (host.operatorScope === true && host.connections.isOperator(connection.id)) refuseScoped();
-        const skin = await startSkin(host.root, input.skin, skinContractOf, by);
+        const skin = await startSkin(host.root, input.skin, skinContractOf, by, host.skinSources);
         const session = store.create({
           kind: 'skin',
           skin,
@@ -1372,6 +1390,23 @@ export function createDesigner(host: DesignerHost): Designer {
       } finally {
         hold.release();
       }
+    },
+    async skinApps() {
+      const apps = (await host.installedApps?.().catch(() => [])) ?? [];
+      const sessions = store.list().filter((session) => session.kind === 'skin');
+      const out: SkinApp[] = [];
+      for (const app of apps) {
+        const contract = await skinContractOf(app.key).catch(() => null);
+        if (contract === null) continue;
+        out.push({
+          key: app.key,
+          name: app.name,
+          contract: contract.contract,
+          installed: (await host.skinSources?.installed(app.key).catch(() => [])) ?? [],
+          sessions: sessions.filter((session) => session.appKey === app.key).map((session) => ({ id: session.id, title: session.title, folder: session.skin?.folder ?? '', updatedAt: session.updatedAt })),
+        });
+      }
+      return out;
     },
     scopedConnection: (connectionId) => scopedSession({ connectionId }),
     async buildAndApply(key, signal) {
