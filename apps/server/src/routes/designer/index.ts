@@ -245,7 +245,8 @@ const RATE = { rateLimitBucket: 'designer' } as const;
 
 /** The person asking. */
 function actorOf(request: FastifyRequest): Actor {
-  return { id: request.user?.id ?? null, label: request.user?.email ?? 'unknown' };
+  const name = request.user?.name.trim() ?? '';
+  return { id: request.user?.id ?? null, label: request.user?.email ?? 'unknown', ...(name === '' ? {} : { name }) };
 }
 
 /** An app's name as its `app.json` says it, or one made from its key. */
