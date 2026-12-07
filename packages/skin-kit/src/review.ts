@@ -358,7 +358,7 @@ export async function reviewSkin(contract: SkinContract, pkg: SkinFiles, options
     entry.family = report.family;
     entry.ofl = report.ofl;
     const declared = faces.filter((f) => f['file'] === file).map((f) => String(f['family']));
-    const named = new Set(report.families.map(familyKey));
+    const named = new Set([...report.families, ...(report.typographic === null ? [] : [report.typographic])].map(familyKey));
     for (const family of declared) {
       if (!named.has(familyKey(family))) add(strict, 'font-family', file, `is declared as "${family}" but the file calls itself ${report.families.map((f) => `"${f}"`).join(' / ') || 'nothing'}: name the face as its file does`);
     }

@@ -35,6 +35,11 @@ export interface FontFileReport {
   family: string | null;
   /** Every family name the file states (IDs 1 and 16, all platforms), de-duplicated. */
   families: string[];
+  /**
+   * The family a face of the file belongs to: name ID 16 when present, else name ID 1 with a trailing weight or
+   * style word taken off ("Archivo SemiBold" → "Archivo"), as a static cut of a variable font often names itself.
+   */
+  typographic: string | null;
   /** Name ID 13. */
   licenseText: string | null;
   /** Name ID 14. */
@@ -173,6 +178,15 @@ export function cmapEncodings(table: Uint8Array): [number, number][] {
 
 const OFL_RE = /open font licen[cs]e|scripts\.sil\.org\/ofl|openfontlicense\.org/i;
 
+/** A weight or style word at the end of a name ID 1: "Bold", "SemiBold Italic", "Extra Light"… */
+const STYLE_TAIL_RE = /(?:\s+(?:thin|hairline|(?:extra|ultra)[\s-]?light|light|regular|normal|book|medium|(?:semi|demi)[\s-]?bold|(?:extra|ultra)[\s-]?bold|bold|(?:extra|ultra)[\s-]?black|black|heavy|italic|oblique))+$/i;
+
+/** A family name without the weight and style words a name ID 1 may end with; the name itself when nothing is left. */
+export function familyWithoutStyle(name: string): string {
+  const bare = name.trim().replace(STYLE_TAIL_RE, '').trim();
+  return bare === '' ? name.trim() : bare;
+}
+
 /** Whether a text is (or names) the SIL Open Font License. */
 export function isOflText(text: string): boolean {
   return OFL_RE.test(text);
@@ -189,6 +203,9 @@ export function readFontFile(file: Uint8Array): FontFileReport {
     return english === undefined ? null : english.text;
   };
   const families = [...new Set(records.filter((r) => (r.id === 1 || r.id === 16) && r.text.trim() !== '').map((r) => r.text.trim()))];
+  const typographicName = pick(16)?.trim() ?? '';
+  const plainName = pick(1);
+  const typographic = typographicName !== '' ? typographicName : plainName === null || plainName.trim() === '' ? null : familyWithoutStyle(plainName);
   const licenseText = pick(13);
   const licenseUrl = pick(14);
   const cmap = tables.get('cmap');
@@ -198,6 +215,7 @@ export function readFontFile(file: Uint8Array): FontFileReport {
     tables: [...tables.keys()],
     family: (pick(16) ?? pick(1))?.trim() ?? null,
     families,
+    typographic,
     licenseText,
     licenseUrl,
     ofl: isOflText(`${licenseText ?? ''} ${licenseUrl ?? ''}`),

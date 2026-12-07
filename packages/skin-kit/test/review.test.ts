@@ -46,9 +46,18 @@ describe('readFontFile', () => {
     const report = readFontFile(fakeWoff2({ family: 'Inter Display Bold', typographic: 'Inter Display', extraTables: ['sbix', 'COLR', 'Zzzz'], encodings: [[3, 0]] }));
     expect(report.family).toBe('Inter Display');
     expect(report.families).toEqual(['Inter Display Bold', 'Inter Display']);
+    expect(report.typographic).toBe('Inter Display');
     expect(report.pictureTables).toEqual(['sbix', 'COLR']);
     expect(report.symbolOnly).toBe(true);
     expect(report.tables).toContain('Zzzz');
+  });
+
+  it('takes the weight or style word off a name ID 1 when there is no typographic family', () => {
+    expect(readFontFile(fakeWoff2({ family: 'Archivo SemiBold' })).typographic).toBe('Archivo');
+    expect(readFontFile(fakeWoff2({ family: 'Work Sans Extra Light Italic' })).typographic).toBe('Work Sans');
+    expect(readFontFile(fakeWoff2({ family: 'DM Serif Display' })).typographic).toBe('DM Serif Display');
+    expect(readFontFile(fakeWoff2({ family: 'Black' })).typographic).toBe('Black');
+    expect(readFontFile(fakeWoff2({})).typographic).toBeNull();
   });
 
   it('says what is wrong with a file that is not a woff2', () => {
@@ -97,6 +106,11 @@ describe('reviewSkin, a shop\'s own skin', () => {
       'font-symbol @ fonts/dm-sans.woff2',
     ]));
     expect(review.verdict).toBe('pass');
+    // A static cut that calls itself by its weight in name ID 1 is still its family.
+    const cut = await reviewSkin(SHOP_CONTRACT, fernlight((_s, files) => {
+      files.set('fonts/dm-sans.woff2', fakeWoff2({ family: 'DM Sans Medium' }));
+    }), { profile: 'private' });
+    expect(codes(cut.findings)).not.toContain('font-family @ fonts/dm-sans.woff2');
   });
 
   it('refuses a font file that is the app\'s own face, whatever the skin calls it', async () => {

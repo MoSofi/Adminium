@@ -103,7 +103,9 @@ export async function fetchFont(
         throw new FontError(`"${family}" has no weight ${String(weight)}. ${availableWeights(byPath, slug)}`);
       }
       const report = readFontFile(bytes);
-      if (report.family !== null && familyKey(report.family) !== familyKey(family)) throw new FontError(`The file for "${family}" names itself "${report.family}": not taken.`);
+      // The typographic family (name ID 16, else name ID 1 without a weight word: a static cut may call itself "Archivo SemiBold").
+      const named = [report.typographic, ...report.families].filter((one): one is string => one !== null);
+      if (named.length > 0 && !named.some((one) => familyKey(one) === familyKey(family))) throw new FontError(`The file for "${family}" names itself "${report.typographic ?? report.family ?? ''}": not taken.`);
       if (!report.ofl) throw new FontError(`The file for "${family}" ${String(weight)} doesn't say it is OFL in its own name table: not taken.`);
       faces.push({ family, weight, style, file: `fonts/${slug}-${String(weight)}${style === 'italic' ? '-italic' : ''}.woff2`, bytes, source: `${tarball}#package/${upstream}` });
     }
