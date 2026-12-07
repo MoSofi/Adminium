@@ -149,7 +149,18 @@ export async function skinSystem(deps: SkinPromptDeps, session: DesignerSession)
   const app = contract === null ? `The app ${session.appKey} serves no skin contract now: its customer side is not running here, or takes no skin. Tell the person so, and write nothing.` : contractInWords(contract);
   // A skin still the blank it started as: the skins that fit are offered first.
   const offer = session.skin?.from.kind === 'blank' ? `\n- ${OFFER_SKIN_LINE}` : '';
-  return `${preamble}${offer}${index}\n\n===== The app's skin contract =====\n${app}\n\n===== The skin now =====\n${skinNow(deps.root, session)}`;
+  const copied = lookCopyLine(session);
+  return `${preamble}${offer}${copied}${index}\n\n===== The app's skin contract =====\n${app}\n\n===== The skin now =====\n${skinNow(deps.root, session)}`;
+}
+
+/** What a skin started from one of the app's built-in looks holds of it, in a line for the model; '' for any other. */
+function lookCopyLine(session: DesignerSession): string {
+  const from = session.skin?.from;
+  if (from?.kind !== 'built-in') return '';
+  const look = `the app's built-in look "${from.name ?? from.look}"`;
+  if (from.copied !== true) return `\n- This skin is to start as a copy of ${look}: the person's preview is still reading it, and skin.json is a blank until then. Write nothing yet; say so if asked to change the skin.`;
+  const lost = (from.losses ?? []).slice(0, 8).map((loss) => `\n  - ${loss}`).join('');
+  return `\n- This skin started as a copy of ${look} (its colours and faces; no slot is drawn yet: the app draws each in them). What the copy could not take:${lost || ' nothing named.'}`;
 }
 
 /** The tokens a skin sets, in words: colours both themes, the rest once. */

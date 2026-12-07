@@ -47,7 +47,8 @@ import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
 import { patchSkinTokens } from './skin/edit.js';
 import { createSkinJail } from './skin/jail.js';
-import { packSkin, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
+import { copyingLook, lookOf as builtInLookOf, writeLookCopy, type LookCopy } from './skin/copy-look.js';
+import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
 import { skinRenderedReports } from './skin/rendered.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
@@ -239,6 +240,13 @@ export interface Designer {
   packSkin(sessionId: string, kind: 'private' | 'catalog', by: Actor): Promise<PackedSkinReply>;
   /** The person's own change to a skin's colours (the panel's editor): refused while a turn changes the skin. */
   setSkinTokens(sessionId: string, patches: { light?: Record<string, string> | undefined; dark?: Record<string, string> | undefined }, by: Actor): Promise<{ left: string[] }>;
+  /**
+   * A skin session still copying one of the app's built-in looks: the look and the contract its preview reads it
+   * against (`skin/copy-look.ts`). Null once it is copied, or for any other skin.
+   */
+  skinLookCopy(sessionId: string): Promise<{ look: import('@adminium/skin-kit').BuiltInLook; contract: import('@adminium/skin-kit').SkinContract } | null>;
+  /** Write the look's copy the person's preview read into the session's skin: refused while a turn changes the skin. */
+  copySkinLook(sessionId: string, copy: LookCopy, by: Actor): Promise<{ losses: string[] }>;
   shutdown(): Promise<void>;
 }
 
@@ -248,6 +256,8 @@ export interface SkinApp {
   name: string;
   contract: string;
   installed: import('./skin/sources.js').InstalledSkin[];
+  /** The app's built-in looks, as its contract lists them: a skin can start as a copy of one. */
+  looks: { id: string; name: string; author: string }[];
   sessions: { id: string; title: string; folder: string; updatedAt: number }[];
 }
 
@@ -1417,6 +1427,30 @@ export function createDesigner(host: DesignerHost): Designer {
       await host.audit('designer.skin.colours', by, { sessionId, appKey: session.appKey, tokens: [...Object.keys(patches.light ?? {}), ...Object.keys(patches.dark ?? {})] });
       return { left: done.left.map((problem) => `${problem.path}: ${problem.message}`) };
     },
+    async skinLookCopy(sessionId) {
+      const session = store.read(sessionId);
+      if (session.kind !== 'skin' || !copyingLook(session.skin)) return null;
+      const contract = await skinContractOf(session.skin.app).catch(() => null);
+      const look = builtInLookOf(contract, session.skin.from.look);
+      return contract === null || look === null ? null : { look, contract };
+    },
+    async copySkinLook(sessionId, copy, by) {
+      const session = store.read(sessionId);
+      const target = session.skin;
+      if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+      if (target.from.kind !== 'built-in') throw new ValidationFailedError('This skin was not started as a copy of a built-in look.', { reason: 'NOT_A_LOOK_COPY' });
+      if (!copyingLook(target)) throw new ConflictError('This look was copied already: the skin is yours to change now.', 'CONFLICT', { reason: 'LOOK_COPIED' });
+      const busy = runner.busy();
+      if (busy !== null) throw new ConflictError('The skin is being changed. Try again in a moment.', 'CONFLICT', { reason: busy.kind === 'turn' ? 'TURN_RUNNING' : 'DESIGNER_BUSY', busy: busy.kind });
+      const contract = await skinContractOf(target.app).catch(() => null);
+      if (contract === null) throw new ConflictError(`${target.app} serves no skin contract here now.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT' });
+      const look = builtInLookOf(contract, target.from.look);
+      if (look === null) throw new ConflictError(`${target.app} no longer lists the look ${target.from.look}.`, 'CONFLICT', { reason: 'NO_SUCH_LOOK' });
+      const from = writeLookCopy(host.root, target, look, contract, copy, { author: skinAuthor(by) });
+      store.update(sessionId, { skin: { ...target, from } });
+      await host.audit('designer.skin.look-copied', by, { sessionId, appKey: session.appKey, look: look.id, files: Object.keys(copy.files).length, losses: from.losses?.length ?? 0 });
+      return { losses: from.losses ?? [] };
+    },
     async packSkin(sessionId, kind, by) {
       const session = store.read(sessionId);
       const packed = await packSkin(host.root, session, kind, skinContractOf, host.skinSources);
@@ -1435,6 +1469,7 @@ export function createDesigner(host: DesignerHost): Designer {
           name: app.name,
           contract: contract.contract,
           installed: (await host.skinSources?.installed(app.key).catch(() => [])) ?? [],
+          looks: (contract.looks ?? []).map((look) => ({ id: look.id, name: look.name, author: look.author })),
           sessions: sessions.filter((session) => session.appKey === app.key).map((session) => ({ id: session.id, title: session.title, folder: session.skin?.folder ?? '', updatedAt: session.updatedAt })),
         });
       }

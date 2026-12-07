@@ -8,9 +8,9 @@
  *  - a new version of the shop's own skin (`local-` publisher): its files and
  *    its manifest, so packing it again keeps its key and only moves its version.
  *
- * A catalog skin's new version goes through the site's "New version of"
- * (F-8), not here; a built-in skin's copy needs the app's look read from a
- * rendered page and comes with it.
+ * A catalog skin's new version goes through the site's "New version of",
+ * not here; a copy of one of the app's built-in looks is read off the
+ * person's preview wearing it (`copy-look.ts`).
  */
 import { skinBlockOf } from '../../skins/state.js';
 

@@ -23,6 +23,7 @@ import type { PipelineResult, RunnerDeps } from '../runner.js';
 import type { DesignerSession, SkinSessionTarget } from '../session-store.js';
 import type { TurnHandle } from '../tool-types.js';
 import { SKIN_FOLDER_KEY, SKINS_DIR } from './jail.js';
+import { lookOf } from './copy-look.js';
 import type { SkinSources } from './sources.js';
 import { skinPairs, type SkinDoc, type SkinPair } from './edit.js';
 import { filesMark, RENDERED_WAIT_MS, type RenderedReports } from './rendered.js';
@@ -37,9 +38,15 @@ export interface SkinStart {
   name: string;
   /** The install whose shop the preview wears it on; null or absent on a server with one. */
   address?: string | null | undefined;
-  /** A skin on this server to start from (absent: a blank): a copy of anyone's, or a new version of the shop's own. */
-  from?: { kind: 'installed' | 'own'; key: string; version: string } | undefined;
+  /**
+   * What to start from (absent: a blank): a skin on this server, a copy of anyone's or a new version of the shop's
+   * own; or one of the app's built-in looks, read off the person's preview wearing it (`copy-look.ts`).
+   */
+  from?: SkinStartFrom | undefined;
 }
+
+/** A skin's start other than a blank. */
+export type SkinStartFrom = { kind: 'installed' | 'own'; key: string; version: string } | { kind: 'look'; id: string };
 
 /** A folder name for a skin's name, free in `skins/`: `harbour`, `harbour-2`… */
 export function skinFolderFor(root: string, name: string): string {
@@ -79,19 +86,35 @@ export async function startSkin(root: string, start: SkinStart, contractOf: (app
     throw new ConflictError(`${start.app} takes no skin here: its customer side is not served on this server, or speaks no skin contract.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT', app: start.app });
   }
   const author = skinAuthor(by);
-  if (start.from !== undefined) return copySkin(root, start as SkinStart & { from: NonNullable<SkinStart['from']> }, name, author, contract, sources);
+  const from = start.from;
+  if (from !== undefined && from.kind !== 'look') return copySkin(root, { ...start, from }, name, author, contract, sources);
+  // A built-in look: known before anything is written, and a blank until the preview has read it.
+  const look = from === undefined ? null : lookOf(contract, from.id);
+  if (from !== undefined && look === null) {
+    const looks = contract.looks ?? [];
+    throw new ValidationFailedError(`${from.id.slice(0, 40)} is not one of ${start.app}’s built-in looks. ${looks.length === 0 ? 'It lists none.' : `Its looks: ${looks.map((one) => `${one.id} (${one.name})`).join(', ')}.`}`, {
+      reason: 'NO_SUCH_LOOK',
+      looks: looks.map((one) => one.id),
+    });
+  }
   const folder = skinFolderFor(root, name);
   const dir = join(root, SKINS_DIR, folder);
   mkdirSync(dir, { recursive: true });
   writeBlankSkin(dir, contract, { name, author });
-  return { folder, app: start.app, contract: contract.contract, address: start.address ?? null, from: { kind: 'blank' } };
+  return {
+    folder,
+    app: start.app,
+    contract: contract.contract,
+    address: start.address ?? null,
+    from: look === null ? { kind: 'blank' } : { kind: 'built-in', look: look.id, name: look.name, author: look.author, copied: false },
+  };
 }
 
 /**
  * Start from a skin on this server. Anyone's: its files without its manifest, and `AUTHORS.txt` saying what it is
  * based on and whose it was. The shop's own: its files and its manifest, so it packs as a new version of itself.
  */
-async function copySkin(root: string, start: SkinStart & { from: NonNullable<SkinStart['from']> }, name: string, author: string, contract: SkinContract, sources: SkinSources | undefined): Promise<SkinSessionTarget> {
+async function copySkin(root: string, start: SkinStart & { from: { kind: 'installed' | 'own'; key: string; version: string } }, name: string, author: string, contract: SkinContract, sources: SkinSources | undefined): Promise<SkinSessionTarget> {
   const { key, version } = start.from;
   const installed = (await sources?.installed(start.app)) ?? [];
   const source = installed.find((one) => one.key === key && one.version === version);

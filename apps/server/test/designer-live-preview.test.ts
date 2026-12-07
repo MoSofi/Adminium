@@ -10,8 +10,10 @@
  * calling the Designer or a sign-in route, a ticket spent on the wrong name,
  * another site framing the preview.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { SkinContract } from '@adminium/skin-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { composeServer, type ComposedServer } from '../src/compose.js';
@@ -24,6 +26,7 @@ import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
 import { buildProject } from '../src/project/build.js';
+import { writeBlankSkin } from '../src/project/skins/blank-skin.js';
 import { operatorHostsOf } from '../src/trial/operator-hosts.js';
 import { APP_VERSION } from '../src/version.js';
 import { asProject } from './app-project-helpers.js';
@@ -261,6 +264,47 @@ describe('a server people reach, with a preview address', { timeout: 120_000 }, 
     const tokens = await put(skinSession.id, 'tokens', { light: { '--accent': '#1d3557' } });
     expect(tokens.statusCode, tokens.body).toBe(409);
     expect(tokens.json()).toMatchObject({ error: { details: { reason: 'NO_SKIN_CONTRACT' } } });
+  });
+
+  it('copies a built-in look through the person’s frame: the frame wears it until the copy is checked and written', async () => {
+    const client = await server({ ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}` });
+    const contract = { ...(JSON.parse(readFileSync(new URL('./fixtures/skin-contract-ecommerce-shop.json', import.meta.url), 'utf8')) as SkinContract), app: 'repairs', looks: [{ id: 'poster', name: 'Poster', author: 'the Repairs authors' }] };
+    // The served build's contract, as a customer side speaking one would give it.
+    (client.app as unknown as { servedSkinContractOf: (key: string) => Promise<SkinContract | null> }).servedSkinContractOf = async (key) => (key === 'repairs' ? contract : null);
+    const dir = join(install!.dir, 'skins', 'harbour');
+    writeBlankSkin(dir, contract, { name: 'Harbour', author: 'Owner' });
+    const store = createSessionStore(install!.dir);
+    const session = store.create({
+      appKey: 'repairs', title: 'Harbour', target: 'web', connectionId: 'env:ollama', model: 'm', createdApp: false, kind: 'skin',
+      skin: { folder: 'harbour', app: 'repairs', contract: contract.contract, address: null, from: { kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Repairs authors', copied: false } },
+    });
+    const asked = await client.app.inject({ method: 'POST', url: `/api/v1/designer/sessions/${session.id}/skin/frame`, headers: { host: OWN, cookie: client.owner }, payload: {} });
+    expect(asked.statusCode, asked.body).toBe(200);
+    const framed = asked.json() as { url: string; origin: string; copy?: { look: { id: string }; contract: { app: string } } };
+    expect(framed.copy?.look).toEqual({ id: 'poster', name: 'Poster', author: 'the Repairs authors' });
+    expect(framed.copy?.contract.app).toBe('repairs');
+    const entered = await client.app.inject({ method: 'GET', url: framed.url.slice(framed.origin.length), headers: { host: PREVIEW } });
+    const token = /=([^;]+)/.exec(String(entered.headers['set-cookie']))![1]!;
+    expect(client.app.skinDrafts.frameOf(token)?.look).toBe('poster');
+
+    const blank = JSON.parse(readFileSync(join(dir, 'skin.json'), 'utf8')) as { tokens: unknown };
+    const copy = { look: 'poster', skin: { kit: contract.kit, of: { app: 'repairs', contract: contract.contract }, name: 'Poster copy', tokens: blank.tokens, slots: {} }, files: {}, losses: ['The drawings stay behind.'] };
+    const put = (payload: Record<string, unknown>) => client.app.inject({ method: 'PUT', url: `/api/v1/designer/sessions/${session.id}/skin/copy`, headers: { host: OWN, cookie: client.owner }, payload });
+    expect((await put({ ...copy, look: 'gallery' })).statusCode).toBe(422);
+    expect((await put({ ...copy, files: { 'css/x.css': 'LmF7fQ==' } })).statusCode).toBe(422);
+    expect((await put({ ...copy, extra: 1 })).statusCode).toBe(422);
+    const done = await put(copy);
+    expect(done.statusCode, done.body).toBe(200);
+    expect((done.json() as { losses: string[] }).losses[0]).toBe('The drawings stay behind.');
+    expect(readFileSync(join(dir, 'AUTHORS.txt'), 'utf8')).toContain('Based on "Poster" by the Repairs authors');
+    expect(createSessionStore(install!.dir).read(session.id).skin?.from).toMatchObject({ kind: 'built-in', look: 'poster', copied: true, losses: ['The drawings stay behind.'] });
+    // The person's frame wears the skin again, and a new frame wears no look.
+    expect(client.app.skinDrafts.frameOf(token)?.look).toBeUndefined();
+    expect((await client.app.inject({ method: 'POST', url: `/api/v1/designer/sessions/${session.id}/skin/frame`, headers: { host: OWN, cookie: client.owner }, payload: {} })).json()).not.toHaveProperty('copy');
+    // Once.
+    const again = await put(copy);
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ error: { details: { reason: 'LOOK_COPIED' } } });
   });
 
   it('lets the instance’s own addresses frame the preview, and nothing else', async () => {

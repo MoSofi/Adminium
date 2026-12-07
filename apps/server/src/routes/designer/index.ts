@@ -55,6 +55,8 @@ import { addDesignSkill, removeDesignSkill, SKILL_UPLOAD_MAX_BYTES, SkillUploadE
 import {
   designerAnswerBody,
   designerAnswerReply,
+  designerSkinCopyBody,
+  designerSkinCopyReply,
   designerSkinFrameBody,
   designerSkinFrameReply,
   designerSkinRenderedBody,
@@ -386,8 +388,33 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         if (to === null) throw new ValidationFailedError('That is not a page of this shop.', { reason: 'PATH' });
         // The Designer's own origin, which the frame reports to: a write's Origin is already held to it (the CSRF check).
         const parentOrigin = `${request.protocol}://${request.host}`;
-        const ticket = deps.preview.tickets.issueSkin({ appKey: target.app, sessionId: request.session.id, address, parentOrigin });
-        return { url: `${deps.preview.origin}/designer-preview/enter?ticket=${ticket}&to=${encodeURIComponent(to)}`, origin: deps.preview.origin, root };
+        // A skin still to be copied from a built-in look: this frame alone wears the look, for the page to read.
+        const copy = await designer.skinLookCopy(session.id);
+        const ticket = deps.preview.tickets.issueSkin({ appKey: target.app, sessionId: request.session.id, address, parentOrigin, ...(copy === null ? {} : { look: copy.look.id }) });
+        return {
+          url: `${deps.preview.origin}/designer-preview/enter?ticket=${ticket}&to=${encodeURIComponent(to)}`,
+          origin: deps.preview.origin,
+          root,
+          ...(copy === null ? {} : { copy: { look: { id: copy.look.id, name: copy.look.name, author: copy.look.author }, contract: copy.contract } }),
+        };
+      },
+    );
+
+    // A built-in look's copy, read by the frame wearing it and handed on by the Designer's page: checked, then written.
+    app.put(
+      '/designer/sessions/:id/skin/copy',
+      {
+        preHandler: guard,
+        bodyLimit: 30 * 1024 * 1024,
+        config: { ...RATE, audit: auditExempt('the Designer audits a look’s copy written into a skin itself') },
+        schema: { params: designerSessionParams, body: designerSkinCopyBody, response: { 200: designerSkinCopyReply } },
+      },
+      async (request) => {
+        const copied = await designer.copySkinLook(request.params.id, request.body, actorOf(request));
+        // The person's frames of the shop wear the skin again: the next page they load shows the copy.
+        const target = store.read(request.params.id).skin;
+        if (request.session !== null && target !== undefined && app.hasDecorator('skinDrafts')) app.skinDrafts.wearDrafts(request.session.id, target.address ?? target.app);
+        return copied;
       },
     );
 
