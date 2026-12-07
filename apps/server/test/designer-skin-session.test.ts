@@ -145,6 +145,17 @@ describe('starting a skin', () => {
     const handle = { turn: 1, by: { id: null, label: 'Mo' }, signal: new AbortController().signal, ask: () => Promise.reject(new Error('no')), events: { emit: (_turn: number, body: unknown) => events.push(body) } } as never;
     expect(await skinPipeline(root, first, handle, contractOf)).toEqual({ ok: true, version: null });
     expect(events).toEqual([{ kind: 'check', ok: true, findings: [] }]);
+
+    // The browser's half counts once the preview read the files as the turn left them; an older report does not.
+    const rendered = createRenderedReports();
+    const finding = { level: 'must-fix' as const, code: 'words-hidden', where: 'header', words: 'The brand name is 0 px high.' };
+    rendered.put(first.id, { at: 1, mark: 'old', path: '/', rules: false, theme: 'light', lang: 'en', findings: [finding] });
+    expect(await skinPipeline(root, first, handle, contractOf, { rendered, waitMs: 0 })).toEqual({ ok: true, version: null });
+    rendered.put(first.id, { at: 2, mark: filesMark(stagedFiles(root, 'harbour-blue').files), path: '/', rules: false, theme: 'light', lang: 'en', findings: [finding] });
+    const seen = await skinPipeline(root, first, handle, contractOf, { rendered, waitMs: 0 });
+    expect(seen.ok).toBe(false);
+    expect(seen.warnings?.[0]).toContain('must-fix [words-hidden] the preview, / › header: The brand name is 0 px high.');
+    expect(events.at(-1)).toEqual({ kind: 'check', ok: false, findings: [{ file: 'preview /', path: 'header', message: 'words-hidden: The brand name is 0 px high.', level: 'error' }] });
   });
 
   it('names the person by their display name in AUTHORS.txt, never by their e-mail', async () => {
@@ -311,13 +322,32 @@ describe('the skin tools', () => {
     const mark = filesMark(stagedFiles(root, session.skin?.folder ?? '').files);
     const finding = { level: 'must-fix' as const, code: 'words-hidden', where: 'header', words: 'The brand name is 0 px high.' };
     rendered.put(session.id, { at: 1, mark: 'old', path: '/', rules: false, theme: 'light', lang: 'en', findings: [finding] });
-    expect((await run(session, 'check_skin', {}, { rendered })).content).toMatch(/^Passes\.[\s\S]*of an earlier version \(\/\)/);
+    expect((await run(session, 'check_skin', {}, { rendered, renderedWaitMs: 0 })).content).toMatch(/^Passes\.[\s\S]*of an earlier version \(\/\)/);
     rendered.put(session.id, { at: 2, mark, path: '/basket', rules: true, theme: 'dark', lang: 'de', findings: [finding] });
     const checked = await run(session, 'check_skin', {}, { rendered });
     expect(checked.content).toMatch(/^1 must be fixed\./);
     expect(checked.content).toContain('on /basket (dark, de, a rules screen):\n- must-fix [words-hidden] header: The brand name is 0 px high.');
     rendered.put(session.id, { at: 3, mark, path: '/', rules: false, theme: 'light', lang: '', findings: [] });
     expect((await run(session, 'check_skin', {}, { rendered })).content).toContain('The look check in the browser found nothing on / (light).');
+  });
+
+  it('waits a moment for the preview to read the skin as it is now, and says the files and the look as one account', async () => {
+    const session = await skinSession();
+    const rendered = createRenderedReports();
+    const folder = session.skin?.folder ?? '';
+    const header = { t: 'row', cls: 'bar wide', c: [{ t: 'heading', level: 1, text: '{brand.name}' }, { t: 'host', name: 'basket' }, { t: 'host', name: 'menu' }] };
+    rendered.put(session.id, { at: 1, mark: filesMark(stagedFiles(root, folder).files), path: '/', rules: false, theme: 'light', lang: 'en', findings: [] });
+    await run(session, 'write_slot', { slot: 'header', block: header });
+    await run(session, 'write_slot_css', { slot: 'header', css: '.bar { display: flex; color: var(--fg); }' });
+    // The page restages the draft and the frame reports a moment after the step: check_skin waits for it.
+    const mark = filesMark(stagedFiles(root, folder).files);
+    setTimeout(() => rendered.put(session.id, { at: 2, mark, path: '/basket', rules: true, theme: 'light', lang: 'en', findings: [] }), 30);
+    const checked = await run(session, 'check_skin', {}, { rendered, renderedWaitMs: 5000 });
+    expect(checked.content).toMatch(/^Passes\.\nThe files, read here on the server[^\n]*:\n[\s\S]*\nThe look, read in the person's preview[^\n]*:\nThe look check in the browser found nothing on \/basket \(light, en, a rules screen\)\./);
+    // The kit's own note that no browser read the CSS is not said beside the preview's look check.
+    expect(checked.content).not.toContain('css-unchecked');
+    // Without a preview it is the kit's account alone, and nothing is waited for.
+    expect((await run(session, 'check_skin', {})).content).toContain('css-unchecked');
   });
 
   it('sets words per language, never empty, and says what a language lacks', async () => {

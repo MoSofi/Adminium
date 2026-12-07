@@ -25,7 +25,7 @@ import type { TurnHandle } from '../tool-types.js';
 import { SKIN_FOLDER_KEY, SKINS_DIR } from './jail.js';
 import type { SkinSources } from './sources.js';
 import { skinPairs, type SkinDoc, type SkinPair } from './edit.js';
-import { filesMark } from './rendered.js';
+import { filesMark, RENDERED_WAIT_MS, type RenderedReports } from './rendered.js';
 import { stagedFiles } from './staged.js';
 import { findingsInWords } from './tools.js';
 
@@ -124,8 +124,18 @@ async function copySkin(root: string, start: SkinStart & { from: NonNullable<Ski
   return { folder, app: start.app, contract: block.of.contract, address: start.address ?? null, from: { kind: start.from.kind, key, version } };
 }
 
-/** The engine's last word on a skin session's turn: the kit's review of the folder. Nothing is built or applied. */
-export async function skinPipeline(root: string, session: DesignerSession, handle: TurnHandle, contractOf: (appKey: string) => Promise<SkinContract | null>): Promise<PipelineResult> {
+/**
+ * The engine's last word on a skin session's turn: the kit's review of the folder, and the look check the person's
+ * preview ran in their browser once it has read the skin as the turn left it (`rendered`; waited for a moment while
+ * the preview catches up, and left out when no preview is open). Nothing is built or applied.
+ */
+export async function skinPipeline(
+  root: string,
+  session: DesignerSession,
+  handle: TurnHandle,
+  contractOf: (appKey: string) => Promise<SkinContract | null>,
+  opts: { rendered?: RenderedReports; waitMs?: number } = {},
+): Promise<PipelineResult> {
   const target = session.skin;
   const fail = (message: string): PipelineResult => {
     handle.events.emit(handle.turn, { kind: 'check', ok: false, findings: [{ file: 'skin.json', path: '', message, level: 'error' }] });
@@ -142,9 +152,18 @@ export async function skinPipeline(root: string, session: DesignerSession, handl
   }
   const review = await reviewSkin(contract, folder, { profile: 'private' });
   const findings = review.findings.slice(0, 40).map((finding) => ({ file: finding.where.startsWith('skin.json') ? 'skin.json' : finding.where, path: finding.where, message: `${finding.code}: ${finding.words}`, level: finding.level === 'must-fix' ? 'error' : 'warning' }));
-  const ok = review.verdict === 'pass';
+  // The browser's half, only when the preview read the files as they are now.
+  const mark = filesMark(stagedFiles(root, target.folder).files);
+  const report = opts.rendered === undefined ? null : await opts.rendered.fresh(session.id, mark, opts.waitMs ?? RENDERED_WAIT_MS, handle.signal);
+  const seen = report !== null && report.mark === mark ? report.findings.filter((finding) => finding.level !== 'note') : [];
+  for (const finding of seen.slice(0, 20)) {
+    findings.push({ file: `preview ${report?.path ?? ''}`, path: finding.where, message: `${finding.code}: ${finding.words}`, level: finding.level === 'must-fix' ? 'error' : 'warning' });
+  }
+  const mustSeen = seen.filter((finding) => finding.level === 'must-fix');
+  const ok = review.verdict === 'pass' && mustSeen.length === 0;
   handle.events.emit(handle.turn, { kind: 'check', ok, findings });
-  return { ok, version: null, ...(ok ? {} : { warnings: [findingsInWords(review.findings.filter((finding) => finding.level === 'must-fix'))] }) };
+  const must = [...review.findings.filter((finding) => finding.level === 'must-fix'), ...mustSeen.map((finding) => ({ ...finding, where: `the preview, ${report?.path ?? ''} › ${finding.where}` }))];
+  return { ok, version: null, ...(ok ? {} : { warnings: [findingsInWords(must)] }) };
 }
 
 /**

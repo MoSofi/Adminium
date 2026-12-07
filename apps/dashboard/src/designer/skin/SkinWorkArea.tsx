@@ -20,18 +20,27 @@ import { ExternalLink, Monitor, RotateCw, Smartphone } from 'lucide-react';
 
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
-import { designerApi, designerKeys, type DesignerSession, type SkinFinding, type SkinRendered, type SkinState } from '../api.js';
+import { designerApi, designerKeys, type DesignerEvent, type DesignerSession, type SkinFinding, type SkinRendered, type SkinState } from '../api.js';
 import { SkinActions } from './SkinActions.js';
 import { SkinColours } from './SkinColours.js';
 
-export function SkinWorkArea({ session, turnsDone, working, onFix }: { session: DesignerSession; turnsDone: number; working: boolean; onFix: (message: string) => void }) {
+/** The skin session's tools that change the skin's files (`designer/skin/tools.ts` on the server). */
+const SKIN_WRITERS: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'set_skin_tokens', 'use_font', 'write_slot', 'write_slot_css', 'set_skin_words']);
+
+/** How many of a session's steps have changed the skin's files: the work area reads the skin again at each. */
+export function skinWrites(events: readonly DesignerEvent[]): number {
+  return events.filter((event) => event.kind === 'step' && event.state === 'done' && SKIN_WRITERS.has(event.tool)).length;
+}
+
+export function SkinWorkArea({ session, turnsDone, wrote = 0, working, onFix }: { session: DesignerSession; turnsDone: number; /** {@link skinWrites} of the session's events. */ wrote?: number; working: boolean; onFix: (message: string) => void }) {
   const queries = useQueryClient();
   const [catalog, setCatalog] = useState(false);
   const state = useQuery({ queryKey: designerKeys.skinState(session.id, catalog), queryFn: () => designerApi.skinState(session.id, catalog) });
-  // A turn that ended, or a step that wrote the skin, is read again.
+  // A turn that ended, or a step that wrote the skin, is read again: the new files are staged and the preview reloads,
+  // so its look check is of the skin as it is now while the turn still runs (the model's check_skin reads it).
   useEffect(() => {
     void queries.invalidateQueries({ queryKey: ['designer', 'session', session.id, 'skin'] });
-  }, [queries, session.id, session.updatedAt, turnsDone]);
+  }, [queries, session.id, session.updatedAt, turnsDone, wrote]);
 
   const [rendered, setRendered] = useState<SkinRendered | null>(null);
   return (
