@@ -49,8 +49,8 @@ Blocks ("t" is the type):
 - link: "to": a route id, or "{<prop>}" of a route, target or anchor; "text", "parts" or "c". Never a link in a link.
 - host: "name" (one of the slot's hosts), "area"? (a grid area name).
 - icon: "name": an icon id of the app, or "{<icon prop>}".
-- Every block: "cls"? (up to 4 class names like "hero-title"), "when"?: "path", "!path" or "path=value".
-- Text: up to 300 characters; "{prop.path}" reads a prop, "{t.<key>}" a word the app gives the slot, "{w.<key>}" one of the skin's own words; "{{" writes a brace.
+- Every block: "cls"?: one string of up to 4 class names separated by spaces, never a list ("hero-title wide"); "when"?: "path", "!path" or "path=value".
+- Text: up to 300 characters; a prop's path in braces reads it (e.g. "{brand.name}", "{item.title}"), "{t.<key>}" a word the app gives the slot, "{w.<key>}" one of the skin's own words; "{{" writes a brace.
 
 End every turn the same way: check_skin, fix what must be fixed, then tell the person in a few plain sentences what looks different now. Use no words of the trade ("token", "slot", "block", "contract"): say it as they would see it.`;
 
