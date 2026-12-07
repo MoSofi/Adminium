@@ -119,7 +119,8 @@ import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './sur
 import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
-import type { SkinDrafts } from '../skins/drafts.js';
+import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
+import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
@@ -260,6 +261,8 @@ export interface SurfacesPluginOptions {
   skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
   /** Skins not yet packed, held in memory for a preview to wear (`skins/drafts.ts`). */
   skinDrafts?: SkinDrafts | undefined;
+  /** Whether a request came in on the Designer's preview name, where a skin session's frame wears its draft. */
+  onSkinFrameHost?: ((request: FastifyRequest) => boolean) | undefined;
   /**
    * The operator's check of uploaded packages: a held skin is left out of the
    * config and its files are a 404, except to a preview a one-use ticket
@@ -856,7 +859,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     };
     app.decorate('sendSurfaceIndex', async (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => {
       await framing.mark(request, reply, surface);
-      return sendSurfaceIndex(request, reply, surface, opts.assistant, await inSitePageHead(request, surface));
+      const headed = await inSitePageHead(request, surface);
+      // The Designer's framed skin preview: its helper first, before the shop's own code (`designer/skin/frame-script.ts`).
+      const frame = surface.side === 'customer' ? skinFrameOf(request) : null;
+      if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, headed);
+      return sendSurfaceIndex(request, reply, surface, opts.assistant, (html) => withSkinFrameScript(headed?.(html) ?? html, frame.parentOrigin));
     });
 
     app.decorate(
@@ -1290,7 +1297,19 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     }
 
     /** The skin a staff preview of this address wears (a stored package, or a draft), or null. */
+    /** The Designer's framed skin preview this request belongs to (on the preview's own address, by its cookie), or null. */
+    function skinFrameOf(request: FastifyRequest): SkinFrame | null {
+      if (opts.skinDrafts === undefined || opts.onSkinFrameHost?.(request) !== true) return null;
+      return skinFrameOfCookies(opts.skinDrafts, request.headers.cookie);
+    }
+
     async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+      // The Designer's frame of a skin session: the person's newest draft of this address, on every surface of it.
+      const frame = skinFrameOf(request);
+      if (frame !== null && frame.address === address) {
+        const id = opts.skinDrafts?.latestOf(frame.sessionId, frame.address) ?? null;
+        if (id !== null) return { kind: 'draft', id };
+      }
       if (!app.hasDecorator('comingSoon')) return null;
       const claim = await app.comingSoon.previewSkinOf(request, address, surfaceId);
       // With the operator's review on, a draft is shown only on the preview's own address.

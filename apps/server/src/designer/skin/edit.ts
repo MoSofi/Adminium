@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { SKIN_TOKENS, tokenValueProblem, validateSkin, type SkinContract, type SkinProblem } from '@adminium/skin-kit';
+import { aaPairs, appAaPairs, COLOR_TOKENS, deriveTheme, resolveTokens, SKIN_TOKENS, tokenValueProblem, untilItReads, validateSkin, type SkinContract, type SkinProblem, type ThemeTokens } from '@adminium/skin-kit';
 
 import { SKINS_DIR } from './jail.js';
 
@@ -103,4 +103,50 @@ export function wordGaps(doc: SkinDoc): { language: string; missing: string[] }[
     .filter(([language]) => language !== (doc.defaultLanguage ?? 'en'))
     .map(([language, entries]) => ({ language, missing: base.filter((key) => typeof entries[key] !== 'string' || entries[key] === '') }))
     .filter((gap) => gap.missing.length > 0);
+}
+
+/** A colour pair the skin is drawn in, measured; with the value that would make it read when it doesn't. */
+export interface SkinPair {
+  theme: 'light' | 'dark';
+  fg: string;
+  on: string;
+  ratio: number;
+  need: number;
+  /** The token to change and its nearest value that reads (moved toward black or white), when it misses. */
+  fix: { token: string; value: string } | null;
+}
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** Every pair the kit and the app's contract measure the skin's colours in (`aaPairs`, `appAaPairs`). */
+export function skinPairs(doc: SkinDoc, contract: SkinContract): SkinPair[] {
+  const resolved = resolveTokens({ light: (doc.tokens?.light ?? {}) as ThemeTokens, dark: (doc.tokens?.dark ?? {}) as ThemeTokens });
+  const measured = [...aaPairs(resolved), ...appAaPairs(resolved, contract.aaPairs ?? [], contract.derived ?? {})];
+  return measured.map((pair) => {
+    const theme = resolved[pair.theme];
+    const all: Record<string, string> = { ...theme, ...deriveTheme(theme, contract.derived ?? {}, pair.theme) };
+    // The focus ring is drawn in the accent: the accent is what moves.
+    const token = pair.fg === '--focus-ring' ? '--accent' : pair.fg;
+    const value = theme[token];
+    const ground = all[pair.on];
+    const movable = pair.ratio < pair.need && (COLOR_TOKENS as readonly string[]).includes(token) && value !== undefined && ground !== undefined && HEX.test(value) && HEX.test(ground);
+    return { theme: pair.theme, fg: pair.fg, on: pair.on, ratio: Math.round(pair.ratio * 100) / 100, need: pair.need, fix: movable ? { token, value: untilItReads(value, ground, pair.need) } : null };
+  });
+}
+
+/**
+ * Change some of a skin's tokens (`light` and `dark` each a token → value patch): nothing is written while any value
+ * is malformed (`refused`, each said); otherwise the whole skin is written (by `write`, through the skin's jail) and
+ * what the tokens still miss is `left`.
+ */
+export function patchSkinTokens(root: string, folder: string, contract: SkinContract, patches: { light: Record<string, unknown>; dark: Record<string, unknown> }, write: (skinJson: string) => void): { refused: string[] } | { left: SkinProblem[]; changed: number } {
+  const doc = readSkinDoc(root, folder);
+  const declared = new Set((doc.faces ?? []).map((face) => face.family));
+  const refused = [...tokenPatchProblems(patches.light, 'light', declared), ...tokenPatchProblems(patches.dark, 'dark', declared)];
+  const changed = Object.keys(patches.light).length + Object.keys(patches.dark).length;
+  if (refused.length > 0 || changed === 0) return { refused };
+  const tokens = { light: { ...(doc.tokens?.light ?? {}), ...(patches.light as Record<string, string>) }, dark: { ...(doc.tokens?.dark ?? {}), ...(patches.dark as Record<string, string>) } };
+  const next: SkinDoc = { ...doc, tokens };
+  write(`${JSON.stringify(next, null, 2)}\n`);
+  return { left: problemsUnder(problemsOf(next, contract, folderAssets(root, folder)), 'tokens'), changed };
 }

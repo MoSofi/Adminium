@@ -2,10 +2,11 @@
 /**
  * What a person does with a skin:
  *
- *  - **Use on this shop**: the shop's own package (a `local-` key, its version
- *    moved on when that version is already here), uploaded and used on the
- *    install the session previews. On a server where the operator checks
- *    packages first, it waits for that check.
+ *  - **Use on this shop**: after the dialog (`SkinUseDialog`: preview first,
+ *    then where), the shop's own package (a `local-` key, its version moved on
+ *    when that version is already here), uploaded and used on the shops
+ *    chosen. On a server where the operator checks packages first, it waits
+ *    for that check.
  *  - **Download package**: the same package, saved.
  *  - **Submit to the catalog**: the catalog package saved, then the
  *    site's submit page opened with the app and name filled; the person adds
@@ -13,10 +14,12 @@
  *    catalog's check has nothing that must be fixed.
  */
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { designerApi, type DesignerSession, type SkinState } from '../api.js';
+import { SkinUseDialog, type UseChoice } from './SkinUseDialog.js';
 
 /** The site's submit page. */
 export const SUBMIT_URL = 'https://adminium.dev/skins/submit/';
@@ -34,8 +37,9 @@ function save(fileName: string, base64: string): void {
 export function SkinActions({ session, state, catalog }: { session: DesignerSession; state: SkinState; catalog: boolean }) {
   const [busy, setBusy] = useState<'use' | 'download' | 'submit' | null>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const queries = useQueryClient();
   const must = (state.review?.findings ?? []).filter((finding) => finding.level === 'must-fix');
-  const address = session.skin?.address ?? session.skin?.app ?? session.appKey;
   const name = state.skin?.name ?? session.title;
 
   const act = async (which: 'use' | 'download' | 'submit', step: () => Promise<string>) => {
@@ -50,14 +54,17 @@ export function SkinActions({ session, state, catalog }: { session: DesignerSess
     }
   };
 
-  const use = () =>
-    act('use', async () => {
+  const use = ({ shops }: UseChoice) => {
+    setChoosing(false);
+    return act('use', async () => {
       const packed = await designerApi.packSkin(session.id, 'private');
       const uploaded = await designerApi.uploadSkin(Uint8Array.from(atob(packed.tarball), (ch) => ch.charCodeAt(0)), packed.integrity);
       if (uploaded.held) return t('designer:skin.held', '{name} {version} is held until the server’s operator checks it. Once it passes, use it from Studio › Add-ons › Skins.', { name, version: packed.version });
-      await designerApi.useSkin(packed.key, packed.version, address);
-      return t('designer:skin.used', '{name} {version} is on {shop} now.', { name, version: packed.version, shop: address });
+      await designerApi.useSkin(packed.key, packed.version, shops);
+      await queries.invalidateQueries({ queryKey: ['designer', 'session', session.id, 'skin'] });
+      return t('designer:skin.used', '{name} {version} is on {shop} now.', { name, version: packed.version, shop: shops.join(', ') });
     });
+  };
   const download = () =>
     act('download', async () => {
       const packed = await designerApi.packSkin(session.id, 'private');
@@ -76,7 +83,7 @@ export function SkinActions({ session, state, catalog }: { session: DesignerSess
   const button = 'inline-flex h-[34px] items-center justify-center rounded-[10px] px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45';
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4">
-      <button type="button" onClick={() => void use()} disabled={busy !== null || blocked} className={`${button} bg-accent text-accent-fg`}>
+      <button type="button" onClick={() => setChoosing(true)} aria-haspopup="dialog" disabled={busy !== null || blocked} className={`${button} bg-accent text-accent-fg`}>
         {busy === 'use' ? t('designer:skin.using', 'Putting it on the shop…') : t('designer:skin.use', 'Use on this shop')}
       </button>
       <div className="flex gap-2">
@@ -92,6 +99,7 @@ export function SkinActions({ session, state, catalog }: { session: DesignerSess
       ) : !catalog ? (
         <p className="m-0 text-[12px] text-fg-muted">{t('designer:skin.catalogOff', 'To submit it, turn on “For the catalog” and fix what that check finds.')}</p>
       ) : null}
+      {choosing ? <SkinUseDialog session={session} state={state} onClose={() => setChoosing(false)} onUse={(choice) => void use(choice)} /> : null}
       {said === null ? null : (
         <p role={said.ok ? 'status' : 'alert'} className={`m-0 text-[12.5px] ${said.ok ? 'text-fg' : 'text-danger'}`}>
           {said.text}

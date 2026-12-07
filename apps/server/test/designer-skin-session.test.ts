@@ -27,6 +27,9 @@ import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from 
 import { answerFor, type DesignerCard } from '../src/designer/cards.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
 import { upstreamFile } from '../src/designer/skin/fonts.js';
+import { createRenderedReports, filesMark } from '../src/designer/skin/rendered.js';
+import { stagedFiles } from '../src/designer/skin/staged.js';
+import { patchSkinTokens, skinPairs } from '../src/designer/skin/edit.js';
 import { createDesignerTools } from '../src/designer/tools.js';
 import type { RunnerDeps } from '../src/designer/runner.js';
 import { JailError } from '../src/designer/jail.js';
@@ -292,6 +295,22 @@ describe('the skin tools', () => {
     expect([doc(session).slots, doc(session).styles]).toEqual([{}, {}]);
   });
 
+  it('adds the browser’s look check when the preview has read the skin as it is now', async () => {
+    const session = await skinSession();
+    const rendered = createRenderedReports();
+    expect((await run(session, 'check_skin', {}, { rendered })).content).toMatch(/^Passes\.[\s\S]*look check in the browser has not run/);
+    const mark = filesMark(stagedFiles(root, session.skin?.folder ?? '').files);
+    const finding = { level: 'must-fix' as const, code: 'words-hidden', where: 'header', words: 'The brand name is 0 px high.' };
+    rendered.put(session.id, { at: 1, mark: 'old', path: '/', rules: false, theme: 'light', lang: 'en', findings: [finding] });
+    expect((await run(session, 'check_skin', {}, { rendered })).content).toMatch(/^Passes\.[\s\S]*of an earlier version \(\/\)/);
+    rendered.put(session.id, { at: 2, mark, path: '/basket', rules: true, theme: 'dark', lang: 'de', findings: [finding] });
+    const checked = await run(session, 'check_skin', {}, { rendered });
+    expect(checked.content).toMatch(/^1 must be fixed\./);
+    expect(checked.content).toContain('on /basket (dark, de, a rules screen):\n- must-fix [words-hidden] header: The brand name is 0 px high.');
+    rendered.put(session.id, { at: 3, mark, path: '/', rules: false, theme: 'light', lang: '', findings: [] });
+    expect((await run(session, 'check_skin', {}, { rendered })).content).toContain('The look check in the browser found nothing on / (light).');
+  });
+
   it('sets words per language, never empty, and says what a language lacks', async () => {
     const session = await skinSession();
     expect((await run(session, 'set_skin_words', { language: 'en', words: { tagline: '' } })).isError).toBe(true);
@@ -344,6 +363,30 @@ describe('a skin’s state and its package', () => {
     expect((await skinState(root, { ...session, skin: { ...(session.skin as NonNullable<DesignerSession['skin']>), app: 'gone' } }, contractOf)).review).toBeNull();
   });
 
+  it('measures the skin’s colour pairs, each that misses with the value that would make it read', async () => {
+    const session = await skinSession();
+    const folder = join(root, 'skins', 'harbour');
+    const ok = await skinState(root, session, contractOf);
+    expect(ok.pairs.length).toBeGreaterThan(0);
+    expect(ok.pairs.every((pair) => pair.ratio >= pair.need && pair.fix === null)).toBe(true);
+    expect(ok.mark).toBe(filesMark(ok.files));
+    const written: string[] = [];
+    const write = (content: string) => { written.push(content); writeFileSync(join(folder, 'skin.json'), content); };
+    expect(patchSkinTokens(root, 'harbour', CONTRACT, { light: { '--accent': 'navy' }, dark: {} }, write)).toEqual({ refused: [expect.stringMatching(/light --accent: must be a colour/)] });
+    expect(patchSkinTokens(root, 'harbour', CONTRACT, { light: {}, dark: {} }, write)).toEqual({ refused: [] });
+    expect(written).toEqual([]);
+    const low = patchSkinTokens(root, 'harbour', CONTRACT, { light: { '--accent': '#f0f0f0' }, dark: {} }, write);
+    expect(low).toMatchObject({ changed: 1 });
+    expect('left' in low && low.left.some((problem) => problem.message.includes('--accent'))).toBe(true);
+    const missing = (await skinState(root, session, contractOf)).pairs.filter((pair) => pair.ratio < pair.need);
+    expect(missing.length).toBeGreaterThan(0);
+    const fixable = missing.find((pair) => pair.theme === 'light' && pair.fix?.token === '--accent');
+    expect(fixable?.fix?.value).toMatch(/^#[0-9a-f]{6}$/);
+    const fixed = patchSkinTokens(root, 'harbour', CONTRACT, { light: { '--accent': fixable?.fix?.value }, dark: {} }, write);
+    expect(skinPairs(JSON.parse(readFileSync(join(folder, 'skin.json'), 'utf8')), CONTRACT).filter((pair) => pair.theme === 'light' && pair.fg === fixable?.fg && pair.on === fixable?.on)[0]?.ratio).toBeGreaterThanOrEqual(fixable?.need ?? 99);
+    expect(fixed).toMatchObject({ changed: 1 });
+  });
+
   it('packs the shop’s own package with a local key, moving the version on when that one is here', async () => {
     const session = await skinSession();
     const installed: { key: string; version: string }[] = [];
@@ -353,6 +396,8 @@ describe('a skin’s state and its package', () => {
     expect(first.integrity).toMatch(/^sha512-/);
     expect(JSON.parse(readFileSync(join(root, 'skins', 'harbour', 'manifest.json'), 'utf8'))).toMatchObject({ key: 'local-harbour-skin', version: '1.0.0', publisher: { id: 'local', name: 'Mo' } });
     installed.push({ key: 'local-harbour-skin', version: '1.0.0' });
+    // The state says it before the pack does: "Version 1.0.0 is live… save this as 1.0.1?"
+    expect((await skinState(root, session, contractOf, { sources })).local).toEqual({ key: 'local-harbour-skin', version: '1.0.0', next: '1.0.1' });
     expect((await packSkin(root, session, 'private', contractOf, sources)).version).toBe('1.0.1');
   });
 

@@ -29,6 +29,7 @@ import type { Live } from '../../designer/live.js';
 import type { Versions } from '../../designer/versions.js';
 import type { ArchitectureDocument } from '../../designer/architecture.js';
 import { safeTarget, type PreviewTickets } from '../../designer/preview.js';
+import { skinRenderedReports } from '../../designer/skin/rendered.js';
 import { parseSelected, type AiConnections, type ConnectionId } from '../../llm/connections.js';
 import { pickLocalized } from '../../add-ons/catalog.js';
 import { siteLink, type AppCatalog, type AppCatalogEntry } from '../../apps/catalog.js';
@@ -54,6 +55,11 @@ import { addDesignSkill, removeDesignSkill, SKILL_UPLOAD_MAX_BYTES, SkillUploadE
 import {
   designerAnswerBody,
   designerAnswerReply,
+  designerSkinFrameBody,
+  designerSkinFrameReply,
+  designerSkinRenderedBody,
+  designerSkinTokensBody,
+  designerSkinTokensReply,
   designerAppsReply,
   designerConnectionDraft,
   designerConnectionReply,
@@ -353,6 +359,62 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       '/designer/sessions/:id/skin',
       { preHandler: guard, config: RATE, schema: { params: designerSessionParams, querystring: designerSkinStateQuery, response: { 200: designerSkinStateReply } } },
       async (request) => designer.skinState(request.params.id, { catalog: request.query.catalog === 'true' }),
+    );
+
+    // A skin session's preview, framed on the preview's own address: the shop wears the person's newest draft there.
+    app.post(
+      '/designer/sessions/:id/skin/frame',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a frame ticket shows the person their own staged draft, on the preview’s address, and signs nobody in') },
+        schema: { params: designerSessionParams, body: designerSkinFrameBody, response: { 200: designerSkinFrameReply } },
+      },
+      async (request) => {
+        const session = store.read(request.params.id);
+        const target = session.skin;
+        if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+        if (deps.preview === null) throw new NotFoundError('This server has no preview address.', { reason: 'NO_PREVIEW' });
+        const address = target.address ?? target.app;
+        if (request.session === null || !(await request.can(`app:${address}:staff`))) {
+          throw new ForbiddenError('Only someone who may open this app’s staff screens can preview its site.', 'FORBIDDEN', { reason: 'NO_STAFF_ACCESS', appKey: address });
+        }
+        const at = address.indexOf('~');
+        const root = at === -1 ? `/apps/${address}/customer/` : `/apps/${address.slice(0, at)}/${address.slice(at + 1)}/customer/`;
+        const path = (request.body.path ?? '').replace(/^\/+/, '');
+        const to = safeTarget(`${root}${path}`, target.app);
+        if (to === null) throw new ValidationFailedError('That is not a page of this shop.', { reason: 'PATH' });
+        // The Designer's own origin, which the frame reports to: a write's Origin is already held to it (the CSRF check).
+        const parentOrigin = `${request.protocol}://${request.host}`;
+        const ticket = deps.preview.tickets.issueSkin({ appKey: target.app, sessionId: request.session.id, address, parentOrigin });
+        return { url: `${deps.preview.origin}/designer-preview/enter?ticket=${ticket}&to=${encodeURIComponent(to)}`, origin: deps.preview.origin, root };
+      },
+    );
+
+    // What the framed preview's look check found in the browser, handed on by the Designer's page: `check_skin` reads it.
+    app.put(
+      '/designer/sessions/:id/skin/rendered',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a report of the person’s own preview, kept in memory for the Designer’s check; nothing changes') },
+        schema: { params: designerSessionParams, body: designerSkinRenderedBody },
+      },
+      async (request, reply) => {
+        const session = store.read(request.params.id);
+        if (session.kind !== 'skin') throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+        skinRenderedReports.put(session.id, { at: Date.now(), ...request.body });
+        return reply.code(204).send();
+      },
+    );
+
+    // The person's own change to the skin's colours, from the panel's editor: the same check as the Designer's own.
+    app.put(
+      '/designer/sessions/:id/skin/tokens',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a hand change to a skin’s colours itself') },
+        schema: { params: designerSessionParams, body: designerSkinTokensBody, response: { 200: designerSkinTokensReply } },
+      },
+      async (request) => designer.setSkinTokens(request.params.id, request.body, actorOf(request)),
     );
 
     // A skin session's skin, packed: to download, to submit to the catalog, or to upload and use on the shop.

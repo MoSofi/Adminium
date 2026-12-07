@@ -100,7 +100,33 @@ export interface SkinState {
   rulesSlots: string[];
   files: Record<string, string>;
   bytes: number;
+  /** The files' mark: the browser's look check is reported against it. */
+  mark: string;
+  /** Every colour pair measured, with the nearest value that reads where one misses. */
+  pairs: SkinPair[];
+  /** The shop's own package: its key, its version, and the version "Use on this shop" saves it as (moved on past one installed here). */
+  local: { key: string; version: string; next: string } | null;
   review: { verdict: 'pass' | 'changes'; findings: SkinFinding[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
+}
+
+/** A colour pair a skin is drawn in, measured. */
+export interface SkinPair {
+  theme: 'light' | 'dark';
+  fg: string;
+  on: string;
+  ratio: number;
+  need: number;
+  fix: { token: string; value: string } | null;
+}
+
+/** What the framed preview's look check found in the browser, for one page. */
+export interface SkinRendered {
+  mark: string;
+  path: string;
+  rules: boolean;
+  theme: 'light' | 'dark';
+  lang: string;
+  findings: { level: 'must-fix' | 'should-fix' | 'note'; code: string; where: string; words: string }[];
 }
 
 export interface DesignerState {
@@ -972,11 +998,17 @@ export const designerApi = {
     api.put<{ draftId: string; bytes: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/skin-draft`, { files }),
   previewSkinDraft: (address: string, surface: string, draft: string) =>
     api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/preview`, { skin: { draft } }),
+  /** A frame of the preview on the preview's own address, wearing this person's newest draft; 404 `NO_PREVIEW` without one. */
+  skinFrame: (id: string, path?: string) => api.post<{ url: string; origin: string; root: string }>(`${BASE}/sessions/${id}/skin/frame`, path === undefined ? {} : { path }),
+  /** Hand the frame's look check to the server, for the Designer's own check. */
+  reportSkinRendered: (id: string, report: SkinRendered) => api.put<void>(`${BASE}/sessions/${id}/skin/rendered`, report),
+  /** The person's own change to the skin's colours. */
+  setSkinTokens: (id: string, patches: { light?: Record<string, string>; dark?: Record<string, string> }) => api.put<{ left: string[] }>(`${BASE}/sessions/${id}/skin/tokens`, patches),
   packSkin: (id: string, kind: 'private' | 'catalog') => api.post<{ fileName: string; key: string; version: string; integrity: string; tarball: string }>(`${BASE}/sessions/${id}/skin/pack`, { kind }),
   /** The shop's own package, uploaded as a sideload (the route checks its sha512), then used on the install. */
   uploadSkin,
-  useSkin: (key: string, version: string, address: string) =>
-    api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: [address] }),
+  useSkin: (key: string, version: string, addresses: string[]) =>
+    api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: addresses }),
   createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } }; text?: string }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>

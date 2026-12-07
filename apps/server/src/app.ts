@@ -46,7 +46,7 @@ import { authPlugin, type EmailChangeDelivery, type PasswordResetDelivery } from
 import { corePlugin } from './plugins/core.js';
 import { publicOriginPlugin } from './plugins/public-origin.js';
 import { staticPlugin } from './plugins/static.js';
-import { designSessionCookie, registerDesignMode, type DesignModeOptions } from './designer/design-mode.js';
+import { designSessionCookie, hostRole, registerDesignMode, type DesignModeOptions } from './designer/design-mode.js';
 import { registerSharedHosts, type SharedHostsOptions } from './desktop/shared-hosts.js';
 import { MILO_LOADER_PATH } from './plugins/surface-index.js';
 import { DEV_BUILD_ADDRESS, isHostReservedPath, MAIL_DOOR_PREFIX, PAY_PREFIX, surfacesPlugin } from './plugins/surfaces.js';
@@ -66,7 +66,7 @@ import { trialPolicy } from './trial/policy.js';
 import { livePreviewOf, onPreviewHost, registerLivePreview } from './designer/live-preview.js';
 import { operatorHostsOf, registerOperatorHosts } from './trial/operator-hosts.js';
 import { registerPublicPages } from './trial/public-pages.js';
-import { createSkinDrafts } from './skins/drafts.js';
+import { createSkinDrafts, skinFrameOfCookies } from './skins/drafts.js';
 import { createComingSoon } from './surfaces/coming-soon.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
 import { createOperatorHolds } from './operator/holds.js';
@@ -641,10 +641,16 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // Pages strangers reach: hidden from search engines and without pay pages where the policy says so,
   // and hidden altogether while the operator holds them back or once a trial has ended (`trial/public-pages.ts`).
   // Coming-soon customer addresses and their staff preview (`surfaces/coming-soon.ts`), gated in the same hook.
-  const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds });
-  app.decorate('comingSoon', comingSoon);
   const skinDrafts = createSkinDrafts();
   app.decorate('skinDrafts', skinDrafts);
+  // The Designer's preview name: `localhost` under `adminium design`, the operator's preview address on a server people reach.
+  const designerPreviewHost = (request: FastifyRequest): boolean => (opts.design !== undefined ? hostRole(request.headers.host, opts.design.port) === 'preview' : onPreviewHost(livePreview, request));
+  // A skin session's framed preview there (`designer/preview.ts`): it opens the address it previews, coming soon or not.
+  const skinFrameOn = (request: FastifyRequest, address: string): boolean => {
+    return designerPreviewHost(request) && skinFrameOfCookies(skinDrafts, request.headers.cookie)?.address === address;
+  };
+  const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds, skinFrameOn });
+  app.decorate('comingSoon', comingSoon);
   registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
@@ -702,6 +708,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // A skin the operator has not passed is served to nobody, and to its renderer only on the preview's address.
     packageReviews,
     onPreviewHost: (request) => onPreviewHost(livePreview, request),
+    onSkinFrameHost: designerPreviewHost,
   });
   await app.register(staticPlugin, { root: opts.staticRoot });
 
