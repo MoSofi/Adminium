@@ -1598,7 +1598,12 @@
     "useOpenSkins": "Åbn Studio › Skins",
     "useAlso": "Også {shop}",
     "useOperatorNote": "Serverens operatør tjekker hvert skin, før det tages i brug. {shop} beholder sit udseende indtil da.",
-    "useSendCheck": "Send til operatørens tjek"
+    "useSendCheck": "Send til operatørens tjek",
+    "apiOffTitle": "Butikken kan ikke læse sine produkter her: dens offentlige API er slået fra.",
+    "apiOffBody": "Butikkens sider læser produkter, priser og kurv gennem det offentlige API. Slå „Servér det offentlige API“ til på siden Offentligt API i Studio, og genindlæs så forhåndsvisningen.",
+    "apiOffOpen": "Åbn siden Offentligt API",
+    "apiUnservedTitle": "Butikken kan ikke læse sine produkter her: denne server servérer ikke dens offentlige API.",
+    "apiUnservedBody": "Sæt ADMINIUM_PUBLIC_API_ORIGINS (for eksempel til self), genstart serveren, og genindlæs så forhåndsvisningen."
   },
   "skinHome": {
     "title": "Skins til dine butikker",

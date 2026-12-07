@@ -110,6 +110,8 @@ export interface DesignerHost {
   skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
   /** The skins installed here a skin session can start from. */
   skinSources?: import('./skin/sources.js').SkinSources;
+  /** Whether the shop's pages can read their data in a skin's preview: the public API on, off, or not served here. */
+  publicApiState?: () => Promise<'on' | 'off' | 'unserved'>;
   /** The apps installed on this server (marketplace ones included), each once: a skin is made for one that takes one. */
   installedApps?: () => Promise<{ key: string; name: string }[]>;
 }
@@ -1399,7 +1401,7 @@ export function createDesigner(host: DesignerHost): Designer {
         hold.release();
       }
     },
-    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, { ...opts, sources: host.skinSources }),
+    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, { ...opts, sources: host.skinSources, publicApi: host.publicApiState }),
     async setSkinTokens(sessionId, patches, by) {
       const session = store.read(sessionId);
       const target = session.skin;

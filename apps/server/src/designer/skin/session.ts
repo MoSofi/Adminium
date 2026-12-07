@@ -192,11 +192,22 @@ export interface SkinState {
    * (moved on past each one installed here, as {@link packSkin} does). Null when the folder can't be read.
    */
   local: { key: string; version: string; next: string } | null;
+  /**
+   * Whether the shop's pages can read its data in the preview: the public API `on`, switched `off` in Studio › API
+   * keys (every read answers 503 `PUBLIC_API_DISABLED`), or `unserved` (no `ADMINIUM_PUBLIC_API_ORIGINS`: its routes
+   * are not there). Null where this server can't tell.
+   */
+  publicApi: 'on' | 'off' | 'unserved' | null;
   /** The kit's review now (null when the app serves no contract, or the folder can't be read). */
   review: { verdict: 'pass' | 'changes'; findings: { level: string; code: string; where: string; words: string }[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
 }
 
-export async function skinState(root: string, session: DesignerSession, contractOf: (appKey: string) => Promise<SkinContract | null>, opts: { catalog?: boolean; sources?: SkinSources | undefined } = {}): Promise<SkinState> {
+export async function skinState(
+  root: string,
+  session: DesignerSession,
+  contractOf: (appKey: string) => Promise<SkinContract | null>,
+  opts: { catalog?: boolean; sources?: SkinSources | undefined; publicApi?: (() => Promise<'on' | 'off' | 'unserved'>) | undefined } = {},
+): Promise<SkinState> {
   const target = session.skin;
   if (target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
   const { folder, files, bytes } = stagedFiles(root, target.folder);
@@ -215,6 +226,7 @@ export async function skinState(root: string, session: DesignerSession, contract
     mark: filesMark(files),
     pairs: folder === null || contract === null ? [] : skinPairs(folder.skin as SkinDoc, contract),
     local: folder === null ? null : await localPackage(folder, target.app, opts.sources),
+    publicApi: opts.publicApi === undefined ? null : await opts.publicApi().catch(() => null),
     review: review === null ? null : { verdict: review.verdict, findings: review.findings.map((f) => ({ level: f.level, code: f.code, where: f.where, words: f.words })), languages: review.languages, incomplete: review.incomplete },
   };
 }

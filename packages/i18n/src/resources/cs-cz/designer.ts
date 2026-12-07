@@ -1608,7 +1608,12 @@ export default {
     "useOpenSkins": "Otevřít Studio › Vzhledy",
     "useAlso": "Také {shop}",
     "useOperatorNote": "Provozovatel tohoto serveru kontroluje každý vzhled, než se použije. {shop} si do té doby ponechá svůj vzhled.",
-    "useSendCheck": "Odeslat ke kontrole provozovateli"
+    "useSendCheck": "Odeslat ke kontrole provozovateli",
+    "apiOffTitle": "Obchod tu nemůže načíst své produkty: jeho veřejné API je vypnuté.",
+    "apiOffBody": "Stránky obchodu načítají produkty, ceny a košík přes veřejné API. Zapněte „Obsluhovat veřejné API“ na stránce Veřejné API ve Studiu a pak náhled znovu načtěte.",
+    "apiOffOpen": "Otevřít stránku Veřejné API",
+    "apiUnservedTitle": "Obchod tu nemůže načíst své produkty: tento server jeho veřejné API neobsluhuje.",
+    "apiUnservedBody": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS (například na self), restartujte server a pak náhled znovu načtěte."
   },
   "skinHome": {
     "title": "Vzhledy pro vaše obchody",

@@ -1598,7 +1598,12 @@
     "useOpenSkins": "打开 Studio › 皮肤",
     "useAlso": "也用于 {shop}",
     "useOperatorNote": "此服务器的运营者会在使用前检查每个皮肤。在此之前 {shop} 保持原样。",
-    "useSendCheck": "提交给运营者检查"
+    "useSendCheck": "提交给运营者检查",
+    "apiOffTitle": "店铺无法在这里读取商品：它的公开 API 已关闭。",
+    "apiOffBody": "店铺的页面通过公开 API 读取商品、价格和购物车。请在工作室的“公开 API”页面打开“提供公开 API”，然后重新加载预览。",
+    "apiOffOpen": "打开“公开 API”页面",
+    "apiUnservedTitle": "店铺无法在这里读取商品：此服务器不提供它的公开 API。",
+    "apiUnservedBody": "请设置 ADMINIUM_PUBLIC_API_ORIGINS（例如设为 self）并重启服务器，然后重新加载预览。"
   },
   "skinHome": {
     "title": "为你的店铺准备的皮肤",

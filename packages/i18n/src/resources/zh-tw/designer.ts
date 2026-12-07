@@ -1608,7 +1608,12 @@ export default {
     "useOpenSkins": "開啟 Studio › 外觀",
     "useAlso": "也用於 {shop}",
     "useOperatorNote": "此伺服器的營運者會在使用前檢查每個外觀。在此之前 {shop} 保持原樣。",
-    "useSendCheck": "提交給營運者檢查"
+    "useSendCheck": "提交給營運者檢查",
+    "apiOffTitle": "商店無法在這裡讀取商品：它的公開 API 已關閉。",
+    "apiOffBody": "商店的頁面透過公開 API 讀取商品、價格和購物車。請在工作室的「公開 API」頁面開啟「提供公開 API」，然後重新載入預覽。",
+    "apiOffOpen": "開啟「公開 API」頁面",
+    "apiUnservedTitle": "商店無法在這裡讀取商品：此伺服器不提供它的公開 API。",
+    "apiUnservedBody": "請設定 ADMINIUM_PUBLIC_API_ORIGINS（例如設為 self）並重新啟動伺服器，然後重新載入預覽。"
   },
   "skinHome": {
     "title": "為你的商店準備的外觀",

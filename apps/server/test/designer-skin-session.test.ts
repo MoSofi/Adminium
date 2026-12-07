@@ -452,6 +452,10 @@ describe('a skin’s state and its package', () => {
     expect(JSON.parse(Buffer.from(state.files['skin.json'] ?? '', 'base64').toString('utf8'))).toMatchObject({ name: 'Harbour' });
     expect(state.slots).toEqual(Object.keys(CONTRACT.slots));
     expect(state.review?.verdict).toBe('pass');
+    // Whether the shop's pages can read their data in the preview: said where the server can tell.
+    expect(state.publicApi).toBeNull();
+    expect((await skinState(root, session, contractOf, { publicApi: async () => 'off' })).publicApi).toBe('off');
+    expect((await skinState(root, session, contractOf, { publicApi: () => Promise.reject(new Error('down')) })).publicApi).toBeNull();
     expect((await skinState(root, { ...session, skin: { ...(session.skin as NonNullable<DesignerSession['skin']>), app: 'gone' } }, contractOf)).review).toBeNull();
   });
 
