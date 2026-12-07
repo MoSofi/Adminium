@@ -14,14 +14,18 @@
  *  - nothing of its drawings: every slot starts empty, so the app draws it in
  *    the copied tokens until the author redraws it as blocks.
  * What can't be taken is named in `losses`, so the author knows what the copy
- * is missing before starting.
+ * is missing before starting. A file over the kit's caps (`sizeCap`, at most
+ * `SIZE_CAPS.files` files and `SIZE_CAPS.total` bytes) is left out and named
+ * there too.
  *
- * Node only: it drives a Playwright page already showing the skin.
+ * It drives a page already showing the skin: a Playwright page from Node, or
+ * the page itself (`evaluate: (fn, arg) => fn(arg)`, as the Designer's framed
+ * preview runs it from `@adminium/skin-kit/testing/dom`).
  */
 import { reservedFamilies, type SkinContract } from './contract.js';
 import { faceList } from './face.js';
 import { COLOR_TOKENS, FACE_TOKENS, familyKey, GENERIC_FACES, needsBothThemes, SKIN_TOKENS, tokenValueProblem } from './tokens.js';
-import { validateSkin, type Face, type SkinPackage } from './validate.js';
+import { SIZE_CAPS, sizeCap, validateSkin, type Face, type SkinPackage } from './validate.js';
 
 /** The slice of a Playwright page this needs. */
 export interface ReadPage {
@@ -149,7 +153,7 @@ async function fetchBytes(page: ReadPage, url: string): Promise<Uint8Array | nul
       return null;
     }
   }, url);
-  return base64 === null ? null : Uint8Array.from(Buffer.from(base64, 'base64'));
+  return base64 === null ? null : Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
 
 const GENERIC_RE = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|math|emoji|ui-[a-z-]+)$/i;
@@ -163,6 +167,21 @@ export async function readBuiltInSkin(page: ReadPage, options: ReadBuiltInOption
   const losses: string[] = [];
   const files = new Map<string, Uint8Array>();
   const reserved = reservedFamilies(contract);
+  /** Whether a file of this many bytes still fits the kit's caps, beside the room the texts take. */
+  let taken = 0;
+  const fits = (path: string, bytes: Uint8Array): boolean => {
+    const cap = sizeCap(path);
+    if (bytes.byteLength > cap) {
+      losses.push(`${path} was left out: it is ${String(Math.ceil(bytes.byteLength / 1024))} KB, and a skin's file of that kind is at most ${String(cap / 1024)} KB.`);
+      return false;
+    }
+    if (files.size >= SIZE_CAPS.files - 3 || taken + bytes.byteLength > SIZE_CAPS.total - 2 * SIZE_CAPS.txt) {
+      losses.push(`${path} was left out: a skin carries at most ${String(SIZE_CAPS.files)} files and ${String(SIZE_CAPS.total / 1024 / 1024)} MB.`);
+      return false;
+    }
+    taken += bytes.byteLength;
+    return true;
+  };
   const before = await page.evaluate((attr) => document.documentElement.getAttribute(attr), attribute);
   const light = await readTheme(page, attribute, 'light');
   const dark = await readTheme(page, attribute, 'dark');
@@ -191,6 +210,7 @@ export async function readBuiltInSkin(page: ReadPage, options: ReadBuiltInOption
         losses.push(`The face file ${face.url} could not be fetched: "${family}" was left out.`);
         continue;
       }
+      if (!fits(file, bytes)) continue;
       files.set(file, bytes);
       const entry: Face = { family: face.family, file };
       const weight = face.weight.replace(/\s+/g, ' ');
@@ -204,7 +224,7 @@ export async function readBuiltInSkin(page: ReadPage, options: ReadBuiltInOption
       if (!files.has(`fonts/${oflName}`)) {
         const ofl = await fetchBytes(page, new URL(oflName, face.url).href);
         if (ofl === null) losses.push(`No ${oflName} is served beside ${face.url}: add the font's own OFL text before you share the skin.`);
-        else files.set(`fonts/${oflName}`, ofl);
+        else if (fits(`fonts/${oflName}`, ofl)) files.set(`fonts/${oflName}`, ofl);
       }
     }
   }
