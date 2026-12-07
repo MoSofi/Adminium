@@ -16,7 +16,7 @@
  * On a server whose operator checks packages first (`packageReview`), the
  * button sends it for that check instead (CD72). When the shop's package is
  * already here at the version its manifest says, the person is asked to save
- * it as the next version first (D4): a version can't change once it is live.
+ * it as the next version first: a version can't change once it is live.
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
