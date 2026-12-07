@@ -275,7 +275,15 @@ export default {
       "fonts": "字体",
       "size": "大小",
       "shots": "皮肤的图片",
-      "page": "它在目录中的页面"
+      "page": "它在目录中的页面",
+      "updateTitle": "将 {name} 更新到 {version}？",
+      "useOnTitle": "将 {name} 用于…",
+      "whatChanged": "更新内容",
+      "updateShops": "这会改变这些店铺的外观：{shops}",
+      "useOnLegend": "使用它的店铺。有自己皮肤的页面会保留自己的皮肤。",
+      "usedOn": "{name} 已用于 {shops}",
+      "updateConfirm": "更新",
+      "useOnConfirm": "安装并使用"
     }
   },
   "capability": {

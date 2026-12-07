@@ -44,7 +44,7 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
   let desk = '';
   let clerk = '';
   const app = () => served.composed.app;
-  const staff = (method: 'POST' | 'PUT', url: string, cookie: string, payload?: Record<string, unknown>) => app().inject({ method, url: `/api/v1${url}`, headers: { cookie }, ...(payload === undefined ? {} : { payload }) });
+  const staff = (method: 'GET' | 'POST' | 'PUT', url: string, cookie: string, payload?: Record<string, unknown>) => app().inject({ method, url: `/api/v1${url}`, headers: { cookie }, ...(payload === undefined ? {} : { payload }) });
   const config = (cookie?: string) => app().inject({ method: 'GET', url: '/surface-config.json', headers: { host: 'shop.example', ...(cookie === undefined ? {} : { cookie: `adminium_preview=${cookie}` }) } });
   /** Ask for a ticket and spend it on the shop's host: the cookie. */
   const spend = async (skin: Record<string, string>, cookie = desk) => {
@@ -148,6 +148,10 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
     const use = await staff('POST', '/add-ons/skins/local-kiln-skin/use', desk, { version: '1.0.0', installs: 'all' });
     expect(use.statusCode, use.body).toBe(200);
     expect((use.json() as { app: string; installs: { address: string }[] }).installs.map((i) => i.address)).toEqual(['studio']);
+    // The skins list names each app's shops, what "Use on…" chooses from.
+    const listed = await staff('GET', '/add-ons/skins?app=studio', desk);
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect((listed.json() as { installs: Record<string, string[]> }).installs).toEqual({ studio: ['studio'] });
     // Another app's skin, an address of another app: refused.
     expect((await staff('POST', '/add-ons/skins/local-elsewhere-skin/use', desk, { version: '1.0.0', installs: ['studio'] })).statusCode).toBe(422);
 

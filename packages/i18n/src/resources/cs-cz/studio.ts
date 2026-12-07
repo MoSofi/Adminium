@@ -275,7 +275,15 @@ export default {
       "fonts": "Písma",
       "size": "Velikost",
       "shots": "Obrázky vzhledu",
-      "page": "Jeho stránka v katalogu"
+      "page": "Jeho stránka v katalogu",
+      "updateTitle": "Aktualizovat {name} na {version}?",
+      "useOnTitle": "Použít {name} v…",
+      "whatChanged": "Co se změnilo",
+      "updateShops": "Změní to vzhled těchto obchodů: {shops}",
+      "useOnLegend": "Obchody, které ho nosí. Stránka s vlastním vzhledem si ho ponechá.",
+      "usedOn": "{name} je na {shops}",
+      "updateConfirm": "Aktualizovat",
+      "useOnConfirm": "Nainstalovat a použít"
     }
   },
   "capability": {

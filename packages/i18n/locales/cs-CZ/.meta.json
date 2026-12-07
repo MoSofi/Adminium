@@ -27215,13 +27215,45 @@
     "status": "mt",
     "srcHash": "ac9d89181b1c"
   },
+  "studio.addOns.skins.updateConfirm": {
+    "status": "mt",
+    "srcHash": "fb91e24fa52d"
+  },
+  "studio.addOns.skins.updateShops": {
+    "status": "mt",
+    "srcHash": "53b8c6fa6f96"
+  },
+  "studio.addOns.skins.updateTitle": {
+    "status": "mt",
+    "srcHash": "9c1e2b8088ab"
+  },
   "studio.addOns.skins.updated": {
     "status": "mt",
     "srcHash": "d73c72827759"
   },
+  "studio.addOns.skins.useOnConfirm": {
+    "status": "mt",
+    "srcHash": "e5a1ef089187"
+  },
+  "studio.addOns.skins.useOnLegend": {
+    "status": "mt",
+    "srcHash": "9a1f35b3172d"
+  },
+  "studio.addOns.skins.useOnTitle": {
+    "status": "mt",
+    "srcHash": "5812ffa28267"
+  },
+  "studio.addOns.skins.usedOn": {
+    "status": "mt",
+    "srcHash": "124cfc5c86a2"
+  },
   "studio.addOns.skins.version": {
     "status": "mt",
     "srcHash": "2da600bf9404"
+  },
+  "studio.addOns.skins.whatChanged": {
+    "status": "mt",
+    "srcHash": "7e4b91991b86"
   },
   "studio.addOns.skins.withdrawn": {
     "status": "mt",

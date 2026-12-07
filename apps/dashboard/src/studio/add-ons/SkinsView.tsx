@@ -39,6 +39,20 @@ export function languageGap(skin: CatalogSkin, reader: string = language()): str
   return skin.languages.some((l) => l === reader || l.split('-')[0] === base) ? null : reader;
 }
 
+/** `a` is newer than `b`, by their numbers (`1.10.0` after `1.9.2`). */
+export function newerVersion(a: string, b: string): boolean {
+  const pa = a.split(/[.-]/).map((part) => Number(part));
+  const pb = b.split(/[.-]/).map((part) => Number(part));
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}
+
+/** What an update brings: the catalog's lines for each version newer than the newest one installed here. */
+export function changesSince(skin: CatalogSkin): { version: string; line: Record<string, string> }[] {
+  const newest = skin.installed.reduce<string | null>((top, version) => (top === null || newerVersion(version, top) ? version : top), null);
+  return (skin.changes ?? []).filter((change) => newest === null || newerVersion(change.version, newest));
+}
+
 export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
   const queryClient = useQueryClient();
   const list = useQuery(skinsQuery(true));
@@ -47,6 +61,8 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
   const [done, setDone] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ skin: CatalogSkin; on: boolean } | null>(null);
   const [changed, setChanged] = useState<EveryInstallReply | null>(null);
+  /** "Use on…": the skin being installed (or updated), and the shops ticked. */
+  const [useOn, setUseOn] = useState<{ skin: CatalogSkin; update: boolean; shops: string[] } | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: SKINS_QUERY_KEY });
   const act = async (key: string, work: () => Promise<void>) => {
@@ -170,17 +186,7 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
                     {skin.fit.fits && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {!installed && (
-                          <Button
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void act(skin.key, async () => {
-                                await download(skin);
-                                await useSkinOn(skin.key, skin.version, 'all');
-                                setDone(update ? t('studio:addOns.skins.updated', '{name} {version} is installed', { name, version: skin.version }) : t('studio:addOns.skins.installed', '{name} is installed on every {app} shop', { name, app: skin.app.key }));
-                              })
-                            }
-                          >
+                          <Button size="sm" disabled={busy !== null} onClick={() => setUseOn({ skin, update, shops: update && skin.shops.length > 0 ? skin.shops : (data.installs[skin.app.key] ?? []) })}>
                             {update ? t('studio:addOns.skins.update', 'Update to {version}', { version: skin.version }) : t('studio:addOns.skins.install', 'Install')}
                           </Button>
                         )}
@@ -223,6 +229,70 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {useOn !== null && (
+        <Modal open onOpenChange={(open) => (open ? undefined : setUseOn(null))}>
+          <ModalHeader
+            title={
+              useOn.update
+                ? t('studio:addOns.skins.updateTitle', 'Update {name} to {version}?', { name: localized(useOn.skin.name, language()), version: useOn.skin.version })
+                : t('studio:addOns.skins.useOnTitle', 'Use {name} on…', { name: localized(useOn.skin.name, language()) })
+            }
+            closeLabel={t('studio:addOns.confirm.close', 'Close')}
+          />
+          <ModalBody>
+            {useOn.update ? (
+              <div className="flex flex-col gap-3 text-sm">
+                {changesSince(useOn.skin).length > 0 && (
+                  <div>
+                    <p className="font-semibold">{t('studio:addOns.skins.whatChanged', 'What changed')}</p>
+                    <ul className="list-disc ps-5">
+                      {changesSince(useOn.skin).map((change) => (
+                        <li key={change.version}>{`${change.version}: ${localized(change.line, language())}`}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <p>{t('studio:addOns.skins.updateShops', 'It changes how these shops look: {shops}', { shops: useOn.shops.join(', ') || useOn.skin.app.key })}</p>
+              </div>
+            ) : (
+              <fieldset className="flex flex-col gap-2 text-sm">
+                <legend className="mb-1">{t('studio:addOns.skins.useOnLegend', 'The shops that wear it. A page with a skin of its own keeps it.')}</legend>
+                {(data.installs[useOn.skin.app.key] ?? []).map((address) => (
+                  <label key={address} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={useOn.shops.includes(address)}
+                      onChange={(event) => setUseOn({ ...useOn, shops: event.target.checked ? [...useOn.shops, address] : useOn.shops.filter((one) => one !== address) })}
+                    />
+                    {address}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setUseOn(null)}>
+              {t('studio:addOns.skins.cancel', 'Cancel')}
+            </Button>
+            <Button
+              disabled={useOn.shops.length === 0}
+              onClick={() => {
+                const { skin, update, shops } = useOn;
+                const name = localized(skin.name, language());
+                setUseOn(null);
+                void act(skin.key, async () => {
+                  await download(skin);
+                  await useSkinOn(skin.key, skin.version, shops);
+                  setDone(update ? t('studio:addOns.skins.updated', '{name} {version} is installed', { name, version: skin.version }) : t('studio:addOns.skins.usedOn', '{name} is on {shops}', { name, shops: shops.join(', ') }));
+                });
+              }}
+            >
+              {useOn.update ? t('studio:addOns.skins.updateConfirm', 'Update') : t('studio:addOns.skins.useOnConfirm', 'Install and use')}
+            </Button>
+          </ModalFooter>
+        </Modal>
       )}
 
       {confirm !== null && (

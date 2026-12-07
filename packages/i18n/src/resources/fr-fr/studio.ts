@@ -275,7 +275,15 @@ export default {
       "fonts": "Polices",
       "size": "Taille",
       "shots": "Images de l’habillage",
-      "page": "Sa page dans le catalogue"
+      "page": "Sa page dans le catalogue",
+      "updateTitle": "Mettre à jour {name} vers {version} ?",
+      "useOnTitle": "Utiliser {name} sur…",
+      "whatChanged": "Ce qui a changé",
+      "updateShops": "Cela change l’apparence de ces boutiques : {shops}",
+      "useOnLegend": "Les boutiques qui le portent. Une page qui a son propre habillage le garde.",
+      "usedOn": "{name} est sur {shops}",
+      "updateConfirm": "Mettre à jour",
+      "useOnConfirm": "Installer et utiliser"
     }
   },
   "capability": {

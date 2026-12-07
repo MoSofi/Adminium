@@ -275,7 +275,15 @@ export default {
       "fonts": "字型",
       "size": "大小",
       "shots": "外觀的圖片",
-      "page": "它在目錄中的頁面"
+      "page": "它在目錄中的頁面",
+      "updateTitle": "將 {name} 更新到 {version}？",
+      "useOnTitle": "將 {name} 用於…",
+      "whatChanged": "更新內容",
+      "updateShops": "這會改變這些商店的外觀：{shops}",
+      "useOnLegend": "使用它的商店。有自己外觀的頁面會保留自己的外觀。",
+      "usedOn": "{name} 已用於 {shops}",
+      "updateConfirm": "更新",
+      "useOnConfirm": "安裝並使用"
     }
   },
   "capability": {

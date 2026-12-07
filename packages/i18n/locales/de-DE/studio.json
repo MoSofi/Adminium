@@ -265,7 +265,15 @@
       "fonts": "Schriften",
       "size": "Größe",
       "shots": "Bilder des Skins",
-      "page": "Seine Seite im Katalog"
+      "page": "Seine Seite im Katalog",
+      "updateTitle": "{name} auf {version} aktualisieren?",
+      "useOnTitle": "{name} verwenden in…",
+      "whatChanged": "Was sich geändert hat",
+      "updateShops": "Es ändert das Aussehen dieser Shops: {shops}",
+      "useOnLegend": "Die Shops, die ihn tragen. Eine Seite mit eigenem Skin behält ihn.",
+      "usedOn": "{name} ist auf {shops}",
+      "updateConfirm": "Aktualisieren",
+      "useOnConfirm": "Installieren und verwenden"
     }
   },
   "capability": {

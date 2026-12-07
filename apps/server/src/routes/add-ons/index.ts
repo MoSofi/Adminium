@@ -1499,6 +1499,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           }
         }
         const forApps = <T extends { app: unknown }>(rows: readonly T[], appOf: (row: T) => string) => (apps.length === 0 ? [...rows] : rows.filter((row) => apps.includes(appOf(row))));
+        // Each app's installs (shops), and the database each reads: which shops have a skin is read from its copies there.
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const installsOf = (appKey: string) => Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort();
         // Each skin's fit against what this server serves (one build per app, N16), and what of it is installed here.
         const speaks = new Map<string, Awaited<ReturnType<typeof request.server.servedSkinContractOf>>>();
         const skins = [];
@@ -1506,8 +1510,14 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           if (!speaks.has(skin.app.key)) speaks.set(skin.app.key, request.server.hasDecorator('servedSkinContractOf') ? await request.server.servedSkinContractOf(skin.app.key) : null);
           const contract = speaks.get(skin.app.key) ?? null;
           const why: 'NO_APP' | 'CONTRACT' | null = contract === null ? 'NO_APP' : (fitProblem("the skin's contract", contract.contract, skin.app.contract) === null && fitProblem('the kit', KIT_VERSION, contract.kit) === null ? null : 'CONTRACT');
-          const installed = [...new Set((await manifests.listByKey(skin.key)).filter((one) => one.row.status === 'installed').map((one) => one.row.version))];
-          skins.push({ ...skin, fit: { fits: why === null, speaks: contract?.contract ?? null, why }, installed });
+          const copies = (await manifests.listByKey(skin.key)).filter((one) => one.row.status === 'installed');
+          const installed = [...new Set(copies.map((one) => one.row.version))];
+          // A shop has it when its database holds a copy (one database: every shop of the app does).
+          const shops = copies.length === 0 ? [] : installsOf(skin.app.key).filter((address) => {
+            const connectionId = current?.installs?.[address]?.connectionId ?? null;
+            return connectionId === null || copies.some((one) => one.row.connectionId === connectionId);
+          });
+          skins.push({ ...skin, fit: { fits: why === null, speaks: contract?.contract ?? null, why }, installed, shops });
         }
         return {
           online,
@@ -1516,6 +1526,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           skins,
           withdrawn: forApps(catalog?.withdrawn ?? [], (w) => w.app),
           everyInstall: await settingsRepo(deps.meta).get('skins.everyInstall'),
+          installs: Object.fromEntries([...new Set([...skins.map((skin) => skin.app.key), ...apps])].map((appKey) => [appKey, installsOf(appKey)])),
         };
       },
     );
