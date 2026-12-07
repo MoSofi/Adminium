@@ -69,6 +69,8 @@ export interface SkinDrafts {
   openFrame(frame: Omit<SkinFrame, 'expires'>): string;
   /** What a frame's token stands for, or null when it is unknown or old. */
   frameOf(token: string): SkinFrame | null;
+  /** A session's frames of an address wear its drafts again, no built-in look: the look was copied. */
+  wearDrafts(sessionId: string, address: string): void;
 }
 
 /** A framed skin preview: whose drafts, of which address, and who may hear what the frame reports. */
@@ -78,6 +80,11 @@ export interface SkinFrame {
   address: string;
   /** The Designer's own origin: the one window the framed page reports to. */
   parentOrigin: string;
+  /**
+   * One of the app's built-in looks, worn by this frame alone in place of the drafts while the Designer copies it:
+   * the shop's config served to this frame carries `look: <id>` and no skin. No other page or visitor sees it.
+   */
+  look?: string;
   expires: number;
 }
 
@@ -194,6 +201,9 @@ export function createSkinDrafts(now: () => number = Date.now): SkinDrafts {
         return null;
       }
       return frame;
+    },
+    wearDrafts(sessionId, address) {
+      for (const frame of frames.values()) if (frame.sessionId === sessionId && frame.address === address) delete frame.look;
     },
   };
 }
