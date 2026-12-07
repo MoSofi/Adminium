@@ -4,9 +4,10 @@
  * whose shop takes a skin, the skin sessions made for it, and "Make a skin".
  *
  * A skin starts from a blank (the app's own look as ground), a copy of a skin
- * installed here (whose it was is kept in its AUTHORS.txt), or, for the
- * shop's own skin, its next version. Nothing shows on a server where no app
- * takes a skin.
+ * installed here (whose it was is kept in its AUTHORS.txt), a copy of one of
+ * the app's built-in looks (read off the preview wearing it: what such a copy
+ * can't take is said before it is started), or, for the shop's own skin, its
+ * next version. Nothing shows on a server where no app takes a skin.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -47,14 +48,17 @@ function SkinAppRow({ app, model }: { app: SkinApp; model: PickedModel | null })
   const [from, setFrom] = useState('blank');
   const nameId = useId();
   const fromId = useId();
+  const lookNoteId = useId();
   const start = useMutation({
     mutationFn: async () => {
       if (model === null) throw new Error(t('designer:home.noModel', 'Adminium Designer uses your own AI model. Add one to begin.'));
       const [kind, key, version] = from.split('|');
+      const origin: Parameters<typeof designerApi.createSkinSession>[0]['skin']['from'] | null =
+        (kind === 'installed' || kind === 'own') && key !== undefined && version !== undefined ? { kind, key, version } : kind === 'look' && key !== undefined ? { kind: 'look', id: key } : null;
       const created = await designerApi.createSkinSession({
         connectionId: model.connectionId,
         model: model.model,
-        skin: { app: app.key, name: name.trim(), ...((kind === 'installed' || kind === 'own') && key !== undefined && version !== undefined ? { from: { kind, key, version } } : {}) },
+        skin: { app: app.key, name: name.trim(), ...(origin === null ? {} : { from: origin }) },
       });
       return created.session.id;
     },
@@ -117,8 +121,13 @@ function SkinAppRow({ app, model }: { app: SkinApp; model: PickedModel | null })
           </label>
           <label htmlFor={fromId} className="flex flex-col gap-1 text-[12px] font-bold text-fg-muted">
             {t('designer:skinHome.from', 'Start from')}
-            <select id={fromId} value={from} onChange={(event) => setFrom(event.target.value)} className="h-[34px] w-[260px] rounded-[9px] border border-border-strong bg-surface px-2 text-[13px] font-normal text-fg">
+            <select id={fromId} value={from} onChange={(event) => setFrom(event.target.value)} aria-describedby={from.startsWith('look|') ? lookNoteId : undefined} className="h-[34px] w-[260px] rounded-[9px] border border-border-strong bg-surface px-2 text-[13px] font-normal text-fg">
               <option value="blank">{t('designer:skinHome.blank', 'A blank, on the app’s own look')}</option>
+              {(app.looks ?? []).map((look) => (
+                <option key={`look|${look.id}`} value={`look|${look.id}`}>
+                  {t('designer:skinHome.copyOfLook', 'A copy of {name} (built in)', { name: look.name })}
+                </option>
+              ))}
               {app.installed.map((skin) => (
                 <option key={`installed|${skin.key}|${skin.version}`} value={`installed|${skin.key}|${skin.version}`}>
                   {t('designer:skinHome.copyOf', 'A copy of {name} by {author}', { name: skin.name, author: skin.author })}
@@ -136,6 +145,14 @@ function SkinAppRow({ app, model }: { app: SkinApp; model: PickedModel | null })
           <button type="submit" disabled={start.isPending || name.trim() === ''} className="inline-flex h-[34px] items-center rounded-[10px] bg-accent px-3 text-[13px] font-bold text-accent-fg disabled:cursor-not-allowed disabled:opacity-50">
             {t('designer:skinHome.start', 'Start')}
           </button>
+          {from.startsWith('look|') ? (
+            <p id={lookNoteId} className="m-0 w-full max-w-[560px] text-pretty text-[12.5px] text-fg-muted">
+              {t(
+                'designer:skinHome.lookNote',
+                'A copy takes the look’s colours and faces. Its drawings (its layout, the decorations on the shop’s own parts) are code in the app and stay behind: every part starts as the app draws it, in the copied colours and faces. The preview reads the look when the skin opens.',
+              )}
+            </p>
+          ) : null}
         </form>
       )}
     </li>

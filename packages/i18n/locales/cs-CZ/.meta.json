@@ -15899,6 +15899,38 @@
     "status": "mt",
     "srcHash": "b6ccbbc063cb"
   },
+  "designer.skin.copyAgain": {
+    "status": "mt",
+    "srcHash": "042c862e4467"
+  },
+  "designer.skin.copyLosses": {
+    "status": "mt",
+    "srcHash": "cd74060aafbf"
+  },
+  "designer.skin.copyNoFrame": {
+    "status": "mt",
+    "srcHash": "d09df3fe2494"
+  },
+  "designer.skin.copyNotWorn": {
+    "status": "mt",
+    "srcHash": "5da20490f7bc"
+  },
+  "designer.skin.copyOf": {
+    "status": "mt",
+    "srcHash": "254baeef2b90"
+  },
+  "designer.skin.copyReading": {
+    "status": "mt",
+    "srcHash": "576dc41c3af5"
+  },
+  "designer.skin.copyRefused": {
+    "status": "mt",
+    "srcHash": "1981b92a66ae"
+  },
+  "designer.skin.copyUnread": {
+    "status": "mt",
+    "srcHash": "c600af18a2d7"
+  },
   "designer.skin.dark": {
     "status": "mt",
     "srcHash": "ae1ef0143294"
@@ -16319,6 +16351,10 @@
     "status": "mt",
     "srcHash": "467beea8861c"
   },
+  "designer.skinHome.copyOfLook": {
+    "status": "mt",
+    "srcHash": "ede345aeb499"
+  },
   "designer.skinHome.from": {
     "status": "mt",
     "srcHash": "62a53f0baa7a"
@@ -16326,6 +16362,10 @@
   "designer.skinHome.lead": {
     "status": "mt",
     "srcHash": "a23bd5dbbce5"
+  },
+  "designer.skinHome.lookNote": {
+    "status": "mt",
+    "srcHash": "2d98ba5a4fa1"
   },
   "designer.skinHome.make": {
     "status": "mt",

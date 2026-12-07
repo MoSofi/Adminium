@@ -1603,7 +1603,15 @@
     "apiOffBody": "Stránky obchodu načítají produkty, ceny a košík přes veřejné API. Zapněte „Obsluhovat veřejné API“ na stránce Veřejné API ve Studiu a pak náhled znovu načtěte.",
     "apiOffOpen": "Otevřít stránku Veřejné API",
     "apiUnservedTitle": "Obchod tu nemůže načíst své produkty: tento server jeho veřejné API neobsluhuje.",
-    "apiUnservedBody": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS (například na self), restartujte server a pak náhled znovu načtěte."
+    "apiUnservedBody": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS (například na self), restartujte server a pak náhled znovu načtěte.",
+    "copyReading": "Čtení {name} z obchodu: jeho barvy a písma…",
+    "copyNotWorn": "Obchod nikdy neřekl, že nosí {name}: tato verze možná ještě nebere vzhled ze svého nastavení. Nic nebylo zapsáno.",
+    "copyUnread": "Vzhled se nepodařilo přečíst: {message}",
+    "copyRefused": "Kopii se nepodařilo zapsat: {message}",
+    "copyAgain": "Zkusit znovu",
+    "copyNoFrame": "Vestavěný vzhled se čte ve vlastním náhledu Designeru a tento server nemá adresu náhledu: vzhled zůstane prázdný, na vlastní podobě aplikace.",
+    "copyLosses": "Co kopie nedokázala převzít",
+    "copyOf": "Kopie {name} od {author}: jeho barvy a písma."
   },
   "skinHome": {
     "title": "Vzhledy pro vaše obchody",
@@ -1615,6 +1623,8 @@
     "blank": "Prázdný, na vlastní podobě aplikace",
     "copyOf": "Kopie {name} od {author}",
     "nextVersion": "Další verze {name} ({version})",
-    "start": "Začít"
+    "start": "Začít",
+    "copyOfLook": "Kopie {name} (vestavěný)",
+    "lookNote": "Kopie převezme barvy a písma vzhledu. Jeho kresby (rozvržení, ozdoby na vlastních částech obchodu) jsou kód v aplikaci a zůstanou stranou: každá část začne tak, jak ji kreslí aplikace, ve zkopírovaných barvách a písmech. Náhled vzhled přečte, když se vzhled otevře."
   }
 }

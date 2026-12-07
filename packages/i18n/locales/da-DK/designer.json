@@ -1603,7 +1603,15 @@
     "apiOffBody": "Butikkens sider læser produkter, priser og kurv gennem det offentlige API. Slå „Servér det offentlige API“ til på siden Offentligt API i Studio, og genindlæs så forhåndsvisningen.",
     "apiOffOpen": "Åbn siden Offentligt API",
     "apiUnservedTitle": "Butikken kan ikke læse sine produkter her: denne server servérer ikke dens offentlige API.",
-    "apiUnservedBody": "Sæt ADMINIUM_PUBLIC_API_ORIGINS (for eksempel til self), genstart serveren, og genindlæs så forhåndsvisningen."
+    "apiUnservedBody": "Sæt ADMINIUM_PUBLIC_API_ORIGINS (for eksempel til self), genstart serveren, og genindlæs så forhåndsvisningen.",
+    "copyReading": "Læser {name} fra butikken: dets farver og skrifttyper…",
+    "copyNotWorn": "Butikken sagde aldrig, at den bærer {name}: denne udgave tager måske endnu ikke et look fra sine indstillinger. Intet blev skrevet.",
+    "copyUnread": "Looket kunne ikke læses: {message}",
+    "copyRefused": "Kopien kunne ikke skrives: {message}",
+    "copyAgain": "Prøv igen",
+    "copyNoFrame": "Et indbygget look læses i Designerens egen forhåndsvisning, og denne server har ingen forhåndsvisningsadresse: skinnet forbliver tomt, på appens eget udseende.",
+    "copyLosses": "Hvad kopien ikke kunne tage med",
+    "copyOf": "En kopi af {name} af {author}: dets farver og skrifttyper."
   },
   "skinHome": {
     "title": "Skins til dine butikker",
@@ -1615,6 +1623,8 @@
     "blank": "Et tomt, på appens eget udseende",
     "copyOf": "En kopi af {name} af {author}",
     "nextVersion": "Den næste version af {name} ({version})",
-    "start": "Start"
+    "start": "Start",
+    "copyOfLook": "En kopi af {name} (indbygget)",
+    "lookNote": "En kopi tager lookets farver og skrifttyper. Dets tegninger (dets layout, pynten på butikkens egne dele) er kode i appen og bliver tilbage: hver del starter, som appen tegner den, i de kopierede farver og skrifttyper. Forhåndsvisningen læser looket, når skinnet åbnes."
   }
 }
