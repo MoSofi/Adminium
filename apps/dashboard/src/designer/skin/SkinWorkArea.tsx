@@ -177,7 +177,7 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
     }
   };
 
-  const src = mode?.kind !== 'frame' ? null : loads === 0 ? mode.first : `${mode.origin}${mode.root}${path.replace(/^\/+/, '')}`;
+  const src = mode?.kind !== 'frame' ? null : loads === 0 ? mode.first : framePage(mode.origin, mode.root, path);
   const languages = state?.review?.languages ?? [];
   const control = 'inline-flex h-[30px] items-center gap-1.5 px-2.5 text-[12.5px] font-bold focus-visible:outline-2 focus-visible:outline-accent';
   return (
@@ -423,4 +423,19 @@ function PanelPart({ title, children }: { title: string; children: ReactNode }) 
       {children}
     </section>
   );
+}
+
+/**
+ * The preview origin's address for a typed shop path. The path is the person's
+ * own text: it is URI-encoded, and anything that would leave the preview origin
+ * (`//host`, a scheme) falls back to the shop's root.
+ */
+function framePage(origin: string, root: string, path: string): string {
+  const base = `${origin}${root}`;
+  try {
+    const page = new URL(encodeURI(path.replace(/^\/+/, '')), base);
+    return page.origin === origin ? page.href : base;
+  } catch {
+    return base;
+  }
 }
