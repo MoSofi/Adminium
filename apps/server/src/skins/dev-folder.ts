@@ -16,6 +16,12 @@
  * surface of that app on this process's servers, in place of whatever is
  * attached: the throwaway holds one install. Its files are served `no-store`
  * like a held skin's preview.
+ *
+ * A BUILT-IN LOOK WORN FOR THE RUN ({@link wearLookForThisRun}), for
+ * `adminium skin new <app> --from <look>`: the app's customer config carries
+ * `look: <id>` and no skin at all, so the app draws that look of its own with
+ * nothing over it, whatever its settings say. Same rules: the CLI's throwaway
+ * only, never with NODE_ENV=production.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -30,13 +36,18 @@ export const DEV_SKIN_KEY_PREFIX = 'dev-folder-';
 export const DEV_SKIN_VERSION = '0.0.0-preview';
 
 const folders = new Map<string, string>();
+const looks = new Map<string, string>();
+
+function refuseProduction(nodeEnv: string | undefined, what: string): void {
+  if ((nodeEnv ?? '').trim().toLowerCase() === 'production') throw new Error(`${what} is worn on a preview server only, never with NODE_ENV=production.`);
+}
 
 /**
  * Wear this folder as `appKey`'s skin on this process's servers, until the
  * returned function is called. Refused when `NODE_ENV` is production.
  */
 export function wearFolderForThisRun(appKey: string, folder: string, nodeEnv: string | undefined = process.env['NODE_ENV']): () => void {
-  if ((nodeEnv ?? '').trim().toLowerCase() === 'production') throw new Error('A skin folder is worn on a preview server only, never with NODE_ENV=production.');
+  refuseProduction(nodeEnv, 'A skin folder');
   folders.set(appKey, folder);
   let done = false;
   return () => {
@@ -44,6 +55,28 @@ export function wearFolderForThisRun(appKey: string, folder: string, nodeEnv: st
     done = true;
     if (folders.get(appKey) === folder) folders.delete(appKey);
   };
+}
+
+/**
+ * Wear one of `appKey`'s built-in looks on this process's servers, with no
+ * skin over it, until the returned function is called. Refused when
+ * `NODE_ENV` is production. The id is not checked against the app's looks
+ * here: the caller read them from its contract.
+ */
+export function wearLookForThisRun(appKey: string, lookId: string, nodeEnv: string | undefined = process.env['NODE_ENV']): () => void {
+  refuseProduction(nodeEnv, 'A built-in look');
+  looks.set(appKey, lookId);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (looks.get(appKey) === lookId) looks.delete(appKey);
+  };
+}
+
+/** The built-in look worn for `appKey` on this run, or null when none is. */
+export function wornLookOf(appKey: string): string | null {
+  return looks.get(appKey) ?? null;
 }
 
 /** The files of a folder a skin may carry, by package path (POSIX), skin.json first. Never more than the kit's file cap. */
