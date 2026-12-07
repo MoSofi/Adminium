@@ -32,7 +32,7 @@ import { buildServer } from '../src/app.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { generatePublishableKey, sealPublishableKey } from '../src/public-api/keys.js';
-import { wearFolderForThisRun } from '../src/skins/dev-folder.js';
+import { wearFolderForThisRun, wearLookForThisRun } from '../src/skins/dev-folder.js';
 import { forgetSkinVerdicts } from '../src/skins/state.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { makeEnv } from './helpers.js';
@@ -212,7 +212,7 @@ for (const engine of META_ENGINES) {
     const config = async (url: string, host?: string) => {
       const res = await server!.inject({ method: 'GET', url, ...(host === undefined ? {} : { headers: { host } }) });
       expect(res.statusCode, res.body).toBe(200);
-      return res.json() as { skin?: { key: string; base: string; data: { path: string; integrity: string }; files: Record<string, string> } };
+      return res.json() as { look?: string; skin?: { key: string; base: string; data: { path: string; integrity: string }; files: Record<string, string> } };
     };
 
     it('hands each install its own skin, and serves each only its own files', async () => {
@@ -275,6 +275,30 @@ for (const engine of META_ENGINES) {
       // Unworn, each install wears its own package again.
       expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.key).toBe('local-kiln-skin');
       expect(() => wearFolderForThisRun('shop', '/x', 'production')).toThrow('never with NODE_ENV=production');
+    });
+
+    it('wears a built-in look `adminium skin new --from <look>` registered: `look` in the config, no skin, no skin files', async () => {
+      await twoShops();
+      const before = await config('/apps/shop/kiln/customer/surface-config.json');
+      expect(before.look).toBeUndefined();
+      const kilnBase = before.skin!.base;
+      const unwear = wearLookForThisRun('shop', 'editorial', 'test');
+      try {
+        for (const url of ['/apps/shop/customer/surface-config.json', '/apps/shop/kiln/customer/surface-config.json']) {
+          const worn = await config(url);
+          expect(worn.look).toBe('editorial');
+          expect(worn.skin).toBeUndefined();
+        }
+        // The attached package's files are no files while the look is worn.
+        expect((await server!.inject({ method: 'GET', url: `${kilnBase}skin.json` })).statusCode).toBe(404);
+      } finally {
+        unwear();
+      }
+      const after = await config('/apps/shop/kiln/customer/surface-config.json');
+      expect(after.look).toBeUndefined();
+      expect(after.skin?.key).toBe('local-kiln-skin');
+      expect(() => wearLookForThisRun('shop', 'editorial', 'production')).toThrow('never with NODE_ENV=production');
+      expect(() => wearLookForThisRun('shop', 'editorial', ' Production ')).toThrow('A built-in look is worn on a preview server only');
     });
 
     it('serves a skin on a domain mapped to the instance, at the root', async () => {

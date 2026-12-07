@@ -118,7 +118,7 @@ import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
 import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
-import { devSkinPackage, withDevFolders } from '../skins/dev-folder.js';
+import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.js';
 import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
@@ -1188,6 +1188,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
       const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
       const legal = await servedLegal(metaDb, install?.id ?? null);
+      // A built-in look `adminium skin new --from <look>` wears on its throwaway: the app draws it, with no skin over it.
+      const look = wornLookOf(appKey);
       // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
       const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
       /*
@@ -1218,6 +1220,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
+        ...(look === null ? {} : { look }),
         ...(pages === null ? {} : { pages }),
         // What this install takes of its legal texts (`legal/served.ts`): one build serving several installs sends a version only where this says so.
         ...(legal === null ? {} : { legal: legal.served }),
@@ -1320,6 +1323,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null, claim: SkinClaim | null = null) {
       const files = skinFiles;
       if (files === undefined) return null;
+      // A built-in look worn for this run (`skins/dev-folder.ts`) is drawn bare: no skin, attached or claimed, over it.
+      if (wornLookOf(appKey) !== null) return null;
       if (claim !== null) {
         // A staff preview wearing a skin in place of the address's own: a stored package, or a draft.
         let pkg: { key: string; version: string; document: unknown } | null = null;
