@@ -15,6 +15,6 @@ describe('sameFace', () => {
     expect(sameFace('Inter', 'Inter, sans-serif')).toBe(false);
   });
   it('is in the DOM entry with the page checks', () => {
-    expect(Object.keys(dom).sort()).toEqual(['LARGE_TEXT_PX', 'MIN_TEXT_PX', 'contractButtonProblems', 'coveredWords', 'faceList', 'hiddenWhy', 'inlineTokenProblems', 'ownContrast', 'paints', 'renderedProblems', 'rulesScreenProblems', 'sameFace']);
+    expect(Object.keys(dom).sort()).toEqual(['LARGE_TEXT_PX', 'MIN_TEXT_PX', 'contractButtonProblems', 'coveredWords', 'faceList', 'hiddenWhy', 'inlineTokenProblems', 'ownContrast', 'paints', 'readBuiltInSkin', 'renderedProblems', 'rulesScreenProblems', 'sameFace']);
   });
 });
