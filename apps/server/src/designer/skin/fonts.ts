@@ -19,9 +19,12 @@ import { isOflText, readFontFile } from '@adminium/skin-kit/testing';
 
 import { readAddOnTarball } from '../../add-ons/archive.js';
 
-/** The registry the packages are read from, and the address a file is named by upstream. */
+/**
+ * The registry the packages are read from. A file's upstream address (for `SOURCES.txt`) is its package's tarball
+ * with the file's path inside it after `#`: `…/lora-5.3.1.tgz#package/files/lora-latin-400-normal.woff2`. The
+ * catalog's upstream comparison reads the file out of the tarball (`upstreamFile`); no package CDN is named.
+ */
 export const FONTSOURCE_REGISTRY = 'https://registry.npmjs.org';
-export const FONTSOURCE_CDN = 'https://cdn.jsdelivr.net/npm';
 /** The most bytes of a package's tarball read (Noto families run to a few MB). */
 const TARBALL_MAX_BYTES = 16 * 1024 * 1024;
 
@@ -102,7 +105,7 @@ export async function fetchFont(
       const report = readFontFile(bytes);
       if (report.family !== null && familyKey(report.family) !== familyKey(family)) throw new FontError(`The file for "${family}" names itself "${report.family}": not taken.`);
       if (!report.ofl) throw new FontError(`The file for "${family}" ${String(weight)} doesn't say it is OFL in its own name table: not taken.`);
-      faces.push({ family, weight, style, file: `fonts/${slug}-${String(weight)}${style === 'italic' ? '-italic' : ''}.woff2`, bytes, source: `${FONTSOURCE_CDN}/${name}@${version}/${upstream}` });
+      faces.push({ family, weight, style, file: `fonts/${slug}-${String(weight)}${style === 'italic' ? '-italic' : ''}.woff2`, bytes, source: `${tarball}#package/${upstream}` });
     }
   }
   if (faces.length === 0) throw new FontError(`Name the weights of "${family}" to bring (400 for text, 700 for headings).`);
@@ -112,4 +115,17 @@ export async function fetchFont(
 function availableWeights(files: ReadonlyMap<string, Uint8Array>, slug: string): string {
   const weights = [...files.keys()].flatMap((path) => new RegExp(`^files/${slug}-latin-(\\d00)-normal\\.woff2$`).exec(path)?.[1] ?? []);
   return weights.length === 0 ? 'It has no Latin faces.' : `It has ${[...new Set(weights)].sort().join(', ')}.`;
+}
+
+/**
+ * An upstream font file's bytes by its `SOURCES.txt` address: a plain https file, or a file inside a package tarball
+ * (`<tarball url>#<path>`), read out of the tarball after it is fetched.
+ */
+export async function upstreamFile(url: string, fetchBytes: (url: string) => Promise<Uint8Array>): Promise<Uint8Array> {
+  const at = url.indexOf('#');
+  if (at < 0 || !/\.tgz$/.test(url.slice(0, at))) return fetchBytes(url);
+  const path = url.slice(at + 1);
+  const entry = readAddOnTarball(await fetchBytes(url.slice(0, at))).find((one) => one.path === path);
+  if (entry === undefined) throw new Error(`${path} is not in ${url.slice(0, at)}`);
+  return entry.bytes;
 }

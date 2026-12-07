@@ -458,7 +458,7 @@ const ALLOWED_HOSTS = [
 const PROJECT_REACHES = [
   {
     test: /^registry\.npmjs\.org$/,
-    when: 'a project\'s packages are installed: once for a new project, again when a package is added or the folder came from another machine. The one registry the carried npm is pointed at',
+    when: 'a project\'s packages are installed: once for a new project, again when a package is added or the folder came from another machine; and a skin session brings an OFL font from its Fontsource package. The one registry the carried npm is pointed at',
   },
   {
     test: /^(codeload\.)?github(\.com)?$/,
