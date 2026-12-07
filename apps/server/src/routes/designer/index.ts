@@ -79,6 +79,7 @@ import {
   designerPreviewReply,
   designerEventsReply,
   designerSessionCreateBody,
+  designerSkinAppsReply,
   designerSessionCreateReply,
   designerSessionParams,
   designerSessionPatchBody,
@@ -339,6 +340,9 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         }),
       };
     });
+
+    // "Your skins": the apps a skin can be made for, what is installed for each, and the skin sessions made.
+    app.get('/designer/skins', { preHandler: guard, config: RATE, schema: { response: { 200: designerSkinAppsReply } } }, async () => ({ apps: await designer.skinApps() }));
 
     app.post(
       '/designer/sessions',

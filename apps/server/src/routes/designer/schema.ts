@@ -106,6 +106,8 @@ export const designerSessionCreateBody = z.object({
       app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
       name: z.string().min(1).max(60),
       address: z.string().max(200).nullable().optional(),
+      /** A skin on this server to start from: a copy of it, or (the shop's own) a new version of it. Absent: a blank. */
+      from: z.object({ kind: z.enum(['installed', 'own']), key: z.string().max(80), version: z.string().max(64) }).optional(),
     })
     .optional(),
 });
@@ -763,4 +765,17 @@ export const designerFigmaImportReply = z.object({
   height: z.number().int(),
   /** Reads Figma counted for this import: 0 when it came from the copy this server kept. */
   reads: z.number().int(),
+});
+
+/** What a skin can be made for here: apps whose served customer build speaks a skin contract. */
+export const designerSkinAppsReply = z.object({
+  apps: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      contract: z.string(),
+      installed: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), own: z.boolean(), contract: z.string() })),
+      sessions: z.array(z.object({ id: z.string(), title: z.string(), folder: z.string(), updatedAt: z.number() })),
+    }),
+  ),
 });
