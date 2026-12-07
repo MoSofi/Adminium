@@ -540,6 +540,8 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
 
     const surfacesReply = async (copy: { key: string; address: string; installId: string; slug: string }, current: SurfaceSettings) => {
       const counts = await members.counts(copy.installId);
+      const skins = await skinsOf(copy.key, copy.installId);
+      const choices = await settings.get('skins.installChoice');
       return {
         surfaces: customerSurfacesOf(current, copy.address).map((surface) => ({
           id: surface.id,
@@ -552,7 +554,12 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
           members: counts[surface.id] ?? 0,
           soon: surface.soon,
         })),
-        skins: await skinsOf(copy.key, copy.installId),
+        skins,
+        // What "Same as the install" wears here: the shop's own choice while it is attached, else the first attached.
+        installSkin: (() => {
+          const choice = choices[copy.installId];
+          return (choice !== undefined && skins.some((skin) => skin.key === choice) ? choice : skins[0]?.key) ?? null;
+        })(),
         most: CUSTOMER_SURFACES_MOST,
         // The server's every-install switch: worn on each surface above with no pick of its own.
         everyInstall: (await settings.get('skins.everyInstall'))[copy.key] ?? null,

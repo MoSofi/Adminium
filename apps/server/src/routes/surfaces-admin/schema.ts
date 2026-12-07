@@ -218,6 +218,8 @@ export const customerSurfacesReply = z.object({
   most: z.number().int(),
   /** The skin the server's admin chose for every install of this app, worn on surfaces with no pick (Studio locks their select). */
   everyInstall: z.object({ key: z.string(), version: z.string() }).nullable(),
+  /** The skin a surface set to "Same as the install" wears in this shop (its own choice, else the first attached); null for none. */
+  installSkin: z.string().nullable(),
 });
 
 export const customerSurfacesBody = z.object({

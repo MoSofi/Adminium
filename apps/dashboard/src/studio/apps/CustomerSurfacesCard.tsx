@@ -127,6 +127,8 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
   if (surfaces.isError) return null;
   const { surfaces: list, skins, most } = surfaces.data;
   const everyInstall = surfaces.data.everyInstall ?? null;
+  // The skin "Same as the install" wears in this shop, by its name.
+  const installSkin = surfaces.data.skins.find((skin) => skin.key === surfaces.data.installSkin)?.name ?? null;
   const busy = save.isPending || moveDomain.isPending;
 
   const change = (id: string, patch: SurfacePatch) => {
@@ -172,6 +174,7 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
             others={list.filter((other) => other.id !== surface.id).map((other) => ({ id: other.id, name: nameOf(other) }))}
             skins={skins}
             everyInstall={everyInstall}
+            installSkin={installSkin}
             busy={busy}
             onChange={(patch) => change(surface.id, patch)}
             onRemove={surface.id === 'main' ? null : () => remove(surface.id)}
@@ -207,6 +210,8 @@ function SurfaceRow(props: {
   skins: { key: string; name: string }[];
   /** The every-install switch: a surface on "Same as the install" wears it, and its select is locked. */
   everyInstall: { key: string; version: string } | null;
+  /** What "Same as the install" wears in this shop, by name; null for the shop's own look. */
+  installSkin: string | null;
   busy: boolean;
   onChange: (patch: SurfacePatch) => void;
   onRemove: (() => void) | null;
@@ -305,7 +310,7 @@ function SurfaceRow(props: {
               props.onChange({ skin: value === '' ? undefined : value === '-' ? null : value });
             }}
           >
-            <option value="">{t('studio:surfacesCard.skinInstall', 'Same as the install')}</option>
+            <option value="">{props.installSkin === null ? t('studio:surfacesCard.skinInstall', 'Same as the install') : t('studio:surfacesCard.skinInstallNamed', 'Same as the install ({skin})', { skin: props.installSkin })}</option>
             <option value="-">{t('studio:surfacesCard.skinNone', 'The shop’s own look')}</option>
             {props.skins.map((skin) => (
               <option key={skin.key} value={skin.key}>

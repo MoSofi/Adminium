@@ -1534,8 +1534,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     /*
      * "USE ON…": a skin package on chosen installs of its app, in one call.
      * Skins install per database, so for each install it is installed into
-     * that install's database where it isn't yet, then attached there. A
-     * surface's own pick stays the surfaces page's (`PUT …/customer-surfaces`).
+     * that install's database where it isn't yet, then attached there, and it
+     * becomes that install's own choice (`skins.installChoice`): what its
+     * surfaces set to "Same as the install" wear. A surface's own pick stays
+     * the surfaces page's (`PUT …/customer-surfaces`).
      * The package must be staged (uploaded, or downloaded from the catalog).
      */
     app.post(
@@ -1576,6 +1578,14 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
             results.push({ address, change: change ?? 'unchanged' });
           }
         }
+        // It is each shop's own choice now: its surfaces that follow the shop wear it, whatever was attached before.
+        const choices = await settingsRepo(deps.meta).get('skins.installChoice');
+        const next = { ...choices };
+        for (const address of addresses) {
+          const installId = current?.installs?.[address]?.id;
+          if (installId !== undefined) next[installId] = key;
+        }
+        await settingsRepo(deps.meta).set('skins.installChoice', next, { updatedBy: request.user?.id ?? null, at: Date.now() });
         return { key, version, app: appKey, installs: results };
       },
     );

@@ -25,11 +25,13 @@ let domains: Record<string, SurfaceDomainTarget>;
 let members: { id: string; email: string; invitedAt: number }[];
 let calls: { method: string; url: string; body?: unknown }[];
 let everyInstall: { key: string; version: string } | null = null;
+let installSkin: string | null = null;
 
 beforeEach(async () => {
   await installTestI18n();
   calls = [];
   everyInstall = null;
+  installSkin = null;
   surfaces = [
     { id: 'main', name: null, audience: 'open', open: true, domains: ['shop.example', 'www.shop.example'], primary: 'shop.example', members: 0, soon: null },
     { id: 'trade', name: 'Trade', audience: 'group', open: true, skin: 'local-workshop', domains: ['trade.shop.example'], primary: 'trade.shop.example', members: 1, soon: null },
@@ -57,7 +59,7 @@ beforeEach(async () => {
         });
         return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8 });
       }
-      if (url.endsWith('/surfaces/maker/customer-surfaces')) return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8, everyInstall });
+      if (url.endsWith('/surfaces/maker/customer-surfaces')) return jsonResponse(200, { surfaces, skins: [{ key: 'local-workshop', name: 'Workshop' }], most: 8, everyInstall, installSkin });
       if (url.endsWith('/surfaces/domains') && method === 'PUT') return jsonResponse(200, body as Record<string, unknown>);
       if (url.endsWith('/api/v1/surfaces')) return jsonResponse(200, { surfaces: [], domains, instances: {} });
       if (url.endsWith('/customer-surfaces/trade/members') && method === 'POST') {
@@ -103,6 +105,15 @@ describe('the Customer surfaces card', () => {
     expect((trade.getByLabelText('Who can open it') as HTMLSelectElement).value).toBe('group');
     expect((trade.getByLabelText('Skin') as HTMLSelectElement).value).toBe('local-workshop');
     expect(await trade.findByText('buyer@trade.example')).toBeTruthy();
+  });
+
+  it('names the skin a surface that follows its shop wears', async () => {
+    installSkin = 'local-workshop';
+    card();
+    const main = await article('Birch Row');
+    const select = main.getByLabelText('Skin') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(select.options[0]?.textContent).toBe('Same as the install (Workshop)');
   });
 
   it('locks the skin of a surface that follows its install while a skin is chosen for every install', async () => {

@@ -163171,13 +163171,20 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "installSkin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "surfaces",
                     "skins",
                     "most",
-                    "everyInstall"
+                    "everyInstall",
+                    "installSkin"
                   ],
                   "additionalProperties": false
                 }
@@ -163447,13 +163454,20 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "installSkin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "surfaces",
                     "skins",
                     "most",
-                    "everyInstall"
+                    "everyInstall",
+                    "installSkin"
                   ],
                   "additionalProperties": false
                 }

@@ -3713,7 +3713,8 @@
     "preview": "Preview the site",
     "previewHelp": "The preview opens in a new tab for a few hours, for people with this app’s staff access. Orders placed while previewing are real.",
     "previewNoDomain": "Map a domain to this surface to preview it.",
-    "skinServer": "Chosen for every install of this app in Add-ons › Skins: {skin}"
+    "skinServer": "Chosen for every install of this app in Add-ons › Skins: {skin}",
+    "skinInstallNamed": "Same as the install ({skin})"
   },
   "appSettings": {
     "notInstalled": "This app is not installed",

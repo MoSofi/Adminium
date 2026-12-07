@@ -1264,11 +1264,13 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       /*
        * A surface that names a package wears it while it is attached to THIS
        * install and on; never another's in its place. One that names none
-       * wears the install's: the skin package attached first, so attaching a
-       * second changes no surface until one picks it.
+       * wears the install's: the shop's own choice ("Use on this shop",
+       * `skins.installChoice`) while that package is attached and on here,
+       * else the skin package attached first.
        */
       if (pick !== undefined) return skins.find((skin) => skin.key === pick) ?? null;
-      return skins[0] ?? null;
+      const choice = (await settingsRepo(metaDb).get('skins.installChoice'))[hostInstall];
+      return (choice === undefined ? undefined : skins.find((skin) => skin.key === choice)) ?? skins[0] ?? null;
     }
 
     /**
