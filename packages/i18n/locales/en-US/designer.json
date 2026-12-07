@@ -1598,7 +1598,12 @@
     "useOpenSkins": "Open Studio › Skins",
     "useAlso": "Also {shop}",
     "useOperatorNote": "This server’s operator checks every skin before it is worn. {shop} keeps its look until then.",
-    "useSendCheck": "Send for the operator’s check"
+    "useSendCheck": "Send for the operator’s check",
+    "apiOffTitle": "The shop can’t read its products here: its public API is off.",
+    "apiOffBody": "The shop’s pages read their products, prices and basket through the public API. Turn on “Serve the public API” on Studio’s Public API page, then reload the preview.",
+    "apiOffOpen": "Open the Public API page",
+    "apiUnservedTitle": "The shop can’t read its products here: this server doesn’t serve its public API.",
+    "apiUnservedBody": "Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview."
   },
   "skinHome": {
     "title": "Skins for your shops",

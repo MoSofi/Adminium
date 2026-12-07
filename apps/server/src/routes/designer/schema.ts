@@ -797,6 +797,7 @@ export const designerSkinStateReply = z.object({
     z.object({ theme: z.enum(['light', 'dark']), fg: z.string(), on: z.string(), ratio: z.number(), need: z.number(), fix: z.object({ token: z.string(), value: z.string() }).nullable() }),
   ),
   local: z.object({ key: z.string(), version: z.string(), next: z.string() }).nullable(),
+  publicApi: z.enum(['on', 'off', 'unserved']).nullable(),
   review: z
     .object({
       verdict: z.enum(['pass', 'changes']),

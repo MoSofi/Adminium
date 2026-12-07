@@ -4036,6 +4036,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         designer = createDesigner({
           skinContractOf,
           skinSources,
+          // A skin's preview is the shop's own pages: with the public API off they read nothing, and the Designer says why.
+          publicApiState: async () => (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
           installedApps: async () => {
             const seen = new Map<string, string>();
             for (const one of await appManifests.list('app')) {

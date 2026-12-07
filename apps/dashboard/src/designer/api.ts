@@ -106,6 +106,8 @@ export interface SkinState {
   pairs: SkinPair[];
   /** The shop's own package: its key, its version, and the version "Use on this shop" saves it as (moved on past one installed here). */
   local: { key: string; version: string; next: string } | null;
+  /** Whether the shop's pages can read their data in the preview: the public API on, off, or not served on this server. */
+  publicApi?: 'on' | 'off' | 'unserved' | null;
   review: { verdict: 'pass' | 'changes'; findings: SkinFinding[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
 }
 

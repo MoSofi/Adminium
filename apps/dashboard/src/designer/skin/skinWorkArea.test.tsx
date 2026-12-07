@@ -139,6 +139,25 @@ describe('a skin session’s work area', () => {
     });
   });
 
+  it('says why the shop shows nothing with its public API off, and where to turn it on', async () => {
+    draw(STATE({ publicApi: 'off' }));
+    expect(await screen.findByText('The shop can’t read its products here: its public API is off.')).toBeTruthy();
+    expect(screen.getByText(/Turn on “Serve the public API” on Studio’s Public API page, then reload the preview\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the Public API page' }).getAttribute('href')).toBe('/studio/public-api');
+  });
+
+  it('says how to serve the public API on a server that doesn’t', async () => {
+    draw(STATE({ publicApi: 'unserved' }));
+    expect(await screen.findByText(/Set ADMINIUM_PUBLIC_API_ORIGINS/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open the Public API page' })).toBeNull();
+  });
+
+  it('says nothing of the public API while it is on', async () => {
+    draw(STATE({ publicApi: 'on' }));
+    expect(await screen.findByTitle('The shop wearing the skin')).toBeTruthy();
+    expect(screen.queryByText(/public API/)).toBeNull();
+  });
+
   it('opens a shop on its own domain in a tab, since it can’t be framed here', async () => {
     draw(STATE(), (url) => (url.endsWith('/preview') ? jsonResponse(200, { url: 'https://shop.example/_preview/t1', expiresAt: 1 }) : undefined));
     expect(await screen.findByText(/This shop has its own address/)).toBeTruthy();

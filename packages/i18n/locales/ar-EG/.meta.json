@@ -15847,6 +15847,26 @@
     "status": "mt",
     "srcHash": "8513500cbe0b"
   },
+  "designer.skin.apiOffBody": {
+    "status": "mt",
+    "srcHash": "f5f279285a3d"
+  },
+  "designer.skin.apiOffOpen": {
+    "status": "mt",
+    "srcHash": "2844969acb19"
+  },
+  "designer.skin.apiOffTitle": {
+    "status": "mt",
+    "srcHash": "f59a7363e73f"
+  },
+  "designer.skin.apiUnservedBody": {
+    "status": "mt",
+    "srcHash": "c6b5314be002"
+  },
+  "designer.skin.apiUnservedTitle": {
+    "status": "mt",
+    "srcHash": "392837582549"
+  },
   "designer.skin.browserLanguage": {
     "status": "mt",
     "srcHash": "70ac51bfd0c2"

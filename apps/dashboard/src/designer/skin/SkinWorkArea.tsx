@@ -271,6 +271,7 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
           {t('designer:skin.rulesNote', 'This is a rules screen: your skin draws only {slots} here.', { slots: (state?.rulesSlots ?? []).join(', ') })}
         </p>
       ) : null}
+      {state?.publicApi === 'off' || state?.publicApi === 'unserved' ? <PublicApiOff state={state.publicApi} /> : null}
       <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-bg p-3">
         {failed !== null ? (
           <p role="alert" className="m-auto max-w-[420px] text-pretty text-center text-[13px] text-fg-muted">
@@ -300,6 +301,33 @@ function SkinPreview({ session, state, working, catalog, onRendered }: { session
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * The shop's pages read their products, prices and basket through the public API: with it off they answer "We
+ * couldn't open the shop", and only the Designer can say why (every read is a 503 `PUBLIC_API_DISABLED`).
+ */
+function PublicApiOff({ state }: { state: 'off' | 'unserved' }) {
+  return (
+    <div role="status" className="flex flex-col gap-1 border-b border-border bg-surface-2 px-3 py-2 text-[12.5px]">
+      <p className="m-0 font-semibold text-fg">
+        {state === 'off'
+          ? t('designer:skin.apiOffTitle', 'The shop can’t read its products here: its public API is off.')
+          : t('designer:skin.apiUnservedTitle', 'The shop can’t read its products here: this server doesn’t serve its public API.')}
+      </p>
+      <p className="m-0 text-pretty text-fg-muted">
+        {state === 'off'
+          ? t('designer:skin.apiOffBody', 'The shop’s pages read their products, prices and basket through the public API. Turn on “Serve the public API” on Studio’s Public API page, then reload the preview.')
+          : t('designer:skin.apiUnservedBody', 'Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview.')}
+      </p>
+      {state === 'off' ? (
+        <a href="/studio/public-api" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 self-start text-[12.5px] font-bold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+          <ExternalLink aria-hidden="true" className="size-[13px] rtl:-scale-x-100" />
+          {t('designer:skin.apiOffOpen', 'Open the Public API page')}
+        </a>
+      ) : null}
+    </div>
   );
 }
 

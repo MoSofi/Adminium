@@ -1608,7 +1608,12 @@ export default {
     "useOpenSkins": "Ouvrir Studio › Habillages",
     "useAlso": "Aussi {shop}",
     "useOperatorNote": "L’opérateur de ce serveur vérifie chaque habillage avant qu’il soit porté. {shop} garde son apparence d’ici là.",
-    "useSendCheck": "Envoyer pour vérification par l’opérateur"
+    "useSendCheck": "Envoyer pour vérification par l’opérateur",
+    "apiOffTitle": "La boutique ne peut pas lire ses produits ici : son API publique est désactivée.",
+    "apiOffBody": "Les pages de la boutique lisent les produits, les prix et le panier par l’API publique. Activez « Servir l’API publique » sur la page API publique du Studio, puis rechargez l’aperçu.",
+    "apiOffOpen": "Ouvrir la page API publique",
+    "apiUnservedTitle": "La boutique ne peut pas lire ses produits ici : ce serveur ne sert pas son API publique.",
+    "apiUnservedBody": "Définissez ADMINIUM_PUBLIC_API_ORIGINS (par exemple sur self) et redémarrez le serveur, puis rechargez l’aperçu."
   },
   "skinHome": {
     "title": "Des habillages pour vos boutiques",
