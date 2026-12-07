@@ -258,7 +258,14 @@
       "tabAddOns": "附加元件",
       "tab": "外觀",
       "chip": "外觀",
-      "languageGap": "沒有 {language} 版本：使用該語言的顧客會看到外觀的 {fallback} 文字。"
+      "languageGap": "沒有 {language} 版本：使用該語言的顧客會看到外觀的 {fallback} 文字。",
+      "details": "詳細資料",
+      "version": "版本",
+      "license": "授權",
+      "fonts": "字型",
+      "size": "大小",
+      "shots": "外觀的圖片",
+      "page": "它在目錄中的頁面"
     }
   },
   "capability": {

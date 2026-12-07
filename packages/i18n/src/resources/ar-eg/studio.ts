@@ -268,7 +268,14 @@ export default {
       "tabAddOns": "الإضافات",
       "tab": "المظاهر",
       "chip": "مظهر",
-      "languageGap": "غير متوفر بـ {language}: يرى المتسوقون الذين يقرؤونها كلمات المظهر بـ {fallback}."
+      "languageGap": "غير متوفر بـ {language}: يرى المتسوقون الذين يقرؤونها كلمات المظهر بـ {fallback}.",
+      "details": "التفاصيل",
+      "version": "الإصدار",
+      "license": "الترخيص",
+      "fonts": "الخطوط",
+      "size": "الحجم",
+      "shots": "صور المظهر",
+      "page": "صفحته في الكتالوج"
     }
   },
   "capability": {
