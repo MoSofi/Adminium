@@ -31,7 +31,7 @@ export interface PgEndpointConfig {
   user?: string;
   password?: string;
   ssl?: boolean | Record<string, unknown>;
-  sslnegotiation?: string;
+  sslnegotiation?: 'postgres' | 'direct';
   application_name?: string;
   fallback_application_name?: string;
   /** A socket for each connection that can reach only the checked addresses. */
@@ -139,7 +139,13 @@ export function pgEndpointConfig(endpoint: DatabaseEndpoint): { config: PgEndpoi
   if (endpoint.password !== null) config.password = endpoint.password;
   if (ssl !== undefined) config.ssl = ssl;
   const negotiation = params['sslnegotiation'];
-  if (negotiation !== undefined) config.sslnegotiation = negotiation;
+  if (negotiation === 'postgres' || negotiation === 'direct') config.sslnegotiation = negotiation;
+  else if (negotiation !== undefined) {
+    // pg refuses any other value when it connects; say so here, where the DSN is read.
+    throw new AdapterError('UNKNOWN', `sslnegotiation=${negotiation} is not one pg knows`, {
+      hint: 'use sslnegotiation=postgres or sslnegotiation=direct',
+    });
+  }
   const appName = params['application_name'];
   if (appName !== undefined) config.application_name = appName;
   const fallbackName = params['fallback_application_name'];

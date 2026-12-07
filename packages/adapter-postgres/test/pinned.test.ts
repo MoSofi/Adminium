@@ -93,6 +93,7 @@ describe('the pg config, built from fields', () => {
     expect(() => ssl({ uselibpqcompat: 'true', sslmode: 'verify-ca' })).toThrow('verify-ca');
     const negotiated = pgEndpointConfig(endpoint(5432, { params: { sslnegotiation: 'direct', fallback_application_name: 'adminium' } })).config;
     expect(negotiated).toMatchObject({ sslnegotiation: 'direct', fallback_application_name: 'adminium' });
+    expect(() => pgEndpointConfig(endpoint(5432, { params: { sslnegotiation: 'tls' } }))).toThrow('sslnegotiation=tls');
   });
 
   it('reads a DSN into the same fields when no endpoint is given', () => {
