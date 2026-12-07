@@ -21,7 +21,7 @@ import type { DesignerTool, ToolOutcome } from '../tool-types.js';
 import { cssFileOf, cssRefusals, folderAssets, patchSkinTokens, problemLines, problemsOf, problemsUnder, readSkinDoc, wordGaps, type SkinDoc } from './edit.js';
 import { fetchFont, FontError, isOflFileOf, oflFileName, type FontFetcher } from './fonts.js';
 import { createSkinJail, SKINS_DIR } from './jail.js';
-import { filesMark, renderedInWords, type RenderedReports } from './rendered.js';
+import { filesMark, RENDERED_WAIT_MS, renderedInWords, type RenderedReports } from './rendered.js';
 import { stagedFiles } from './staged.js';
 
 /** The names of a skin session's tools, in the order the model is told them. */
@@ -43,6 +43,8 @@ export interface SkinToolsDeps {
   offer?: DesignerTool;
   /** The look check the person's preview ran in the browser (`rendered.ts`); absent, `check_skin` reads the files only. */
   rendered?: RenderedReports;
+  /** How long `check_skin` waits for the preview to read the files as they are now ({@link RENDERED_WAIT_MS}). */
+  renderedWaitMs?: number;
 }
 
 const text = (content: string, label: string, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({ content, label, ...extra });
@@ -413,7 +415,7 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
         'Check the skin as Adminium will before any shop wears it: skin.json against the app’s contract, the colours’ contrast, the fonts and their licences, the words in every language. "catalog": true holds it to the Skins catalog’s rules too. Fix every must-fix before you finish.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       running: () => 'Checking the skin',
-      run: async (input) => {
+      run: async (input, ctx) => {
         const contract = await deps.contractOf(target.app).catch(() => null);
         if (contract === null) return refused(`${target.app} serves no skin contract on this server now, so the skin cannot be checked. Tell the person.`, 'Could not check the skin');
         let folder;
@@ -423,15 +425,23 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
           return refused(error instanceof Error ? error.message : String(error), 'Could not check the skin');
         }
         const review = await reviewSkin(contract, folder, { profile: input['catalog'] === true ? 'catalog' : 'private' });
-        // The browser's half: what the person's preview read on the page, when it is of the skin as it is now.
-        const browser = deps.rendered === undefined ? null : renderedInWords(deps.rendered.get(session.id), filesMark(stagedFiles(deps.root, target.folder).files));
-        const must = review.findings.filter((finding) => finding.level === 'must-fix').length + (browser?.must ?? 0);
-        const words = review.findings.length === 0 ? 'Nothing to fix in the files.' : findingsInWords(review.findings);
+        // The browser's half: what the person's preview read on the page, once it has read the skin as it is now (the
+        // page stages each change a moment after it is written, and the frame reloads).
+        const mark = filesMark(stagedFiles(deps.root, target.folder).files);
+        const browser = deps.rendered === undefined ? null : renderedInWords(await deps.rendered.fresh(session.id, mark, deps.renderedWaitMs ?? RENDERED_WAIT_MS, ctx.signal), mark);
+        // With a preview, the CSS is read in the person's browser: the kit's line that no browser read it here is not the account.
+        const files = browser === null ? review.findings : review.findings.filter((finding) => finding.code !== 'css-unchecked');
+        const must = files.filter((finding) => finding.level === 'must-fix').length + (browser?.must ?? 0);
+        const words = files.length === 0 ? 'Nothing to fix in the files.' : findingsInWords(files);
         const languages = `Languages it speaks: ${review.languages.join(', ') || 'none'}${review.incomplete.length === 0 ? '' : `; missing words in ${review.incomplete.map((gap) => `${gap.language} (${gap.missing.slice(0, 8).join(', ')}${gap.missing.length > 8 ? '…' : ''})`).join(', ')}`}.`;
         const passes = must === 0;
-        return text(`${passes ? 'Passes' : `${String(must)} must be fixed`}.\n${words}${browser === null ? '' : `\n${browser.words}`}\n${languages}`, passes ? 'The skin passes' : `${String(must)} to fix`, {
+        const account =
+          browser === null
+            ? words
+            : `The files, read here on the server (skin.json, the contrast, the fonts, the words):\n${words}\nThe look, read in the person's preview, in their browser (the CSS as it draws, words hidden or too faint):\n${browser.words}`;
+        return text(`${passes ? 'Passes' : `${String(must)} must be fixed`}.\n${account}\n${languages}`, passes ? 'The skin passes' : `${String(must)} to fix`, {
           facts: { count: must },
-          ...(review.findings.length === 0 ? {} : { detail: findingsInWords(review.findings.slice(0, 5)) }),
+          ...(files.length === 0 ? {} : { detail: findingsInWords(files.slice(0, 5)) }),
         });
       },
     },

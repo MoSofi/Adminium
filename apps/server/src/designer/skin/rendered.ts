@@ -51,11 +51,23 @@ export function filesMark(files: Readonly<Record<string, string>>): string {
 export interface RenderedReports {
   put(sessionId: string, report: RenderedReport): void;
   get(sessionId: string): RenderedReport | null;
+  /**
+   * The newest report once it is of the files `mark` names, or whatever is newest when `ms` have passed (or `signal`
+   * aborts). Waits only while a preview is open: with no report at all, it answers at once.
+   */
+  fresh(sessionId: string, mark: string, ms: number, signal?: AbortSignal): Promise<RenderedReport | null>;
   clear(): void;
 }
 
+/**
+ * How long `check_skin` and the turn's end wait for the preview to read the files as they are now. The page restages
+ * the draft a moment after each step and the frame reloads and settles: a few seconds on a quiet machine.
+ */
+export const RENDERED_WAIT_MS = 10_000;
+
 export function createRenderedReports(): RenderedReports {
   const reports = new Map<string, RenderedReport>();
+  const waiting = new Map<string, Set<() => void>>();
   return {
     put(sessionId, report) {
       reports.delete(sessionId);
@@ -65,8 +77,30 @@ export function createRenderedReports(): RenderedReports {
         if (first === undefined) break;
         reports.delete(first);
       }
+      for (const wake of waiting.get(sessionId) ?? []) wake();
     },
     get: (sessionId) => reports.get(sessionId) ?? null,
+    fresh(sessionId, mark, ms, signal) {
+      const now = reports.get(sessionId) ?? null;
+      if (now === null || now.mark === mark || ms <= 0 || signal?.aborted === true) return Promise.resolve(now);
+      return new Promise((done) => {
+        const set = waiting.get(sessionId) ?? new Set<() => void>();
+        waiting.set(sessionId, set);
+        const finish = (): void => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', finish);
+          set.delete(wake);
+          if (set.size === 0) waiting.delete(sessionId);
+          done(reports.get(sessionId) ?? null);
+        };
+        const wake = (): void => {
+          if (reports.get(sessionId)?.mark === mark) finish();
+        };
+        const timer = setTimeout(finish, ms);
+        signal?.addEventListener('abort', finish, { once: true });
+        set.add(wake);
+      });
+    },
     clear: () => reports.clear(),
   };
 }

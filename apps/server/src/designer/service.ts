@@ -48,6 +48,7 @@ import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, t
 import { patchSkinTokens } from './skin/edit.js';
 import { createSkinJail } from './skin/jail.js';
 import { packSkin, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
+import { skinRenderedReports } from './skin/rendered.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -852,7 +853,7 @@ export function createDesigner(host: DesignerHost): Designer {
     auditCard: (sessionId, by, detail) => host.audit('designer.card.answered', by, { sessionId, ...detail }),
     log: host.log,
     ...(host.holdCapMs === undefined ? {} : { holdCapMs: host.holdCapMs }),
-  }, { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf) }));
+  }, { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf, { rendered: skinRenderedReports }) }));
 
   /** The turn a person's own action stands in for: no turn at all, its events marked so, and nobody to ask. */
   const outsideATurn = (session: DesignerSession, by: Actor, signal: AbortSignal, events: EventLog = personLog(runner.events(session.id))): TurnHandle => ({

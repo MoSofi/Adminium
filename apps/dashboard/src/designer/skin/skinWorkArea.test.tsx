@@ -13,9 +13,9 @@ import { createQueryClient } from '../../app/query.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { AppToastProvider } from '../../pages/toasts.js';
 import { jsonResponse } from '../../test/fixtures.js';
-import type { DesignerSession, SkinApp, SkinState } from '../api.js';
+import type { DesignerEvent, DesignerSession, SkinApp, SkinState } from '../api.js';
 import { YourSkins } from '../home/YourSkins.js';
-import { SkinWorkArea } from './SkinWorkArea.js';
+import { SkinWorkArea, skinWrites } from './SkinWorkArea.js';
 import { SkinsOfferCard } from '../parts/chat.js';
 
 const navigate = vi.fn();
@@ -137,6 +137,41 @@ describe('a skin session’s work area', () => {
     expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/skin/rendered'))?.init?.body))).toEqual({
       mark: 'm1', path: '/basket', rules: true, theme: 'dark', lang: 'en', findings: [{ level: 'should-fix', code: 'words-faint', where: 'footer', words: 'The footer’s words read at 3.1:1.' }],
     });
+  });
+
+  it('reads the skin again after each step that wrote it, so the preview wears the files while the turn runs', async () => {
+    let current = STATE();
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, ...(init === undefined ? {} : { init }) });
+        if (url.endsWith('/skin-draft')) return jsonResponse(200, { draftId: 'd1', bytes: 2 });
+        if (url.endsWith('/skin/frame')) return jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'This server has no preview address.' } });
+        if (url.endsWith('/preview')) return jsonResponse(200, { url: `${window.location.origin}/apps/ecommerce-shop/customer/_preview/t1`, expiresAt: 1 });
+        return jsonResponse(200, current);
+      }),
+    );
+    const client = createQueryClient();
+    const area = (wrote: number) => (
+      <QueryClientProvider client={client}>
+        <SkinWorkArea session={SESSION} turnsDone={1} wrote={wrote} working onFix={vi.fn()} />
+      </QueryClientProvider>
+    );
+    const view = render(area(0));
+    await waitFor(() => expect(calls.filter((call) => call.url.endsWith('/skin-draft'))).toHaveLength(1), { timeout: 3000 });
+    const reads = calls.filter((call) => call.url.endsWith(`/sessions/${SESSION.id}/skin`)).length;
+    // A step of the turn wrote the skin: the session itself has not changed, and no turn has ended.
+    current = STATE({ files: { 'skin.json': 'eyJhIjoxfQ==' }, mark: 'm2' });
+    view.rerender(area(1));
+    await waitFor(() => expect(calls.filter((call) => call.url.endsWith('/skin-draft'))).toHaveLength(2), { timeout: 3000 });
+    expect(calls.filter((call) => call.url.endsWith(`/sessions/${SESSION.id}/skin`)).length).toBeGreaterThan(reads);
+    expect(JSON.parse(String(calls.filter((call) => call.url.endsWith('/skin-draft'))[1]?.init?.body))).toEqual({ files: { 'skin.json': 'eyJhIjoxfQ==' } });
+  });
+
+  it('counts the steps that change the skin’s files, done ones only', () => {
+    const step = (seq: number, tool: string, state: 'running' | 'done' | 'failed') => ({ seq, turn: 1, at: 0, kind: 'step', id: `s${String(seq)}`, tool, label: tool, state }) as unknown as DesignerEvent;
+    expect(skinWrites([step(1, 'write_slot', 'running'), step(2, 'write_slot', 'done'), step(3, 'check_skin', 'done'), step(4, 'use_font', 'failed'), step(5, 'set_skin_tokens', 'done'), step(6, 'delete_file', 'done')])).toBe(3);
   });
 
   it('says why the shop shows nothing with its public API off, and where to turn it on', async () => {
