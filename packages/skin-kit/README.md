@@ -98,6 +98,10 @@ export const skin = createSkinBoot(CONTRACT, { hosts, icon, free: ['home', 'shop
 - **The container.** The container the contract names (`container`) must be declared by an element of the app that
   holds the slots, or a skin's `@container` rules never match; and that element must not hold the app's fixed layers
   (toasts, sheets), which a container would place inside itself. Keep those beside it.
+- **Built-in looks.** An app that draws looks of its own lists them in its contract, in the order it offers them:
+  `"looks": [{ "id": "workshop", "name": "Workshop", "author": "Adminium" }]`. The id is what the app's look setting
+  stores. A data skin can start as a copy of one: `adminium skin new <app> --from workshop`. Listing looks needs no
+  new contract version.
 - **The Look preview.** `createPreviewHost` on the staff side and `startPreview` on the customer side, with the app's
   columns and a checker for each (the same checks as the saved row). The trusted origins come from the served config,
   never from the address.
