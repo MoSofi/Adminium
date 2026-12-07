@@ -242,6 +242,9 @@ describe.each(META_ENGINES)('one call to one source — $name', (engine) => {
     const mine = new AbortController();
     deps.fetchImpl = ((_input: string | URL, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
+        // As fetch does: a signal already stopped refuses at once. On a slow runner the Stop can
+        // land before the request is made, and a listener added after it would never fire.
+        if (init?.signal?.aborted === true) reject(new Error('aborted'));
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
       })) as typeof fetch;
     let stopped: unknown = null;
