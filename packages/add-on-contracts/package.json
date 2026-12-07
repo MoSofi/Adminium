@@ -123,7 +123,7 @@
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@testing-library/react": "^16.3.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.18",
     "eslint": "catalog:",
     "happy-dom": "^18.0.1",
