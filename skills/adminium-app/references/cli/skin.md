@@ -13,16 +13,22 @@ brings, for one app. See [Shop skins](https://docs.adminium.dev/guides/shop-skin
 ### `skin new`
 
 ```
-adminium skin new <app> [folder] [--from <folder|key>] [--name <text>] [--author <text>]
+adminium skin new <app> [folder] [--from <folder|key|look>] [--name <text>] [--author <text>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>]
 ```
 
 Writes a skin folder for the app (default `./<app>-skin`): `skin.json`
 against the skin contract of the app's released version, a neutral palette
 that passes the contrast checks in both themes, no slot drawn yet (the app
 draws each in those colours until you redraw it), a `local-` manifest,
-`AUTHORS.txt` and `SOURCES.txt`. `--from` copies another skin folder or a
+`AUTHORS.txt` and `SOURCES.txt`. `--from` copies another skin folder, a
 catalog skin (`skin-<app>-<name>`, downloaded and checked against the skins
-list), and `AUTHORS.txt` says what it is based on. Look at `skin list` first.
+list), or one of the app's built-in looks by its id (`skin list` names them):
+the released app is started wearing that look on a throwaway Adminium, its
+home opened in Chromium (Playwright must be installed), and its colours and
+faces read off the page; what the copy can't take (the look's own drawings,
+above all) is printed. `--from` is read in that order: a folder that exists,
+a catalog key, a look. `AUTHORS.txt` says what the skin is based on. Look at
+`skin list` first.
 
 ### `skin list`
 
@@ -32,8 +38,12 @@ adminium skin list --app <key> [--json] [--version <x.y.z>] [--package <file>] [
 
 Lists the catalog's skins for the app, each with whether it fits the skin
 contract of the app's released version, who made it and the languages it has
-in full. Look here before making a new skin: install one that fits as it is,
-or start a copy from one that is close.
+in full; then the app's built-in looks (id and name), each a start for
+`skin new <app> --from <id>`; and, run inside a project whose database opens,
+the skin packages installed there for the app (key, version, own or catalog).
+`--json` carries the looks as `looks` and, in a project, the installed ones as
+`installed`. Look here before making a new skin: install one that fits as it
+is, or start a copy from one that is close.
 
 ### `skin check`
 
