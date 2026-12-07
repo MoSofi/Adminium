@@ -165,6 +165,9 @@ describe('validateSkin', () => {
       expect(refused((s) => { s.slots['checkout.summary'] = { t: 'stack' }; })).toContainEqual('skin.json › checkout.summary: "checkout.summary" is not a slot of demo-shop');
       expect(refused((s) => { s.slots['shell.overlay'] = { t: 'stack' }; })).toContainEqual('skin.json › shell.overlay: "shell.overlay" is not a slot of demo-shop');
     });
+    it('takes cls as one string of class names, and says so when it is a list', () => {
+      expect(refused((s) => { s.slots.announcement.cls = ['bar']; })).toContainEqual(expect.stringContaining('cls: one string of up to 4 class names separated by spaces, like "card hero-pic" (never a list)'));
+    });
     it('names landmarks only', () => {
       expect(refused((s) => { s.slots.announcement.label = 'Announcement'; })).toContainEqual(expect.stringContaining('label only names a nav'));
     });

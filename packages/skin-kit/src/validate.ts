@@ -329,7 +329,7 @@ function walk(w: Walk, b: unknown, path: (string | number)[], scope: Scope, dept
 
   if (b['cls'] !== undefined) {
     const names = typeof b['cls'] === 'string' ? b['cls'].split(/\s+/).filter(Boolean) : null;
-    if (names === null || names.length > LIMITS.classes || names.some((n) => !CLASS_RE.test(n))) problem(`cls must be up to ${String(LIMITS.classes)} names like "card" or "hero-pic"`);
+    if (names === null || names.length > LIMITS.classes || names.some((n) => !CLASS_RE.test(n))) problem(`cls: one string of up to ${String(LIMITS.classes)} class names separated by spaces, like "card hero-pic" (never a list)`);
   }
 
   if (b['label'] !== undefined && type !== 'link' && !LABELLED_TAGS.has(String(tag ?? 'div'))) problem('label only names a nav, section, aside, header, footer, article or link');
