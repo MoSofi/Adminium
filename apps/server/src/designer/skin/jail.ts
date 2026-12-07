@@ -24,11 +24,11 @@ export const SKIN_FOLDER_KEY = /^[a-z][a-z0-9-]{1,39}$/;
 /** The files the model writes as text: the skin's data, its slots' CSS, who made it and where its fonts are from. */
 const MODEL_WRITES = /^(skin\.json|AUTHORS\.txt|SOURCES\.txt|css\/[a-z0-9][a-z0-9-]{0,47}\.css)$/;
 /** What the model may read besides: the OFL texts `use_font` wrote, the manifest. */
-const MODEL_READS = /^(OFL-[A-Za-z0-9-]{1,60}\.txt|manifest\.json)$/;
+const MODEL_READS = /^(fonts\/OFL-[A-Za-z0-9-]{1,60}\.txt|manifest\.json)$/;
 /** What the server itself writes as bytes: a font file. */
 const SERVER_BYTES = /^fonts\/[A-Za-z0-9][A-Za-z0-9-]{0,63}\.woff2$/;
 /** An OFL text, written by the server with its font. */
-const SERVER_TEXT = /^OFL-[A-Za-z0-9-]{1,60}\.txt$/;
+const SERVER_TEXT = /^fonts\/OFL-[A-Za-z0-9-]{1,60}\.txt$/;
 
 export interface SkinJail {
   /** `skins/<key>`, as the model writes it. */

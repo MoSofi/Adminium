@@ -29,6 +29,8 @@ import type { RunnerDeps } from '../src/designer/runner.js';
 import { JailError } from '../src/designer/jail.js';
 import { APP_VERSION } from '../src/version.js';
 import { tempProject } from './app-project-helpers.js';
+import { packStagedTree } from '../src/add-ons/pack.js';
+import { fakeWoff2, OFL_TEXT } from '../../../packages/skin-kit/test/fixtures/woff2.js';
 
 const CONTRACT = JSON.parse(readFileSync(new URL('./fixtures/skin-contract-ecommerce-shop.json', import.meta.url), 'utf8')) as SkinContract;
 const contractOf = async (key: string): Promise<SkinContract | null> => (key === CONTRACT.app ? CONTRACT : null);
@@ -247,5 +249,78 @@ describe('starting from a skin on this server (S2)', () => {
     expect(JSON.parse(readFileSync(join(root, 'skins', 'dune', 'manifest.json'), 'utf8'))).toMatchObject({ key: 'local-dune-skin', version: '1.2.0' });
     await expect(startSkin(root, { app: CONTRACT.app, name: 'Mine', from: { kind: 'own', key: 'skin-ecommerce-shop-tide', version: '1.2.0' } }, contractOf, { label: 'Mo' }, sources())).rejects.toThrow(/not this shop's own/);
     await expect(startSkin(root, { app: CONTRACT.app, name: 'Gone', from: { kind: 'installed', key: 'skin-x', version: '9.9.9' } }, contractOf, { label: 'Mo' }, sources())).rejects.toThrow(/No skin skin-x 9.9.9/);
+  });
+});
+
+describe('the skin tools (S3)', () => {
+  const run = async (session: DesignerSession, name: string, input: Record<string, unknown>, extra: Partial<Parameters<typeof createSkinTools>[0]> = {}) => {
+    const tool = createSkinTools({ root, skills: createSkills(), contractOf, ...extra }, session).find((one) => one.name === name);
+    if (tool === undefined) throw new Error(name);
+    return tool.run(input, { session, turn: 1, signal: new AbortController().signal, ask: () => Promise.reject(new Error('no')), handle: {} as never });
+  };
+  const doc = (session: DesignerSession) => JSON.parse(readFileSync(join(root, 'skins', session.skin?.folder ?? '', 'skin.json'), 'utf8')) as Record<string, any>;
+
+  it('changes tokens, refusing a malformed one and saying which pairs miss their contrast', async () => {
+    const session = await skinSession();
+    expect((await run(session, 'set_skin_tokens', { light: { '--accent': 'navy' } })).content).toMatch(/Nothing was changed:\n- light --accent: must be a colour written #rrggbb/);
+    expect((await run(session, 'set_skin_tokens', { light: { '--made-up': '#000000' } })).isError).toBe(true);
+    const low = await run(session, 'set_skin_tokens', { light: { '--accent': '#f0f0f0' } });
+    expect(low.isError).toBeUndefined();
+    expect(low.content).toMatch(/must be fixed:\n- skin.json › tokens › light: .*--accent/);
+    expect(doc(session).tokens.light['--accent']).toBe('#f0f0f0');
+    expect((await run(session, 'set_skin_tokens', { light: { '--accent': '#1d3557' }, dark: { '--accent': '#a8c5e6' } })).content).toBe('Changed. Every pair reads.');
+  });
+
+  it('draws a slot only when it draws, styles it, and gives it back to the app', async () => {
+    const session = await skinSession();
+    expect((await run(session, 'write_slot', { slot: 'nowhere', block: { t: 'stack' } })).content).toMatch(/not a slot of ecommerce-shop/);
+    const hostless = await run(session, 'write_slot', { slot: 'header', block: { t: 'row', cls: 'bar', c: [{ t: 'heading', level: 1, text: '{brand.name}' }] } });
+    expect(hostless.content).toMatch(/header was not written: it would not draw\.\n- skin.json › header: needs the host "basket"/);
+    expect(doc(session).slots).toEqual({});
+    const header = { t: 'row', cls: 'bar', c: [{ t: 'heading', level: 1, text: '{brand.name}' }, { t: 'host', name: 'basket' }, { t: 'host', name: 'menu' }] };
+    expect((await run(session, 'write_slot', { slot: 'header', block: header })).content).toMatch(/header is drawn\. Style it/);
+    expect((await run(session, 'write_slot_css', { slot: 'footer', css: '.a{}' })).content).toMatch(/footer is not drawn/);
+    expect((await run(session, 'write_slot_css', { slot: 'header', css: '.bar { color: #ff0000; background: url(x.png) }' })).content).toMatch(/no url\(\) .*no a literal colour/);
+    await run(session, 'write_slot_css', { slot: 'header', css: '.bar { display: flex; color: var(--fg); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }' });
+    expect(doc(session).styles).toEqual({ header: 'css/header.css' });
+    expect(readFileSync(join(root, 'skins', session.skin?.folder ?? '', 'css', 'header.css'), 'utf8')).toContain('color-mix');
+    expect((await run(session, 'check_skin', {})).content).toMatch(/^Passes\./);
+    await run(session, 'write_slot', { slot: 'header', block: null });
+    expect([doc(session).slots, doc(session).styles]).toEqual([{}, {}]);
+  });
+
+  it('sets words per language, never empty, and says what a language lacks', async () => {
+    const session = await skinSession();
+    expect((await run(session, 'set_skin_words', { language: 'en', words: { tagline: '' } })).isError).toBe(true);
+    await run(session, 'set_skin_words', { language: 'en', words: { tagline: 'Made by the sea', more: 'More' } });
+    expect((await run(session, 'set_skin_words', { language: 'de', words: { tagline: 'Am Meer gemacht' } })).content).toBe('Set 1 words in de. Still missing: de (more).');
+    expect(doc(session).words).toEqual({ en: { tagline: 'Made by the sea', more: 'More' }, de: { tagline: 'Am Meer gemacht' } });
+  });
+
+  it('brings an OFL font with its licence and source lines, and refuses one the app owns', async () => {
+    const session = await skinSession();
+    const pkg = join(root, 'font-pkg');
+    mkdirSync(join(pkg, 'files'), { recursive: true });
+    writeFileSync(join(pkg, 'LICENSE'), OFL_TEXT);
+    writeFileSync(join(pkg, 'files', 'lora-latin-400-normal.woff2'), fakeWoff2({ family: 'Lora' }));
+    writeFileSync(join(pkg, 'files', 'lora-latin-700-normal.woff2'), fakeWoff2({ family: 'Lora' }));
+    const tarball = Buffer.from((await packStagedTree(pkg)).tarball);
+    const asked: string[] = [];
+    const fetchFont = async (url: string) => {
+      asked.push(url);
+      return { body: url.endsWith('/latest') ? Buffer.from(JSON.stringify({ version: '5.3.1', license: 'OFL-1.1', dist: { tarball: 'https://registry.npmjs.org/@fontsource/lora/-/lora-5.3.1.tgz' } })) : tarball };
+    };
+    expect((await run(session, 'use_font', { family: 'Lora', weights: [400] })).content).toMatch(/fetches nothing from outside/);
+    const done = await run(session, 'use_font', { family: 'Lora', weights: [400, 700], use: ['heading', 'display'] }, { fetchFont });
+    expect(done.content).toMatch(/^Brought Lora \(400, 700\) from @fontsource\/lora@5.3.1, with its OFL text\. It is now --font-heading, --font-display\./);
+    const dir = join(root, 'skins', session.skin?.folder ?? '');
+    expect(readFileSync(join(dir, 'fonts', 'OFL-Lora.txt'), 'utf8')).toBe(OFL_TEXT);
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).toContain('fonts/lora-700.woff2 https://cdn.jsdelivr.net/npm/@fontsource/lora@5.3.1/files/lora-latin-700-normal.woff2');
+    expect(doc(session).faces).toEqual([{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }, { family: 'Lora', file: 'fonts/lora-700.woff2', weight: '700' }]);
+    expect(doc(session).tokens.light['--font-heading']).toBe('"Lora", serif');
+    expect(asked[0]).toBe('https://registry.npmjs.org/@fontsource%2Flora/latest');
+    const owned = CONTRACT.reservedFaces[0] ?? '';
+    expect((await run(session, 'use_font', { family: owned, weights: [400] }, { fetchFont })).content).toMatch(/a face the app owns/);
+    expect((await run(session, 'check_skin', {})).content).not.toMatch(/font-not-ofl|font-ofl-text/);
   });
 });
