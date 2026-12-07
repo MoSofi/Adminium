@@ -45,6 +45,7 @@ import { approvedAll, readTemplatePlan } from './site/template-plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
+import { skinAware, skinPipeline, startSkin, type SkinStart } from './skin/session.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -103,6 +104,8 @@ export interface DesignerHost {
    * things take effect (`operator-scope.ts`). A turn on the person's own key is not held.
    */
   operatorScope?: boolean;
+  /** The skin contract an app's served customer build speaks, or null: what a skin session is held to. Absent: no skin sessions. */
+  skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
 }
 
 /** What the picture dialog draws: the app's spots and rows, where pictures may come from, and the mode. */
@@ -139,6 +142,9 @@ export interface CreateSessionInput {
   effort?: RunEffort | undefined;
   /** A style picked at the start: a design skill's key. */
   style?: string | undefined;
+  /** A skin, not an app: `skin` says which app it is for and what it is called (`skin/session.ts`). */
+  kind?: 'skin' | undefined;
+  skin?: SkinStart | undefined;
 }
 
 export interface Designer {
@@ -623,7 +629,8 @@ export function createDesigner(host: DesignerHost): Designer {
   const sights = createSights();
   const SIGHT_FILE = /^the (staff|customer) page as it shows\.jpg$/;
 
-  const runner = createDesignerRunner({
+  const skinContractOf = host.skinContractOf ?? (() => Promise.resolve(null));
+  const runner = createDesignerRunner(skinAware({
     store,
     // A session worked in while versions were off gets its folder recorded as it stands, before this turn touches it.
     beforeLaterTurn: async (session) => {
@@ -817,7 +824,7 @@ export function createDesigner(host: DesignerHost): Designer {
     auditCard: (sessionId, by, detail) => host.audit('designer.card.answered', by, { sessionId, ...detail }),
     log: host.log,
     ...(host.holdCapMs === undefined ? {} : { holdCapMs: host.holdCapMs }),
-  });
+  }, { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf) }));
 
   /** The turn a person's own action stands in for: no turn at all, its events marked so, and nobody to ask. */
   const outsideATurn = (session: DesignerSession, by: Actor, signal: AbortSignal, events: EventLog = personLog(runner.events(session.id))): TurnHandle => ({
@@ -827,6 +834,15 @@ export function createDesigner(host: DesignerHost): Designer {
     signal,
     ask: () => Promise.reject(new Error('nothing is asked outside a turn')),
   });
+  /**
+   * A session whose app's folder a person's own action works on: never a skin session, whose app is a marketplace
+   * app's and is not in the folder (its skin is in `skins/`, and has actions of its own).
+   */
+  function appSession(sessionId: string): DesignerSession {
+    const session = store.read(sessionId);
+    if (session.kind === 'skin') throw new ConflictError('This is a skin’s session: its files are the skin’s, not an app’s.', 'CONFLICT', { reason: 'SKIN_SESSION' });
+    return session;
+  }
   const jailOf = (appKey: string) => createJail(host.root, appKey);
   const editable = (appKey: string) => listEditable(host.root, appKey, { look: lookOf(appKey) !== null });
 
@@ -840,7 +856,7 @@ export function createDesigner(host: DesignerHost): Designer {
   const needsName = (session: DesignerSession): boolean => session.createdApp && session.named !== true && session.version === null && stillBare(session.appKey);
 
   async function restore(sessionId: string, n: number, opts: { record: boolean; by: Actor }): Promise<{ version: { n: number; name: string } | null; applied: boolean }> {
-    const session = store.read(sessionId);
+    const session = appSession(sessionId);
     // The folder is taken before anything is awaited: a turn, a save or a style change cannot begin under this.
     const hold = runner.hold('restore', session.id);
     try {
@@ -1006,7 +1022,7 @@ export function createDesigner(host: DesignerHost): Designer {
     pipeline,
     needsName,
     async nameApp(sessionId, given) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const name = given.replace(/\s+/g, ' ').trim();
       if (name === '' || name.length > 40 || name.split(' ').length > 4) throw new ValidationFailedError('A name is one to four words, 40 characters at most: what the business would call it.', { reason: 'NAME' });
       if (!needsName(session)) throw new ConflictError('The app already has its name and its files: its key stays as it is.', 'CONFLICT', { reason: 'ALREADY_NAMED' });
@@ -1049,6 +1065,26 @@ export function createDesigner(host: DesignerHost): Designer {
         throw new ConflictError(`This model cannot build: ${verdict.message}`, 'CONFLICT', { reason: 'MODEL_CANNOT_BUILD', why: verdict.reason });
       }
 
+      if (input.kind === 'skin') {
+        if (input.skin === undefined) throw new ValidationFailedError('A skin session says which app the skin is for and what it is called.', { reason: 'SKIN' });
+        // A skin is what customers see: never on the operator's AI held to dashboards.
+        if (host.operatorScope === true && host.connections.isOperator(connection.id)) refuseScoped();
+        const skin = await startSkin(host.root, input.skin, skinContractOf, by);
+        const session = store.create({
+          kind: 'skin',
+          skin,
+          appKey: skin.app,
+          title: input.skin.name.trim().slice(0, 80),
+          named: true,
+          target: 'web',
+          connectionId: connection.id,
+          model: input.model,
+          ...(input.effort === undefined ? {} : { effort: input.effort }),
+          createdApp: false,
+        });
+        await host.audit('designer.session.created', by, { sessionId: session.id, appKey: skin.app, kind: 'skin', skin: skin.folder });
+        return session;
+      }
       let appKey = input.appKey;
       let createdApp = false;
       if (appKey === undefined) {
@@ -1088,11 +1124,13 @@ export function createDesigner(host: DesignerHost): Designer {
     },
     restore,
     async listFiles(sessionId) {
-      const session = store.read(sessionId);
+      // A skin session's files are drawn by its own panel.
+      if (store.read(sessionId).kind === 'skin') return { groups: [], busy: runner.busy()?.kind ?? null, version: null };
+      const session = appSession(sessionId);
       return { groups: groupFiles(await editable(session.appKey)), busy: runner.busy()?.kind ?? null, version: session.version };
     },
     async readFile(sessionId, path) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const listed = (await editable(session.appKey)).find((file) => file.path === path);
       // Not there and not allowed are one answer: the list is the only thing a path is held against.
       if (listed === undefined) throw new NotFoundError('That is not a file of this app that can be opened here.', { path: path.slice(0, 300) });
@@ -1102,7 +1140,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return { path, content: bytes.toString('utf8'), hash: await hashOf(bytes) };
     },
     async searchFiles(sessionId, query, opts) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const jail = jailOf(session.appKey);
       const files: { path: string; hash: string; hits: SearchHit[] }[] = [];
       let more = false;
@@ -1132,7 +1170,7 @@ export function createDesigner(host: DesignerHost): Designer {
     async saveFiles(sessionId, files, by) {
       // A hand save is an upload of files: not while the operator keeps uploads to the Designer off (`trial/own-code.ts`).
       refuseOwnCode('designerUploads');
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const key = session.appKey;
       if (files.length === 0 || files.length > FILES_SAVED_MAX) throw new ValidationFailedError(`A save holds 1 to ${String(FILES_SAVED_MAX)} files.`, { reason: 'FILES' });
       if (new Set(files.map((file) => file.path)).size !== files.length) throw new ValidationFailedError('A save names each file once.', { reason: 'FILES' });
@@ -1306,7 +1344,7 @@ export function createDesigner(host: DesignerHost): Designer {
     },
     styles: () => listDesignSkills(host.root, stylesDir),
     async setLook(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       // The folder is taken before anything is awaited: a turn, a save or going back cannot begin under this.
       const hold = runner.hold('style', session.id);
       try {
@@ -1348,7 +1386,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return applied ? [] : [`It was not applied${result?.stage === undefined ? '' : ` (${result.stage})`}: ${result?.message ?? 'the server did not say why.'}`];
     },
     picturesOf(sessionId) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const base = `/api/v1/designer/sessions/${session.id}`;
       const state = picturesState(host.root, session.appKey, {
         sessionId: session.id,
@@ -1366,7 +1404,7 @@ export function createDesigner(host: DesignerHost): Designer {
       };
     },
     applyPictures(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       // The same Apply sent again (a page that timed out and asked again) gets the first one's answer.
       const kept = appliedPictures.get(session.id) ?? new Map<string, Promise<PicturesApplied>>();
       appliedPictures.set(session.id, kept);
@@ -1380,7 +1418,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return work;
     },
     async undoPictures(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       if (session.version !== input.from) throw new ConflictError('The app changed since these pictures were applied. Go back from the versions instead.', 'CONFLICT', { reason: 'PICTURES_CHANGED' });
       const back = await restore(session.id, input.to, { record: true, by });
       personLog(runner.events(session.id)).emit(store.read(session.id).turns, { kind: 'pictures-undone', to: input.to });

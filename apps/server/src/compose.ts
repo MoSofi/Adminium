@@ -226,6 +226,7 @@ import { gitProgram } from './project/programs.js';
 import { createPictureSites } from './designer/picture-sites.js';
 import type { PictureSites } from './designer/tool-types.js';
 import { createDesignerTools } from './designer/tools.js';
+import { createSkinTools } from './designer/skin/tools.js';
 import { createNeedsAsker } from './designer/ask-needs.js';
 import { figmaPicturesIn } from './designer/figma/tool.js';
 import { createRegistry } from './designer/registry.js';
@@ -4010,7 +4011,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // Set where it is not obeyed: said on the Designer's Home with the others.
         const figmaIgnored = (designerOpts.mode !== 'local' && figmaEnvToken !== '') || readDotEnv(root)?.['ADMINIUM_FIGMA_TOKEN'] !== undefined ? ['ADMINIUM_FIGMA_TOKEN'] : [];
         if (designerOpts.mode !== 'local' && figmaEnvToken !== '') app.log.warn('ADMINIUM_FIGMA_TOKEN is used only by `adminium design`: on a server each person connects their own Figma token.');
+        // The contract an app's served customer build speaks: what a skin session's skin is held to (`designer/skin/`).
+        const skinContractOf = async (appKey: string) => (app.hasDecorator('servedSkinContractOf') ? await app.servedSkinContractOf(appKey) : null);
         designer = createDesigner({
+          skinContractOf,
           root,
           version: APP_VERSION,
           meta,
@@ -4078,11 +4082,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             readsImages: (session) => aiConnections.readsImages(session.connectionId as Parameters<typeof aiConnections.readsImages>[0], session.model).catch(() => null),
             needsName: (session) => designer?.needsName(session) === true,
             listApps: designerApps,
+            skinContractOf,
           }),
           attachments: designerAttachments,
           windowOf: async (session) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(session.connectionId))?.provider ?? 'openai-compatible'],
           tools: (session) =>
-            createDesignerTools(
+            session.kind === 'skin'
+              ? createSkinTools({ root, skills: designerSkills, contractOf: skinContractOf }, session)
+              : createDesignerTools(
               {
                 root,
                 version: APP_VERSION,

@@ -17,6 +17,7 @@ import { readAddOnTarball } from '../../../add-ons/archive.js';
 import { sha512Integrity } from '../../../add-ons/store.js';
 import { downloadUrlFor } from '../../../add-ons/catalog.js';
 import { isSkinKey, parseSkinsDocument, skinsUrl } from '../../../skins/catalog.js';
+import { writeBlankSkin } from '../../../project/skins/blank-skin.js';
 import { contractOfApp, localSkinManifest, readSkinFolder } from '../../../project/skins/skin-folder.js';
 import { releasedApp } from '../../../project/skins/released-app.js';
 import { APP_VERSION } from '../../../version.js';
@@ -29,21 +30,6 @@ const flags: FlagSpecs = {
   name: { type: 'string', placeholder: '<text>', describe: 'The skin’s name', defaultDescription: '"My skin"' },
   author: { type: 'string', placeholder: '<text>', describe: 'Who makes it, for AUTHORS.txt' },
 };
-
-/** A neutral palette that reads at AA in both themes. */
-export const NEUTRAL_TOKENS = {
-  light: {
-    '--bg': '#f7f7f5', '--surface': '#ffffff', '--surface-2': '#f2f2ef', '--surface-3': '#e7e7e2', '--border': '#dcdcd6', '--border-strong': '#c4c4bc', '--border-control': '#74746c',
-    '--fg': '#1b1b19', '--fg-muted': '#46463f', '--fg-subtle': '#5a5a52', '--accent': '#2d4a7a', '--accent-fg': '#ffffff', '--accent-2': '#e3d7bd', '--accent-2-fg': '#2a2418',
-    '--pos': '#1e6b45', '--warn': '#8a5a00', '--danger': '#a5281e', '--info': '#245a8c', '--shadow-color': 'rgba(20, 20, 18, .10)',
-    '--radius-card': '10px', '--radius-control': '8px', '--radius-chip': '6px', '--radius-pill': '999px',
-  },
-  dark: {
-    '--bg': '#121211', '--surface': '#1a1a18', '--surface-2': '#20201e', '--surface-3': '#292926', '--border': '#33332f', '--border-strong': '#46463f', '--border-control': '#8c8c83',
-    '--fg': '#f0f0ec', '--fg-muted': '#c4c4bc', '--fg-subtle': '#a9a9a0', '--accent': '#9db8e6', '--accent-fg': '#0f1726', '--accent-2': '#4a4130', '--accent-2-fg': '#f2ead8',
-    '--pos': '#7fd1a0', '--warn': '#e5b45c', '--danger': '#f08a80', '--info': '#86bde0', '--shadow-color': 'rgba(0, 0, 0, .5)',
-  },
-} as const;
 
 export const skinNewCommand: Command = {
   name: 'new',
@@ -89,13 +75,7 @@ export const skinNewCommand: Command = {
         cpSync(source.folder, target, { recursive: true, filter: (path) => !path.endsWith('manifest.json') });
         writeFileSync(join(target, 'AUTHORS.txt'), `${name}\n${author}\nBased on "${source.name ?? from}" (${from}).\n`);
       } else {
-        const contract = contractOfApp(await releasedApp(app, null));
-        const skin = { kit: contract.kit, of: { app, contract: contract.contract }, name, defaultLanguage: 'en', tokens: NEUTRAL_TOKENS, slots: {} };
-        writeFileSync(join(target, 'skin.json'), `${JSON.stringify(skin, null, 2)}\n`);
-        mkdirSync(join(target, 'css'), { recursive: true });
-        mkdirSync(join(target, 'fonts'), { recursive: true });
-        writeFileSync(join(target, 'AUTHORS.txt'), `${name}\n${author}\n`);
-        writeFileSync(join(target, 'SOURCES.txt'), '# Each font file and the upstream file it is: "fonts/<file>.woff2 <https address>"\n');
+        writeBlankSkin(target, contractOfApp(await releasedApp(app, null)), { name, author });
       }
       // A shop's own manifest, from the folder as written.
       const folder = readSkinFolder(target);
