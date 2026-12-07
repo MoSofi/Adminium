@@ -138,6 +138,11 @@ export interface SystemInfo {
    * is read with `ownCodeOff` (`app/ownCode.tsx`).
    */
   offByOperator: Record<OperatorSwitchName, OperatorSwitch>;
+  /**
+   * `ADMINIUM_PACKAGE_REVIEW=operator`: an uploaded package is held until the
+   * server's operator has checked it. Absent on a server older than the check.
+   */
+  packageReview?: boolean;
 }
 
 /** The switches `/system/info` answers, by their policy question. */

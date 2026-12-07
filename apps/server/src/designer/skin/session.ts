@@ -18,12 +18,15 @@ import { reviewSkin } from '@adminium/skin-kit/testing';
 import { ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { SOURCES_HEADER, writeBlankSkin } from '../../project/skins/blank-skin.js';
 import { skinBlockOf } from '../../skins/state.js';
-import { localSkinManifest, packSkinFolder, readSkinFolder } from '../../project/skins/skin-folder.js';
+import { localSkinManifest, packSkinFolder, readSkinFolder, type SkinFolder } from '../../project/skins/skin-folder.js';
 import type { PipelineResult, RunnerDeps } from '../runner.js';
 import type { DesignerSession, SkinSessionTarget } from '../session-store.js';
 import type { TurnHandle } from '../tool-types.js';
 import { SKIN_FOLDER_KEY, SKINS_DIR } from './jail.js';
 import type { SkinSources } from './sources.js';
+import { skinPairs, type SkinDoc, type SkinPair } from './edit.js';
+import { filesMark } from './rendered.js';
+import { stagedFiles } from './staged.js';
 import { findingsInWords } from './tools.js';
 
 /** What a person asks for when they start a skin. */
@@ -171,31 +174,23 @@ export interface SkinState {
   /** Every file but the manifest, base64: what `PUT …/skin-draft` takes. */
   files: Record<string, string>;
   bytes: number;
+  /** The files' mark: what the preview's look check reports against (`rendered.ts`). */
+  mark: string;
+  /** Every colour pair the kit and the app measure, with the nearest value that reads where one misses (`edit.ts`). */
+  pairs: SkinPair[];
+  /**
+   * The shop's own package of it: its key, the version its manifest says, and the version "Use on this shop" packs
+   * (moved on past each one installed here, as {@link packSkin} does). Null when the folder can't be read.
+   */
+  local: { key: string; version: string; next: string } | null;
   /** The kit's review now (null when the app serves no contract, or the folder can't be read). */
   review: { verdict: 'pass' | 'changes'; findings: { level: string; code: string; where: string; words: string }[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
 }
 
-export async function skinState(root: string, session: DesignerSession, contractOf: (appKey: string) => Promise<SkinContract | null>, opts: { catalog?: boolean } = {}): Promise<SkinState> {
+export async function skinState(root: string, session: DesignerSession, contractOf: (appKey: string) => Promise<SkinContract | null>, opts: { catalog?: boolean; sources?: SkinSources | undefined } = {}): Promise<SkinState> {
   const target = session.skin;
   if (target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
-  const dir = join(root, SKINS_DIR, target.folder);
-  let folder;
-  try {
-    folder = readSkinFolder(dir);
-  } catch {
-    folder = null;
-  }
-  const files: Record<string, string> = {};
-  let bytes = 0;
-  if (existsSync(join(dir, 'skin.json'))) {
-    const raw = readFileSync(join(dir, 'skin.json'));
-    files['skin.json'] = raw.toString('base64');
-    bytes += raw.byteLength;
-  }
-  for (const [path, content] of folder?.files ?? []) {
-    files[path] = Buffer.from(content).toString('base64');
-    bytes += content.byteLength;
-  }
+  const { folder, files, bytes } = stagedFiles(root, target.folder);
   const contract = await contractOf(target.app).catch(() => null);
   const review = folder === null || contract === null ? null : await reviewSkin(contract, folder, { profile: opts.catalog === true ? 'catalog' : 'private' });
   return {
@@ -208,8 +203,22 @@ export async function skinState(root: string, session: DesignerSession, contract
     rulesSlots: [...(contract?.rulesSlots ?? [])],
     files,
     bytes,
+    mark: filesMark(files),
+    pairs: folder === null || contract === null ? [] : skinPairs(folder.skin as SkinDoc, contract),
+    local: folder === null ? null : await localPackage(folder, target.app, opts.sources),
     review: review === null ? null : { verdict: review.verdict, findings: review.findings.map((f) => ({ level: f.level, code: f.code, where: f.where, words: f.words })), languages: review.languages, incomplete: review.incomplete },
   };
+}
+
+/** The shop's own package's key and version, and the version packing it gives: past every one installed here. */
+async function localPackage(folder: SkinFolder, app: string, sources: SkinSources | undefined): Promise<{ key: string; version: string; next: string }> {
+  const manifest = (folder.manifest as Record<string, unknown> | undefined) ?? localSkinManifest(folder);
+  const key = String(manifest['key']);
+  const version = String(manifest['version']);
+  const here = new Set(((await sources?.installed(app).catch(() => [])) ?? []).filter((one) => one.key === key).map((one) => one.version));
+  let next = version;
+  while (here.has(next)) next = nextPatch(next);
+  return { key, version, next };
 }
 
 /** A packed skin, for "Download package", "Submit to the catalog" and "Use on this shop". */
@@ -248,10 +257,7 @@ export async function packSkin(root: string, session: DesignerSession, kind: 'pr
   }
   if (kind === 'private') {
     const manifest = (folder.manifest as Record<string, unknown> | undefined) ?? localSkinManifest(folder);
-    const key = String(manifest['key']);
-    let version = String(manifest['version']);
-    const here = new Set(((await sources?.installed(target.app)) ?? []).filter((one) => one.key === key).map((one) => one.version));
-    while (here.has(version)) version = nextPatch(version);
+    const { next: version } = await localPackage(folder, target.app, sources);
     const next = { ...manifest, name: folder.name ?? manifest['name'], version };
     writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(next, null, 2)}\n`);
     folder = readSkinFolder(dir);

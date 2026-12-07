@@ -45,6 +45,8 @@ import { approvedAll, readTemplatePlan } from './site/template-plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
+import { patchSkinTokens } from './skin/edit.js';
+import { createSkinJail } from './skin/jail.js';
 import { packSkin, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
@@ -232,6 +234,8 @@ export interface Designer {
   skinState(sessionId: string, opts?: { catalog?: boolean }): Promise<SkinState>;
   /** Pack a skin session's skin: the shop's own package, or a catalog submission. */
   packSkin(sessionId: string, kind: 'private' | 'catalog', by: Actor): Promise<PackedSkinReply>;
+  /** The person's own change to a skin's colours (the panel's editor): refused while a turn changes the skin. */
+  setSkinTokens(sessionId: string, patches: { light?: Record<string, string> | undefined; dark?: Record<string, string> | undefined }, by: Actor): Promise<{ left: string[] }>;
   shutdown(): Promise<void>;
 }
 
@@ -1395,7 +1399,21 @@ export function createDesigner(host: DesignerHost): Designer {
         hold.release();
       }
     },
-    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, opts),
+    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, { ...opts, sources: host.skinSources }),
+    async setSkinTokens(sessionId, patches, by) {
+      const session = store.read(sessionId);
+      const target = session.skin;
+      if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+      const busy = runner.busy();
+      if (busy !== null) throw new ConflictError('The skin is being changed. Try again in a moment.', 'CONFLICT', { reason: busy.kind === 'turn' ? 'TURN_RUNNING' : 'DESIGNER_BUSY', busy: busy.kind });
+      const contract = await skinContractOf(target.app).catch(() => null);
+      if (contract === null) throw new ConflictError(`${target.app} serves no skin contract here now.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT' });
+      const jail = createSkinJail(host.root, target.folder);
+      const done = patchSkinTokens(host.root, target.folder, contract, { light: patches.light ?? {}, dark: patches.dark ?? {} }, (content) => jail.write(`${jail.root}/skin.json`, content));
+      if ('refused' in done) throw new ValidationFailedError(done.refused[0] ?? 'Give the colours to change.', { reason: 'SKIN_TOKENS', problems: done.refused });
+      await host.audit('designer.skin.colours', by, { sessionId, appKey: session.appKey, tokens: [...Object.keys(patches.light ?? {}), ...Object.keys(patches.dark ?? {})] });
+      return { left: done.left.map((problem) => `${problem.path}: ${problem.message}`) };
+    },
     async packSkin(sessionId, kind, by) {
       const session = store.read(sessionId);
       const packed = await packSkin(host.root, session, kind, skinContractOf, host.skinSources);

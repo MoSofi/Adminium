@@ -252,6 +252,7 @@ import { designSessionRoutes } from './routes/auth/design-session.js';
 import { hostRole } from './designer/design-mode.js';
 import { onPreviewHost } from './designer/live-preview.js';
 import { registerPreview } from './designer/preview.js';
+import { skinRenderedReports } from './designer/skin/rendered.js';
 import { registerPhonePreview } from './plugins/phone-preview.js';
 import { createPhoneDoor, type PhoneDoor } from './designer/phone-door.js';
 import { createPhoneService } from './designer/phone-service.js';
@@ -4124,6 +4125,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                     // Fonts come from Fontsource's packages on the npm registry, where this server may call outside.
                     ...(designerOutside() ? { fetchFont: (url: string, fetchOpts: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }) => safeFetch(url, fetchOpts) } : {}),
                     offer: skinOffer(),
+                    rendered: skinRenderedReports,
                   },
                   session,
                 )

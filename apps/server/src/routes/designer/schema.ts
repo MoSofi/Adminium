@@ -792,6 +792,11 @@ export const designerSkinStateReply = z.object({
   rulesSlots: z.array(z.string()),
   files: z.record(z.string(), z.string()),
   bytes: z.number().int(),
+  mark: z.string(),
+  pairs: z.array(
+    z.object({ theme: z.enum(['light', 'dark']), fg: z.string(), on: z.string(), ratio: z.number(), need: z.number(), fix: z.object({ token: z.string(), value: z.string() }).nullable() }),
+  ),
+  local: z.object({ key: z.string(), version: z.string(), next: z.string() }).nullable(),
   review: z
     .object({
       verdict: z.enum(['pass', 'changes']),
@@ -801,6 +806,35 @@ export const designerSkinStateReply = z.object({
     })
     .nullable(),
 });
+
+/** A skin session's preview in a frame on the preview's own address: the page to open first, from the shop's root. */
+export const designerSkinFrameBody = z.object({ path: z.string().max(500).optional() }).strict();
+export const designerSkinFrameReply = z.object({
+  /** Opens the frame (a one-use ticket). */
+  url: z.string(),
+  /** The preview's own origin: the one the frame's reports come from. */
+  origin: z.string(),
+  /** The shop's root there: a page is `origin + root + path`. */
+  root: z.string(),
+});
+
+/** What the preview's look check found in the browser, handed on by the Designer's page (`designer/skin/rendered.ts`). */
+const renderedFinding = z.object({ level: z.enum(['must-fix', 'should-fix', 'note']), code: z.string().max(60), where: z.string().max(200), words: z.string().max(400) }).strict();
+export const designerSkinRenderedBody = z
+  .object({
+    mark: z.string().max(64),
+    path: z.string().max(500),
+    rules: z.boolean(),
+    theme: z.enum(['light', 'dark']),
+    lang: z.string().max(35),
+    findings: z.array(renderedFinding).max(60),
+  })
+  .strict();
+
+/** The person's own change to a skin's colours: token → `#rrggbb` (or a one-value token's value), per theme. */
+const tokenPatch = z.record(z.string().max(40), z.string().max(200)).refine((patch) => Object.keys(patch).length <= 40, 'at most 40 tokens at once');
+export const designerSkinTokensBody = z.object({ light: tokenPatch.optional(), dark: tokenPatch.optional() }).strict();
+export const designerSkinTokensReply = z.object({ left: z.array(z.string()) });
 
 export const designerSkinPackBody = z.object({ kind: z.enum(['private', 'catalog']) }).strict();
 export const designerSkinPackReply = z.object({ fileName: z.string(), key: z.string(), version: z.string(), integrity: z.string(), tarball: z.string() });

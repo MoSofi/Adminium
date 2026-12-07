@@ -38,7 +38,8 @@ export interface RenderedReview {
   inked: number;
 }
 
-function domScript(): string {
+/** The kit's DOM checks as one browser file (global `AdminiumSkinKitDom`), for a page to run them itself. */
+export function domScript(): string {
   return readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'testing-dom.iife.js'), 'utf8');
 }
 

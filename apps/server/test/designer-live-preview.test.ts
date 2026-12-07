@@ -19,6 +19,7 @@ import { envSchema } from '../src/config/env.js';
 import { livePreviewOf, sessionBelongsHere } from '../src/designer/live-preview.js';
 import { PREVIEW_USER_EMAIL } from '../src/designer/preview.js';
 import { createSessionStore } from '../src/designer/session-store.js';
+import { skinRenderedReports } from '../src/designer/skin/rendered.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
@@ -211,6 +212,47 @@ describe('a server people reach, with a preview address', { timeout: 120_000 }, 
     expect((await client.get(DOMAIN, '/api/v1/auth/session', cookie)).status).toBe(401);
     // And with it the Designer stays out of reach there.
     expect((await client.get(PREVIEW, '/api/v1/designer/state', cookie)).status).toBe(403);
+  });
+
+  it('frames a skin session’s preview with a ticket that signs nobody in and stands for the person’s drafts', async () => {
+    const client = await server({ ADMINIUM_PREVIEW_ORIGIN: `https://${PREVIEW}` });
+    const store = createSessionStore(install!.dir);
+    const appSession = store.create({ appKey: 'repairs', title: 'Repairs', target: 'auto', connectionId: 'env:ollama', model: 'm', createdApp: false });
+    const skinSession = store.create({ appKey: 'repairs', title: 'Harbour', target: 'web', connectionId: 'env:ollama', model: 'm', createdApp: false, kind: 'skin', skin: { folder: 'harbour', app: 'repairs', contract: '1.0', address: null, from: { kind: 'blank' } } });
+    const frame = (id: string, payload: Record<string, unknown> = {}, origin?: string) =>
+      client.app.inject({ method: 'POST', url: `/api/v1/designer/sessions/${id}/skin/frame`, headers: { host: OWN, cookie: client.owner, ...(origin === undefined ? {} : { origin }) }, payload });
+    expect((await frame(appSession.id)).statusCode).toBe(422);
+    expect((await frame(skinSession.id, { path: '../../staff/' })).statusCode).toBe(422);
+    const asked = await frame(skinSession.id, { path: '/basket' });
+    expect(asked.statusCode, asked.body).toBe(200);
+    const { url, origin, root } = asked.json() as { url: string; origin: string; root: string };
+    expect([origin, root]).toEqual([`https://${PREVIEW}`, '/apps/repairs/customer/']);
+    const entered = await client.app.inject({ method: 'GET', url: url.slice(origin.length), headers: { host: PREVIEW } });
+    expect(entered.statusCode, entered.body).toBe(303);
+    expect(entered.headers.location).toBe('/apps/repairs/customer/basket');
+    const set = String(entered.headers['set-cookie']);
+    expect(set).toMatch(/^adminium_skin_frame=/);
+    for (const flag of [/; HttpOnly/, /; Secure/, /; SameSite=None/, /; Partitioned/]) expect(set).toMatch(flag);
+    // It stands for the person who asked, reporting to the instance's own address; and it is no session.
+    const token = /=([^;]+)/.exec(set)![1]!;
+    expect(client.app.skinDrafts.frameOf(token)).toMatchObject({ appKey: 'repairs', address: 'repairs', parentOrigin: `http://${OWN}` });
+    expect((await client.get(PREVIEW, '/api/v1/auth/session', `adminium_skin_frame=${token}`)).status).toBe(401);
+    // Another site's origin is refused before the route is reached (the CSRF origin check).
+    expect((await frame(skinSession.id, {}, 'https://elsewhere.example.test')).statusCode).toBe(403);
+
+    // What the framed page read comes back through the person's Designer, and is kept for check_skin.
+    const put = (id: string, part: string, payload: Record<string, unknown>) =>
+      client.app.inject({ method: 'PUT', url: `/api/v1/designer/sessions/${id}/skin/${part}`, headers: { host: OWN, cookie: client.owner }, payload });
+    const report = { mark: 'a'.repeat(32), path: '/basket', rules: false, theme: 'light', lang: 'en', findings: [{ level: 'must-fix', code: 'words-hidden', where: 'header', words: 'The header’s words are covered.' }] };
+    expect((await put(appSession.id, 'rendered', report)).statusCode).toBe(422);
+    expect((await put(skinSession.id, 'rendered', { ...report, extra: 1 })).statusCode).toBe(422);
+    expect((await put(skinSession.id, 'rendered', report)).statusCode).toBe(204);
+    expect(skinRenderedReports.get(skinSession.id)).toMatchObject({ path: '/basket', findings: [{ code: 'words-hidden' }] });
+    // A hand change to the colours: a skin's session only, and only while its app serves a contract.
+    expect((await put(appSession.id, 'tokens', { light: { '--accent': '#1d3557' } })).statusCode).toBe(422);
+    const tokens = await put(skinSession.id, 'tokens', { light: { '--accent': '#1d3557' } });
+    expect(tokens.statusCode, tokens.body).toBe(409);
+    expect(tokens.json()).toMatchObject({ error: { details: { reason: 'NO_SKIN_CONTRACT' } } });
   });
 
   it('lets the instance’s own addresses frame the preview, and nothing else', async () => {

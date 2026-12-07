@@ -6,7 +6,7 @@
  * Use on this shop through the upload and "use", and a skin started from a copy.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../../app/query.js';
@@ -58,6 +58,7 @@ const STATE = (over: Partial<SkinState> = {}): SkinState => ({
   rulesSlots: ['header', 'announcement', 'footer'],
   files: { 'skin.json': 'e30=' },
   bytes: 2,
+  mark: 'm1', pairs: [], local: { key: 'local-harbour-skin', version: '1.0.0', next: '1.0.0' },
   review: { verdict: 'changes', findings: [{ level: 'must-fix', code: 'aa', where: 'skin.json › tokens › light', words: '--accent on --bg is 2.1:1; it needs 4.5:1' }], languages: ['en'], incomplete: [{ language: 'de', missing: ['more'] }] },
   ...over,
 });
@@ -71,6 +72,8 @@ function draw(state: SkinState, more: (url: string, init?: RequestInit) => Respo
       const answered = more(url, init);
       if (answered !== undefined) return answered;
       if (url.endsWith('/skin-draft')) return jsonResponse(200, { draftId: 'd1', bytes: 2 });
+      // A server with no preview address: the shop's own pages (the frame has its own test).
+      if (url.endsWith('/skin/frame')) return jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'This server has no preview address.' } });
       if (url.endsWith('/preview')) return jsonResponse(200, { url: `${window.location.origin}/apps/ecommerce-shop/customer/_preview/t1`, expiresAt: 1 });
       return jsonResponse(200, state);
     }),
@@ -105,6 +108,37 @@ describe('a skin session’s work area', () => {
     expect((screen.getByRole('button', { name: 'Use on this shop' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('frames the preview on the preview’s address, tells it the view, and hands on what its look check found', async () => {
+    const PREVIEW = 'https://preview.example.test';
+    const { calls } = draw(STATE(), (url) =>
+      url.endsWith('/skin/frame') ? jsonResponse(200, { url: `${PREVIEW}/designer-preview/enter?ticket=t&to=%2Fapps%2Fecommerce-shop%2Fcustomer%2F`, origin: PREVIEW, root: '/apps/ecommerce-shop/customer/' }) : url.endsWith('/skin/rendered') ? new Response(null, { status: 204 }) : undefined,
+    );
+    const frame = (await screen.findByTitle('The shop wearing the skin')) as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe(`${PREVIEW}/designer-preview/enter?ticket=t&to=%2Fapps%2Fecommerce-shop%2Fcustomer%2F`);
+    expect(calls.some((call) => call.url.endsWith('/preview'))).toBe(false);
+    expect(screen.getByText('The look check needs the preview open: it runs in your browser.')).toBeTruthy();
+    // Light or dark goes to the frame, to its origin only.
+    // The frame's window, as the page sees it (a test browser loads no other site).
+    const told = vi.fn();
+    const inside = { postMessage: told } as unknown as Window;
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, get: () => inside });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Light or dark' })).getByRole('button', { name: 'Dark' }));
+    expect(told).toHaveBeenLastCalledWith({ type: 'adminium:skin-view', theme: 'dark', lang: '', profile: 'private' }, PREVIEW);
+    // A report from anywhere but the frame is not heard.
+    const report = { type: 'adminium:skin-frame', path: '/apps/ecommerce-shop/customer/basket', rules: true, skinned: true, ran: true, theme: 'dark', lang: 'en', findings: [{ level: 'should-fix', code: 'words-faint', where: 'footer', words: 'The footer’s words read at 3.1:1.' }] };
+    window.dispatchEvent(new MessageEvent('message', { data: report, origin: 'https://elsewhere.test', source: inside }));
+    window.dispatchEvent(new MessageEvent('message', { data: report, origin: PREVIEW, source: window }));
+    expect(calls.some((call) => call.url.endsWith('/skin/rendered'))).toBe(false);
+    window.dispatchEvent(new MessageEvent('message', { data: report, origin: PREVIEW, source: inside }));
+    expect(await screen.findByText('The footer’s words read at 3.1:1.')).toBeTruthy();
+    expect(screen.getByText('rules screen')).toBeTruthy();
+    expect((screen.getByLabelText('Page') as HTMLInputElement).value).toBe('/basket');
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/skin/rendered'))).toBe(true));
+    expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/skin/rendered'))?.init?.body))).toEqual({
+      mark: 'm1', path: '/basket', rules: true, theme: 'dark', lang: 'en', findings: [{ level: 'should-fix', code: 'words-faint', where: 'footer', words: 'The footer’s words read at 3.1:1.' }],
+    });
+  });
+
   it('opens a shop on its own domain in a tab, since it can’t be framed here', async () => {
     draw(STATE(), (url) => (url.endsWith('/preview') ? jsonResponse(200, { url: 'https://shop.example/_preview/t1', expiresAt: 1 }) : undefined));
     expect(await screen.findByText(/This shop has its own address/)).toBeTruthy();
@@ -120,11 +154,63 @@ describe('a skin session’s work area', () => {
       return undefined;
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Use on this shop' }));
+    // The dialog first: preview, then where. Nothing is packed before Make it live.
+    expect(await screen.findByText('Preview on your shop first')).toBeTruthy();
+    expect(screen.getByText('Every customer page of ecommerce-shop')).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith('/skin/pack'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Make it live' }));
     expect(await screen.findByText('Harbour 1.0.0 is on ecommerce-shop now.')).toBeTruthy();
     expect(calls.find((call) => call.url.startsWith('/api/v1/add-ons/upload'))?.url).toBe('/api/v1/add-ons/upload?expectedSha512=sha512-abc');
     expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/use'))?.init?.body))).toEqual({ version: '1.0.0', installs: ['ecommerce-shop'] });
     // Submitting waits for "For the catalog".
     expect((screen.getByRole('button', { name: 'Submit to the catalog' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('Use on this shop', () => {
+  const passing = (over: Partial<SkinState> = {}) => STATE({ review: { verdict: 'pass', findings: [], languages: ['en'], incomplete: [] }, ...over });
+  const answers = (opts: { review?: boolean; installs?: string[]; everyInstall?: Record<string, { key: string; version: string }> }) => (url: string) => {
+    if (url.endsWith('/system/info')) return jsonResponse(200, { packageReview: opts.review === true });
+    if (url.startsWith('/api/v1/add-ons/skins') && !url.includes('/use')) return jsonResponse(200, { online: false, fetchedAt: null, refusal: null, skins: [], withdrawn: [], everyInstall: opts.everyInstall ?? {}, installs: { 'ecommerce-shop': opts.installs ?? ['ecommerce-shop'] } });
+    if (url.endsWith('/skin/pack')) return jsonResponse(200, { fileName: 'local-harbour-skin-1.0.1.tgz', key: 'local-harbour-skin', version: '1.0.1', integrity: 'sha512-abc', tarball: 'AAEC' });
+    if (url.startsWith('/api/v1/add-ons/upload')) return jsonResponse(200, opts.review === true ? { key: 'local-harbour-skin', version: '1.0.1', review: { status: 'pending' } } : { key: 'local-harbour-skin', version: '1.0.1' });
+    if (url.endsWith('/use')) return jsonResponse(200, { key: 'local-harbour-skin', version: '1.0.1', app: 'ecommerce-shop', installs: [] });
+    return undefined;
+  };
+
+  it('uses it on the shop and each other shop ticked, asking first to save a version already live as the next', async () => {
+    const { calls } = draw(passing({ local: { key: 'local-harbour-skin', version: '1.0.0', next: '1.0.1' } }), answers({ installs: ['ecommerce-shop', 'ecommerce-shop~partner-a', 'ecommerce-shop~partner-b'] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use on this shop' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Also ecommerce-shop~partner-b' }));
+    expect((screen.getByRole('checkbox', { name: 'Also ecommerce-shop~partner-a' }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Make it live' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Version 1.0.0 is live on ecommerce-shop. Save this as 1.0.1 and use it?' })).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith('/skin/pack'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as 1.0.1' }));
+    expect(await screen.findByText('Harbour 1.0.1 is on ecommerce-shop, ecommerce-shop~partner-b now.')).toBeTruthy();
+    expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/use'))?.init?.body))).toEqual({ version: '1.0.1', installs: ['ecommerce-shop', 'ecommerce-shop~partner-b'] });
+  });
+
+  it('opens the preview in a tab, on the preview’s address when the server has one', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    draw(passing(), answers({}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use on this shop' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview on ecommerce-shop' }));
+    // No preview address here: the shop's own preview ticket.
+    await waitFor(() => expect(open).toHaveBeenCalledWith(`${window.location.origin}/apps/ecommerce-shop/customer/_preview/t1`, '_blank', 'noopener'));
+  });
+
+  it('sends it for the operator’s check on a server that checks packages, and says the switch keeps another skin on every install', async () => {
+    const { calls } = draw(passing(), answers({ review: true, everyInstall: { 'ecommerce-shop': { key: 'skin-ecommerce-shop-tide', version: '1.2.0' } } }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use on this shop' }));
+    expect(await screen.findByText('This server’s operator checks every skin before it is worn. ecommerce-shop keeps its look until then.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Preview (only you, on this server’s preview address)' })).toBeTruthy();
+    expect(await screen.findByText(/Every install of ecommerce-shop wears skin-ecommerce-shop-tide/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Studio › Skins' }).getAttribute('href')).toBe('/studio/add-ons#skins');
+    fireEvent.click(screen.getByRole('button', { name: 'Send for the operator’s check' }));
+    expect(await screen.findByText(/Harbour 1.0.1 is held until the server’s operator checks it/)).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith('/use'))).toBe(false);
   });
 });
 
