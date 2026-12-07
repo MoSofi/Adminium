@@ -37,9 +37,10 @@ export interface PreviewTickets {
   issue(appKey: string): string;
   /**
    * A ticket for a skin session's preview: spent, it gives the frame a cookie standing for the person's drafts of
-   * one address (`skins/drafts.ts`), and no sign-in at all: a shop's customer pages need none.
+   * one address (`skins/drafts.ts`), and no sign-in at all: a shop's customer pages need none. With `look`, the
+   * frame wears that built-in look of the app instead, for the Designer to copy.
    */
-  issueSkin(frame: { appKey: string; sessionId: string; address: string; parentOrigin: string }): string;
+  issueSkin(frame: { appKey: string; sessionId: string; address: string; parentOrigin: string; look?: string }): string;
 }
 
 
@@ -72,7 +73,7 @@ export function safeTarget(to: string, appKey: string): string | null {
  * (`design-mode.ts`), the operator's preview address on a server people reach (`live-preview.ts`).
  */
 export function registerPreview(app: FastifyInstance, deps: { meta: MetaDb; onPreview: (request: FastifyRequest) => boolean }): PreviewTickets {
-  const tickets = new Map<string, { appKey: string; expires: number; skin?: { sessionId: string; address: string; parentOrigin: string } }>();
+  const tickets = new Map<string, { appKey: string; expires: number; skin?: { sessionId: string; address: string; parentOrigin: string; look?: string } }>();
   let frameScript: string | null = null;
 
   // The script a framed skin preview loads first: the preview's own address only, and nothing of anyone's in it.
@@ -127,11 +128,11 @@ export function registerPreview(app: FastifyInstance, deps: { meta: MetaDb; onPr
       tickets.set(ticket, { appKey, expires: now + PREVIEW_TICKET_MS });
       return ticket;
     },
-    issueSkin({ appKey, sessionId, address, parentOrigin }) {
+    issueSkin({ appKey, sessionId, address, parentOrigin, look }) {
       const now = Date.now();
       for (const [ticket, held] of tickets) if (held.expires < now) tickets.delete(ticket);
       const ticket = randomBytes(24).toString('hex');
-      tickets.set(ticket, { appKey, expires: now + PREVIEW_TICKET_MS, skin: { sessionId, address, parentOrigin } });
+      tickets.set(ticket, { appKey, expires: now + PREVIEW_TICKET_MS, skin: { sessionId, address, parentOrigin, ...(look === undefined ? {} : { look }) } });
       return ticket;
     },
   };

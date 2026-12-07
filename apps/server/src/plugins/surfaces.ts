@@ -1192,10 +1192,12 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const install = await installOfMount(metaDb, settings, appKey, slug);
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
-      const skin = await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
+      // The Designer's frame copying a built-in look: this frame alone draws the look bare, with no skin over it.
+      const frameLook = await frameLookOf(request, appKey, address);
+      const skin = frameLook !== null ? null : await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
       const legal = await servedLegal(metaDb, install?.id ?? null);
       // A built-in look `adminium skin new --from <look>` wears on its throwaway: the app draws it, with no skin over it.
-      const look = wornLookOf(appKey);
+      const look = frameLook ?? wornLookOf(appKey);
       // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
       const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
       /*
@@ -1310,6 +1312,19 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     function skinFrameOf(request: FastifyRequest): SkinFrame | null {
       if (opts.skinDrafts === undefined || opts.onSkinFrameHost?.(request) !== true) return null;
       return skinFrameOfCookies(opts.skinDrafts, request.headers.cookie);
+    }
+
+    /**
+     * The built-in look the Designer's frame of this address wears while it copies it (`skins/drafts.ts`), or null.
+     * Only that frame's own requests carry it, on the preview's address, and only a look the served contract lists.
+     */
+    async function frameLookOf(request: FastifyRequest, appKey: string, address: string): Promise<string | null> {
+      const frame = skinFrameOf(request);
+      const worn = frame?.look;
+      if (frame === null || worn === undefined || frame.appKey !== appKey || frame.address !== address) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      return (contract?.contract.looks ?? []).some((look) => look.id === worn) ? worn : null;
     }
 
     async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
@@ -1832,6 +1847,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
       const onSurface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
       if (onSurface === null) return missing();
+      // A frame copying a built-in look wears no skin, so it is served no skin's files.
+      if ((await frameLookOf(request, appKey, address)) !== null) return missing();
       const state = await skinStateFor(appKey, install?.id ?? null, request, onSurface.skin, await claimedSkin(request, address, onSurface.id));
       const type = skinContentType(file);
       if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();

@@ -12,7 +12,7 @@
 import { rolesRepo, usersRepo } from '@adminium/meta';
 import cookie from '@fastify/cookie';
 import { fastify } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { registerPreview } from '../src/designer/preview.js';
 import { createSkinDrafts, SKIN_FRAME_COOKIE, SKIN_FRAME_SCRIPT, skinFrameOfCookies } from '../src/skins/drafts.js';
@@ -30,6 +30,7 @@ const PREVIEW = 'preview.other-example.test';
 const CONTRACT = {
   app: 'studio', contract: '1.0', kit: '1.0', container: 'shop', reservedFaces: ['Manrope'], routes: ['home'], hosts: {},
   slots: { announcement: { props: { text: { kind: 'text' } } } }, screens: { rules: [], bare: [] }, rulesSlots: ['announcement'],
+  looks: [{ id: 'poster', name: 'Poster', author: 'the Studio authors' }],
 };
 const COLORS = {
   '--bg': '#ffffff', '--surface': '#ffffff', '--surface-2': '#fafafa', '--surface-3': '#f4f4f4', '--border': '#dddddd', '--border-strong': '#bbbbbb', '--border-control': '#767676',
@@ -56,6 +57,16 @@ describe('the frame’s pieces', () => {
     expect(skinFrameOfCookies(drafts, undefined)).toBeNull();
     now += 5 * 60 * 60_000;
     expect(drafts.frameOf(token)).toBeNull();
+  });
+
+  it('a frame copying a built-in look wears it until the look is copied, and only that session’s frames stop', () => {
+    const drafts = createSkinDrafts();
+    const copying = drafts.openFrame({ appKey: 'studio', sessionId: 's1', address: 'studio', parentOrigin: `https://${OWN}`, look: 'poster' });
+    const theirs = drafts.openFrame({ appKey: 'studio', sessionId: 's2', address: 'studio', parentOrigin: `https://${OWN}`, look: 'poster' });
+    expect(drafts.frameOf(copying)?.look).toBe('poster');
+    drafts.wearDrafts('s1', 'studio');
+    expect(drafts.frameOf(copying)?.look).toBeUndefined();
+    expect(drafts.frameOf(theirs)?.look).toBe('poster');
   });
 
   it('puts the helper first in the head, told the one origin it reports to', () => {
@@ -95,6 +106,14 @@ describe('the frame’s pieces', () => {
     expect(script.headers['content-type']).toContain('javascript');
     expect(script.body).toContain('AdminiumSkinKitDom');
     expect(script.body).toContain('adminium:skin-frame');
+    // It reads a built-in look off the page when the Designer asks, with the kit's reader.
+    expect(script.body).toContain('adminium:skin-copy');
+    expect(script.body).toContain('adminium:skin-copied');
+    expect(script.body).toContain('readBuiltInSkin');
+    // A look ticket opens a frame wearing the look.
+    const looking = tickets.issueSkin({ appKey: 'studio', sessionId: 's1', address: 'studio', parentOrigin: `https://${OWN}`, look: 'poster' });
+    const lookSet = String((await app.inject({ method: 'GET', url: `/designer-preview/enter?ticket=${looking}&to=${to}`, headers: { host: PREVIEW } })).headers['set-cookie']);
+    expect(drafts.frameOf(/=([^;]+)/.exec(lookSet)![1]!)?.look).toBe('poster');
     expect((await app.inject({ method: 'GET', url: SKIN_FRAME_SCRIPT, headers: { host: OWN } })).statusCode).toBe(404);
     await app.close();
   });
@@ -131,6 +150,44 @@ describe.each(LEGS.slice(0, 1))('a shop in the Designer’s frame — %s', (dial
     forgetSkinVerdicts();
     await served.close();
     await h.close();
+  });
+
+  it.skipIf(!available)('wears a built-in look for the frame copying it alone: `look` in its config, no skin, no skin files, in production too', async () => {
+    const res = await app().inject({ method: 'PUT', url: '/api/v1/surfaces/studio/customer-surfaces/main/skin-draft', headers: { host: OWN, cookie: desk }, payload: { files: { 'skin.json': Buffer.from(skinJson('Blank start')).toString('base64') } } });
+    expect(res.statusCode, res.body).toBe(200);
+    const draft = (res.json() as { draftId: string }).draftId;
+    const owner = app().skinDrafts.ownerOf(draft)!;
+    const frame = (look?: string) => app().skinDrafts.openFrame({ appKey: 'studio', sessionId: owner.sessionId, address: 'studio', parentOrigin: `https://${OWN}`, ...(look === undefined ? {} : { look }) });
+    const config = async (cookieValue?: string, host = PREVIEW) =>
+      (await app().inject({ method: 'GET', url: '/apps/studio/customer/surface-config.json', headers: { host, ...(cookieValue === undefined ? {} : { cookie: `${SKIN_FRAME_COOKIE}=${cookieValue}` }) } })).json() as { skin?: { key: string; base: string }; look?: string };
+    const copying = frame('poster');
+    const plain = frame();
+    // A frame copying a look made by an operator's server: production refuses only the CLI's process-wide look.
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      const seen = await config(copying);
+      expect(seen.look).toBe('poster');
+      expect(seen.skin).toBeUndefined();
+      // Its skin's files are not served to it either.
+      const drafted = await config(plain);
+      expect(drafted.look).toBeUndefined();
+      expect(drafted.skin?.key).toBe(`draft-${draft}`);
+      const file = `${drafted.skin!.base}skin.json`;
+      expect((await app().inject({ method: 'GET', url: file, headers: { host: PREVIEW, cookie: `${SKIN_FRAME_COOKIE}=${plain}` } })).statusCode).toBe(200);
+      expect((await app().inject({ method: 'GET', url: file, headers: { host: PREVIEW, cookie: `${SKIN_FRAME_COOKIE}=${copying}` } })).statusCode).toBe(404);
+      // No other visitor or page: no cookie, or the shop's own host with the cookie.
+      expect((await config()).look).toBeUndefined();
+      expect((await config(copying, OWN)).look).toBeUndefined();
+      // Only a look the served contract lists.
+      expect((await config(frame('gallery'))).look).toBeUndefined();
+      // Copied: the same frame wears the draft again.
+      app().skinDrafts.wearDrafts(owner.sessionId, 'studio');
+      const after = await config(copying);
+      expect(after.look).toBeUndefined();
+      expect(after.skin?.key).toBe(`draft-${draft}`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.skipIf(!available)('wears the newest draft on the preview’s name only, the helper first, and opens a coming-soon address', async () => {
