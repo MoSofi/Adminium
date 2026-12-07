@@ -21,7 +21,7 @@ import type { DesignerSession } from '../src/designer/session-store.js';
 import { createSkills } from '../src/designer/skills.js';
 import { createSkinJail } from '../src/designer/skin/jail.js';
 import { contractInWords, SKIN_PREAMBLE } from '../src/designer/skin/prompt.js';
-import { skinAware, skinFolderFor, skinPipeline, startSkin } from '../src/designer/skin/session.js';
+import { packSkin, skinAware, skinFolderFor, skinPipeline, skinState, startSkin } from '../src/designer/skin/session.js';
 import { createSkinSources } from '../src/designer/skin/sources.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
 import { createDesignerTools } from '../src/designer/tools.js';
@@ -322,5 +322,37 @@ describe('the skin tools (S3)', () => {
     const owned = CONTRACT.reservedFaces[0] ?? '';
     expect((await run(session, 'use_font', { family: owned, weights: [400] }, { fetchFont })).content).toMatch(/a face the app owns/);
     expect((await run(session, 'check_skin', {})).content).not.toMatch(/font-not-ofl|font-ofl-text/);
+  });
+});
+
+describe('a skin’s state and its package (S4, S5)', () => {
+  it('hands the page every file but the manifest, and the review', async () => {
+    const session = await skinSession();
+    writeFileSync(join(root, 'skins', 'harbour', 'manifest.json'), '{}');
+    const state = await skinState(root, session, contractOf);
+    expect(Object.keys(state.files).sort()).toEqual(['AUTHORS.txt', 'SOURCES.txt', 'skin.json']);
+    expect(JSON.parse(Buffer.from(state.files['skin.json'] ?? '', 'base64').toString('utf8'))).toMatchObject({ name: 'Harbour' });
+    expect(state.slots).toEqual(Object.keys(CONTRACT.slots));
+    expect(state.review?.verdict).toBe('pass');
+    expect((await skinState(root, { ...session, skin: { ...(session.skin as NonNullable<DesignerSession['skin']>), app: 'gone' } }, contractOf)).review).toBeNull();
+  });
+
+  it('packs the shop’s own package with a local key, moving the version on when that one is here', async () => {
+    const session = await skinSession();
+    const installed: { key: string; version: string }[] = [];
+    const sources = { installed: async () => installed.map((one) => ({ ...one, name: 'Harbour', author: 'Mo', own: true, contract: CONTRACT.contract })), read: async () => null };
+    const first = await packSkin(root, session, 'private', contractOf, sources);
+    expect([first.key, first.version, first.fileName]).toEqual(['local-harbour-skin', '1.0.0', 'local-harbour-skin-1.0.0.tgz']);
+    expect(first.integrity).toMatch(/^sha512-/);
+    expect(JSON.parse(readFileSync(join(root, 'skins', 'harbour', 'manifest.json'), 'utf8'))).toMatchObject({ key: 'local-harbour-skin', version: '1.0.0', publisher: { id: 'local', name: 'Mo' } });
+    installed.push({ key: 'local-harbour-skin', version: '1.0.0' });
+    expect((await packSkin(root, session, 'private', contractOf, sources)).version).toBe('1.0.1');
+  });
+
+  it('refuses a catalog package while the catalog’s check finds something to fix', async () => {
+    const session = await skinSession();
+    mkdirSync(join(root, 'skins', 'harbour', 'pictures'));
+    writeFileSync(join(root, 'skins', 'harbour', 'pictures', 'hero.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    await expect(packSkin(root, session, 'catalog', contractOf, undefined)).rejects.toThrow(/must be fixed first/);
   });
 });

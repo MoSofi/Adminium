@@ -39,6 +39,7 @@ import { IgnoredEnv } from './IgnoredEnv.js';
 import { StartSheet } from './StartSheet.js';
 import { StartWithAnApp } from './StartWithAnApp.js';
 import { YourApps } from './YourApps.js';
+import { YourSkins } from './YourSkins.js';
 import { examplesAt, nameFromRequest } from './examples.js';
 import { StylePicker } from '../parts/styles.js';
 import { seesPage } from '../build/sight.js';
@@ -283,6 +284,7 @@ export function DesignerHome(): ReactNode {
 
           {SHOW_START_WITH_AN_APP ? <StartWithAnApp onStart={setStarting} /> : null}
           {(yourApps.data?.apps.length ?? 0) > 0 ? <YourApps apps={yourApps.data?.apps ?? []} model={model.picked} target={target} /> : null}
+          <YourSkins model={model.picked} />
         </div>
       </main>
       <StartSheet app={starting} model={model.picked} onClose={() => setStarting(null)} />

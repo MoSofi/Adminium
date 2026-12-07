@@ -79,6 +79,7 @@ import { useCodeFiles, type CodeLock } from './useCodeFiles.js';
 import { useSessionEvents } from './useSessionEvents.js';
 import { VIEW_IDS, ViewSwitch, type BuildView } from './ViewSwitch.js';
 import { WorkArea } from './WorkArea.js';
+import { SkinWorkArea } from '../skin/SkinWorkArea.js';
 
 export { CHAT_WIDTH } from './barLevel.js';
 
@@ -773,7 +774,10 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
           inert={layout.two && view !== 'work'}
           className={layout.two ? `absolute inset-0 flex min-w-0 flex-col bg-bg ${view === 'work' ? '' : 'invisible'}` : 'flex min-w-0 flex-1 flex-col bg-bg'}
         >
-          {data === undefined ? null : (
+          {data === undefined ? null : data.session.kind === 'skin' ? (
+            // A skin session: the shop wearing the skin, and the skin's panel (plan 86 S4, S5).
+            <SkinWorkArea session={data.session} turnsDone={turns.length} working={working || busy} onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))} />
+          ) : (
             <WorkArea
               session={data.session}
               turns={turns}

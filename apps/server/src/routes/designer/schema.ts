@@ -779,3 +779,28 @@ export const designerSkinAppsReply = z.object({
     }),
   ),
 });
+
+/** A skin session's skin: its files for the preview's draft, and the kit's review. */
+export const designerSkinStateQuery = z.object({ catalog: z.enum(['true', 'false']).optional() });
+export const designerSkinStateReply = z.object({
+  folder: z.string(),
+  app: z.string(),
+  address: z.string().nullable(),
+  contract: z.string(),
+  skin: z.unknown(),
+  slots: z.array(z.string()),
+  rulesSlots: z.array(z.string()),
+  files: z.record(z.string(), z.string()),
+  bytes: z.number().int(),
+  review: z
+    .object({
+      verdict: z.enum(['pass', 'changes']),
+      findings: z.array(z.object({ level: z.string(), code: z.string(), where: z.string(), words: z.string() })),
+      languages: z.array(z.string()),
+      incomplete: z.array(z.object({ language: z.string(), missing: z.array(z.string()) })),
+    })
+    .nullable(),
+});
+
+export const designerSkinPackBody = z.object({ kind: z.enum(['private', 'catalog']) }).strict();
+export const designerSkinPackReply = z.object({ fileName: z.string(), key: z.string(), version: z.string(), integrity: z.string(), tarball: z.string() });
