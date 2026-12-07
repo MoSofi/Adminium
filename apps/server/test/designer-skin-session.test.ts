@@ -26,7 +26,7 @@ import { createSkinSources } from '../src/designer/skin/sources.js';
 import { keepOrigin, offerSkinTool, readOrigins, skinAppOf, skinsThatFit } from '../src/designer/skin/offer.js';
 import { answerFor, type DesignerCard } from '../src/designer/cards.js';
 import { createSkinTools, SKIN_TOOL_NAMES } from '../src/designer/skin/tools.js';
-import { upstreamFile } from '../src/designer/skin/fonts.js';
+import { oflFileName, upstreamFile } from '../src/designer/skin/fonts.js';
 import { createRenderedReports, filesMark } from '../src/designer/skin/rendered.js';
 import { stagedFiles } from '../src/designer/skin/staged.js';
 import { patchSkinTokens, skinPairs } from '../src/designer/skin/edit.js';
@@ -348,6 +348,89 @@ describe('the skin tools', () => {
     const owned = CONTRACT.reservedFaces[0] ?? '';
     expect((await run(session, 'use_font', { family: owned, weights: [400] }, { fetchFont })).content).toMatch(/a face the app owns/);
     expect((await run(session, 'check_skin', {})).content).not.toMatch(/font-not-ofl|font-ofl-text/);
+  });
+
+  /** A Fontsource package of one family, as `use_font` fetches it: each Latin file's name table as given. */
+  async function fontsource(slug: string, files: Record<string, Uint8Array>) {
+    const pkg = join(root, `pkg-${slug}`);
+    mkdirSync(join(pkg, 'package', 'files'), { recursive: true });
+    writeFileSync(join(pkg, 'package', 'LICENSE'), OFL_TEXT);
+    for (const [name, bytes] of Object.entries(files)) writeFileSync(join(pkg, 'package', 'files', name), bytes);
+    const tarball = Buffer.from((await packStagedTree(pkg)).tarball);
+    return async (url: string) => ({ body: url.endsWith('/latest') ? Buffer.from(JSON.stringify({ version: '5.3.1', license: 'OFL-1.1', dist: { tarball: `https://registry.npmjs.org/@fontsource/${slug}/-/${slug}-5.3.1.tgz` } })) : tarball });
+  }
+
+  it('takes a static cut that names itself by its weight, and refuses a file of another family', async () => {
+    const session = await skinSession();
+    const archivo = await fontsource('archivo', { 'archivo-latin-400-normal.woff2': fakeWoff2({ family: 'Archivo SemiBold' }), 'archivo-latin-700-normal.woff2': fakeWoff2({ family: 'Archivo Bold Italic' }) });
+    const done = await run(session, 'use_font', { family: 'Archivo', weights: [400, 700], use: ['text'] }, { fetchFont: archivo });
+    expect(done.content).toMatch(/^Brought Archivo \(400, 700\)/);
+    expect((await run(session, 'check_skin', {})).content).not.toContain('font-family');
+    const typographic = await fontsource('archivo', { 'archivo-latin-400-normal.woff2': fakeWoff2({ family: 'Archivo SemiBold', typographic: 'Archivo' }) });
+    expect((await run(session, 'use_font', { family: 'Archivo', weights: [400] }, { fetchFont: typographic })).isError).toBeUndefined();
+    const other = await fontsource('archivo', { 'archivo-latin-400-normal.woff2': fakeWoff2({ family: 'Lora' }) });
+    expect((await run(session, 'use_font', { family: 'Archivo', weights: [400] }, { fetchFont: other })).content).toBe('The file for "Archivo" names itself "Lora": not taken.');
+  });
+
+  it('names an OFL text as the shops’ skins do, and takes out what a replaced font leaves behind', async () => {
+    const session = await skinSession();
+    const folder = session.skin?.folder ?? '';
+    const dir = join(root, 'skins', folder);
+    expect(oflFileName('DM Serif Display')).toBe('OFL-DMSerifDisplay.txt');
+    // A copy of Fernlight: its own files, and an OFL text an older Designer spelled another way.
+    mkdirSync(join(dir, 'fonts'), { recursive: true });
+    writeFileSync(join(dir, 'fonts', 'archivo.woff2'), fakeWoff2({ family: 'Archivo' }));
+    writeFileSync(join(dir, 'fonts', 'OFL-Archivo.txt'), OFL_TEXT);
+    writeFileSync(join(dir, 'fonts', 'dm-serif-display.woff2'), fakeWoff2({ family: 'DM Serif Display' }));
+    writeFileSync(join(dir, 'fonts', 'OFL-DMSerifDisplay.txt'), OFL_TEXT);
+    writeFileSync(join(dir, 'fonts', 'OFL-DM-Serif-Display.txt'), OFL_TEXT);
+    writeFileSync(join(dir, 'SOURCES.txt'), '# header\nfonts/archivo.woff2 https://example.org/archivo.woff2\n');
+    const skin = doc(session);
+    writeFileSync(
+      join(dir, 'skin.json'),
+      JSON.stringify({
+        ...skin,
+        faces: [{ family: 'Archivo', file: 'fonts/archivo.woff2', weight: '100 900' }, { family: 'DM Serif Display', file: 'fonts/dm-serif-display.woff2', weight: '400' }],
+        tokens: { ...skin.tokens, light: { ...skin.tokens.light, '--font-text': '"Archivo", sans-serif', '--font-display': '"DM Serif Display", serif', '--font-heading': '"DM Serif Display", serif' } },
+      }),
+    );
+
+    // DM Serif Display again: its old file and the other spelling of its OFL text go.
+    const dm = await fontsource('dm-serif-display', { 'dm-serif-display-latin-400-normal.woff2': fakeWoff2({ family: 'DM Serif Display' }) });
+    const again = await run(session, 'use_font', { family: 'DM Serif Display', weights: [400], use: ['display', 'heading'] }, { fetchFont: dm });
+    expect(again.content).toContain('Took out what no face uses now: fonts/dm-serif-display.woff2, fonts/OFL-DM-Serif-Display.txt.');
+    expect(existsSync(join(dir, 'fonts', 'OFL-DMSerifDisplay.txt'))).toBe(true);
+    expect(existsSync(join(dir, 'fonts', 'dm-serif-display-400.woff2'))).toBe(true);
+
+    // Work Sans takes the text face from Archivo: Archivo's face, file, OFL text and source line go with it.
+    const workSans = await fontsource('work-sans', { 'work-sans-latin-400-normal.woff2': fakeWoff2({ family: 'Work Sans' }) });
+    const replaced = await run(session, 'use_font', { family: 'Work Sans', weights: [400], use: ['text'] }, { fetchFont: workSans });
+    expect(replaced.content).toContain('Took out what no face uses now: fonts/archivo.woff2, fonts/OFL-Archivo.txt.');
+    expect(doc(session).faces.map((face: { family: string }) => face.family)).toEqual(['DM Serif Display', 'Work Sans']);
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).not.toContain('archivo');
+    expect((await run(session, 'check_skin', {})).content).not.toMatch(/font-|must be fixed/);
+  });
+
+  it('deletes a font file or OFL text no face uses, and refuses one a face still names', async () => {
+    const session = await skinSession();
+    const folder = session.skin?.folder ?? '';
+    const dir = join(root, 'skins', folder);
+    const lora = await fontsource('lora', { 'lora-latin-400-normal.woff2': fakeWoff2({ family: 'Lora' }) });
+    await run(session, 'use_font', { family: 'Lora', weights: [400], use: ['heading'] }, { fetchFont: lora });
+    writeFileSync(join(dir, 'fonts', 'old-face.woff2'), fakeWoff2({ family: 'Old Face' }));
+    writeFileSync(join(dir, 'fonts', 'OFL-OldFace.txt'), OFL_TEXT);
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/fonts/lora-400.woff2` })).content).toMatch(/is the file of Lora in skin.json's faces/);
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/fonts/OFL-Lora.txt` })).content).toMatch(/is the OFL text of Lora, which a face still uses/);
+    writeFileSync(join(dir, 'SOURCES.txt'), `${readFileSync(join(dir, 'SOURCES.txt'), 'utf8')}fonts/old-face.woff2 https://example.org/old-face.woff2\n`);
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/fonts/old-face.woff2` })).content).toBe(`Deleted skins/${folder}/fonts/old-face.woff2, and its SOURCES.txt line.`);
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).not.toContain('old-face');
+    expect(readFileSync(join(dir, 'SOURCES.txt'), 'utf8')).toContain('fonts/lora-400.woff2 ');
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/fonts/OFL-OldFace.txt` })).isError).toBeUndefined();
+    expect([existsSync(join(dir, 'fonts', 'old-face.woff2')), existsSync(join(dir, 'fonts', 'OFL-OldFace.txt'))]).toEqual([false, false]);
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/skin.json` })).isError).toBe(true);
+    expect((await run(session, 'delete_file', { path: `skins/${folder}/fonts/../skin.json` })).isError).toBe(true);
+    expect((await run(session, 'delete_file', { path: 'skins/other/fonts/x.woff2' })).content).toMatch(/outside what this skin session may touch/);
+    expect(existsSync(join(dir, 'skin.json'))).toBe(true);
   });
 });
 

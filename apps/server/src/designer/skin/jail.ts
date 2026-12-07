@@ -7,7 +7,7 @@
  * than an app's: the model writes `skin.json`, the slots' CSS under `css/`,
  * `AUTHORS.txt` and `SOURCES.txt`. Font files and their OFL texts are written
  * by the server's own `use_font` (`writeBytes`), never as text the model
- * made; `manifest.json` is made when the skin is packed. The path rules are
+ * made (the model may delete them, `delete_file`); `manifest.json` is made when the skin is packed. The path rules are
  * the app jail's (`../jail.ts`): no `..`, no hidden or short names, no links.
  */
 import { existsSync, lstatSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,8 @@ const MODEL_READS = /^(fonts\/OFL-[A-Za-z0-9-]{1,60}\.txt|manifest\.json)$/;
 const SERVER_BYTES = /^fonts\/[A-Za-z0-9][A-Za-z0-9-]{0,63}\.woff2$/;
 /** An OFL text, written by the server with its font. */
 const SERVER_TEXT = /^fonts\/OFL-[A-Za-z0-9-]{1,60}\.txt$/;
+/** What may be deleted besides the model's own files: a font file or a text beside it, as `use_font` or a copied skin left them. */
+const FONT_FOLDER_FILE = /^fonts\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(woff2|txt)$/;
 
 export interface SkinJail {
   /** `skins/<key>`, as the model writes it. */
@@ -70,7 +72,7 @@ export function createSkinJail(projectRoot: string, key: string): SkinJail {
     const inner = innerOf(segments);
     if (mode !== 'list') {
       if (inner === '') throw new JailError(`"${path}" is a folder, not a file.`);
-      const allowed = mode === 'read' ? MODEL_WRITES.test(inner) || MODEL_READS.test(inner) : MODEL_WRITES.test(inner);
+      const allowed = mode === 'read' ? MODEL_WRITES.test(inner) || MODEL_READS.test(inner) : mode === 'delete' ? MODEL_WRITES.test(inner) || FONT_FOLDER_FILE.test(inner) : MODEL_WRITES.test(inner);
       if (!allowed) {
         throw new JailError(
           `"${path}": a skin session ${mode === 'read' ? 'reads' : 'writes'} skin.json, css/<name>.css, AUTHORS.txt and SOURCES.txt${mode === 'read' ? ' (and the OFL texts and manifest.json)' : ''}. Fonts come in through use_font; the manifest is made when the skin is packed.`,
