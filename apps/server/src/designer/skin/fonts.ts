@@ -78,7 +78,7 @@ export async function fetchFont(
   const opts = (maxBytes: number) => ({ maxBytes, timeoutMs: 20_000, ...(signal === undefined ? {} : { signal }) });
   let latest: { version?: unknown; license?: unknown; dist?: { tarball?: unknown } };
   try {
-    latest = JSON.parse((await fetcher(`${FONTSOURCE_REGISTRY}/${name.replace('/', '%2F')}/latest`, opts(256 * 1024))).body.toString('utf8')) as typeof latest;
+    latest = JSON.parse((await fetcher(`${FONTSOURCE_REGISTRY}/${name.replaceAll('/', '%2F')}/latest`, opts(256 * 1024))).body.toString('utf8')) as typeof latest;
   } catch {
     throw new FontError(`There is no font "${family}" in Google's catalogue, or it could not be reached now. Name a family as Google Fonts writes it.`);
   }

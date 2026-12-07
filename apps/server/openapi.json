@@ -182085,6 +182085,12 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "shops": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -182103,9 +182109,22 @@
                           "minAdminiumVersion",
                           "size",
                           "fit",
-                          "installed"
+                          "installed",
+                          "shops"
                         ],
                         "additionalProperties": false
+                      }
+                    },
+                    "installs": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       }
                     },
                     "withdrawn": {
@@ -182163,6 +182182,7 @@
                     "fetchedAt",
                     "refusal",
                     "skins",
+                    "installs",
                     "withdrawn",
                     "everyInstall"
                   ],
