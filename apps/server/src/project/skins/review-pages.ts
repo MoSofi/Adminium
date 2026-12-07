@@ -7,12 +7,30 @@
  * Playwright is not one of Adminium's own dependencies: an author who wants
  * the drawn review installs it (`npm i -D playwright && npx playwright install
  * chromium`), and the catalog's review CI has it.
+ *
+ * It also opens the customer side wearing one of the app's built-in looks
+ * ({@link openPageWearing}), for `adminium skin new <app> --from <look>` to
+ * read its colours and faces.
  */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { reviewRendered, type ReviewFinding, type ReviewPage } from '@adminium/skin-kit/testing';
+import { reviewRendered, type ReadPage, type ReviewFinding, type ReviewPage } from '@adminium/skin-kit/testing';
+
+import type { ReleasedApp } from './released-app.js';
+
+export interface LookPageOptions {
+  app: ReleasedApp;
+  /** The look's id, one of the contract's `looks`. */
+  look: string;
+  /** A folder of add-on packages the app needs. */
+  addOnsDir?: string;
+  onStep?: (text: string) => void;
+}
+
+/** Opens a released app's customer home wearing a built-in look (`look-page.ts`); the CLI's tests stand in for it. */
+export type OpenLookPage = (opts: LookPageOptions) => Promise<{ page: ReadPage; close: () => Promise<void> }>;
 
 export interface SkinPagesOptions {
   customerUrl: string;
@@ -96,4 +114,28 @@ export async function runSkinPages(opts: SkinPagesOptions): Promise<SkinPagesRes
     await browser.close();
   }
   return { findings, shots };
+}
+
+/**
+ * The customer side's home in Chromium (desktop, light), once the app says it
+ * wears the built-in look `look` (`data-look`, or `data-skin`, on `<html>`).
+ * Throws when it never does: a release that doesn't read `look` from its
+ * config draws its default look, and a copy of that is not what was asked for.
+ */
+export async function openPageWearing(customerUrl: string, look: string): Promise<{ page: ReadPage; close: () => Promise<void> }> {
+  const browser = await (await chromium()).launch({ args: ['--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=<-loopback>;127.0.0.1;localhost'] });
+  try {
+    const context = await browser.newContext({ viewport: VIEWS[0].viewport, colorScheme: 'light', bypassCSP: true });
+    const page = await context.newPage();
+    await page.goto(customerUrl, { waitUntil: 'networkidle', timeout: 45_000 });
+    try {
+      await page.waitForSelector(`html[data-look="${look}"], html[data-skin="${look}"]`, { timeout: 10_000 });
+    } catch {
+      throw new Error(`The shop never said it wears "${look}" (data-look on <html>): this release may not take a look from its config yet. Nothing was written.`);
+    }
+    return { page, close: () => browser.close() };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
 }
