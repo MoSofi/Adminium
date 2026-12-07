@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SKIN'S FONTS, fetched for `use_font` (plan 86 S3).
+ * A SKIN'S FONTS, fetched for `use_font`.
  *
  * A skin brings OFL fonts only, carried in the package with their licence
  * text beside them, each named in `SOURCES.txt` with the upstream file's

@@ -248,7 +248,7 @@ export function createStarter(host: StarterHost): Starter {
           return fail('make', `The approval could not be kept: ${error instanceof Error ? error.message : String(error)}`);
         }
         if (commit !== null) keepCommit(host.root, app.repo, app.version, commit, host.log);
-        // Where the copy came from (plan 86 Q15 B): the skins of that app are offered to it while its contract fits.
+        // Where the copy came from: the skins of that app are offered to it while its contract fits.
         try {
           keepOrigin(host.root, job.newKey, { app: app.key, version: app.version });
         } catch (error) {

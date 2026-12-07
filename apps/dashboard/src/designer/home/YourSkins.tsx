@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * "Your skins" on Designer Home (plan 86 S1, S2): each app installed here
+ * "Your skins" on Designer Home: each app installed here
  * whose shop takes a skin, the skin sessions made for it, and "Make a skin".
  *
  * A skin starts from a blank (the app's own look as ground), a copy of a skin

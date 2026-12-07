@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A skin session's work area (plan 86 S4, S5) and "Your skins" on Designer
- * Home (S1, S2): the shop wearing the skin as this person's draft, the
+ * A skin session's work area and "Your skins" on Designer
+ * Home: the shop wearing the skin as this person's draft, the
  * panel drawn from the skin and its review, "Fix it" in the person's place,
- * Use on this shop through the upload and E3, and a skin started from a copy.
+ * Use on this shop through the upload and "use", and a skin started from a copy.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a person does with a skin (plan 86 S5, comp D1 C8):
+ * What a person does with a skin:
  *
  *  - **Use on this shop**: the shop's own package (a `local-` key, its version
  *    moved on when that version is already here), uploaded and used on the
- *    install the session previews (E3). On a server where the operator checks
+ *    install the session previews. On a server where the operator checks
  *    packages first, it waits for that check.
  *  - **Download package**: the same package, saved.
- *  - **Submit to the catalog** (N18): the catalog package saved, then the
+ *  - **Submit to the catalog**: the catalog package saved, then the
  *    site's submit page opened with the app and name filled; the person adds
  *    the file there (no site fills another site's file field). Only when the
  *    catalog's check has nothing that must be fixed.
@@ -18,7 +18,7 @@ import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { designerApi, type DesignerSession, type SkinState } from '../api.js';
 
-/** The site's submit page (N18). */
+/** The site's submit page. */
 export const SUBMIT_URL = 'https://adminium.dev/skins/submit/';
 
 function save(fileName: string, base64: string): void {

@@ -29,6 +29,18 @@ export type ChangeView =
   | { kind: 'role'; role: string; isNew: boolean; rights?: RoleRights }
   | { kind: 'call'; screen: string };
 
+/** A skin on the card: every word the server's. */
+export interface OfferedSkin {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  /** Installed here (can be previewed and started from), or the catalog's (installed from Studio first). */
+  source: 'installed' | 'catalog';
+  line?: string;
+  own?: true;
+}
+
 export type DesignerCard =
   | {
       id: string;
@@ -114,13 +126,13 @@ export type DesignerCard =
   | {
       id: string;
       /**
-       * Skins that already fit the shop, offered before a new look is made (plan 86 S7). Every word is the server's: the
+       * Skins that already fit the shop, offered before a new look is made. Every word is the server's: the
        * model asked with no key. A pick installs nothing here: the page takes the person to Studio › Add-ons › Skins, or
        * opens a skin session copying an installed one.
        */
       type: 'skins';
       app: string;
-      skins: import('./skin/offer.js').OfferedSkin[];
+      skins: OfferedSkin[];
     }
   | {
       id: string;

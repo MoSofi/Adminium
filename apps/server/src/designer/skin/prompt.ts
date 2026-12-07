@@ -147,7 +147,7 @@ export async function skinSystem(deps: SkinPromptDeps, session: DesignerSession)
   const guides = (references ?? '').split('\n').filter((line) => line.startsWith('| `references/guides/shop-skins--') && !/for-an-app|moving-a-server/.test(line));
   const index = guides.length === 0 ? '' : `\n\n===== Guides (read one with read_reference, by its name) =====\n${guides.map((line) => `- adminium-skin/${(/`([^`]+)`/.exec(line)?.[1] ?? '')}`).join('\n')}`;
   const app = contract === null ? `The app ${session.appKey} serves no skin contract now: its customer side is not running here, or takes no skin. Tell the person so, and write nothing.` : contractInWords(contract);
-  // A skin still the blank it started as: the skins that fit are offered first (S7).
+  // A skin still the blank it started as: the skins that fit are offered first.
   const offer = session.skin?.from.kind === 'blank' ? `\n- ${OFFER_SKIN_LINE}` : '';
   return `${preamble}${offer}${index}\n\n===== The app's skin contract =====\n${app}\n\n===== The skin now =====\n${skinNow(deps.root, session)}`;
 }

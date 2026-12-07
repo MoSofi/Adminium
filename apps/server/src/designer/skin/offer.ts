@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * SKINS OFFERED BEFORE ONE IS MADE (plan 86 S7, the owner's addition of
- * 2026-12-06): a new look costs time and tokens, and a skin that already fits
- * may be what the person wants.
+ * SKINS OFFERED BEFORE ONE IS MADE: a new look costs time and tokens, and a
+ * skin that already fits may be what the person wants.
  *
  * `offer_skin` puts the skins that fit an app on a card: those installed on
  * this server, and the catalog's (the list this server last read from
@@ -10,11 +9,11 @@
  * the card is the server's; the model asks with no key. The card installs
  * nothing: "Use it" takes the person to Studio › Add-ons › Skins, where a
  * skin is installed and used as any is; "Start from this one" opens a skin
- * session copying an installed one (S2); "Make a new one" goes on. One offer
+ * session copying an installed one; "Make a new one" goes on. One offer
  * a session, by its transcript.
  *
  * A "Start with an app" copy has a key of its own; its origin is recorded
- * (Q15 B), so the skins of the app it was copied from are offered while the
+ *, so the skins of the app it was copied from are offered while the
  * copy still serves a contract they fit.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,6 +23,7 @@ import { fitProblem, KIT_VERSION, type SkinContract } from '@adminium/skin-kit';
 
 import { pickLocalized } from '../../add-ons/catalog.js';
 import type { SkinsCatalog } from '../../skins/catalog.js';
+import type { OfferedSkin } from '../cards.js';
 import type { DesignerSession } from '../session-store.js';
 import type { Actor, DesignerTool, ToolOutcome } from '../tool-types.js';
 import { plainWords } from '../untrusted.js';
@@ -33,19 +33,7 @@ export const OFFER_SKIN = 'offer_skin';
 /** The most skins on one card. */
 export const SKINS_OFFERED_MAX = 6;
 
-/** A skin on the card: every word the server's. */
-export interface OfferedSkin {
-  key: string;
-  version: string;
-  name: string;
-  author: string;
-  /** Installed here (can be previewed and started from), or the catalog's (installed from Studio first). */
-  source: 'installed' | 'catalog';
-  line?: string;
-  own?: true;
-}
-
-/** Where the Designer keeps the app each "Start with an app" copy came from (Q15 B). */
+/** Where the Designer keeps the app each "Start with an app" copy came from. */
 const ORIGINS_FILE = join('.adminium', 'designer', 'origins.json');
 
 export function readOrigins(root: string): Record<string, { app: string; version: string }> {

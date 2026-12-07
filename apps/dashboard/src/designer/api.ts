@@ -50,7 +50,7 @@ export interface DesignerSession {
   version: number | null;
   createdApp: boolean;
   tokens: { in: number; out: number };
-  /** A skin session (plan 86): its own prompt, tools and panel. Absent for an app's. */
+  /** A skin session: its own prompt, tools and panel. Absent for an app's. */
   kind?: 'skin';
   skin?: { folder: string; app: string; contract: string; address: string | null; from: { kind: 'blank' | 'built-in' | 'installed' | 'catalog' | 'own'; key?: string; version?: string } };
 }
@@ -314,7 +314,7 @@ export type DesignerCard =
   | { id: string; type: 'add-on'; key: string; name: string; version: string | null; line: string; listOff?: true; here?: true; tables?: number }
   /** A published app that already does what was asked for, offered before one is built. A yes opens the Apps page on it. `copy`: this server can also copy it into the project to be changed. */
   | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
-  /** Skins that already fit the shop, offered before a new look is made (plan 86 S7). */
+  /** Skins that already fit the shop, offered before a new look is made. */
   | { id: string; type: 'skins'; app: string; skins: { key: string; version: string; name: string; author: string; source: 'installed' | 'catalog'; line?: string; own?: true }[] }
   | {
       id: string;
@@ -967,13 +967,13 @@ export const designerApi = {
   setOwnerPassword: (input: { email: string; password: string }) => api.post<{ email: string }>(`${BASE}/owner-password`, input),
   skinApps: () => api.get<{ apps: SkinApp[] }>(`${BASE}/skins`),
   skinState: (id: string, catalog: boolean) => api.get<SkinState>(`${BASE}/sessions/${id}/skin${catalog ? '?catalog=true' : ''}`),
-  /** Stage the skin as this person's draft for one surface of the install (E1), then open a preview wearing it. */
+  /** Stage the skin as this person's draft for one surface of the install, then open a preview wearing it. */
   stageSkinDraft: (address: string, surface: string, files: Record<string, string>) =>
     api.put<{ draftId: string; bytes: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/skin-draft`, { files }),
   previewSkinDraft: (address: string, surface: string, draft: string) =>
     api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/preview`, { skin: { draft } }),
   packSkin: (id: string, kind: 'private' | 'catalog') => api.post<{ fileName: string; key: string; version: string; integrity: string; tarball: string }>(`${BASE}/sessions/${id}/skin/pack`, { kind }),
-  /** The shop's own package, uploaded as a sideload (the route checks its sha512), then used on the install (E3). */
+  /** The shop's own package, uploaded as a sideload (the route checks its sha512), then used on the install. */
   uploadSkin,
   useSkin: (key: string, version: string, address: string) =>
     api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: [address] }),

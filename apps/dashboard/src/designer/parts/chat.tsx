@@ -956,7 +956,7 @@ export function AppOfferCard({
 export const SKINS_PAGE = '/studio/add-ons#skins';
 
 /**
- * Skins that already fit the shop (plan 86 S7): each with "Use it" (installed and used in Studio › Add-ons › Skins)
+ * Skins that already fit the shop: each with "Use it" (installed and used in Studio › Add-ons › Skins)
  * and, for one installed here, "Start from this one" (a skin session copying it); or a new look of their own.
  */
 export function SkinsOfferCard({
