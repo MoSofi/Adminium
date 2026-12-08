@@ -45,6 +45,7 @@ import { mandatoryAt } from '../../public-api/relative-filters.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { shopperAsks } from '../../public-api/shopper.js';
 import type { Switches } from '../../public-api/switches.js';
+import type { SiteReadCache } from '../../sites/read-cache.js';
 import type { SiteScopes } from '../../sites/scope.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
@@ -72,6 +73,8 @@ export interface SitesDoorDeps {
   /** The settings an entry may need on. */
   switches: Pick<Switches, 'isOn'>;
   now?: () => number;
+  /** What the door keeps of its answers; absent, nothing is kept. */
+  cache?: SiteReadCache | undefined;
   /** Tests: a lower ceiling than {@link SITE_READS_A_MINUTE}. */
   readsAMinute?: number;
 }
@@ -202,6 +205,15 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
 
     /** The rows read through the entry, with one more mandatory condition when asked; null when the reader refuses the question. */
     async function read(found: Opened, params: ListParams, more: RecordFilter | null = null): Promise<{ rows: Row[]; next: string | null } | null> {
+      const key = JSON.stringify([found.scope.appKey, found.table.id, params, more]);
+      const kept = deps.cache?.get(key, found.scope.connectionId, found.table.id) as { rows: Row[]; next: string | null } | undefined;
+      if (kept !== undefined) return kept;
+      const answer = await readNow(found, params, more);
+      if (answer !== null) deps.cache?.keep(key, found.scope.connectionId, found.table.id, answer);
+      return answer;
+    }
+
+    async function readNow(found: Opened, params: ListParams, more: RecordFilter | null): Promise<{ rows: Row[]; next: string | null } | null> {
       const { resource, view, table, handle, scope } = found;
       const fixed = mandatoryAt(resource.where, table, scope.timezone);
       const mandatory = combinePredicates(fixed, more) ?? more;

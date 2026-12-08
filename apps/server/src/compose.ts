@@ -567,6 +567,7 @@ import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
 import { useSites } from './sites/document.js';
+import { createSiteReadCache } from './sites/read-cache.js';
 import { createSiteScopes } from './sites/scope.js';
 
 /**
@@ -4689,6 +4690,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     }),
   );
   // THE SITE DOOR (`/x/sites/api/`): what a site's page reads, gated per request like the pages door (`routes/sites-door/`).
+  const siteReads = createSiteReadCache();
+  app.decorate('sitesDoor', {
+    onRecordEvent(event: { connectionId: string; table: { id: string } }) {
+      siteReads.forget(event.connectionId, event.table.id);
+    },
+  });
   await app.register(
     sitesDoorRoutes({
       meta,
@@ -4706,6 +4713,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       viewFor: (connectionId) => publicViews.viewFor(connectionId),
       data: (connectionId) => manager.data(connectionId),
       switches: publicSwitches,
+      cache: siteReads,
     }),
   );
   // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).

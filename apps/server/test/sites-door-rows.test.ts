@@ -27,6 +27,7 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { createSwitches } from '../src/public-api/switches.js';
 import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
 import { useSites } from '../src/sites/document.js';
+import { createSiteReadCache, SITE_READ_MS } from '../src/sites/read-cache.js';
 import { createSiteScopes } from '../src/sites/scope.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { shopManifest } from './fixtures/cards-kit/index.js';
@@ -116,7 +117,8 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     }
   });
 
-  async function serve(surface: HostedSurface): Promise<void> {
+  let clock = 0;
+  async function serve(surface: HostedSurface, cache = false): Promise<void> {
     const views = createPublicViews(h.meta);
     door = Fastify();
     door.setValidatorCompiler(validatorCompiler);
@@ -139,6 +141,7 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
         viewFor: views.viewFor,
         data: (connectionId) => h.manager.data(connectionId),
         switches: createSwitches(async (connectionId) => (await h.manager.data(connectionId)).db),
+        ...(cache ? { cache: createSiteReadCache({ now: () => clock }) } : {}),
       }),
     );
     await door.ready();
@@ -247,6 +250,17 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
       expect(answer.statusCode, `${kind} ${query}`).toBe(400);
       expect(answer.json()).toEqual({ state: 'refused' });
     }
+  });
+
+  it.skipIf(!available)('keeps an answer for its time: a write made around every door is seen when it is up', async () => {
+    await installed();
+    clock = 0;
+    await serve(siteSide(`k-${dialect}`, true), true);
+    expect(names((await get('products')).json())).toEqual(['Apple cake', 'Brioche']);
+    await h.rows("UPDATE shop_products SET name = 'Almond cake' WHERE name = 'Apple cake'");
+    expect(names((await get('products')).json())).toEqual(['Apple cake', 'Brioche']);
+    clock = SITE_READ_MS;
+    expect(names((await get('products')).json())).toEqual(['Almond cake', 'Brioche']);
   });
 
   it.skipIf(!available)('says "not available" for an entry not opened to the site, an unpublished site and sites off', async () => {
