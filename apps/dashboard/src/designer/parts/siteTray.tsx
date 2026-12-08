@@ -41,7 +41,7 @@ export function leftOutWhy(reason: LeftOutReason): string {
     case 'map':
       return t('designer:template.why.map', 'source maps are not kept');
     case 'zip':
-      return t('designer:template.why.zip', 'a zip inside the template is not opened');
+      return t('designer:template.why.zip', 'a zip inside the HTML site is not opened');
     case 'source':
       return t('designer:template.why.source', 'source code that needs a build is not used');
     case 'build-file':
@@ -145,7 +145,7 @@ export function SiteTray({ site }: { site: SiteControl }): ReactNode {
         <div className="flex">
           <div role="status" className="flex max-w-full items-center gap-[7px] rounded-[10px] bg-surface-3 py-1 pe-2 ps-2" data-part="site-reading">
             <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-accent motion-reduce:animate-none" />
-            <span className="text-[12.5px] font-bold leading-[1.6]">{withName(t('designer:template.reading', '{name}: reading the template…', { name: it.name }), it.name)}</span>
+            <span className="text-[12.5px] font-bold leading-[1.6]">{withName(t('designer:template.reading', '{name}: reading the HTML site…', { name: it.name }), it.name)}</span>
           </div>
         </div>
       ) : it.phase === 'uploading' ? (
@@ -173,7 +173,7 @@ export function SiteTray({ site }: { site: SiteControl }): ReactNode {
                     <span className="font-semibold text-fg-muted">
                       <span aria-hidden="true"> · </span>
                       {it.attachment === undefined ? (
-                        t('designer:template.siteWord', 'site template')
+                        t('designer:template.siteWord', 'HTML site')
                       ) : (
                         <>
                           {t('designer:template.pages', '{count, plural, one {# page} other {# pages}}', { count: it.attachment.pages ?? 0 })}

@@ -59,11 +59,11 @@ const section = (sheet: HTMLElement, title: RegExp) => within(sheet).getByRole('
 describe('the plan card in the chat', () => {
   it('sums the plan up with each count said in its own number', () => {
     draw();
-    const card = screen.getByRole('group', { name: 'Your template, as an app' });
+    const card = screen.getByRole('group', { name: 'Your HTML site, as an app' });
     expect(card.textContent).toContain('From harbor-bakery: 5 tables, 2 forms, 3 things to decide, 6 links to fill.');
     cleanup();
     draw({ card: SMALL });
-    expect(screen.getByRole('group', { name: 'Your template, as an app' }).textContent).toContain('From corner-cafe: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
+    expect(screen.getByRole('group', { name: 'Your HTML site, as an app' }).textContent).toContain('From corner-cafe: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
   });
 
   it('draws the template’s words as text, never as markup', async () => {
@@ -102,7 +102,7 @@ describe('the sheet', () => {
     draw();
     const { user, sheet } = await openSheet();
     const tables = section(sheet, /What becomes a table/);
-    const shows = section(sheet, /What the template shows/);
+    const shows = section(sheet, /What the HTML site shows/);
     expect(tables.getAttribute('aria-expanded')).toBe('true');
     expect(shows.getAttribute('aria-expanded')).toBe('false');
     expect(document.getElementById(shows.getAttribute('aria-controls') ?? '')?.hidden).toBe(true);
@@ -129,8 +129,8 @@ describe('the sheet', () => {
     const products = within(sheet).getByRole('button', { name: /^Products ?: name, price, picture and 4 more$/ });
     expect(products.textContent).toBe('Products: name, price, picture and 4 more');
     expect(sheet.textContent).toContain('Shown on Home, Menu, Product');
-    expect(sheet.textContent).toContain('12 sample rows from the template, 4 made up');
-    expect(sheet.textContent).toContain('4 sample rows from the template');
+    expect(sheet.textContent).toContain('12 sample rows from the HTML site, 4 made up');
+    expect(sheet.textContent).toContain('4 sample rows from the HTML site');
     expect(sheet.textContent).toContain('3 sample rows, made up');
     expect(sheet.textContent).toContain('No sample rows');
     expect(products.getAttribute('aria-expanded')).toBe('false');
@@ -229,7 +229,7 @@ describe('the sheet', () => {
   it('takes out the empty links unless told not to, and a bad address stops Build with its reason', async () => {
     const { onSend } = draw();
     const { user, sheet } = await openSheet();
-    await user.click(section(sheet, /What the template shows/));
+    await user.click(section(sheet, /What the HTML site shows/));
     const takeOut = within(sheet).getByRole('switch', { name: 'Take out the links I leave empty' });
     expect(takeOut.getAttribute('aria-checked')).toBe('true');
     await user.click(takeOut);
@@ -241,11 +241,11 @@ describe('the sheet', () => {
     await user.type(instagram, 'instagram.com/harbor');
     // Not said while it is being typed.
     expect(within(sheet).queryByText(/Use an address that starts with/)).toBeNull();
-    await user.click(section(sheet, /What the template shows/));
+    await user.click(section(sheet, /What the HTML site shows/));
     await user.click(within(sheet).getByRole('button', { name: 'Build this' }));
     expect(onSend).not.toHaveBeenCalled();
     // The section opens again, the box says why and takes the focus.
-    expect(section(sheet, /What the template shows/).getAttribute('aria-expanded')).toBe('true');
+    expect(section(sheet, /What the HTML site shows/).getAttribute('aria-expanded')).toBe('true');
     expect(instagram.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(instagram.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Use an address that starts with https://, mailto: or tel:, or a page of the app like /about.');
     expect(document.activeElement).toBe(instagram);
@@ -255,7 +255,7 @@ describe('the sheet', () => {
     expect(instagram.getAttribute('aria-invalid')).toBeNull();
     await user.type(within(sheet).getByRole('textbox', { name: 'Careers' }), 'mailto:jobs@harbor.example');
     await user.type(within(sheet).getByRole('textbox', { name: '“Learn more” on About' }), '/about');
-    expect(section(sheet, /What the template shows/).textContent).toContain('3 of 6 links empty');
+    expect(section(sheet, /What the HTML site shows/).textContent).toContain('3 of 6 links empty');
     await user.click(within(sheet).getByRole('button', { name: 'Build this' }));
     expect(onSend).toHaveBeenCalledWith({ ...START, links: { ...START.links, instagram: 'https://instagram.com/harbor', careers: 'mailto:jobs@harbor.example', 'learn-about': '/about' }, takeOutEmpty: false });
   });
@@ -264,7 +264,7 @@ describe('the sheet', () => {
     const { onSend } = draw();
     const { user, sheet } = await openSheet();
     await user.click(within(sheet).getByRole('checkbox', { name: 'Make Subscribers a table' }));
-    await user.click(section(sheet, /What the template shows/));
+    await user.click(section(sheet, /What the HTML site shows/));
     await user.click(within(within(sheet).getByRole('radiogroup', { name: 'Search' })).getByRole('radio', { name: /^Leave out/ }));
     await user.click(section(sheet, /Added to the project/));
     await user.click(within(sheet).getByRole('checkbox', { name: /^Tailwind CSS/ }));
@@ -424,7 +424,7 @@ describe('once it is sent', () => {
     expect(screen.getByRole('status').textContent).toBe('Building from the plan…');
     expect(screen.queryByRole('button')).toBeNull();
     view.rerender(<TemplatePlanCard card={BAKERY_PLAN} answered closed answer={answer} busy={false} onSend={() => undefined} />);
-    const card = screen.getByRole('group', { name: 'Your template, as an app, answered' });
+    const card = screen.getByRole('group', { name: 'Your HTML site, as an app, answered' });
     expect(card.textContent).toContain('Answered');
     expect(card.textContent).toContain('Built: 4 tables, 2 forms. Also built: Card payments. Replaced: Search. Left out: Chat widget.');
     expect(within(card).queryByRole('button')).toBeNull();
@@ -432,23 +432,23 @@ describe('once it is sent', () => {
 
   it('says “Left out: nothing.” and leaves out a line with nothing in it', () => {
     draw({ card: SMALL, answered: true, closed: true, answer: { tables: ['dishes'], decisions: { chat: 'build' } } });
-    expect(screen.getByRole('group', { name: 'Your template, as an app, answered' }).textContent).toContain('Built: 1 table, 1 form. Also built: Chat widget. Left out: nothing.');
+    expect(screen.getByRole('group', { name: 'Your HTML site, as an app, answered' }).textContent).toContain('Built: 1 table, 1 form. Also built: Chat widget. Left out: nothing.');
     expect(screen.queryByText(/Replaced:/)).toBeNull();
   });
 
   it('says changes were sent, in the person’s words, while the turn runs and after', () => {
     const answer = { ...START, changes: 'Keep <b>Categories</b>.' };
     const { view } = draw({ answered: true, answer });
-    const card = screen.getByRole('group', { name: 'Your template, as an app, answered' });
+    const card = screen.getByRole('group', { name: 'Your HTML site, as an app, answered' });
     expect(card.textContent).toContain('You asked for changes to the plan: Keep <b>Categories</b>.');
     expect(screen.queryByRole('status')).toBeNull();
     view.rerender(<TemplatePlanCard card={BAKERY_PLAN} answered closed answer={answer} busy={false} onSend={() => undefined} />);
-    expect(screen.getByRole('group', { name: 'Your template, as an app, answered' }).textContent).toContain('You asked for changes to the plan:');
+    expect(screen.getByRole('group', { name: 'Your HTML site, as an app, answered' }).textContent).toContain('You asked for changes to the plan:');
   });
 
   it('says no answer was given when its turn ended without one', () => {
     draw({ closed: true });
-    const card = screen.getByRole('group', { name: 'Your template, as an app, answered' });
+    const card = screen.getByRole('group', { name: 'Your HTML site, as an app, answered' });
     expect(card.textContent).toContain('No answer was given.');
     expect(within(card).queryByRole('button')).toBeNull();
   });

@@ -197,10 +197,10 @@ function answeredLine(card: PlanCard, said: TemplatePlanAnswer): string {
 /** The card collapsed once it is answered, or once its turn ended without an answer. */
 function AnsweredPlan({ card, children }: { card: PlanCard; children: ReactNode }): ReactNode {
   return (
-    <div role="group" aria-label={t('designer:plan.answeredLabel', 'Your template, as an app, answered')} data-card-id={card.id} tabIndex={-1} className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 text-[12.5px] leading-normal outline-none">
+    <div role="group" aria-label={t('designer:plan.answeredLabel', 'Your HTML site, as an app, answered')} data-card-id={card.id} tabIndex={-1} className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 text-[12.5px] leading-normal outline-none">
       <div className="flex items-center gap-2">
         <LayoutTemplate aria-hidden="true" className="size-[15px] shrink-0 text-accent" />
-        <span className="flex-1 text-[13px] font-bold text-fg">{t('designer:plan.title', 'Your template, as an app')}</span>
+        <span className="flex-1 text-[13px] font-bold text-fg">{t('designer:plan.title', 'Your HTML site, as an app')}</span>
         <span className="text-[10.5px] font-bold uppercase tracking-[.05em] text-fg-subtle">{t('designer:plan.answeredMark', 'Answered')}</span>
       </div>
       {children}
@@ -293,7 +293,7 @@ export function TemplatePlanCard({
     onSend(value);
   };
   return (
-    <CardShell cardId={card.id} icon={<LayoutTemplate className="size-[15px]" />} title={t('designer:plan.title', 'Your template, as an app')}>
+    <CardShell cardId={card.id} icon={<LayoutTemplate className="size-[15px]" />} title={t('designer:plan.title', 'Your HTML site, as an app')}>
       <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">
         {fill(summary, [
           [
@@ -680,7 +680,7 @@ function PlanSheet({
     const linksState = card.links.length === 0 ? null : emptyLinks === 0 ? t('designer:plan.linksFilled', 'all links filled') : t('designer:plan.linksEmpty', '{empty} of {total, plural, one {# link} other {# links}} empty', { empty: emptyLinks, total: card.links.length });
     shownSections.push({
       key: 'shows',
-      title: t('designer:plan.showsTitle', 'What the template shows'),
+      title: t('designer:plan.showsTitle', 'What the HTML site shows'),
       state: linksState === null ? worksState : `${worksState} · ${linksState}`,
       count: rows.length === 0 ? null : monoCount(t('designer:plan.showsCount', '{count} to decide', { count: rows.length }), rows.length),
       warn: true,
@@ -916,9 +916,9 @@ function PlanSheet({
 /** Where a table's sample rows come from: the template's own, made up, or none. */
 function samplesLine(table: PlanCard['tables'][number]): string {
   if (table.fromTemplate > 0 && table.madeUp > 0) {
-    return t('designer:plan.samplesBoth', '{template, plural, one {# sample row from the template} other {# sample rows from the template}}, {madeUp} made up', { template: table.fromTemplate, madeUp: table.madeUp });
+    return t('designer:plan.samplesBoth', '{template, plural, one {# sample row from the HTML site} other {# sample rows from the HTML site}}, {madeUp} made up', { template: table.fromTemplate, madeUp: table.madeUp });
   }
-  if (table.fromTemplate > 0) return t('designer:plan.samplesTemplate', '{count, plural, one {# sample row from the template} other {# sample rows from the template}}', { count: table.fromTemplate });
+  if (table.fromTemplate > 0) return t('designer:plan.samplesTemplate', '{count, plural, one {# sample row from the HTML site} other {# sample rows from the HTML site}}', { count: table.fromTemplate });
   if (table.madeUp > 0) return t('designer:plan.samplesMadeUp', '{count, plural, one {# sample row, made up} other {# sample rows, made up}}', { count: table.madeUp });
   return t('designer:plan.samplesNone', 'No sample rows');
 }

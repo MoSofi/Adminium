@@ -34,9 +34,9 @@ describe('a page or a stylesheet with a message', () => {
     tray.unmount();
 
     act(() => result.current.add([file('huge.html', 512 * 1024 + 1)]));
-    expect(result.current.refused).toBe('huge.html is over 512 KB, larger than a page of a site template is.');
+    expect(result.current.refused).toBe('huge.html is over 512 KB, larger than a page of an HTML site is.');
     act(() => result.current.add([file('huge.css', 1024 * 1024 + 1)]));
-    expect(result.current.refused).toBe('huge.css is over 1 MB, larger than a stylesheet of a site template is.');
+    expect(result.current.refused).toBe('huge.css is over 1 MB, larger than a stylesheet of an HTML site is.');
     expect(result.current.files).toHaveLength(3);
   });
 

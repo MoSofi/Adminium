@@ -32,7 +32,7 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const ACCEPT = [...IMAGE_TYPES, '.csv', 'text/csv', '.woff2', 'font/woff2', '.md', '.markdown', 'text/markdown', '.html', '.htm', 'text/html', '.css', 'text/css', '.zip', 'application/zip', 'application/x-zip-compressed'].join(',');
 
 /** Why a site template's zip or folder is not taken: the operator keeps uploads to the Designer off. */
-const siteOffWords = (): string => t('designer:ownCode.siteOff', 'Site templates are turned off on this server by its operator.');
+const siteOffWords = (): string => t('designer:ownCode.siteOff', 'HTML sites are turned off on this server by its operator.');
 
 /** What a file with a message is; a site template (a zip) waits apart from the others. */
 export type AttachKind = 'image' | 'csv' | 'font' | 'doc' | 'html' | 'css' | 'site';
@@ -262,7 +262,7 @@ export function useAttach(
         continue;
       }
       if (kind === null) {
-        why = t('designer:attach.wrongKind', 'Only a picture (PNG, JPEG, WebP or GIF), a CSV file, a font (.woff2), a Markdown file (.md), an HTML or a CSS file, or a site template (.zip) can be attached.');
+        why = t('designer:attach.wrongKind', 'Only a picture (PNG, JPEG, WebP or GIF), a CSV file, a font (.woff2), a Markdown file (.md), an HTML or a CSS file, or an HTML site (.zip) can be attached.');
       } else if (next.length + (siteHeld.current === null ? 0 : 1) >= MAX_FILES) {
         why = t('designer:attach.tooMany', 'Up to {count} files go with one message.', { count: MAX_FILES });
       } else if (kind === 'image' && file.size > MAX_IMAGE_BYTES) {
@@ -274,9 +274,9 @@ export function useAttach(
       } else if (kind === 'doc' && file.size > MAX_DOC_BYTES) {
         why = t('designer:attach.docTooLarge', 'That document is over 200 KB. Attach a shorter one, or paste the part that matters into the message.');
       } else if (kind === 'html' && file.size > MAX_PAGE_BYTES) {
-        why = t('designer:attach.pageTooLarge', '{name} is over 512 KB, larger than a page of a site template is.', { name: file.name });
+        why = t('designer:attach.pageTooLarge', '{name} is over 512 KB, larger than a page of an HTML site is.', { name: file.name });
       } else if (kind === 'css' && file.size > MAX_STYLESHEET_BYTES) {
-        why = t('designer:attach.stylesheetTooLarge', '{name} is over 1 MB, larger than a stylesheet of a site template is.', { name: file.name });
+        why = t('designer:attach.stylesheetTooLarge', '{name} is over 1 MB, larger than a stylesheet of an HTML site is.', { name: file.name });
       } else {
         seq.current += 1;
         next.push({ key: `f${String(seq.current)}`, file, kind, preview: kind === 'image' ? URL.createObjectURL(file) : null });
@@ -491,7 +491,7 @@ export function AttachMenu({
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-[13px] font-bold leading-[1.45] text-fg">{t('designer:attach.files', 'Files from your computer…')}</span>
               <span className="whitespace-normal text-[11.5px] font-medium leading-[1.45] text-fg-muted">
-                {t('designer:attach.filesHelp', 'A picture, a CSV, font or Markdown file, an HTML or CSS file, or a site template (.zip)')}
+                {t('designer:attach.filesHelp', 'A picture, a CSV, font or Markdown file, an HTML or CSS file, or an HTML site (.zip)')}
               </span>
             </span>
           </DropdownMenuItem>
@@ -500,7 +500,7 @@ export function AttachMenu({
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className={`text-[13px] font-bold leading-[1.45] ${state.siteOff ? 'text-fg-subtle' : 'text-fg'}`}>{t('designer:attach.folder', 'A folder…')}</span>
               <span className="whitespace-normal text-[11.5px] font-medium leading-[1.45] text-fg-muted">
-                {state.siteOff ? siteOffWords() : t('designer:attach.folderHelp', 'A site template, as a folder')}
+                {state.siteOff ? siteOffWords() : t('designer:attach.folderHelp', 'An HTML site, as a folder')}
               </span>
             </span>
           </DropdownMenuItem>
@@ -526,12 +526,12 @@ export function AttachMenu({
                 }}
               >
                 <span className="flex min-w-0 flex-1 items-start justify-between gap-2">
-                  <span className="text-[13px] font-bold leading-[1.45] text-fg">{t('designer:attach.templates', 'A site template in this project')}</span>
+                  <span className="text-[13px] font-bold leading-[1.45] text-fg">{t('designer:attach.templates', 'An HTML site in this project')}</span>
                   <ChevronDown aria-hidden="true" className={`mt-0.5 size-3.5 shrink-0 text-fg-subtle transition-transform motion-reduce:transition-none ${templatesOpen ? 'rotate-180' : ''}`} />
                 </span>
               </DropdownMenuItem>
               {templatesOpen ? (
-                <DropdownMenuGroup aria-label={t('designer:attach.templatesList', 'Site templates in this project')} className="flex flex-col ps-7">
+                <DropdownMenuGroup aria-label={t('designer:attach.templatesList', 'HTML sites in this project')} className="flex flex-col ps-7">
                   {usable.map((entry) => (
                     <DropdownMenuItem key={entry.name} className={`${item} items-center gap-2 [&_svg]:size-3.5 [&_svg]:text-fg-subtle`} icon={<Folder />} onSelect={() => state.site.addProject(entry.name)}>
                       <span dir="ltr" className="whitespace-nowrap font-mono text-[12.5px] font-semibold">

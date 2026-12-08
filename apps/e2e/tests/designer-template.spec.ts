@@ -575,9 +575,9 @@ test('a template in the project’s site-templates is offered on Home and in the
   await page.goto(sessionUrl.replace(/\/design\/ds_[0-9a-z]{24}$/, '/design'));
   await expect(page.getByRole('heading', { name: 'What do you want to build?' })).toBeVisible();
   const note = page.locator('[data-part="template-note"]');
-  await expect(note).toHaveText('Downloads was not copied in as a site template: Downloads holds more than 1,000 files and folders.');
-  const card = page.getByRole('region', { name: 'Site templates in this project' });
-  await expect(card).toContainText('There are site templates in this project.');
+  await expect(note).toHaveText('Downloads was not copied in as an HTML site: Downloads holds more than 1,000 files and folders.');
+  const card = page.getByRole('region', { name: 'HTML sites in this project' });
+  await expect(card).toContainText('There are HTML sites in this project.');
   await expect(card.getByRole('listitem')).toHaveText(['bad name!: rename this folder to use it (letters, digits, space, . _ -)', 'harbor-bakeryStart from it', 'studio-oneStart from it']);
   await bothThemes(page, 'the site templates on Home', testInfo);
   await note.getByRole('button', { name: 'Dismiss' }).click();
@@ -588,7 +588,7 @@ test('a template in the project’s site-templates is offered on Home and in the
   const box = page.getByRole('textbox', { name: 'Describe your app' });
   await expect(box).toHaveValue('Make an app from harbor-bakery.');
   await expect(box).toBeFocused();
-  await expect(page.locator('[data-part="site-chip"]')).toHaveText('harbor-bakery · site template');
+  await expect(page.locator('[data-part="site-chip"]')).toHaveText('harbor-bakery · HTML site');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/design\/ds_[0-9a-z]{24}$/);
   await expect(page.getByText('I listed your template’s files.')).toBeVisible({ timeout: 120_000 });
@@ -598,10 +598,10 @@ test('a template in the project’s site-templates is offered on Home and in the
 
   // On the build page the menu lists the project's templates in place; a second one asks first.
   await page.getByRole('button', { name: 'Attach' }).click();
-  const templates = page.getByRole('menuitem', { name: 'A site template in this project' });
+  const templates = page.getByRole('menuitem', { name: 'An HTML site in this project' });
   await templates.click();
   await expect(templates).toHaveAttribute('aria-expanded', 'true');
-  const names = page.getByRole('group', { name: 'Site templates in this project' }).getByRole('menuitem');
+  const names = page.getByRole('group', { name: 'HTML sites in this project' }).getByRole('menuitem');
   await expect(names).toHaveText(['harbor-bakery', 'studio-one']);
   await bothThemes(page, 'the attach menu with the project’s templates', testInfo);
   await names.filter({ hasText: 'studio-one' }).click();
@@ -634,7 +634,7 @@ test('a model that reads too little at once is told so before anything of the te
   expect(told?.text).toContain(`Tell the person, in these words: "${SMALL_WINDOW}"`);
   expect(told?.text).not.toContain('found by the server');
   expect(told?.text).not.toContain('block-1');
-  await expect(page.getByRole('group', { name: 'Your template, as an app', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Your HTML site, as an app', exact: true })).toHaveCount(0);
   expect(planned()).toEqual([]);
 });
 
@@ -661,7 +661,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await expect(page).toHaveURL(/\/design\/ds_[0-9a-z]{24}$/);
 
   // The plan, asked: the model read what the server found, as data, and named its ids.
-  const plan = page.getByRole('group', { name: 'Your template, as an app', exact: true });
+  const plan = page.getByRole('group', { name: 'Your HTML site, as an app', exact: true });
   await expect(plan).toBeVisible({ timeout: 120_000 });
   await expect(plan).toContainText('From harbor-shop: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
   const facts = claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] === undefined);
@@ -677,7 +677,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await plan.getByRole('button', { name: 'Review the plan…' }).click();
   const sheet = page.getByRole('dialog', { name: 'The plan for harbor-shop' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([/^1What becomes a table/, /^2What the forms do/, /^3What the template shows/, /^4Added to the project/, /^5Anything to change\?/]);
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([/^1What becomes a table/, /^2What the forms do/, /^3What the HTML site shows/, /^4Added to the project/, /^5Anything to change\?/]);
   await expect(sheet.getByRole('checkbox', { name: 'Make Products a table' })).toBeChecked();
   // What the plan opens to visitors, and who edits the tables, said where they are decided.
   const tables = sheet.getByRole('region', { name: 'What becomes a table' });
@@ -686,8 +686,8 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await sheet.getByRole('button', { name: /What the forms do/ }).click();
   await expect(sheet.getByRole('region', { name: 'What the forms do' })).toContainText('Newsletter: writes to Subscribers. Anyone can send it, up to 5 times an hour.');
   await expect(sheet.getByRole('region', { name: 'What the forms do' })).toContainText(/Visitors fill in: email/i);
-  await sheet.getByRole('button', { name: /What the template shows/ }).click();
-  const shows = sheet.getByRole('region', { name: 'What the template shows' });
+  await sheet.getByRole('button', { name: /What the HTML site shows/ }).click();
+  const shows = sheet.getByRole('region', { name: 'What the HTML site shows' });
   await expect(shows.getByRole('radio', { name: /^Replace: pay on delivery/ })).toBeChecked();
   await expect(shows.getByRole('radio', { name: /^Build: a payment link/ })).not.toBeChecked();
   await expect(shows).toContainText('You approve each piece of server code as it is written.');
@@ -718,7 +718,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   releaseBuild();
 
   await expect(page.getByRole('paragraph').filter({ hasText: 'Your template is in the app now, by the plan you approved.' })).toBeVisible({ timeout: 120_000 });
-  const answered = page.getByRole('group', { name: 'Your template, as an app, answered' });
+  const answered = page.getByRole('group', { name: 'Your HTML site, as an app, answered' });
   await expect(answered).toContainText('Built: 1 table, 1 form. Replaced: Card payments. Left out: nothing.');
   // No needs card was shown on the way: the plan's answer was its answer.
   await expect(page.getByRole('group', { name: 'The design needs a few things. Add them?' })).toHaveCount(0);

@@ -195,7 +195,7 @@ describe('a site template on Home', () => {
     act(() => hook.result.current.add([zip('harbor-bakery.zip')]));
     redraw();
     expect(uploads).toHaveLength(0);
-    expect((document.querySelector('[data-part="site-chip"]') as HTMLElement).textContent).toBe('harbor-bakery · site template');
+    expect((document.querySelector('[data-part="site-chip"]') as HTMLElement).textContent).toBe('harbor-bakery · HTML site');
     const ids = hook.result.current.upload(SESSION);
     await vi.waitFor(() => expect(uploads).toHaveLength(1));
     uploads[0]?.resolve(site());

@@ -63,7 +63,7 @@ export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { li
       {note === null ? null : (
         <div role="status" className="mb-3 flex items-start gap-2.5 rounded-[14px] border border-info/25 bg-info-soft px-4 py-3 text-[13px] leading-normal" data-part="template-note">
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-info" />
-          <span className="min-w-0 flex-1 text-pretty">{named(t('designer:template.notCopied', '{name} was not copied in as a site template: {why}', { name: note.name, why: note.why }), note.name)}</span>
+          <span className="min-w-0 flex-1 text-pretty">{named(t('designer:template.notCopied', '{name} was not copied in as an HTML site: {why}', { name: note.name, why: note.why }), note.name)}</span>
           <button
             type="button"
             aria-label={t('designer:template.dismiss', 'Dismiss')}
@@ -75,13 +75,13 @@ export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { li
         </div>
       )}
       {!card ? null : (
-        <section aria-label={t('designer:template.listLabel', 'Site templates in this project')} className="mb-3 flex flex-col gap-1 rounded-[14px] border border-border bg-surface px-[18px] py-4 shadow-sm" data-part="home-templates">
+        <section aria-label={t('designer:template.listLabel', 'HTML sites in this project')} className="mb-3 flex flex-col gap-1 rounded-[14px] border border-border bg-surface px-[18px] py-4 shadow-sm" data-part="home-templates">
           {one !== undefined ? (
             <div className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent">
                 <LayoutTemplate className="size-4" />
               </span>
-              <p className="m-0 min-w-0 flex-[1_1_260px] text-[13px] leading-normal">{named(t('designer:template.oneHere', 'There is a site template in this project: {name}.', { name: one.name }), one.name)}</p>
+              <p className="m-0 min-w-0 flex-[1_1_260px] text-[13px] leading-normal">{named(t('designer:template.oneHere', 'There is an HTML site in this project: {name}.', { name: one.name }), one.name)}</p>
               <button type="button" className={start} onClick={() => onStart(one.name)}>
                 {t('designer:template.startFromIt', 'Start from it')}
               </button>
@@ -92,7 +92,7 @@ export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { li
                 <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent">
                   <LayoutTemplate className="size-4" />
                 </span>
-                <p className="m-0 text-[13px] leading-normal">{t('designer:template.severalHere', 'There are site templates in this project.')}</p>
+                <p className="m-0 text-[13px] leading-normal">{t('designer:template.severalHere', 'There are HTML sites in this project.')}</p>
               </div>
               <ul className="m-0 flex list-none flex-col p-0">
                 {templates.map((entry) => (

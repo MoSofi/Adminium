@@ -133,7 +133,7 @@ describe('a site template', () => {
     const { result } = renderHook(() => useAttach({ siteOff: true }), { wrapper: withInfo(false) });
     expect(result.current.siteOff).toBe(true);
     act(() => result.current.add([zip]));
-    expect(result.current.refused).toBe('Site templates are turned off on this server by its operator.');
+    expect(result.current.refused).toBe('HTML sites are turned off on this server by its operator.');
     expect(result.current.site.current).toBeNull();
   });
 
