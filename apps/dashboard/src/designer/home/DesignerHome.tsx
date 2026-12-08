@@ -38,6 +38,7 @@ import { TopBar } from '../parts/TopBar.js';
 import { IgnoredEnv } from './IgnoredEnv.js';
 import { StartSheet } from './StartSheet.js';
 import { StartWithAnApp } from './StartWithAnApp.js';
+import { StartASite } from '../remix/StartASite.js';
 import { YourApps } from './YourApps.js';
 import { YourSkins } from './YourSkins.js';
 import { examplesAt, nameFromRequest } from './examples.js';
@@ -283,6 +284,7 @@ export function DesignerHome(): ReactNode {
           </div>
 
           {SHOW_START_WITH_AN_APP ? <StartWithAnApp onStart={setStarting} /> : null}
+          <StartASite model={model.picked === null ? null : { connectionId: model.picked.connectionId, model: model.picked.model }} />
           {(yourApps.data?.apps.length ?? 0) > 0 ? <YourApps apps={yourApps.data?.apps ?? []} model={model.picked} target={target} /> : null}
           <YourSkins model={model.picked} />
         </div>

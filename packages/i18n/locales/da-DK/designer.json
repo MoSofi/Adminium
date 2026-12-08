@@ -298,7 +298,11 @@
     "skinStart": "Start fra dette",
     "skinsNew": "Der laves et nyt udseende i stedet.",
     "skinsOpen": "Åbn Studio › Add-ons › Skins",
-    "skinsMake": "Lav et nyt"
+    "skinsMake": "Lav et nyt",
+    "template": "Der findes en webstedsskabelon til det: {name}",
+    "templateSends": "Remix den for at gøre den til dit eget websted: du ser, hvad den viser og tager imod, før noget bliver lavet, og der bruges ingen AI på at bygge den.",
+    "templateYes": "Du valgte at remixe {name}.",
+    "templateRemix": "Remix {name}"
   },
   "step": {
     "addOns": "Ser på tilføjelserne",
@@ -1074,7 +1078,8 @@
       "creditSame": "Kreditering + samme licens",
       "own": "Dit billede",
       "template": "Fulgte med dit HTML-websted",
-      "made": "Lavet med AI"
+      "made": "Lavet med AI",
+      "remixed": "Fra skabelonen"
     },
     "sentence": {
       "noCredit": "Brug og ændr det, som du vil. Der kræves ingen kreditering.",
@@ -1082,7 +1087,8 @@
       "credit": "Kreditér ophavspersonen. Adminium viser krediteringen nederst på siden under “Picture credits”.",
       "creditSame": "Kreditér ophavspersonen. Hvis du redigerer selve billedfilen, så del din redigerede fil under samme licens.",
       "template": "Licensen er HTML-webstedets. Tjek HTML-webstedets licensfil.",
-      "made": "Lavet med AI ud fra ord. Tjek tjenestens vilkår, før du sælger det, som det er."
+      "made": "Lavet med AI ud fra ord. Tjek tjenestens vilkår, før du sælger det, som det er.",
+      "remixed": "Det kom med den skabelon, du remixede, og ophavspersonen krediteres under Billedkreditering."
     },
     "shape": {
       "wide": "bred",
@@ -1637,5 +1643,47 @@
     "show": "Vis den",
     "shown": "Vist.",
     "notShown": "Ikke vist."
+  },
+  "remix": {
+    "remix": "Remix",
+    "remixInstall": "Remix og installer",
+    "remixWithout": "Remix uden {names}",
+    "title": "Remix {name}?",
+    "by": "af {author}",
+    "cancel": "Annuller",
+    "fromFile": "Fra en fil",
+    "notReviewed": "Ikke gennemgået af Adminium. Remix den kun, hvis du stoler på {author}.",
+    "shows": "Viser alle",
+    "takes": "Tager imod fra alle",
+    "sends": "Sender mails til dine medarbejdere",
+    "needs": "Kræver {name}",
+    "notInstalled": "Ikke installeret",
+    "install": "Installer {name}",
+    "installHelp": "Den kører på denne server sammen med skabelonens websted. Installer den kun, hvis du stoler på {author}.",
+    "sample": "Eksempelrækker",
+    "sampleRows": "{count} opdigtede rækker at prøve med. Du kan fjerne dem i Studio.",
+    "unpublished": "Det bliver dit eget websted, ikke udgivet: ingen ser det, før du udgiver det. Skabelonens ophavsperson krediteres.",
+    "name": "Navn",
+    "key": "Nøgle",
+    "changeKey": "Skift",
+    "taken": "{key} er allerede taget på denne server.",
+    "keyRule": "Små bogstaver, tal og bindestreger, med et bogstav først. Må ikke starte med template-.",
+    "cannot": "Denne skabelon kan ikke remixes lige nu.",
+    "notApplied": "Remixet blev lavet, men er ikke anvendt endnu",
+    "needsDesigner": "Remix kræver Adminium Designer",
+    "needsDesignerLine": "Et remix gør {name} til dit eget websted, som du ændrer i Adminium Designer. Denne server kører den ikke: start et fra et projekt på din computer.",
+    "openInDesigner": "Åbn i Adminium Designer"
+  },
+  "site": {
+    "templatesTitle": "Start fra en skabelon",
+    "templatesLine": "Et helt websted at gøre til dit eget: du ser, hvad det gør, før noget bliver lavet.",
+    "search": "Søg i skabeloner",
+    "noMatch": "Ingen skabelon passer til det.",
+    "title": "Lav et websted",
+    "blank": "Start tomt",
+    "namePlaceholder": "Dit websteds navn",
+    "blankLine": "Én side, et tema og en tabel Beskeder, som din kontaktformular skriver til.",
+    "startBlank": "Start",
+    "fromTemplate": "Start fra en skabelon"
   }
 }
