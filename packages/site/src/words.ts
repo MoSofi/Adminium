@@ -111,6 +111,35 @@ export function nodeWordKeys(node: Record<string, unknown>): WordKey[] {
   return keys;
 }
 
+/**
+ * A node with its word keys renamed by `map` (keys not in it kept): the same
+ * places `nodeWordKeys` reads, so a copy can carry words of its own. Changes
+ * the node it is given; its children are the caller's.
+ */
+export function renameNodeWordKeys(node: Record<string, unknown>, map: Readonly<Record<string, string>>): void {
+  const swap = (holder: Record<string, unknown>, field: string) => {
+    const value = holder[field];
+    if (typeof value === 'string' && Object.hasOwn(map, value)) holder[field] = map[value];
+  };
+  for (const field of ['text', 'label', 'summary', 'who', 'empty', 'submit', 'done']) swap(node, field);
+  if (Array.isArray(node['items'])) node['items'] = node['items'].map((item: unknown) => (typeof item === 'string' && Object.hasOwn(map, item) ? map[item] : item));
+  const picture = node['picture'];
+  if (typeof picture === 'object' && picture !== null) {
+    swap(picture as Record<string, unknown>, 'alt');
+    swap(picture as Record<string, unknown>, 'credit');
+  }
+  if (Array.isArray(node['fields']))
+    for (const field of node['fields'] as Record<string, unknown>[]) {
+      swap(field, 'label');
+      swap(field, 'help');
+    }
+  if (node['kind'] === 'part' && typeof node['settings'] === 'object' && node['settings'] !== null) {
+    const settings = node['settings'] as Record<string, unknown>;
+    for (const field of ['title', 'submit', 'done']) swap(settings, field);
+    if (node['part'] !== 'booking-request') swap(settings, 'note');
+  }
+}
+
 /** The keys a language has no word for (a one-language page's keys count only in its own language). */
 export function missingWords(document: SiteDocument, language: string): WordKey[] {
   const set = document.words[language] ?? {};

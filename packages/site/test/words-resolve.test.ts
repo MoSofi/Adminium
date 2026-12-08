@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { FRAME_BREAKS, motionClasses, styleClasses, utilityCss } from '../src/resolve.js';
-import { completeLanguages, fallbackChain, missingWords, pageHead, pickLanguage, plainText, resolveWord, usedWordKeys, wordText } from '../src/words.js';
+import { completeLanguages, fallbackChain, missingWords, nodeWordKeys, pageHead, pickLanguage, plainText, renameNodeWordKeys, resolveWord, usedWordKeys, wordText } from '../src/words.js';
 import { site } from './fixtures.js';
 
 describe('words', () => {
@@ -42,6 +42,24 @@ describe('words', () => {
     expect(used.some((one) => one.key === 'col')).toBe(false);
     expect(pageHead(doc, doc.pages[0]!, 'en')).toEqual({ title: 'Forno Nove', description: 'Wood-fired pizza in the old town.', language: 'en' });
     expect(pageHead(doc, doc.pages[1]!, 'en').language).toBe('ar');
+  });
+});
+
+describe('renaming a node\'s words', () => {
+  it('renames every place nodeWordKeys reads, and nothing else', () => {
+    const map = { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', f: 'F', g: 'G' };
+    const list: Record<string, unknown> = { kind: 'text', as: 'list', items: ['a', 'z', 3] };
+    const picture: Record<string, unknown> = { kind: 'picture', picture: { src: 's', alt: 'b', credit: 'c' } };
+    const form: Record<string, unknown> = { kind: 'form', fields: [{ column: 'a', label: 'd', help: 'e' }], submit: 'f', done: 'g' };
+    const part: Record<string, unknown> = { kind: 'part', part: 'opening-hours', settings: { hours: 'a', title: 'b', note: 'c' } };
+    const booking: Record<string, unknown> = { kind: 'part', part: 'booking-request', settings: { note: 'a', submit: 'f' } };
+    for (const node of [list, picture, form, part, booking]) renameNodeWordKeys(node, map);
+    expect(list['items']).toEqual(['A', 'z', 3]);
+    expect(picture['picture']).toEqual({ src: 's', alt: 'B', credit: 'C' });
+    expect(form).toMatchObject({ fields: [{ column: 'a', label: 'D', help: 'E' }], submit: 'F', done: 'G' });
+    expect(part['settings']).toEqual({ hours: 'a', title: 'B', note: 'C' });
+    expect(booking['settings']).toEqual({ note: 'a', submit: 'F' });
+    expect(nodeWordKeys(form)).toEqual(['F', 'G', 'D', 'E']);
   });
 });
 
