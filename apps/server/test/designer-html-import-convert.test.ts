@@ -423,7 +423,7 @@ describe('what the page hands back', () => {
     ]);
     expect(page.tsx).toBe(
       [
-        '// Made by Adminium Designer\'s use_html_site from the template\'s page "index.html": the markup and words are the template\'s.',
+        '// Made by Adminium Designer\'s use_site from the template\'s page "index.html": the markup and words are the template\'s.',
         '',
         'export default function HomePage() {',
         '  return (',
@@ -546,7 +546,7 @@ describe('the template\u2019s words never run', () => {
     const page = pageOf('<img src="img/a&quot;+alert(1)+&quot;.png"><p style="color: red}} {...window.x} {{; font-family: &quot;a&quot; + alert(1) + &quot;b&quot;; a{b: c; background: u\\72l(javascript:alert(1))">x</p>', {
       page: 'x"\n alert(1)\u2028.html',
     });
-    expect(page.tsx.split('\n')[0]).toBe('// Made by Adminium Designer\'s use_html_site from the template\'s page "x\\" alert(1).html": the markup and words are the template\'s.');
+    expect(page.tsx.split('\n')[0]).toBe('// Made by Adminium Designer\'s use_site from the template\'s page "x\\" alert(1).html": the markup and words are the template\'s.');
     expect(page.imports).toEqual(['img/a"+alert(1)+".png']);
     expect(await verdict(page.tsx)).toBe('safe');
     expect(page.dropped).toContain('a style with a name that is not CSS taken out');
