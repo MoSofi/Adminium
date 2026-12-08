@@ -1636,5 +1636,16 @@ export default {
     "start": "开始",
     "copyOfLook": "{name} 的副本（内置）",
     "lookNote": "副本会带走这个外观的颜色和字体。它的绘制（布局、店铺自身部件上的装饰）是应用里的代码，会留在原处：每个部件都从应用自己的画法开始，使用复制来的颜色和字体。皮肤打开时，预览会读取这个外观。"
+  },
+  "siteReach": {
+    "title": "这项更改会向所有人显示更多内容",
+    "opens": "{table}：{columns}",
+    "more": "{table}：+ {columns}",
+    "line": "{count, plural, other {访客会在每个列出{table}的页面上看到这些列。}}",
+    "rows": "原本被筛选条件挡住的行也可能显示出来。",
+    "dont": "不要",
+    "show": "显示",
+    "shown": "已显示。",
+    "notShown": "未显示。"
   }
 } as const;

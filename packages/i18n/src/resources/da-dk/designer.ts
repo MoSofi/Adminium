@@ -1636,5 +1636,16 @@ export default {
     "start": "Start",
     "copyOfLook": "En kopi af {name} (indbygget)",
     "lookNote": "En kopi tager lookets farver og skrifttyper. Dets tegninger (dets layout, pynten på butikkens egne dele) er kode i appen og bliver tilbage: hver del starter, som appen tegner den, i de kopierede farver og skrifttyper. Forhåndsvisningen læser looket, når skinnet åbnes."
+  },
+  "siteReach": {
+    "title": "Denne ændring viser mere til alle",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Besøgende vil se denne kolonne på hver side, der viser {table}.} other {Besøgende vil se disse kolonner på hver side, der viser {table}.}}",
+    "rows": "Rækker, som filtrene holdt tilbage, kan også blive vist.",
+    "dont": "Lad være",
+    "show": "Vis den",
+    "shown": "Vist.",
+    "notShown": "Ikke vist."
   }
 } as const;

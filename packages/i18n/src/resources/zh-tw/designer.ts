@@ -1636,5 +1636,16 @@ export default {
     "start": "開始",
     "copyOfLook": "{name} 的副本（內建）",
     "lookNote": "副本會帶走這個外觀的顏色和字型。它的繪製（版面、商店自身部件上的裝飾）是應用程式裡的程式碼，會留在原處：每個部件都從應用程式自己的畫法開始，使用複製來的顏色和字型。外觀開啟時，預覽會讀取這個外觀。"
+  },
+  "siteReach": {
+    "title": "這項變更會向所有人顯示更多內容",
+    "opens": "{table}：{columns}",
+    "more": "{table}：+ {columns}",
+    "line": "{count, plural, other {訪客會在每個列出{table}的頁面上看到這些欄位。}}",
+    "rows": "原本被篩選條件擋住的列也可能顯示出來。",
+    "dont": "不要",
+    "show": "顯示",
+    "shown": "已顯示。",
+    "notShown": "未顯示。"
   }
 } as const;

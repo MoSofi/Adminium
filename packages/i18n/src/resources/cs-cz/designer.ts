@@ -1636,5 +1636,16 @@ export default {
     "start": "Začít",
     "copyOfLook": "Kopie {name} (vestavěný)",
     "lookNote": "Kopie převezme barvy a písma vzhledu. Jeho kresby (rozvržení, ozdoby na vlastních částech obchodu) jsou kód v aplikaci a zůstanou stranou: každá část začne tak, jak ji kreslí aplikace, ve zkopírovaných barvách a písmech. Náhled vzhled přečte, když se vzhled otevře."
+  },
+  "siteReach": {
+    "title": "Tato změna ukáže víc komukoli",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Návštěvníci uvidí tento sloupec na každé stránce, která vypisuje {table}.} few {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.} many {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.} other {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.}}",
+    "rows": "Řádky, které filtry zadržovaly, se mohou ukázat také.",
+    "dont": "Neukazovat",
+    "show": "Ukázat",
+    "shown": "Ukázáno.",
+    "notShown": "Neukázáno."
   }
 } as const;

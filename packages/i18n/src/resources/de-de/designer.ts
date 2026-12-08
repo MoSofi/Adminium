@@ -1636,5 +1636,16 @@ export default {
     "start": "Starten",
     "copyOfLook": "Eine Kopie von {name} (eingebaut)",
     "lookNote": "Eine Kopie übernimmt die Farben und Schriften des Looks. Seine Zeichnungen (sein Layout, die Verzierungen an den eigenen Teilen des Shops) sind Code in der App und bleiben zurück: Jeder Teil beginnt so, wie die App ihn zeichnet, in den kopierten Farben und Schriften. Die Vorschau liest den Look, wenn sich der Skin öffnet."
+  },
+  "siteReach": {
+    "title": "Diese Änderung zeigt allen mehr",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Besucher sehen diese Spalte auf jeder Seite, die {table} auflistet.} other {Besucher sehen diese Spalten auf jeder Seite, die {table} auflistet.}}",
+    "rows": "Zeilen, die die Filter zurückgehalten haben, können ebenfalls erscheinen.",
+    "dont": "Nicht",
+    "show": "Zeigen",
+    "shown": "Gezeigt.",
+    "notShown": "Nicht gezeigt."
   }
 } as const;

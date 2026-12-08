@@ -1626,5 +1626,16 @@
     "start": "Commencer",
     "copyOfLook": "Une copie de {name} (intégré)",
     "lookNote": "Une copie reprend les couleurs et les polices du style. Ses dessins (sa mise en page, les décorations des éléments propres à la boutique) sont du code dans l’app et restent en arrière : chaque élément commence tel que l’app le dessine, dans les couleurs et les polices copiées. L’aperçu lit le style à l’ouverture de l’habillage."
+  },
+  "siteReach": {
+    "title": "Ce changement en montre plus à tout le monde",
+    "opens": "{table} : {columns}",
+    "more": "{table} : + {columns}",
+    "line": "{count, plural, one {Les visiteurs verront cette colonne sur chaque page qui liste {table}.} other {Les visiteurs verront ces colonnes sur chaque page qui liste {table}.}}",
+    "rows": "Les lignes que ses filtres retenaient peuvent aussi s’afficher.",
+    "dont": "Non",
+    "show": "L’afficher",
+    "shown": "Affiché.",
+    "notShown": "Non affiché."
   }
 }

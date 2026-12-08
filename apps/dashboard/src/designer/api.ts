@@ -5,6 +5,7 @@
  * SYNC NOTE: a type-only copy of `apps/server/src/routes/designer/schema.ts`
  * (the dashboard may not import server code). Change both together.
  */
+import type { SiteDocument, SitePrimitive } from '@adminium/site';
 import { queryOptions } from '@tanstack/react-query';
 
 import { api, ApiError, csrfHeaders } from '../app/api.js';
@@ -381,6 +382,8 @@ export type DesignerCard =
   | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
   /** Skins that already fit the shop, offered before a new look is made. */
   | { id: string; type: 'skins'; app: string; skins: { key: string; version: string; name: string; author: string; source: 'installed' | 'catalog'; line?: string; own?: true }[] }
+  /** A site change that opens a table, or more of it, to anyone: asked before it is written. `opens`: the table was not open before. `rows`: rows its filters kept back may be shown. */
+  | { id: string; type: 'site-reach'; table: { ref: string; label: string }; columns: { ref: string; label: string }[]; opens: boolean; rows: boolean }
   | {
       id: string;
       type: 'removal';
@@ -662,8 +665,10 @@ export interface DesignerPicked {
 }
 
 export type DesignerEventBody =
-  | { kind: 'turn-started'; text: string; attachments?: Pick<DesignerAttachment, 'id' | 'label' | 'kind' | 'rows' | 'pages' | 'files'>[]; picked?: DesignerPicked }
+  | { kind: 'turn-started'; text: string; attachments?: Pick<DesignerAttachment, 'id' | 'label' | 'kind' | 'rows' | 'pages' | 'files'>[]; picked?: DesignerPicked; /** What on a site's canvas the message is about. */ selected?: SiteSelected }
   | { kind: 'text'; delta: string }
+  /** A burst of changes to the site's document: the person's from the canvas, or the Designer's (`ai`) from a turn. `version`: what it was saved as. */
+  | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } }
   | ({ kind: 'step'; id: string; tool: string; label: string; state: 'running' | 'done' | 'failed'; ms?: number; detail?: string } & StepFacts)
   | { kind: 'usage'; step: number; tokensIn: number; tokensOut: number; estimated: boolean; turnTokens: number }
   | { kind: 'spend'; which: SpendMark; mark: number; used: number }
@@ -711,7 +716,32 @@ export type NextStep =
 export type OperatorAiCard = 'scope' | 'used-up';
 
 /** What a person can do from a page that takes the app's folder for a moment. */
-export type FolderHold = 'save' | 'style' | 'restore' | 'start' | 'pictures';
+/** What the person selected on a site's canvas: a page, and on it a node (null: the page itself). */
+export interface SiteSelected {
+  page: string;
+  node: string | null;
+}
+
+export interface SiteReply {
+  rev: number;
+  document: SiteDocument;
+  published: { rev: number } | null;
+}
+
+export interface SiteOpsReply {
+  rev: number;
+  applied: SitePrimitive[];
+  inverse: SitePrimitive[];
+  version: { n: number; name: string } | null;
+}
+
+/** A row of a site entry: `id` is its key as text, `values` only the entry's columns. */
+export interface SiteRow {
+  id: string | null;
+  values: Record<string, unknown>;
+}
+
+export type FolderHold = 'save' | 'style' | 'restore' | 'start' | 'pictures' | 'site';
 
 /** `by: 'person'`: caused from a page, outside any turn. It carries the last turn's number and belongs to none. */
 export type DesignerEvent = DesignerEventBody & { seq: number; turn: number; at: number; by?: 'person' };
@@ -971,8 +1001,15 @@ export const designerApi = {
   stylePreviewUrl: (key: string) => `${BASE}/styles/${encodeURIComponent(key)}/preview`,
   setLook: (id: string, skill: string) => api.post<{ look: AppLook; version: { n: number; name: string } | null; applied: boolean }>(`${BASE}/sessions/${id}/look`, { skill }),
   /** `sees`: this page shows the preview and will say what it sees of each build. */
-  startTurn: (id: string, text: string, attachments: readonly string[] = [], sees = false, picked: DesignerPicked | null = null) =>
-    api.post<{ turn: number }>(`${BASE}/sessions/${id}/turns`, { text, ...(attachments.length === 0 ? {} : { attachments }), ...(sees ? { sees: true } : {}), ...(picked === null ? {} : { picked }) }),
+  /** `selected`: a site session only, what the person has selected on the canvas, told to the Designer with the message. */
+  startTurn: (id: string, text: string, attachments: readonly string[] = [], sees = false, picked: DesignerPicked | null = null, selected: SiteSelected | null = null) =>
+    api.post<{ turn: number }>(`${BASE}/sessions/${id}/turns`, {
+      text,
+      ...(attachments.length === 0 ? {} : { attachments }),
+      ...(sees ? { sees: true } : {}),
+      ...(picked === null ? {} : { picked }),
+      ...(selected === null ? {} : { selected }),
+    }),
   /** What the preview saw of the app's screen, for the turn that built it. */
   sendSight: (id: string, sight: { side: 'staff' | 'customer'; width: number; faults: Record<string, string | number>[]; picture?: string; path?: string; scheme?: 'light' | 'dark'; hidden?: true }) => api.post<{ kept: boolean }>(`${BASE}/sessions/${id}/sight`, sight),
   uploadAttachment,
@@ -1054,6 +1091,13 @@ export const designerApi = {
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, input),
+  /** A site session's working document and the revision a save names as `baseRev`; `published`: the revision of the copy live on the site. */
+  site: (id: string) => api.get<SiteReply>(`${BASE}/sessions/${id}/site`),
+  /** A burst of the canvas's changes, saved at once as one version: 409 `SITE_REV` (with `rev`) when `baseRev` is not the working copy's. */
+  siteOps: (id: string, body: { baseRev: number; ops: readonly SitePrimitive[]; undo?: boolean }) => api.post<SiteOpsReply>(`${BASE}/sessions/${id}/site/ops`, body),
+  /** Rows a site entry shows, read as staff: its columns only, within its filter. 404 `SITE_ENTRY`, 409 `SITE_UNAPPLIED`. */
+  siteRows: (id: string, entry: string, limit?: number) =>
+    api.get<{ rows: SiteRow[] }>(`${BASE}/sessions/${id}/site/rows?${new URLSearchParams({ entry, ...(limit === undefined ? {} : { limit: String(limit) }) }).toString()}`),
   /** The operator's start prompt, run once after the first-run account step: 404 without one, 409 once it ran. */
   startPrompt: () => api.post<{ sessionId: string; turn: number }>(`${BASE}/start-prompt`, {}),
 };

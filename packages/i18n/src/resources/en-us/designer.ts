@@ -1636,5 +1636,16 @@ export default {
     "start": "Start",
     "copyOfLook": "A copy of {name} (built in)",
     "lookNote": "A copy takes the look’s colours and faces. Its drawings (its layout, the decorations on the shop’s own parts) are code in the app and stay behind: every part starts as the app draws it, in the copied colours and faces. The preview reads the look when the skin opens."
+  },
+  "siteReach": {
+    "title": "This change shows more to anyone",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Visitors will see this column on every page that lists {table}.} other {Visitors will see these columns on every page that lists {table}.}}",
+    "rows": "Rows its filters kept back may show too.",
+    "dont": "Don’t",
+    "show": "Show it",
+    "shown": "Shown.",
+    "notShown": "Not shown."
   }
 } as const;
