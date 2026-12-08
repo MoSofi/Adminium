@@ -2092,6 +2092,43 @@
       "talking": "Det handler om: {what}",
       "clear": "Ryd “{what}”",
       "undo": "Fortryd Designerens ændring"
+    },
+    "more": "Mere",
+    "template": {
+      "title": "Udgiv som skabelon",
+      "steps": "Trin",
+      "stepCheck": "Tjek",
+      "stepDescribe": "Beskriv",
+      "stepPack": "Pak",
+      "checking": "Tjekker appen…",
+      "counts": "{fix} at rette · {look} at se på · {note, plural, one {# note} other {# noter}}",
+      "toFix": "At rette",
+      "toLook": "At se på",
+      "note": "Note",
+      "neverPacked": "Dine rigtige rækker, personer, nøgler, chats og hemmeligheder bliver aldrig pakket. Skabelonen tager kun sine eksempelrækker med.",
+      "again": "Ny version af {name} {version}",
+      "name": "Navn",
+      "description": "Beskrivelse",
+      "categories": "Kategorier",
+      "cat": {
+        "food": "Mad",
+        "beauty": "Skønhed",
+        "shops": "Butikker",
+        "services": "Tjenester"
+      },
+      "version": "Version",
+      "next": "Næste",
+      "back": "Tilbage",
+      "done": "Færdig",
+      "saves": "Gemmer {file}",
+      "download": "Download",
+      "submit": "Indsend til kataloget",
+      "fixFirst": "{count, plural, one {Ret # ting først:} other {Ret # ting først:}} {first}",
+      "submitTitle": "Indsend {name} til adminium.dev",
+      "submitDesc": "Vi gennemgår hver skabelon i hånden, som regel inden for en uge. Din pakke gemmes som {file}. Siden, der åbner, har navnet udfyldt: log ind med din e-mail, og tilføj filen, du lige har gemt.",
+      "licence": "Skabeloner er under MIT-licensen og krediteret dig; hvert billede beholder sin egen licens.",
+      "saveAndOpen": "Gem og åbn adminium.dev",
+      "saved": "Gemte {file} · {size} MB"
     }
   },
   "siteReach": {

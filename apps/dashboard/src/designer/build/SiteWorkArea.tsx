@@ -50,6 +50,7 @@ import { siteReachLink, siteReachReason, siteReachTitle } from '../../studio/app
 import { reachQuery } from '../../studio/privacy/privacyApi.js';
 import { studioMessagesReady } from '../../studio/studioMessages.js';
 import { PublishBar, PublishDialog, type PublishState, type ReachProblem, type Refusal } from '../canvas/PublishBar.js';
+import { megabytes, PublishTemplate } from '../canvas/PublishTemplate.js';
 import { SiteEditor, type AiChange, type SiteTopBarActions } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
 import { putRendered, type RenderedDraw } from '../canvas/site/renderReport.js';
@@ -296,6 +297,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
               onPutOnline={putOnline}
               busy={publishing.busy}
             />
+            <PublishTemplate sessionId={id} onSaved={(file, bytes) => toasts.push({ variant: 'success', title: t('designer:canvas.template.saved', 'Saved {file} · {size} MB', { file, size: megabytes(bytes) }) })} />
             {/* How an export went is said by the build page's top bar (its project button's `useExportOutcome`). */}
             {putting === 'share' ? <ShareDialog open onOpenChange={(open) => setPutting(open ? 'share' : null)} /> : null}
             {putting === 'export' && desktop !== null ? <ExportDialog name={desktop.name} open onOpenChange={(open) => setPutting(open ? 'export' : null)} /> : null}

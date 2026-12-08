@@ -2092,6 +2092,43 @@
       "talking": "正在讨论：{what}",
       "clear": "清除“{what}”",
       "undo": "撤销设计器的更改"
+    },
+    "more": "更多",
+    "template": {
+      "title": "发布为模板",
+      "steps": "步骤",
+      "stepCheck": "检查",
+      "stepDescribe": "描述",
+      "stepPack": "打包",
+      "checking": "正在检查应用…",
+      "counts": "{fix} 项待修复 · {look} 项待查看 · {note, plural, other {# 条说明}}",
+      "toFix": "待修复",
+      "toLook": "待查看",
+      "note": "说明",
+      "neverPacked": "你的真实数据行、人员、密钥、聊天和机密永远不会被打包。模板只带走它的示例数据行。",
+      "again": "{name} 的新版本 {version}",
+      "name": "名称",
+      "description": "描述",
+      "categories": "类别",
+      "cat": {
+        "food": "餐饮",
+        "beauty": "美容",
+        "shops": "商店",
+        "services": "服务"
+      },
+      "version": "版本",
+      "next": "下一步",
+      "back": "返回",
+      "done": "完成",
+      "saves": "保存为 {file}",
+      "download": "下载",
+      "submit": "提交到目录",
+      "fixFirst": "{count, plural, other {请先修复 # 项：}}{first}",
+      "submitTitle": "将 {name} 提交到 adminium.dev",
+      "submitDesc": "我们会人工审核每个模板，通常在一周内完成。你的包已保存为 {file}。打开的页面已填好名称：用你的邮箱登录，然后添加你刚保存的文件。",
+      "licence": "模板采用 MIT 许可并署你的名；每张图片保留各自的许可。",
+      "saveAndOpen": "保存并打开 adminium.dev",
+      "saved": "已保存 {file} · {size} MB"
     }
   },
   "siteReach": {

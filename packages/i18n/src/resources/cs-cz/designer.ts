@@ -2102,6 +2102,43 @@ export default {
       "talking": "Mluvíme o: {what}",
       "clear": "Zrušit „{what}“",
       "undo": "Vrátit změnu od Designeru"
+    },
+    "more": "Další",
+    "template": {
+      "title": "Zveřejnit jako šablonu",
+      "steps": "Kroky",
+      "stepCheck": "Kontrola",
+      "stepDescribe": "Popis",
+      "stepPack": "Zabalení",
+      "checking": "Kontroluji aplikaci…",
+      "counts": "{fix} k opravě · {look} k prohlédnutí · {note, plural, one {# poznámka} few {# poznámky} many {# poznámky} other {# poznámek}}",
+      "toFix": "K opravě",
+      "toLook": "K prohlédnutí",
+      "note": "Poznámka",
+      "neverPacked": "Vaše skutečné řádky, lidé, klíče, chaty a tajemství se nikdy nebalí. Šablona si bere jen své ukázkové řádky.",
+      "again": "Nová verze {name} {version}",
+      "name": "Název",
+      "description": "Popis",
+      "categories": "Kategorie",
+      "cat": {
+        "food": "Jídlo",
+        "beauty": "Krása",
+        "shops": "Obchody",
+        "services": "Služby"
+      },
+      "version": "Verze",
+      "next": "Další",
+      "back": "Zpět",
+      "done": "Hotovo",
+      "saves": "Uloží {file}",
+      "download": "Stáhnout",
+      "submit": "Odeslat do katalogu",
+      "fixFirst": "{count, plural, one {Nejdřív opravte # věc:} few {Nejdřív opravte # věci:} many {Nejdřív opravte # věci:} other {Nejdřív opravte # věcí:}} {first}",
+      "submitTitle": "Odeslat {name} na adminium.dev",
+      "submitDesc": "Každou šablonu kontrolujeme ručně, obvykle do týdne. Váš balíček se uloží jako {file}. Stránka, která se otevře, má název vyplněný: přihlaste se e-mailem a přidejte soubor, který jste právě uložili.",
+      "licence": "Šablony jsou pod licencí MIT a připsané vám; každý obrázek si ponechává vlastní licenci.",
+      "saveAndOpen": "Uložit a otevřít adminium.dev",
+      "saved": "Uloženo {file} · {size} MB"
     }
   },
   "siteReach": {

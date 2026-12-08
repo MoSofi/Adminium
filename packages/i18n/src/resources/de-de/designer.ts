@@ -2102,6 +2102,43 @@ export default {
       "talking": "Es geht um: {what}",
       "clear": "„{what}“ entfernen",
       "undo": "Änderung des Designers rückgängig machen"
+    },
+    "more": "Mehr",
+    "template": {
+      "title": "Als Vorlage veröffentlichen",
+      "steps": "Schritte",
+      "stepCheck": "Prüfen",
+      "stepDescribe": "Beschreiben",
+      "stepPack": "Packen",
+      "checking": "Die App wird geprüft…",
+      "counts": "{fix} zu beheben · {look} anzusehen · {note, plural, one {# Hinweis} other {# Hinweise}}",
+      "toFix": "Zu beheben",
+      "toLook": "Ansehen",
+      "note": "Hinweis",
+      "neverPacked": "Deine echten Zeilen, Personen, Schlüssel, Chats und Geheimnisse werden nie gepackt. Die Vorlage nimmt nur ihre Beispielzeilen mit.",
+      "again": "Neue Version von {name} {version}",
+      "name": "Name",
+      "description": "Beschreibung",
+      "categories": "Kategorien",
+      "cat": {
+        "food": "Essen",
+        "beauty": "Schönheit",
+        "shops": "Läden",
+        "services": "Dienstleistungen"
+      },
+      "version": "Version",
+      "next": "Weiter",
+      "back": "Zurück",
+      "done": "Fertig",
+      "saves": "Speichert {file}",
+      "download": "Herunterladen",
+      "submit": "Beim Katalog einreichen",
+      "fixFirst": "{count, plural, one {Behebe zuerst # Punkt:} other {Behebe zuerst # Punkte:}} {first}",
+      "submitTitle": "{name} bei adminium.dev einreichen",
+      "submitDesc": "Wir prüfen jede Vorlage von Hand, meist innerhalb einer Woche. Dein Paket wird als {file} gespeichert. Auf der Seite, die sich öffnet, ist der Name schon eingetragen: Melde dich mit deiner E-Mail an und füge die gerade gespeicherte Datei hinzu.",
+      "licence": "Vorlagen stehen unter der MIT-Lizenz und werden dir zugeschrieben; jedes Bild behält seine eigene Lizenz.",
+      "saveAndOpen": "Speichern und adminium.dev öffnen",
+      "saved": "{file} gespeichert · {size} MB"
     }
   },
   "siteReach": {

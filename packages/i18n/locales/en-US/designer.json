@@ -2092,6 +2092,43 @@
       "talking": "Talking about: {what}",
       "clear": "Clear “{what}”",
       "undo": "Undo the Designer’s change"
+    },
+    "more": "More",
+    "template": {
+      "title": "Publish as template",
+      "steps": "Steps",
+      "stepCheck": "Check",
+      "stepDescribe": "Describe",
+      "stepPack": "Pack",
+      "checking": "Checking the app…",
+      "counts": "{fix} to fix · {look} to look at · {note, plural, one {# note} other {# notes}}",
+      "toFix": "To fix",
+      "toLook": "To look at",
+      "note": "Note",
+      "neverPacked": "Your live rows, people, keys, chats and secrets are never packed. The template takes its sample rows only.",
+      "again": "New version of {name} {version}",
+      "name": "Name",
+      "description": "Description",
+      "categories": "Categories",
+      "cat": {
+        "food": "Food",
+        "beauty": "Beauty",
+        "shops": "Shops",
+        "services": "Services"
+      },
+      "version": "Version",
+      "next": "Next",
+      "back": "Back",
+      "done": "Done",
+      "saves": "Saves {file}",
+      "download": "Download",
+      "submit": "Submit to the catalog",
+      "fixFirst": "{count, plural, one {Fix # thing first:} other {Fix # things first:}} {first}",
+      "submitTitle": "Submit {name} to adminium.dev",
+      "submitDesc": "We review every template by hand, usually within a week. Your package is saved as {file}. The page that opens has the name filled in: sign in with your e-mail and add the file you just saved.",
+      "licence": "Templates are under the MIT licence and credited to you; each picture keeps its own licence.",
+      "saveAndOpen": "Save and open adminium.dev",
+      "saved": "Saved {file} · {size} MB"
     }
   },
   "siteReach": {

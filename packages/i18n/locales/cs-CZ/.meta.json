@@ -13311,6 +13311,10 @@
     "status": "mt",
     "srcHash": "696f430845fe"
   },
+  "designer.canvas.more": {
+    "status": "mt",
+    "srcHash": "4bab2d8fe13f"
+  },
   "designer.canvas.notPublished": {
     "status": "mt",
     "srcHash": "d2404bb9c30e"
@@ -14030,6 +14034,134 @@
   "designer.canvas.tablet": {
     "status": "src",
     "srcHash": "fabcacd2a76a"
+  },
+  "designer.canvas.template.again": {
+    "status": "mt",
+    "srcHash": "d03f14245124"
+  },
+  "designer.canvas.template.back": {
+    "status": "mt",
+    "srcHash": "b52b36b7269f"
+  },
+  "designer.canvas.template.cat.beauty": {
+    "status": "mt",
+    "srcHash": "61939b8678f7"
+  },
+  "designer.canvas.template.cat.food": {
+    "status": "mt",
+    "srcHash": "35b259290ec3"
+  },
+  "designer.canvas.template.cat.services": {
+    "status": "mt",
+    "srcHash": "5cbd58404686"
+  },
+  "designer.canvas.template.cat.shops": {
+    "status": "mt",
+    "srcHash": "ac06f6562031"
+  },
+  "designer.canvas.template.categories": {
+    "status": "mt",
+    "srcHash": "6ccb60071be8"
+  },
+  "designer.canvas.template.checking": {
+    "status": "mt",
+    "srcHash": "41e0d8da2552"
+  },
+  "designer.canvas.template.counts": {
+    "status": "mt",
+    "srcHash": "7f65815da924"
+  },
+  "designer.canvas.template.description": {
+    "status": "mt",
+    "srcHash": "55f8ebc805e6"
+  },
+  "designer.canvas.template.done": {
+    "status": "mt",
+    "srcHash": "e9b450d14bc2"
+  },
+  "designer.canvas.template.download": {
+    "status": "mt",
+    "srcHash": "a479c9c34e87"
+  },
+  "designer.canvas.template.fixFirst": {
+    "status": "mt",
+    "srcHash": "01cc4fe2765f"
+  },
+  "designer.canvas.template.licence": {
+    "status": "mt",
+    "srcHash": "86106b86883d"
+  },
+  "designer.canvas.template.name": {
+    "status": "mt",
+    "srcHash": "709a23220f2c"
+  },
+  "designer.canvas.template.neverPacked": {
+    "status": "mt",
+    "srcHash": "c01a7a3c46c9"
+  },
+  "designer.canvas.template.next": {
+    "status": "mt",
+    "srcHash": "bc981983e7f5"
+  },
+  "designer.canvas.template.note": {
+    "status": "mt",
+    "srcHash": "2c924e308820"
+  },
+  "designer.canvas.template.saveAndOpen": {
+    "status": "mt",
+    "srcHash": "99eacc8c45c4"
+  },
+  "designer.canvas.template.saved": {
+    "status": "mt",
+    "srcHash": "490569f2d778"
+  },
+  "designer.canvas.template.saves": {
+    "status": "mt",
+    "srcHash": "99f8a4fc4b68"
+  },
+  "designer.canvas.template.stepCheck": {
+    "status": "mt",
+    "srcHash": "4b5e84be0e45"
+  },
+  "designer.canvas.template.stepDescribe": {
+    "status": "mt",
+    "srcHash": "60630704f31b"
+  },
+  "designer.canvas.template.stepPack": {
+    "status": "mt",
+    "srcHash": "152a5035bf6b"
+  },
+  "designer.canvas.template.steps": {
+    "status": "mt",
+    "srcHash": "cdde4f20ba31"
+  },
+  "designer.canvas.template.submit": {
+    "status": "mt",
+    "srcHash": "b03eb5a2a62b"
+  },
+  "designer.canvas.template.submitDesc": {
+    "status": "mt",
+    "srcHash": "a9b80d2e01b8"
+  },
+  "designer.canvas.template.submitTitle": {
+    "status": "mt",
+    "srcHash": "021644335b1e"
+  },
+  "designer.canvas.template.title": {
+    "status": "mt",
+    "srcHash": "48cb8b38841c"
+  },
+  "designer.canvas.template.toFix": {
+    "status": "mt",
+    "srcHash": "d6369e8fbdb1"
+  },
+  "designer.canvas.template.toLook": {
+    "status": "mt",
+    "srcHash": "4acb8297cb7c"
+  },
+  "designer.canvas.template.version": {
+    "status": "mt",
+    "srcHash": "2da600bf9404"
   },
   "designer.canvas.text.aria": {
     "status": "mt",

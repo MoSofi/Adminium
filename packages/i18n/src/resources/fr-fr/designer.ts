@@ -2102,6 +2102,43 @@ export default {
       "talking": "À propos de : {what}",
       "clear": "Retirer « {what} »",
       "undo": "Annuler la modification du Designer"
+    },
+    "more": "Plus",
+    "template": {
+      "title": "Publier comme modèle",
+      "steps": "Étapes",
+      "stepCheck": "Vérifier",
+      "stepDescribe": "Décrire",
+      "stepPack": "Empaqueter",
+      "checking": "Vérification de l’app…",
+      "counts": "{fix} à corriger · {look} à regarder · {note, plural, one {# note} other {# notes}}",
+      "toFix": "À corriger",
+      "toLook": "À regarder",
+      "note": "Note",
+      "neverPacked": "Vos vraies lignes, personnes, clés, discussions et secrets ne sont jamais empaquetés. Le modèle ne prend que ses lignes d’exemple.",
+      "again": "Nouvelle version de {name} {version}",
+      "name": "Nom",
+      "description": "Description",
+      "categories": "Catégories",
+      "cat": {
+        "food": "Restauration",
+        "beauty": "Beauté",
+        "shops": "Boutiques",
+        "services": "Services"
+      },
+      "version": "Version",
+      "next": "Suivant",
+      "back": "Retour",
+      "done": "Terminé",
+      "saves": "Enregistre {file}",
+      "download": "Télécharger",
+      "submit": "Proposer au catalogue",
+      "fixFirst": "{count, plural, one {Corrigez d’abord # point :} other {Corrigez d’abord # points :}} {first}",
+      "submitTitle": "Proposer {name} à adminium.dev",
+      "submitDesc": "Nous examinons chaque modèle à la main, en général sous une semaine. Votre paquet est enregistré sous {file}. La page qui s’ouvre a déjà le nom : connectez-vous avec votre e-mail et ajoutez le fichier que vous venez d’enregistrer.",
+      "licence": "Les modèles sont sous licence MIT et vous sont crédités ; chaque image garde sa propre licence.",
+      "saveAndOpen": "Enregistrer et ouvrir adminium.dev",
+      "saved": "{file} enregistré · {size} Mo"
     }
   },
   "siteReach": {

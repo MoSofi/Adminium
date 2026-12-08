@@ -2102,6 +2102,43 @@ export default {
       "talking": "正在討論：{what}",
       "clear": "清除「{what}」",
       "undo": "復原設計器的變更"
+    },
+    "more": "更多",
+    "template": {
+      "title": "發布為範本",
+      "steps": "步驟",
+      "stepCheck": "檢查",
+      "stepDescribe": "描述",
+      "stepPack": "打包",
+      "checking": "正在檢查應用程式…",
+      "counts": "{fix} 項待修正 · {look} 項待查看 · {note, plural, other {# 則說明}}",
+      "toFix": "待修正",
+      "toLook": "待查看",
+      "note": "說明",
+      "neverPacked": "你的真實資料列、人員、金鑰、聊天與機密永遠不會被打包。範本只帶走它的範例資料列。",
+      "again": "{name} 的新版本 {version}",
+      "name": "名稱",
+      "description": "描述",
+      "categories": "類別",
+      "cat": {
+        "food": "餐飲",
+        "beauty": "美容",
+        "shops": "商店",
+        "services": "服務"
+      },
+      "version": "版本",
+      "next": "下一步",
+      "back": "返回",
+      "done": "完成",
+      "saves": "儲存為 {file}",
+      "download": "下載",
+      "submit": "提交到目錄",
+      "fixFirst": "{count, plural, other {請先修正 # 項：}}{first}",
+      "submitTitle": "將 {name} 提交到 adminium.dev",
+      "submitDesc": "我們會人工審查每個範本，通常在一週內完成。你的套件已儲存為 {file}。開啟的頁面已填好名稱：用你的電子郵件登入，然後加入你剛儲存的檔案。",
+      "licence": "範本採用 MIT 授權並標示為你的作品；每張圖片保留各自的授權。",
+      "saveAndOpen": "儲存並開啟 adminium.dev",
+      "saved": "已儲存 {file} · {size} MB"
     }
   },
   "siteReach": {
