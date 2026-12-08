@@ -306,6 +306,58 @@ export interface AddOnHiddenHereNoteProps {
   shownIn: AddOnShownIn;
 }
 
+/**
+ * A landing page's row as the Pages add-on reads it, for the host's landing
+ * canvas. `draft` and `published` are the stored documents, as
+ * stored (an object, or its text); `updatedAt` is the row's `updated_at` as
+ * read: the canvas keeps it as the base of its next save and says "Changed by
+ * someone else: reload" when the row comes back changed under it.
+ */
+export interface AddOnLandingPageRow {
+  key: string;
+  name: string;
+  slug: string;
+  state: 'draft' | 'live' | 'off';
+  language: string;
+  draft: unknown;
+  published: unknown;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  /** The share picture's file id, if the page has one. */
+  picture?: string | null | undefined;
+}
+
+/** What a write of the page sends: the add-on's own columns. */
+export type AddOnLandingPageValues = Readonly<Partial<Record<'name' | 'slug' | 'state' | 'language' | 'draft' | 'published' | 'picture', unknown>>>;
+
+/**
+ * The host's landing page canvas (from 0.3.95): the page's frames, its
+ * Layers and Style, Milo as its agent, autosave, Undo and Redo, and Publish.
+ * Mounted inside the add-on's own page, so the page's gate, roles and install
+ * stay the add-on's: every write is the add-on's own (`write`, its kit's
+ * `useWrite`), sealed by the engine as any write of the pages table is.
+ */
+export interface AddOnLandingCanvasProps {
+  /** The pages add-on's key: `/api/v1/landing/<addOn>/…`. */
+  addOn: string;
+  /** The install the add-on page is open in (its `X-Adminium-Install`), when it names one. */
+  install?: string | undefined;
+  page: AddOnLandingPageRow;
+  /** The editor role: the person may change the page. Without it the canvas only reads (the reader role). */
+  canEdit: boolean;
+  /** The person may draft with Milo (`system:assistant:use`). */
+  canDraft: boolean;
+  /** Writes the row; resolves with the row as written. A seal refusal rejects with its `details.reason`. */
+  write: (values: AddOnLandingPageValues) => Promise<AddOnLandingPageRow>;
+  /** Reads the row again ("Changed by someone else: reload"). */
+  reload: () => Promise<AddOnLandingPageRow>;
+  /** "Back to the landing pages". */
+  onBack: () => void;
+  /** Where visitors open the page, by its address. */
+  addressOf: (slug: string) => string;
+  className?: string | undefined;
+}
+
 export interface AddOnAppNamespace {
   ApiError: AddOnApiErrorConstructor;
   /** The tab's workspace, when a list is narrowed to it (One at a time): drawn under a list page's title. From 0.3.49. */
@@ -327,6 +379,8 @@ export interface AddOnAppNamespace {
    * type says so: a page checks it is there before rendering it.
    */
   DocumentPaymentPanel: ComponentType<AddOnDocumentPaymentPanelProps> | undefined;
+  /** The landing page canvas. Undefined on a host older than it: the page checks it is there. */
+  LandingCanvas: ComponentType<AddOnLandingCanvasProps> | undefined;
   PageActions: ComponentType<AddOnPageActionsProps>;
   PageSurface: ComponentType<AddOnPageSurfaceProps>;
   api: AddOnApiClient;

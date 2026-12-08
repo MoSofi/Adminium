@@ -47,7 +47,7 @@ function install(over: Partial<AddOnHostApi> = {}): void {
       query: stub(ADD_ON_QUERY_EXPORTS),
       i18n: stub(ADD_ON_I18N_EXPORTS),
       app: stub(ADD_ON_APP_EXPORTS),
-      ...over,
+...over,
     },
   });
 }
@@ -95,7 +95,7 @@ describe('the data kit', () => {
   it('has a version of its own, and leaves the host\'s at 1', () => {
     expect(DATA_KIT_VERSION).toBe(1);
     expect(HOST_API_VERSION).toBe(1);
-    install({ data: { version: DATA_KIT_VERSION, ...stub(ADD_ON_DATA_EXPORTS) } });
+    install({ data: { version: DATA_KIT_VERSION,...stub(ADD_ON_DATA_EXPORTS) } });
     const host = requireAddOnHost();
     expect(host.version).toBe(1);
     expect(host.data?.version).toBe(1);
@@ -111,7 +111,7 @@ describe('the data kit', () => {
     install();
     expect(() => requireAddOnData()).toThrow(AddOnHostTooOld);
     expect(() => requireAddOnData()).toThrow('This page needs a newer Adminium.');
-    install({ data: { version: 0, ...stub(ADD_ON_DATA_EXPORTS) } });
+    install({ data: { version: 0,...stub(ADD_ON_DATA_EXPORTS) } });
     try {
       requireAddOnData();
       expect.unreachable('an older kit was taken');
@@ -127,9 +127,9 @@ describe('the data kit', () => {
   });
 
   it('a newer kit serves a page built against this one, and the host API\'s own check still comes first', () => {
-    install({ data: { version: DATA_KIT_VERSION + 3, ...stub(ADD_ON_DATA_EXPORTS) } });
+    install({ data: { version: DATA_KIT_VERSION + 3,...stub(ADD_ON_DATA_EXPORTS) } });
     expect(requireAddOnData().version).toBe(DATA_KIT_VERSION + 3);
-    install({ version: 2, data: { version: DATA_KIT_VERSION, ...stub(ADD_ON_DATA_EXPORTS) } });
+    install({ version: 2, data: { version: DATA_KIT_VERSION,...stub(ADD_ON_DATA_EXPORTS) } });
     expect(() => requireAddOnData()).toThrow(/built against host API 1/);
   });
 });
@@ -147,11 +147,11 @@ describe('the shims export exactly what their lists promise', () => {
   for (const [name, list, load] of cases) {
     it(`${name}: every name, nothing more`, async () => {
       // The data shim reads a kit the host publishes beside its five namespaces.
-      install(name === 'data' ? { data: { version: DATA_KIT_VERSION, ...stub(ADD_ON_DATA_EXPORTS) } } : {});
+      install(name === 'data' ? { data: { version: DATA_KIT_VERSION,...stub(ADD_ON_DATA_EXPORTS) } } : {});
       const mod = await load();
       const exported = Object.keys(mod)
-        .filter((key) => key !== 'default')
-        .sort();
+.filter((key) => key !== 'default')
+.sort();
       expect(exported).toEqual([...list].sort());
       // And each one is the host's value, not a copy of its own.
       for (const key of list) expect(typeof mod[key]).toBe('function');
@@ -179,7 +179,9 @@ describe('the shims export exactly what their lists promise', () => {
     expect(ADD_ON_APP_EXPORTS).toContain('DocumentPaymentPanel');
     // "Shown in": seven parts and three hooks, drawn by the host over the workspaces the person sees.
     for (const name of ['CurrentWorkspaceChip', 'HiddenHereNote', 'ShownInChips', 'ShownInControl', 'ShownInField', 'ShownInHeader', 'WorkspaceFilter', 'useShownInList', 'useShownInPicker', 'useShownInScope']) expect(ADD_ON_APP_EXPORTS).toContain(name);
-    expect(ADD_ON_APP_EXPORTS).toHaveLength(22);
+    // The landing canvas, drawn by the host for the Landing pages add-on.
+    expect(ADD_ON_APP_EXPORTS).toContain('LandingCanvas');
+    expect(ADD_ON_APP_EXPORTS).toHaveLength(23);
     // An older host has none: its type says so, so a page cannot render it unchecked.
     expectTypeOf<AddOnAppNamespace['DocumentPaymentPanel']>().toEqualTypeOf<ComponentType<AddOnDocumentPaymentPanelProps> | undefined>();
   });
