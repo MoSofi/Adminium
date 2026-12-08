@@ -46,6 +46,7 @@ import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
 import type { ProjectServerOptions } from '../project/service.js';
 import type { OpenLookPage } from '../project/skins/review-pages.js';
+import type { FetchTemplates, RemixTemplate } from './commands/template/seams.js';
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
 import { trialPolicy } from '../trial/policy.js';
@@ -674,6 +675,10 @@ export interface CliDeps {
    * Chromium.
    */
   openLookPage?: OpenLookPage;
+  /** Reads, reviews and cards a template for a remix (`template new --from`); `remixNotHere` when omitted. */
+  remixTemplate?: RemixTemplate;
+  /** The templates catalog's listing (`template list`); `catalogNotHere` when omitted. */
+  fetchTemplates?: FetchTemplates;
 }
 
 /** Runs `adminium <args>` as a child process with this folder and environment. */
