@@ -20,6 +20,7 @@
 | `references/cli/check.md` | `check` | 1558 |
 | `references/cli/app.md` | `app` | 7528 |
 | `references/cli/skin.md` | `skin` | 5673 |
+| `references/cli/template.md` | `template` | 3234 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |
