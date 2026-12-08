@@ -17,11 +17,12 @@
  */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, Copy, Group, Pencil, Sparkles, Trash2 } from 'lucide-react';
-import { findNode, type SiteDocument, type SiteNode } from '@adminium/site';
+import { findNode, type SiteDocument, type SiteNode, type SiteProfile, type Word } from '@adminium/site';
 import { SiteView, type SiteSlots } from '@adminium/site/render';
 
 import { t } from '../../i18n/t.js';
 import { FRAME_WIDTHS, framesShown, type SelectionTool, type SiteFrame } from './model.js';
+import { editableWord, TextEditor } from './TextEditor.js';
 import type { CanvasView } from './useCanvasView.js';
 
 export function frameName(frame: SiteFrame): string {
@@ -98,6 +99,12 @@ export interface FramesProps {
   toolsFor: (id: string) => ReadonlySet<SelectionTool>;
   /** Drawn on a node's top edge while it is selected or hovered: the AI chip and its card. */
   markFor?: ((node: SiteNode, selected: boolean) => ReactNode) | undefined;
+  /** The node whose words are being edited over the frame. */
+  editing?: string | null;
+  onEditText?: (id: string | null) => void;
+  /** Keeps an element's words (null: this language takes the first language's). */
+  onWord?: (node: SiteNode, word: Word | null) => void;
+  profile?: SiteProfile;
 }
 
 export function Frames(props: FramesProps): ReactNode {
@@ -127,8 +134,20 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
     if (!props.live) return;
     view.select(nodeAt(event.target));
   };
+  const editText = (id: string | null) => {
+    if (id === null || !props.live || !props.editable || props.onEditText === undefined) return false;
+    const node = findNode(props.document, id)?.node;
+    if (node === undefined || editableWord(node) === null) return false;
+    view.select(id);
+    props.onEditText(id);
+    return true;
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' && editText(view.selected)) {
+      event.preventDefault();
+      return;
+    }
     const order = [...(box.current?.querySelectorAll('[data-node-id]') ?? [])].map((el) => el.getAttribute('data-node-id') ?? '');
     if (event.key === 'Escape') {
       view.select(null);
@@ -151,6 +170,7 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
             ? { role: 'group', tabIndex: 0, 'aria-label': t('designer:canvas.frameEditing', '{frame} frame, editing', { frame: name }), onKeyDown }
             : { inert: true, 'aria-hidden': true })}
           onClick={onClick}
+          onDoubleClick={edited ? (event) => editText(nodeAt(event.target)) : undefined}
           onSubmit={(event) => event.preventDefault()}
           onMouseMove={edited && props.live ? (event) => view.hover(nodeAt(event.target)) : undefined}
           onMouseLeave={edited ? () => view.hover(null) : undefined}
@@ -267,7 +287,26 @@ function Marks(props: FramesProps & { box: RefObject<HTMLDivElement | null> }): 
           <span dir={boxes.ui} className={`absolute inline-flex h-5 -translate-y-full items-center gap-1 whitespace-nowrap rounded-md bg-accent px-[7px] text-[11px] font-bold text-accent-fg shadow-[0_2px_6px_rgba(10,10,20,.18)] ${AT} ${boxes.rtl ? '-translate-x-full' : ''}`} style={{ '--adm-t': chip.top, '--adm-l': chip.left }}>
             {nodeChip(selected)}
           </span>
-          {props.showTools ? (
+          {props.editing === selected.id && props.onWord !== undefined && editableWord(selected) !== null ? (
+            <div dir={boxes.ui} className={`pointer-events-auto absolute z-[4] w-[var(--adm-w)] ${AT}`} style={{ '--adm-t': px(boxes.sel.top - 6), '--adm-l': px(Math.max(0, boxes.sel.left - 6)), '--adm-w': px(Math.min(560, Math.max(300, boxes.sel.width + 12))) }}>
+              <TextEditor
+                document={document}
+                node={selected}
+                word={editableWord(selected)!}
+                language={props.language}
+                profile={props.profile ?? 'site'}
+                onCommit={(word) => {
+                  props.onWord?.(selected, word);
+                  props.onEditText?.(null);
+                  props.box.current?.focus();
+                }}
+                onCancel={() => {
+                  props.onEditText?.(null);
+                  props.box.current?.focus();
+                }}
+              />
+            </div>
+          ) : props.showTools ? (
             <div
               role="toolbar"
               dir={boxes.ui}

@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE SITE CANVAS IN SITE MODE: the frames with the left panel (Site, Pages,
+ * Layers, Assets) and the right one (Agent · Style), the AI's marks
+ * ("AI · check", and "Looks right" on the selected one), the "+" that
+ * inserts a section, data elements drawn through the host's staff reads, and
+ * Preview as visitor (the published copy, drawn by the same renderer).
+ *
+ * The host gives the document and is told of each change (its saving is the
+ * host's: the site session's operations); it draws Bar 1 and the publish
+ * toolbar, which opens the preview.
+ */
+import { useMemo, useState, type ReactNode } from 'react';
+import { Check, Eye, Sparkles } from 'lucide-react';
+import { SiteView, type SiteSlots } from '@adminium/site/render';
+import type { SiteDocument, SiteNode, SitePicture, SitePrimitive } from '@adminium/site';
+
+import { t } from '../../../i18n/t.js';
+import { useCanvasDoc, type ChangeKind } from '../model.js';
+import type { AssetPicture } from '../panels/AssetsTab.js';
+import { LeftPanel } from '../panels/LeftPanel.js';
+import type { LinkSettings } from '../panels/LinkPicker.js';
+import { RightPanel } from '../panels/RightPanel.js';
+import { BTN_PRI, BTN_SEC } from '../PublishBar.js';
+import { SiteCanvas } from '../SiteCanvas.js';
+import { useCanvasView } from '../useCanvasView.js';
+import { useCanvasRows, type ReadRows } from './canvasRows.js';
+import { InsertSection } from './InsertSection.js';
+import { builtInSections, insertSectionOps, sectionEntry, type LibrarySection } from './sectionLibrary.js';
+
+export interface SiteEditorProps {
+  document: SiteDocument;
+  language: string;
+  scheme?: 'light' | 'dark';
+  /** Bar 1 and the publish toolbar; `onPreview` opens Preview as visitor. */
+  topBar: (actions: { onPreview: () => void; previewing: boolean }) => ReactNode;
+  status: ReactNode;
+  /** A Designer turn runs. */
+  locked?: boolean;
+  onStop?: () => void;
+  readOnly?: boolean;
+  /** Each change made here, for the host to keep. */
+  onChange?: (document: SiteDocument, applied: SitePrimitive[], kind: ChangeKind) => void;
+  /** The copy visitors see, and when it was published; null when it never was. */
+  published?: { document: SiteDocument; when: string } | null;
+  /** The session's own reads of its tables (the staff path). */
+  readRows?: ReadRows;
+  /** A template's sections, after the built-in ones. */
+  library?: readonly LibrarySection[];
+  pictures?: readonly AssetPicture[];
+  slots?: SiteSlots;
+  settings?: LinkSettings;
+  agent?: ReactNode;
+  onAsk?: (id: string) => void;
+  onAddPicture?: () => void;
+}
+
+export function SiteEditor(props: SiteEditorProps): ReactNode {
+  const doc = useCanvasDoc(props.document, { profile: 'site', ...(props.onChange !== undefined ? { onChange: props.onChange } : {}) });
+  const view = useCanvasView();
+  const document = doc.document;
+  const [page, setPage] = useState(document.home ?? document.pages[0]?.id ?? '');
+  const [inspect, setInspect] = useState<'theme' | null>(null);
+  const [choosePage, setChoosePage] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  const rows = useCanvasRows(props.readRows);
+  const readOnly = props.readOnly === true || props.locked === true;
+  const slots: SiteSlots = { ...props.slots, ...rows };
+  const drawPicture =
+    props.slots?.picture === undefined
+      ? undefined
+      : (picture: SitePicture) => props.slots?.picture?.(picture, { alt: '', decorative: true });
+
+  const library = useMemo(
+    () => [
+      ...builtInSections(
+        {
+          hero: t('designer:canvas.insert.hero', 'Hero'),
+          text: t('designer:canvas.insert.text', 'Heading and text'),
+          columns: t('designer:canvas.insert.columns', 'Three columns'),
+          faq: t('designer:canvas.insert.faq', 'Questions'),
+          quote: t('designer:canvas.insert.quote', 'Quote'),
+          cta: t('designer:canvas.insert.cta', 'Call to action'),
+          split: '',
+          other: '',
+        },
+        document.pages.find((one) => one.id !== page)?.id ?? document.pages[0]?.id,
+      ),
+      ...(props.library ?? []),
+    ],
+    [document.pages, page, props.library],
+  );
+  const fromSite = document.pages
+    .filter((one) => one.id !== page)
+    .flatMap((one) => one.sections.map((section) => sectionEntry(document, section, t('designer:canvas.insert.fromPage', '{section} ({page})', { section: section.name ?? section.id, page: one.address }))));
+
+  const insert = (entry: LibrarySection) => {
+    const sections = document.pages.find((one) => one.id === page)?.sections ?? [];
+    const at = sections.findIndex((section) => section.id === view.selected);
+    const { ops, id } = insertSectionOps(document, page, at === -1 ? sections.length : at + 1, entry);
+    const outcome = doc.apply(ops);
+    if (!outcome.ok) {
+      view.toast('warn', t('designer:canvas.couldNot', 'Couldn’t change that: {reason}', { reason: outcome.message }));
+      return;
+    }
+    view.select(id);
+    view.say(t('designer:canvas.insert.done', '{section} inserted.', { section: entry.name }));
+  };
+
+  const markFor = (node: SiteNode, selected: boolean): ReactNode => {
+    if (node.ai !== true) return null;
+    const chip = (
+      <span className="inline-flex h-[22px] items-center gap-[3px] whitespace-nowrap rounded-full border border-info bg-surface px-[7px] text-[11px] font-extrabold text-info">
+        <Sparkles aria-hidden="true" className="size-3" />
+        {t('designer:canvas.aiCheck', 'AI · check')}
+      </span>
+    );
+    if (!selected || readOnly) return chip;
+    return (
+      <div className="flex w-[250px] flex-col gap-2 rounded-xl border border-border-strong bg-surface px-3 py-2.5 text-[12.5px] leading-normal text-fg shadow-[0_14px_34px_-12px_rgba(10,10,20,.4)]">
+        {chip}
+        <span>{t('designer:canvas.aiNote', 'The Designer wrote this. Read it through.')}</span>
+        <button
+          type="button"
+          onClick={() => {
+            const outcome = doc.apply([{ op: 'set', target: { node: node.id }, key: 'ai' }]);
+            if (outcome.ok) view.say(t('designer:canvas.aiChecked', 'Marked as looked at.'));
+          }}
+          className={`${BTN_PRI} h-[30px] self-start px-2.5`}
+        >
+          <Check aria-hidden="true" className="size-3.5" />
+          {t('designer:canvas.landing.looksRight', 'Looks right')}
+        </button>
+      </div>
+    );
+  };
+
+  const published = props.published ?? null;
+  const previewArea =
+    preview && published !== null
+      ? {
+          bar: (
+            <div className="flex min-h-11 shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3.5">
+              <Eye aria-hidden="true" className="size-4 text-accent" />
+              <span role="status" className="text-[13px] font-bold">
+                {t('designer:canvas.previewLine', 'Preview as visitor: what visitors see now · published {when}', { when: published.when })}
+              </span>
+              <button type="button" onClick={() => setPreview(false)} className={`${BTN_SEC} ms-auto h-[30px] px-2.5`}>
+                {t('designer:canvas.landing.previewClose', 'Close preview')}
+              </button>
+            </div>
+          ),
+          body: (
+            <main aria-label={t('designer:canvas.pva', 'Preview as visitor')} className="min-w-0 flex-1 overflow-auto bg-surface-3 px-6 py-3">
+              <div className="mx-auto max-w-[1280px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--border-strong)]">
+                <SiteView
+                  document={published.document}
+                  page={published.document.pages.some((one) => one.id === page) ? page : (published.document.home ?? published.document.pages[0]?.id ?? '')}
+                  language={props.language}
+                  mode="visitor"
+                  scheme={props.scheme ?? 'light'}
+                  idPrefix="preview-"
+                  {...(props.slots !== undefined ? { slots: props.slots } : {})}
+                />
+              </div>
+            </main>
+          ),
+        }
+      : null;
+
+  return (
+    <SiteCanvas
+      doc={doc}
+      view={view}
+      page={page}
+      language={props.language}
+      scheme={props.scheme ?? 'light'}
+      slots={slots}
+      topBar={props.topBar({
+        onPreview: () => {
+          if (published === null) view.toast('info', t('designer:canvas.notPublished', 'Nothing is published yet: visitors see no site.'));
+          else setPreview((now) => !now);
+        },
+        previewing: previewArea !== null,
+      })}
+      status={props.status}
+      readOnly={props.readOnly === true}
+      locked={props.locked === true}
+      {...(props.onStop !== undefined ? { onStop: props.onStop } : {})}
+      askLabel={t('designer:canvas.askDesigner', 'Ask the Designer')}
+      {...(props.onAsk !== undefined ? { onAsk: props.onAsk } : {})}
+      markFor={markFor}
+      preview={previewArea}
+      profile="site"
+      after={<InsertSection library={library} fromSite={fromSite} disabled={readOnly} onInsert={insert} />}
+      left={
+        <aside aria-label={t('designer:canvas.left.aria', 'Site parts')} className="relative z-10 flex w-[264px] shrink-0 flex-col border-e border-border bg-surface">
+        <LeftPanel
+          doc={doc}
+          view={view}
+          page={page}
+          language={props.language}
+          readOnly={readOnly}
+          onPage={(id) => {
+            setPage(id);
+            view.select(null);
+          }}
+          pictures={props.pictures ?? []}
+          onTheme={() => setInspect('theme')}
+          choosePage={choosePage}
+          onChoosePageDone={() => setChoosePage(null)}
+          aiLabel={t('designer:canvas.aiCheck', 'AI · check')}
+          {...(drawPicture !== undefined ? { drawPicture } : {})}
+          {...(props.onAddPicture !== undefined ? { onAddPicture: props.onAddPicture } : {})}
+        />
+        </aside>
+      }
+      right={
+        <aside aria-label={t('designer:canvas.right.aria', 'Inspector')} className="relative z-10 flex w-[320px] shrink-0 flex-col border-s border-border bg-surface">
+        <RightPanel
+          doc={doc}
+          view={view}
+          page={page}
+          language={props.language}
+          profile="site"
+          readOnly={props.readOnly === true}
+          locked={props.locked === true}
+          inspect={inspect}
+          onInspect={setInspect}
+          onChoosePagePicture={() => setChoosePage(page)}
+          {...(props.agent !== undefined ? { agent: props.agent } : {})}
+          {...(props.settings !== undefined ? { settings: props.settings } : {})}
+          {...(drawPicture !== undefined ? { drawPicture } : {})}
+        />
+        </aside>
+      }
+    />
+  );
+}

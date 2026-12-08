@@ -298,6 +298,7 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
         askLabel={t('designer:canvas.landing.askMilo', 'Ask Milo')}
         {...(props.canDraft && !readOnly ? { onAsk: () => setRtab('milo') } : {})}
         markFor={markFor}
+        profile="landing"
         preview={previewArea}
         narrow={narrow}
         left={

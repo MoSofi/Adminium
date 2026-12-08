@@ -20,7 +20,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { LoaderCircle, RefreshCw, Undo2 } from 'lucide-react';
-import { findNode, type SiteNode } from '@adminium/site';
+import { findNode, type SiteNode, type SiteProfile, type Word } from '@adminium/site';
 import type { SiteSlots } from '@adminium/site/render';
 import '@adminium/site/site.css';
 
@@ -77,6 +77,10 @@ export interface SiteCanvasProps {
   preview?: { bar: ReactNode; body: ReactNode } | null;
   /** Over everything: the host's dialogs. */
   dialogs?: ReactNode;
+  /** The document's profile (which links its words may hold). */
+  profile?: SiteProfile;
+  /** Under the frames: the host's "+" to insert a section. */
+  after?: ReactNode;
 }
 
 function said(tool: SelectionTool): string {
@@ -101,6 +105,16 @@ export function SiteCanvas(props: SiteCanvasProps): ReactNode {
   const area = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const editable = props.readOnly !== true && props.locked !== true;
+  const [editing, setEditing] = useState<string | null>(null);
+  // The words' editor closes when the selection moves or editing stops.
+  if (editing !== null && (editing !== view.selected || !editable)) setEditing(null);
+  const onWord = (node: SiteNode, word: Word | null) => {
+    const key = node.kind === 'button' || node.kind === 'link' ? node.label : 'text' in node ? node.text : null;
+    if (typeof key !== 'string') return;
+    const outcome = doc.apply([{ op: 'word', language: props.language, key, value: word }]);
+    if (outcome.ok) view.say(t('designer:canvas.said.words', 'Words kept.'));
+    else view.toast('warn', t('designer:canvas.couldNot', 'Couldn’t change that: {reason}', { reason: outcome.message }));
+  };
 
   useEffect(() => {
     const el = area.current;
@@ -192,7 +206,12 @@ export function SiteCanvas(props: SiteCanvasProps): ReactNode {
           onTool={onTool}
           toolsFor={toolsFor}
           markFor={props.markFor}
+          editing={editing}
+          onEditText={setEditing}
+          onWord={onWord}
+          profile={props.profile ?? 'site'}
         />
+        {props.after === undefined ? null : <div className="px-[18px] pb-8">{props.after}</div>}
       </div>
       <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-[22px] z-30 flex flex-col items-center gap-2">
         {view.toasts.map((one) => (
