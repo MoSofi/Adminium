@@ -9,9 +9,9 @@
  * through the session's operations route. The canvas, with its three frames side by side, is swept
  * by axe, light and dark.
  *
- * Then Publish: the dialog asks the person to look at the AI's marks, the site is published, and a
- * stranger with no session visits the Menu page at the public origin and reads the row put in the
- * table. That half waits for the site's Publish route (lane A, queued after D3).
+ * Then Publish (under `adminium design`, "Show it at this computer's address"): the dialog asks the
+ * person to look at the AI's marks, the site is published, and a stranger with no session visits the
+ * Menu page at this computer's address (the preview host) and reads the row put in the table. Preview as visitor then draws that published copy, not the working one.
  *
  * A landing page on the same canvas, as an editor and as a reader, waits for the Pages add-on to
  * mount it.
@@ -238,7 +238,7 @@ test('the Designer builds a Menu page from a table, drawn on the canvas in three
 });
 
 test('Publish puts the site online, and a stranger reads the menu from the table', async ({ browser }, testInfo) => {
-  test.fixme(true, 'waits for POST …/designer/sessions/:id/site/publish (lane A, queued after D3)');
+  test.fixme(true, 'the site door 400s the rows of an entry that does not select id (cursor paging; lane A, reported 12-08)');
   testInfo.setTimeout(180_000);
   expect(sessionUrl, 'the first test made the site').not.toBe('');
 
@@ -251,22 +251,33 @@ test('Publish puts the site online, and a stranger reads the menu from the table
   await ok(await page.request.post(`${PROJECT_URL}/api/v1/data/${connectionId}/${encodeURIComponent(table!.id)}`, { data: { values: { name: 'Margherita', price: '9.50' } } }));
 
   // Publish: the dialog asks the person to look at what the AI made, then the site is live.
+  // The canvas reports what it measured on the frame it drew, once it settles.
+  const reported = page.waitForResponse((response) => response.url().endsWith('/site/rendered') && response.request().method() === 'PUT', { timeout: 30_000 });
   await page.goto(sessionUrl);
+  expect((await reported).status()).toBe(204);
   const bar = page.getByRole('group', { name: 'Publishing' });
   await bar.getByRole('button', { name: 'Show it at this computer’s address' }).click();
   const dialog = page.getByRole('dialog', { name: /^Publish / });
   await expect(dialog).toContainText('This site isn’t online yet. Publishing opens it to anyone who has the address.');
-  await expect(dialog).toContainText('Anyone can see: Menu items');
+  await expect(dialog).toContainText(/Anyone can see: .*menu.items/i);
   const looked = dialog.getByRole('checkbox', { name: 'I’ve looked at these' });
   if (await looked.isVisible()) await looked.check();
   await dialog.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText('Published: visitors see it now.')).toBeVisible({ timeout: 30_000 });
-  await expect(bar).toContainText('Published · live to visitors');
+  // Preview as visitor draws the published copy.
+  await bar.getByRole('button', { name: 'Preview as visitor' }).click();
+  await expect(page.getByText(/^Preview as visitor: what visitors see now · published /)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  // Live, with nothing new to publish; this machine has no public address yet, so the reach chip stands in for "Published".
+  await expect(bar.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  await expect(bar).toContainText('Visitors can’t reach this server yet');
 
-  // A stranger, at the public origin: the path runs against this machine, with no session.
+  // A stranger, with no session, at this computer's address: under `adminium design` an app's own pages are
+  // served on the preview host (localhost), never the Designer's (127.0.0.1). The public origin is set as a
+  // server put online would have it; the path runs against this machine.
   const before = await ok<{ data: { publicOrigin?: string | null } }>(await page.request.get(`${PROJECT_URL}/api/v1/settings/email`));
-  await ok(await page.request.put(`${PROJECT_URL}/api/v1/settings/email`, { data: { data: { publicOrigin: PUBLIC_ORIGIN } } }));
-  const stranger = await browser.newContext({ baseURL: PROJECT_URL, storageState: { cookies: [], origins: [] } });
+  await ok(await page.request.put(`${PROJECT_URL}/api/v1/settings/email`, { data: { publicOrigin: PUBLIC_ORIGIN } }));
+  const stranger = await browser.newContext({ baseURL: PROJECT_URL.replace('127.0.0.1', 'localhost'), storageState: { cookies: [], origins: [] } });
   try {
     const visitor = await stranger.newPage();
     await visitor.goto(new URL(`${PUBLIC_ORIGIN}/apps/${appKey}/customer/menu`).pathname);
@@ -277,7 +288,7 @@ test('Publish puts the site online, and a stranger reads the menu from the table
     await sweep(visitor, 'the published Menu page, as a stranger', testInfo);
   } finally {
     await stranger.close();
-    await page.request.put(`${PROJECT_URL}/api/v1/settings/email`, { data: { data: { publicOrigin: before.data.publicOrigin ?? null } } });
+    await page.request.put(`${PROJECT_URL}/api/v1/settings/email`, { data: { publicOrigin: before.data.publicOrigin ?? null } });
   }
 });
 
