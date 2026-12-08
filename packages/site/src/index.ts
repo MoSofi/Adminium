@@ -15,3 +15,5 @@ export * from './profiles.js';
 export * from './style.js';
 export * from './theme.js';
 export * from './walk.js';
+export * from './resolve.js';
+export * from './words.js';

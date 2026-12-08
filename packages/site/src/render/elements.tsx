@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: MIT
+/**
+ * THE ELEMENTS, DRAWN. Every text is a text node (a line break in a
+ * paragraph a `<br>`, a rich word's runs `<strong>`, `<em>` and links); no
+ * markup is made from a word, no `style` attribute is written, no handler is
+ * attached. An element kind this version doesn't know is skipped for a
+ * visitor and shown as a marked box on the canvas (the lenient read).
+ *
+ * On the canvas every node carries `data-node-id` (and `data-ai` while an
+ * assistant's mark is on it); the canvas draws selection and chips around
+ * them by itself.
+ */
+import type { ReactNode } from 'react';
+
+import type { FormElement, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
+import { styleClasses } from '../resolve.js';
+import { formAnchor, type Ctx, type SiteRow } from './context.js';
+import { hrefOf, isExternal } from './href.js';
+import { Part } from './parts.js';
+import { Words } from './text.js';
+
+/** The attributes every drawn node carries: its classes, and on the canvas its id and marks. */
+export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: string; 'data-node-id'?: string; 'data-ai'?: string; 'data-template'?: string } {
+  const className = [base, ...styleClasses(node)].join(' ');
+  if (!ctx.canvas) return { className };
+  return { className, 'data-node-id': node.id, ...(node.ai === true ? { 'data-ai': 'true' } : {}), ...(node.origin === 'template' ? { 'data-template': 'true' } : {}) };
+}
+
+function Picture({ picture, ctx, attrs }: { picture: SitePicture; ctx: Ctx; attrs: ReturnType<typeof nodeProps> }) {
+  const decorative = 'decorative' in picture;
+  const alt = decorative ? '' : ctx.text(picture.alt);
+  const drawn = ctx.props.slots?.picture?.(picture, { alt, decorative });
+  return (
+    <figure {...attrs}>
+      <div className="site-picture-frame">{drawn ?? <span className="site-picture-empty">{alt}</span>}</div>
+      {picture.credit !== undefined ? (
+        <figcaption className="site-credit">
+          <Words id={picture.credit} ctx={ctx} />
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+}
+
+function Children({ nodes, ctx }: { nodes: readonly SiteElement[]; ctx: Ctx }) {
+  return (
+    <>
+      {nodes.map((node) => (
+        <Element key={node.id} node={node} ctx={ctx} />
+      ))}
+    </>
+  );
+}
+
+/** A section: the page's own, or the site's header or footer. */
+export function Section({ section, ctx, as = 'section' }: { section: SiteSection; ctx: Ctx; as?: 'section' | 'header' | 'footer' }) {
+  const Tag = as;
+  return (
+    <Tag {...nodeProps(section, ctx, 'site-section')}>
+      <div className="site-section-inner">
+        <Children nodes={section.children} ctx={ctx} />
+      </div>
+    </Tag>
+  );
+}
+
+/** A data element's items: each row drawn with the children as its item. */
+function Items({ rows, element, ctx, className }: { rows: SiteRow[]; element: { entry: string; children: SiteElement[] }; ctx: Ctx; className: string }) {
+  return (
+    <ul className={className}>
+      {rows.map((row) => (
+        <li key={row.id} className="site-item">
+          <Children nodes={element.children} ctx={{ ...ctx, row, entry: element.entry }} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Rows grouped by a column's value, in the order the rows come. */
+function groupRows(rows: SiteRow[], by: string): { value: string; rows: SiteRow[] }[] {
+  const groups: { value: string; rows: SiteRow[] }[] = [];
+  for (const row of rows) {
+    const raw = row.values[by];
+    const value = raw === null || raw === undefined ? '' : String(raw);
+    let group = groups.find((one) => one.value === value);
+    if (group === undefined) {
+      group = { value, rows: [] };
+      groups.push(group);
+    }
+    group.rows.push(row);
+  }
+  return groups;
+}
+
+function DataElement({ node, ctx }: { node: SiteElementOf<'rows'> | SiteElementOf<'groups'> | SiteElementOf<'board'>; ctx: Ctx }) {
+  const rows = ctx.props.slots?.rows?.(node) ?? null;
+  const props = nodeProps(node, ctx, `site-${node.kind}`);
+  if (rows === null) return ctx.canvas ? <div {...props} data-loading="true" /> : null;
+  const shown = node.kind === 'rows' && node.limit !== undefined ? rows.slice(0, node.limit) : rows;
+  if (shown.length === 0)
+    return node.empty === undefined ? null : (
+      <div {...props}>
+        <p className="site-empty">
+          <Words id={node.empty} ctx={ctx} />
+        </p>
+      </div>
+    );
+  if (node.kind === 'rows')
+    return (
+      <div {...props}>
+        <Items rows={shown} element={node} ctx={ctx} className="site-items" />
+      </div>
+    );
+  const groups = groupRows(shown, node.by);
+  return (
+    <div {...props}>
+      {groups.map((group) => (
+        <section key={group.value} className="site-group">
+          <h3 className="site-group-title">{group.value}</h3>
+          <Items rows={group.rows} element={node} ctx={ctx} className="site-items" />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Field({ node, ctx }: { node: SiteElementOf<'field'>; ctx: Ctx }) {
+  const props = nodeProps(node, ctx, 'site-field');
+  if (ctx.row === null) return ctx.canvas ? <span {...props}>{node.column}</span> : null;
+  const value = ctx.row.values[node.column];
+  if (value === null || value === undefined || value === '') return null;
+  const slots = ctx.props.slots ?? {};
+  switch (node.as) {
+    case 'picture':
+      return ctx.entry === null ? null : <span {...props}>{slots.rowPicture?.(ctx.entry, ctx.row, node.column, '') ?? null}</span>;
+    case 'money':
+      return <span {...props}>{slots.money?.(value, undefined) ?? String(value)}</span>;
+    case 'date':
+      return <span {...props}>{slots.date?.(value) ?? String(value)}</span>;
+    default:
+      return <span {...props}>{typeof value === 'object' ? '' : String(value)}</span>;
+  }
+}
+
+/** A form for a visitor through the host's slot; on the canvas without one, a stand-in of its fields. */
+function Form({ node, ctx }: { node: FormElement; ctx: Ctx }) {
+  const props = nodeProps(node, ctx, 'site-form');
+  const drawn = ctx.props.slots?.form?.(node, (key) => ctx.text(key));
+  if (drawn !== undefined && drawn !== null)
+    return (
+      <div {...props} id={formAnchor(node.id)}>
+        {drawn}
+      </div>
+    );
+  if (!ctx.canvas || !('fields' in node)) return null;
+  return (
+    <div {...props} id={formAnchor(node.id)}>
+      {node.fields.map((field) => (
+        <div key={field.column} className="site-form-field">
+          <span className="site-form-label">
+            <Words id={field.label} ctx={ctx} />
+          </span>
+          <span className={`site-form-input site-form-input-${field.kind}`} />
+        </div>
+      ))}
+      <span className="site-button site-button-primary">
+        <Words id={node.submit} ctx={ctx} />
+      </span>
+    </div>
+  );
+}
+
+function Nav({ node, ctx }: { node: SiteElementOf<'nav'>; ctx: Ctx }) {
+  const ids = node.pages ?? ctx.doc.pages.filter((page) => page.id !== ctx.doc.notFound).map((page) => page.id);
+  const items = ids
+    .map((id) => ctx.doc.pages.find((page) => page.id === id))
+    .filter((page) => page !== undefined)
+    .map((page) => ({ page, href: hrefOf({ kind: 'page', page: page.id }, ctx) }))
+    .filter((item) => item.href !== undefined || ctx.canvas);
+  return (
+    <nav {...nodeProps(node, ctx, 'site-nav')} aria-label={ctx.text(ctx.doc.name) || undefined}>
+      <ul>
+        {items.map(({ page, href }) => (
+          <li key={page.id}>
+            <a href={href} {...(page.id === ctx.props.page ? { 'aria-current': 'page' as const } : {})}>
+              {ctx.text(page.title)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** One element. */
+export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNode {
+  switch (node.kind) {
+    case 'stack':
+      return (
+        <div {...nodeProps(node, ctx, 'site-stack')}>
+          <Children nodes={node.children} ctx={ctx} />
+        </div>
+      );
+    case 'grid':
+      return (
+        <div {...nodeProps(node, ctx, 'site-grid')}>
+          <Children nodes={node.children} ctx={ctx} />
+        </div>
+      );
+    case 'disclosure':
+      return (
+        <details {...nodeProps(node, ctx, 'site-disclosure')} {...(ctx.canvas ? { open: true } : {})}>
+          <summary className="site-summary">
+            <Words id={node.summary} ctx={ctx} />
+          </summary>
+          <div className="site-disclosure-body">
+            <Children nodes={node.children} ctx={ctx} />
+          </div>
+        </details>
+      );
+    case 'text': {
+      if (node.as === 'heading') {
+        const Tag = `h${String(node.level)}` as 'h1';
+        return (
+          <Tag {...nodeProps(node, ctx, `site-heading site-h${String(node.level)}`)}>
+            <Words id={node.text} ctx={ctx} />
+          </Tag>
+        );
+      }
+      if (node.as === 'paragraph')
+        return (
+          <p {...nodeProps(node, ctx, 'site-paragraph')}>
+            <Words id={node.text} ctx={ctx} />
+          </p>
+        );
+      const List = node.ordered === true ? 'ol' : 'ul';
+      return (
+        <List {...nodeProps(node, ctx, 'site-list')}>
+          {node.items.map((item, i) => (
+            <li key={i}>
+              <Words id={item} ctx={ctx} />
+            </li>
+          ))}
+        </List>
+      );
+    }
+    case 'picture':
+      return <Picture picture={node.picture} ctx={ctx} attrs={nodeProps(node, ctx, 'site-picture')} />;
+    case 'button':
+    case 'link': {
+      const href = hrefOf(node.link, ctx);
+      if (href === undefined && !ctx.canvas) return null;
+      const base = node.kind === 'button' ? `site-button site-button-${node.look ?? 'primary'}` : 'site-link';
+      return (
+        <a {...nodeProps(node, ctx, base)} href={href} {...(isExternal(node.link) ? { rel: 'noopener noreferrer' } : {})}>
+          {node.kind === 'button' && node.icon !== undefined ? <span className="site-icon" aria-hidden="true">{ctx.props.slots?.icon?.(node.icon) ?? null}</span> : null}
+          <Words id={node.label} ctx={ctx} />
+        </a>
+      );
+    }
+    case 'icon': {
+      const label = node.label === undefined ? '' : ctx.text(node.label);
+      return (
+        <span {...nodeProps(node, ctx, 'site-icon')} {...(label === '' ? { 'aria-hidden': 'true' as const } : { role: 'img', 'aria-label': label })}>
+          {ctx.props.slots?.icon?.(node.icon) ?? null}
+        </span>
+      );
+    }
+    case 'divider':
+      return <hr {...nodeProps(node, ctx, 'site-divider')} />;
+    case 'spacer':
+      return <div {...nodeProps(node, ctx, `site-spacer site-spacer-${node.size}`)} aria-hidden="true" />;
+    case 'quote':
+      return (
+        <figure {...nodeProps(node, ctx, 'site-quote')}>
+          <blockquote>
+            <p>
+              <Words id={node.text} ctx={ctx} />
+            </p>
+          </blockquote>
+          {node.who !== undefined ? (
+            <figcaption>
+              <Words id={node.who} ctx={ctx} />
+            </figcaption>
+          ) : null}
+        </figure>
+      );
+    case 'nav':
+      return <Nav node={node} ctx={ctx} />;
+    case 'rows':
+    case 'groups':
+    case 'board':
+      return <DataElement node={node} ctx={ctx} />;
+    case 'row': {
+      const row = ctx.props.slots?.row?.(node) ?? null;
+      if (row === null) return ctx.canvas ? <div {...nodeProps(node, ctx, 'site-row')} data-loading="true" /> : null;
+      return (
+        <div {...nodeProps(node, ctx, 'site-row')}>
+          <Children nodes={node.children} ctx={{ ...ctx, row, entry: node.entry }} />
+        </div>
+      );
+    }
+    case 'field':
+      return <Field node={node} ctx={ctx} />;
+    case 'form':
+      return <Form node={node} ctx={ctx} />;
+    case 'part':
+      return <Part node={node} ctx={ctx} props={nodeProps(node, ctx, `site-part site-part-${String(node.part)}`)} />;
+    default: {
+      // An element kind a newer engine wrote: skipped for a visitor, marked on the canvas.
+      const unknown = node as { id?: unknown; kind?: unknown };
+      return ctx.canvas && typeof unknown.id === 'string' ? <div className="site-unknown" data-node-id={unknown.id} data-unknown={String(unknown.kind)} /> : null;
+    }
+  }
+}

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What the renderer is handed, and what it carries down the tree.
+ *
+ * Pure.
+ */
+import type { ReactNode } from 'react';
+
+import type { FormElement, PartElement, SiteDocument, SiteElementOf, SiteIcon, SitePicture } from '../document.js';
+
+/** A row a data element shows: its id and the values its entry selects. */
+export interface SiteRow {
+  id: string;
+  values: Record<string, unknown>;
+}
+
+/** What the host draws or reads for the renderer. Every one is optional: without it the part is left out. */
+export interface SiteSlots {
+  /** A picture by its `src`, inside the frame the renderer draws. Without it, the frame shows the description. */
+  picture?: (picture: SitePicture, opts: { alt: string; decorative: boolean }) => ReactNode;
+  /** A row's picture column, read through the site door. */
+  rowPicture?: (entry: string, row: SiteRow, column: string, alt: string) => ReactNode;
+  /** The address of a page of the site, by its id; null when it has none. A path on this site only. */
+  pageHref?: (page: string) => string | null;
+  /** The address of the page showing one row. A path on this site only. */
+  rowHref?: (page: string, row: SiteRow) => string | null;
+  /** A route of the app (skin pages). A path on this site only. */
+  routeHref?: (route: string) => string | null;
+  /** A site setting's value (a mail address, a phone number, opening hours, an address). */
+  setting?: (key: string) => string | null;
+  /** The rows a data element reaches; null while they load or when there are none to show. */
+  rows?: (element: SiteElementOf<'rows'> | SiteElementOf<'groups'> | SiteElementOf<'board'> | { kind: 'price-list'; entry: string }) => SiteRow[] | null;
+  /** The one row a `row` element shows (by the id at the end of the address). */
+  row?: (element: SiteElementOf<'row'>) => SiteRow | null;
+  /** The form a form element shows: the real one for a visitor, a stand-in on the canvas, a dead one in a demo. */
+  form?: (element: FormElement, words: (key: string) => string) => ReactNode;
+  /** A part drawn by the host instead of the renderer's own. Undefined keeps the renderer's. */
+  part?: (element: PartElement) => ReactNode | undefined;
+  /** An icon from the closed list. */
+  icon?: (name: SiteIcon) => ReactNode;
+  /** The visitor banner (cookies, the privacy notice), docked under the page. */
+  banner?: () => ReactNode;
+  /** A money value as text (`price-list`, a money field). */
+  money?: (value: unknown, currency: string | undefined) => string;
+  /** A date value as text. */
+  date?: (value: unknown) => string;
+}
+
+export interface SiteViewProps {
+  document: SiteDocument;
+  /** The page to draw, by id. */
+  page: string;
+  /** The language asked for; words fall back per key. */
+  language: string;
+  /** For a visitor, on the canvas, or as a static demo. */
+  mode: 'visitor' | 'canvas' | 'demo';
+  /** Light or dark: the theme's colours for it. */
+  scheme?: 'light' | 'dark';
+  /**
+   * Set the theme's custom properties on the root through React (the CSSOM:
+   * allowed under the `/x/` policy). A static build leaves it off and ships
+   * `themeCss()` as a stylesheet, since a style attribute in markup is refused.
+   */
+  inlineTheme?: boolean;
+  slots?: SiteSlots;
+  /** Classes the host adds on the root (the canvas's frame). */
+  className?: string;
+}
+
+/** What every part of the tree reads. */
+export interface Ctx {
+  props: SiteViewProps;
+  doc: SiteDocument;
+  /** The language words are read in (a one-language page's own). */
+  language: string;
+  /** A word as plain text; '' when no language has it. */
+  text: (key: string | undefined) => string;
+  canvas: boolean;
+  /** The row a data element's item is drawn for. */
+  row: SiteRow | null;
+  /** The entry of the data element above. */
+  entry: string | null;
+}
+
+export const formAnchor = (id: string): string => `site-form-${id}`;
