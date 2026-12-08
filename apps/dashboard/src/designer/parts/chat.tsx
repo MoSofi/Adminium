@@ -952,6 +952,54 @@ export function AppOfferCard({
   );
 }
 
+/** A site template offered before an app is built: a yes leaves this session for a remix of it, which asks before it writes. */
+export function TemplateOfferCard({
+  card,
+  answered,
+  closed = false,
+  accepted,
+  busy,
+  onRemix,
+  onSkip,
+}: {
+  card: Extract<DesignerCard, { type: 'template' }>;
+  answered: boolean;
+  /** The turn ended without an answer. */
+  closed?: boolean;
+  accepted?: boolean | undefined;
+  busy: boolean;
+  onRemix: () => void;
+  onSkip: () => void;
+}): ReactNode {
+  return (
+    <CardShell cardId={card.id} icon={<LayoutGrid className="size-[15px]" />} title={t('designer:card.template', 'There is a site template for this: {name}', { name: card.name })}>
+      <p className="m-0 text-[12px] text-fg-subtle">{t('designer:remix.by', 'by {author}', { author: card.author })}</p>
+      {card.line === '' ? null : (
+        <p dir="auto" className="m-0 text-[12.5px] leading-normal text-fg">
+          {card.line}
+        </p>
+      )}
+      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">
+        {t('designer:card.templateSends', 'Remix it to make it your own site: you see what it shows and takes before anything is made, and none of your AI is spent on building it.')}
+      </p>
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{accepted === true ? t('designer:card.templateYes', 'You chose to remix {name}.', { name: card.name }) : t('designer:card.appNo', 'Your own app is being built instead.')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={onRemix} className={PRIMARY}>
+            {t('designer:card.templateRemix', 'Remix {name}', { name: card.name })}
+          </button>
+          <button type="button" disabled={busy} onClick={onSkip} className={SECONDARY}>
+            {t('designer:card.appOwn', 'Build my own')}
+          </button>
+        </div>
+      )}
+    </CardShell>
+  );
+}
+
 /** Where Studio lists skins to install and use: Add-ons, on its Skins tab. */
 export const SKINS_PAGE = '/studio/add-ons#skins';
 

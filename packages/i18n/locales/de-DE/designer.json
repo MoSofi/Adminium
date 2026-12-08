@@ -298,7 +298,11 @@
     "skinStart": "Damit beginnen",
     "skinsNew": "Stattdessen wird ein neues Aussehen erstellt.",
     "skinsOpen": "Studio › Add-ons › Skins öffnen",
-    "skinsMake": "Neuen erstellen"
+    "skinsMake": "Neuen erstellen",
+    "template": "Dafür gibt es eine Website-Vorlage: {name}",
+    "templateSends": "Remixen Sie sie, um sie zu Ihrer eigenen Website zu machen: Sie sehen, was sie zeigt und annimmt, bevor etwas angelegt wird, und keine KI wird für das Bauen verbraucht.",
+    "templateYes": "Sie haben sich entschieden, {name} zu remixen.",
+    "templateRemix": "{name} remixen"
   },
   "step": {
     "addOns": "Sieht sich die Add-ons an",
@@ -1074,7 +1078,8 @@
       "creditSame": "Bildnachweis + gleiche Lizenz",
       "own": "Ihr Bild",
       "template": "Kam mit Ihrer HTML-Website",
-      "made": "Mit KI erstellt"
+      "made": "Mit KI erstellt",
+      "remixed": "Aus der Vorlage"
     },
     "sentence": {
       "noCredit": "Verwenden und ändern Sie es nach Belieben. Ein Bildnachweis ist nicht nötig.",
@@ -1082,7 +1087,8 @@
       "credit": "Nennen Sie den Urheber. Adminium zeigt den Bildnachweis unten auf der Seite unter „Picture credits“.",
       "creditSame": "Nennen Sie den Urheber. Wenn Sie die Bilddatei selbst bearbeiten, geben Sie Ihre bearbeitete Datei unter derselben Lizenz weiter.",
       "template": "Es gilt die Lizenz der HTML-Website. Prüfen Sie die Lizenzdatei der HTML-Website.",
-      "made": "Mit KI aus Wörtern erstellt. Prüfen Sie die Bedingungen des Dienstes, bevor Sie es unverändert verkaufen."
+      "made": "Mit KI aus Wörtern erstellt. Prüfen Sie die Bedingungen des Dienstes, bevor Sie es unverändert verkaufen.",
+      "remixed": "Es kam mit der Vorlage, die Sie geremixt haben, und ihre Urheberin oder ihr Urheber wird unter Bildnachweise genannt."
     },
     "shape": {
       "wide": "breit",
@@ -2145,5 +2151,47 @@
     "show": "Zeigen",
     "shown": "Gezeigt.",
     "notShown": "Nicht gezeigt."
+  },
+  "remix": {
+    "remix": "Remixen",
+    "remixInstall": "Remixen und installieren",
+    "remixWithout": "Ohne {names} remixen",
+    "title": "{name} remixen?",
+    "by": "von {author}",
+    "cancel": "Abbrechen",
+    "fromFile": "Aus einer Datei",
+    "notReviewed": "Nicht von Adminium geprüft. Remixen Sie sie nur, wenn Sie {author} vertrauen.",
+    "shows": "Zeigt allen",
+    "takes": "Nimmt von allen an",
+    "sends": "Sendet E-Mails an Ihr Team",
+    "needs": "Braucht {name}",
+    "notInstalled": "Nicht installiert",
+    "install": "{name} installieren",
+    "installHelp": "Es läuft auf diesem Server mit der Website der Vorlage. Installieren Sie es nur, wenn Sie {author} vertrauen.",
+    "sample": "Beispielzeilen",
+    "sampleRows": "{count} erfundene Zeilen zum Ausprobieren. Sie können sie in Studio entfernen.",
+    "unpublished": "Sie wird Ihre eigene Website, unveröffentlicht: Niemand sieht sie, bis Sie sie veröffentlichen. Die Person, die die Vorlage gemacht hat, wird genannt.",
+    "name": "Name",
+    "key": "Schlüssel",
+    "changeKey": "Ändern",
+    "taken": "{key} ist auf diesem Server schon vergeben.",
+    "keyRule": "Kleinbuchstaben, Ziffern und Bindestriche, mit einem Buchstaben am Anfang. Darf nicht mit template- beginnen.",
+    "cannot": "Diese Vorlage kann gerade nicht geremixt werden.",
+    "notApplied": "Der Remix wurde angelegt, aber noch nicht angewendet",
+    "needsDesigner": "Remixen braucht Adminium Designer",
+    "needsDesignerLine": "Ein Remix macht {name} zu Ihrer eigenen Website, die Sie in Adminium Designer ändern. Dieser Server führt ihn nicht aus: Beginnen Sie einen in einem Projekt auf Ihrem Computer.",
+    "openInDesigner": "In Adminium Designer öffnen"
+  },
+  "site": {
+    "templatesTitle": "Mit einer Vorlage beginnen",
+    "templatesLine": "Eine ganze Website, die Sie zu Ihrer machen: Sie sehen, was sie tut, bevor etwas angelegt wird.",
+    "search": "Vorlagen suchen",
+    "noMatch": "Keine Vorlage passt dazu.",
+    "title": "Eine Website machen",
+    "blank": "Leer beginnen",
+    "namePlaceholder": "Name Ihrer Website",
+    "blankLine": "Eine Seite, ein Design und eine Tabelle „Nachrichten“, in die Ihr Kontaktformular schreibt.",
+    "startBlank": "Beginnen",
+    "fromTemplate": "Mit einer Vorlage beginnen"
   }
 }

@@ -298,7 +298,11 @@
     "skinStart": "Start from this one",
     "skinsNew": "A new look is being made instead.",
     "skinsOpen": "Open Studio › Add-ons › Skins",
-    "skinsMake": "Make a new one"
+    "skinsMake": "Make a new one",
+    "template": "There is a site template for this: {name}",
+    "templateSends": "Remix it to make it your own site: you see what it shows and takes before anything is made, and none of your AI is spent on building it.",
+    "templateYes": "You chose to remix {name}.",
+    "templateRemix": "Remix {name}"
   },
   "step": {
     "addOns": "Looking at the add-ons",
@@ -1074,7 +1078,8 @@
       "creditSame": "Credit + same licence",
       "own": "Your picture",
       "template": "Came with your HTML site",
-      "made": "Made with AI"
+      "made": "Made with AI",
+      "remixed": "From the template"
     },
     "sentence": {
       "noCredit": "Use and change it freely. No credit is needed.",
@@ -1082,7 +1087,8 @@
       "credit": "Credit the creator. Adminium shows the credit at the foot of the page, under Picture credits.",
       "creditSame": "Credit the creator. If you edit the picture file itself, share your edited file under the same licence.",
       "template": "Its licence is the HTML site’s. Check the HTML site’s licence file.",
-      "made": "Made with AI from words. Check the service’s terms before you sell it as it is."
+      "made": "Made with AI from words. Check the service’s terms before you sell it as it is.",
+      "remixed": "It came with the template you remixed, and its author is credited under Picture credits."
     },
     "shape": {
       "wide": "wide",
@@ -2145,5 +2151,47 @@
     "show": "Show it",
     "shown": "Shown.",
     "notShown": "Not shown."
+  },
+  "remix": {
+    "remix": "Remix",
+    "remixInstall": "Remix and install",
+    "remixWithout": "Remix without {names}",
+    "title": "Remix {name}?",
+    "by": "by {author}",
+    "cancel": "Cancel",
+    "fromFile": "From a file",
+    "notReviewed": "Not reviewed by Adminium. Remix it only if you trust {author}.",
+    "shows": "Shows anyone",
+    "takes": "Takes from anyone",
+    "sends": "Sends mail to your staff",
+    "needs": "Needs {name}",
+    "notInstalled": "Not installed",
+    "install": "Install {name}",
+    "installHelp": "It runs on this server with the template’s site. Install it only if you trust {author}.",
+    "sample": "Sample rows",
+    "sampleRows": "{count} made-up rows to try it with. You can remove them in Studio.",
+    "unpublished": "It becomes your own site, unpublished: nobody sees it until you publish it. The template’s author is credited.",
+    "name": "Name",
+    "key": "Key",
+    "changeKey": "Change",
+    "taken": "{key} is taken on this server.",
+    "keyRule": "Lowercase letters, digits and dashes, starting with a letter. It can’t start with template-.",
+    "cannot": "This template can’t be remixed now.",
+    "notApplied": "The remix was made, but not applied yet",
+    "needsDesigner": "Remix needs Adminium Designer",
+    "needsDesignerLine": "A remix makes {name} your own site, to change in Adminium Designer. This server doesn’t run it: start one from a project on your computer.",
+    "openInDesigner": "Open in Adminium Designer"
+  },
+  "site": {
+    "templatesTitle": "Start from a template",
+    "templatesLine": "A whole site to make your own: you see what it does before anything is made.",
+    "search": "Search templates",
+    "noMatch": "No template matches that.",
+    "title": "Make a site",
+    "blank": "Start blank",
+    "namePlaceholder": "Your site’s name",
+    "blankLine": "One page, a theme, and a Messages table your contact form writes to.",
+    "startBlank": "Start",
+    "fromTemplate": "Start from a template"
   }
 }

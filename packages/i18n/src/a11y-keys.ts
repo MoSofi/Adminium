@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4416 entries. */
+/** `namespace:key` — 4430 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1114,6 +1114,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:card.removeIt',
   'designer:card.rows',
   'designer:card.skins',
+  'designer:card.template',
   'designer:chat.copied',
   'designer:chat.copy',
   'designer:code.busy',
@@ -1285,6 +1286,15 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:provider.compatible',
   'designer:provider.ollama',
   'designer:provider.openai',
+  'designer:remix.by',
+  'designer:remix.cannot',
+  'designer:remix.needs',
+  'designer:remix.notApplied',
+  'designer:remix.sample',
+  'designer:remix.sends',
+  'designer:remix.shows',
+  'designer:remix.takes',
+  'designer:remix.title',
   'designer:share.again',
   'designer:share.beforeTitle',
   'designer:share.email',
@@ -1298,6 +1308,10 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:sheet.yours',
   'designer:shot.area',
   'designer:shot.button',
+  'designer:site.namePlaceholder',
+  'designer:site.search',
+  'designer:site.templatesLine',
+  'designer:site.templatesTitle',
   'designer:siteReach.title',
   'designer:skin.check',
   'designer:skin.colourAria',

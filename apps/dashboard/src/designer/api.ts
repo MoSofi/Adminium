@@ -53,8 +53,11 @@ export interface DesignerSession {
   tokens: { in: number; out: number };
   /** A skin session: its own prompt, tools and panel; a site session: an app session that edits the app's site. Absent for an app's. */
   kind?: 'skin' | 'site';
-  /** A site session's site: the app whose site it edits. */
-  site?: { appKey: string };
+  /**
+   * A site session's site: the app whose site it edits. `remix`: it began as a remix of a site template, `asking` while
+   * its Remix card waits for the person's answer (nothing is written yet).
+   */
+  site?: { appKey: string; remix?: { state: 'asking' | 'done'; key: string; version: string } };
   skin?: {
     folder: string;
     app: string;
@@ -380,6 +383,8 @@ export type DesignerCard =
   | { id: string; type: 'add-on'; key: string; name: string; version: string | null; line: string; listOff?: true; here?: true; tables?: number }
   /** A published app that already does what was asked for, offered before one is built. A yes opens the Apps page on it. `copy`: this server can also copy it into the project to be changed. */
   | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
+  /** A site template the list publishes, offered before an app is built. A yes starts a remix of it, in a session of its own. */
+  | { id: string; type: 'template'; key: string; version: string; name: string; author: string; line: string }
   /** Skins that already fit the shop, offered before a new look is made. */
   | { id: string; type: 'skins'; app: string; skins: { key: string; version: string; name: string; author: string; source: 'installed' | 'catalog'; line?: string; own?: true }[] }
   /** A site change that opens a table, or more of it, to anyone: asked before it is written. `opens`: the table was not open before. `rows`: rows its filters kept back may be shown. */
@@ -447,7 +452,7 @@ export type PictureShape = 'wide' | 'tall' | 'square';
 /** What a design does with the page's pictures: leaves placeholders, or opens the picture dialog after it. */
 export type PicturesMode = 'placeholders' | 'choose';
 /** A licence's code, as the server reads it from the source: its badge is decided from it. */
-export type LicenceCode = 'cc0' | 'pdm' | 'by' | 'by-sa' | 'pexels' | 'unsplash' | 'pixabay' | 'own' | 'template' | 'made';
+export type LicenceCode = 'cc0' | 'pdm' | 'by' | 'by-sa' | 'pexels' | 'unsplash' | 'pixabay' | 'own' | 'template' | 'made' | 'remixed';
 export type PictureSourceName = 'Openverse' | 'Pexels' | 'Unsplash' | 'Pixabay';
 
 /** What the picture dialog draws for an app (`GET …/pictures`). */
@@ -832,7 +837,33 @@ export const designerKeys = {
   makers: ['designer', 'picture-makers'] as const,
   made: (id: string) => ['designer', 'made', id] as const,
   htmlSites: ['designer', 'html-sites'] as const,
+  templates: ['designer', 'templates'] as const,
+  remix: (id: string) => ['designer', 'remix', id] as const,
 };
+
+/** A site template the list publishes, as the server words it. */
+export interface SiteTemplate {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  line: string;
+}
+
+/** What a remix's card shows before anything is written: what its site shows and takes, the mail it sends, the add-ons it needs. */
+export interface RemixCard {
+  template: { key: string; version: string; name: string; author: string; reviewed: boolean; file?: string };
+  name: string;
+  appKey: string;
+  shows: { table: string; columns: string[] }[];
+  takes: { table: string; columns: string[] }[];
+  sends: { rule: string; table: string | null }[];
+  addOns: { key: string; name: string; publisher: string | null }[];
+  sampleRows: number;
+}
+
+/** The answer to a Remix card: no, or yes with the name, key and add-ons to install. */
+export type RemixAnswer = { accept: false } | { accept: true; name?: string; appKey?: string; addOns?: string[] };
 
 /** A file for a message, as its raw bytes (this client is JSON-only, so the call and its CSRF header are written out). */
 /** A style of a person's own, sent as its raw bytes: a .zip of its folder, or one SKILL.md. */
@@ -1091,6 +1122,17 @@ export const designerApi = {
     api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: addresses }),
   createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } | { kind: 'look'; id: string } }; text?: string }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
+  /** A site session: a new site, blank, under the name given. */
+  createSiteSession: (input: { connectionId: string; model: string; site: { name: string } }) =>
+    api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'site', target: 'web' }),
+  /** Whether this server makes sites, and the templates the list publishes now. */
+  templates: () => api.get<{ sites: boolean; templates: SiteTemplate[] }>(`${BASE}/templates`),
+  /** A remix of a listed template: a site session that waits on its Remix card (`remixCard`). Nothing is written yet. */
+  startRemix: (input: { template: { key: string; version: string }; connectionId?: string; model?: string }) => api.post<{ session: { id: string }; appKey: string }>(`${BASE}/remix`, input),
+  remixCard: (id: string) => api.get<{ card: RemixCard }>(`${BASE}/sessions/${id}/remix`),
+  /** No: the session goes. Yes: the remix is written, applied and opened. 409 `KEY`: the key is taken. */
+  answerRemix: (id: string, answer: RemixAnswer) =>
+    api.post<{ declined: true } | { session: DesignerSession; appKey: string; applied: boolean; problems: string[] }>(`${BASE}/sessions/${id}/remix`, answer),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, input),
   /** A site session's working document and the revision a save names as `baseRev`; `published`: the revision of the copy live on the site. */

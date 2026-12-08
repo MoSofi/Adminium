@@ -33,7 +33,8 @@
  */
 import { makePicturesTool, type MakePicturesDeps } from './make-pictures-tool.js';
 import { suggestNextTool } from './next-steps.js';
-import { OFFER_APP, offerAppTool, type AppLine } from './offer-app.js';
+import { offerAppTool, type AppLine } from './offer-app.js';
+import { offerAnswered, offerTemplateTool, type OfferedTemplate } from './offer-template.js';
 import { ADD_ON_INSTALL_FLOOR, compareSemver, isAddOnManifest, namedAddOns, PICTURE_FILE_KINDS, PUBLIC_PICTURE_MAX_BYTES, validateManifest, type AddOnManifest } from '@adminium/manifest';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -75,7 +76,7 @@ import { googleFonts, useHtmlSiteTool } from './html-import/use-html-site.js';
 import { planForSide, readHtmlPlan } from './html-import/plan.js';
 import { dataWindow, quoted } from './untrusted.js';
 import { readWorkingSite, siteFileForModel, siteSpots } from './site/save.js';
-import { SITE_FILE, SITE_FOLDER } from '../sites/document.js';
+import { SITE_FILE, SITE_FOLDER, sitesEnabled } from '../sites/document.js';
 import { FOLDED_MARK } from './fold.js';
 import type { AddOnGetter, AddOnLook } from './get-add-on.js';
 import type { RowLoader } from './load-rows.js';
@@ -128,6 +129,8 @@ export interface ToolsDeps {
   listAddOns: () => Promise<AddOnLine[]>;
   /** The published apps this server could install, for an offer before a new app is built. Absent where there is no list to read. */
   listApps?: () => Promise<AppLine[]>;
+  /** The site templates the list publishes, for an offer before a new app is built. Absent where there is no list to read. */
+  listTemplates?: () => Promise<OfferedTemplate[]>;
   /** An add-on's manifest, installed or in this server's store; null when it is neither. */
   readAddOn?: (key: string) => Promise<unknown>;
   /** Getting an add-on this server does not have, after a person's yes. Absent where nothing can be installed. */
@@ -1304,7 +1307,8 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
     ...(() => {
       const getter = deps.addOnGetter;
       const listApps = deps.listApps;
-      if (listApps === undefined || getter === undefined || sessionId === undefined) return [];
+      const listTemplates = deps.listTemplates;
+      if (sessionId === undefined || ((listApps === undefined || getter === undefined) && listTemplates === undefined)) return [];
       const designer = deps.designer();
       const needsName = (session: DesignerSession): boolean => designer.needsName?.(session) === true;
       let unnamed = false;
@@ -1314,18 +1318,12 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
         // A session that cannot be read is offered nothing.
       }
       if (!unnamed) return [];
+      // One offer a session, an app or a template, by what its transcript holds: an offer that was answered has its result there.
+      const offered = (id: string): boolean => offerAnswered(designer.store.messages(id).flatMap((entry) => entry.message.content));
       return [
-        offerAppTool({
-          listApps,
-          needsName,
-          allowed: (by) => getter.allowed(by),
-          // One offer a session, by what its transcript holds: an offer that was answered has its result there.
-          offered: (id) => {
-            const blocks = designer.store.messages(id).flatMap((entry) => entry.message.content);
-            const calls = new Set(blocks.flatMap((block) => (block.type === 'tool_call' && block.name === OFFER_APP ? [block.id] : [])));
-            return blocks.some((block) => block.type === 'tool_result' && calls.has(block.callId) && block.isError !== true);
-          },
-        }),
+        ...(listApps === undefined || getter === undefined ? [] : [offerAppTool({ listApps, needsName, allowed: (by) => getter.allowed(by), offered })]),
+        // A site is a template's: only where this server has sites.
+        ...(listTemplates === undefined || !sitesEnabled() ? [] : [offerTemplateTool({ listTemplates, needsName, offered })]),
       ];
     })(),
     {

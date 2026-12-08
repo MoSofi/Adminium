@@ -24,6 +24,7 @@ import { namedAddOns, type Posting, type PostingMapping, type PostingPoint } fro
 
 import { legacyPictures } from './pictures-apply.js';
 import { APP_LINES_MAX, OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
+import { OFFER_TEMPLATE, OFFER_TEMPLATE_LINE } from './offer-template.js';
 import { checkApp, accessInWords } from '../project/apps/check-app.js';
 import { builtInStylesDir, skillGuidance } from '../project/apps/design-skills.js';
 import { missingFonts, readLook, resolveLook, sidesWithScreens } from '../project/apps/look.js';
@@ -55,14 +56,14 @@ const CONVERSATION_FLOOR = 2000;
  * whole when there is room; else each entry's words shortened, down to 60 characters; else entries dropped from the
  * end of whichever list is the fuller of its cap. Nothing when not even one line fits.
  */
-export function fitOffers(apps: readonly AppLine[], templates: readonly TemplateLine[], room: number): { apps: string; templates: string } {
+export function fitOffers(apps: readonly AppLine[], templates: readonly TemplateLine[], room: number, templateOffer?: string): { apps: string; templates: string } {
   let words = 240;
   let appsShown = Math.min(apps.length, APP_LINES_MAX);
   let templatesShown = Math.min(templates.length, TEMPLATE_LINES_MAX);
   for (;;) {
     const name = Math.min(80, Math.floor(words / 3));
     const clip = <T extends { name: string; line: string }>(one: T): T => ({ ...one, name: plainWords(one.name, name), line: plainWords(one.line, Math.max(0, words - Math.min(name, one.name.length))) });
-    const shown = { apps: readyMadeSection(apps.slice(0, appsShown).map(clip)), templates: templatesSection(templates.slice(0, templatesShown).map(clip)) };
+    const shown = { apps: readyMadeSection(apps.slice(0, appsShown).map(clip)), templates: templatesSection(templates.slice(0, templatesShown).map(clip), templateOffer) };
     if (estimateTokens(`\n\n${shown.apps}\n\n${shown.templates}`) <= room) return shown;
     if (appsShown + templatesShown === 0) return { apps: '', templates: '' };
     if (words > 60) words = Math.max(60, Math.floor(words * 0.75));
@@ -605,8 +606,10 @@ export function createPrompt(deps: PromptDeps) {
     // A design document outlives the message it came with: named in every request, since that message is folded away in a long session.
     const designDocs = designs && deps.attachments !== undefined ? designDocsLine(deps.attachments, session.id) : '';
     // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
-    const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
-    const offeredApps = offers && deps.listApps !== undefined ? await deps.listApps().catch(() => []) : [];
+    // One offer a session, of an app or of a template: once either was made, neither list is sent again.
+    const offering = (name: string): boolean => (opts.tools ?? []).some((tool) => tool.name === name);
+    const offers = deps.needsName?.(session) === true && (offering(OFFER_APP) || offering(OFFER_TEMPLATE)) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && (block.name === OFFER_APP || block.name === OFFER_TEMPLATE)));
+    const offeredApps = offers && offering(OFFER_APP) && deps.listApps !== undefined ? await deps.listApps().catch(() => []) : [];
     // The site templates, at the same moment: a person who asked only for a website is told one could start it.
     const offeredTemplates = offers && deps.listTemplates !== undefined ? await deps.listTemplates().catch(() => []) : [];
     // A "Start with an app" copy is offered its source's skins before a new look is made.
@@ -616,7 +619,7 @@ export function createPrompt(deps: PromptDeps) {
     const compose = (readyMade: string, templates: string): string => `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${templates === '' ? '' : `\n\n${templates}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
     if (offeredApps.length === 0 && offeredTemplates.length === 0) return compose('', '');
     // The offer lists take the room the rest leaves, never more: shortened, then fewer, on a small window.
-    const lists = fitOffers(offeredApps, offeredTemplates, room - estimateTokens(compose('', '')));
+    const lists = fitOffers(offeredApps, offeredTemplates, room - estimateTokens(compose('', '')), offering(OFFER_TEMPLATE) ? OFFER_TEMPLATE_LINE : undefined);
     return compose(lists.apps, lists.templates);
   };
   return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {

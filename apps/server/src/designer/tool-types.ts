@@ -108,6 +108,7 @@ export const DESIGNER_TOOL_NAMES = [
   'list_add_ons',
   'get_add_on',
   'offer_app',
+  'offer_template',
   'name_app',
   'add_side',
   'add_ui_part',

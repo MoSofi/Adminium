@@ -308,7 +308,11 @@ export default {
     "skinStart": "從這個開始",
     "skinsNew": "改為製作新的外觀。",
     "skinsOpen": "開啟 Studio › Add-ons › 外觀",
-    "skinsMake": "新做一個"
+    "skinsMake": "新做一個",
+    "template": "這有一個網站範本：{name}",
+    "templateSends": "重新混編它，讓它成為你自己的網站：在建立任何內容之前，你會看到它顯示和接收什麼，而且搭建它不會花費你的 AI。",
+    "templateYes": "你選擇了重新混編 {name}。",
+    "templateRemix": "重新混編 {name}"
   },
   "step": {
     "addOns": "正在查看附加元件",
@@ -1084,7 +1088,8 @@ export default {
       "creditSame": "署名 + 相同授權",
       "own": "你的圖片",
       "template": "隨你的 HTML 網站而來",
-      "made": "AI 生成"
+      "made": "AI 生成",
+      "remixed": "來自範本"
     },
     "sentence": {
       "noCredit": "可隨意使用和修改。無須署名。",
@@ -1092,7 +1097,8 @@ export default {
       "credit": "請為作者署名。Adminium 會在頁面底部的「圖片署名」下顯示署名。",
       "creditSame": "請為作者署名。如果你修改了圖片檔本身，請以相同授權分享修改後的檔案。",
       "template": "它的授權與 HTML 網站相同。請查看 HTML 網站的授權檔案。",
-      "made": "由 AI 根據文字生成。原樣販售前，請查看該服務的條款。"
+      "made": "由 AI 根據文字生成。原樣販售前，請查看該服務的條款。",
+      "remixed": "它隨你重新混編的範本而來，其作者在「圖片來源」中註明。"
     },
     "shape": {
       "wide": "橫向",
@@ -2155,5 +2161,47 @@ export default {
     "show": "顯示",
     "shown": "已顯示。",
     "notShown": "未顯示。"
+  },
+  "remix": {
+    "remix": "重新混編",
+    "remixInstall": "重新混編並安裝",
+    "remixWithout": "不帶 {names} 重新混編",
+    "title": "重新混編 {name}？",
+    "by": "作者 {author}",
+    "cancel": "取消",
+    "fromFile": "來自檔案",
+    "notReviewed": "未經 Adminium 審核。只有信任 {author} 時才重新混編。",
+    "shows": "向所有人顯示",
+    "takes": "接收任何人提交",
+    "sends": "寄信給你的員工",
+    "needs": "需要 {name}",
+    "notInstalled": "未安裝",
+    "install": "安裝 {name}",
+    "installHelp": "它和範本的網站一起在這台伺服器上執行。只有信任 {author} 時才安裝。",
+    "sample": "範例列",
+    "sampleRows": "{count} 列虛構資料，供你試用。可以在 Studio 中移除。",
+    "unpublished": "它會成為你自己的網站，尚未發布：在你發布之前沒人看得到。會註明範本作者。",
+    "name": "名稱",
+    "key": "鍵",
+    "changeKey": "變更",
+    "taken": "{key} 在這台伺服器上已被使用。",
+    "keyRule": "小寫字母、數字和連字號，以字母開頭。不能以 template- 開頭。",
+    "cannot": "這個範本現在無法重新混編。",
+    "notApplied": "已建立重新混編，但尚未套用",
+    "needsDesigner": "重新混編需要 Adminium Designer",
+    "needsDesignerLine": "重新混編會把 {name} 變成你自己的網站，在 Adminium Designer 中修改。這台伺服器不執行它：請在你電腦上的專案中開始。",
+    "openInDesigner": "在 Adminium Designer 中開啟"
+  },
+  "site": {
+    "templatesTitle": "從範本開始",
+    "templatesLine": "一個完整的網站，讓你改成自己的：在建立任何內容之前，你會先看到它做什麼。",
+    "search": "搜尋範本",
+    "noMatch": "沒有相符的範本。",
+    "title": "製作網站",
+    "blank": "從空白開始",
+    "namePlaceholder": "你的網站名稱",
+    "blankLine": "一個頁面、一個主題，以及聯絡表單寫入的「訊息」資料表。",
+    "startBlank": "開始",
+    "fromTemplate": "從範本開始"
   }
 } as const;

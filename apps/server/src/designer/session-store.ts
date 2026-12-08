@@ -11,7 +11,7 @@
  * server that stops loses nothing but the turn that was running. Nothing
  * here ever holds a key: the transcript is messages, not requests.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -69,6 +69,19 @@ export type BuiltInLookFrom = {
 export interface SiteSessionTarget {
   /** The site's app (the session's `appKey` too). */
   appKey: string;
+  /**
+   * A remix of a site template (`templates/remix.ts`): `asking` while the Remix card waits for the person's answer
+   * (nothing is written yet, and `appKey` is the key it suggests), `done` once the remix is written.
+   */
+  remix?: SiteRemix;
+}
+
+/** The template a site session remixes, and whether the person has said yes yet. */
+export interface SiteRemix {
+  state: 'asking' | 'done';
+  /** The catalog template, by key and version. */
+  key: string;
+  version: string;
 }
 
 export interface DesignerSession {
@@ -136,6 +149,8 @@ export interface SessionStore {
   eventsSince(id: string, after: number, limit: number): { events: DesignerEvent[]; more: boolean };
   /** The newest event's sequence number, or 0. */
   lastSeq(id: string): number;
+  /** Take a session away, its files with it: only one nothing was ever written for (a remix the person said no to). */
+  remove(id: string): void;
 }
 
 /** Each line of a JSON-lines file, skipping one a crash cut short. */
@@ -254,6 +269,11 @@ export function createSessionStore(root: string, opts: { now?: () => number } = 
       const last = events.reduce((max, event) => Math.max(max, event.seq), 0);
       seqs.set(id, last);
       return last;
+    },
+    remove(id) {
+      const dir = dirOf(id);
+      seqs.delete(id);
+      rmSync(dir, { recursive: true, force: true });
     },
   };
 }

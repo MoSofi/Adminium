@@ -126,6 +126,20 @@ export type DesignerCard =
   | {
       id: string;
       /**
+       * A site template the list publishes, offered before an app is named or written (`offer-template.ts`). Every word
+       * is the server's, from the list: the model gave a key. A yes writes nothing here: the page starts a remix of it,
+       * whose own card says what it does before anything is written.
+       */
+      type: 'template';
+      key: string;
+      version: string;
+      name: string;
+      author: string;
+      line: string;
+    }
+  | {
+      id: string;
+      /**
        * Skins that already fit the shop, offered before a new look is made. Every word is the server's: the
        * model asked with no key. A pick installs nothing here: the page takes the person to Studio › Add-ons › Skins, or
        * opens a skin session copying an installed one.
@@ -218,6 +232,8 @@ export type CardAnswer =
   | { type: 'add-on'; accept: boolean }
   /** Yes: the published app, in place of one built here. */
   | { type: 'app'; accept: boolean }
+  /** Yes: a remix of the site template, in place of an app built here. */
+  | { type: 'template'; accept: boolean }
   | { type: 'rows'; accept: boolean }
   /** A skin the person took ("use": in Studio; "start": a skin session copying it), or null: make a new one. */
   | { type: 'skins'; pick: { key: string; action: 'use' | 'start' } | null }

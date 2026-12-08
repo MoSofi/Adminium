@@ -206,6 +206,9 @@ const DESCRIPTIONS = {
   search: 'Cross-resource search for the command palette',
   surfaces: 'Hosted app surfaces — placement in the dashboard, and attaching your own domains',
   settings: 'Instance settings — defaults, branding, email, security, telemetry',
+  sites:
+    'A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone ' +
+    'may see on it, and the tables its forms write into',
   sms:
     'Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, ' +
     'Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and ' +

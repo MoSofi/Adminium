@@ -308,7 +308,11 @@ export default {
     "skinStart": "从这个开始",
     "skinsNew": "改为制作新的外观。",
     "skinsOpen": "打开 Studio › Add-ons › 皮肤",
-    "skinsMake": "新做一个"
+    "skinsMake": "新做一个",
+    "template": "这有一个网站模板：{name}",
+    "templateSends": "重新混编它，让它成为你自己的网站：在创建任何内容之前，你会看到它显示和接收什么，并且搭建它不会花费你的 AI。",
+    "templateYes": "你选择了重新混编 {name}。",
+    "templateRemix": "重新混编 {name}"
   },
   "step": {
     "addOns": "正在查看附加组件",
@@ -1084,7 +1088,8 @@ export default {
       "creditSame": "署名 + 相同许可",
       "own": "你的图片",
       "template": "随你的 HTML 网站而来",
-      "made": "AI 生成"
+      "made": "AI 生成",
+      "remixed": "来自模板"
     },
     "sentence": {
       "noCredit": "可随意使用和修改。无需署名。",
@@ -1092,7 +1097,8 @@ export default {
       "credit": "请为作者署名。Adminium 会在页面底部的“图片署名”下显示署名。",
       "creditSame": "请为作者署名。如果你修改了图片文件本身，请以相同许可分享修改后的文件。",
       "template": "它的许可与 HTML 网站相同。请查看 HTML 网站的许可文件。",
-      "made": "由 AI 根据文字生成。原样出售前，请查看该服务的条款。"
+      "made": "由 AI 根据文字生成。原样出售前，请查看该服务的条款。",
+      "remixed": "它随你重新混编的模板而来，其作者在“图片署名”中注明。"
     },
     "shape": {
       "wide": "横向",
@@ -2155,5 +2161,47 @@ export default {
     "show": "显示",
     "shown": "已显示。",
     "notShown": "未显示。"
+  },
+  "remix": {
+    "remix": "重新混编",
+    "remixInstall": "重新混编并安装",
+    "remixWithout": "不带 {names} 重新混编",
+    "title": "重新混编 {name}？",
+    "by": "作者 {author}",
+    "cancel": "取消",
+    "fromFile": "来自文件",
+    "notReviewed": "未经 Adminium 审核。只有信任 {author} 时才重新混编。",
+    "shows": "向所有人显示",
+    "takes": "接收任何人提交",
+    "sends": "给你的员工发邮件",
+    "needs": "需要 {name}",
+    "notInstalled": "未安装",
+    "install": "安装 {name}",
+    "installHelp": "它和模板的网站一起在这台服务器上运行。只有信任 {author} 时才安装。",
+    "sample": "示例行",
+    "sampleRows": "{count} 行虚构数据，供你试用。可以在 Studio 中删除。",
+    "unpublished": "它会成为你自己的网站，尚未发布：在你发布之前没人能看到。会注明模板作者。",
+    "name": "名称",
+    "key": "键",
+    "changeKey": "更改",
+    "taken": "{key} 在这台服务器上已被使用。",
+    "keyRule": "小写字母、数字和短横线，以字母开头。不能以 template- 开头。",
+    "cannot": "这个模板现在无法重新混编。",
+    "notApplied": "已创建重新混编，但尚未应用",
+    "needsDesigner": "重新混编需要 Adminium Designer",
+    "needsDesignerLine": "重新混编会把 {name} 变成你自己的网站，在 Adminium Designer 中修改。这台服务器不运行它：请在你电脑上的项目中开始。",
+    "openInDesigner": "在 Adminium Designer 中打开"
+  },
+  "site": {
+    "templatesTitle": "从模板开始",
+    "templatesLine": "一个完整的网站，供你改成自己的：在创建任何内容之前，你会先看到它做什么。",
+    "search": "搜索模板",
+    "noMatch": "没有匹配的模板。",
+    "title": "制作网站",
+    "blank": "从空白开始",
+    "namePlaceholder": "你的网站名称",
+    "blankLine": "一个页面、一个主题，以及联系表单写入的“消息”表。",
+    "startBlank": "开始",
+    "fromTemplate": "从模板开始"
   }
 } as const;

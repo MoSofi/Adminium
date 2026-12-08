@@ -309,6 +309,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'app.provenance',
   // A self-made app's icon.
   'app.icon',
+  // The site template a remix was copied from.
+  'app.remix',
   // The other apps a self-made app needs on its database, and its part that is the whole deployment's.
   'apps.requires',
   'instance',
@@ -896,6 +898,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'emailTemplates.mustCarry': LEGAL_FLOOR,
   // A table an app opens to its site: the release that reserved `site` (`SITE_KEY_FLOOR` in `public-access.ts`).
   'publicAccess.site': '0.3.95',
+  // The credit of a remix of a site template: the same release as sites.
+  'app.remix': '0.3.95',
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1274,6 +1278,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   // The fields a dashboard's tables are described with: on a column, on a link, on a table.
   if (document['provenance'] !== undefined) out.push({ word: 'app.provenance', path: 'provenance' });
   if (document['icon'] !== undefined) out.push({ word: 'app.icon', path: 'icon' });
+  if (document['remix'] !== undefined) out.push({ word: 'app.remix', path: 'remix' });
   if (isDoc(document['apps']) && document['apps']['requires'] !== undefined) out.push({ word: 'apps.requires', path: 'apps.requires' });
   if (document['instance'] !== undefined) out.push({ word: 'instance', path: 'instance' });
   if (isDoc(document['instance'])) {

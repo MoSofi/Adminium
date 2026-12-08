@@ -46,7 +46,7 @@ import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
 import type { ProjectServerOptions } from '../project/service.js';
 import type { OpenLookPage } from '../project/skins/review-pages.js';
-import type { FetchTemplates, RemixTemplate } from './commands/template/seams.js';
+import { cliTemplateCatalog, cliTemplateSeams, type FetchTemplates, type RemixTemplate } from './commands/template/seams.js';
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
 import { trialPolicy } from '../trial/policy.js';
@@ -55,6 +55,7 @@ import { defaultDataDir } from './data-dir.js';
 import { readKeptSecret } from './kept-secret.js';
 import { resolveStaticRoot } from './static-root.js';
 import { discoverSurfaces, resolveSurfacesDir } from './surfaces-root.js';
+import type { ResolveCatalogTemplate } from '../templates/remix.js';
 
 // ─── Env ─────────────────────────────────────────────────────────────────────
 
@@ -679,6 +680,11 @@ export interface CliDeps {
   remixTemplate?: RemixTemplate;
   /** The templates catalog's listing (`template list`); `catalogNotHere` when omitted. */
   fetchTemplates?: FetchTemplates;
+  /**
+   * Where `new --from <key@version>` reads a template the templates list publishes (`templates/remix.ts`). Absent, only
+   * a template file is taken.
+   */
+  resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
 }
 
 /** Runs `adminium <args>` as a child process with this folder and environment. */
@@ -747,5 +753,7 @@ export function defaultCliDeps(): CliDeps {
     exportZip: defaultExportZip,
     importZip: defaultImportZip,
     openBrowser,
+    // `template new --from`, `template list` and `new --from`: the remix over the live templates list.
+    ...cliTemplateSeams(cliTemplateCatalog(process.env)),
   };
 }

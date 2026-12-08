@@ -241,8 +241,15 @@ export type ResolvedCatalogTemplate = TemplateEntry & {
  */
 export type ResolveCatalogTemplate = (key: string, version: string, signal?: AbortSignal) => Promise<ResolvedCatalogTemplate | null>;
 
-export interface TemplateCatalogDeps {
-  meta: MetaDb;
+/**
+ * Where `templates.catalogEnabled` is read: a server's meta store, or (where there is none, as in the CLI) a function
+ * that says it in its place.
+ */
+export type TemplateCatalogSwitch = { meta: MetaDb; catalogEnabled?: undefined } | { meta?: undefined; catalogEnabled: () => Promise<boolean> };
+
+export type TemplateCatalogDeps = TemplateCatalogSwitch & {
+  /** Whether this process has sites: the server's switch ({@link sitesEnabled}) when omitted. */
+  sitesOn?: (() => boolean) | undefined;
   /** `ADMINIUM_NETWORK_FEATURES`. When off, the client refuses before any URL is built. */
   networkFeatures: boolean;
   /** Where the last list is kept; without one nothing is kept. */
@@ -255,7 +262,7 @@ export interface TemplateCatalogDeps {
   /** Tests only. */
   serverVersion?: string | undefined;
   now?: (() => number) | undefined;
-}
+};
 
 export interface TemplateCatalog {
   /** The gate: the sites switch, network features AND the templates switch. No network. */
@@ -283,19 +290,21 @@ export function createTemplateCatalog(deps: TemplateCatalogDeps): TemplateCatalo
   const downloadBase = deps.downloadBase ?? `https://${DOWNLOAD_HOST}`;
   const serverVersion = deps.serverVersion ?? APP_VERSION;
   const now = deps.now ?? Date.now;
-  const settings = settingsRepo(deps.meta);
+  const settings = deps.meta === undefined ? null : settingsRepo(deps.meta);
+  const catalogOn = async (): Promise<boolean> => (settings === null ? (deps.catalogEnabled?.() ?? false) : (await settings.get(TEMPLATES_CATALOG_ENABLED_SETTING)) === true);
+  const sitesOn = deps.sitesOn ?? sitesEnabled;
   const doFetch = (): typeof globalThis.fetch => deps.fetchImpl ?? globalThis.fetch;
 
   async function isEnabled(): Promise<boolean> {
-    if (!sitesEnabled() || !deps.networkFeatures) return false;
-    return (await settings.get(TEMPLATES_CATALOG_ENABLED_SETTING)) === true;
+    if (!sitesOn() || !deps.networkFeatures) return false;
+    return catalogOn();
   }
 
   /** Refuse BEFORE any URL exists. */
   async function assertEnabled(): Promise<void> {
-    if (!sitesEnabled()) throw new AddOnCatalogError('CATALOG_DISABLED', 'this server has no sites, so it reads no templates list');
+    if (!sitesOn()) throw new AddOnCatalogError('CATALOG_DISABLED', 'this server has no sites, so it reads no templates list');
     if (!deps.networkFeatures) throw new AddOnCatalogError('NETWORK_FEATURES_OFF', 'ADMINIUM_NETWORK_FEATURES is off; the templates list makes no outbound calls');
-    if ((await settings.get(TEMPLATES_CATALOG_ENABLED_SETTING)) !== true) {
+    if (!(await catalogOn())) {
       throw new AddOnCatalogError('CATALOG_DISABLED', 'the online templates list is off (Settings, templates.catalogEnabled)');
     }
   }

@@ -379,6 +379,7 @@ export {
   type PageView,
   type Provenance,
 } from './saved-apps.js';
+export { plainCreditWords, remixSchema, type Remix } from './remix.js';
 export {
   REQUIRED_APPS_MAX,
   appsBlockSchema,

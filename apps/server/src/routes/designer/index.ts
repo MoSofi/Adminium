@@ -17,6 +17,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import type { Designer } from '../../designer/service.js';
 import type { Starter } from '../../designer/start-with-app.js';
+import type { OfferedTemplate } from '../../designer/offer-template.js';
+import { sitesEnabled } from '../../sites/document.js';
 import type { PhoneService } from '../../designer/phone-service.js';
 import { sourceArchiveUrl } from '../../project/apps/source-archive.js';
 import type { Actor } from '../../designer/runner.js';
@@ -98,6 +100,12 @@ import {
   designerSkinStateQuery,
   designerSkinStateReply,
   designerSessionCreateReply,
+  designerRemixAnswerBody,
+  designerTemplatesReply,
+  designerRemixAnswerReply,
+  designerRemixBody,
+  designerRemixCardReply,
+  designerRemixReply,
   designerSessionParams,
   designerSessionPatchBody,
   designerSessionReply,
@@ -193,6 +201,8 @@ export interface DesignerRoutesDeps {
   live?: Live | undefined;
   /** "Start with an app": copying one of the list into the project. Absent where the server cannot. */
   starter?: Starter | undefined;
+  /** The site templates the templates catalog publishes now, to start a site from. Absent where there is no list. */
+  templates?: (() => Promise<OfferedTemplate[]>) | undefined;
   /** The preview's tickets and its address; null where the server has no preview name. */
   preview: { tickets: PreviewTickets; origin: string } | null;
   /** The names of the roles an app brings: whom its preview is seen as. */
@@ -489,6 +499,48 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         } finally {
           claim?.release();
         }
+      },
+    );
+
+    // The site templates to start a site from, and whether this server makes sites at all: the start step asks before it offers either.
+    app.get('/designer/templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerTemplatesReply } } }, async () => {
+      if (!sitesEnabled()) return { sites: false, templates: [] };
+      const listed = deps.templates === undefined ? [] : await deps.templates().catch(() => []);
+      return { sites: true, templates: listed.map((one) => ({ key: one.key, version: one.version, name: plainWords(one.name, 80) || one.key, author: plainWords(one.author, 80), line: plainWords(one.line, 160) })) };
+    });
+
+    // A remix of a site template the catalog lists: a site session that waits on its Remix card, nothing written yet.
+    app.post(
+      '/designer/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the remix is audited by the Designer itself, asked and answered') },
+        schema: { body: designerRemixBody, response: { 201: designerRemixReply } },
+      },
+      async (request, reply) => {
+        const session = await designer.startRemix(request.body, actorOf(request));
+        return reply.code(201).send({ session: { id: session.id }, appKey: session.appKey });
+      },
+    );
+    app.get(
+      '/designer/sessions/:id/remix',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerRemixCardReply } } },
+      async (request) => ({ card: await designer.remixCard(request.params.id) }),
+    );
+    app.post(
+      '/designer/sessions/:id/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the answer is audited by the Designer itself, and what it applies by the apply') },
+        schema: { params: designerSessionParams, body: designerRemixAnswerBody, response: { 200: designerRemixAnswerReply } },
+      },
+      async (request) => {
+        const answer = request.body;
+        // An add-on the template needs is installed on this server with it: only by someone who may install add-ons.
+        if (answer.accept && (answer.addOns ?? []).length > 0 && !(await request.can(PERMISSIONS.manifestsManage))) {
+          throw new ForbiddenError('Only someone who manages apps and add-ons can install the add-ons a template needs. Remix it without them.', 'FORBIDDEN', { reason: 'ADD_ONS' });
+        }
+        return designer.answerRemix(request.params.id, answer, actorOf(request));
       },
     );
 
