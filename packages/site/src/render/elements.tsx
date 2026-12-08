@@ -149,13 +149,13 @@ function Form({ node, ctx }: { node: FormElement; ctx: Ctx }) {
   const drawn = ctx.props.slots?.form?.(node, (key) => ctx.text(key));
   if (drawn !== undefined && drawn !== null)
     return (
-      <div {...props} id={formAnchor(node.id)}>
+      <div {...props} id={formAnchor(node.id, ctx.props.idPrefix)}>
         {drawn}
       </div>
     );
   if (!ctx.canvas || !('fields' in node)) return null;
   return (
-    <div {...props} id={formAnchor(node.id)}>
+    <div {...props} id={formAnchor(node.id, ctx.props.idPrefix)}>
       {node.fields.map((field) => (
         <div key={field.column} className="site-form-field">
           <span className="site-form-label">

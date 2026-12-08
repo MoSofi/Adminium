@@ -36,7 +36,7 @@ export function hrefOf(link: SiteLink, ctx: Ctx): string | undefined {
       // No form slot, no form drawn: an anchor would go nowhere.
       if (slots.form === undefined) return undefined;
       const id = link.form ?? firstForm(ctx);
-      return id !== null && NODE_ID_RE.test(id) ? `#${formAnchor(id)}` : undefined;
+      return id !== null && NODE_ID_RE.test(id) ? `#${formAnchor(id, ctx.props.idPrefix)}` : undefined;
     }
     case 'mail': {
       const value = slots.setting?.(link.setting)?.trim();

@@ -62,6 +62,20 @@ describe('SiteView for a visitor', () => {
     expect(sly).not.toContain('bcc');
   });
 
+  it('prefixes its ids when drawn more than once, and leaves a visitor page as it was', () => {
+    const plain = draw();
+    expect(draw({ idPrefix: '' })).toBe(plain);
+    const frames = [draw({ mode: 'canvas', idPrefix: 'desktop-' }), draw({ mode: 'canvas', idPrefix: 'phone-' })].join('');
+    const ids = [...frames.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+    expect(ids).toContain('desktop-site-form-contact');
+    expect(ids).toContain('phone-site-form-contact');
+    expect(new Set(ids).size).toBe(ids.length);
+    // A visitor's link goes to the form under the same prefix.
+    const prefixed = draw({ idPrefix: 'p-' });
+    expect(prefixed).toContain('href="#p-site-form-contact"');
+    expect(prefixed).toContain('id="p-site-form-contact"');
+  });
+
   it('draws rows, groups and one row with their fields', () => {
     const html = draw();
     expect(html).toContain('<h3 class="site-group-title">Pizza</h3>');

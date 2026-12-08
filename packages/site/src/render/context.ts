@@ -65,6 +65,13 @@ export interface SiteViewProps {
   slots?: SiteSlots;
   /** Classes the host adds on the root (the canvas's frame). */
   className?: string;
+  /**
+   * Put in front of every element id the page writes (a form's anchor, and
+   * the links to it), so a host drawing the page more than once (the canvas's
+   * Desktop, Tablet and Phone frames) never repeats an id. Default '': a
+   * visitor's page is unchanged.
+   */
+  idPrefix?: string;
 }
 
 /** What every part of the tree reads. */
@@ -82,4 +89,5 @@ export interface Ctx {
   entry: string | null;
 }
 
-export const formAnchor = (id: string): string => `site-form-${id}`;
+/** A form's anchor id, with the host's `idPrefix` when it gives one. */
+export const formAnchor = (id: string, prefix = ''): string => `${prefix}site-form-${id}`;
