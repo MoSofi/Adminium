@@ -17,6 +17,11 @@
  * own limits: `anonymous.perIpHour` and `anonymous.perValue`, every writable
  * text column held to plain text, and no box for texts (a site form draws
  * none). An entry short of that opens no site form ({@link siteFormUnfit}).
+ * The one text a site form may take that is not plain text is a reply
+ * address: a column that checks for one (`validation.format: "email"`),
+ * counted per value as the rest are, and taken only as one plain address
+ * ({@link siteFormAddress}). Nothing mails it: a site's rules write only to
+ * staff (`templateManifestIssues`).
  *
  * Kept until something installed moves (the installs stamp), as the forms
  * door's scopes are; a read that failed is not kept.
@@ -25,6 +30,9 @@ import { formsEntriesOf, siteKeyReserved, SITE_KEY, validateStoredManifest, type
 import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
+import { looksLikeAddress } from '../consent/service.js';
+import { PLAIN_DOTTED } from '../email/plain-address.js';
+import { normaliseAddress } from '../public-api/claim-code.js';
 import { siteEntryDefinition, type PublicAccessEntry } from '../apps/manifest-public.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { tableIdModelOf, tableOfReal, type LooseTableIdModel } from '../installs/table-id.js';
@@ -51,18 +59,63 @@ export interface SiteFormTable {
   resource: CompiledResource;
   /** The values a choice may take, by column: the entry's own list, else the column's declared values. */
   choices: ReadonlyMap<string, readonly (string | number | boolean)[]>;
+  /** The writable columns that take one e-mail address, and nothing else ({@link siteFormAddress}). */
+  emails: ReadonlySet<string>;
+}
+
+/** What a site form's columns are, as the app declares them: its text columns, and those of them that hold an address. */
+export interface SiteFormColumns {
+  text: ReadonlySet<string>;
+  /** Text columns that check for an e-mail address (`validation.format: "email"`), never a staff column. */
+  email: ReadonlySet<string>;
+}
+
+interface DeclaredColumn {
+  ref: string;
+  type: string;
+  rules?: { validation?: { format?: string | undefined } | undefined; staff?: boolean | undefined } | undefined;
+}
+
+/** A table's text columns, and the address columns among them, from its declared columns. */
+export function siteFormColumnsOf(columns: readonly DeclaredColumn[]): SiteFormColumns {
+  const text = new Set<string>();
+  const email = new Set<string>();
+  for (const column of columns) {
+    if (column.type !== 'text') continue;
+    text.add(column.ref);
+    if (column.rules?.validation?.format === 'email' && column.rules.staff !== true) email.add(column.ref);
+  }
+  return { text, email };
+}
+
+/** The longest address a site form takes (RFC 5321's path). */
+export const SITE_FORM_ADDRESS_MAX = 254;
+
+/**
+ * An address a visitor typed into a site form, as it is kept (trimmed, in lower case), or null when it is not ONE
+ * plain address with a dotted domain: no list (`a@x.com, b@y.com`), no name (`Ana <a@x.com>`), no brackets or quotes.
+ * The same judge the consent log and the chat door use.
+ */
+export function siteFormAddress(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const address = normaliseAddress(value);
+  return address.length <= SITE_FORM_ADDRESS_MAX && looksLikeAddress(address) && PLAIN_DOTTED.test(address) ? address : null;
 }
 
 /**
  * Why a forms entry opens no site form, or null when it may: a site form
  * must be held by the entry's own limits, as no forms add-on holds it.
  */
-export function siteFormUnfit(entry: FormsEntry, textColumns: ReadonlySet<string>): string | null {
+export function siteFormUnfit(entry: FormsEntry, columns: SiteFormColumns): string | null {
   if (entry.anonymous.perIpHour === undefined) return 'no anonymous.perIpHour';
   if (entry.anonymous.perValue === undefined) return 'no anonymous.perValue';
   if (entry.textConsent.length > 0) return 'a box for texts, which a site form never draws';
   const plain = new Set(entry.plainText.map((one) => one.column));
-  const loose = entry.writable.find((column) => textColumns.has(column) && !plain.has(column));
+  const counted = new Set(entry.anonymous.perValue.columns);
+  // An address is counted per value, as a name is: one mailbox, so many a day.
+  const uncounted = entry.writable.find((column) => columns.email.has(column) && !plain.has(column) && !counted.has(column));
+  if (uncounted !== undefined) return `the address column "${uncounted}" is not counted per value (anonymous.perValue)`;
+  const loose = entry.writable.find((column) => columns.text.has(column) && !columns.email.has(column) && !plain.has(column));
   return loose === undefined ? null : `the text column "${loose}" is not held to plain text`;
 }
 
@@ -135,15 +188,18 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       const real = names[entry.table];
       const table = real === undefined ? undefined : tableOfReal(snapshot, real);
       if (table === undefined) continue;
-      const text = new Set(declaredOf(entry.table).flatMap((column) => (column.type === 'text' ? [column.ref] : [])));
-      if (siteFormUnfit(entry, text) !== null) continue;
+      const columns = siteFormColumnsOf(declaredOf(entry.table));
+      if (siteFormUnfit(entry, columns) !== null) continue;
       const choices = new Map<string, readonly (string | number | boolean)[]>();
       for (const column of declaredOf(entry.table)) {
         if (!entry.writable.includes(column.ref)) continue;
         const listed = entry.writableValues[column.ref] ?? (column.type === 'enum' && Array.isArray(column.enum) ? column.enum : undefined);
         if (listed !== undefined) choices.set(column.ref, [...listed]);
       }
-      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices });
+      // An address column held to plain text too would refuse every address: only the plain-text rule is kept for it.
+      const plain = new Set(entry.plainText.map((one) => one.column));
+      const emails = new Set(entry.writable.filter((column) => columns.email.has(column) && !plain.has(column)));
+      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices, emails });
     }
     const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
     const resources = [];

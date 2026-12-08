@@ -37,8 +37,9 @@
  * and its limits, counted with every form of the app (`forms:<app>`). It is
  * opened by the site being published (no forms add-on holds it), only while
  * the privacy notice is set, and only through an entry fit for a site
- * (`sites/scope.ts` `siteFormUnfit`). A site form draws no agreement box,
- * so nothing is written to the consent log.
+ * (`sites/scope.ts` `siteFormUnfit`). A reply address is taken only as one
+ * plain address (`siteFormAddress`), and nothing here mails it. A site form
+ * draws no agreement box, so nothing is written to the consent log.
  *
  * A stranger's door: a signed-in person's session or key is let go, and the
  * `/x/` headers are the last word on every answer. A preview keeps the
@@ -80,7 +81,7 @@ import type { CompiledResource } from '../../public-api/scope.js';
 import { shopperAsks } from '../../public-api/shopper.js';
 import type { Switches } from '../../public-api/switches.js';
 import type { SiteReadCache } from '../../sites/read-cache.js';
-import type { SiteScopes } from '../../sites/scope.js';
+import { siteFormAddress, type SiteScopes } from '../../sites/scope.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -543,6 +544,13 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           if (value !== null && !(typeof value === 'string' && value.trim() === '')) raw[column] = value;
         }
         for (const field of form.fields) if (field.required === true && raw[field.column] === undefined) errors[field.column] = 'required';
+        // A reply address: one plain address and nothing else, kept as the consent log keeps one. Nothing mails it.
+        for (const column of opened.emails) {
+          if (raw[column] === undefined) continue;
+          const address = siteFormAddress(raw[column]);
+          if (address === null) errors[column] = 'email';
+          else raw[column] = address;
+        }
         if (Object.keys(errors).length > 0) return reply.status(400).send({ state: 'refused', errors });
 
         const view = await deps.viewFor(scope.connectionId);

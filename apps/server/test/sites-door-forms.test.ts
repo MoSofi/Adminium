@@ -8,6 +8,8 @@
  *    defaults; a required field left empty, a link in a plain-text column and
  *    a field the form does not draw are refused, nothing written;
  *  - a filled trap is answered as sent, with nothing written;
+ *  - a reply address is taken as one plain address, kept in lower case; a
+ *    wrong one, a list or a name with it is refused, and nothing is mailed;
  *  - the entry's own limits hold (so many a day per value);
  *  - no form is taken while the privacy notice is unset, from an unpublished
  *    site, through an element that is not a site form, or one that names a
@@ -33,7 +35,7 @@ import { createSwitches } from '../src/public-api/switches.js';
 import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
 import { sitesStudioRoutes } from '../src/routes/sites-studio/index.js';
 import { useSites } from '../src/sites/document.js';
-import { createSiteScopes, siteFormUnfit } from '../src/sites/scope.js';
+import { createSiteScopes, siteFormAddress, siteFormColumnsOf, siteFormUnfit } from '../src/sites/scope.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { TEST_SECRET } from './cli-helpers.js';
 import { shopManifest } from './fixtures/cards-kit/index.js';
@@ -44,7 +46,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const pk = { ref: 'id', type: 'int', role: 'pk' };
 
-/** The shop, taking enquiries from its site: a name, a message, a topic, two a day per name. */
+/** The shop, taking enquiries from its site: a name, a reply address, a message, a topic, two a day per name or address. */
 function shopWithForm(): Record<string, unknown> {
   const base = shopManifest();
   const schema = base['requiredSchema'] as { prefixed: true; tables: unknown[] };
@@ -63,6 +65,7 @@ function shopWithForm(): Record<string, unknown> {
             { ref: 'message', type: 'text', maxLength: 200, nullable: true, rules: { personal: false } },
             { ref: 'topic', type: 'enum', enum: ['order', 'other'], default: 'other' },
             { ref: 'came_from', type: 'text', maxLength: 20, nullable: true, rules: { personal: false } },
+            { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { validation: { format: 'email' } } },
           ],
         },
       ],
@@ -72,10 +75,10 @@ function shopWithForm(): Record<string, unknown> {
         table: 'enquiries',
         key: 'forms',
         methods: ['POST'],
-        writable: ['name', 'message', 'topic'],
+        writable: ['name', 'email', 'message', 'topic'],
         defaults: { came_from: 'site' },
         requires: ['name'],
-        anonymous: { perIpHour: 30, perValue: { columns: ['name'], n: 2 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
+        anonymous: { perIpHour: 30, perValue: { columns: ['name', 'email'], n: 2 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
       },
     ],
   };
@@ -116,6 +119,7 @@ const SITE = {
               entry: 'enquiries',
               fields: [
                 { column: 'name', label: 'fn', kind: 'text', required: true },
+                { column: 'email', label: 'fe', kind: 'email' },
                 { column: 'message', label: 'fm', kind: 'long' },
                 { column: 'topic', label: 'ft', kind: 'choice' },
               ],
@@ -129,7 +133,7 @@ const SITE = {
     },
   ],
   theme: THEME,
-  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks' } },
+  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fe: 'E-mail', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks' } },
 };
 
 /** The shop's customer side as a site, published or not. */
@@ -274,6 +278,26 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     expect(await enquiries()).toEqual([]);
   });
 
+  it.skipIf(!available)('takes one reply address, refuses anything else, and mails nobody', async () => {
+    await installed();
+    await serve(siteSide(`m-${dialect}`, true));
+    const sent = await send('ask', { values: { name: 'Ada', email: '  Ada.Lovelace+shop@Example.COM ' } });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await h.rows('SELECT name, email FROM shop_enquiries ORDER BY id')).toEqual([{ name: 'Ada', email: 'ada.lovelace+shop@example.com' }]);
+    for (const email of ['not an address', 'ada@', 'ada@example', 'ada@example.com, bea@example.com', 'ada@example.com;bea@example.com', 'Ada <ada@example.com>', '<ada@example.com>', '"ada"@example.com', `${'a'.repeat(250)}@example.com`, 'ada@example.com\r\nBcc: x@example.com']) {
+      const answer = await send('ask', { values: { name: 'Bea', email } });
+      expect(answer.statusCode, email).toBe(400);
+      expect(answer.json(), email).toEqual({ state: 'refused', errors: { email: 'email' } });
+    }
+    // An address is counted per value, as a name is: two a day, however it is written.
+    expect((await send('ask', { values: { name: 'Cy', email: 'ada.lovelace+shop@example.com' } })).statusCode).toBe(200);
+    expect((await send('ask', { values: { name: 'Dee', email: 'ADA.LOVELACE+shop@example.com' } })).statusCode).toBe(429);
+    expect((await h.rows('SELECT name FROM shop_enquiries ORDER BY id')).map((row) => row['name'])).toEqual(['Ada', 'Cy']);
+    // Nothing is queued to go out: no job, no mail run.
+    expect(await h.meta.db.selectFrom('adminium_jobs').select('kind').execute()).toEqual([]);
+    expect(await h.meta.db.selectFrom('adminium_email_runs').selectAll().execute()).toEqual([]);
+  });
+
   it.skipIf(!available)('holds the entry\'s own limits', async () => {
     await installed();
     await serve(siteSide(`c-${dialect}`, true));
@@ -354,7 +378,7 @@ describe('which forms entries a site form writes through', () => {
     anonymous: { perIpHour: 10, perValue: { columns: ['name'], n: 2 } },
     textConsent: [],
   } as unknown as FormsEntry;
-  const text = new Set(['name', 'message']);
+  const text = { text: new Set(['name', 'message']), email: new Set<string>() };
 
   it('takes one with its own limits and every writable text held to plain text', () => {
     expect(siteFormUnfit(fit, text)).toBeNull();
@@ -365,5 +389,27 @@ describe('which forms entries a site form writes through', () => {
     expect(siteFormUnfit({ ...fit, anonymous: { perIpHour: 10 } }, text)).toContain('perValue');
     expect(siteFormUnfit({ ...fit, plainText: [{ column: 'name', max: 80 }] }, text)).toContain('"message"');
     expect(siteFormUnfit({ ...fit, textConsent: [{}] } as unknown as FormsEntry, text)).toContain('texts');
+  });
+
+  it('takes an address column counted per value, never one that is not, nor a staff or unchecked one', () => {
+    const columns = siteFormColumnsOf([
+      { ref: 'name', type: 'text' },
+      { ref: 'message', type: 'text' },
+      { ref: 'email', type: 'text', rules: { validation: { format: 'email' } } },
+      { ref: 'owner', type: 'text', rules: { validation: { format: 'email' }, staff: true } },
+      { ref: 'site', type: 'text', rules: { validation: { format: 'url' } } },
+    ]);
+    expect([...columns.email]).toEqual(['email']);
+    const withEmail = { ...fit, writable: [...fit.writable, 'email'], anonymous: { perIpHour: 10, perValue: { columns: ['name', 'email'], n: 2 } } };
+    expect(siteFormUnfit(withEmail, columns)).toBeNull();
+    expect(siteFormUnfit({ ...withEmail, anonymous: { perIpHour: 10, perValue: { columns: ['name'], n: 2 } } }, columns)).toContain('"email" is not counted per value');
+    // A column that does not check for an address is plain text or nothing.
+    for (const other of ['owner', 'site']) expect(siteFormUnfit({ ...withEmail, writable: [...fit.writable, other] }, columns)).toContain(`"${other}" is not held to plain text`);
+  });
+
+  it('takes one plain address, in lower case, and nothing else', () => {
+    expect(siteFormAddress(' Ana@Example.COM ')).toBe('ana@example.com');
+    expect(siteFormAddress('ana+shop@mail.example.co.uk')).toBe('ana+shop@mail.example.co.uk');
+    for (const wrong of [null, 3, '', 'ana', 'ana@example', 'ana@example.com, bo@example.com', 'ana@example.com bo@example.com', 'Ana <ana@example.com>', '(ana)@example.com', 'ana@@example.com', `${'a'.repeat(243)}@example.com`]) expect(siteFormAddress(wrong), String(wrong)).toBeNull();
   });
 });
