@@ -291,6 +291,51 @@ test('Publish puts the site online, and a stranger reads the menu from the table
   }
 });
 
+// eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from this pattern; the tests share the page above.
+test('Publish as template checks the site, saves its package, and the next one is a new version', async ({}, testInfo) => {
+  testInfo.setTimeout(120_000);
+  expect(sessionUrl, 'the first test made the site').not.toBe('');
+  await page.goto(sessionUrl);
+  const bar = page.getByRole('group', { name: 'Publishing' }).locator('xpath=..');
+  const open = async () => {
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Publish as template' }).click();
+    return page.getByRole('dialog', { name: 'Publish as template' });
+  };
+
+  // Check: the catalog's review of the working copy, by tone, ending on what is never packed.
+  let dialog = await open();
+  await expect(dialog.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(dialog.getByRole('status')).toContainText(/to fix · \d+ to look at · /, { timeout: 30_000 });
+  await expect(dialog).toContainText('Your live rows, people, keys, chats and secrets are never packed.');
+  await sweep(page, 'Publish as template, at Check', testInfo);
+
+  // Describe: the site's name, 1.0.0.
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await expect(dialog.getByLabel('Name')).toHaveValue('Harbor Pizza');
+  await expect(dialog.getByLabel('Version')).toHaveValue('1.0.0');
+  await dialog.getByRole('button', { name: 'Food' }).click();
+
+  // Pack: Download saves the private package.
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  const file = `template-${appKey}-1.0.0.tgz`;
+  await expect(dialog).toContainText(`Saves ${file}`);
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toBe(file);
+  await expect(page.getByText(new RegExp(`^Saved ${file.replace(/\./g, '\\.')} · [\\d.]+ MB$`))).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // The project kept what it was packed as: the next one is a new version of it.
+  dialog = await open();
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('New version of Harbor Pizza 1.0.0');
+  await expect(dialog.getByLabel('Version')).toHaveValue('1.0.1');
+  await expect(dialog.getByRole('button', { name: 'Food' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('a landing page on the canvas: an editor changes and keeps it, a reader only reads it', () => {
   test.fixme(true, 'waits for the Pages add-on to mount host.app.LandingCanvas (add-on repo, outside stage 1)');
   // Once it mounts: an editor opens a landing page in the Pages add-on, changes its heading on the
