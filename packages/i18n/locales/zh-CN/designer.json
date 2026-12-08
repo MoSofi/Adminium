@@ -1668,7 +1668,8 @@
       "wrap": "已放入堆叠。",
       "delete": "已删除。",
       "undo": "已撤销。",
-      "redo": "已重做。"
+      "redo": "已重做。",
+      "words": "文字已保存。"
     },
     "couldNot": "无法更改：{reason}",
     "undoChanged": "无法撤销：该部分之后已被更改。",
@@ -2032,6 +2033,38 @@
       "style": "样式",
       "aria": "检查器",
       "locked": "设计器停止后即可再次编辑。"
-    }
+    },
+    "text": {
+      "aria": "{what}的文字",
+      "bar": "文字",
+      "strong": "加粗",
+      "em": "强调",
+      "link": "链接",
+      "unlink": "移除链接",
+      "writes": "在此输入的内容将写入{language}。",
+      "keysLines": "Enter 保存，Shift+Enter 换行，Esc 还原。",
+      "keys": "Enter 保存，Esc 还原。"
+    },
+    "insert": {
+      "title": "插入区块",
+      "library": "区块库",
+      "fromSite": "来自本网站",
+      "none": "本网站还没有其他区块。",
+      "hero": "主视觉",
+      "text": "标题和文字",
+      "columns": "三栏",
+      "faq": "常见问题",
+      "quote": "引语",
+      "cta": "行动号召",
+      "fromPage": "{section}（{page}）",
+      "done": "已插入{section}。"
+    },
+    "aiCheck": "AI · 待检查",
+    "aiNote": "这是设计器写的。请通读一遍。",
+    "aiChecked": "已标记为看过。",
+    "previewLine": "以访客身份预览：访客现在看到的内容 · 发布于 {when}",
+    "pva": "以访客身份预览",
+    "notPublished": "尚未发布任何内容：访客看不到网站。",
+    "askDesigner": "询问设计器"
   }
 }

@@ -1668,7 +1668,8 @@
       "wrap": "Zabaleno do skupiny.",
       "delete": "Smazáno.",
       "undo": "Vráceno zpět.",
-      "redo": "Provedeno znovu."
+      "redo": "Provedeno znovu.",
+      "words": "Slova uložena."
     },
     "couldNot": "Nepodařilo se to změnit: {reason}",
     "undoChanged": "Nelze vrátit zpět: tato část se mezitím změnila.",
@@ -2032,6 +2033,38 @@
       "style": "Styl",
       "aria": "Inspektor",
       "locked": "Upravovat budete moci, až Designer skončí."
-    }
+    },
+    "text": {
+      "aria": "Slova prvku {what}",
+      "bar": "Text",
+      "strong": "Tučně",
+      "em": "Zdůraznění",
+      "link": "Odkaz",
+      "unlink": "Odebrat odkaz",
+      "writes": "Co tu napíšete, bude v jazyce {language}.",
+      "keysLines": "Enter uloží, Shift+Enter zalomí řádek, Esc vrátí.",
+      "keys": "Enter uloží, Esc vrátí."
+    },
+    "insert": {
+      "title": "Vložit sekci",
+      "library": "Knihovna",
+      "fromSite": "Z tohoto webu",
+      "none": "Tento web zatím nemá jiné sekce.",
+      "hero": "Úvodní blok",
+      "text": "Nadpis a text",
+      "columns": "Tři sloupce",
+      "faq": "Otázky",
+      "quote": "Citát",
+      "cta": "Výzva k akci",
+      "fromPage": "{section} ({page})",
+      "done": "Sekce {section} vložena."
+    },
+    "aiCheck": "AI · zkontrolovat",
+    "aiNote": "Tohle napsal Designer. Přečtěte si to.",
+    "aiChecked": "Označeno jako zkontrolované.",
+    "previewLine": "Náhled pro návštěvníky: co návštěvníci vidí teď · zveřejněno {when}",
+    "pva": "Náhled pro návštěvníky",
+    "notPublished": "Zatím není nic zveřejněno: návštěvníci nevidí žádný web.",
+    "askDesigner": "Zeptat se Designeru"
   }
 }

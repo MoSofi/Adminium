@@ -1678,7 +1678,8 @@ export default {
       "wrap": "Wrapped in a stack.",
       "delete": "Deleted.",
       "undo": "Undone.",
-      "redo": "Redone."
+      "redo": "Redone.",
+      "words": "Words kept."
     },
     "couldNot": "Couldn’t change that: {reason}",
     "undoChanged": "Couldn’t undo: that part changed since.",
@@ -2042,6 +2043,38 @@ export default {
       "style": "Style",
       "aria": "Inspector",
       "locked": "You can edit again when the Designer stops."
-    }
+    },
+    "text": {
+      "aria": "The words of {what}",
+      "bar": "Text",
+      "strong": "Strong",
+      "em": "Emphasis",
+      "link": "Link",
+      "unlink": "Take the link off",
+      "writes": "Typing here writes {language}.",
+      "keysLines": "Enter keeps, Shift+Enter breaks the line, Esc puts back.",
+      "keys": "Enter keeps, Esc puts back."
+    },
+    "insert": {
+      "title": "Insert a section",
+      "library": "Library",
+      "fromSite": "From this site",
+      "none": "This site has no other sections yet.",
+      "hero": "Hero",
+      "text": "Heading and text",
+      "columns": "Three columns",
+      "faq": "Questions",
+      "quote": "Quote",
+      "cta": "Call to action",
+      "fromPage": "{section} ({page})",
+      "done": "{section} inserted."
+    },
+    "aiCheck": "AI · check",
+    "aiNote": "The Designer wrote this. Read it through.",
+    "aiChecked": "Marked as looked at.",
+    "previewLine": "Preview as visitor: what visitors see now · published {when}",
+    "pva": "Preview as visitor",
+    "notPublished": "Nothing is published yet: visitors see no site.",
+    "askDesigner": "Ask the Designer"
   }
 } as const;

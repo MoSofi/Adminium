@@ -1668,7 +1668,8 @@
       "wrap": "Placé dans une pile.",
       "delete": "Supprimé.",
       "undo": "Annulé.",
-      "redo": "Rétabli."
+      "redo": "Rétabli.",
+      "words": "Mots enregistrés."
     },
     "couldNot": "Impossible de modifier cela : {reason}",
     "undoChanged": "Impossible d’annuler : cette partie a changé depuis.",
@@ -2032,6 +2033,38 @@
       "style": "Style",
       "aria": "Inspecteur",
       "locked": "Vous pourrez modifier à nouveau quand le Designer s’arrêtera."
-    }
+    },
+    "text": {
+      "aria": "Les mots de {what}",
+      "bar": "Texte",
+      "strong": "Gras",
+      "em": "Emphase",
+      "link": "Lien",
+      "unlink": "Retirer le lien",
+      "writes": "Ce que vous tapez ici s’écrit en {language}.",
+      "keysLines": "Entrée enregistre, Maj+Entrée passe à la ligne, Échap annule.",
+      "keys": "Entrée enregistre, Échap annule."
+    },
+    "insert": {
+      "title": "Insérer une section",
+      "library": "Bibliothèque",
+      "fromSite": "De ce site",
+      "none": "Ce site n’a pas encore d’autres sections.",
+      "hero": "Bandeau",
+      "text": "Titre et texte",
+      "columns": "Trois colonnes",
+      "faq": "Questions",
+      "quote": "Citation",
+      "cta": "Appel à l’action",
+      "fromPage": "{section} ({page})",
+      "done": "{section} insérée."
+    },
+    "aiCheck": "IA · à vérifier",
+    "aiNote": "Le Designer a écrit ceci. Relisez-le.",
+    "aiChecked": "Marqué comme vu.",
+    "previewLine": "Aperçu visiteur : ce que les visiteurs voient maintenant · publié {when}",
+    "pva": "Aperçu visiteur",
+    "notPublished": "Rien n’est encore publié : les visiteurs ne voient aucun site.",
+    "askDesigner": "Demander au Designer"
   }
 }

@@ -1668,7 +1668,8 @@
       "wrap": "In einen Stapel gepackt.",
       "delete": "Gelöscht.",
       "undo": "Rückgängig gemacht.",
-      "redo": "Wiederholt."
+      "redo": "Wiederholt.",
+      "words": "Wörter übernommen."
     },
     "couldNot": "Das ließ sich nicht ändern: {reason}",
     "undoChanged": "Rückgängig nicht möglich: Dieser Teil wurde inzwischen geändert.",
@@ -2032,6 +2033,38 @@
       "style": "Stil",
       "aria": "Inspektor",
       "locked": "Du kannst wieder bearbeiten, wenn der Designer fertig ist."
-    }
+    },
+    "text": {
+      "aria": "Die Wörter von {what}",
+      "bar": "Text",
+      "strong": "Fett",
+      "em": "Betonung",
+      "link": "Link",
+      "unlink": "Link entfernen",
+      "writes": "Was du hier tippst, wird {language}.",
+      "keysLines": "Enter übernimmt, Umschalt+Enter bricht die Zeile um, Esc setzt zurück.",
+      "keys": "Enter übernimmt, Esc setzt zurück."
+    },
+    "insert": {
+      "title": "Abschnitt einfügen",
+      "library": "Bibliothek",
+      "fromSite": "Von dieser Website",
+      "none": "Diese Website hat noch keine anderen Abschnitte.",
+      "hero": "Titelbereich",
+      "text": "Überschrift und Text",
+      "columns": "Drei Spalten",
+      "faq": "Fragen",
+      "quote": "Zitat",
+      "cta": "Handlungsaufruf",
+      "fromPage": "{section} ({page})",
+      "done": "{section} eingefügt."
+    },
+    "aiCheck": "KI · prüfen",
+    "aiNote": "Der Designer hat das geschrieben. Lies es durch.",
+    "aiChecked": "Als angesehen markiert.",
+    "previewLine": "Vorschau als Besucher: was Besucher jetzt sehen · veröffentlicht {when}",
+    "pva": "Vorschau als Besucher",
+    "notPublished": "Noch nichts veröffentlicht: Besucher sehen keine Website.",
+    "askDesigner": "Den Designer fragen"
   }
 }

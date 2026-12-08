@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4380 entries. */
+/** `namespace:key` — 4390 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -967,6 +967,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:build.stop',
   'designer:build.views',
   'designer:build.workArea',
+  'designer:canvas.aiCheck',
+  'designer:canvas.askDesigner',
   'designer:canvas.assets.use',
   'designer:canvas.canvasAria',
   'designer:canvas.clickEdit',
@@ -976,6 +978,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.frameLabel',
   'designer:canvas.frameLabelEditing',
   'designer:canvas.framesAria',
+  'designer:canvas.insert.title',
   'designer:canvas.landing.askMilo',
   'designer:canvas.landing.back',
   'designer:canvas.landing.draftMilo',
@@ -1012,6 +1015,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.publish.showPart',
   'designer:canvas.publish.title',
   'designer:canvas.publish.unreached',
+  'designer:canvas.pva',
   'designer:canvas.redo',
   'designer:canvas.right.aria',
   'designer:canvas.site.addLanguage',
@@ -1051,6 +1055,12 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.textStyle',
   'designer:canvas.style.visibility',
   'designer:canvas.style.width',
+  'designer:canvas.text.aria',
+  'designer:canvas.text.bar',
+  'designer:canvas.text.em',
+  'designer:canvas.text.link',
+  'designer:canvas.text.strong',
+  'designer:canvas.text.unlink',
   'designer:canvas.theme.back',
   'designer:canvas.theme.change',
   'designer:canvas.theme.density',

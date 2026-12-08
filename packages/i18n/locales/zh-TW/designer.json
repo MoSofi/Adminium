@@ -1668,7 +1668,8 @@
       "wrap": "已放入堆疊。",
       "delete": "已刪除。",
       "undo": "已復原。",
-      "redo": "已重做。"
+      "redo": "已重做。",
+      "words": "文字已儲存。"
     },
     "couldNot": "無法變更：{reason}",
     "undoChanged": "無法復原：該部分之後已被變更。",
@@ -2032,6 +2033,38 @@
       "style": "樣式",
       "aria": "檢查器",
       "locked": "設計工具停止後即可再次編輯。"
-    }
+    },
+    "text": {
+      "aria": "{what}的文字",
+      "bar": "文字",
+      "strong": "粗體",
+      "em": "強調",
+      "link": "連結",
+      "unlink": "移除連結",
+      "writes": "在此輸入的內容將寫入{language}。",
+      "keysLines": "Enter 儲存，Shift+Enter 換行，Esc 還原。",
+      "keys": "Enter 儲存，Esc 還原。"
+    },
+    "insert": {
+      "title": "插入區塊",
+      "library": "區塊庫",
+      "fromSite": "來自本網站",
+      "none": "本網站還沒有其他區塊。",
+      "hero": "主視覺",
+      "text": "標題和文字",
+      "columns": "三欄",
+      "faq": "常見問題",
+      "quote": "引言",
+      "cta": "行動呼籲",
+      "fromPage": "{section}（{page}）",
+      "done": "已插入{section}。"
+    },
+    "aiCheck": "AI · 待檢查",
+    "aiNote": "這是設計工具寫的。請通讀一遍。",
+    "aiChecked": "已標記為看過。",
+    "previewLine": "以訪客身分預覽：訪客現在看到的內容 · 發布於 {when}",
+    "pva": "以訪客身分預覽",
+    "notPublished": "尚未發布任何內容：訪客看不到網站。",
+    "askDesigner": "詢問設計工具"
   }
 }

@@ -1678,7 +1678,8 @@ export default {
       "wrap": "Lagt i en stak.",
       "delete": "Slettet.",
       "undo": "Fortrudt.",
-      "redo": "Gentaget."
+      "redo": "Gentaget.",
+      "words": "Ordene er gemt."
     },
     "couldNot": "Det kunne ikke ændres: {reason}",
     "undoChanged": "Kunne ikke fortryde: den del er ændret siden.",
@@ -2042,6 +2043,38 @@ export default {
       "style": "Stil",
       "aria": "Inspektør",
       "locked": "Du kan redigere igen, når Designeren stopper."
-    }
+    },
+    "text": {
+      "aria": "Ordene i {what}",
+      "bar": "Tekst",
+      "strong": "Fed",
+      "em": "Fremhævet",
+      "link": "Link",
+      "unlink": "Fjern linket",
+      "writes": "Det du skriver her, skrives på {language}.",
+      "keysLines": "Enter gemmer, Skift+Enter laver linjeskift, Esc fortryder.",
+      "keys": "Enter gemmer, Esc fortryder."
+    },
+    "insert": {
+      "title": "Indsæt en sektion",
+      "library": "Bibliotek",
+      "fromSite": "Fra dette websted",
+      "none": "Dette websted har ingen andre sektioner endnu.",
+      "hero": "Topbanner",
+      "text": "Overskrift og tekst",
+      "columns": "Tre kolonner",
+      "faq": "Spørgsmål",
+      "quote": "Citat",
+      "cta": "Opfordring",
+      "fromPage": "{section} ({page})",
+      "done": "{section} indsat."
+    },
+    "aiCheck": "AI · tjek",
+    "aiNote": "Designeren skrev dette. Læs det igennem.",
+    "aiChecked": "Markeret som set.",
+    "previewLine": "Vis som besøgende: det besøgende ser nu · udgivet {when}",
+    "pva": "Vis som besøgende",
+    "notPublished": "Intet er udgivet endnu: besøgende ser intet websted.",
+    "askDesigner": "Spørg Designeren"
   }
 } as const;
