@@ -45,6 +45,8 @@ export const SCOPE_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ScopeReac
   get_add_on: 'dashboard',
   // It asks, and a yes sends the person to the Apps page: nothing is built or installed by the turn.
   offer_app: 'reads',
+  // It asks, and a yes starts a site remix in a session of its own: nothing is built or installed by the turn.
+  offer_template: 'reads',
   name_app: 'dashboard',
   // A staff side is people who sign in; a customer side and the phone app are the public's.
   add_side: (input) => (input['side'] === 'staff' ? 'jail' : 'door'),

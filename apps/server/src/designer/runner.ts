@@ -464,10 +464,11 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
         // Not guessable: a page that is not the Designer's cannot name the card it would answer.
         const full = { ...card, id: `card_${String(turn)}_${String(cardSeq)}_${randomBytes(8).toString('hex')}` } as DesignerCard;
         // A run nobody watches (the start prompt's): every question is answered no, at once, and shown answered.
-        // All but one: a published app offered in place of the build (`offer-app.ts`) is asked before anything is
-        // written, and waits a while for the person, who is arriving at this page as the run begins.
+        // All but one kind: a published app or a site template offered in place of the build (`offer-app.ts`,
+        // `offer-template.ts`) is asked before anything is written, and waits a while for the person, who is arriving
+        // at this page as the run begins.
         // (A run started by nobody, at boot, has nobody who could answer: it is answered no like the rest.)
-        const offer = full.type === 'app' && run.by.id !== null;
+        const offer = (full.type === 'app' || full.type === 'template') && run.by.id !== null;
         const no = run.defaultNo ? noAnswer(full) : null;
         if (no !== null && !offer) {
           log.emit(turn, { kind: 'card', card: full });
@@ -1054,7 +1055,7 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
           ...(card.type === 'package' ? { name: card.name, version: card.version } : {}),
           ...(card.type === 'rows' ? { attachment: card.attachment, table: card.table, rows: card.rows, left: card.left } : {}),
           ...(card.type === 'add-on' ? { key: card.key, version: card.version, ...(card.listOff === true ? { switchesListOn: true } : {}) } : {}),
-          ...(card.type === 'app' ? { key: card.key, version: card.version } : {}),
+          ...(card.type === 'app' || card.type === 'template' ? { key: card.key, version: card.version } : {}),
           ...(card.type === 'question' ? { question: card.question.slice(0, 300) } : {}),
           answer: answer.type === 'question' ? answer.text.slice(0, 300) : answer,
         })

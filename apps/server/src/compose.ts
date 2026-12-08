@@ -414,6 +414,7 @@ import { connectionsRoutes } from './routes/connections/index.js';
 import { dataRoutes } from './routes/data/index.js';
 import { emailTemplatesRoutes } from './routes/email-templates/index.js';
 import type { ResolveCatalogTemplate } from './templates/remix.js';
+import type { OfferedTemplate } from './designer/offer-template.js';
 import { exportsRoutes } from './routes/exports/index.js';
 import { filesRoutes } from './routes/files/index.js';
 import { generateRoutes } from './routes/generate/index.js';
@@ -798,6 +799,11 @@ export interface ComposeServerOptions {
    * moment, by key and version; null when it no longer lists it. Absent, the Designer remixes no catalog template.
    */
   resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
+  /**
+   * The site templates the templates catalog publishes now, each with its version and author: offered to a new app's
+   * session before it is built (`designer/offer-template.ts`). Absent, none is offered.
+   */
+  listCatalogTemplates?: (() => Promise<OfferedTemplate[]>) | undefined;
   /**
    * For tests only: how Figma's API is reached (the safe fetch's own `resolve` and `connect`), so a
    * fake answers in its place. There is no setting for this: a server always calls api.figma.com.
@@ -4158,6 +4164,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             readsImages: (session) => aiConnections.readsImages(session.connectionId as Parameters<typeof aiConnections.readsImages>[0], session.model).catch(() => null),
             needsName: (session) => designer?.needsName(session) === true,
             listApps: designerApps,
+            ...(opts.listCatalogTemplates === undefined ? {} : { listTemplates: opts.listCatalogTemplates }),
             skinContractOf,
           }),
           attachments: designerAttachments,
@@ -4196,6 +4203,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 mode: designerOpts.mode,
                 listApps: designerApps,
+                ...(opts.listCatalogTemplates === undefined ? {} : { listTemplates: opts.listCatalogTemplates }),
                 addOnGetter: designerAddOns,
                 attachments: designerAttachments,
                 rowLoader: designerRows,
