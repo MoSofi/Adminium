@@ -9,27 +9,22 @@
  *    a build of its own are refused), and only on a server that has sites;
  *  - a site session's tools have no free file to write, and the page is not
  *    looked at nor judged as a design;
- *  - the blank site applies on every engine, its inbox's table made.
+ *  - the blank site applies on every engine, its inbox's table made with the
+ *    reply address;
+ *  - no rule of a site may mail the address a visitor gave: the allow-list
+ *    refuses it, and the operator's reach counts it as mail to the public.
  *
  * Its turns on a whole server are in `operator-ai.test.ts`.
  */
-import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import BetterSqlite3 from 'better-sqlite3';
-import { AdapterRegistry, type AdapterProvider } from '@adminium/engine/adapter';
 import { formsEntriesOf, templateManifestIssues, validateManifest, type AppManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo } from '@adminium/meta';
+import { appTablesRepo } from '@adminium/meta';
 import { parseSite } from '@adminium/site';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 
-import { composeServer } from '../src/compose.js';
-import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
-import { ConnectionManager } from '../src/connections/manager.js';
-import { registerAdapters } from '../src/connections/register-adapters.js';
+import { publicReach } from '../src/designer/operator-scope.js';
 import type { RunnerDeps } from '../src/designer/runner.js';
 import type { DesignerSession } from '../src/designer/session-store.js';
 import { blankSiteParts, MESSAGES_TABLE, writeBlankSite } from '../src/designer/site/blank.js';
@@ -37,18 +32,14 @@ import { SITE_TOOL_NAMES, siteAware, siteTools } from '../src/designer/site/sess
 import { createSkills } from '../src/designer/skills.js';
 import { DESIGNER_TOOL_NAMES } from '../src/designer/tool-types.js';
 import { createDesignerTools } from '../src/designer/tools.js';
-import { createApplyService } from '../src/llm/apply-service.js';
-import { createRunService } from '../src/llm/run-service.js';
 import { checkApp } from '../src/project/apps/check-app.js';
 import { readAppFolder } from '../src/project/apps/read-app.js';
-import { buildProject } from '../src/project/build.js';
-import { syncProjectDatabases } from '../src/project/databases.js';
-import { siteFormUnfit } from '../src/sites/scope.js';
 import { useSites } from '../src/sites/document.js';
+import { siteFormColumnsOf, siteFormUnfit } from '../src/sites/scope.js';
 import { APP_VERSION } from '../src/version.js';
-import { asProject, tempProject } from './app-project-helpers.js';
-import { makeEnv, TEST_SECRET } from './helpers.js';
-import { META_ENGINES, type MetaEngine } from './meta-dialects.js';
+import { tempProject } from './app-project-helpers.js';
+import { META_ENGINES } from './meta-dialects.js';
+import { applyProject, projectOn } from './site-apply.helpers.js';
 
 const KEY = 'rosa-flowers';
 
@@ -102,11 +93,14 @@ describe('a new site, started blank', () => {
     // The inbox: a staff page on the table, and no roles of its own (a site carries none).
     expect(manifest.pages.map((page) => page.ref)).toEqual([`${KEY}-messages`]);
     expect(manifest.roles).toBeUndefined();
-    // The form's way in is a forms entry a site form may write through: limits per visitor and per name, plain text.
+    // The form's way in is a forms entry a site form may write through: limits per visitor and per name or address,
+    // plain text, and one reply address.
     const entries = formsEntriesOf(manifest);
     expect(entries.map((entry) => entry.table)).toEqual([MESSAGES_TABLE]);
-    const text = new Set(manifest.requiredSchema.tables.find((table) => table.ref === MESSAGES_TABLE)?.columns.flatMap((column) => (column.type === 'text' ? [column.ref] : [])));
-    expect(siteFormUnfit(entries[0]!, text)).toBeNull();
+    const columns = siteFormColumnsOf(manifest.requiredSchema.tables.find((table) => table.ref === MESSAGES_TABLE)?.columns ?? []);
+    expect([...columns.email]).toEqual(['email']);
+    expect(siteFormUnfit(entries[0]!, columns)).toBeNull();
+    expect(form).toMatchObject({ fields: expect.arrayContaining([{ column: 'email', label: 'contact.email', kind: 'email', required: true }]) });
     // Every field the form draws is a column the entry lets it fill.
     if (form?.kind === 'form' && 'fields' in form) expect(form.fields.map((field) => field.column).every((column) => entries[0]!.writable.includes(column))).toBe(true);
   });
@@ -148,6 +142,31 @@ describe('every check of a site’s app holds it to what a site may hold', () =>
     const errors = errorsOf(root).join('\n');
     expect(errors).toContain('a site has no screens of its own');
     expect(errors).toContain(`apps/${KEY}/build.json ·  · is a build of the app’s own, and a site is drawn by Adminium`);
+  });
+
+  it('lets no rule mail the address a visitor gave: only staff are written to', () => {
+    sitesOn();
+    const parts = join(root, 'apps', KEY, 'manifest');
+    const rule = (to: Record<string, unknown>) => [
+      {
+        key: 'thank-the-visitor',
+        name: 'Thank the visitor',
+        trigger: { kind: 'record.created', table: MESSAGES_TABLE },
+        graph: { nodes: [{ id: 'a', kind: 'action', action: { kind: 'email', templateKey: 'thanks', to } }] },
+      },
+    ];
+    const before = publicReach(root, KEY);
+    for (const to of [{ kind: 'field', column: 'email' }, { kind: 'fixed' }]) {
+      writeFileSync(join(parts, 'automations.json'), JSON.stringify(rule(to)));
+      // The allow-list every apply of a site meets, read on the folder as it is.
+      expect(templateManifestIssues(readAppFolder(root, KEY).document), JSON.stringify(to)).toContainEqual({ code: 'automation', path: ['automations', 0, 'graph', 'nodes', 0, 'action', 'to'], message: "a site's rules mail only staff: a staff column of the row, or the people a table lists against it" });
+      expect(errorsOf(root), JSON.stringify(to)).not.toEqual([]);
+      // And the operator's reach counts it as mail to the public, were it ever written.
+      expect([...publicReach(root, KEY)].filter((mark) => !before.has(mark)).some((mark) => mark.startsWith('mail:automation:thank-the-visitor:')), JSON.stringify(to)).toBe(true);
+    }
+    // The blank site itself has no rule and no mail of its own.
+    rmSync(join(parts, 'automations.json'));
+    expect([...publicReach(root, KEY)].filter((mark) => mark.startsWith('mail:'))).toEqual([]);
   });
 
   it('is an ordinary app’s check on a server without sites', () => {
@@ -203,103 +222,20 @@ describe('a site session’s tools and turn', () => {
 
 // ── the blank site applied, on every engine ─────────────────────────────────
 
-/** A project whose meta store and `main` database are both on the engine, each a database of its own. */
-async function projectOn(engine: MetaEngine): Promise<{ root: string; meta: Awaited<ReturnType<MetaEngine['make']>>['meta']; manager: ConnectionManager; dataDir: string; close: () => Promise<void> }> {
-  const dir = await mkdtemp(join(tmpdir(), 'adminium-site-blank-'));
-  const handle = await engine.make();
-  const name = `adminium_site_${randomBytes(4).toString('hex')}`;
-  let dsn: string;
-  let drop: () => Promise<void> = async () => undefined;
-  if (engine.name === 'sqlite') {
-    const file = join(dir, 'main.db');
-    new BetterSqlite3(file).close();
-    dsn = `sqlite:${file}`;
-  } else if (engine.name === 'postgres') {
-    const base = process.env['TEST_POSTGRES_URL'] as string;
-    const { default: pg } = await import('pg');
-    const admin = new pg.Client({ connectionString: base });
-    await admin.connect();
-    await admin.query(`CREATE DATABASE "${name}"`);
-    await admin.end();
-    const url = new URL(base);
-    url.pathname = `/${name}`;
-    dsn = url.toString();
-    drop = async () => {
-      const again = new pg.Client({ connectionString: base });
-      await again.connect();
-      await again.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      await again.end();
-    };
-  } else {
-    const base = process.env['TEST_MYSQL_URL'] as string;
-    const mysql = await import('mysql2/promise');
-    const admin = await mysql.createConnection({ uri: base });
-    await admin.query(`CREATE DATABASE \`${name}\``);
-    await admin.end();
-    const url = new URL(base);
-    url.pathname = `/${name}`;
-    dsn = url.toString();
-    drop = async () => {
-      const again = await mysql.createConnection({ uri: base });
-      await again.query(`DROP DATABASE IF EXISTS \`${name}\``);
-      await again.end();
-    };
-  }
-  const registry = new AdapterRegistry<AdapterProvider>();
-  await registerAdapters(registry);
-  const manager = new ConnectionManager({ meta: handle.meta, crypto: dsnCryptoFromSecret(TEST_SECRET), registry, metaDsn: null, blockLoopback: false });
-  await syncProjectDatabases({ manager, meta: handle.meta, root: dir, databases: new Map([['main', dsn]]), missing: [], log: () => undefined, warn: () => undefined });
-  const dataDir = join(dir, '.data');
-  mkdirSync(dataDir, { recursive: true });
-  return {
-    root: asProject(dir),
-    meta: handle.meta,
-    manager,
-    dataDir,
-    async close() {
-      await manager.disposeAll().catch(() => undefined);
-      await handle.destroy().catch(() => undefined);
-      await drop().catch(() => undefined);
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
-}
-
 describe.each(META_ENGINES)('the blank site applied, on $name', (engine) => {
   it.skipIf(!engine.available)('installs with its Messages table and its inbox page, as any folder app does', { timeout: 120_000 }, async () => {
     const project = await projectOn(engine);
     onTestFinished(() => project.close());
     writeBlankSite(project.root, { key: KEY, name: 'Rosa’s Flowers', version: APP_VERSION });
-    const warn: string[] = [];
-    await buildProject({ root: project.root, configFile: join(project.root, 'adminium.config.ts') }, { version: APP_VERSION });
-    const runService = createRunService({ meta: project.meta });
-    const composed = await composeServer({
-      env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: project.dataDir, ADMINIUM_EXPERIMENTAL_SITES: 'on' }),
-      metaStore: { meta: project.meta, url: `${engine.name}://test`, engine: engine.name, source: 'embedded', close: async () => Promise.resolve() },
-      manager: project.manager,
-      runService,
-      applyService: createApplyService({ meta: project.meta, runService }),
-      allowed: null,
-      logger: false,
-      telemetry: false,
-      project: { root: project.root, mode: 'dev', log: () => undefined, warn: (line) => warn.push(line), databases: ['main'] },
-    });
-    onTestFinished(async () => {
-      useSites(false);
-      await composed.app.close();
-    });
-    await composed.app.ready();
-    await composed.addOnsLoaded;
-    await composed.jobs.worker.stop();
-    composed.jobs.scheduler.stop();
-
-    const installed = (await manifestsRepo(project.meta, dsnCryptoFromSecret(TEST_SECRET)).listByKey(KEY))[0];
-    expect(installed?.row.status, warn.join('\n')).toBe('installed');
-    const manifest = installed?.document as { pages?: { ref: string }[] } | undefined;
+    const installed = await applyProject(project, engine, KEY);
+    expect(installed.status, installed.warnings.join('\n')).toBe('installed');
+    const manifest = installed.document as { pages?: { ref: string }[] } | undefined;
     expect(manifest?.pages?.map((page) => page.ref)).toEqual([`${KEY}-messages`]);
-    // The inbox's table was made, in the app's own name.
+    // The inbox's table was made, in the app's own name, with the reply address.
     const main = await project.manager.connections.findByProjectKey('main');
     const names = await appTablesRepo(project.meta).realNames(main!.id, KEY);
     expect(names[MESSAGES_TABLE]).toMatch(/messages$/);
+    const data = await project.manager.data(main!.id);
+    expect(await data.db.selectFrom(names[MESSAGES_TABLE]!).select(['name', 'email', 'message']).execute()).toEqual([]);
   });
 });

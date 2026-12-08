@@ -17,8 +17,10 @@
  * nobody sees it until the person publishes it.
  *
  * Everything here keeps to the site allow-list (`templateManifestIssues`), and
- * the form keeps to what a site form takes: limits per visitor and per name,
- * and its words held to plain text.
+ * the form keeps to what a site form takes: limits per visitor and per name
+ * or address, its words held to plain text, and the reply address taken as
+ * one address. Nothing mails the visitor: whoever answers writes back
+ * themselves.
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -69,8 +71,9 @@ function words(name: string): Record<string, string> {
     'hero.lead': 'Say what you do and who it is for, in a sentence or two.',
     'hero.action': 'Get in touch',
     'contact.title': 'Get in touch',
-    'contact.lead': 'Leave your name and a short message. We read every one.',
+    'contact.lead': 'Leave your name, your e-mail address and a short message. We read every one and write back.',
     'contact.name': 'Your name',
+    'contact.email': 'Your e-mail address',
     'contact.message': 'Your message',
     'contact.send': 'Send',
     'contact.done': 'Thank you. Your message is with us.',
@@ -116,6 +119,7 @@ export function blankSiteDocument(name: string): SiteDocument {
                 entry: MESSAGES_TABLE,
                 fields: [
                   { column: 'name', label: 'contact.name', kind: 'text', required: true },
+                  { column: 'email', label: 'contact.email', kind: 'email', required: true },
                   { column: 'message', label: 'contact.message', kind: 'long', required: true },
                 ],
                 submit: 'contact.send',
@@ -147,6 +151,8 @@ export function blankSiteParts(opts: { key: string; name: string; version: strin
       columns: [
         { ref: 'id', type: 'int', role: 'pk' },
         { ref: 'name', type: 'text', maxLength: 80, default: '', label: { 'en-US': 'Name' } },
+        // Where to write back: one address, checked as one, and mailed by nothing in the app.
+        { ref: 'email', type: 'text', maxLength: 254, default: '', label: { 'en-US': 'E-mail' }, rules: { validation: { format: 'email' }, normalize: 'email' } },
         { ref: 'message', type: 'text', maxLength: 200, default: '', label: { 'en-US': 'Message' } },
         { ref: 'handled', type: 'bool', default: false, label: { 'en-US': 'Handled' } },
         { ref: 'created_at', type: 'timestamptz', role: 'created_at', default: 'now' },
@@ -167,9 +173,9 @@ export function blankSiteParts(opts: { key: string; name: string; version: strin
           table: MESSAGES_TABLE,
           key: 'forms',
           methods: ['POST'],
-          writable: ['name', 'message'],
-          requires: ['name', 'message'],
-          anonymous: { perIpHour: 20, perValue: { columns: ['name'], n: 3 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
+          writable: ['name', 'email', 'message'],
+          requires: ['name', 'email', 'message'],
+          anonymous: { perIpHour: 20, perValue: { columns: ['name', 'email'], n: 3 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
         },
       ],
     },
