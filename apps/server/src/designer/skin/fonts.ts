@@ -134,7 +134,9 @@ export async function upstreamFile(url: string, fetchBytes: (url: string) => Pro
   const at = url.indexOf('#');
   if (at < 0 || !/\.tgz$/.test(url.slice(0, at))) return fetchBytes(url);
   const path = url.slice(at + 1);
-  const entry = readAddOnTarball(await fetchBytes(url.slice(0, at))).find((one) => one.path === path);
+  // The reader drops npm's `package/` folder, which the address keeps (it names the file as npm lists it).
+  const inside = path.startsWith('package/') ? path.slice('package/'.length) : path;
+  const entry = readAddOnTarball(await fetchBytes(url.slice(0, at))).find((one) => one.path === path || one.path === inside);
   if (entry === undefined) throw new Error(`${path} is not in ${url.slice(0, at)}`);
   return entry.bytes;
 }
