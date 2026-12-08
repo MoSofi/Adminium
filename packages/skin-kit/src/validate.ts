@@ -370,7 +370,8 @@ function walk(w: Walk, b: unknown, path: (string | number)[], scope: Scope, dept
       if (!('hole' in piece)) continue;
       const spec = resolve(scope, piece.hole);
       if (typeof spec === 'string') problem(spec);
-      else if (spec.heading !== undefined && (type !== 'heading' || b['level'] !== spec.heading || pieces.length !== 1 || key !== 'text')) problem(`{${piece.hole.join('.')}} is the page's title: draw it alone as a level-${String(spec.heading)} heading`);
+      // The title is drawn once, as the heading; a label or alt may still name it (an accessible name, not text on the page).
+      else if (spec.heading !== undefined && key === 'text' && (type !== 'heading' || b['level'] !== spec.heading || pieces.length !== 1)) problem(`{${piece.hole.join('.')}} is the page's title: draw it alone as a level-${String(spec.heading)} heading`);
       else if (spec.kind === 'rich') {
         if (!allowRich || pieces.length !== 1) problem(`{${piece.hole.join('.')}} is rich text: a text block's text, alone`);
       } else if (!TEXT_KINDS.has(spec.kind)) problem(`{${piece.hole.join('.')}} is ${spec.kind === 'image' ? 'a picture (use src)' : `a ${spec.kind}`}, not text`);

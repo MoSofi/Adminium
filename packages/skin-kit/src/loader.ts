@@ -35,6 +35,8 @@ export interface SkinConfig {
   /** Every file but skin.json, with its integrity. */
   files: Readonly<Record<string, string>>;
   data: { path: string; integrity: string };
+  /** The skin's own name (skin.json's `name`), so a Skin pane can say what is worn without fetching it. */
+  name?: string;
   /**
    * `server`: the server's admin chose this skin for every install of the app
    * (Studio's every-install switch); an app's own Skin pane says so rather than
@@ -84,7 +86,7 @@ export function readSkinConfig(value: unknown, origin: string = globalThis.locat
   if ((origin !== '' && url.origin !== origin) || !(mounted || rooted) || url.search !== '' || url.hash !== '') return null;
   for (const [path, integrity] of Object.entries(files)) if (typeof integrity !== 'string' || !/^sha(256|384|512)-[A-Za-z0-9+/=]+$/.test(integrity) || path.includes('..')) return null;
   if (!/^sha(256|384|512)-[A-Za-z0-9+/=]+$/.test(data['integrity'])) return null;
-  return { key, version, contract, kit, base: url.pathname, files: files as Record<string, string>, data: { path: data['path'], integrity: data['integrity'] }, ...(value['set'] === 'server' ? { set: 'server' as const } : {}) };
+  return { key, version, contract, kit, base: url.pathname, files: files as Record<string, string>, data: { path: data['path'], integrity: data['integrity'] }, ...(typeof value['name'] === 'string' && value['name'].trim() !== '' && value['name'].length <= 80 ? { name: value['name'] } : {}), ...(value['set'] === 'server' ? { set: 'server' as const } : {}) };
 }
 
 /** A same-origin fetch held to its integrity: the browser refuses bytes that don't match. */

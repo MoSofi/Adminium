@@ -71,6 +71,14 @@ describe('kit 1.2', () => {
     expect(validateSkin(skin, c, { files: FERNLIGHT_FILES }).ok).toBe(false);
   });
 
+  it('lets a section label name the page title beside its heading', () => {
+    const c = contract12((d: Doc) => { d.slots['home.hero'].props.title = { kind: 'text', heading: 1 }; }) as SkinContract;
+    const skin = clone(FERNLIGHT) as Doc;
+    skin.kit = '1.2';
+    skin.slots['home.hero'] = { t: 'stack', tag: 'section', label: '{title}', c: [skin.slots['home.hero']] };
+    expect(validateSkin(skin, c, { files: FERNLIGHT_FILES }).problems).toEqual([]);
+  });
+
   it('holds together props together', () => {
     const noted = (c: Doc) => {
       c.slots['product.card'].props.item.props.priceNote = { kind: 'text' };
