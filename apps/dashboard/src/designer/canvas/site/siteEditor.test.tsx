@@ -26,13 +26,13 @@ beforeAll(() => installTestI18n());
 
 let latest: SiteDocument | null = null;
 
-function renderEditor(published: { document: SiteDocument; when: string } | null = null, start: SiteDocument = sampleSite()) {
+function renderEditor(published: { document: SiteDocument; when: string } | null = null, start: SiteDocument = sampleSite(), language = 'en') {
   latest = start;
   return render(
     <div className="h-[800px]">
       <SiteEditor
         document={start}
-        language="en"
+        language={language}
         status="ready"
         published={published}
         pictures={[{ id: 'oven', label: 'Pizza in the oven', licence: 'Unsplash Licence', picture: { src: 'oven', decorative: true } }]}
@@ -86,6 +86,33 @@ describe('the words of an element', () => {
   });
 });
 
+describe('an input method, in Chinese and in Arabic', () => {
+  it.each([
+    { language: 'zh', dir: 'ltr', composing: '火', words: '柴火烤的比萨' },
+    { language: 'ar', dir: 'rtl', composing: 'بي', words: 'بيتزا على الحطب' },
+  ])('keeps nothing while $language composes, then keeps its words', ({ language, dir, composing, words }) => {
+    const start = sampleSite();
+    start.languages = [...start.languages, language];
+    start.words[language] = {};
+    renderEditor(null, start, language);
+    fireEvent.doubleClick(nodeIn('hero-h'));
+    const box = screen.getByRole('textbox', { name: 'The words of Heading · H1' });
+    expect(box.getAttribute('dir')).toBe(dir);
+    expect(box.getAttribute('lang')).toBe(language);
+    fireEvent.compositionStart(box);
+    box.textContent = composing;
+    // The input method's own Enter (it picks a word): keyCode 229, or isComposing.
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    expect(latest!.words[language]?.['home.hero.heading']).toBeUndefined();
+    box.textContent = words;
+    fireEvent.compositionEnd(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(latest!.words[language]?.['home.hero.heading']).toBe(words);
+    expect(latest!.words['en']?.['home.hero.heading']).toBe('Wood-fired since this spring');
+  });
+});
+
 describe('the section library', () => {
   it('copies a section with fresh ids and word keys', () => {
     const site = sampleSite();
@@ -130,6 +157,18 @@ describe('swapping a picture', () => {
     const node = findNode(latest!, 'about-pic')!.node;
     expect(node.kind === 'picture' ? node.picture : null).toEqual({ src: 'oven', alt: 'home.about.alt' });
     expect(screen.getByRole('tab', { name: 'Layers' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('motion on the canvas', () => {
+  it('holds every appear still until Play runs it', async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    const still = () => editingFrame().querySelector('[class*="animate-none"]') !== null;
+    expect(still()).toBe(true);
+    fireEvent.click(nodeIn('hero'));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(still()).toBe(false);
   });
 });
 

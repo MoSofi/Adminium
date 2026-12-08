@@ -11,9 +11,10 @@
  *     the server's own, another page's), header and footer hidden on the page.
  *  4. The Theme: a token's hex in Light and Dark (Dark starts as Light's copy), the contrast it reaches, a face
  *     chosen from the list joins the theme's faces.
+ *  4b. Motion: an appear is set, and Play runs the motion once.
  *  5. While the Designer works, nothing can be changed and the panel says so.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { findNode, type SiteDocument } from '@adminium/site';
 import { useState } from 'react';
@@ -129,6 +130,19 @@ describe('Style', () => {
       latest!.doc.undo();
     });
     expect(node('hero-h').phone).toEqual({ textSize: '2xl' });
+  });
+
+  it('sets an appear and plays the motion once', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    act(() => latest!.view.select('about'));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Appear' })).getByRole('radio', { name: 'Slide up' }));
+    expect(node('about').motion).toEqual({ appear: 'slide-up' });
+    const play = screen.getByRole('button', { name: 'Play' });
+    await user.click(play);
+    expect(play.getAttribute('aria-pressed')).toBe('true');
+    expect(latest!.view.said).toBe('Playing the motion once.');
+    await waitFor(() => expect(play.getAttribute('aria-pressed')).toBe('false'), { timeout: 2500 });
   });
 
   it('hides an element on Phone only and names it', async () => {

@@ -12,7 +12,7 @@
  * takes the frame's own value off.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
+import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Play, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
 import { PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
@@ -425,6 +425,19 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             ]}
           />
         </Prop>
+        <button
+          type="button"
+          aria-pressed={view.playing}
+          disabled={dis}
+          onClick={() => {
+            view.play();
+            view.say(t('designer:canvas.style.playing', 'Playing the motion once.'));
+          }}
+          className={`${SEC_BUTTON} self-start ${view.playing ? 'border-accent bg-accent text-accent-fg hover:bg-accent' : ''}`}
+        >
+          <Play aria-hidden="true" className="size-[13px] rtl:-scale-x-100" />
+          {t('designer:canvas.style.play', 'Play')}
+        </button>
         <p className="m-0 flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-muted">
           <Info aria-hidden="true" className="mt-px size-[13px] shrink-0" />
           {t('designer:canvas.style.lessMotion', 'Visitors who ask for less motion see none.')}

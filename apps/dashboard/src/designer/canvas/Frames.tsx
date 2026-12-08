@@ -36,6 +36,9 @@ export function frameName(frame: SiteFrame): string {
   }
 }
 
+/** Every "appear" held still (drawn as it ends) until Play runs it: the site's canvas mode would hold it at its first, unseen frame. */
+const STILL = '[&_[class*=m-appear-]]:animate-none! [&_.m-stagger>*]:animate-none!';
+
 /** The chip over a selected node: "Heading · H1", "Hero · Stack", "Button". */
 export function nodeChip(node: SiteNode): string {
   if (node.kind === 'text' && node.as === 'heading') return `${t('designer:canvas.kind.heading', 'Heading')} · H${node.level}`;
@@ -177,7 +180,7 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
           className={`w-[var(--adm-fw)] ${edited ? 'rounded-md shadow-[0_0_0_2px_var(--accent),0_14px_34px_-18px_rgba(20,20,35,.45)]' : 'rounded-md opacity-55 shadow-[0_0_0_1px_var(--border-strong)]'}`}
           style={{ '--adm-fw': `${width * view.zoom}px` }}
         >
-          <div className="w-[var(--adm-w)] overflow-hidden rounded-md [zoom:var(--adm-zoom)]" style={{ '--adm-zoom': String(view.zoom), '--adm-w': `${width}px` }}>
+          <div className={`w-[var(--adm-w)] overflow-hidden rounded-md [zoom:var(--adm-zoom)] ${view.playing ? '' : STILL}`} style={{ '--adm-zoom': String(view.zoom), '--adm-w': `${width}px`, '--site-motion-play': 'running' }}>
             <SiteView document={props.document} page={props.page} language={props.language} mode="canvas" scheme={props.scheme} idPrefix={`${frame}-`} {...(props.slots !== undefined ? { slots: props.slots } : {})} />
           </div>
         </div>

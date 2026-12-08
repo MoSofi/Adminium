@@ -4,7 +4,8 @@
  * edited, the zoom, the selection and the hover, the toasts and the line the
  * screen reader hears. The panels (Layers, Style) read and set the same
  * selection, so the host makes this once and hands it to the canvas and to
- * them.
+ * them. It also says whether the motion plays: the frames hold every
+ * "appear" still until Play runs it once ({@link PLAY_MS}).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -37,7 +38,13 @@ export interface CanvasView {
   /** The `aria-live` line: what the last change did. */
   said: string;
   say: (text: string) => void;
+  /** Play pressed: the frames run their motion once. */
+  playing: boolean;
+  play: () => void;
 }
+
+/** How long Play runs the motion: the longest appear and a row's stagger. */
+export const PLAY_MS = 1200;
 
 /** How long a toast stays. */
 export const TOAST_MS = 5000;
@@ -52,6 +59,7 @@ export function useCanvasView(options: { frames?: FrameChoice; edited?: SiteFram
   const [hovered, setHovered] = useState<string | null>(null);
   const [toasts, setToasts] = useState<CanvasToast[]>([]);
   const [said, setSaid] = useState('');
+  const [playing, setPlaying] = useState(false);
   const next = useRef(1);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
@@ -82,6 +90,15 @@ export function useCanvasView(options: { frames?: FrameChoice; edited?: SiteFram
     timers.current.add(timer);
   }, []);
 
+  const play = useCallback(() => {
+    setPlaying(true);
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      setPlaying(false);
+    }, PLAY_MS);
+    timers.current.add(timer);
+  }, []);
+
   return {
     frames,
     setFrames,
@@ -100,5 +117,7 @@ export function useCanvasView(options: { frames?: FrameChoice; edited?: SiteFram
     toast,
     said,
     say: setSaid,
+    playing,
+    play,
   };
 }
