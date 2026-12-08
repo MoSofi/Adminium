@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A SITE, AS A VISITOR SEES IT (on its app's customer side): a chunk of its
+ * own, loaded only for a site's page, with the renderer and its styles
+ * (`@adminium/site/render`, `@adminium/site/site.css`). A form's page, a
+ * chat's window and a landing page never load a byte of it.
+ *
+ * THE PAGE is the site's published copy, read from the site door
+ * (`./api.ts`), drawn whole by the renderer in `visitor` mode: the site's own
+ * header and footer, no `/x/` shell round it. Which page is the address after
+ * the site's base, both read from the head (`./address.ts`); an address no page has shows the site's
+ * "not found" page. Its language is the one asked (`?lang=`), else the
+ * browser's, among the languages the site is complete in; light only. Links
+ * between pages are plain addresses on this site: each opens as a page load,
+ * which the server answers with the same bundle.
+ *
+ * Not yet here, each with its own task: pictures (the site door's pictures),
+ * rows, a form, and the visitor banner (which waits for the door to say "Per
+ * visitor" applies, as the pages door does).
+ *
+ * A site that is not there, not published, or closed, and an address that no
+ * page and no "not found" page answers: "This page isn't available.", in the
+ * `/x/` shell. A site that cannot be reached says so, with "Try again".
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { useT } from '@adminium/i18n/react';
+import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
+import { pageHead, pickLanguage, type SiteDocument } from '@adminium/site';
+import { pageToDraw, SiteView } from '@adminium/site/render';
+import '@adminium/site/site.css';
+
+import type { XBusiness } from '../api.js';
+import { Icon, MailLink } from '../FormBody.js';
+import type { XRoute } from '../route.js';
+import { XFooter, XHeader } from '../Shell.js';
+import { fetchSite, type XSite } from './api.js';
+import { addressOf, pageAt, pagePath, siteHeadOf, type SiteHead } from './address.js';
+
+const NOBODY: XBusiness = { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
+
+/** The languages a visitor asks for, the address's own first. */
+function wanted(route: Extract<XRoute, { kind: 'site' }>): string[] {
+  return [route.lang, ...(navigator.languages ?? [navigator.language])].filter((one): one is string => typeof one === 'string' && one !== '');
+}
+
+/** The page to draw and its language, or null when the address shows nothing. */
+export function siteShown(document: SiteDocument, address: string, languages: readonly string[]): { page: string; language: string } | null {
+  const id = pageAt(document, address);
+  if (id === null) return null;
+  const page = pageToDraw(document, id);
+  if (page === null) return null;
+  return { page: page.id, language: pickLanguage(document, languages) };
+}
+
+/** Which site, and the address on it; null when the head names none or the path is not on it. */
+function placeOf(path: string): { head: SiteHead; address: string } | null {
+  const head = siteHeadOf(document);
+  const address = head === null ? null : addressOf(head, path);
+  return head === null || address === null ? null : { head, address };
+}
+
+export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> }): ReactNode {
+  const t = useT();
+  const [place] = useState(() => placeOf(route.path));
+  const [data, setData] = useState<XSite | null>(place === null ? { state: 'unavailable', business: NOBODY, accent: '' } : null);
+  const [failed, setFailed] = useState(false);
+
+  async function load(): Promise<void> {
+    if (place === null) return;
+    setFailed(false);
+    try {
+      const next = await fetchSite(place.head.app);
+      if (next.state === 'live') {
+        const shown = siteShown(next.document, place.address, wanted(route));
+        const page = shown === null ? null : pageToDraw(next.document, shown.page);
+        if (shown !== null && page !== null) {
+          const head = pageHead(next.document, page, shown.language);
+          document.title = head.title;
+          document.documentElement.lang = head.language;
+        }
+      } else if (next.business.name !== '') {
+        document.title = next.business.name;
+      }
+      setData(next);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const site = data?.state === 'live' ? data.document : null;
+  const shown = site === null || place === null ? null : siteShown(site, place.address, wanted(route));
+  if (site !== null && place !== null && shown !== null) {
+    return (
+      <SiteView
+        document={site}
+        page={shown.page}
+        language={shown.language}
+        mode="visitor"
+        scheme="light"
+        slots={{ pageHref: (id) => pagePath(site, place.head.base, id) }}
+      />
+    );
+  }
+
+  if (data === null && !failed) {
+    return (
+      <main aria-busy="true">
+        <span role="status" className="x-sr">
+          {t('x:pages.loading', 'Loading the page…')}
+        </span>
+      </main>
+    );
+  }
+
+  const unavailable = !failed;
+  const business = data?.state === 'unavailable' ? data.business : NOBODY;
+  return (
+    <div className="x-page">
+      <XHeader business={business} />
+      <div className="x-scroll">
+        <main className="x-main">
+          <section className="x-card x-status" data-tone={unavailable ? 'neutral' : 'warning'} aria-labelledby="x-status-title">
+            <div className="x-status-head">
+              <span className="x-tile">
+                <Icon of={unavailable ? SearchX : TriangleAlert} />
+              </span>
+              <div className="x-status-text">
+                <h1 id="x-status-title" className="x-h2">
+                  {unavailable ? t('x:ending.unavailable', 'This page isn’t available.') : t('x:ending.offline', 'This page could not be reached.')}
+                </h1>
+                {unavailable ? null : <p>{t('x:ending.offlineBody', 'Check your connection and try again.')}</p>}
+              </div>
+            </div>
+            {unavailable ? null : (
+              <button type="button" className="x-button" onClick={() => void load()}>
+                <Icon of={RotateCcw} size={16} />
+                <span>{t('x:ending.retry', 'Try again')}</span>
+              </button>
+            )}
+            {business.email !== null ? <MailLink email={business.email} icon /> : null}
+          </section>
+        </main>
+        <XFooter business={business} />
+      </div>
+    </div>
+  );
+}

@@ -5,8 +5,9 @@
  * (`/x/chat/<addOn>`), drawn for the website loader's frame with `?frame=1`;
  * a landing page (`/x/pages/<slug>`), never in a frame; the page a connect
  * link opens and the one a provider returns to (`/x/connect`, `/x/connect/back`),
- * never in a frame; anything else is
- * "not available".
+ * never in a frame; a site's page (on its app's customer side, named by the
+ * two metas the server writes in its head), never in a frame; anything else
+ * is "not available".
  *
  * Of the query, only `frame`, `lang`, a survey's `t`, `preview` (the
  * builder's look at a draft, or "Try the chat", which send nothing), a
@@ -18,6 +19,7 @@ export type XRoute =
   | { kind: 'chat'; addOn: string; frame: boolean; lang: string | null; preview?: true }
   | { kind: 'page'; slug: string; frame: false; lang: string | null; query: URLSearchParams; preview?: { page: string | null } }
   | { kind: 'connect'; frame: false; lang: string | null }
+  | { kind: 'site'; path: string; frame: false; lang: string | null }
   | { kind: 'none'; frame: boolean; lang: string | null };
 
 /** The third part of `/x/<door>/<name>`, decoded; undefined for any other address or a name that does not decode. */
@@ -31,10 +33,12 @@ function nameIn(parts: readonly string[], door: string): string | undefined {
   }
 }
 
-export function routeOf(path: string, search: string): XRoute {
+/** `site`: the page carries the site's meta (`sites/serve.ts`); the site's chunk reads the rest (`sites/address.ts`). */
+export function routeOf(path: string, search: string, site = false): XRoute {
   const query = new URLSearchParams(search);
   const frame = query.get('frame') === '1';
   const lang = query.get('lang');
+  if (site) return { kind: 'site', path, frame: false, lang };
   const preview = query.get('preview') === '1' ? { preview: true as const } : {};
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'x' && parts[1] === 'connect' && (parts.length === 2 || (parts.length === 3 && parts[2] === 'back'))) return { kind: 'connect', frame: false, lang };

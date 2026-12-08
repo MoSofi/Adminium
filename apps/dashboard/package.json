@@ -19,6 +19,7 @@
     "@adminium/engine": "workspace:*",
     "@adminium/i18n": "workspace:*",
     "@adminium/legal-kit": "workspace:*",
+    "@adminium/site": "workspace:*",
     "@adminium/tokens": "workspace:*",
     "@adminium/ui": "workspace:*",
     "@adminium/widgets": "workspace:*",

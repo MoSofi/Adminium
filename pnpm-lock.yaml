@@ -65,6 +65,9 @@ importers:
       '@adminium/legal-kit':
         specifier: workspace:*
         version: link:../../packages/legal-kit
+      '@adminium/site':
+        specifier: workspace:*
+        version: link:../../packages/site
       '@adminium/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
