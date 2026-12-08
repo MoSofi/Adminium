@@ -7,8 +7,9 @@
  * - `fileStore` writes the session's `site/site.json` as the Code tab does
  *   (its hash as the base, so a file changed meanwhile is a conflict);
  * - `opsStore` sends the operations to the site session's route, `{ baseRev,
- *   ops }`, a stale rev refused as a conflict; the Designer's own changes
- *   move its rev without a write (`seen`).
+ *   ops, undo: true }` (exactly as applied, so the route adds no marks; 500
+ *   a write at most), a stale rev or a gone part refused as a conflict; the
+ *   Designer's own changes move its rev without a write (`seen`).
  * A write that fails keeps its operations for the next one.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,8 @@ import type { SiteDocument, SitePrimitive } from '@adminium/site';
 import { designerApi } from '../../api.js';
 
 export const SITE_SAVE_DELAY_MS = 1200;
+/** The most operations the route takes in one write: a longer burst goes in turns. */
+export const SITE_OPS_PER_WRITE = 500;
 
 export type SiteSaveState = 'saved' | 'saving' | 'failed' | 'conflict';
 
@@ -56,9 +59,9 @@ export function opsStore(sessionId: string, rev: number): SiteStore & { seen: (r
   let base = rev;
   return {
     save: async ({ ops }) => {
-      if (ops.length === 0) return 'saved';
       try {
-        base = (await designerApi.siteOps(sessionId, { baseRev: base, ops })).rev;
+        // The canvas sends the exact primitives it applied (marks included), so the route adds none (`undo`).
+        for (let at = 0; at < ops.length; at += SITE_OPS_PER_WRITE) base = (await designerApi.siteOps(sessionId, { baseRev: base, ops: ops.slice(at, at + SITE_OPS_PER_WRITE), undo: true })).rev;
         return 'saved';
       } catch (error) {
         if (isConflict(error)) return 'conflict';

@@ -19,7 +19,7 @@ import { LoaderCircle } from 'lucide-react';
 import { parseSite, type SiteOp } from '@adminium/site';
 
 import { t } from '../../i18n/t.js';
-import { designerApi, type DesignerSession } from '../api.js';
+import { designerApi, type DesignerSession, type SiteSelected } from '../api.js';
 import { BTN_SEC } from '../canvas/PublishBar.js';
 import { SiteEditor, type AiChange } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
@@ -48,11 +48,12 @@ export async function readSite(id: string): Promise<SiteRead> {
   return { from: 'file', document: file.content, path, hash: file.hash, tag: file.hash };
 }
 
-/** The Designer's changes among the session's events: `site-ops`, in order. */
+/** The Designer's changes among the session's events: `site-ops` with `ai`, in order. */
 export function siteOpsOf(events: readonly { seq: number; kind: string }[]): AiChange[] {
   return events.flatMap((event) => {
-    const body = event as { seq: number; kind: string; ops?: unknown; rev?: unknown };
-    if (body.kind !== 'site-ops' || !Array.isArray(body.ops)) return [];
+    const body = event as { seq: number; kind: string; ops?: unknown; rev?: unknown; ai?: unknown };
+    // The person's own saves come back as events too: they are drawn already.
+    if (body.kind !== 'site-ops' || body.ai !== true || !Array.isArray(body.ops)) return [];
     return [{ id: String(body.seq), ops: body.ops as SiteOp[], ...(typeof body.rev === 'number' ? { rev: body.rev } : {}) }];
   });
 }
@@ -79,6 +80,8 @@ export interface SiteWorkAreaProps {
   agent?: ReactNode;
   /** The Designer's changes so far (`siteOpsOf` the session's events). */
   aiOps?: readonly AiChange[];
+  /** What the next message is about: the canvas's selection. */
+  onSelected?: (selected: SiteSelected | null) => void;
 }
 
 const NO_OPS: readonly AiChange[] = [];
@@ -110,7 +113,10 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
     if (store?.seen === undefined) return;
     for (const change of newOps) if (change.rev !== undefined) store.seen(change.rev);
   }, [newOps, store]);
-  const readRows = useMemo<ReadRows>(() => async (entry, limit) => (await designerApi.siteRows(id, entry, Math.min(limit, SITE_ROWS_MAX))).rows, [id]);
+  const readRows = useMemo<ReadRows>(
+    () => async (entry, limit) => (await designerApi.siteRows(id, entry, Math.min(limit, SITE_ROWS_MAX))).rows.map((row, at) => ({ id: row.id ?? `row-${String(at + 1)}`, values: row.values })),
+    [id],
+  );
   const save = useSiteSave(store);
 
   if (read.isError || (parsed !== null && !parsed.ok)) {
@@ -143,6 +149,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
       published={null}
       readRows={readRows}
       aiOps={newOps}
+      onTalking={(talking) => props.onSelected?.(talking === null ? null : { page: talking.page, node: talking.node })}
       {...(props.agent !== undefined ? { agent: props.agent } : {})}
       topBar={({ onPreview, previewing }) => (
         <div className="flex min-h-11 shrink-0 items-center justify-end gap-2 border-b border-border bg-surface px-3.5">

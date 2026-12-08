@@ -7,7 +7,6 @@
  */
 import type { SiteDocument, SitePrimitive } from '@adminium/site';
 import { queryOptions } from '@tanstack/react-query';
-import type { SitePrimitive } from '@adminium/site';
 
 import { api, ApiError, csrfHeaders } from '../app/api.js';
 
@@ -1057,12 +1056,6 @@ export const designerApi = {
     api.get<DesignerFilesFound>(`${BASE}/sessions/${id}/files/search?q=${encodeURIComponent(find.query)}${find.matchCase ? '&case=1' : ''}${find.wholeWord ? '&word=1' : ''}`),
   saveFiles: (id: string, files: readonly { path: string; content: string; base: string }[]) => api.put<DesignerFilesSaved>(`${BASE}/sessions/${id}/files`, { files }),
   /** One of the app's files a person may open, whole, with the hash it has now. */
-  /** A site session's site: the document, its rev (what an operations write is based on), and the published copy's rev. */
-  site: (id: string) => api.get<{ document: unknown; rev: number; published: { rev: number } | null }>(`${BASE}/sessions/${id}/site`),
-  /** Rows of a site entry through the session's staff read: its columns only, its `where` honoured, at most 50. */
-  siteRows: (id: string, entry: string, limit: number) => api.get<{ rows: { id: string; values: Record<string, unknown> }[] }>(`${BASE}/sessions/${id}/site/rows?entry=${encodeURIComponent(entry)}&limit=${String(limit)}`),
-  /** The site session's operations route: a burst of the canvas's changes, `baseRev` the rev it is based on; a stale rev is a 409. */
-  siteOps: (id: string, save: { baseRev: number; ops: readonly SitePrimitive[] }) => api.post<{ rev: number }>(`${BASE}/sessions/${id}/site/ops`, save),
   fileContent: (id: string, path: string) => api.get<{ path: string; content: string; hash: string }>(`${BASE}/sessions/${id}/files/content?path=${encodeURIComponent(path)}`),
   /** The app's phone side: how it stands, the door a phone comes through, this computer's addresses. */
   phone: (id: string) => api.get<PhoneStatus>(`${BASE}/sessions/${id}/phone`),

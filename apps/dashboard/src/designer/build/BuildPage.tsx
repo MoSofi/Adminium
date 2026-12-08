@@ -24,7 +24,7 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { AttachTray, SentFiles, useAttach, useReadsImages } from '../parts/attach.js';
 import { PickedTray, SentPicked } from '../parts/picked.js';
-import { designerApi, designerKeys, sessionQuery, versionsQuery, yourAppsQuery, type DesignerCard, type DesignerEffort, type DesignerPicked, type DesignerVersion, type PicturesApplied, type PicturesMode } from '../api.js';
+import { designerApi, designerKeys, sessionQuery, versionsQuery, yourAppsQuery, type DesignerCard, type DesignerEffort, type DesignerPicked, type SiteSelected, type DesignerVersion, type PicturesApplied, type PicturesMode } from '../api.js';
 import { useDesignerModel } from '../models/useModel.js';
 import { useModelControl } from '../models/useModelControl.js';
 import { BuildComposer } from '../parts/BuildComposer.js';
@@ -214,12 +214,14 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
   const attach = useAttach({ sessionId, notify: (title) => toasts.push({ variant: 'info', title }), siteOff });
   /** The element of the preview the next message is about. */
   const [picked, setPicked] = useState<DesignerPicked | null>(null);
+  /** What on a site's canvas the next message is about. */
+  const [selected, setSelected] = useState<SiteSelected | null>(null);
   const start = useMutation({
     // The files go up first; the turn names them. A file the server refuses stops here, with its words, and the message stays in the box.
     mutationFn: async (input: string | { message: string; attachments: readonly string[]; picked?: DesignerPicked | null }) =>
       // A message from the box takes the files waiting with it. One the page sends itself ("Continue.", a retry, a fix) names its own, or none.
       typeof input === 'string'
-        ? designerApi.startTurn(sessionId, input, await attach.upload(sessionId), looksNow(), picked)
+        ? designerApi.startTurn(sessionId, input, await attach.upload(sessionId), looksNow(), picked, selected)
         : designerApi.startTurn(sessionId, input.message, input.attachments, looksNow(), input.picked ?? null),
     onSuccess: (_reply, input) => {
       if (typeof input !== 'string') {
@@ -845,6 +847,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
               turnsDone={turns.length}
               onStop={() => stop.mutate()}
               aiOps={siteOps}
+              onSelected={setSelected}
               {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}
             />
           ) : data.session.kind === 'skin' ? (

@@ -33,7 +33,7 @@ interface Saved {
 let files: { path: string; content: string }[] = [];
 let saves: Saved[] = [];
 let refuse = false;
-let sent: { baseRev: number; ops: readonly unknown[] }[] = [];
+let sent: { baseRev: number; ops: readonly unknown[]; undo?: boolean }[] = [];
 /** The site route's answer; null: this server has no route yet (404). */
 let route: { document: SiteDocument; rev: number } | null = null;
 
@@ -53,7 +53,7 @@ vi.mock('../api.js', async (importOriginal) => {
         if (route === null) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
         return { ...route, published: null };
       },
-      siteOps: async (_id: string, save: { baseRev: number; ops: readonly unknown[] }) => {
+      siteOps: async (_id: string, save: { baseRev: number; ops: readonly unknown[]; undo?: boolean }) => {
         if (refuse) throw new ApiError(409, 'SITE_REV', 'the site is at rev 9', null);
         sent.push(save);
         return { rev: save.baseRev + 1 };
@@ -160,12 +160,22 @@ describe('the operations store', () => {
       result.current.schedule(sampleSite(), [op('b')]);
     });
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ baseRev: 4, ops: [op('a'), op('b')] });
+    expect(sent[0]).toEqual({ baseRev: 4, ops: [op('a'), op('b')], undo: true });
     store.seen(7);
     act(() => result.current.schedule(sampleSite(), [op('c')]));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]!.baseRev).toBe(7);
     expect(store.rev()).toBe(8);
+  });
+
+  it('sends a long burst 500 operations at a time, each on the rev the last gave', async () => {
+    const { opsStore, SITE_OPS_PER_WRITE } = await import('../canvas/site/siteSave.js');
+    const ops = Array.from({ length: SITE_OPS_PER_WRITE + 2 }, (_, at) => op(String(at)));
+    expect(await opsStore('s1', 4).save({ document: sampleSite(), ops })).toBe('saved');
+    expect(sent.map((one) => [one.baseRev, one.ops.length])).toEqual([
+      [4, SITE_OPS_PER_WRITE],
+      [5, 2],
+    ]);
   });
 
   it('calls a stale rev a conflict', async () => {
@@ -201,8 +211,10 @@ describe('the Designer’s changes and the Agent tab', () => {
   it('reads them from the session’s events', () => {
     const events = [
       { seq: 3, kind: 'text' },
-      { seq: 4, kind: 'site-ops', ops: named('x').ops, rev: 5 },
-      { seq: 5, kind: 'site-ops', ops: 'not a list' },
+      { seq: 4, kind: 'site-ops', ops: named('x').ops, rev: 5, ai: true },
+      { seq: 5, kind: 'site-ops', ops: 'not a list', ai: true },
+      // The person's own save, come back: drawn already.
+      { seq: 6, kind: 'site-ops', ops: named('y').ops, rev: 6 },
     ];
     expect(siteOpsOf(events)).toEqual([{ id: '4', ops: named('x').ops, rev: 5 }]);
   });
