@@ -166641,6 +166641,12 @@
                               true
                             ]
                           },
+                          "site": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
                           "publisher": {
                             "type": "object",
                             "properties": {
@@ -170711,6 +170717,12 @@
                         true
                       ]
                     },
+                    "site": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "publisher": {
                       "type": "object",
                       "properties": {
@@ -171705,6 +171717,12 @@
                           }
                         },
                         "phone": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "site": {
                           "type": "boolean",
                           "enum": [
                             true
@@ -172874,6 +172892,12 @@
                           }
                         },
                         "phone": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "site": {
                           "type": "boolean",
                           "enum": [
                             true
@@ -212931,6 +212955,89 @@
                   },
                   "required": [
                     "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{app}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "app",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "anyone": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "table": {
+                            "type": "string"
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "table",
+                          "columns"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "formsInto": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "table": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "table"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "published",
+                    "rev",
+                    "anyone",
+                    "formsInto"
                   ],
                   "additionalProperties": false
                 }
