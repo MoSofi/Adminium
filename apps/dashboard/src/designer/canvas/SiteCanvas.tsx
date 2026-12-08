@@ -27,7 +27,7 @@ import '@adminium/site/site.css';
 import { t } from '../../i18n/t.js';
 import { CanvasBar } from './CanvasBar.js';
 import { Frames } from './Frames.js';
-import { toolOps, type CanvasDoc, type SelectionTool } from './model.js';
+import { toolOps, type CanvasDoc, type SelectionTool, type SiteFrame } from './model.js';
 import { BTN_SEC } from './PublishBar.js';
 import type { CanvasView } from './useCanvasView.js';
 
@@ -81,6 +81,8 @@ export interface SiteCanvasProps {
   profile?: SiteProfile;
   /** Under the frames: the host's "+" to insert a section. */
   after?: ReactNode;
+  /** The edited frame was drawn: the host may measure it (the render report). */
+  onDrawn?: ((frame: SiteFrame, root: HTMLElement) => void) | undefined;
 }
 
 function said(tool: SelectionTool): string {
@@ -210,6 +212,7 @@ export function SiteCanvas(props: SiteCanvasProps): ReactNode {
           onEditText={setEditing}
           onWord={onWord}
           profile={props.profile ?? 'site'}
+          onDrawn={props.onDrawn}
         />
         {props.after === undefined ? null : <div className="px-[18px] pb-8">{props.after}</div>}
       </div>

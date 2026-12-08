@@ -1659,6 +1659,7 @@ export default {
       "show": "Zeigen",
       "looked": "Ich habe sie mir angesehen",
       "clears": "Das Veröffentlichen entfernt diese Markierungen.",
+      "busy": "Die App wird gerade geändert. Veröffentlichen Sie gleich noch einmal.",
       "done": "Veröffentlicht: Besucher sehen es jetzt.",
       "missing": "Veröffentlichen gibt es auf diesem Server noch nicht.",
       "stale": "Die Website hat sich beim Veröffentlichen geändert. Sieh sie dir noch einmal an und veröffentliche dann.",

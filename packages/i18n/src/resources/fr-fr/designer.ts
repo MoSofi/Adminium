@@ -1659,6 +1659,7 @@ export default {
       "show": "Afficher",
       "looked": "Je les ai regardées",
       "clears": "La publication efface ces marques.",
+      "busy": "L’app est en cours de modification. Publiez de nouveau dans un instant.",
       "done": "Publié : les visiteurs le voient maintenant.",
       "missing": "La publication n’est pas encore disponible sur ce serveur.",
       "stale": "Le site a changé pendant la publication. Regardez à nouveau, puis publiez.",

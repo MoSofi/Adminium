@@ -1659,6 +1659,7 @@ export default {
       "show": "Vis",
       "looked": "Jeg har set dem igennem",
       "clears": "Udgivelsen fjerner disse mærker.",
+      "busy": "Appen bliver ændret lige nu. Udgiv igen om et øjeblik.",
       "done": "Udgivet: besøgende ser det nu.",
       "missing": "Udgivelse findes ikke på denne server endnu.",
       "stale": "Sitet ændrede sig under udgivelsen. Se det igen, og udgiv derefter.",

@@ -669,6 +669,8 @@ export type DesignerEventBody =
   | { kind: 'text'; delta: string }
   /** A burst of changes to the site's document: the person's from the canvas, or the Designer's (`ai`) from a turn. `version`: what it was saved as. */
   | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } }
+  /** The site's working copy at `rev` was published: visitors see it now. */
+  | { kind: 'site-published'; rev: number }
   | ({ kind: 'step'; id: string; tool: string; label: string; state: 'running' | 'done' | 'failed'; ms?: number; detail?: string } & StepFacts)
   | { kind: 'usage'; step: number; tokensIn: number; tokensOut: number; estimated: boolean; turnTokens: number }
   | { kind: 'spend'; which: SpendMark; mark: number; used: number }

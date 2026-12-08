@@ -15,7 +15,7 @@
  * Ask, Delete). They are drawn over the frame, measured from the node's box,
  * never inside the site's own markup.
  */
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, Copy, Group, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { findNode, type SiteDocument, type SiteNode, type SiteProfile, type Word } from '@adminium/site';
 import { SiteView, type SiteSlots } from '@adminium/site/render';
@@ -108,6 +108,8 @@ export interface FramesProps {
   /** Keeps an element's words (null: this language takes the first language's). */
   onWord?: (node: SiteNode, word: Word | null) => void;
   profile?: SiteProfile;
+  /** The edited frame was drawn (its document, page, language, theme or width changed): the host may measure it. */
+  onDrawn?: ((frame: SiteFrame, root: HTMLElement) => void) | undefined;
 }
 
 export function Frames(props: FramesProps): ReactNode {
@@ -126,6 +128,10 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
   const width = FRAME_WIDTHS[frame];
   const name = frameName(frame);
   const box = useRef<HTMLDivElement>(null);
+  const { onDrawn } = props;
+  useEffect(() => {
+    if (edited && box.current !== null) onDrawn?.(frame, box.current);
+  }, [edited, frame, onDrawn, props.document, props.page, props.language, props.scheme]);
 
   const nodeAt = (target: EventTarget | null): string | null => {
     const el = target instanceof Element ? target.closest('[data-node-id]') : null;

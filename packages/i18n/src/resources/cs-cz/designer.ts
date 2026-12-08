@@ -1659,6 +1659,7 @@ export default {
       "show": "Ukázat",
       "looked": "Prohlédl(a) jsem si je",
       "clears": "Zveřejnění tyto značky odstraní.",
+      "busy": "Aplikace se právě mění. Za chvíli ji zveřejněte znovu.",
       "done": "Zveřejněno: návštěvníci to teď vidí.",
       "missing": "Zveřejňování na tomto serveru zatím není.",
       "stale": "Web se během zveřejňování změnil. Podívejte se znovu a pak zveřejněte.",

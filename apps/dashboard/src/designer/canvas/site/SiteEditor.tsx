@@ -23,7 +23,7 @@ import { findNode, nodesOf, wordText, type SiteDocument, type SiteNode, type Sit
 
 import { t } from '../../../i18n/t.js';
 import { nodeChip } from '../Frames.js';
-import { useCanvasDoc, type ChangeKind } from '../model.js';
+import { useCanvasDoc, type ChangeKind, type SiteFrame } from '../model.js';
 import type { AssetPicture } from '../panels/AssetsTab.js';
 import { LeftPanel, type ChooseFor } from '../panels/LeftPanel.js';
 import type { LinkSettings } from '../panels/LinkPicker.js';
@@ -33,6 +33,7 @@ import { SiteCanvas } from '../SiteCanvas.js';
 import { useCanvasView } from '../useCanvasView.js';
 import { useCanvasRows, type ReadRows } from './canvasRows.js';
 import { InsertSection } from './InsertSection.js';
+import { measureFrame, type RenderedDraw } from './renderReport.js';
 import { builtInSections, insertSectionOps, sectionEntry, type LibrarySection } from './sectionLibrary.js';
 
 /** An AI mark the Publish dialog lists: what it is, and Show, which goes to it. */
@@ -47,6 +48,8 @@ export interface SiteTopBarActions {
   previewing: boolean;
   marks: readonly { page: string; parts: readonly MarkedPart[] }[];
   clearMarks: () => boolean;
+  /** Going to where the site check points (a node's id, or a page's): undefined when that is not on the canvas (a language, the app). */
+  showWhere: (where: string) => (() => void) | undefined;
 }
 
 export interface SiteEditorProps {
@@ -85,7 +88,12 @@ export interface SiteEditorProps {
   /** What the Agent is talking about: the selected element, or nothing. */
   onTalking?: (talking: Talking | null) => void;
   onAddPicture?: () => void;
+  /** What the canvas measured on the edited frame, a moment after it was last drawn (the render report). */
+  onRendered?: (draw: RenderedDraw) => void;
 }
+
+/** How long the edited frame stays as drawn before it is measured. */
+export const RENDER_SETTLE_MS = 1200;
 
 /** One change of the Designer's, as the session's events bring it. */
 export interface AiChange {
@@ -112,6 +120,32 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const [preview, setPreview] = useState(false);
   const [agentAsks, setAgentAsks] = useState(0);
   const rows = useCanvasRows(props.readRows);
+  // The render report: measured once the edited frame has stayed as drawn for a moment, on what it draws then.
+  const drawnNow = useRef({ document, page, language: props.language, scheme: props.scheme ?? 'light', onRendered: props.onRendered });
+  drawnNow.current = { document, page, language: props.language, scheme: props.scheme ?? 'light', onRendered: props.onRendered };
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (settle.current !== null) clearTimeout(settle.current);
+    },
+    [],
+  );
+  const reports = props.onRendered !== undefined;
+  const onDrawn = useMemo(
+    () =>
+      reports
+        ? (frame: SiteFrame, root: HTMLElement) => {
+            if (settle.current !== null) clearTimeout(settle.current);
+            settle.current = setTimeout(() => {
+              settle.current = null;
+              const now = drawnNow.current;
+              if (!root.isConnected || now.onRendered === undefined) return;
+              now.onRendered({ page: now.page, frame, theme: now.scheme, lang: now.language, findings: measureFrame(root, now.document, frame) });
+            }, RENDER_SETTLE_MS);
+          }
+        : undefined,
+    [reports],
+  );
   const readOnly = props.readOnly === true || props.locked === true;
   const slots: SiteSlots = { ...props.slots, ...rows };
   const drawPicture =
@@ -275,6 +309,16 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
     const ops: SiteOp[] = marks.flatMap((group) => group.parts.map((part): SiteOp => ({ op: 'set', target: { node: part.id }, key: 'ai' })));
     return ops.length === 0 || doc.apply(ops).ok;
   };
+  const showWhere = (where: string): (() => void) | undefined => {
+    if (document.pages.some((one) => one.id === where)) return () => setPage(where);
+    const place = findNode(document, where);
+    if (place === null) return undefined;
+    const home = place.home;
+    return () => {
+      if ('page' in home) setPage(home.page);
+      view.select(where);
+    };
+  };
 
   const published = props.published ?? null;
   const previewArea =
@@ -325,8 +369,10 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
         previewing: previewArea !== null,
         marks,
         clearMarks,
+        showWhere,
       })}
       status={props.status}
+      onDrawn={onDrawn}
       readOnly={props.readOnly === true}
       locked={props.locked === true}
       {...(props.onStop !== undefined ? { onStop: props.onStop } : {})}

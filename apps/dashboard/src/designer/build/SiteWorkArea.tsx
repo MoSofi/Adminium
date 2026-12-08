@@ -28,6 +28,11 @@
  * and "Put it online" opens the desktop's Share (or, on an app older than
  * sharing, its Export); a browser on `adminium design` has nowhere to put it
  * online from here, and leaves the button out.
+ *
+ * What the canvas measures on the frame it draws (words out of their box, too
+ * faint, an empty section) goes to the server as the render report, with the
+ * rev it drew once that is saved; the next turn reads it. It never blocks a
+ * Publish.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -47,7 +52,8 @@ import { studioMessagesReady } from '../../studio/studioMessages.js';
 import { PublishBar, PublishDialog, type PublishState, type ReachProblem, type Refusal } from '../canvas/PublishBar.js';
 import { SiteEditor, type AiChange, type SiteTopBarActions } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
-import { publishSite, readPublished, type PublishedCopy } from '../canvas/site/sitePublish.js';
+import { putRendered, type RenderedDraw } from '../canvas/site/renderReport.js';
+import { publishSite, readPublished, type PublishedCopy, type PublishReason } from '../canvas/site/sitePublish.js';
 import { fileStore, opsStore, useSiteSave, type SiteSaveState, type SiteStore } from '../canvas/site/siteSave.js';
 import { ExportDialog } from '../parts/DesktopExport.js';
 import { useDesktopProject } from '../parts/DesktopProject.js';
@@ -117,7 +123,7 @@ export interface SiteWorkAreaProps {
 interface Publishing {
   open: boolean;
   busy: boolean;
-  refused: readonly string[] | null;
+  refused: readonly PublishReason[] | null;
   /** This tab's last Publish. */
   rev: number | null;
 }
@@ -204,6 +210,19 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const bridge = getDesktopApi()?.project;
   const putOnline = desktop === null ? undefined : bridge?.share !== undefined ? () => setPutting('share') : bridge?.export !== undefined ? () => setPutting('export') : undefined;
 
+  // The render report: what the canvas measured on the frame it drew, sent with the rev it drew once that is saved.
+  const [drawn, setDrawn] = useState<RenderedDraw | null>(null);
+  const reported = useRef('');
+  const routed = read.data?.from === 'route';
+  useEffect(() => {
+    if (drawn === null || !routed || save.state !== 'saved' || savedRev === null) return;
+    const report = { ...drawn, rev: savedRev };
+    const key = JSON.stringify(report);
+    if (key === reported.current) return;
+    reported.current = key;
+    void putRendered(id, report);
+  }, [drawn, routed, save.state, savedRev, id]);
+
   const publish = async () => {
     setPublishing((now) => ({ ...now, busy: true }));
     const cleared = bar.current?.clearMarks() ?? true;
@@ -217,6 +236,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
     }
     setPublishing((now) => ({ ...now, open: false, busy: false, refused: outcome.kind === 'refused' ? outcome.reasons : now.refused }));
     if (outcome.kind === 'missing') toasts.push({ variant: 'info', title: t('designer:canvas.publish.missing', 'Publishing isn’t on this server yet.') });
+    else if (outcome.kind === 'busy') toasts.push({ variant: 'info', title: t('designer:canvas.publish.busy', 'The app is being changed. Publish again in a moment.') });
     else if (outcome.kind === 'stale') toasts.push({ variant: 'warning', title: t('designer:canvas.publish.stale', 'The site changed while publishing. Look again, then publish.') });
     else if (outcome.kind === 'failed') toasts.push({ variant: 'error', title: t('designer:canvas.publish.failed', 'Couldn’t publish: {reason}', { reason: outcome.message }) });
   };
@@ -250,13 +270,15 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
         if (kind !== 'received') save.schedule(document, applied);
       }}
       published={published}
+      onRendered={setDrawn}
       readRows={readRows}
       aiOps={newOps}
       onTalking={(talking) => props.onSelected?.(talking === null ? null : { page: talking.page, node: talking.node })}
       {...(props.agent !== undefined ? { agent: props.agent } : {})}
       topBar={(actions) => {
         bar.current = actions;
-        const refusals: Refusal[] | null = publishing.refused === null ? null : publishing.refused.map((text) => ({ text }));
+        // Show me goes to what a reason is about, where that is on the canvas.
+        const refusals: Refusal[] | null = publishing.refused === null ? null : publishing.refused.map((reason) => ({ text: reason.words, onShow: reason.where === null ? undefined : actions.showWhere(reason.where) }));
         return (
           <div className="flex min-h-11 shrink-0 items-center justify-end gap-2 border-b border-border bg-surface px-3.5">
             <PublishBar

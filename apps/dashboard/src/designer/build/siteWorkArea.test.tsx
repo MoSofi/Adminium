@@ -50,6 +50,8 @@ let publishedCopy: { rev: number; document: SiteDocument; at?: string } | null =
 let reachState: string | null = null;
 /** The server's Designer mode; null: no system info. */
 let designerMode: 'local' | 'live' | null = null;
+/** The render reports the canvas sent. */
+let rendered: Record<string, unknown>[] = [];
 
 vi.mock('../../app/api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../app/api.js')>();
@@ -72,6 +74,11 @@ vi.mock('../../app/api.js', async (importOriginal) => {
           return publishedCopy;
         }
         return real.api.get(path);
+      },
+      put: async (path: string, body: unknown) => {
+        if (path !== '/api/v1/designer/sessions/s1/site/rendered') return real.api.put(path, body);
+        rendered.push(body as Record<string, unknown>);
+        return undefined;
       },
       post: async (path: string, body: unknown) => {
         if (path !== '/api/v1/designer/sessions/s1/site/publish') return real.api.post(path, body);
@@ -120,7 +127,11 @@ const { sitePublishedOf } = await import('../canvas/site/sitePublish.js');
 const { publishedWhen } = await import('./SiteWorkArea.js');
 const { forgetDesktopProject } = await import('../parts/DesktopProject.js');
 
-beforeAll(() => installTestI18n());
+beforeAll(() => {
+  installTestI18n();
+  // No canvas here: contrast is not measured (jsdom has none to read a colour with).
+  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+});
 beforeEach(() => {
   files = [{ path: 'apps/pizza/site/site.json', content: JSON.stringify(sampleSite()) }];
   saves = [];
@@ -132,6 +143,7 @@ beforeEach(() => {
   publishedCopy = null;
   reachState = null;
   designerMode = null;
+  rendered = [];
   forgetDesktopProject();
   Reflect.deleteProperty(window, 'adminiumDesktop');
 });
@@ -394,7 +406,35 @@ describe('publishing', () => {
 
   it('lists the site check’s reasons when the server refuses', async () => {
     route = { document: sampleSite(), rev: 4 };
-    publishReply = new ApiError(422, 'SITE_CHECK', 'The site has problems', null, { problems: [{ message: 'The Menu page has no title.' }] });
+    publishReply = new ApiError(422, 'VALIDATION_FAILED', 'The site can’t be published yet', null, {
+      reason: 'SITE_CHECK',
+      rev: 4,
+      blocking: [
+        { code: 'data', where: 'hero', words: 'The hero reads a setting the app does not have.' },
+        { code: 'words', where: 'de-DE', words: '2 words missing in de-DE.' },
+      ],
+      advice: [],
+    });
+    const user = userEvent.setup();
+    renderArea({ agent: true });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(publishIn(bar()));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    expect(await screen.findByText('The hero reads a setting the app does not have.')).toBeTruthy();
+    expect(screen.getByText('2 words missing in de-DE.')).toBeTruthy();
+    const refused = screen.getByRole('alertdialog', { name: 'Not published. Fix these first:' });
+    // Show me only where the reason is on the canvas: the hero, not a language. It selects it.
+    expect(within(refused).getAllByRole('button', { name: 'Show me' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Ask the Designer' })).toBeNull();
+    await user.click(within(refused).getByRole('button', { name: 'Show me' }));
+    expect(await screen.findByRole('button', { name: 'Ask the Designer' })).toBeTruthy();
+  });
+
+  it('says to publish again when something else is writing', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    publishReply = new ApiError(409, 'CONFLICT', 'The app is being changed.', null, { reason: 'TURN_RUNNING', busy: 'turn' });
     const user = userEvent.setup();
     renderArea();
     await screen.findByRole('group', { name: 'Desktop frame, editing' });
@@ -402,8 +442,7 @@ describe('publishing', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
     await user.click(publishIn(dialog));
-    expect(await screen.findByText('The Menu page has no title.')).toBeTruthy();
-    expect(screen.getByText('Not published. Fix these first:')).toBeTruthy();
+    expect(await screen.findByText('The app is being changed. Publish again in a moment.')).toBeTruthy();
   });
 
   it('draws the published copy in Preview as visitor', async () => {
@@ -480,6 +519,15 @@ describe('publishing', () => {
     await screen.findByRole('group', { name: 'Desktop frame, editing' });
     await user.click(await within(bar()).findByRole('button', { name: 'Put it online' }));
     expect(await screen.findByRole('dialog', { name: 'Export Harbor Pizza' })).toBeTruthy();
+  });
+
+  it('sends what the canvas measured on the frame it drew, with the rev it drew', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await waitFor(() => expect(rendered).toHaveLength(1), { timeout: 4000 });
+    expect(rendered[0]).toMatchObject({ rev: 4, page: 'home', frame: 'desktop', theme: 'light', lang: 'en' });
+    expect(Array.isArray(rendered[0]!['findings'])).toBe(true);
   });
 
   it('reads the latest published rev from the session’s events', () => {

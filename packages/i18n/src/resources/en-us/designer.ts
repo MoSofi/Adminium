@@ -1659,6 +1659,7 @@ export default {
       "show": "Show",
       "looked": "I’ve looked at these",
       "clears": "Publishing clears these marks.",
+      "busy": "The app is being changed. Publish again in a moment.",
       "done": "Published: visitors see it now.",
       "missing": "Publishing isn’t on this server yet.",
       "stale": "The site changed while publishing. Look again, then publish.",

@@ -4,8 +4,9 @@
  * visitors see, at the rev the canvas last saved.
  *
  * `POST …/designer/sessions/:id/site/publish {rev}` → `{published: {rev}}`;
- * 409 `SITE_REV` when the rev is not the working copy's, 422 `SITE_CHECK`
- * with the site check's blocking problems. A server without the route
+ * 409 `SITE_REV` when the rev is not the working copy's, or `TURN_RUNNING` /
+ * `DESIGNER_BUSY` while something else writes; 422 `SITE_CHECK` with the
+ * site check's blocking findings (nothing is written). A server without the route
  * answers 404: the site can't be published from here yet. Each publish comes
  * back as a `site-published` event, so a second tab sees it too.
  *
@@ -15,23 +16,35 @@
  */
 import { api, ApiError } from '../../../app/api.js';
 
+/** One thing the site check says must be fixed: its words, and where (a node's id, a page's, a language, the app). */
+export interface PublishReason {
+  words: string;
+  where: string | null;
+}
+
 export type PublishOutcome =
   | { ok: true; rev: number }
   | { ok: false; kind: 'missing' }
   | { ok: false; kind: 'stale' }
-  | { ok: false; kind: 'refused'; reasons: readonly string[] }
+  | { ok: false; kind: 'busy' }
+  | { ok: false; kind: 'refused'; reasons: readonly PublishReason[] }
   | { ok: false; kind: 'failed'; message: string };
 
-/** The site check's problems, in words, from a 422's details: each problem's `message` (or `text`). */
-function reasonsOf(details: unknown): string[] {
-  const list = typeof details === 'object' && details !== null && 'problems' in details ? (details as { problems: unknown }).problems : details;
+/** The site check's blocking findings, from a 422's details (`{reason, rev, blocking: [{code, where, words}], advice}`). */
+function reasonsOf(details: unknown): PublishReason[] {
+  const list = typeof details === 'object' && details !== null && 'blocking' in details ? (details as { blocking: unknown }).blocking : null;
   if (!Array.isArray(list)) return [];
   return list.flatMap((one: unknown) => {
-    if (typeof one === 'string') return [one];
     if (typeof one !== 'object' || one === null) return [];
-    const words = (one as { message?: unknown; text?: unknown }).message ?? (one as { text?: unknown }).text;
-    return typeof words === 'string' ? [words] : [];
+    const { words, where } = one as { words?: unknown; where?: unknown };
+    return typeof words === 'string' ? [{ words, where: typeof where === 'string' ? where : null }] : [];
   });
+}
+
+/** A 409's reason: the working copy moved on (`SITE_REV`), or something else is writing (`TURN_RUNNING`, `DESIGNER_BUSY`). */
+function conflictOf(details: unknown): 'stale' | 'busy' {
+  const reason = typeof details === 'object' && details !== null && 'reason' in details ? (details as { reason: unknown }).reason : null;
+  return reason === 'TURN_RUNNING' || reason === 'DESIGNER_BUSY' ? 'busy' : 'stale';
 }
 
 export async function publishSite(sessionId: string, rev: number): Promise<PublishOutcome> {
@@ -41,10 +54,10 @@ export async function publishSite(sessionId: string, rev: number): Promise<Publi
   } catch (error) {
     if (!(error instanceof ApiError)) return { ok: false, kind: 'failed', message: error instanceof Error ? error.message : String(error) };
     if (error.status === 404) return { ok: false, kind: 'missing' };
-    if (error.status === 409) return { ok: false, kind: 'stale' };
+    if (error.status === 409) return { ok: false, kind: conflictOf(error.details) };
     if (error.status === 422) {
       const reasons = reasonsOf(error.details);
-      return { ok: false, kind: 'refused', reasons: reasons.length > 0 ? reasons : [error.message] };
+      return { ok: false, kind: 'refused', reasons: reasons.length > 0 ? reasons : [{ words: error.message, where: null }] };
     }
     return { ok: false, kind: 'failed', message: error.message };
   }
