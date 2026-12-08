@@ -141,6 +141,8 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
         viewFor: views.viewFor,
         data: (connectionId) => h.manager.data(connectionId),
         switches: createSwitches(async (connectionId) => (await h.manager.data(connectionId)).db),
+        surfaceSettings: async () => ({ apps: {}, domains: {}, statuses: { [surface.appKey]: 'installed' } }),
+        previewHolds: async () => false,
         ...(cache ? { cache: createSiteReadCache({ now: () => clock }) } : {}),
       }),
     );

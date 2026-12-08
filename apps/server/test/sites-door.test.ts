@@ -19,6 +19,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { HostedSurface } from '../src/cli/surfaces-root.js';
 import { openMetaStore, type MetaStoreHandle } from '../src/meta/store.js';
 import { sitesDoorRoutes, type SitesDoorDeps } from '../src/routes/sites-door/index.js';
+import type { SurfaceSettings } from '../src/surfaces/settings.js';
 import { useSites } from '../src/sites/document.js';
 import { TEST_SECRET } from './cli-helpers.js';
 
@@ -55,6 +56,9 @@ function siteApp(key: string, published: boolean): HostedSurface {
 
 const SURFACES = [siteApp('bakery', true), siteApp('draft-only', false), { ...siteApp('staff-side', true), side: 'staff' } as HostedSurface];
 
+/** Every fixture app installed, each customer side on and live. */
+const INSTALLED: SurfaceSettings = { apps: {}, domains: {}, statuses: { bakery: 'installed', 'draft-only': 'installed', 'staff-side': 'installed' } };
+
 async function door(over: Partial<SitesDoorDeps> = {}) {
   const app = Fastify();
   app.setValidatorCompiler(validatorCompiler);
@@ -72,7 +76,7 @@ async function door(over: Partial<SitesDoorDeps> = {}) {
   app.addHook('onResponse', async (request) => {
     seen = request.user;
   });
-  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, scopes: { scopeFor: async () => null }, viewFor: async () => null, data: async () => Promise.reject(new Error('no data here')), switches: { isOn: async () => true }, ...over }));
+  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, scopes: { scopeFor: async () => null }, viewFor: async () => null, data: async () => Promise.reject(new Error('no data here')), switches: { isOn: async () => true }, surfaceSettings: async () => INSTALLED, previewHolds: async () => false, ...over }));
   await app.ready();
   return { app, seen: () => seen };
 }
@@ -121,6 +125,51 @@ describe('the site door', () => {
       await app.close();
     }
     expect(bodies.size).toBe(1);
+  });
+
+  it('answers only while the side and the surface this host serves are open, and a mapped host only for its own install', async () => {
+    useSites(true);
+    const ask = async (settings: SurfaceSettings, host?: string, preview = false) => {
+      const { app } = await door({ surfaceSettings: async () => settings, previewHolds: async (_request, address, surface) => preview && address === 'bakery' && surface === 'main' });
+      const answer = await app.inject({ method: 'GET', url: '/x/sites/api/bakery/site', ...(host === undefined ? {} : { headers: { host } }) });
+      await app.close();
+      return answer.statusCode;
+    };
+    const bakery = (more: Partial<SurfaceSettings['apps'][string]>): SurfaceSettings => ({ ...INSTALLED, apps: { bakery: more } });
+    expect(await ask(INSTALLED)).toBe(200);
+    // Not installed, or installing; the customer side switched off; surface one switched off, or open to members only.
+    expect(await ask({ ...INSTALLED, statuses: {} })).toBe(404);
+    expect(await ask({ ...INSTALLED, statuses: { bakery: 'installing' } })).toBe(404);
+    expect(await ask(bakery({ off: ['customer'] }))).toBe(404);
+    expect(await ask(bakery({ customerSurfaces: [{ id: 'main', off: true }] }))).toBe(404);
+    expect(await ask(bakery({ customerSurfaces: [{ id: 'main', audience: 'signed-in' }] }))).toBe(404);
+    // Coming soon: closed to strangers, open to the owner's preview.
+    const soon: SurfaceSettings = { ...INSTALLED, comingSoon: { bakery: { main: { message: 'Soon' } } } };
+    expect(await ask(soon)).toBe(404);
+    expect(await ask(soon, undefined, true)).toBe(200);
+    // A host mapped to the bakery's customer side answers; one mapped to its second surface reads that surface.
+    const mapped: SurfaceSettings = {
+      ...INSTALLED,
+      apps: { bakery: { customerSurfaces: [{ id: 'main' }, { id: 'trade', name: 'Trade', audience: 'group' }] } },
+      domains: {
+        'shop.example.com': { appKey: 'bakery', side: 'customer' },
+        'trade.example.com': { appKey: 'bakery', side: 'customer', surface: 'trade' },
+        'gone.example.com': { appKey: 'bakery', side: 'customer', surface: 'gone' },
+        'staff.example.com': { appKey: 'bakery', side: 'staff' },
+        'other.example.com': { appKey: 'draft-only', side: 'customer' },
+      },
+      pages: { 'pages.example.com': { home: 'home' } },
+    };
+    expect(await ask(mapped, 'shop.example.com')).toBe(200);
+    expect(await ask(mapped, 'SHOP.example.com:80')).toBe(200);
+    expect(await ask(mapped, 'trade.example.com')).toBe(404);
+    expect(await ask(mapped, 'gone.example.com')).toBe(404);
+    // SEC-19: a host mapped to anything else answers for no other install.
+    expect(await ask(mapped, 'staff.example.com')).toBe(404);
+    expect(await ask(mapped, 'other.example.com')).toBe(404);
+    expect(await ask(mapped, 'pages.example.com')).toBe(404);
+    // An unmapped host serves surface one.
+    expect(await ask(mapped, 'admin.example.com')).toBe(200);
   });
 
   it('holds each site to its own ceiling a minute, whatever address asks', async () => {

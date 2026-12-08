@@ -4713,6 +4713,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       viewFor: (connectionId) => publicViews.viewFor(connectionId),
       data: (connectionId) => manager.data(connectionId),
       switches: publicSwitches,
+      surfaceSettings: async () => (app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()),
+      previewHolds: async (request, address, surface) => app.hasDecorator('comingSoon') && (await app.comingSoon.previewHolds(request, address, surface)),
       cache: siteReads,
     }),
   );

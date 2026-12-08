@@ -17,6 +17,11 @@
  * - this server has sites (`ADMINIUM_EXPERIMENTAL_SITES`) and the operator
  *   has not closed their doors (`ADMINIUM_SITES`);
  * - the app is an installed site app, and its site is published;
+ * - its customer side is installed and on, and the surface this host serves
+ *   is switched on, open to anyone and not Coming soon (but to its owner's
+ *   preview), as the public API and the pages door ask;
+ * - a host mapped to anything (another app, a staff side, the add-on pages)
+ *   answers only for the install it is mapped to;
  * - the outside can reach this server (the forms door's own rule).
  *
  * A stranger's door: a signed-in person's session or key is let go, and the
@@ -51,6 +56,9 @@ import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { publishedSite, sitesEnabled } from '../../sites/document.js';
+import { customerSurfaceOf, addressOfMapping, showsPagesToAnyone, surfaceIdForHost } from '../../surfaces/customer-surfaces.js';
+import { domainMappingFor, pagesMappingFor, type SurfaceSettings } from '../../surfaces/settings.js';
+import { normalizeHost } from '../../security/csrf.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { X_PREFIX } from '../x-door/prefix.js';
 import { strangerDoor } from '../x-door/stranger.js';
@@ -72,6 +80,10 @@ export interface SitesDoorDeps {
   data: (connectionId: string) => Promise<{ db: Parameters<typeof runList>[0]['db']; dialect: Dialect }>;
   /** The settings an entry may need on. */
   switches: Pick<Switches, 'isOn'>;
+  /** Where each install answers: its sides, surfaces, hosts and Coming soon. */
+  surfaceSettings: () => Promise<SurfaceSettings>;
+  /** Whether this request is the owner's preview of an address that is Coming soon (`surfaces/coming-soon.ts`). */
+  previewHolds: (request: FastifyRequest, address: string, surface: string) => Promise<boolean>;
   now?: () => number;
   /** What the door keeps of its answers; absent, nothing is kept. */
   cache?: SiteReadCache | undefined;
@@ -100,6 +112,23 @@ function siteReads(now: () => number, most: number) {
     seen.n += 1;
     return seen.n <= most;
   };
+}
+
+/**
+ * Whether an install's customer side answers a stranger on this host: the
+ * install is installed with its customer side on; a mapped host is mapped to
+ * this very side (SEC-19); the surface the host serves is on, open to anyone
+ * and live. Coming soon is told apart, as only the owner's preview opens it.
+ */
+export function siteSideOn(settings: SurfaceSettings, address: string, host: string | undefined): { state: 'off' } | { state: 'on' | 'soon'; surface: string } {
+  if (settings.statuses[address] !== 'installed' || (settings.apps[address]?.off ?? []).includes('customer')) return { state: 'off' };
+  if (pagesMappingFor(settings, host, normalizeHost) !== null) return { state: 'off' };
+  const mapping = domainMappingFor(settings, host, normalizeHost);
+  if (mapping !== null && (mapping.side !== 'customer' || addressOfMapping(settings, mapping) !== address)) return { state: 'off' };
+  const id = surfaceIdForHost(settings, address, host, normalizeHost);
+  const surface = id === null ? null : customerSurfaceOf(settings, address, id);
+  if (surface === null || !showsPagesToAnyone(surface)) return { state: 'off' };
+  return { state: surface.soon === null ? 'on' : 'soon', surface: surface.id };
 }
 
 /** A visitor's list question the entry does not take: said without naming why. */
@@ -135,15 +164,20 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
 
     const counted = siteReads(deps.now ?? Date.now, deps.readsAMinute ?? SITE_READS_A_MINUTE);
 
-    async function open(request: FastifyRequest): Promise<boolean> {
-      return sitesEnabled() && deps.open && (await formsReach(deps.meta, deps, request)).state === 'reachable';
+    /** Whether this app's site answers this request at all. */
+    async function open(request: FastifyRequest, appKey: string): Promise<boolean> {
+      if (!sitesEnabled() || !deps.open) return false;
+      // The bare install's address: a site app answers at its own key.
+      const side = siteSideOn(await deps.surfaceSettings(), appKey, request.host);
+      if (side.state === 'off' || (side.state === 'soon' && !(await deps.previewHolds(request, appKey, side.surface).catch(() => false)))) return false;
+      return (await formsReach(deps.meta, deps, request)).state === 'reachable';
     }
 
     app.get(
       `${SITES_API}/:app/site`,
       { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }) } },
       async (request, reply) => {
-        if (!(await open(request))) return unavailable(reply);
+        if (!(await open(request, request.params.app))) return unavailable(reply);
         const dir = siteAppDir(request.params.app);
         const document = dir === null ? null : await publishedSite(dir);
         if (document === null) return unavailable(reply);
@@ -153,7 +187,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
 
     /** The entry's table and what it shows, for a published site's own app; a reply when it answers nothing. */
     async function entryOf(request: FastifyRequest, reply: FastifyReply, appKey: string, entry: string) {
-      if (!(await open(request))) return unavailable(reply);
+      if (!(await open(request, appKey))) return unavailable(reply);
       if (!counted(appKey)) return reply.status(429).header('retry-after', '60').send({ state: 'busy' });
       // Only a published site's own app reads: an app with no published site has no door.
       const dir = siteAppDir(appKey);
