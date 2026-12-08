@@ -19,16 +19,16 @@ import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile 
 import { join, relative, sep } from 'node:path';
 
 import { DESIGNER_DIR } from '../session-store.js';
-import { judgeSite, SITE_MAX_ENTRIES, SiteRefusal, type SiteEntry } from './judge.js';
+import { judgeHtmlSite, HTML_SITE_MAX_ENTRIES, HtmlSiteRefusal, type HtmlSiteEntry } from './judge.js';
 
 /** Where a project keeps its site templates. */
-export const SITE_TEMPLATES_DIR = 'site-templates';
+export const HTML_SITES_DIR = 'site-templates';
 /** How long a walk may take before it stops: a folder that big is not a template. */
 export const FOLDER_WALK_MS = 5000;
 /** The most names the listing gives; it says how many more there are. */
-export const SITE_TEMPLATES_LISTED = 100;
+export const HTML_SITES_LISTED = 100;
 /** A template's folder name the Designer takes: letters, digits, space, `.`, `_` and `-`. */
-export const TEMPLATE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,99}$/u;
+export const HTML_SITE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,99}$/u;
 
 /** Why a walk stopped before it read the whole folder. */
 export type WalkStop = 'too-many' | 'too-slow';
@@ -66,14 +66,14 @@ export async function readNoFollow(root: string, path: string, seen: Stats, max:
  * folders, and links and other things (never followed, never read). `leaveOut` names entries at the
  * top that are not walked (the project being made inside the folder).
  */
-export async function walkFolder(root: string, opts: { leaveOut?: readonly string[]; maxEntries?: number; maxMs?: number; now?: () => number } = {}): Promise<{ entries: SiteEntry[]; stopped: WalkStop | null }> {
+export async function walkFolder(root: string, opts: { leaveOut?: readonly string[]; maxEntries?: number; maxMs?: number; now?: () => number } = {}): Promise<{ entries: HtmlSiteEntry[]; stopped: WalkStop | null }> {
   const now = opts.now ?? (() => Date.now());
   const started = now();
-  const maxEntries = opts.maxEntries ?? SITE_MAX_ENTRIES;
+  const maxEntries = opts.maxEntries ?? HTML_SITE_MAX_ENTRIES;
   const maxMs = opts.maxMs ?? FOLDER_WALK_MS;
   const top = await lstat(root);
   if (!top.isDirectory()) throw new Error(`${root} is not a folder`);
-  const entries: SiteEntry[] = [];
+  const entries: HtmlSiteEntry[] = [];
   const queue: string[] = [''];
   while (queue.length > 0) {
     const folder = queue.shift() as string;
@@ -135,16 +135,16 @@ export async function holdsPage(folder: string): Promise<boolean> {
   }
 }
 
-export interface SiteTemplateListing {
+export interface HtmlSiteListing {
   /** Each folder of `site-templates/` that holds a page: usable, or to be renamed first. */
   templates: { name: string; usable: boolean }[];
-  /** How many more there are past the first `SITE_TEMPLATES_LISTED`. */
+  /** How many more there are past the first `HTML_SITES_LISTED`. */
   more: number;
 }
 
 /** The project's site templates: real folders of `site-templates/` holding a page, by name, in order. */
-export async function listSiteTemplates(projectRoot: string): Promise<SiteTemplateListing> {
-  const dir = join(projectRoot, SITE_TEMPLATES_DIR);
+export async function listHtmlSites(projectRoot: string): Promise<HtmlSiteListing> {
+  const dir = join(projectRoot, HTML_SITES_DIR);
   try {
     if (!(await lstat(dir)).isDirectory()) return { templates: [], more: 0 };
   } catch {
@@ -158,13 +158,13 @@ export async function listSiteTemplates(projectRoot: string): Promise<SiteTempla
     } catch {
       continue;
     }
-    if (await holdsPage(join(dir, name))) found.push({ name, usable: TEMPLATE_NAME.test(name) && name.normalize('NFC') === name });
+    if (await holdsPage(join(dir, name))) found.push({ name, usable: HTML_SITE_NAME.test(name) && name.normalize('NFC') === name });
   }
-  return { templates: found.slice(0, SITE_TEMPLATES_LISTED), more: Math.max(0, found.length - SITE_TEMPLATES_LISTED) };
+  return { templates: found.slice(0, HTML_SITES_LISTED), more: Math.max(0, found.length - HTML_SITES_LISTED) };
 }
 
 /** A name a template's copy may take: the folder's own, made a usable one. */
-export function templateNameOf(folderName: string): string {
+export function htmlSiteNameOf(folderName: string): string {
   const clean = folderName
     .normalize('NFC')
     .replace(/[^\p{L}\p{N} ._-]+/gu, '-')
@@ -179,8 +179,8 @@ export function templateNameOf(folderName: string): string {
  * `.<name>.partial/` (which the listing skips), renamed at the end, so a crash leaves no half
  * template offered as a whole one. A copy already there is left as it is.
  */
-export async function writeTemplateCopy(projectRoot: string, name: string, files: readonly { path: string; bytes: Buffer }[]): Promise<'copied' | 'exists'> {
-  const dir = join(projectRoot, SITE_TEMPLATES_DIR);
+export async function writeHtmlSiteCopy(projectRoot: string, name: string, files: readonly { path: string; bytes: Buffer }[]): Promise<'copied' | 'exists'> {
+  const dir = join(projectRoot, HTML_SITES_DIR);
   const target = join(dir, name);
   const partial = join(dir, `.${name}.partial`);
   try {
@@ -212,27 +212,27 @@ export async function writeTemplateCopy(projectRoot: string, name: string, files
  * own folder exists (that folder is left out of the walk by name), so the copy never meets the
  * project it is copied into.
  */
-export async function snapshotTemplate(from: string, projectFolder: string): Promise<{ entries: SiteEntry[]; stopped: WalkStop | null }> {
+export async function snapshotHtmlSite(from: string, projectFolder: string): Promise<{ entries: HtmlSiteEntry[]; stopped: WalkStop | null }> {
   return walkFolder(from, { leaveOut: [projectFolder] });
 }
 
 /** Copies a template folder's snapshot into a project through the judge; or says why it was not copied. */
-export async function copyTemplateInto(
+export async function copyHtmlSiteInto(
   label: string,
-  snapshot: { entries: SiteEntry[]; stopped: WalkStop | null },
+  snapshot: { entries: HtmlSiteEntry[]; stopped: WalkStop | null },
   projectRoot: string,
   name: string,
 ): Promise<{ copied: true; pages: number; files: number } | { copied: false; why: string }> {
-  if (snapshot.stopped === 'too-many') return { copied: false, why: `${label} holds more than ${SITE_MAX_ENTRIES.toLocaleString('en-US')} files and folders.` };
+  if (snapshot.stopped === 'too-many') return { copied: false, why: `${label} holds more than ${HTML_SITE_MAX_ENTRIES.toLocaleString('en-US')} files and folders.` };
   if (snapshot.stopped === 'too-slow') return { copied: false, why: `${label} took too long to read.` };
   let judged;
   try {
-    judged = await judgeSite(label, snapshot.entries);
+    judged = await judgeHtmlSite(label, snapshot.entries);
   } catch (error) {
-    if (error instanceof SiteRefusal) return { copied: false, why: error.message };
+    if (error instanceof HtmlSiteRefusal) return { copied: false, why: error.message };
     throw error;
   }
-  const done = await writeTemplateCopy(projectRoot, name, judged.files);
+  const done = await writeHtmlSiteCopy(projectRoot, name, judged.files);
   if (done === 'exists') return { copied: false, why: `The project already has a site template named ${name}.` };
   return { copied: true, pages: judged.pages, files: judged.files.length };
 }
@@ -240,12 +240,12 @@ export async function copyTemplateInto(
 /** Why a template folder was not copied in when its project was made: said once on the Designer's home. */
 const NOTE_FILE = join(DESIGNER_DIR, 'site-template-note.json');
 
-export async function writeTemplateNote(projectRoot: string, note: { name: string; why: string }): Promise<void> {
+export async function writeHtmlSiteNote(projectRoot: string, note: { name: string; why: string }): Promise<void> {
   await mkdir(join(projectRoot, DESIGNER_DIR), { recursive: true });
   await writeFile(join(projectRoot, NOTE_FILE), JSON.stringify(note), { mode: 0o600 });
 }
 
-export async function readTemplateNote(projectRoot: string): Promise<{ name: string; why: string } | null> {
+export async function readHtmlSiteNote(projectRoot: string): Promise<{ name: string; why: string } | null> {
   try {
     const parsed = JSON.parse(await readFile(join(projectRoot, NOTE_FILE), 'utf8')) as unknown;
     if (parsed !== null && typeof parsed === 'object' && typeof (parsed as { name?: unknown }).name === 'string' && typeof (parsed as { why?: unknown }).why === 'string') {
@@ -258,6 +258,6 @@ export async function readTemplateNote(projectRoot: string): Promise<{ name: str
   return null;
 }
 
-export async function clearTemplateNote(projectRoot: string): Promise<void> {
+export async function clearHtmlSiteNote(projectRoot: string): Promise<void> {
   await rm(join(projectRoot, NOTE_FILE), { force: true });
 }

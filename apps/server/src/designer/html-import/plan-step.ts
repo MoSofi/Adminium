@@ -14,11 +14,11 @@ import { createHash } from 'node:crypto';
 import type { DesignerSession } from '../session-store.js';
 import type { NeedItem } from '../needs.js';
 import { quoted } from '../untrusted.js';
-import { factsText, findInSite, type SiteFacts } from './find.js';
-import { approvedOf, keepPlan, planProposalSchema, type PlanForm, type PlanTable, type TemplatePlanAnswer, type TemplatePlanEntry, type TemplatePlanFile, type TemplatePlanRequest } from './template-plan.js';
+import { factsText, findInHtmlSite, type HtmlSiteFacts } from './find.js';
+import { approvedOf, keepPlan, planProposalSchema, type PlanForm, type PlanTable, type HtmlPlanAnswer, type HtmlPlanEntry, type HtmlPlanFile, type HtmlPlanRequest } from './plan.js';
 
 /** The smallest window a template build fits in: the system prompt, the tools, the guide, a page of the template, the plan and room to talk. */
-export const TEMPLATE_WINDOW_FLOOR = 32_000;
+export const HTML_SITE_WINDOW_FLOOR = 32_000;
 /** The person's words when a model's window is below the floor. */
 export const SMALL_WINDOW_SENTENCE = 'This model reads too little at once to build from a template. Pick a model with a larger window.';
 /** At most this much of what was found is sent to the model. */
@@ -37,7 +37,7 @@ export const PLAN_GUIDE = [
 ].join('\n');
 
 /** The things a plan most often reports that the finder can see, as the guide names them. */
-const SEEN_KINDS: [name: string, found: (facts: SiteFacts) => boolean][] = [
+const SEEN_KINDS: [name: string, found: (facts: HtmlSiteFacts) => boolean][] = [
   ['a card payment', (facts) => facts.features.some((feature) => feature.kind === 'card-payment')],
   ['a sign-in with a password', (facts) => facts.features.some((feature) => feature.kind === 'password') || facts.forms.some((form) => form.purpose === 'login' || form.purpose === 'signup')],
   ['a search box', (facts) => facts.features.some((feature) => feature.kind === 'search') || facts.forms.some((form) => form.purpose === 'search')],
@@ -52,7 +52,7 @@ const SEEN_KINDS: [name: string, found: (facts: SiteFacts) => boolean][] = [
  * things reported a card payment and a search the template never had (seen 2026-11-26); this says so for the very
  * template, outside the fenced data, so it is read as the server's word.
  */
-export function notFoundLine(facts: SiteFacts): string {
+export function notFoundLine(facts: HtmlSiteFacts): string {
   const missing = SEEN_KINDS.filter(([, found]) => !found(facts)).map(([name]) => name);
   if (missing.length === 0) return '';
   return `The server found none of these in the template: ${missing.join(', ')}. Leave them out of the plan, unless you read one in a page yourself and can give its words in "seen".`;
@@ -80,7 +80,7 @@ const compared = (text: string): string =>
  * Whether the template has what a report row says it saw: an id the finder gave, or words one of its pages has, in
  * its text or in its markup (a placeholder, a button's label, a note in a comment).
  */
-export function seenInSite(seen: string, ids: ReadonlySet<string>, pages: readonly { html: string }[]): boolean {
+export function seenInHtmlSite(seen: string, ids: ReadonlySet<string>, pages: readonly { html: string }[]): boolean {
   if (ids.has(seen)) return true;
   // A cut made by the plan's own cleaner ends in "…": what is before it is what is looked for.
   const needle = compared(seen.replace(/…$/, ''));
@@ -106,7 +106,7 @@ export interface PlanStepDeps {
   addOn?: (key: string) => Promise<{ name: string; installed: boolean } | null>;
 }
 
-export interface SitePages {
+export interface HtmlSitePages {
   /** The site attachment's id, its label and its sha256. */
   attachment: string;
   name: string;
@@ -117,14 +117,14 @@ export interface SitePages {
 }
 
 /** What was found in a site, kept for the next call: the same pages (bytes and names) give the same facts. */
-const found = new Map<string, Promise<SiteFacts>>();
+const found = new Map<string, Promise<HtmlSiteFacts>>();
 
-async function factsOf(site: SitePages, signal: AbortSignal): Promise<SiteFacts> {
+async function factsOf(site: HtmlSitePages, signal: AbortSignal): Promise<HtmlSiteFacts> {
   const key = createHash('sha256').update(site.sha256).update(JSON.stringify(site.pages.map((page) => page.path))).digest('hex');
   let made = found.get(key);
   if (made === undefined) {
     // Found with no turn's stop: a stopped turn never hands its AbortError to another one waiting on the same template.
-    const fresh = findInSite(site.pages);
+    const fresh = findInHtmlSite(site.pages);
     made = fresh;
     found.set(key, fresh);
     fresh.catch(() => {
@@ -139,22 +139,22 @@ async function factsOf(site: SitePages, signal: AbortSignal): Promise<SiteFacts>
 
 export const tooSmall = async (deps: PlanStepDeps, session: DesignerSession): Promise<boolean> => {
   const window = await deps.windowOf?.(session).catch(() => undefined);
-  return window !== undefined && window < TEMPLATE_WINDOW_FLOOR;
+  return window !== undefined && window < HTML_SITE_WINDOW_FLOOR;
 };
 
 /** The facts, for the model, as plain text lines (the caller fences them as data). */
-export async function siteFacts(site: SitePages, signal: AbortSignal, max = FACTS_CHARS): Promise<{ facts: SiteFacts; text: string }> {
+export async function htmlSiteFacts(site: HtmlSitePages, signal: AbortSignal, max = FACTS_CHARS): Promise<{ facts: HtmlSiteFacts; text: string }> {
   const facts = await factsOf(site, signal);
   return { facts, text: factsText(facts, max) };
 }
 
-export type PlanOutcome = { kind: 'refused'; content: string } | { kind: 'changes'; content: string } | { kind: 'approved'; file: TemplatePlanFile; answer: TemplatePlanAnswer };
+export type PlanOutcome = { kind: 'refused'; content: string } | { kind: 'changes'; content: string } | { kind: 'approved'; file: HtmlPlanFile; answer: HtmlPlanAnswer };
 
 /** A proposal checked against what was found; the card asked; the answer kept. */
 export async function askPlan(
   deps: PlanStepDeps,
-  ctx: { root: string; appKey: string; side: 'customer' | 'staff'; signal: AbortSignal; ask: (card: TemplatePlanRequest) => Promise<unknown> },
-  site: SitePages,
+  ctx: { root: string; appKey: string; side: 'customer' | 'staff'; signal: AbortSignal; ask: (card: HtmlPlanRequest) => Promise<unknown> },
+  site: HtmlSitePages,
   raw: unknown,
 ): Promise<PlanOutcome> {
   const parsed = planProposalSchema.safeParse(raw);
@@ -216,7 +216,7 @@ export async function askPlan(
     if (reportIds.has(row.id)) problems.push(`The report has "${row.id}" twice.`);
     reportIds.add(row.id);
     // Only what the template has is on the plan: a row whose "seen" is nowhere in it was thought up, not found.
-    if (!seenInSite(row.seen, foundIds, site.pages)) {
+    if (!seenInHtmlSite(row.seen, foundIds, site.pages)) {
       problems.push(`"${row.id}": the template does not have ${JSON.stringify(row.seen)}. In "seen" give an id from what was found, or a few words exactly as a page has them; if the template does not have this, take the row out.`);
     }
     if (row.status === 'add-on' && row.addOn === undefined) problems.push(`"${row.id}" works with an add-on: name it in "addOn".`);
@@ -236,7 +236,7 @@ export async function askPlan(
   }
   const formsOnCard: PlanForm[] = plan.forms.map((form) => ({ ...form, tableLabel: plan.tables.find((table) => table.table === form.table)?.label ?? form.table.replace(/_/g, ' ').replace(/^./, (first) => first.toUpperCase()) }));
   const added = (await deps.previewNeeds?.(ctx.side, ctx.signal).catch(() => [])) ?? [];
-  const card: TemplatePlanRequest = {
+  const card: HtmlPlanRequest = {
     type: 'template-plan',
     site: { attachment: site.attachment, name: site.name, pages: site.pages.length, files: site.files },
     tables,
@@ -246,9 +246,9 @@ export async function askPlan(
     roles: plan.roles,
     added,
   };
-  const answer = (await ctx.ask(card)) as TemplatePlanAnswer | { type: string };
+  const answer = (await ctx.ask(card)) as HtmlPlanAnswer | { type: string };
   if (answer.type !== 'template-plan') return { kind: 'refused', content: 'The plan was not answered.' };
-  const given = answer as TemplatePlanAnswer;
+  const given = answer as HtmlPlanAnswer;
   if (given.changes !== undefined) {
     return {
       kind: 'changes',
@@ -257,7 +257,7 @@ export async function askPlan(
   }
   const { type: _type, ...kept } = card;
   const { type: _answerType, changes: _changes, ...answered } = given;
-  const entry: TemplatePlanEntry = {
+  const entry: HtmlPlanEntry = {
     site: { attachment: site.attachment, name: site.name, sha256: site.sha256 },
     side: ctx.side,
     at: new Date().toISOString(),
@@ -271,7 +271,7 @@ export async function askPlan(
 }
 
 /** What the model builds by the approved plan, said whole, after the template is in. */
-export function buildFromPlan(appKey: string, file: TemplatePlanFile): string {
+export function buildFromPlan(appKey: string, file: HtmlPlanFile): string {
   const ticked = new Set(file.answer.tables);
   const lines: string[] = [`Build by the plan the person approved (apps/${appKey}/template-plan.json):`];
   for (const table of file.plan.tables) {

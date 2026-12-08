@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { readZipDirectory, readZipEntry, ZIP_MAX_ENTRIES, type ZipRefusalReason } from '../src/designer/site/zip.js';
+import { readZipDirectory, readZipEntry, ZIP_MAX_ENTRIES, type ZipRefusalReason } from '../src/designer/html-import/zip.js';
 import { makeZip, type ZipPart } from './zip-maker.js';
 
 const PAGE = '<!doctype html><html><body>Hi</body></html>';

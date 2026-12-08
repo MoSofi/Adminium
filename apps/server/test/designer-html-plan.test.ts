@@ -12,11 +12,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { answerFor } from '../src/designer/cards.js';
 import { outsideChanges, withApproved, type AppliedSnapshot } from '../src/designer/outside-check.js';
-import { approvedOf, planBrief, planFor, planForSide, planProposalSchema, presetChoice, readTemplatePlan, writeTemplatePlan, type TemplatePlanFile, type TemplatePlanRequest } from '../src/designer/site/template-plan.js';
-import { buildFromPlan } from '../src/designer/site/plan-step.js';
-import { googleFonts } from '../src/designer/site/use-site.js';
+import { approvedOf, planBrief, planFor, planForSide, planProposalSchema, presetChoice, readHtmlPlan, writeHtmlPlan, type HtmlPlanFile, type HtmlPlanRequest } from '../src/designer/html-import/plan.js';
+import { buildFromPlan } from '../src/designer/html-import/plan-step.js';
+import { googleFonts } from '../src/designer/html-import/use-html-site.js';
 
-const CARD: TemplatePlanRequest & { id: string } = {
+const CARD: HtmlPlanRequest & { id: string } = {
   id: 'c1',
   type: 'template-plan',
   site: { attachment: 'att_00000000000000000001', name: 'furni', pages: 9, files: 64 },
@@ -115,7 +115,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const FILE = (sha256: string): TemplatePlanFile => {
+const FILE = (sha256: string): HtmlPlanFile => {
   const { type: _type, id: _id, ...plan } = CARD;
   const answer = { tables: ['products'], decisions: { payments: 'leave' as const, chat: 'leave' as const }, links: { 'link-1': 'https://instagram.com/furni' }, takeOutEmpty: true, added: [] };
   return { version: 1, site: { attachment: CARD.site.attachment, name: 'furni', sha256 }, at: '2026-10-20T00:00:00.000Z', plan, answer, approved: approvedOf(plan, answer) };
@@ -123,18 +123,18 @@ const FILE = (sha256: string): TemplatePlanFile => {
 
 describe('the kept plan', () => {
   it('is read back as written, and only for the very template it was made for', () => {
-    writeTemplatePlan(root, 'shop', FILE('a'.repeat(64)));
-    expect(readTemplatePlan(root, 'shop')?.site.name).toBe('furni');
+    writeHtmlPlan(root, 'shop', FILE('a'.repeat(64)));
+    expect(readHtmlPlan(root, 'shop')?.site.name).toBe('furni');
     expect(planFor(root, 'shop', 'a'.repeat(64))).not.toBeNull();
     expect(planFor(root, 'shop', 'b'.repeat(64))).toBeNull();
   });
 
   it('is found for a side also when a later plan, for the other side, is the one the app is built by', () => {
     const customer = FILE('a'.repeat(64));
-    writeTemplatePlan(root, 'shop', { ...customer, side: 'staff', site: { ...customer.site, sha256: 'c'.repeat(64), name: 'desk' }, others: [{ ...customer, side: 'customer' }] });
+    writeHtmlPlan(root, 'shop', { ...customer, side: 'staff', site: { ...customer.site, sha256: 'c'.repeat(64), name: 'desk' }, others: [{ ...customer, side: 'customer' }] });
     expect(planForSide(root, 'shop', 'staff')?.site.name).toBe('desk');
     expect(planForSide(root, 'shop', 'customer')?.site.name).toBe('furni');
-    writeTemplatePlan(root, 'shop', customer);
+    writeHtmlPlan(root, 'shop', customer);
     expect(planForSide(root, 'shop', 'staff')).toBeNull();
   });
 

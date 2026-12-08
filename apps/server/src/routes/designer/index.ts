@@ -42,9 +42,9 @@ import { OffByOperatorError } from '../../trial/refuse.js';
 import { SCOPE_OFF_MESSAGE } from '../../designer/operator-scope.js';
 import { auditExempt, audited } from '../../audit/coverage.js';
 import { ATTACHMENT_MAX_CSV_BYTES, AttachmentError, labelOf, withSessionLock, type Attachment, type Attachments } from '../../designer/attachments.js';
-import { clearTemplateNote, listSiteTemplates, readTemplateNote, SITE_TEMPLATES_DIR, walkFolder } from '../../designer/site/folder.js';
-import { judgeSite, SiteRefusal, type SiteEntry } from '../../designer/site/judge.js';
-import { readZipDirectory, readZipEntry, ZIP_MAX_BYTES, ZipRefusal } from '../../designer/site/zip.js';
+import { clearHtmlSiteNote, listHtmlSites, readHtmlSiteNote, HTML_SITES_DIR, walkFolder } from '../../designer/html-import/folder.js';
+import { judgeHtmlSite, HtmlSiteRefusal, type HtmlSiteEntry } from '../../designer/html-import/judge.js';
+import { readZipDirectory, readZipEntry, ZIP_MAX_BYTES, ZipRefusal } from '../../designer/html-import/zip.js';
 import { FigmaError } from '../../designer/figma/client.js';
 import type { FigmaImports } from '../../designer/figma/imports.js';
 import type { FigmaReader } from '../../designer/figma/service.js';
@@ -665,12 +665,12 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       name: string,
       replace: string | undefined,
       by: string | undefined,
-      entries: () => Promise<SiteEntry[]>,
+      entries: () => Promise<HtmlSiteEntry[]>,
     ): Promise<{ attachment: Attachment; again: boolean }> =>
       withSessionLock(sessionId, async () => {
         const before = deps.attachments.list(sessionId).find((entry) => entry.kind === 'site');
         try {
-          const judged = await judgeSite(label, await entries());
+          const judged = await judgeHtmlSite(label, await entries());
           if (before !== undefined && before.sha256 === judged.sha256) return { attachment: before, again: true };
           if (before !== undefined && replace !== before.id) {
             throw new ConflictError(`This replaces ${before.label}. What was already built from it stays.`, 'CONFLICT', { reason: 'SITE_REPLACES', site: { id: before.id, label: before.label } });
@@ -683,14 +683,14 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
           }
           return made;
         } catch (error) {
-          if (error instanceof ZipRefusal || error instanceof SiteRefusal || error instanceof AttachmentError) throw new ValidationFailedError(error.message, { reason: error.reason });
+          if (error instanceof ZipRefusal || error instanceof HtmlSiteRefusal || error instanceof AttachmentError) throw new ValidationFailedError(error.message, { reason: error.reason });
           throw error;
         }
       });
 
     /*
      * A site template, as a zip: the person's own dropped one, or a folder the page packed. Sent the
-     * moment it is dropped, judged whole (`site/judge.ts`) by its own zip reader (`site/zip.ts`), and
+     * moment it is dropped, judged whole (`html-import/judge.ts`) by its own zip reader (`html-import/zip.ts`), and
      * kept as one attachment. One site arrives at a time per session: the session's lock is held from
      * the first byte read to the last written. A session holds one site; one that holds another is
      * answered 409 with that site, until the person says to replace it. The same site again is the
@@ -720,14 +720,14 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
 
     // The project's site templates, by name, and why one was not copied in when the project was made.
     app.get('/designer/site-templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerSiteTemplatesReply } } }, async () => ({
-      ...(await listSiteTemplates(deps.root)),
-      note: await readTemplateNote(deps.root),
+      ...(await listHtmlSites(deps.root)),
+      note: await readHtmlSiteNote(deps.root),
     }));
     app.delete(
       '/designer/site-templates/note',
       { preHandler: guard, config: { ...RATE, audit: auditExempt('a line the Designer said once is put away; nothing changes') }, schema: { response: { 204: designerNothingReply } } },
       async (_request, reply) => {
-        await clearTemplateNote(deps.root);
+        await clearHtmlSiteNote(deps.root);
         return reply.code(204).send(null);
       },
     );
@@ -747,13 +747,13 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       async (request, reply) => {
         const session = store.read(request.params.id);
         const { name } = request.body;
-        const listed = (await listSiteTemplates(deps.root)).templates.find((entry) => entry.name === name);
+        const listed = (await listHtmlSites(deps.root)).templates.find((entry) => entry.name === name);
         if (listed === undefined) throw new NotFoundError(`There is no site template named ${name} in this project.`);
         if (!listed.usable) throw new ValidationFailedError(`${name}: rename this folder to use it (letters, digits, space, . _ -)`, { reason: 'SITE_NAME' });
-        const folder = join(deps.root, SITE_TEMPLATES_DIR, name);
+        const folder = join(deps.root, HTML_SITES_DIR, name);
         const done = await takeSite(session.id, name, name, request.body.replace, request.user?.id, async () => {
           const walked = await walkFolder(folder);
-          if (walked.stopped !== null) throw new SiteRefusal('SITE_LIMIT', walked.stopped === 'too-many' ? `${name} has more than 1,000 files and folders.` : `${name} took too long to read.`);
+          if (walked.stopped !== null) throw new HtmlSiteRefusal('SITE_LIMIT', walked.stopped === 'too-many' ? `${name} has more than 1,000 files and folders.` : `${name} took too long to read.`);
           return walked.entries;
         });
         return reply.code(done.again ? 200 : 201).send({ attachment: publicAttachment(done.attachment) });

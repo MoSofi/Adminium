@@ -270,7 +270,7 @@ function schemeOf(url: string): string | null {
  * percent-decoded, a leading `/` the site's top, a folder its `index.html`, the extension lower-cased.
  * Null when it leaves the site or cannot be read.
  */
-function resolveSitePath(ref: string, page: string): string | null {
+function resolveHtmlSitePath(ref: string, page: string): string | null {
   if (ref.includes('\\') || ref.startsWith('//')) return null;
   const bare = ref.replace(/[?#].*$/s, '');
   if (bare === '') return page;
@@ -388,7 +388,7 @@ class Converter {
   localPicture(raw: string): string | null {
     const url = cleanUrl(raw);
     if (schemeOf(url) !== null || url.startsWith('#')) return null;
-    const path = resolveSitePath(url, this.opts.page);
+    const path = resolveHtmlSitePath(url, this.opts.page);
     return path !== null && PICTURE_EXT.has(extOf(path)) && this.opts.has(path) ? path : null;
   }
 
@@ -420,7 +420,7 @@ class Converter {
       if (host !== null && host !== '' && !this.remoteStyles.includes(host)) this.remoteStyles.push(host);
       return;
     }
-    const path = scheme === null ? resolveSitePath(url, this.opts.page) : null;
+    const path = scheme === null ? resolveHtmlSitePath(url, this.opts.page) : null;
     if (path !== null && this.opts.has(path)) {
       if (!this.stylesheets.includes(path)) this.stylesheets.push(path);
     } else this.drop(`a stylesheet link to ${said(url)}, which the site does not hold, taken out`);
@@ -430,7 +430,7 @@ class Converter {
     const src = attrOf(el, 'src');
     if (src !== null) {
       const url = cleanUrl(src);
-      const path = schemeOf(url) === null ? resolveSitePath(url, this.opts.page) : null;
+      const path = schemeOf(url) === null ? resolveHtmlSitePath(url, this.opts.page) : null;
       if (path !== null && this.opts.has(path)) this.scripts.push({ src: path, text: null });
       return;
     }
@@ -730,7 +730,7 @@ class Converter {
 
   /** The site page a relative address names, trying `.html` and a folder's `index.html` for a bare name. */
   private pageOf(url: string): { path: string; screen: string } | null {
-    const path = resolveSitePath(url, this.opts.page);
+    const path = resolveHtmlSitePath(url, this.opts.page);
     if (path === null) return null;
     const tries = extOf(path) === '' ? [path, `${path}.html`, `${path}/index.html`] : [path];
     for (const candidate of tries) {
@@ -906,7 +906,7 @@ class Converter {
       if (isHtml(up, 'a') && !homeLink) {
         const href = attrOf(up, 'href');
         const url = href === null ? null : cleanUrl(href);
-        const path = url === null || schemeOf(url) !== null ? null : resolveSitePath(url, this.opts.page);
+        const path = url === null || schemeOf(url) !== null ? null : resolveHtmlSitePath(url, this.opts.page);
         homeLink = path !== null && this.opts.screenOf(path) === '/';
       }
     }

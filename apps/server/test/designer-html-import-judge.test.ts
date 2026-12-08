@@ -6,20 +6,20 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { judgeSite, SITE_MAX_FILES, type SiteEntry } from '../src/designer/site/judge.js';
+import { judgeHtmlSite, HTML_SITE_MAX_FILES, type HtmlSiteEntry } from '../src/designer/html-import/judge.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
 const PAGE = '<!doctype html><html><body>Hi</body></html>';
 
 /** An entry read from memory; a folder when its path ends in `/`. */
-const at = (path: string, data: Buffer | string = PAGE, type: SiteEntry['type'] = path.endsWith('/') ? 'dir' : 'file'): SiteEntry => {
+const at = (path: string, data: Buffer | string = PAGE, type: HtmlSiteEntry['type'] = path.endsWith('/') ? 'dir' : 'file'): HtmlSiteEntry => {
   const bytes = typeof data === 'string' ? Buffer.from(data) : data;
   return { path, size: bytes.length, type, read: async () => bytes };
 };
 /** The sentence a template is refused with, or "kept". */
-async function said(entries: SiteEntry[]): Promise<string> {
+async function said(entries: HtmlSiteEntry[]): Promise<string> {
   try {
-    await judgeSite('harbor.zip', entries);
+    await judgeHtmlSite('harbor.zip', entries);
     return 'kept';
   } catch (error) {
     return (error as Error).message;
@@ -68,7 +68,7 @@ describe('what is kept and what is left out', () => {
     eot[35] = 0x50;
     const avif = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypavif'), Buffer.alloc(20)]);
     const ico = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(20)]);
-    const judged = await judgeSite('t.zip', [
+    const judged = await judgeHtmlSite('t.zip', [
       at('index.html'),
       at('about.htm'),
       at('css/site.css', 'a{}'),
@@ -103,7 +103,7 @@ describe('what is kept and what is left out', () => {
   });
 
   it('leaves out, with a reason each, what is not kept; what an operating system adds goes without a word', async () => {
-    const judged = await judgeSite('t.zip', [
+    const judged = await judgeHtmlSite('t.zip', [
       at('index.html'),
       at('shop.php', '<?php echo 1;'),
       at('media/intro.mp4', 'x'),
@@ -150,12 +150,12 @@ describe('what is kept and what is left out', () => {
   });
 
   it('takes off one folder that wraps everything, and keeps two tops as they are', async () => {
-    const wrapped = await judgeSite('t.zip', [at('harbor/'), at('harbor/index.html'), at('harbor/css/a.css', 'a{}'), at('__MACOSX/harbor/._index.html', 'x')]);
+    const wrapped = await judgeHtmlSite('t.zip', [at('harbor/'), at('harbor/index.html'), at('harbor/css/a.css', 'a{}'), at('__MACOSX/harbor/._index.html', 'x')]);
     expect(wrapped.files.map((file) => file.path)).toEqual(['css/a.css', 'index.html']);
-    const two = await judgeSite('t.zip', [at('harbor/index.html'), at('other/a.css', 'a{}')]);
+    const two = await judgeHtmlSite('t.zip', [at('harbor/index.html'), at('other/a.css', 'a{}')]);
     expect(two.files.map((file) => file.path)).toEqual(['harbor/index.html', 'other/a.css']);
     // The same files, wrapped or not, in any order: one site.
-    const plain = await judgeSite('t.zip', [at('css/a.css', 'a{}'), at('index.html')]);
+    const plain = await judgeHtmlSite('t.zip', [at('css/a.css', 'a{}'), at('index.html')]);
     expect(plain.sha256).toBe(wrapped.sha256);
     expect(plain.sha256).not.toBe(two.sha256);
   });
@@ -168,9 +168,9 @@ describe('what is kept and what is left out', () => {
 describe('the limits', () => {
   it('refuses more than 1,000 entries, 300 files to keep, or 24 MB to keep, before a byte is read', async () => {
     let reads = 0;
-    const counted = (path: string, size: number): SiteEntry => ({ path, size, type: 'file', read: async () => ((reads += 1), Buffer.from(PAGE)) });
+    const counted = (path: string, size: number): HtmlSiteEntry => ({ path, size, type: 'file', read: async () => ((reads += 1), Buffer.from(PAGE)) });
     expect(await said(Array.from({ length: 1001 }, (_, index) => counted(`p${String(index)}.php`, 1)))).toBe('harbor.zip has more than 1,000 files and folders.');
-    expect(await said(Array.from({ length: SITE_MAX_FILES + 1 }, (_, index) => counted(`p${String(index)}.html`, 10)))).toBe('harbor.zip has more than 300 files to keep.');
+    expect(await said(Array.from({ length: HTML_SITE_MAX_FILES + 1 }, (_, index) => counted(`p${String(index)}.html`, 10)))).toBe('harbor.zip has more than 300 files to keep.');
     expect(await said(Array.from({ length: 50 }, (_, index) => counted(`img/p${String(index)}.png`, 500 * 1024)))).toBe('harbor.zip holds more than 24 MB of files to keep.');
     expect(reads).toBe(0);
   });

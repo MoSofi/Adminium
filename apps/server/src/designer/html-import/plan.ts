@@ -24,7 +24,7 @@ import { appDir } from '../../project/apps/read-app.js';
 import type { NeedItem } from '../needs.js';
 import { plainWords } from '../untrusted.js';
 
-export const TEMPLATE_PLAN_FILE = 'template-plan.json';
+export const HTML_PLAN_FILE = 'template-plan.json';
 
 /** A table's or a column's ref, as the manifest names it. */
 const REF = /^[a-z][a-z0-9_]{0,62}$/;
@@ -143,7 +143,7 @@ export type PlanForm = PlanProposal['forms'][number] & { tableLabel: string };
 export type PlanReportRow = Omit<PlanProposal['report'][number], 'seen'> & { seen?: string };
 
 /** What the card shows: every word the model's (cleaned) or the server's own. */
-export type TemplatePlanRequest = {
+export type HtmlPlanRequest = {
   type: 'template-plan';
   site: { attachment: string; name: string; pages: number; files: number };
   tables: PlanTable[];
@@ -159,7 +159,7 @@ export type TemplatePlanRequest = {
 export type PlanChoice = 'build' | 'replace' | 'leave';
 
 /** The person's answer: what to build, or the changes they want first. */
-export type TemplatePlanAnswer = {
+export type HtmlPlanAnswer = {
   type: 'template-plan';
   /** The tables ticked; an unticked one stays fixed text on its pages. */
   tables: string[];
@@ -181,7 +181,7 @@ export const presetChoice = (row: Pick<PlanReportRow, 'replace'>): PlanChoice =>
 const LINK = /^(?:https:\/\/[^\s<>"'`]{1,290}|mailto:[^\s<>"'`]{1,200}|tel:\+?[0-9 ()-]{3,30}|\/(?!\/)[A-Za-z0-9/_.-]{0,100})$/;
 
 /** An answer checked against the card it is for; null when it does not fit. */
-export function planAnswerFor(card: TemplatePlanRequest, value: unknown): TemplatePlanAnswer | null {
+export function planAnswerFor(card: HtmlPlanRequest, value: unknown): HtmlPlanAnswer | null {
   const given = (value ?? {}) as Record<string, unknown>;
   const changes = typeof given['changes'] === 'string' ? given['changes'].trim() : '';
   if (changes.length > 4000) return null;
@@ -217,14 +217,14 @@ export interface ApprovedAccess {
 }
 
 /** One approved plan: the template it is for, what was asked, what the person answered, what that allows. */
-export interface TemplatePlanEntry {
+export interface HtmlPlanEntry {
   site: { attachment: string; name: string; sha256: string };
   /** The side the template is brought into. Absent in a plan kept before sides were named: the customer side. */
   side?: 'customer' | 'staff';
   /** When the person approved it. */
   at: string;
-  plan: Omit<TemplatePlanRequest, 'type'>;
-  answer: Omit<TemplatePlanAnswer, 'type' | 'changes'>;
+  plan: Omit<HtmlPlanRequest, 'type'>;
+  answer: Omit<HtmlPlanAnswer, 'type' | 'changes'>;
   approved: { access: ApprovedAccess[]; roles: { role: string; tables: string[] }[] };
 }
 
@@ -232,16 +232,16 @@ export interface TemplatePlanEntry {
  * The file: the plan the app is built by, and under `others` every other plan the person approved for this app
  * (another template, or the other side). A plan approved later never takes away what an earlier one approved.
  */
-export interface TemplatePlanFile extends TemplatePlanEntry {
+export interface HtmlPlanFile extends HtmlPlanEntry {
   version: 1;
-  others?: TemplatePlanEntry[];
+  others?: HtmlPlanEntry[];
 }
 
 /** The plans one app keeps besides the one it is built by: a person brings in a handful of templates, not dozens. */
 const OTHERS_MAX = 12;
 
 /** What strangers and roles may do by the plan the person approved: its ticked tables' public reads, its forms' creates. */
-export function approvedOf(plan: Omit<TemplatePlanRequest, 'type'>, answer: Pick<TemplatePlanAnswer, 'tables'>): TemplatePlanFile['approved'] {
+export function approvedOf(plan: Omit<HtmlPlanRequest, 'type'>, answer: Pick<HtmlPlanAnswer, 'tables'>): HtmlPlanFile['approved'] {
   const ticked = new Set(answer.tables);
   const access: ApprovedAccess[] = [];
   for (const table of plan.tables) {
@@ -259,23 +259,23 @@ export function approvedOf(plan: Omit<TemplatePlanRequest, 'type'>, answer: Pick
   return { access, roles: plan.roles.map((role) => ({ role: role.role, tables: role.tables.filter((table) => own.has(table)) })).filter((role) => role.tables.length > 0) };
 }
 
-const planPath = (root: string, appKey: string): string => join(appDir(root, appKey), TEMPLATE_PLAN_FILE);
+const planPath = (root: string, appKey: string): string => join(appDir(root, appKey), HTML_PLAN_FILE);
 
 /** The plan kept for the app, or null (none, or not one this server wrote). */
-export function readTemplatePlan(root: string, appKey: string): TemplatePlanFile | null {
+export function readHtmlPlan(root: string, appKey: string): HtmlPlanFile | null {
   const path = planPath(root, appKey);
   if (!existsSync(path)) return null;
   try {
-    const read = JSON.parse(readFileSync(path, 'utf8')) as Partial<TemplatePlanFile>;
+    const read = JSON.parse(readFileSync(path, 'utf8')) as Partial<HtmlPlanFile>;
     if (read.version !== 1 || typeof read.site?.sha256 !== 'string' || read.plan === undefined || read.answer === undefined || read.approved === undefined) return null;
-    return read as TemplatePlanFile;
+    return read as HtmlPlanFile;
   } catch {
     return null;
   }
 }
 
 /** Keeps the approved plan, by temp-then-rename: a crash leaves the old one or the new one, never half of one. */
-export function writeTemplatePlan(root: string, appKey: string, file: TemplatePlanFile): void {
+export function writeHtmlPlan(root: string, appKey: string, file: HtmlPlanFile): void {
   const path = planPath(root, appKey);
   mkdirSync(appDir(root, appKey), { recursive: true });
   writeFileSync(`${path}.tmp`, `${JSON.stringify(file, null, 2)}\n`);
@@ -283,17 +283,17 @@ export function writeTemplatePlan(root: string, appKey: string, file: TemplatePl
 }
 
 /** The side a plan was approved for. */
-export const planSide = (plan: Pick<TemplatePlanEntry, 'side'>): 'customer' | 'staff' => plan.side ?? 'customer';
+export const planSide = (plan: Pick<HtmlPlanEntry, 'side'>): 'customer' | 'staff' => plan.side ?? 'customer';
 
-const samePlan = (a: TemplatePlanEntry, b: TemplatePlanEntry): boolean => a.site.sha256 === b.site.sha256 && planSide(a) === planSide(b);
+const samePlan = (a: HtmlPlanEntry, b: HtmlPlanEntry): boolean => a.site.sha256 === b.site.sha256 && planSide(a) === planSide(b);
 
 /** A plan with nothing on it: no table, form, thing to decide, link or role (a page of words only). */
-export const isEmptyPlan = (plan: TemplatePlanEntry['plan']): boolean =>
+export const isEmptyPlan = (plan: HtmlPlanEntry['plan']): boolean =>
   plan.tables.length === 0 && plan.forms.length === 0 && plan.report.length === 0 && plan.links.length === 0 && plan.roles.length === 0;
 
 /** The approved plan for this very site (same sha256) and side, or null: a different template, or side, asks again. */
-export function planFor(root: string, appKey: string, sha256: string, side: 'customer' | 'staff' = 'customer'): TemplatePlanFile | null {
-  const file = readTemplatePlan(root, appKey);
+export function planFor(root: string, appKey: string, sha256: string, side: 'customer' | 'staff' = 'customer'): HtmlPlanFile | null {
+  const file = readHtmlPlan(root, appKey);
   if (file === null) return null;
   if (file.site.sha256 === sha256 && planSide(file) === side) return file;
   const other = (file.others ?? []).find((entry) => entry.site?.sha256 === sha256 && planSide(entry) === side);
@@ -301,8 +301,8 @@ export function planFor(root: string, appKey: string, sha256: string, side: 'cus
 }
 
 /** The plan kept for a side of the app, whichever template it was approved for: the one the app is built by first. */
-export function planForSide(root: string, appKey: string, side: 'customer' | 'staff'): TemplatePlanFile | null {
-  const file = readTemplatePlan(root, appKey);
+export function planForSide(root: string, appKey: string, side: 'customer' | 'staff'): HtmlPlanFile | null {
+  const file = readHtmlPlan(root, appKey);
   if (file === null) return null;
   if (planSide(file) === side) return file;
   const other = (file.others ?? []).find((entry) => planSide(entry) === side);
@@ -317,20 +317,20 @@ export function planForSide(root: string, appKey: string, side: 'customer' | 'st
  * asked again, and the app is still built by the plan that says what to build (seen 2026-11-26: a stylesheet's
  * empty plan replaced the page's, and the check then called everything on the page's plan "not on the plan").
  */
-export function keepPlan(root: string, appKey: string, entry: TemplatePlanEntry): TemplatePlanFile {
-  const kept = readTemplatePlan(root, appKey);
-  let file: TemplatePlanFile;
+export function keepPlan(root: string, appKey: string, entry: HtmlPlanEntry): HtmlPlanFile {
+  const kept = readHtmlPlan(root, appKey);
+  let file: HtmlPlanFile;
   if (kept === null) {
     file = { version: 1, ...entry };
   } else {
     const { version: _version, others, ...top } = kept;
     const rest = (others ?? []).filter((other) => !samePlan(other, entry));
-    const withOthers = (first: TemplatePlanEntry, more: TemplatePlanEntry[]): TemplatePlanFile => ({ version: 1, ...first, ...(more.length === 0 ? {} : { others: more.slice(-OTHERS_MAX) }) });
+    const withOthers = (first: HtmlPlanEntry, more: HtmlPlanEntry[]): HtmlPlanFile => ({ version: 1, ...first, ...(more.length === 0 ? {} : { others: more.slice(-OTHERS_MAX) }) });
     if (samePlan(top, entry)) file = withOthers(entry, rest);
     else if (isEmptyPlan(entry.plan) && !isEmptyPlan(top.plan)) file = withOthers(top, [...rest, entry]);
     else file = withOthers(entry, [...rest, top]);
   }
-  writeTemplatePlan(root, appKey, file);
+  writeHtmlPlan(root, appKey, file);
   return file;
 }
 
@@ -338,7 +338,7 @@ export function keepPlan(root: string, appKey: string, entry: TemplatePlanEntry)
  * Everything the person approved on the plans kept for the app: the "Check this before it goes live" card asks only
  * for what goes beyond all of them.
  */
-export function approvedAll(file: TemplatePlanFile): TemplatePlanEntry['approved'] {
+export function approvedAll(file: HtmlPlanFile): HtmlPlanEntry['approved'] {
   const access: ApprovedAccess[] = [];
   const roles = new Map<string, Set<string>>();
   for (const entry of [file, ...(file.others ?? [])]) {
@@ -355,7 +355,7 @@ const listed = (items: readonly string[], max: number): string => (items.length 
  * The "From a template" section of the app's brief, for the system prompt: what the person approved, short.
  * The whole plan is in the file; the section says where.
  */
-export function planBrief(appKey: string, file: TemplatePlanFile): string {
+export function planBrief(appKey: string, file: HtmlPlanFile): string {
   // Refs and ids only (checked by the plan's schema): the plan's own words are the model's, made from the template's,
   // and never ride in a later session's system prompt. The whole plan is in the file, read as data.
   const ticked = new Set(file.answer.tables);
@@ -366,7 +366,7 @@ export function planBrief(appKey: string, file: TemplatePlanFile): string {
   const filled = file.plan.links.filter((link) => (file.answer.links[link.id] ?? '') !== '').length;
   const empty = file.plan.links.length - filled;
   return [
-    `From a template: the app's ${planSide(file)} side is built from a site template by the plan the person approved (apps/${appKey}/${TEMPLATE_PLAN_FILE}; read it for the whole plan). Build only what it approved, and never ask for it again.`,
+    `From a template: the app's ${planSide(file)} side is built from a site template by the plan the person approved (apps/${appKey}/${HTML_PLAN_FILE}; read it for the whole plan). Build only what it approved, and never ask for it again.`,
     `Tables: ${tables.length === 0 ? 'none' : listed(tables, 6)}.${fixed.length === 0 ? '' : ` Kept as fixed text: ${listed(fixed, 6)}.`}`,
     ...(forms.length === 0 ? [] : [`Forms: ${listed(forms, 6)}.`]),
     // A basket's total with delivery quietly inside it read as a wrong sum (seen 2026-11-26: "Total: £62" for £32 + £24).

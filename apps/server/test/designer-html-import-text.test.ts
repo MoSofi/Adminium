@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { countWords, isMinified, minifiedSummary, namedFiles, SITE_WINDOW_CHARS, startsAsPage, textWindow } from '../src/designer/site-text.js';
+import { countWords, isMinified, minifiedSummary, namedFiles, HTML_SITE_WINDOW_CHARS, startsAsPage, textWindow } from '../src/designer/html-import/text.js';
 
 describe('what starts as a page', () => {
   it('is a doctype, <html>, <head> or <body>, after blank space, a byte-order mark and comments', () => {
@@ -53,8 +53,8 @@ describe('a window of text', () => {
     const lines = Array.from({ length: 400 }, (_, index) => `line ${String(index).padStart(3, '0')} ${'x'.repeat(30)}`).join('\n');
     const first = textWindow(lines, 1);
     expect(first.text.endsWith('\n')).toBe(true);
-    expect(first.to).toBeLessThanOrEqual(SITE_WINDOW_CHARS);
-    expect(first.to).toBeGreaterThan(SITE_WINDOW_CHARS * 0.8);
+    expect(first.to).toBeLessThanOrEqual(HTML_SITE_WINDOW_CHARS);
+    expect(first.to).toBeGreaterThan(HTML_SITE_WINDOW_CHARS * 0.8);
     // The next window starts where this one stopped: nothing is skipped or read twice.
     const second = textWindow(lines, first.to + 1);
     expect(lines.slice(0, first.to) + second.text).toBe(lines.slice(0, second.to));

@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import { LICENCE_CODES } from '../../designer/licences.js';
 import { PICTURE_PAGES_MAX, PICTURE_SHAPES, SOURCE_NAMES } from '../../designer/pictures.js';
-import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/site/judge.js';
+import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/html-import/judge.js';
 
 const target = z.enum(['auto', 'dashboard', 'web', 'mobile']);
 

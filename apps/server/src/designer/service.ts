@@ -41,7 +41,7 @@ import type { PictureDialog } from './picture-dialog.js';
 import { UNSPLASH_HOST } from './pictures.js';
 import { readSpots, SPOTS_FILE, spotScreens, spotsFileProblem, type SpotScreen } from './spots.js';
 import { currentSnapshot, outsideChanges, pageTables, readApplied, withApproved, writeApplied } from './outside-check.js';
-import { approvedAll, readTemplatePlan } from './site/template-plan.js';
+import { approvedAll, readHtmlPlan } from './html-import/plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
@@ -960,7 +960,7 @@ export function createDesigner(host: DesignerHost): Designer {
   const holdsOutsideWords = (session: DesignerSession): boolean => {
     const files = host.attachments?.list(session.id) ?? [];
     if (files.some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css' || entry.source === 'figma')) return true;
-    return readTemplatePlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
+    return readHtmlPlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
   };
 
   /** Changes said in a line for the model: the first twelve, and how many more. */
@@ -976,7 +976,7 @@ export function createDesigner(host: DesignerHost): Designer {
     if (!holdsOutsideWords(session)) return null;
     const key = session.appKey;
     // What the person approved on the template's plan is not asked again: only what goes beyond it.
-    const plan = readTemplatePlan(host.root, key);
+    const plan = readHtmlPlan(host.root, key);
     const now = currentSnapshot(host.root, key);
     const changes = outsideChanges(host.root, key, withApproved(readApplied(host.root, key), now, plan === null ? undefined : approvedAll(plan), pageTables(host.root, key)), now);
     if (changes.length === 0) return null;

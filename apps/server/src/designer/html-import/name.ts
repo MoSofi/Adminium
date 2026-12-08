@@ -32,7 +32,7 @@ export function titleOf(html: string): string | null {
 }
 
 /** The titles of the templates a session holds: a site's pages, and each page attached by itself. */
-export function templateTitles(attachments: Attachments, sessionId: string): string[] {
+export function htmlSiteTitles(attachments: Attachments, sessionId: string): string[] {
   const titles: string[] = [];
   const take = (bytes: Buffer | null | undefined): void => {
     if (bytes === null || bytes === undefined || titles.length >= PAGES_MAX) return;

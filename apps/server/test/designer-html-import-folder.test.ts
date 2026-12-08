@@ -14,8 +14,8 @@ import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '../src/cli/run.js';
-import { clearTemplateNote, copyTemplateInto, listSiteTemplates, readNoFollow, readTemplateNote, snapshotTemplate, templateNameOf, walkFolder, writeTemplateCopy, writeTemplateNote } from '../src/designer/site/folder.js';
-import { judgeSite } from '../src/designer/site/judge.js';
+import { clearHtmlSiteNote, copyHtmlSiteInto, listHtmlSites, readNoFollow, readHtmlSiteNote, snapshotHtmlSite, htmlSiteNameOf, walkFolder, writeHtmlSiteCopy, writeHtmlSiteNote } from '../src/designer/html-import/folder.js';
+import { judgeHtmlSite } from '../src/designer/html-import/judge.js';
 import { fakeDeps, fakeIo } from './cli-helpers.js';
 
 const PAGE = '<!doctype html><html><body>Fresh bread</body></html>';
@@ -68,7 +68,7 @@ describe('the walk of a template folder', () => {
       ['css/site.css', 'file', 3],
     ]);
     // A link is never read, and judged out.
-    const judged = await judgeSite('harbor', entries);
+    const judged = await judgeHtmlSite('harbor', entries);
     expect(judged.files.map((file) => file.path)).toEqual(['css/site.css', 'index.html']);
     expect(judged.leftOut.map((each) => [each.path, each.reason])).toEqual([
       ['notes.txt', 'link'],
@@ -142,7 +142,7 @@ describe('the listing of a project’s site templates', () => {
     symlinkSync(join(dir, 'elsewhere'), join(tpl, 'linked'));
     // Names only: a page nobody may read is still found by its name.
     chmodSync(join(tpl, 'harbor-bakery', 'index.html'), 0o000);
-    expect(await listSiteTemplates(dir)).toEqual({
+    expect(await listHtmlSites(dir)).toEqual({
       templates: [
         { name: 'harbor bakery!', usable: false },
         { name: 'harbor-bakery', usable: true },
@@ -151,12 +151,12 @@ describe('the listing of a project’s site templates', () => {
       more: 0,
     });
     chmodSync(join(tpl, 'harbor-bakery', 'index.html'), 0o644);
-    expect(await listSiteTemplates(join(dir, 'none'))).toEqual({ templates: [], more: 0 });
+    expect(await listHtmlSites(join(dir, 'none'))).toEqual({ templates: [], more: 0 });
   });
 
   it('stops at 100 names and says how many more', async () => {
     for (let index = 0; index < 103; index += 1) put(join(dir, 'site-templates', `t${String(index).padStart(3, '0')}`, 'index.html'), PAGE);
-    const listed = await listSiteTemplates(dir);
+    const listed = await listHtmlSites(dir);
     expect(listed.templates).toHaveLength(100);
     expect(listed.more).toBe(3);
   });
@@ -170,33 +170,33 @@ describe('a template’s copy into a project', () => {
     ];
     // A crash left a half copy behind: the listing skips it, and the next copy starts clean.
     put(join(dir, 'site-templates', '.harbor.partial', 'index.html'), 'half');
-    expect((await listSiteTemplates(dir)).templates).toEqual([]);
-    expect(await writeTemplateCopy(dir, 'harbor', files)).toBe('copied');
+    expect((await listHtmlSites(dir)).templates).toEqual([]);
+    expect(await writeHtmlSiteCopy(dir, 'harbor', files)).toBe('copied');
     expect(readdirSync(join(dir, 'site-templates'))).toEqual(['harbor']);
     expect(readFileSync(join(dir, 'site-templates', 'harbor', 'css', 'site.css'), 'utf8')).toBe('a{}');
-    expect(await writeTemplateCopy(dir, 'harbor', files)).toBe('exists');
+    expect(await writeHtmlSiteCopy(dir, 'harbor', files)).toBe('exists');
     // A copy that fails part way leaves nothing.
-    await expect(writeTemplateCopy(dir, 'broken', [files[0]!, { path: 'x.css', bytes: 42 as unknown as Buffer }])).rejects.toThrow();
+    await expect(writeHtmlSiteCopy(dir, 'broken', [files[0]!, { path: 'x.css', bytes: 42 as unknown as Buffer }])).rejects.toThrow();
     expect(readdirSync(join(dir, 'site-templates'))).toEqual(['harbor']);
   });
 
   it('takes a usable name from the folder’s, and keeps why one was not copied until it is put away', async () => {
-    expect(templateNameOf('harbor-bakery')).toBe('harbor-bakery');
-    expect(templateNameOf('Harbor Bakery (v2)!')).toBe('Harbor Bakery -v2-');
-    expect(templateNameOf('...')).toBe('site');
-    expect(await readTemplateNote(dir)).toBeNull();
-    await writeTemplateNote(dir, { name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' });
-    expect(await readTemplateNote(dir)).toEqual({ name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' });
-    await clearTemplateNote(dir);
-    expect(await readTemplateNote(dir)).toBeNull();
+    expect(htmlSiteNameOf('harbor-bakery')).toBe('harbor-bakery');
+    expect(htmlSiteNameOf('Harbor Bakery (v2)!')).toBe('Harbor Bakery -v2-');
+    expect(htmlSiteNameOf('...')).toBe('site');
+    expect(await readHtmlSiteNote(dir)).toBeNull();
+    await writeHtmlSiteNote(dir, { name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' });
+    expect(await readHtmlSiteNote(dir)).toEqual({ name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' });
+    await clearHtmlSiteNote(dir);
+    expect(await readHtmlSiteNote(dir)).toBeNull();
   });
 
   it('says why a folder too large to be a template is not copied', async () => {
     const root = join(dir, 'Downloads');
     put(join(root, 'index.html'), PAGE);
     const snapshot = { entries: [], stopped: 'too-many' as const };
-    expect(await copyTemplateInto('Downloads', snapshot, root, 'Downloads')).toEqual({ copied: false, why: 'Downloads holds more than 1,000 files and folders.' });
-    const copied = await copyTemplateInto('harbor', await snapshotTemplate(root, 'none'), root, 'x');
+    expect(await copyHtmlSiteInto('Downloads', snapshot, root, 'Downloads')).toEqual({ copied: false, why: 'Downloads holds more than 1,000 files and folders.' });
+    const copied = await copyHtmlSiteInto('harbor', await snapshotHtmlSite(root, 'none'), root, 'x');
     expect(copied).toEqual({ copied: true, pages: 1, files: 1 });
   });
 });
@@ -224,7 +224,7 @@ describe('adminium new --site-template', () => {
     expect(existsSync(join(copy, 'my-app'))).toBe(false);
     expect(out).toContain("Copied the site template in harbor-bakery into site-templates/harbor-bakery/ (1 page, 2 files). harbor-bakery's own files were not changed.");
     expect(hashOf(root, ['my-app'])).toBe(before);
-    expect(await listSiteTemplates(join(root, 'my-app'))).toEqual({ templates: [{ name: 'harbor-bakery', usable: true }], more: 0 });
+    expect(await listHtmlSites(join(root, 'my-app'))).toEqual({ templates: [{ name: 'harbor-bakery', usable: true }], more: 0 });
   });
 
   it('still makes the project in a folder that is not a template, and says why it was not copied', async () => {
@@ -237,7 +237,7 @@ describe('adminium new --site-template', () => {
     expect(existsSync(join(root, 'my-app', 'site-templates'))).toBe(false);
     const why = 'Downloads holds more than 1,000 files and folders.';
     expect(out).toContain(`Downloads was not copied in as a site template: ${why}`);
-    expect(await readTemplateNote(join(root, 'my-app'))).toEqual({ name: 'Downloads', why });
+    expect(await readHtmlSiteNote(join(root, 'my-app'))).toEqual({ name: 'Downloads', why });
     // A template the judge refuses says the judge's own sentence.
     const other = join(dir, 'Shop');
     put(join(other, 'index.html'), PAGE);
@@ -252,6 +252,6 @@ describe('adminium new --site-template', () => {
     expect(code).toBe(0);
     expect(existsSync(join(root, 'my-app', 'site-templates'))).toBe(false);
     expect(out).not.toContain('site template');
-    expect(await readTemplateNote(join(root, 'my-app'))).toBeNull();
+    expect(await readHtmlSiteNote(join(root, 'my-app'))).toBeNull();
   });
 });

@@ -13,7 +13,7 @@
  * person's first message always stays, and a tool call never loses its
  * answer (a provider refuses a transcript like that).
  */
-import { planBrief, readTemplatePlan } from './site/template-plan.js';
+import { planBrief, readHtmlPlan } from './html-import/plan.js';
 import { designDocsLine, IMAGE_TOKENS, type Attachments } from './attachments.js';
 import { foldSpent } from './fold.js';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -359,7 +359,7 @@ export function designSection(root: string, appKey: string, skills: Skills, styl
   const checklist = (skills.read(DESIGN_CHECKLIST) ?? '').replace(/^# .*\n+/, '').trim();
   const parts: string[] = checklist === '' ? [] : [`===== The design checklist (the full page: read_reference "adminium-design/SKILL.md") =====\n${checklist}`];
   // An app built from a site template: what the person approved, so a later session neither asks again nor undoes it.
-  const plan = readTemplatePlan(root, appKey);
+  const plan = readHtmlPlan(root, appKey);
   if (plan !== null) parts.push(`===== From a template =====\n${planBrief(appKey, plan)}`);
   const file = join(root, APPS_DIR, appKey, 'design.md');
   const brief = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';

@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 import { describe, expect, it } from 'vitest';
 
-import { componentNameOf, ConvertRefusal, convertPage, PAGE_TSX_MAX, screenPathOf, type ConvertOptions, type PageImage } from '../src/designer/site/convert.js';
+import { componentNameOf, ConvertRefusal, convertPage, PAGE_TSX_MAX, screenPathOf, type ConvertOptions, type PageImage } from '../src/designer/html-import/convert.js';
 
 const SITE = new Set([
   'index.html',

@@ -27,7 +27,7 @@ import { childEnvironment } from '../../config/child-env.js';
 import { runChild } from '../../designer/child.js';
 import { DESIGNER_REACT_VERSION } from '../../designer/tools.js';
 import { PUBLIC_CLIENT_PACKAGE } from '../../project/apps/scaffold-app.js';
-import { pageAtTop } from '../../designer/site/folder.js';
+import { pageAtTop } from '../../designer/html-import/folder.js';
 import { findProject } from '../../project/locate.js';
 import { refreshInstallStamp } from '../../project/install-stamp.js';
 import { addPackagesArgs, packageManagerProgram } from '../../project/programs.js';

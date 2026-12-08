@@ -8,7 +8,7 @@
  * answers it); the Designer only shows it where the person is looking.
  */
 import type { NeedItem } from './needs.js';
-import { planAnswerFor, type TemplatePlanAnswer, type TemplatePlanRequest } from './site/template-plan.js';
+import { planAnswerFor, type HtmlPlanAnswer, type HtmlPlanRequest } from './html-import/plan.js';
 
 /** A change to who may do what, as the "Check this before it goes live" card words it. */
 /**
@@ -179,8 +179,8 @@ export type DesignerCard =
       /** The person approved a template plan: what is asked is what was not on it. */
       planned: boolean;
     }
-  /** The plan for building from a site template, asked before anything is written (see `site/template-plan.ts`). */
-  | ({ id: string } & TemplatePlanRequest)
+  /** The plan for building from a site template, asked before anything is written (see `html-import/plan.ts`). */
+  | ({ id: string } & HtmlPlanRequest)
   | {
       id: string;
       type: 'removal';
@@ -208,7 +208,7 @@ export type CardAnswer =
   /** Yes: keep the picture on its screen. */
   | { type: 'keep-spot'; accept: boolean }
   | { type: 'access-change'; accept: boolean }
-  | TemplatePlanAnswer
+  | HtmlPlanAnswer
   | { type: 'removal'; accept: boolean };
 
 /** A card's answer, checked against the card it is for; null when it does not fit. */
