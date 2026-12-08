@@ -45,7 +45,7 @@ function readCopy(stored: unknown, row: { name: string; slug: string; language: 
   }
   const v1 = parseLandingPage(value);
   if (!v1.ok) return null;
-  return { document: siteFromV1(v1.page as unknown as V1Page, { profile: 'landing', language: row.language || 'en',...(isLandingSlug(row.slug) ? { address: row.slug } : {}) }), from: 'v1' };
+  return { document: siteFromV1(v1.page as unknown as V1Page, { profile: 'landing', language: row.language || 'en', ...(isLandingSlug(row.slug) ? { address: row.slug } : {}) }), from: 'v1' };
 }
 
 /** An empty page with the row's name as its title. */
@@ -55,10 +55,10 @@ export function emptyLanding(row: { name: string; language: string }): SiteDocum
 
 export function openLanding(row: { name: string; slug: string; language: string; draft: unknown; published: unknown }): Opened {
   const draft = row.draft === null || row.draft === undefined ? null : readCopy(row.draft, row);
-  if (draft !== null) return {...draft, unreadable: false };
+  if (draft !== null) return { ...draft, unreadable: false };
   const published = row.published === null || row.published === undefined ? null : readCopy(row.published, row);
   const unreadable = row.draft !== null && row.draft !== undefined;
-  if (published !== null) return {...published, unreadable };
+  if (published !== null) return { ...published, unreadable };
   return { document: emptyLanding(row), from: 'empty', unreadable };
 }
 

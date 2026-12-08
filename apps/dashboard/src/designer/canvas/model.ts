@@ -161,7 +161,7 @@ export function applyToHistory(
   ops: SiteOp[],
   options: { profile: SiteProfile; kind: 'edit' | 'undo' | 'redo'; group?: string | null; now: number },
 ): { outcome: ApplyOutcome; history: DocHistory } {
-  const result = applySiteSave(document, { baseRev: document.rev, ops }, { profile: options.profile,...(options.kind === 'edit' ? {} : { undo: true }) });
+  const result = applySiteSave(document, { baseRev: document.rev, ops }, { profile: options.profile, ...(options.kind === 'edit' ? {} : { undo: true }) });
   if (!result.ok) return { outcome: { ok: false, code: result.code, message: result.message }, history };
   const outcome: ApplyOutcome = { ok: true, document: result.document, applied: result.applied };
   const entry: Entry = { ops: result.inverse, group: options.group ?? null, at: options.now };
@@ -170,7 +170,7 @@ export function applyToHistory(
   const last = history.past.at(-1);
   if (last !== undefined && entry.group !== null && last.group === entry.group && options.now - last.at < GROUP_MS) {
     // One field typed into again: one entry. Taking both back runs the newer inverse first.
-    const merged: Entry = { ops: [...entry.ops,...last.ops], group: entry.group, at: options.now };
+    const merged: Entry = { ops: [...entry.ops, ...last.ops], group: entry.group, at: options.now };
     return { outcome, history: { past: [...history.past.slice(0, -1), merged], future: [] } };
   }
   return { outcome, history: { past: [...history.past, entry].slice(-HISTORY_MAX), future: [] } };

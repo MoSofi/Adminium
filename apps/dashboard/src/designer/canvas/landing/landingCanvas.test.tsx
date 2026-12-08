@@ -28,9 +28,9 @@ let draftReply: unknown = null;
 vi.mock('../../../app/api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../app/api.js')>();
   return {
-...real,
+    ...real,
     api: {
-...real.api,
+      ...real.api,
       get: vi.fn(async () => ({ data: { forms: [] } })),
       post: vi.fn(async (path: string, body: unknown) => {
         posted.push({ path, body });
@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 
 function row(over: Partial<AddOnLandingPageRow> = {}): AddOnLandingPageRow {
-  return { key: 'spring', name: 'Spring open day', slug: 'spring-open-day', state: 'draft', language: 'en', draft: SAMPLE_V1, published: null, publishedAt: null, updatedAt: '2026-12-08T10:00:00Z',...over };
+  return { key: 'spring', name: 'Spring open day', slug: 'spring-open-day', state: 'draft', language: 'en', draft: SAMPLE_V1, published: null, publishedAt: null, updatedAt: '2026-12-08T10:00:00Z', ...over };
 }
 
 function setup(over: Partial<AddOnLandingCanvasProps> = {}, page = row()) {
@@ -56,7 +56,7 @@ function setup(over: Partial<AddOnLandingCanvasProps> = {}, page = row()) {
   const write = vi.fn(async (values: Record<string, unknown>) => {
     written.push(values);
     n += 1;
-    return {...page,...(values as Partial<AddOnLandingPageRow>), updatedAt: `2026-12-08T10:00:0${n}Z` };
+    return { ...page, ...(values as Partial<AddOnLandingPageRow>), updatedAt: `2026-12-08T10:00:0${n}Z` };
   });
   const props: AddOnLandingCanvasProps = {
     addOn: 'pages',
@@ -67,7 +67,7 @@ function setup(over: Partial<AddOnLandingCanvasProps> = {}, page = row()) {
     reload: vi.fn(async () => page),
     onBack: vi.fn(),
     addressOf: (slug) => `https://shop.example/x/pages/${slug}`,
-...over,
+    ...over,
   };
   const view = render(<LandingCanvas {...props} />);
   return { props, write, written, view };
