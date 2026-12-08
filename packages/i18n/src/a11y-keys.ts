@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4316 entries. */
+/** `namespace:key` — 4330 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -967,6 +967,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:build.stop',
   'designer:build.views',
   'designer:build.workArea',
+  'designer:canvas.assets.use',
   'designer:canvas.canvasAria',
   'designer:canvas.clickEdit',
   'designer:canvas.close',
@@ -991,6 +992,13 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.landing.rightAria',
   'designer:canvas.landing.state.live',
   'designer:canvas.landing.style',
+  'designer:canvas.layers.aria',
+  'designer:canvas.layers.menuAria',
+  'designer:canvas.layers.nameAria',
+  'designer:canvas.left.aria',
+  'designer:canvas.pages.more',
+  'designer:canvas.pages.move',
+  'designer:canvas.pages.titleAria',
   'designer:canvas.panels',
   'designer:canvas.preview',
   'designer:canvas.publish.aria',
@@ -999,6 +1007,12 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.publish.title',
   'designer:canvas.publish.unreached',
   'designer:canvas.redo',
+  'designer:canvas.site.addLanguage',
+  'designer:canvas.site.change',
+  'designer:canvas.site.edit',
+  'designer:canvas.site.icon',
+  'designer:canvas.site.logo',
+  'designer:canvas.site.theme',
   'designer:canvas.tool.delete',
   'designer:canvas.tool.down',
   'designer:canvas.tool.duplicate',
