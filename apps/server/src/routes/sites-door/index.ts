@@ -7,6 +7,8 @@
  *   GET /x/sites/api/<app>/site?preview=1      the working copy, to a signed-in person who may edit sites
  *   GET /x/sites/api/<app>/rows/<entry>        the rows a `site` entry reaches, a page at a time
  *       ?where= &q= &order= &limit= &offset= &cursor=   asked only within the entry's own lists
+ *   GET  /x/sites/api/<app>/forms/<element>/challenge   the human check, bound to the install and the form
+ *   POST /x/sites/api/<app>/forms/<element>             a visitor's form: one new row through the app's `forms` entry
  *
  * The rows are read through the entry compiled as the public API compiles
  * it (`sites/scope.ts`) and with the public list's own reader (`runList`):
@@ -25,22 +27,44 @@
  *   answers only for the install it is mapped to;
  * - the outside can reach this server (the forms door's own rule).
  *
+ * A SITE'S FORM writes as the forms door writes an answer that becomes a
+ * row: the human check bound to the install and the form's element, spent
+ * once; the origin check (`csrf: 'origin'`); a filled trap answered as sent
+ * with nothing written; only the columns the form's fields name, within the
+ * entry's `writable` and values, then its defaults and `requires`; and the
+ * one stranger's create (`createPublicRow`) with the entry's plain-text rule
+ * and its limits, counted with every form of the app (`forms:<app>`). It is
+ * opened by the site being published (no forms add-on holds it), only while
+ * the privacy notice is set, and only through an entry fit for a site
+ * (`sites/scope.ts` `siteFormUnfit`). A site form draws no agreement box,
+ * so nothing is written to the consent log.
+ *
  * A stranger's door: a signed-in person's session or key is let go, and the
  * `/x/` headers are the last word on every answer. A preview keeps the
  * session for the working copy alone; the rows a preview shows are read as
  * every visitor reads them, never as the person previewing.
  */
+import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
+
+import { findNode, type FormElement, type SiteDocument } from '@adminium/site';
 
 import { SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN } from '@adminium/manifest';
 
 import type { Dialect } from '@adminium/engine';
-import type { MetaDb } from '@adminium/meta';
+import { formMarksRepo, publicProofsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
+import { auditExempt } from '../../audit/coverage.js';
 import type { HostedSurface } from '../../cli/surfaces-root.js';
+import type { RecordWriteService, WriteTarget } from '../../crud/write-service.js';
+import { privacyNoticeReady } from '../../privacy/business.js';
+import { capKey } from '../../public-api/anonymous-caps.js';
+import { createPublicRow } from '../../public-api/create-row.js';
+import { checkProof, issueChallenge, PROOF_DIFFICULTY, proofKey } from '../../public-api/proof.js';
+import { prepareValues } from '../../public-api/values.js';
 import { collectFilterColumns, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { wallTimesAsInstants } from '../../crud/instants.js';
@@ -92,6 +116,10 @@ export interface SitesDoorDeps {
   cache?: SiteReadCache | undefined;
   /** Tests: a lower ceiling than {@link SITE_READS_A_MINUTE}. */
   readsAMinute?: number;
+  /** The server's secret: a form's human check and its limits are keyed under it. */
+  secret: string;
+  /** The writes a site's form makes, as every stranger's row is made. */
+  writes: RecordWriteService;
 }
 
 /**
@@ -132,6 +160,36 @@ export function siteSideOn(settings: SurfaceSettings, address: string, host: str
   const surface = id === null ? null : customerSurfaceOf(settings, address, id);
   if (surface === null || !showsPagesToAnyone(surface)) return { state: 'off' };
   return { state: surface.soon === null ? 'on' : 'soon', surface: surface.id };
+}
+
+/** What a site's form element sends: the values of its fields, and the trap a person never fills. */
+const formBody = z.object({
+  values: z.record(z.string().max(64), z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()])).refine((values) => Object.keys(values).length <= 40),
+  website: z.string().max(500).optional(),
+});
+
+/** The most a site form's send may weigh. */
+const FORM_BODY_LIMIT = 64 * 1024;
+
+/** The key a site form's human check is bound to: the install and the form's element. */
+export function siteFormKeyId(installId: string, element: string): string {
+  return `site:${installId}:${element}`;
+}
+
+/** The key a spent proof is kept under (`adminium_public_proofs.key_id` holds 36): the form's key, hashed. */
+const spentKeyOf = (keyId: string): string => `sit${createHash('sha256').update(keyId).digest('hex').slice(0, 33)}`;
+
+/** A form element of a site: one that writes through an app's `forms` entry (a Landing page's add-on form is not one). */
+function siteFormIn(document: SiteDocument, element: string): Extract<FormElement, { entry: string }> | null {
+  const node = findNode(document, element)?.node;
+  return node !== undefined && node.kind === 'form' && 'entry' in node ? node : null;
+}
+
+/** The entry refused the row: the columns it names, never why. */
+class SiteFormRefused extends Error {
+  constructor(readonly columns: readonly string[]) {
+    super('That form was refused.');
+  }
 }
 
 /** A visitor's list question the entry does not take: said without naming why. */
@@ -391,5 +449,133 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         },
       );
     }
+
+    const proofSecret = proofKey(deps.secret);
+    const capSecret = capKey(deps.secret);
+    const proofs = publicProofsRepo(deps.meta);
+    const marks = formMarksRepo(deps.meta);
+
+    /** A published site's form element and the table it writes, while all of it is open; null otherwise. */
+    async function formOf(appKey: string, element: string) {
+      const dir = siteAppDir(appKey);
+      const document = dir === null ? null : await publishedSite(dir);
+      const form = document === null ? null : siteFormIn(document, element);
+      if (form === null) return null;
+      const scope = await deps.scopes.scopeFor(appKey).catch(() => null);
+      const opened = scope?.forms.get(form.entry);
+      if (scope === null || scope === undefined || opened === undefined) return null;
+      // The business's privacy notice, or the install's own shown one: no form is taken before it is set.
+      if (!(await privacyNoticeReady(deps.meta, scope.installId).catch(() => false))) return null;
+      // Only the columns the entry lets a stranger write: a form naming another never writes.
+      if (form.fields.some((field) => !opened.resource.writable.has(field.column))) return null;
+      for (const setting of opened.resource.requireSetting) {
+        if (!(await deps.switches.isOn(scope.connectionId, setting.table, setting.column, setting.in))) return null;
+      }
+      return { scope, form, opened };
+    }
+
+    const elementParams = z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), element: z.string().min(1).max(64) });
+
+    app.get(`${SITES_API}/:app/forms/:element/challenge`, { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: elementParams } }, async (request, reply) => {
+      if (!(await open(request, request.params.app))) return unavailable(reply);
+      const found = await formOf(request.params.app, request.params.element);
+      // An unknown form still gets a challenge: the send must not tell which forms exist.
+      return issueChallenge(proofSecret, found === null ? 'site:none' : siteFormKeyId(found.scope.installId, found.form.id), 'form', (deps.now ?? Date.now)());
+    });
+
+    app.post(
+      `${SITES_API}/:app/forms/:element`,
+      {
+        bodyLimit: FORM_BODY_LIMIT,
+        config: {
+          rateLimitBucket: 'sites-door',
+          csrf: 'origin',
+          audit: auditExempt('a stranger sending a site form: the row it makes is the record; a stranger is not an actor the audit log names'),
+        },
+        schema: { hide: true, params: elementParams },
+      },
+      async (request, reply) => {
+        const at = (deps.now ?? Date.now)();
+        const appKey = request.params.app;
+        if (!(await open(request, appKey))) return unavailable(reply);
+        if (!counted(appKey)) return reply.status(429).header('retry-after', '60').send({ state: 'busy' });
+        const found = await formOf(appKey, request.params.element);
+        if (found === null) return unavailable(reply);
+        const { scope, form, opened } = found;
+
+        // The human check, bound to this install and this form, spent once.
+        const keyId = siteFormKeyId(scope.installId, form.id);
+        const proved = checkProof(proofSecret, request.headers['x-adminium-proof'], { keyId, purpose: 'form', now: at, difficulty: PROOF_DIFFICULTY });
+        if (!proved.ok || !(await proofs.spend({ id: proved.spendId, keyId: spentKeyOf(keyId), purpose: 'form', expiresAt: proved.expiresAt }, at))) {
+          return reply.status(403).send({ state: 'proof' });
+        }
+        const parsed = formBody.safeParse(request.body);
+        if (!parsed.success) return reply.status(400).send({ state: 'refused', errors: { '*': 'shape' } });
+        // The trap: answered as sent, and nothing written.
+        if (typeof parsed.data.website === 'string' && parsed.data.website.trim() !== '') return { state: 'sent' };
+
+        // Only the form's own fields, each required one filled.
+        const raw: Record<string, unknown> = {};
+        const errors: Record<string, string> = {};
+        const fields = new Map(form.fields.map((field) => [field.column, field]));
+        for (const [column, value] of Object.entries(parsed.data.values)) {
+          if (!fields.has(column)) return reply.status(400).send({ state: 'refused', errors: { '*': 'shape' } });
+          if (value !== null && !(typeof value === 'string' && value.trim() === '')) raw[column] = value;
+        }
+        for (const field of form.fields) if (field.required === true && raw[field.column] === undefined) errors[field.column] = 'required';
+        if (Object.keys(errors).length > 0) return reply.status(400).send({ state: 'refused', errors });
+
+        const view = await deps.viewFor(scope.connectionId);
+        let table: ResolvedTable | undefined;
+        try {
+          table = view?.table(opened.tableId);
+        } catch {
+          table = undefined;
+        }
+        let handle;
+        try {
+          handle = await deps.data(scope.connectionId);
+        } catch {
+          handle = null;
+        }
+        if (view === null || table === undefined || handle === null) return unavailable(reply);
+        // The entry's own rules: only its writable columns and values, then its defaults over whatever was sent.
+        const values = prepareValues(opened.resource, raw, null, 'create', handle.dialect, table.columns);
+        if (values === null) return reply.status(400).send({ state: 'refused', errors: { '*': 'shape' } });
+        const missing = (opened.resource.requires ?? []).find((column) => values[column] === null || values[column] === undefined || (typeof values[column] === 'string' && (values[column] as string).trim() === ''));
+        if (missing !== undefined) return reply.status(400).send({ state: 'refused', errors: { [fields.has(missing) ? missing : '*']: 'required' } });
+
+        const target: WriteTarget = { connectionId: scope.connectionId, view, table, db: handle.db, dialect: handle.dialect };
+        const refusal = (columns: readonly string[]) => {
+          const named = columns.filter((column) => fields.has(column));
+          return { state: 'refused', errors: named.length === 0 ? { '*': 'shape' } : Object.fromEntries(named.map((column) => [column, 'text'])) };
+        };
+        try {
+          const made = await createPublicRow({
+            app: request.server,
+            writes: deps.writes,
+            challenges: marks,
+            capKey: capSecret,
+            target,
+            values,
+            context: { origin: 'public', hops: 0, actor: { kind: 'public', id: null, label: 'Site form' }, request, claimed: null, provedAddress: null },
+            caps: opened.resource.anonymous,
+            // The app's limits, counted for every form that writes through its entry: a site's and a forms add-on's alike.
+            charge: { keyId: `forms:${appKey}`, ref: opened.resource.ref, ip: request.ip },
+            mapError: (error) => {
+              const named = error instanceof ValidationFailedError ? (error.details as { fields?: Record<string, unknown> } | undefined)?.fields : undefined;
+              throw new SiteFormRefused(named === undefined ? [] : Object.keys(named));
+            },
+            now: at,
+          });
+          if (!made.ok && made.why === 'plain-text') return reply.status(400).send(refusal([made.column]));
+          if (!made.ok) return reply.status(429).send({ state: 'too-many' });
+          return { state: 'sent' };
+        } catch (error) {
+          if (error instanceof SiteFormRefused) return reply.status(400).send(refusal(error.columns));
+          throw error;
+        }
+      },
+    );
   };
 }

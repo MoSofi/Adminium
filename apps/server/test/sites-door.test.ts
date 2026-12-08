@@ -17,6 +17,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { HostedSurface } from '../src/cli/surfaces-root.js';
+import { createWriteService } from '../src/crud/write-service.js';
 import { openMetaStore, type MetaStoreHandle } from '../src/meta/store.js';
 import { sitesDoorRoutes, type SitesDoorDeps } from '../src/routes/sites-door/index.js';
 import type { SurfaceSettings } from '../src/surfaces/settings.js';
@@ -81,7 +82,7 @@ async function door(over: Partial<SitesDoorDeps> = {}, rights: readonly string[]
   app.addHook('onResponse', async (request) => {
     seen = request.user;
   });
-  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, scopes: { scopeFor: async () => null }, viewFor: async () => null, data: async () => Promise.reject(new Error('no data here')), switches: { isOn: async () => true }, surfaceSettings: async () => INSTALLED, previewHolds: async () => false, ...over }));
+  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, scopes: { scopeFor: async () => null }, viewFor: async () => null, data: async () => Promise.reject(new Error('no data here')), switches: { isOn: async () => true }, surfaceSettings: async () => INSTALLED, previewHolds: async () => false, secret: TEST_SECRET, writes: createWriteService(), ...over }));
   await app.ready();
   return { app, seen: () => seen };
 }

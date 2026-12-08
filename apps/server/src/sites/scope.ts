@@ -10,16 +10,25 @@
  * reader, so a site shows no column, row or order a key on the same entry
  * would not.
  *
+ * WHAT A SITE MAY WRITE: a site's form writes a row through one of the
+ * app's own entries under the key `forms`, compiled by the forms door's own
+ * `formsResource`, as an answer that becomes a row is. A site form has no
+ * forms add-on to hold it to an hour's cap, so such an entry must carry its
+ * own limits: `anonymous.perIpHour` and `anonymous.perValue`, every writable
+ * text column held to plain text, and no box for texts (a site form draws
+ * none). An entry short of that opens no site form ({@link siteFormUnfit}).
+ *
  * Kept until something installed moves (the installs stamp), as the forms
  * door's scopes are; a read that failed is not kept.
  */
-import { siteKeyReserved, SITE_KEY, validateStoredManifest, type Manifest } from '@adminium/manifest';
+import { formsEntriesOf, siteKeyReserved, SITE_KEY, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
 import { siteEntryDefinition, type PublicAccessEntry } from '../apps/manifest-public.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { tableIdModelOf, tableOfReal, type LooseTableIdModel } from '../installs/table-id.js';
+import { formsResource } from '../forms/scope.js';
 import { definitionToResource } from '../public-api/endpoint.js';
 import { compileScope, type CompiledResource, type InheritedTenantConfig, type PublicScopeDocument } from '../public-api/scope.js';
 
@@ -32,6 +41,29 @@ export interface SiteTable {
   enums: ReadonlyMap<string, readonly string[]>;
 }
 
+/** One table a site's form writes: by the forms entry's name (its table's ref). */
+export interface SiteFormTable {
+  entry: string;
+  tableId: string;
+  /** What the app's forms entry says, read whole. */
+  forms: FormsEntry;
+  /** The entry compiled as the forms door compiles it: a create, and nothing else. */
+  resource: CompiledResource;
+}
+
+/**
+ * Why a forms entry opens no site form, or null when it may: a site form
+ * must be held by the entry's own limits, as no forms add-on holds it.
+ */
+export function siteFormUnfit(entry: FormsEntry, textColumns: ReadonlySet<string>): string | null {
+  if (entry.anonymous.perIpHour === undefined) return 'no anonymous.perIpHour';
+  if (entry.anonymous.perValue === undefined) return 'no anonymous.perValue';
+  if (entry.textConsent.length > 0) return 'a box for texts, which a site form never draws';
+  const plain = new Set(entry.plainText.map((one) => one.column));
+  const loose = entry.writable.find((column) => textColumns.has(column) && !plain.has(column));
+  return loose === undefined ? null : `the text column "${loose}" is not held to plain text`;
+}
+
 /** What one installed site app's site may read. */
 export interface SiteScope {
   appKey: string;
@@ -40,6 +72,8 @@ export interface SiteScope {
   /** The install's zone: a relative filter (`today`) is worked out on it. */
   timezone: string;
   tables: ReadonlyMap<string, SiteTable>;
+  /** The tables its forms may write, of the app's forms entries fit for a site. */
+  forms: ReadonlyMap<string, SiteFormTable>;
 }
 
 export interface SiteScopesDeps {
@@ -83,14 +117,26 @@ export function createSiteScopes(deps: SiteScopesDeps) {
     const inherited = await deps.tenantConfigOf(connectionId);
     const timezone = inherited?.timezone ?? 'UTC';
     const tables = new Map<string, SiteTable>();
-    const scope: SiteScope = { appKey, installId: row.row.id, connectionId, timezone, tables };
+    const forms = new Map<string, SiteFormTable>();
+    const scope: SiteScope = { appKey, installId: row.row.id, connectionId, timezone, tables, forms };
     const entries = siteKeyReserved(manifest) ? (manifest.publicAccess ?? []).filter((entry) => entry.key === SITE_KEY) : [];
-    if (entries.length === 0) return scope;
+    // Only an app that reserves `site` has site forms: under an older floor nothing of its site is read.
+    const formsEntries = siteKeyReserved(manifest) ? formsEntriesOf(manifest) : [];
+    if (entries.length === 0 && formsEntries.length === 0) return scope;
     const model = await deps.modelOf(connectionId);
     const view = await deps.viewFor(connectionId);
     if (model === null || view === null) return scope;
     const snapshot = tableIdModelOf(model);
     const names = await appTablesRepo(deps.meta).realNames(connectionId, appKey);
+    const declaredOf = (ref: string) => manifest.requiredSchema?.tables.find((one) => one.ref === ref)?.columns ?? [];
+    for (const entry of formsEntries) {
+      const real = names[entry.table];
+      const table = real === undefined ? undefined : tableOfReal(snapshot, real);
+      if (table === undefined) continue;
+      const text = new Set(declaredOf(entry.table).flatMap((column) => (column.type === 'text' ? [column.ref] : [])));
+      if (siteFormUnfit(entry, text) !== null) continue;
+      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`) });
+    }
     const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
     const resources = [];
     for (const entry of entries as readonly PublicAccessEntry[]) {
@@ -106,7 +152,7 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       const ref = refOf(entry.table);
       const definition = siteEntryDefinition(manifest, entry, ref, table.id, resolved.primaryKey);
       resources.push(definitionToResource(ref, definition, ['GET'], resolved));
-      const declared = manifest.requiredSchema?.tables.find((one) => one.ref === entry.table)?.columns ?? [];
+      const declared = declaredOf(entry.table);
       const enums = new Map(declared.flatMap((column) => (column.type === 'enum' && Array.isArray(column.enum) ? [[column.ref, [...column.enum]] as const] : [])));
       found.push({ entry: entry.table, tableId: table.id, ref, enums });
     }

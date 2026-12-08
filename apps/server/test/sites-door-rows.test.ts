@@ -22,6 +22,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import type { HostedSurface } from '../src/cli/surfaces-root.js';
+import { createWriteService } from '../src/crud/write-service.js';
 import type { LooseTableIdModel } from '../src/installs/table-id.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { createSwitches } from '../src/public-api/switches.js';
@@ -30,6 +31,7 @@ import { useSites } from '../src/sites/document.js';
 import { createSiteReadCache, SITE_READ_MS } from '../src/sites/read-cache.js';
 import { createSiteScopes } from '../src/sites/scope.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { TEST_SECRET } from './cli-helpers.js';
 import { shopManifest } from './fixtures/cards-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
 
@@ -143,6 +145,8 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
         switches: createSwitches(async (connectionId) => (await h.manager.data(connectionId)).db),
         surfaceSettings: async () => ({ apps: {}, domains: {}, statuses: { [surface.appKey]: 'installed' } }),
         previewHolds: async () => false,
+        secret: TEST_SECRET,
+        writes: createWriteService(),
         ...(cache ? { cache: createSiteReadCache({ now: () => clock }) } : {}),
       }),
     );

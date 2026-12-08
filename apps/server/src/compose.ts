@@ -4716,6 +4716,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       surfaceSettings: async () => (app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()),
       previewHolds: async (request, address, surface) => app.hasDecorator('comingSoon') && (await app.comingSoon.previewHolds(request, address, surface)),
       cache: siteReads,
+      secret: env.ADMINIUM_SECRET,
+      writes: recordWrites,
     }),
   );
   // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).
