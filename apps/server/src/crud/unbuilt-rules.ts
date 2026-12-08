@@ -362,6 +362,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A table an app opens to a chat's question left outside hours: the public API never serves it (no key of that name is
   // made, and the install plans no endpoint for it: apps/manifest-public.ts), and only a chat add-on's door writes through it.
   'publicAccess.chat',
+  // What an app's site shows: the public API never serves it (no key of that name is made), only the site door reads it
+  // (sites/scope.ts).
+  'publicAccess.site',
   // An add-on's live chat: its tables are written by the chat door alone (routes/chat-door, chat/store.ts).
   'addOn.chat',
   // A kind's consent purpose and a survey's link: read by the outbox sender (outbox/sender.ts `prepare`, outbox/survey-link.ts).
