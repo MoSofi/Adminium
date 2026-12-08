@@ -201,7 +201,9 @@ function assetStrings(value: unknown, path: (string | number)[] = []): (string |
 export function parseSources(text: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const raw of text.split(/\r?\n/u)) {
-    const hash = raw.indexOf('#');
+    // A comment starts a line or follows a space: a `#` inside a URL (`<tarball>#package/files/x.woff2`, the form
+    // `use_font` and `skin new` write) is part of it.
+    const hash = raw.search(/(?:^|\s)#/u);
     const line = (hash === -1 ? raw : raw.slice(0, hash)).trim();
     if (line === '') continue;
     const [file, url] = line.split(/\s+/u);

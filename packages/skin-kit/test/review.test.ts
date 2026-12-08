@@ -231,6 +231,10 @@ describe('reviewSkin, the catalog', () => {
 describe('the helpers', () => {
   it('reads SOURCES.txt', () => {
     expect([...parseSources('# a\nfonts/a.woff2  https://x/a.woff2 # comment\n\nfonts/b.woff2\n')]).toEqual([['fonts/a.woff2', 'https://x/a.woff2']]);
+    // A `#` inside the URL (a file in an npm tarball) is part of it.
+    expect([...parseSources('fonts/k.woff2 https://registry.npmjs.org/@fontsource/kalam/-/kalam-5.3.1.tgz#package/files/kalam-latin-700-normal.woff2 # Kalam\n')]).toEqual([
+      ['fonts/k.woff2', 'https://registry.npmjs.org/@fontsource/kalam/-/kalam-5.3.1.tgz#package/files/kalam-latin-700-normal.woff2'],
+    ]);
   });
   it('finds Adminium behind lookalikes, and not in ordinary words', () => {
     for (const s of ['Adminium', 'ADMIN1UM', 'Ａｄｍｉｎｉｕｍ', 'Adrninium', 'a.d.m.i.n.i.u.m', 'Admíníum']) expect(namesAdminium(s), s).toBe(true);
