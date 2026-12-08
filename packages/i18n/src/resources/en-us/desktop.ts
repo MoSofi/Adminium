@@ -269,7 +269,13 @@ export default {
     "updateRestart": "Restart Now",
     "updateErrorTitle": "Couldn’t check for updates",
     "updateErrorDetail": "Check your internet connection and try again.",
-    "updateDownloadFailedTitle": "The update couldn’t be downloaded"
+    "updateDownloadFailedTitle": "The update couldn’t be downloaded",
+    "remixTitle": "Remix {template} by {author}?",
+    "remixDetail": "Published by {author}, reviewed and approved by Adminium. The remix is a copy of your own in this project.",
+    "remixYes": "Remix",
+    "remixNo": "Cancel",
+    "remixFailedTitle": "The template couldn’t be opened",
+    "remixOpenProject": "Open a project in Adminium Designer, then open the link again."
   },
   "export": {
     "pick": "Open a project",

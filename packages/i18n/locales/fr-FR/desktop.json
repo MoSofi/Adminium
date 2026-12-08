@@ -259,7 +259,13 @@
     "updateRestart": "Redémarrer maintenant",
     "updateErrorTitle": "Impossible de rechercher des mises à jour",
     "updateErrorDetail": "Vérifiez votre connexion Internet et réessayez.",
-    "updateDownloadFailedTitle": "La mise à jour n’a pas pu être téléchargée"
+    "updateDownloadFailedTitle": "La mise à jour n’a pas pu être téléchargée",
+    "remixTitle": "Remixer {template} de {author} ?",
+    "remixDetail": "Publié par {author}, vérifié et approuvé par Adminium. Le remix est votre propre copie dans ce projet.",
+    "remixYes": "Remixer",
+    "remixNo": "Annuler",
+    "remixFailedTitle": "Impossible d’ouvrir le modèle",
+    "remixOpenProject": "Ouvrez un projet dans Adminium Designer, puis ouvrez à nouveau le lien."
   },
   "export": {
     "pick": "Ouvrir un projet",

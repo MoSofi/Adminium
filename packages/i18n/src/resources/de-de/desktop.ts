@@ -269,7 +269,13 @@ export default {
     "updateRestart": "Jetzt neu starten",
     "updateErrorTitle": "Updates konnten nicht geprüft werden",
     "updateErrorDetail": "Prüfe die Internetverbindung und versuche es erneut.",
-    "updateDownloadFailedTitle": "Das Update konnte nicht geladen werden"
+    "updateDownloadFailedTitle": "Das Update konnte nicht geladen werden",
+    "remixTitle": "{template} von {author} remixen?",
+    "remixDetail": "Veröffentlicht von {author}, von Adminium geprüft und freigegeben. Der Remix ist deine eigene Kopie in diesem Projekt.",
+    "remixYes": "Remixen",
+    "remixNo": "Abbrechen",
+    "remixFailedTitle": "Die Vorlage konnte nicht geöffnet werden",
+    "remixOpenProject": "Öffne ein Projekt in Adminium Designer und öffne den Link dann noch einmal."
   },
   "export": {
     "pick": "Projekt öffnen",
