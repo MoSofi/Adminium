@@ -20,7 +20,7 @@
  * The shipped Pages editor's words are kept where they name the same thing.
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, Check, CircleAlert, Copy, Ellipsis, ExternalLink, Eye, Globe, Info, Languages, Layers, Lock, LoaderCircle, MessagesSquare, Redo2, RotateCw, SlidersHorizontal, Sparkles, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, Copy, Ellipsis, ExternalLink, Eye, Globe, Info, Languages, Layers, LoaderCircle, MessagesSquare, Redo2, RotateCw, SlidersHorizontal, Sparkles, TriangleAlert, Undo2 } from 'lucide-react';
 import type { AddOnLandingCanvasProps, AddOnLandingPageRow } from '@adminium/add-on-contracts/runtime';
 import { aiMarked, findNode, wordText, type SiteDocument, type SiteNode } from '@adminium/site';
 import { SiteView } from '@adminium/site/render';
@@ -33,6 +33,7 @@ import { BTN, BTN_PRI, BTN_SEC } from '../PublishBar.js';
 import { SiteCanvas } from '../SiteCanvas.js';
 import { useCanvasView } from '../useCanvasView.js';
 import { draftOps, openLanding, publishProblems, sealProblem, type PublishProblem } from './landingDoc.js';
+import { LayersTree } from '../panels/LayersTree.js';
 import { useLandingSave } from './useLandingSave.js';
 
 type RightTab = 'milo' | 'style';
@@ -244,7 +245,17 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
       ))}
     </div>
   );
-  const outline = <Outline doc={doc.document} language={language} selected={view.selected} onSelect={view.select} />;
+  const outline = (
+    <LayersTree
+      doc={doc}
+      view={view}
+      page={page?.id ?? ''}
+      language={language}
+      readOnly={readOnly}
+      aiLabel={t('designer:canvas.landing.mark', 'Milo · check')}
+      lockedChrome={{ header: t('designer:canvas.landing.header', 'Page header'), footer: t('designer:canvas.landing.footer', 'Page footer'), locked: t('designer:canvas.landing.locked', 'Locked') }}
+    />
+  );
 
   const previewArea =
     preview && page !== undefined
@@ -552,39 +563,6 @@ function PublishPop(props: { pop: Exclude<Pop, null>; address: string; problems:
         </>
       )}
     </div>
-  );
-}
-
-/** Layers in landing mode: the page's sections and what they hold, the server's header and footer, locked (the page can't change them). */
-function Outline(props: { doc: SiteDocument; language: string; selected: string | null; onSelect: (id: string) => void }): ReactNode {
-  const page = props.doc.pages[0];
-  const locked = (label: string) => (
-    <li role="treeitem" aria-selected="false" aria-disabled="true" className="flex min-h-8 items-center gap-2 px-3 text-[12.5px] font-semibold text-fg-muted">
-      <Lock aria-hidden="true" className="size-3.5" />
-      <span className="flex-1">{label}</span>
-      <span className="text-[11px]">{t('designer:canvas.landing.locked', 'Locked')}</span>
-    </li>
-  );
-  const item = (node: SiteNode, depth: number): ReactNode => (
-    <li key={node.id} role="treeitem" aria-level={depth + 1} aria-selected={props.selected === node.id} className="list-none">
-      <button
-        type="button"
-        onClick={() => props.onSelect(node.id)}
-        className={`flex min-h-8 w-full items-center gap-2 rounded-lg ps-[var(--adm-pad)] pe-2 text-start text-[12.5px] font-semibold ${props.selected === node.id ? 'bg-accent-soft text-fg' : 'text-fg hover:bg-surface-2'}`}
-        style={{ '--adm-pad': `${12 + depth * 14}px` }}
-      >
-        <span className="min-w-0 flex-1 truncate">{nodeChip(node)}</span>
-        {node.ai === true ? <Sparkles aria-label={t('designer:canvas.landing.mark', 'Milo · check')} className="size-3 shrink-0 text-info" /> : null}
-      </button>
-      {depth === 0 && 'children' in node && node.children.length > 0 ? <ul role="group" className="m-0 p-0">{node.children.map((child) => item(child, 1))}</ul> : null}
-    </li>
-  );
-  return (
-    <ul role="tree" aria-label={t('designer:canvas.landing.layers', 'Layers')} className="m-0 flex flex-col gap-0.5 p-2">
-      {locked(t('designer:canvas.landing.header', 'Page header'))}
-      {page?.sections.length === 0 ? <li className="px-3 py-2 text-[12.5px] text-fg-muted">{t('designer:canvas.landing.noSections', 'No sections yet.')}</li> : page?.sections.map((section) => item(section, 0))}
-      {locked(t('designer:canvas.landing.footer', 'Page footer'))}
-    </ul>
   );
 }
 

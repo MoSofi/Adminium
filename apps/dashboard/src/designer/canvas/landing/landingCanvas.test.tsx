@@ -188,6 +188,6 @@ describe('Milo', () => {
     expect(posted[0]).toMatchObject({ path: '/api/v1/landing/pages/draft', body: { description: 'An open day', language: 'en', pageKey: 'spring' } });
     await waitFor(() => expect(screen.getByText('Milo drafted the page. Check each section.')).toBeTruthy());
     expect(screen.getByText(/Milo left out quotes/)).toBeTruthy();
-    expect(screen.getAllByLabelText('Milo · check').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('treeitem').filter((item) => item.getAttribute('aria-label')?.endsWith('Milo · check')).length).toBeGreaterThan(0);
   });
 });
