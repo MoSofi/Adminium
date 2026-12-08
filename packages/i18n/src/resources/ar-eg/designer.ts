@@ -1865,7 +1865,9 @@ export default {
       "systemFont": "{family} · خط الزائر نفسه",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "اختيرت {picture}.",
-      "choosingPage": "اختر الصورة التي يعرضها رابط مُشارك لهذه الصفحة."
+      "choosingPage": "اختر الصورة التي يعرضها رابط مُشارك لهذه الصفحة.",
+      "choosingElement": "اختر الصورة التي تظهر مكانها. يبقى نصها البديل.",
+      "usePicture": "استخدم {picture}"
     },
     "left": {
       "site": "الموقع",
@@ -1989,7 +1991,8 @@ export default {
       "alt": "النص البديل",
       "decorative": "زخرفية",
       "resetOne": "أعد إلى سطح المكتب: {what}",
-      "reset": "أعد إلى سطح المكتب"
+      "reset": "أعد إلى سطح المكتب",
+      "swapPicture": "استبدل الصورة"
     },
     "theme": {
       "system": "خط الزائر",
@@ -2075,6 +2078,14 @@ export default {
     "previewLine": "معاينة كزائر: ما يراه الزوار الآن · نُشر {when}",
     "pva": "معاينة كزائر",
     "notPublished": "لم يُنشر شيء بعد: لا يرى الزوار أي موقع.",
-    "askDesigner": "اسأل المصمّم"
+    "askDesigner": "اسأل المصمّم",
+    "save": {
+      "saved": "حُفظ",
+      "saving": "جارٍ الحفظ…",
+      "failed": "تعذّر الحفظ. تغييراتك محفوظة هنا.",
+      "conflict": "تغيّر الموقع في مكان آخر. أعد تحميله لتتابع."
+    },
+    "siteMissing": "تعذّرت قراءة موقع هذه الجلسة. اطلب من المصمّم أن يتحقق منه.",
+    "siteLoading": "جارٍ فتح الموقع…"
   }
 } as const;

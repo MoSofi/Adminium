@@ -1865,7 +1865,9 @@ export default {
       "systemFont": "{family} · den besøgendes egen",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "{picture} valgt.",
-      "choosingPage": "Vælg det billede, et delt link til denne side viser."
+      "choosingPage": "Vælg det billede, et delt link til denne side viser.",
+      "choosingElement": "Vælg det billede, der skal vises i stedet. Alt-teksten bliver.",
+      "usePicture": "Brug {picture}"
     },
     "left": {
       "site": "Websted",
@@ -1989,7 +1991,8 @@ export default {
       "alt": "Alternativ tekst",
       "decorative": "Dekorativ",
       "resetOne": "Nulstil til Computer: {what}",
-      "reset": "Nulstil til Computer"
+      "reset": "Nulstil til Computer",
+      "swapPicture": "Skift billedet"
     },
     "theme": {
       "system": "Den besøgendes egen",
@@ -2075,6 +2078,14 @@ export default {
     "previewLine": "Vis som besøgende: det besøgende ser nu · udgivet {when}",
     "pva": "Vis som besøgende",
     "notPublished": "Intet er udgivet endnu: besøgende ser intet websted.",
-    "askDesigner": "Spørg Designeren"
+    "askDesigner": "Spørg Designeren",
+    "save": {
+      "saved": "Gemt",
+      "saving": "Gemmer…",
+      "failed": "Kunne ikke gemme. Dine ændringer er bevaret her.",
+      "conflict": "Webstedet er ændret et andet sted. Genindlæs det for at fortsætte."
+    },
+    "siteMissing": "Denne sessions websted kan ikke læses. Bed Designeren om at tjekke det.",
+    "siteLoading": "Åbner webstedet…"
   }
 } as const;

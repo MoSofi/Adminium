@@ -1865,7 +1865,9 @@ export default {
       "systemFont": "{family} · die der Besucher",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "{picture} gewählt.",
-      "choosingPage": "Wähle das Bild, das ein geteilter Link auf diese Seite zeigt."
+      "choosingPage": "Wähle das Bild, das ein geteilter Link auf diese Seite zeigt.",
+      "choosingElement": "Wähle das Bild, das an seiner Stelle stehen soll. Sein Alternativtext bleibt.",
+      "usePicture": "{picture} verwenden"
     },
     "left": {
       "site": "Website",
@@ -1989,7 +1991,8 @@ export default {
       "alt": "Alternativtext",
       "decorative": "Dekorativ",
       "resetOne": "Auf Desktop zurücksetzen: {what}",
-      "reset": "Auf Desktop zurücksetzen"
+      "reset": "Auf Desktop zurücksetzen",
+      "swapPicture": "Bild austauschen"
     },
     "theme": {
       "system": "Die der Besucher",
@@ -2075,6 +2078,14 @@ export default {
     "previewLine": "Vorschau als Besucher: was Besucher jetzt sehen · veröffentlicht {when}",
     "pva": "Vorschau als Besucher",
     "notPublished": "Noch nichts veröffentlicht: Besucher sehen keine Website.",
-    "askDesigner": "Den Designer fragen"
+    "askDesigner": "Den Designer fragen",
+    "save": {
+      "saved": "Gespeichert",
+      "saving": "Wird gespeichert…",
+      "failed": "Speichern fehlgeschlagen. Deine Änderungen bleiben hier erhalten.",
+      "conflict": "Die Website wurde anderswo geändert. Lade sie neu, um weiterzumachen."
+    },
+    "siteMissing": "Die Website dieser Sitzung kann nicht gelesen werden. Bitte den Designer, sie zu prüfen.",
+    "siteLoading": "Website wird geöffnet…"
   }
 } as const;

@@ -1855,7 +1855,9 @@
       "systemFont": "{family} · 访客自己的",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "已选择{picture}。",
-      "choosingPage": "选择分享此页面链接时显示的图片。"
+      "choosingPage": "选择分享此页面链接时显示的图片。",
+      "choosingElement": "选择要显示在此处的图片。其替代文字保持不变。",
+      "usePicture": "使用{picture}"
     },
     "left": {
       "site": "网站",
@@ -1979,7 +1981,8 @@
       "alt": "替代文字",
       "decorative": "装饰性",
       "resetOne": "重置为桌面：{what}",
-      "reset": "重置为桌面"
+      "reset": "重置为桌面",
+      "swapPicture": "替换图片"
     },
     "theme": {
       "system": "访客自己的字体",
@@ -2065,6 +2068,14 @@
     "previewLine": "以访客身份预览：访客现在看到的内容 · 发布于 {when}",
     "pva": "以访客身份预览",
     "notPublished": "尚未发布任何内容：访客看不到网站。",
-    "askDesigner": "询问设计器"
+    "askDesigner": "询问设计器",
+    "save": {
+      "saved": "已保存",
+      "saving": "正在保存…",
+      "failed": "无法保存。你的更改仍保留在这里。",
+      "conflict": "网站已在别处更改。请重新加载后继续。"
+    },
+    "siteMissing": "无法读取此会话的网站。请让设计器检查。",
+    "siteLoading": "正在打开网站…"
   }
 }

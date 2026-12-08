@@ -1865,7 +1865,9 @@ export default {
       "systemFont": "{family} · celle du visiteur",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "{picture} choisie.",
-      "choosingPage": "Choisissez l’image qu’affiche un lien partagé vers cette page."
+      "choosingPage": "Choisissez l’image qu’affiche un lien partagé vers cette page.",
+      "choosingElement": "Choisissez l’image à afficher à sa place. Son texte alternatif est conservé.",
+      "usePicture": "Utiliser {picture}"
     },
     "left": {
       "site": "Site",
@@ -1989,7 +1991,8 @@ export default {
       "alt": "Texte alternatif",
       "decorative": "Décorative",
       "resetOne": "Rétablir comme sur Ordinateur : {what}",
-      "reset": "Rétablir comme sur Ordinateur"
+      "reset": "Rétablir comme sur Ordinateur",
+      "swapPicture": "Remplacer l’image"
     },
     "theme": {
       "system": "Celle du visiteur",
@@ -2075,6 +2078,14 @@ export default {
     "previewLine": "Aperçu visiteur : ce que les visiteurs voient maintenant · publié {when}",
     "pva": "Aperçu visiteur",
     "notPublished": "Rien n’est encore publié : les visiteurs ne voient aucun site.",
-    "askDesigner": "Demander au Designer"
+    "askDesigner": "Demander au Designer",
+    "save": {
+      "saved": "Enregistré",
+      "saving": "Enregistrement…",
+      "failed": "Impossible d’enregistrer. Vos modifications restent ici.",
+      "conflict": "Le site a changé ailleurs. Rechargez-le pour continuer."
+    },
+    "siteMissing": "Le site de cette session est illisible. Demandez au Designer de le vérifier.",
+    "siteLoading": "Ouverture du site…"
   }
 } as const;

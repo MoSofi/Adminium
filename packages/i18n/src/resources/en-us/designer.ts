@@ -1865,7 +1865,9 @@ export default {
       "systemFont": "{family} · the visitor’s own",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "{picture} chosen.",
-      "choosingPage": "Choose the picture a shared link to this page shows."
+      "choosingPage": "Choose the picture a shared link to this page shows.",
+      "choosingElement": "Choose the picture to show in its place. Its alt text stays.",
+      "usePicture": "Use {picture}"
     },
     "left": {
       "site": "Site",
@@ -1989,7 +1991,8 @@ export default {
       "alt": "Alt text",
       "decorative": "Decorative",
       "resetOne": "Reset to Desktop: {what}",
-      "reset": "Reset to Desktop"
+      "reset": "Reset to Desktop",
+      "swapPicture": "Swap the picture"
     },
     "theme": {
       "system": "The visitor’s own",
@@ -2075,6 +2078,14 @@ export default {
     "previewLine": "Preview as visitor: what visitors see now · published {when}",
     "pva": "Preview as visitor",
     "notPublished": "Nothing is published yet: visitors see no site.",
-    "askDesigner": "Ask the Designer"
+    "askDesigner": "Ask the Designer",
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "failed": "Couldn’t save. Your changes are kept here.",
+      "conflict": "The site changed elsewhere. Reload it to go on."
+    },
+    "siteMissing": "This session’s site can’t be read. Ask the Designer to check it.",
+    "siteLoading": "Opening the site…"
   }
 } as const;

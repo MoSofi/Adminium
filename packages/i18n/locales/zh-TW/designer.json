@@ -1855,7 +1855,9 @@
       "systemFont": "{family} · 訪客自己的",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "已選擇{picture}。",
-      "choosingPage": "選擇分享此頁面連結時顯示的圖片。"
+      "choosingPage": "選擇分享此頁面連結時顯示的圖片。",
+      "choosingElement": "選擇要顯示在此處的圖片。其替代文字保持不變。",
+      "usePicture": "使用{picture}"
     },
     "left": {
       "site": "網站",
@@ -1979,7 +1981,8 @@
       "alt": "替代文字",
       "decorative": "裝飾性",
       "resetOne": "重設為桌面：{what}",
-      "reset": "重設為桌面"
+      "reset": "重設為桌面",
+      "swapPicture": "替換圖片"
     },
     "theme": {
       "system": "訪客自己的字型",
@@ -2065,6 +2068,14 @@
     "previewLine": "以訪客身分預覽：訪客現在看到的內容 · 發布於 {when}",
     "pva": "以訪客身分預覽",
     "notPublished": "尚未發布任何內容：訪客看不到網站。",
-    "askDesigner": "詢問設計工具"
+    "askDesigner": "詢問設計工具",
+    "save": {
+      "saved": "已儲存",
+      "saving": "正在儲存…",
+      "failed": "無法儲存。你的變更仍保留在這裡。",
+      "conflict": "網站已在別處變更。請重新載入後繼續。"
+    },
+    "siteMissing": "無法讀取此工作階段的網站。請讓設計器檢查。",
+    "siteLoading": "正在開啟網站…"
   }
 }

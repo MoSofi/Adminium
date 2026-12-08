@@ -1855,7 +1855,9 @@
       "systemFont": "{family} · návštěvníkovo vlastní",
       "oflFont": "{family} · SIL OFL 1.1",
       "chosen": "Vybráno: {picture}.",
-      "choosingPage": "Vyberte obrázek, který ukáže sdílený odkaz na tuto stránku."
+      "choosingPage": "Vyberte obrázek, který ukáže sdílený odkaz na tuto stránku.",
+      "choosingElement": "Vyberte obrázek, který se zobrazí místo něj. Jeho alternativní text zůstane.",
+      "usePicture": "Použít {picture}"
     },
     "left": {
       "site": "Web",
@@ -1979,7 +1981,8 @@
       "alt": "Alternativní text",
       "decorative": "Dekorativní",
       "resetOne": "Vrátit podle zobrazení Počítač: {what}",
-      "reset": "Vrátit podle zobrazení Počítač"
+      "reset": "Vrátit podle zobrazení Počítač",
+      "swapPicture": "Vyměnit obrázek"
     },
     "theme": {
       "system": "Písmo návštěvníka",
@@ -2065,6 +2068,14 @@
     "previewLine": "Náhled pro návštěvníky: co návštěvníci vidí teď · zveřejněno {when}",
     "pva": "Náhled pro návštěvníky",
     "notPublished": "Zatím není nic zveřejněno: návštěvníci nevidí žádný web.",
-    "askDesigner": "Zeptat se Designeru"
+    "askDesigner": "Zeptat se Designeru",
+    "save": {
+      "saved": "Uloženo",
+      "saving": "Ukládání…",
+      "failed": "Nepodařilo se uložit. Vaše změny tu zůstávají.",
+      "conflict": "Web se změnil jinde. Načtěte ho znovu a pokračujte."
+    },
+    "siteMissing": "Web této relace nelze načíst. Požádejte Designer, ať ho zkontroluje.",
+    "siteLoading": "Otevírání webu…"
   }
 }
