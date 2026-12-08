@@ -179,6 +179,22 @@ export type DesignerCard =
       /** The person approved a template plan: what is asked is what was not on it. */
       planned: boolean;
     }
+  | {
+      id: string;
+      /**
+       * A site's change that shows more to anyone (`site/tools.ts`, `set_access_entry`): a table opened to the site, more
+       * of its columns, or rows its filters no longer keep back. Every word is the server's: the table and its columns
+       * by their refs, with the labels the app gives them. Asked whatever the model was told; no is the safe answer.
+       */
+      type: 'site-reach';
+      table: { ref: string; label: string };
+      /** The columns anyone would newly see: all the entry shows when it opens the table. */
+      columns: { ref: string; label: string }[];
+      /** The table was shown to nobody before. */
+      opens: boolean;
+      /** Rows that were kept back may be shown. */
+      rows: boolean;
+    }
   /** The plan for building from an HTML site, asked before anything is written (see `html-import/plan.ts`). */
   | ({ id: string } & HtmlPlanRequest)
   | {
@@ -208,6 +224,8 @@ export type CardAnswer =
   /** Yes: keep the picture on its screen. */
   | { type: 'keep-spot'; accept: boolean }
   | { type: 'access-change'; accept: boolean }
+  /** Yes: the site shows it to anyone. */
+  | { type: 'site-reach'; accept: boolean }
   | HtmlPlanAnswer
   | { type: 'removal'; accept: boolean };
 
