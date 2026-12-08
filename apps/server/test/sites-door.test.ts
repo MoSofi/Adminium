@@ -170,7 +170,7 @@ describe('the site door', () => {
     expect(await ask(mapped, 'SHOP.example.com:80')).toBe(200);
     expect(await ask(mapped, 'trade.example.com')).toBe(404);
     expect(await ask(mapped, 'gone.example.com')).toBe(404);
-    // SEC-19: a host mapped to anything else answers for no other install.
+    // A host mapped to anything else answers for no other install.
     expect(await ask(mapped, 'staff.example.com')).toBe(404);
     expect(await ask(mapped, 'other.example.com')).toBe(404);
     expect(await ask(mapped, 'pages.example.com')).toBe(404);

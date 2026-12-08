@@ -154,7 +154,7 @@ function siteReads(now: () => number, most: number) {
 /**
  * Whether an install's customer side answers a stranger on this host: the
  * install is installed with its customer side on; a mapped host is mapped to
- * this very side (SEC-19); the surface the host serves is on, open to anyone
+ * this very side; the surface the host serves is on, open to anyone
  * and live. Coming soon is told apart, as only the owner's preview opens it.
  */
 export function siteSideOn(settings: SurfaceSettings, address: string, host: string | undefined): { state: 'off' } | { state: 'on' | 'soon'; surface: string } {
@@ -226,7 +226,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
   return async (app) => {
     tagRoutes(app, 'public');
     strangerDoor(app);
-    // Only the document keeps a preview's session: rows are read as a stranger's, `?preview=1` or not (SEC-21).
+    // Only the document keeps a preview's session: rows are read as a stranger's, `?preview=1` or not.
     app.addHook('onRequest', async (request) => {
       if (request.routeOptions.url !== `${SITES_API}/:app/site`) letGo(request);
     });
