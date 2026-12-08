@@ -1837,7 +1837,7 @@ export default {
       "addLanguage": "添加语言",
       "added": "已添加{language}。",
       "removed": "已移除{language}。",
-      "missing": "{language}缺少 {count} 个词：访客在那里看到{first}的词。",
+      "missing": "{language}缺少 {count, plural, other {# 个词}}：访客在那里看到{first}的词。",
       "iconLogo": "图标和标志",
       "change": "更改{what}",
       "changeShort": "更改",
