@@ -797,6 +797,10 @@ export const SETTINGS_REGISTRY = {
   'addOns.catalogEnabled': def(z.boolean(), true, 'List and install add-ons from adminium.dev (an outbound call)', P),
   // The app catalog's own switch (two switches, not one), on the same terms.
   'apps.catalogEnabled': def(z.boolean(), true, 'List and install apps from adminium.dev (an outbound call)', P),
+  // The templates list's own switch, on the same terms. Asked only when someone
+  // opens the list or remixes a template, never in the background, so an
+  // upgraded install needs no stored `false` to stay quiet.
+  'templates.catalogEnabled': def(z.boolean(), true, 'List and remix templates from adminium.dev (an outbound call)', P),
   // ── NOT portable ──────────────────────────────────────────────────────────
   // Everything below identifies THIS instance, records that something already
   // happened to it, or answers a question about the MACHINE it runs on. A
