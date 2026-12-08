@@ -107,6 +107,22 @@ const publicContentReply = z.object({
   data: z.object({
     at: z.number(),
     sides: z.array(z.object({ appKey: z.string(), path: z.string(), files: z.array(publicFile), truncated: z.boolean() })),
+    /** The published sites (`operator/public-content.ts` `PublicSite`): a site app's folder is never a side. */
+    sites: z
+      .array(
+        z.object({
+          appKey: z.string(),
+          mount: z.string(),
+          hosts: z.array(z.string()),
+          rev: z.number(),
+          words: z.record(z.string(), z.record(z.string(), z.unknown())),
+          pages: z.array(z.object({ id: z.string(), address: z.string() })),
+          links: z.array(z.string()),
+          pictures: z.array(z.object({ src: z.string(), sha256: z.string().nullable() })),
+          forms: z.array(z.object({ element: z.string(), entry: z.string(), fields: z.array(z.object({ column: z.string(), kind: z.string(), required: z.boolean() })) })),
+        }),
+      )
+      .optional(),
     forms: z.array(z.object({ slug: z.string(), addOn: z.string(), form: z.unknown() })),
     pages: z.array(
       z.object({

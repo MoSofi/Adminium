@@ -7,7 +7,7 @@
  * container answers nothing, and asking wakes it. So an awake instance also
  * says, on its own, what the operator's control service must know:
  *
- *   public-page.changed     a customer side, a live form or a live landing page, as strangers get it now
+ *   public-page.changed     a customer side, a live form, a live landing page or a published site, as strangers get it now
  *   super-admin.signed-in   when, and from which address
  *   email.cap-reached       a cap of the operator's mail relay held mail back
  *   storage.over-80         the data folder, or a database, crossed 80% of its cap
@@ -75,7 +75,7 @@ import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { pinnedFetch } from '../net/pinned-fetch.js';
 import { SUPER_ADMIN_SLUG } from '../rbac/resolver.js';
 import type { SizeCapEvent } from '../trial/size-cap.js';
-import { buildPublicContent, publicPageOf, type PublicPage, type PublicPagesSource, type PublicSide } from './public-content.js';
+import { buildPublicContent, publicPageOf, publicSiteOf, type PublicPage, type PublicPagesSource, type PublicSide, type PublicSite } from './public-content.js';
 import { onPublicFilesChanged } from './public-signal.js';
 
 /** The queue's kind for an event. */
@@ -149,6 +149,7 @@ const publicItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('side'), appKey: z.string().min(1).max(200) }),
   z.object({ kind: z.literal('form'), slug: z.string().min(1).max(200) }),
   z.object({ kind: z.literal('page'), slug: z.string().min(1).max(200) }),
+  z.object({ kind: z.literal('site'), appKey: z.string().min(1).max(200) }),
 ]);
 type PublicItem = z.infer<typeof publicItem>;
 
@@ -289,6 +290,8 @@ export interface OperatorEventsOptions {
   forms: PublicFormsSource | null;
   /** The live landing pages, as the pages door serves them; absent or null, none. */
   pages?: PublicPagesSource | null | undefined;
+  /** The hosts mapped to a site app's customer side; absent, a published site says none. */
+  siteHosts?: ((appKey: string) => Promise<readonly string[]>) | undefined;
   /** Whether a table is a forms add-on's forms table: a write to it may publish or change a form. */
   formsTable?: ((connectionId: string, tableId: string) => Promise<boolean>) | undefined;
   /** Whether a table is a landing pages add-on's pages table: a write to it may publish, change or take down a page. */
@@ -312,6 +315,13 @@ async function sideNow(opts: OperatorEventsOptions, appKey: string): Promise<Pub
   return content.sides[0] ?? { appKey, removed: true };
 }
 
+/** A published site as strangers get it now, or that it is gone. */
+async function siteNow(opts: OperatorEventsOptions, appKey: string): Promise<PublicSite | { appKey: string; removed: true }> {
+  const surface = opts.surfaces().find((one) => one.side === 'customer' && one.site === true && one.appKey === appKey);
+  const site = surface === undefined ? null : await publicSiteOf(surface, (await opts.siteHosts?.(appKey).catch(() => [])) ?? []);
+  return site ?? { appKey, removed: true };
+}
+
 /** A form as strangers get it now, or that it is gone. */
 async function formNow(opts: OperatorEventsOptions, slug: string): Promise<{ slug: string; addOn: string; form: unknown } | { slug: string; removed: true }> {
   if (opts.forms === null) return { slug, removed: true };
@@ -333,9 +343,11 @@ async function eventData(opts: OperatorEventsOptions, payload: OperatorEventPayl
     case 'public-page.changed':
       return payload.item.kind === 'side'
         ? { side: await sideNow(opts, payload.item.appKey) }
-        : payload.item.kind === 'form'
-          ? { form: await formNow(opts, payload.item.slug) }
-          : { page: await pageNow(opts, payload.item.slug) };
+        : payload.item.kind === 'site'
+          ? { site: await siteNow(opts, payload.item.appKey) }
+          : payload.item.kind === 'form'
+            ? { form: await formNow(opts, payload.item.slug) }
+            : { page: await pageNow(opts, payload.item.slug) };
     case 'super-admin.signed-in':
       return { ip: payload.ip };
     case 'email.cap-reached':
@@ -478,7 +490,7 @@ interface Told {
   fingerprint: string | null;
 }
 
-const itemKey = (item: PublicItem): string => (item.kind === 'side' ? `side:${item.appKey}` : `${item.kind}:${item.slug}`);
+const itemKey = (item: PublicItem): string => (item.kind === 'side' || item.kind === 'site' ? `${item.kind}:${item.appKey}` : `${item.kind}:${item.slug}`);
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex');
 const storageKey = (event: SizeCapEvent): string => (event.kind === 'storage' ? 'files' : `database:${event.connectionId}`);
 
@@ -567,12 +579,16 @@ export function createOperatorEvents(opts: OperatorEventsOptions): OperatorEvent
   async function lookNow(): Promise<Map<string, Told>> {
     opts.forms?.forget?.();
     opts.pages?.forget?.();
-    const content = await buildPublicContent({ surfaces: opts.surfaces, forms: opts.forms, pages: opts.pages ?? null, now });
+    const content = await buildPublicContent({ surfaces: opts.surfaces, forms: opts.forms, pages: opts.pages ?? null, ...(opts.siteHosts === undefined ? {} : { siteHosts: opts.siteHosts }), now });
     const seen = new Map<string, Told>();
     for (const side of content.sides) {
       const item: PublicItem = { kind: 'side', appKey: side.appKey };
       if (seen.has(itemKey(item))) continue;
       seen.set(itemKey(item), { item, fingerprint: digest({ path: side.path, truncated: side.truncated, files: side.files.map((file) => [file.path, file.bytes, file.sha256]) }) });
+    }
+    for (const site of content.sites) {
+      const item: PublicItem = { kind: 'site', appKey: site.appKey };
+      seen.set(itemKey(item), { item, fingerprint: digest(site) });
     }
     for (const form of content.forms) {
       const item: PublicItem = { kind: 'form', slug: form.slug };

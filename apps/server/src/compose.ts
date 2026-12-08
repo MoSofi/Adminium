@@ -5731,6 +5731,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }).keep(installed),
     log: (message, data) => app.log.warn(data, message),
   });
+  // A published site's hosts as the operator reads them: every host mapped to the app's own customer side.
+  const siteHosts = async (appKey: string): Promise<string[]> => {
+    const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
+    return Object.entries(settings.domains)
+      .filter(([, mapping]) => mapping.appKey === appKey && mapping.side === 'customer' && mapping.instance === undefined)
+      .map(([host]) => host);
+  };
   // The live landing pages as the operator reads them: their words, the pictures they show and where their buttons lead.
   const landingPublic = {
     liveSlugs: () => landingCatalog.liveSlugs(),
@@ -5822,7 +5829,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           token: operatorToken,
           holds: app.operatorHolds,
           status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages() }),
-          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages }),
+          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages, siteHosts }),
           reinstall: () => operatorReinstaller.reinstall(),
           packages: packageReviews.on
             ? operatorPackages({
@@ -5852,6 +5859,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     formsTable: async (connectionId: string, tableId: string) => formsTablesOn(addOnInstalls.current(), connectionId).some((tables) => tables.forms === tableId),
     // ...and a write to a landing pages table, a page.
     pages: landingPublic,
+    // A published site's hosts, read when the scan runs.
+    siteHosts,
     landingPagesTable: async (connectionId: string, tableId: string) => landingPagesTable(addOnInstalls.current(), connectionId, tableId),
     // A package to check: its review and its files, read when the event is sent.
     packages: reviewedPackages,

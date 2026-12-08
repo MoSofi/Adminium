@@ -638,7 +638,7 @@ describe('the operator endpoint\'s package routes', () => {
       token: TOKEN,
       holds: { publicPages: () => ({ hidden: false, reason: null, changedAt: null }) } as never,
       status: async () => ({}) as never,
-      publicContent: async () => ({ at: 0, sides: [], forms: [], pages: [], packages: [{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-x', attachedTo: ['shop'], held: true, files: [], truncated: false }] }),
+      publicContent: async () => ({ at: 0, sides: [], sites: [], forms: [], pages: [], packages: [{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-x', attachedTo: ['shop'], held: true, files: [], truncated: false }] }),
       reinstall: async () => ({ reinstalled: [], present: [], failed: [] }),
       packages: operatorPackages({ reviews, list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }), get: (id) => packageReviewsRepo(meta).get(id), manifestOf: async () => skinManifest(), customerMounts: async () => ['/apps/shop/customer/'], previewOrigin: null }),
       logger,

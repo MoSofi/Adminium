@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What this instance serves to anybody: the files of every app's customer
- * side, the fields of every live form, and every live landing page (its
- * published words, the pictures it shows and the links it carries), read
- * from the source rather than from a crawl a page could cloak.
+ * side, the fields of every live form, every live landing page (its
+ * published words, the pictures it shows and the links it carries), and
+ * every published site (its words in each language, its links, pictures and
+ * forms, where it is served), read from the source rather than from a crawl
+ * a page could cloak. A site's working copy is never read: strangers are
+ * served its published copy alone.
  *
  * The operator endpoint answers it (`GET /api/v1/operator/public-content`);
  * an event that says a public page changed carries the same document, so it
@@ -12,11 +15,13 @@
  */
 import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile } from 'node:fs/promises';
-import { extname, join, relative, sep } from 'node:path';
+import { dirname, extname, join, relative, sep } from 'node:path';
 
 import { pageLinks, pagePictures, type LandingPage } from '@adminium/add-on-contracts/landing';
+import { linksOf, nodesOf, picturesOf, type SiteLink } from '@adminium/site';
 
 import type { HostedSurface } from '../cli/surfaces-root.js';
+import { publishedSite } from '../sites/document.js';
 
 /** File types whose text is sent along; every other file is listed with its size and hash. */
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(['.html', '.htm', '.js', '.mjs', '.cjs', '.css', '.json', '.txt', '.svg', '.md', '.xml', '.webmanifest', '.map']);
@@ -96,9 +101,80 @@ export interface PublicPackage {
   truncated: boolean;
 }
 
+/** A form a site draws: the table it writes through, and its fields. */
+export interface PublicSiteForm {
+  element: string;
+  /** The app's `forms` entry it writes through: its table's name. */
+  entry: string;
+  fields: { column: string; kind: string; required: boolean }[];
+}
+
+/** A published site, as strangers get it (a site app's customer side). */
+export interface PublicSite {
+  appKey: string;
+  /** Where it is served on any host: `/apps/<key>/customer/`. */
+  mount: string;
+  /** The hosts mapped to its customer side. */
+  hosts: string[];
+  /** Its published copy's revision. */
+  rev: number;
+  /** Every word a stranger reads, by language. */
+  words: Record<string, Record<string, unknown>>;
+  /** Its pages' addresses. */
+  pages: { id: string; address: string }[];
+  /** Where its buttons and links lead: an address, `page:<id>`, `row:<page>`, `form[:<element>]`, `route:<name>`, `mail:<setting>`, `tel:<setting>`. */
+  links: string[];
+  /** The pictures it names; a hash only for a picture served from the site's own files (null while none is). */
+  pictures: { src: string; sha256: string | null }[];
+  forms: PublicSiteForm[];
+}
+
+/** A site link as the scan lists it. */
+function linkWord(link: SiteLink): string {
+  switch (link.kind) {
+    case 'url':
+      return link.href;
+    case 'page':
+      return `page:${link.page}`;
+    case 'row':
+      return `row:${link.page}`;
+    case 'form':
+      return link.form === undefined ? 'form' : `form:${link.form}`;
+    case 'route':
+      return `route:${link.route}`;
+    case 'mail':
+      return `mail:${link.setting}`;
+    case 'tel':
+      return `tel:${link.setting}`;
+  }
+}
+
+/** A site app's published site as strangers get it now, or null while it has none. */
+export async function publicSiteOf(surface: Pick<HostedSurface, 'appKey' | 'root' | 'prefix'>, hosts: readonly string[]): Promise<PublicSite | null> {
+  const document = await publishedSite(dirname(surface.root));
+  if (document === null) return null;
+  const forms: PublicSiteForm[] = [];
+  for (const { node } of nodesOf(document)) {
+    if (node.kind === 'form' && 'entry' in node) forms.push({ element: node.id, entry: node.entry, fields: node.fields.map((field) => ({ column: field.column, kind: field.kind, required: field.required === true })) });
+  }
+  return {
+    appKey: surface.appKey,
+    mount: `${surface.prefix}/`,
+    hosts: [...hosts].sort(),
+    rev: document.rev,
+    words: document.words as Record<string, Record<string, unknown>>,
+    pages: document.pages.map((page) => ({ id: page.id, address: page.address })),
+    links: [...new Set(linksOf(document).map(({ link }) => linkWord(link)))],
+    pictures: picturesOf(document).map((picture) => ({ src: picture.src, sha256: null })),
+    forms,
+  };
+}
+
 export interface PublicContent {
   at: number;
   sides: PublicSide[];
+  /** The published sites; a site app's folder is never listed as a side. */
+  sites: PublicSite[];
   forms: PublicForm[];
   pages: PublicPage[];
   /** The packages the customer sides draw; absent where nothing tells of them. */
@@ -164,6 +240,8 @@ export interface PublicContentDeps {
   pages?: PublicPagesSource | null | undefined;
   /** The skin packages attached to customer sides; absent or null, none listed. */
   packages?: PublicPackagesSource | null | undefined;
+  /** The hosts mapped to an app's customer side; absent, none. */
+  siteHosts?: ((appKey: string) => Promise<readonly string[]>) | undefined;
   now?: () => number;
 }
 
@@ -216,7 +294,13 @@ export async function buildPublicContent(deps: PublicContentDeps): Promise<Publi
   let textLeft = PUBLIC_CONTENT_TEXT_MAX;
   const sides: PublicSide[] = [];
   const customer = deps.surfaces().filter((surface) => surface.side === 'customer');
-  for (const surface of [...customer].sort((a, b) => a.appKey.localeCompare(b.appKey))) {
+  // A site app's side is its site: its published copy, never its folder (which holds the working copy too).
+  const sites: PublicSite[] = [];
+  for (const surface of customer.filter((one) => one.site === true).sort((a, b) => a.appKey.localeCompare(b.appKey))) {
+    const site = await publicSiteOf(surface, (await deps.siteHosts?.(surface.appKey).catch(() => [])) ?? []);
+    if (site !== null) sites.push(site);
+  }
+  for (const surface of customer.filter((one) => one.site !== true).sort((a, b) => a.appKey.localeCompare(b.appKey))) {
     const listed = await filesOf(surface.root);
     let truncated = listed.truncated;
     const files: PublicFile[] = [];
@@ -257,7 +341,7 @@ export async function buildPublicContent(deps: PublicContentDeps): Promise<Publi
     const page = await publicPageOf(deps.pages!, slug);
     if (page !== null) pages.push(page);
   }
-  if (deps.packages == null) return { at, sides, forms, pages };
+  if (deps.packages == null) return { at, sides, sites, forms, pages };
   const budget = { left: textLeft };
   const packages: PublicPackage[] = [];
   for (const pkg of await deps.packages.list()) {
@@ -265,5 +349,5 @@ export async function buildPublicContent(deps: PublicContentDeps): Promise<Publi
     const read = await packageFiles(await source.paths(pkg.kind, pkg.key, pkg.version).catch(() => []), (path) => source.read(pkg.kind, pkg.key, pkg.version, path), budget);
     packages.push({ ...pkg, ...read });
   }
-  return { at, sides, forms, pages, packages };
+  return { at, sides, sites, forms, pages, packages };
 }

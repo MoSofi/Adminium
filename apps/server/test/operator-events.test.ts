@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
 import { createSqliteMetaDb, firstRun, jobsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 
 import { sanitizeDump } from '../src/archive/policy.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
@@ -51,6 +51,7 @@ import {
 import { buildPublicContent } from '../src/operator/public-content.js';
 import { publicFilesMayHaveChanged } from '../src/operator/public-signal.js';
 import { RealtimeHub } from '../src/realtime/hub.js';
+import { useSites } from '../src/sites/document.js';
 import { trialPolicy } from '../src/trial/policy.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
@@ -412,6 +413,55 @@ for (const engine of META_ENGINES) {
       await drain();
       expect(recv.heard).toHaveLength(4);
       expect(recv.heard.every((heard) => verifies(heard, clock))).toBe(true);
+    });
+
+    it('a published site is sent from its published copy with its hosts; republished, sent again; gone, said so', async () => {
+      const site = (heading: string, rev: number) =>
+        JSON.stringify({
+          v: 2,
+          rev,
+          name: 'n',
+          defaultLanguage: 'en',
+          languages: ['en'],
+          home: 'home',
+          pages: [{ id: 'home', address: 'home', title: 'n', description: 'n', sections: [{ id: 's', kind: 'section', children: [{ id: 'h', kind: 'text', as: 'heading', level: 1, text: 'h' }] }] }],
+          theme: {
+            colors: { light: { bg: '#ffffff', surface: '#f7f5f2', 'surface-2': '#efebe6', fg: '#1d1b18', 'fg-muted': '#5c5750', border: '#d9d3cb', accent: '#b3261e', 'accent-fg': '#ffffff', 'accent-2': '#1f4e3d', 'accent-2-fg': '#ffffff' } },
+            fonts: { faces: [], heading: 'system-sans', body: 'system-sans' },
+            radius: 'm',
+            shadow: 'soft',
+            density: 'm',
+            scale: 'm',
+          },
+          words: { en: { n: 'Studio', h: heading } },
+        });
+      useSites(true);
+      onTestFinished(() => useSites(false));
+      await mkdir(join(root, 'studio', 'site', '.published'), { recursive: true });
+      await mkdir(join(root, 'studio', 'customer'), { recursive: true });
+      await writeFile(join(root, 'studio', 'site', '.published', 'site.json'), site('Open every day', 1));
+      let sites: HostedSurface[] = [{ appKey: 'studio', side: 'customer', root: join(root, 'studio', 'customer'), prefix: '/apps/studio/customer', manifest: null, site: true }];
+      const made = events({ surfaces: () => sites, siteHosts: async () => ['studio.example'] });
+      await made.start();
+      await made.settled();
+      await drain();
+      expect(recv.heard.map(parsed).map((event) => [event.type, event.data])).toEqual([
+        ['public-page.changed', { site: { appKey: 'studio', mount: '/apps/studio/customer/', hosts: ['studio.example'], rev: 1, words: { en: { n: 'Studio', h: 'Open every day' } }, pages: [{ id: 'home', address: 'home' }], links: [], pictures: [], forms: [] } }],
+      ]);
+
+      // Published again: the new copy, once.
+      await writeFile(join(root, 'studio', 'site', '.published', 'site.json'), site('Closed on Mondays', 2));
+      made.publicMayHaveChanged();
+      await made.settled();
+      await drain();
+      expect(recv.heard).toHaveLength(2);
+      expect(parsed(recv.heard[1]!).data).toMatchObject({ site: { rev: 2, words: { en: { h: 'Closed on Mondays' } } } });
+
+      sites = [];
+      made.publicMayHaveChanged();
+      await made.settled();
+      await drain();
+      expect(parsed(recv.heard[2]!).data).toEqual({ site: { appKey: 'studio', removed: true } });
     });
 
     it('a live form is sent with its fields; closed, it is said to be gone', async () => {
