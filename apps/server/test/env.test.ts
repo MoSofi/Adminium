@@ -90,6 +90,9 @@ describe('loadEnv — valid input', () => {
       // Due jobs run, and the dashboard reports nobody's presence, unless an operator says otherwise.
       ADMINIUM_SCHEDULER: true,
       ADMINIUM_PRESENCE: false,
+      // Sites stay off until the operator turns them on; once on, their doors answer unless the operator closes them.
+      ADMINIUM_EXPERIMENTAL_SITES: false,
+      ADMINIUM_SITES: true,
     });
   });
 
@@ -97,6 +100,8 @@ describe('loadEnv — valid input', () => {
     const env = loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_SCHEDULER: 'off', ADMINIUM_PRESENCE: 'on' }, makeStderr());
     expect(env.ADMINIUM_SCHEDULER).toBe(false);
     expect(env.ADMINIUM_PRESENCE).toBe(true);
+    const sites = loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_EXPERIMENTAL_SITES: 'on', ADMINIUM_SITES: 'off' }, makeStderr());
+    expect([sites.ADMINIUM_EXPERIMENTAL_SITES, sites.ADMINIUM_SITES]).toEqual([true, false]);
     expect(() => loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_SCHEDULER: 'paused' }, makeStderr())).toThrow();
   });
 

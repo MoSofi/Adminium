@@ -1573,6 +1573,13 @@ export const envSchema = z.object({
    * instances to sleep and counts any request as use. Off by default: nothing is sent.
    */
   ADMINIUM_PRESENCE: booleanVar(false),
+  /*
+   * Sites (an app whose customer side is a site document the engine draws), their canvas and their templates, while
+   * they are being built. Off by default: while off, no route, tab, start choice or CLI command of theirs shows.
+   */
+  ADMINIUM_EXPERIMENTAL_SITES: booleanVar(false),
+  /* The operator's switch for every site's door: off, no site answers a visitor, whatever an app or project says. */
+  ADMINIUM_SITES: booleanVar(true),
   /* What operator AI may build. `dashboard` is the only scope: no customer screens on the operator's connection. */
   ADMINIUM_AI_OPERATOR_SCOPE: z.preprocess(emptyToUndefined, z.enum(['dashboard']).optional()),
   /* Tokens operator AI may spend over the instance's life, counted for every feature. */
@@ -1981,6 +1988,8 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_PACKAGE_REVIEW: 'off (default) or operator: a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (needs ADMINIUM_OPERATOR_LISTEN)',
   ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 'uploads in 24 hours the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator (default 10; 0 refuses every upload)',
   ADMINIUM_AI_OPERATOR_ONLY: `one of ${BOOLEANISH.join(', ')} (default off; on: AI runs on the operator's connection unless the user adds their own key)`,
+  ADMINIUM_EXPERIMENTAL_SITES: `one of ${BOOLEANISH.join(', ')} (default off; on: sites, their canvas and templates, while they are being built)`,
+  ADMINIUM_SITES: `one of ${BOOLEANISH.join(', ')} (default on; off: no site answers a visitor)`,
   ADMINIUM_SCHEDULER: `one of ${BOOLEANISH.join(', ')} (default on; off starts without the job scheduler and queue, so nothing due runs: an operator's check that a copy starts)`,
   ADMINIUM_PRESENCE: `one of ${BOOLEANISH.join(', ')} (default off; on: an active dashboard tab sends GET /api/v1/presence once a minute, for an operator's sleep proxy)`,
   ADMINIUM_AI_OPERATOR_SCOPE: 'dashboard: operator AI builds dashboards only (unset: no scope)',

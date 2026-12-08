@@ -47,6 +47,9 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   // Whether due jobs run, and whether the dashboard says someone is using it: the host's to say.
   'ADMINIUM_SCHEDULER',
   'ADMINIUM_PRESENCE',
+  // Whether sites exist on this server at all, and whether their doors answer: the host's to say.
+  'ADMINIUM_EXPERIMENTAL_SITES',
+  'ADMINIUM_SITES',
   'NODE_OPTIONS',
   'PATH',
   'ELECTRON_RUN_AS_NODE',
