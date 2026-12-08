@@ -102,7 +102,7 @@ export interface FolderDeps {
   holdsLinks?: (path: string) => boolean | null;
 }
 
-/** Whether a folder holds a site template: a page at its top. Names only; nothing is opened. */
+/** Whether a folder holds an HTML site: a page at its top. Names only; nothing is opened. */
 export function holdsSitePage(folder: FolderDeps, path: string): boolean {
   return (folder.list(path) ?? []).some((name) => !name.startsWith('.') && /\.html?$/i.test(name));
 }

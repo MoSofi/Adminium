@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template that is a folder: the walk that never follows a link and stops at its limits,
- * the read that refuses a file swapped while it is read, the listing of a project's templates that
+ * An HTML site that is a folder: the walk that never follows a link and stops at its limits,
+ * the read that refuses a file swapped while it is read, the listing of a project's HTML sites that
  * reads names only, the copy into a project (staged, renamed at the end), and `adminium new
- * --site-template`, which makes a project inside a template's folder and copies the template in
- * without touching the folder.
+ * --from-html`, which makes a project inside a site's folder and copies the site in without
+ * touching the folder (`--site-template`, its old name, still does; `--from` refuses a folder).
  */
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -201,11 +201,11 @@ describe('a template’s copy into a project', () => {
   });
 });
 
-describe('adminium new --site-template', () => {
-  const make = async (folder: string, extra: string[] = []): Promise<{ code: number; out: string }> => {
+describe('adminium new --from-html', () => {
+  const make = async (folder: string, extra: string[] = [], flag = '--from-html'): Promise<{ code: number; out: string; err: string }> => {
     const io = fakeIo({ interactive: false });
-    const code = await runCli(['new', 'my-app', '--yes', '--no-install', '--no-git', '--site-template', folder, ...extra], { io, deps: fakeDeps({ cwd: folder, env: {} }) });
-    return { code, out: io.stdout() };
+    const code = await runCli(['new', 'my-app', '--yes', '--no-install', '--no-git', flag, folder, ...extra], { io, deps: fakeDeps({ cwd: folder, env: {} }) });
+    return { code, out: io.stdout(), err: io.stderr() };
   };
 
   it('makes the project inside the template’s folder, copies the template in through the judge, and leaves the folder as it was', async () => {
@@ -222,7 +222,7 @@ describe('adminium new --site-template', () => {
     expect(existsSync(join(copy, 'shop.php'))).toBe(false);
     // The project never went into its own copy.
     expect(existsSync(join(copy, 'my-app'))).toBe(false);
-    expect(out).toContain("Copied the site template in harbor-bakery into site-templates/harbor-bakery/ (1 page, 2 files). harbor-bakery's own files were not changed.");
+    expect(out).toContain("Copied the HTML site in harbor-bakery into site-templates/harbor-bakery/ (1 page, 2 files). harbor-bakery's own files were not changed.");
     expect(hashOf(root, ['my-app'])).toBe(before);
     expect(await listHtmlSites(join(root, 'my-app'))).toEqual({ templates: [{ name: 'harbor-bakery', usable: true }], more: 0 });
   });
@@ -236,13 +236,13 @@ describe('adminium new --site-template', () => {
     expect(existsSync(join(root, 'my-app', 'package.json'))).toBe(true);
     expect(existsSync(join(root, 'my-app', 'site-templates'))).toBe(false);
     const why = 'Downloads holds more than 1,000 files and folders.';
-    expect(out).toContain(`Downloads was not copied in as a site template: ${why}`);
+    expect(out).toContain(`Downloads was not copied in as an HTML site: ${why}`);
     expect(await readHtmlSiteNote(join(root, 'my-app'))).toEqual({ name: 'Downloads', why });
     // A template the judge refuses says the judge's own sentence.
     const other = join(dir, 'Shop');
     put(join(other, 'index.html'), PAGE);
     put(join(other, 'con.html'), PAGE);
-    expect((await make(other)).out).toContain('Shop was not copied in as a site template: Shop has a file named con.html, a name Windows keeps for itself.');
+    expect((await make(other)).out).toContain('Shop was not copied in as an HTML site: Shop has a file named con.html, a name Windows keeps for itself.');
   });
 
   it('says nothing and copies nothing from a folder with no page at its top', async () => {
@@ -251,7 +251,33 @@ describe('adminium new --site-template', () => {
     const { code, out } = await make(root);
     expect(code).toBe(0);
     expect(existsSync(join(root, 'my-app', 'site-templates'))).toBe(false);
-    expect(out).not.toContain('site template');
+    expect(out).not.toContain('HTML site');
     expect(await readHtmlSiteNote(join(root, 'my-app'))).toBeNull();
+  });
+  it('still takes --site-template, its old name, and leaves it out of the help', async () => {
+    const root = join(dir, 'harbor-bakery');
+    put(join(root, 'index.html'), PAGE);
+    const { code, out } = await make(root, [], '--site-template');
+    expect(code).toBe(0);
+    expect(existsSync(join(root, 'my-app', 'site-templates', 'harbor-bakery', 'index.html'))).toBe(true);
+    expect(out).toContain('Copied the HTML site in harbor-bakery into site-templates/harbor-bakery/');
+    const help = fakeIo({ interactive: false });
+    expect(await runCli(['new', '--help'], { io: help, deps: fakeDeps({ cwd: dir, env: {} }) })).toBe(0);
+    expect(help.stdout()).toContain('--from-html <folder>');
+    expect(help.stdout()).not.toContain('--site-template');
+    expect(help.stdout()).not.toMatch(/--from </);
+  });
+
+  it('refuses a folder given to --from, and names --from-html', async () => {
+    const root = join(dir, 'harbor-bakery');
+    put(join(root, 'index.html'), PAGE);
+    for (const given of [root, './harbor-bakery', 'harbor-bakery']) {
+      const io = fakeIo({ interactive: false });
+      const code = await runCli(['new', 'my-app', '--yes', '--no-install', '--no-git', '--from', given], { io, deps: fakeDeps({ cwd: dir, env: {} }) });
+      expect(code).not.toBe(0);
+      expect(io.stderr()).toContain(`--from takes a template's name, not a folder. For a folder that holds an HTML site, use --from-html ${given}`);
+    }
+    expect(existsSync(join(dir, 'my-app'))).toBe(false);
+    expect(readdirSync(root)).toEqual(['index.html']);
   });
 });

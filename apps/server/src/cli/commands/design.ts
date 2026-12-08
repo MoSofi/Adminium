@@ -109,9 +109,9 @@ export const designCommand: Command = {
     if (project === null) {
       const folder = positionals[0] ?? 'my-app';
       io.out(`There is no project here: making one in ${folder}/ for the Designer.`);
-      // A folder that holds a site template goes into the new project with it, and the Designer offers it.
-      if (await pageAtTop(cwd)) io.out(`This folder holds a site template. The new project is made inside it, and the template is copied in. This folder's own files are not changed.`);
-      const made = await newCommand.run({ io, deps, argv: [folder, '--yes', '--database', DESIGN_DATABASE, '--site-template', cwd] });
+      // A folder that holds an HTML site goes into the new project with it, and the Designer offers it.
+      if (await pageAtTop(cwd)) io.out(`This folder holds an HTML site. The new project is made inside it, and the site is copied in. This folder's own files are not changed.`);
+      const made = await newCommand.run({ io, deps, argv: [folder, '--yes', '--database', DESIGN_DATABASE, '--from-html', cwd] });
       if (made !== EXIT_OK) return made;
       cwd = resolve(cwd, folder);
       if (!existsSync(cwd)) throw new CliUsageError(`${folder}/ was not made.`, designCommand.name);

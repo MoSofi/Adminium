@@ -325,7 +325,7 @@ describe('opening a folder', () => {
     expect(chosen).toEqual([]);
   });
 
-  it('says a folder that is not a project holds a site template when it has a page at its top, and only then', async () => {
+  it('says a folder that is not a project holds an HTML site when it has a page at its top, and only then', async () => {
     const template = join(home, 'harbor-bakery');
     mkdirSync(join(template, 'css'), { recursive: true });
     writeFileSync(join(template, 'css', 'about.html'), '<html></html>');

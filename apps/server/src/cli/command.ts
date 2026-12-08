@@ -51,7 +51,7 @@ function flagLabel(name: string, spec: FlagSpecs[string]): string {
 }
 
 export function renderFlags(flags: FlagSpecs): string {
-  const entries = Object.entries(flags);
+  const entries = Object.entries(flags).filter(([, spec]) => spec.hidden !== true);
   if (entries.length === 0) return '';
   const labels = entries.map(([name, spec]) => flagLabel(name, spec));
   const width = Math.max(...labels.map((label) => label.length));
