@@ -75,6 +75,14 @@ module.exports = {
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/legal-kit/'] },
     },
     {
+      name: 'site-imports-nothing',
+      comment:
+        '@adminium/site is MIT, for apps, skins and templates to build on: its shipped code imports no workspace package, so the AGPL engine and the MIT kit can both read one format.',
+      severity: 'error',
+      from: { path: '^packages/site/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/site/'] },
+    },
+    {
       name: 'i18n-no-ui-server',
       comment: '@adminium/i18n must never import ui or server.',
       severity: 'error',

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Walking a document's trees: every node with where it sits, a node by id,
+ * the marks an assistant left, the pictures and links a document names.
+ *
+ * Pure.
+ */
+import type { SiteDocument, SiteElement, SiteLink, SiteNode, SitePicture, SiteSection } from './document.js';
+
+/** Where a node sits: in a page's sections, or in the site's header or footer. */
+export type NodeHome = { page: string } | { chrome: 'header' | 'footer' };
+
+export interface NodePlace {
+  node: SiteNode;
+  /** The container it is a child of (null for a section). */
+  parent: SiteNode | null;
+  /** Its index among its siblings. */
+  index: number;
+  home: NodeHome;
+  /** How deep it is: a section is 1. */
+  depth: number;
+}
+
+/** The children of a node, when it has any (unknown kinds have none here). */
+export function childrenOf(node: SiteNode): SiteElement[] | null {
+  return 'children' in node && Array.isArray(node.children) ? node.children : null;
+}
+
+/** Every node of a document, in order: header, each page's sections, footer. */
+export function* nodesOf(document: SiteDocument): Generator<NodePlace> {
+  function* tree(node: SiteNode, parent: SiteNode | null, index: number, home: NodeHome, depth: number): Generator<NodePlace> {
+    yield { node, parent, index, home, depth };
+    const kids = childrenOf(node);
+    if (kids !== null) for (let i = 0; i < kids.length; i += 1) yield* tree(kids[i]!, node, i, home, depth + 1);
+  }
+  if (document.header !== undefined) yield* tree(document.header, null, 0, { chrome: 'header' }, 1);
+  for (const page of document.pages) for (let i = 0; i < page.sections.length; i += 1) yield* tree(page.sections[i]!, null, i, { page: page.id }, 1);
+  if (document.footer !== undefined) yield* tree(document.footer, null, 0, { chrome: 'footer' }, 1);
+}
+
+/** A node by its id, with where it sits; null when no node has it. */
+export function findNode(document: SiteDocument, id: string): NodePlace | null {
+  for (const place of nodesOf(document)) if (place.node.id === id) return place;
+  return null;
+}
+
+/** The sections a node home holds. */
+export function sectionsOf(document: SiteDocument, home: NodeHome): SiteSection[] | null {
+  if ('chrome' in home) {
+    const section = document[home.chrome];
+    return section === undefined ? null : [section];
+  }
+  return document.pages.find((page) => page.id === home.page)?.sections ?? null;
+}
+
+/** Whether any node still carries the assistant's mark. */
+export function hasAiMarks(document: SiteDocument): boolean {
+  for (const { node } of nodesOf(document)) if (node.ai === true) return true;
+  return false;
+}
+
+/** The ids of every node the assistant marked, in order. */
+export function aiMarked(document: SiteDocument): string[] {
+  const ids: string[] = [];
+  for (const { node } of nodesOf(document)) if (node.ai === true) ids.push(node.id);
+  return ids;
+}
+
+/** Every picture a document names, once each by `src`, in order: icon, logo, each page's sharing picture then its nodes'. */
+export function picturesOf(document: SiteDocument): SitePicture[] {
+  const out: SitePicture[] = [];
+  const add = (picture: SitePicture | undefined) => {
+    if (picture !== undefined && !out.some((one) => one.src === picture.src)) out.push(picture);
+  };
+  add(document.icon);
+  add(document.logo);
+  for (const page of document.pages) add(page.picture);
+  for (const { node } of nodesOf(document)) if (node.kind === 'picture') add(node.picture);
+  return out;
+}
+
+/** Every link a document holds on its nodes, with the node it is on (links inside words are the words' own). */
+export function linksOf(document: SiteDocument): { node: string; link: SiteLink }[] {
+  const out: { node: string; link: SiteLink }[] = [];
+  for (const { node } of nodesOf(document)) if (node.kind === 'button' || node.kind === 'link') out.push({ node: node.id, link: node.link });
+  return out;
+}
