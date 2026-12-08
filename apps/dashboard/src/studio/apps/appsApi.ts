@@ -132,6 +132,8 @@ export interface InstalledApp {
   sides: InstalledAppSide[];
   /** The app has a phone app for customers: served to nobody, with a key of its own. Absent otherwise, and from an older server. */
   phone?: true;
+  /** A site app: its customer side is a site drawn from its published copy. Absent otherwise, and from an older server. */
+  site?: true;
   /** Who the manifest says made it; `local` is an app made on this install. Absent from an older server. */
   publisher?: { id: string; name: string };
   /**
@@ -1425,4 +1427,21 @@ export function fetchAppPartOpen(key: string, part: string, install: string | nu
 
 export function setAppPart(key: string, part: string, on: boolean, install: string | null = null): Promise<{ parts: AppPart[] }> {
   return api.put<{ parts: AppPart[] }>(`/api/v1/apps/${encodeURIComponent(key)}/parts/${encodeURIComponent(part)}`, { on }, installOptions(install));
+}
+
+/** What Studio says of a site app (`GET /api/v1/sites/:app`): whether it is published, what anyone can see, where its forms go. */
+export interface SiteFacts {
+  published: boolean;
+  rev: number | null;
+  anyone: { table: string; columns: string[] }[];
+  formsInto: { table: string }[];
+}
+
+export const siteFactsKey = (key: string) => ['site-facts', key] as const;
+
+export function siteFactsQuery(key: string) {
+  return queryOptions({
+    queryKey: siteFactsKey(key),
+    queryFn: () => api.get<SiteFacts>(`/api/v1/sites/${encodeURIComponent(key)}`),
+  });
 }

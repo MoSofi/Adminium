@@ -6571,6 +6571,26 @@
       "upload": "上传您的构建",
       "uploadAgain": "上传新的构建",
       "action": "创建自有副本"
+    },
+    "site": {
+      "chip": "网站",
+      "title": "网站",
+      "visible": "访客可以看到此网站",
+      "neverPublished": "尚未上线：请在 Designer 中发布。",
+      "anyone": "任何人可见：",
+      "anyoneNone": "不含你表中的任何内容",
+      "formsInto": "表单写入：",
+      "cantReach": "访客暂时无法访问此服务器",
+      "openAddress": "打开地址设置",
+      "openReach": "查看需要更改的内容",
+      "loadFailed": "无法加载此网站显示的内容。请重试。",
+      "reason": {
+        "proxy": "此服务器位于隐藏访客地址的代理之后。",
+        "networkOff": "此服务器被设置为不联网工作。",
+        "thisComputer": "此服务器仅在这台电脑上运行。",
+        "operatorOff": "你的托管方已在此服务器上关闭公开页面。",
+        "noAddress": "此服务器没有公开的 https 地址。"
+      }
     }
   },
   "publicWider": {

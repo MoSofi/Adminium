@@ -6571,6 +6571,26 @@
       "upload": "Ihren Build hochladen",
       "uploadAgain": "Neuen Build hochladen",
       "action": "Eigene Kopie anlegen"
+    },
+    "site": {
+      "chip": "Website",
+      "title": "Website",
+      "visible": "Besucher sehen diese Website",
+      "neverPublished": "Noch nicht online: Veröffentlichen Sie sie im Designer.",
+      "anyone": "Für alle sichtbar:",
+      "anyoneNone": "nichts aus Ihren Tabellen",
+      "formsInto": "Formulare landen in:",
+      "cantReach": "Besucher erreichen diesen Server noch nicht",
+      "openAddress": "Adresseinstellungen öffnen",
+      "openReach": "Sehen, was zu ändern ist",
+      "loadFailed": "Was diese Website zeigt, konnte nicht geladen werden. Versuchen Sie es erneut.",
+      "reason": {
+        "proxy": "Dieser Server steht hinter einem Proxy, der die Adressen der Besucher verbirgt.",
+        "networkOff": "Dieser Server ist so eingestellt, dass er ohne Internet arbeitet.",
+        "thisComputer": "Dieser Server läuft nur auf diesem Computer.",
+        "operatorOff": "Ihr Hoster hat öffentliche Seiten auf diesem Server abgeschaltet.",
+        "noAddress": "Dieser Server hat keine öffentliche https-Adresse."
+      }
     }
   },
   "publicWider": {

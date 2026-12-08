@@ -6571,6 +6571,26 @@
       "upload": "Nahrát váš build",
       "uploadAgain": "Nahrát nový build",
       "action": "Vytvořit vlastní kopii"
+    },
+    "site": {
+      "chip": "Web",
+      "title": "Web",
+      "visible": "Návštěvníci vidí tento web",
+      "neverPublished": "Zatím není online: zveřejněte ho v Designeru.",
+      "anyone": "Každý vidí:",
+      "anyoneNone": "nic z vašich tabulek",
+      "formsInto": "Formuláře se ukládají do:",
+      "cantReach": "Návštěvníci se k tomuto serveru zatím nedostanou",
+      "openAddress": "Otevřít nastavení adresy",
+      "openReach": "Zjistit, co změnit",
+      "loadFailed": "Co tento web ukazuje, se nepodařilo načíst. Zkuste to znovu.",
+      "reason": {
+        "proxy": "Tento server je za proxy, která skrývá adresy návštěvníků.",
+        "networkOff": "Tento server je nastaven tak, aby fungoval bez internetu.",
+        "thisComputer": "Tento server běží jen na tomto počítači.",
+        "operatorOff": "Váš poskytovatel na tomto serveru vypnul veřejné stránky.",
+        "noAddress": "Tento server nemá veřejnou adresu https."
+      }
     }
   },
   "publicWider": {

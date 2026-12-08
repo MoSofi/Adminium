@@ -29875,6 +29875,70 @@
     "status": "src",
     "srcHash": "7a4a5b083da9"
   },
+  "studio.apps.site.anyone": {
+    "status": "mt",
+    "srcHash": "e153e14cc4b3"
+  },
+  "studio.apps.site.anyoneNone": {
+    "status": "mt",
+    "srcHash": "b2e3c52925bb"
+  },
+  "studio.apps.site.cantReach": {
+    "status": "mt",
+    "srcHash": "58ab109af488"
+  },
+  "studio.apps.site.chip": {
+    "status": "mt",
+    "srcHash": "5b6825d3c67a"
+  },
+  "studio.apps.site.formsInto": {
+    "status": "mt",
+    "srcHash": "4bb0ce3cf30d"
+  },
+  "studio.apps.site.loadFailed": {
+    "status": "mt",
+    "srcHash": "2e7c58945005"
+  },
+  "studio.apps.site.neverPublished": {
+    "status": "mt",
+    "srcHash": "e4862c4da66a"
+  },
+  "studio.apps.site.openAddress": {
+    "status": "mt",
+    "srcHash": "aa7b23821319"
+  },
+  "studio.apps.site.openReach": {
+    "status": "mt",
+    "srcHash": "2d7f671a87e8"
+  },
+  "studio.apps.site.reason.networkOff": {
+    "status": "mt",
+    "srcHash": "2bf4f82988b4"
+  },
+  "studio.apps.site.reason.noAddress": {
+    "status": "mt",
+    "srcHash": "86a4c3cfef35"
+  },
+  "studio.apps.site.reason.operatorOff": {
+    "status": "mt",
+    "srcHash": "c40d56dcdbe6"
+  },
+  "studio.apps.site.reason.proxy": {
+    "status": "mt",
+    "srcHash": "2a620e929b13"
+  },
+  "studio.apps.site.reason.thisComputer": {
+    "status": "mt",
+    "srcHash": "153d40e7e41b"
+  },
+  "studio.apps.site.title": {
+    "status": "mt",
+    "srcHash": "5b6825d3c67a"
+  },
+  "studio.apps.site.visible": {
+    "status": "mt",
+    "srcHash": "44dbd8308667"
+  },
   "studio.capability.importNoLiveHealth": {
     "srcHash": "0262ca9b5b44",
     "status": "mt"

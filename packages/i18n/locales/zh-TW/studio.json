@@ -6571,6 +6571,26 @@
       "upload": "上傳您的建置",
       "uploadAgain": "上傳新的建置",
       "action": "建立自有副本"
+    },
+    "site": {
+      "chip": "網站",
+      "title": "網站",
+      "visible": "訪客可以看到此網站",
+      "neverPublished": "尚未上線：請在 Designer 中發佈。",
+      "anyone": "任何人可見：",
+      "anyoneNone": "不含你資料表中的任何內容",
+      "formsInto": "表單寫入：",
+      "cantReach": "訪客暫時無法連到此伺服器",
+      "openAddress": "開啟位址設定",
+      "openReach": "查看需要變更的內容",
+      "loadFailed": "無法載入此網站顯示的內容。請再試一次。",
+      "reason": {
+        "proxy": "此伺服器位於會隱藏訪客位址的代理之後。",
+        "networkOff": "此伺服器被設定為不連網運作。",
+        "thisComputer": "此伺服器只在這台電腦上執行。",
+        "operatorOff": "你的託管方已在此伺服器上關閉公開頁面。",
+        "noAddress": "此伺服器沒有公開的 https 位址。"
+      }
     }
   },
   "publicWider": {

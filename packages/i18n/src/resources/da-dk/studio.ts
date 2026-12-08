@@ -6581,6 +6581,26 @@ export default {
       "upload": "Upload dit build",
       "uploadAgain": "Upload et nyt build",
       "action": "Lav din egen kopi"
+    },
+    "site": {
+      "chip": "Websted",
+      "title": "Websted",
+      "visible": "Besøgende kan se dette websted",
+      "neverPublished": "Ikke online endnu: udgiv det i Designer.",
+      "anyone": "Alle kan se:",
+      "anyoneNone": "intet fra dine tabeller",
+      "formsInto": "Formularer gemmes i:",
+      "cantReach": "Besøgende kan ikke nå denne server endnu",
+      "openAddress": "Åbn adresseindstillingerne",
+      "openReach": "Se, hvad der skal ændres",
+      "loadFailed": "Det, webstedet viser, kunne ikke indlæses. Prøv igen.",
+      "reason": {
+        "proxy": "Denne server står bag en proxy, der skjuler de besøgendes adresser.",
+        "networkOff": "Denne server er sat til at arbejde uden internettet.",
+        "thisComputer": "Denne server kører kun på denne computer.",
+        "operatorOff": "Din vært har slået offentlige sider fra på denne server.",
+        "noAddress": "Denne server har ingen offentlig https-adresse."
+      }
     }
   },
   "publicWider": {

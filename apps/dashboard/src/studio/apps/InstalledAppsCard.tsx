@@ -46,7 +46,7 @@ import {
   IconTile,
   MonoText,
 } from '@adminium/ui';
-import { ArrowUp, ArrowUpCircle, CircleAlert, Download, HardDrive, Info, RotateCw, Trash2, TriangleAlert, Wand2 } from 'lucide-react';
+import { ArrowUp, ArrowUpCircle, CircleAlert, Download, Globe, HardDrive, Info, RotateCw, Trash2, TriangleAlert, Wand2 } from 'lucide-react';
 import { getFormatters } from '@adminium/i18n';
 
 import { OFF_LOOK, OperatorOffTip, useOwnCodeOff } from '../../app/ownCode.js';
@@ -260,6 +260,12 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
                       {app.key}
                     </Link>
                     {databasesShown && app.connectionName != null ? <OnDatabase name={app.connectionName} /> : null}
+                    {app.site === true ? (
+                      <Badge tone="accent" data-testid="app-site-chip">
+                        <Globe aria-hidden className="size-3" />
+                        {t('studio:apps.site.chip', 'Site')}
+                      </Badge>
+                    ) : null}
                     <Badge>
                       <MonoText>{app.version}</MonoText>
                     </Badge>

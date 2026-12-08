@@ -6581,6 +6581,26 @@ export default {
       "upload": "Upload your build",
       "uploadAgain": "Upload a new build",
       "action": "Make your own copy"
+    },
+    "site": {
+      "chip": "Site",
+      "title": "Site",
+      "visible": "Visitors can see this site",
+      "neverPublished": "Not online yet: publish it in the Designer.",
+      "anyone": "Anyone can see:",
+      "anyoneNone": "nothing from your tables",
+      "formsInto": "Forms go into:",
+      "cantReach": "Visitors can’t reach this server yet",
+      "openAddress": "Open the address settings",
+      "openReach": "See what to change",
+      "loadFailed": "What this site shows could not be loaded. Try again.",
+      "reason": {
+        "proxy": "This server is behind a proxy that hides visitors’ addresses.",
+        "networkOff": "This server is set to work without the internet.",
+        "thisComputer": "This server runs on this computer only.",
+        "operatorOff": "Your host has switched public pages off on this server.",
+        "noAddress": "This server has no public https address."
+      }
     }
   },
   "publicWider": {
