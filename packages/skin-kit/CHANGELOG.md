@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- 1ee3d6e: **A font listed in `SOURCES.txt` as a file inside its npm tarball is checked against it.** The kit read the `#` in `<tarball url>#package/files/<file>.woff2` as the start of a comment, and the CLI looked for `package/files/…` among entries that drop npm's `package/` folder, so `adminium skin check --catalog` called every such font "couldn't be fetched". A comment now starts a line or follows a space, and the file is found either way.
 - d157de7: **The Designer's skin mode can start a skin as a copy of one of the app's built-in looks.**
   
   - **"A copy of <look> (built in)"** is offered in "Make a skin" for each look the app's skin contract lists, and says first what a copy can't take: the look's drawings stay in the app.
