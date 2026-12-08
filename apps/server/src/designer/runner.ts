@@ -954,6 +954,8 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
       const kept = held !== null && held.kind === 'turn' && input.claim !== undefined && claims.get(input.claim) === held.token ? held.token : undefined;
       refuseIfTaken(true, kept);
       const session = deps.store.read(sessionId);
+      // A remix still asking: nothing is written yet, so there is nothing to change until the person answers its card.
+      if (session.site?.remix?.state === 'asking') throw new ConflictError('Answer the Remix card first: nothing of the site is made yet.', 'CONFLICT', { reason: 'REMIX_ASKING' });
       // What goes with the message: files this session already holds, and nothing else.
       const ids = [...new Set(input.attachments ?? [])];
       if (ids.length > ATTACHMENT_MAX_PER_MESSAGE) throw new ValidationFailedError(`Up to ${String(ATTACHMENT_MAX_PER_MESSAGE)} files go with one message.`, { reason: 'TURN_ATTACHMENTS' });

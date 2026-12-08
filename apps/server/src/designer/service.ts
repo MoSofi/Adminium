@@ -53,6 +53,7 @@ import { copyingLook, lookOf as builtInLookOf, writeLookCopy, type LookCopy } fr
 import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
 import { skinRenderedReports } from './skin/rendered.js';
 import { writeBlankSite } from './site/blank.js';
+import { readRemix, remixKey, remixKeyProblem, RemixRefused, writeRemix, type PreparedRemix, type RemixCard, type RemixDeps } from '../templates/remix.js';
 import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
 import { checkSite } from './site/check.js';
 import { siteRenderedReports, type SiteRenderedReport } from './site/rendered.js';
@@ -126,6 +127,39 @@ export interface DesignerHost {
   installedApps?: () => Promise<{ key: string; name: string }[]>;
   /** What strangers get may have changed (a site published): the operator's events look again. Absent: nobody is told. */
   publicChanged?: () => void;
+  /**
+   * Remixing a site template (`templates/remix.ts`): the catalog's templates, the keys either catalog lists, and the
+   * add-ons' names. Absent: this Designer remixes nothing.
+   */
+  remix?: Omit<RemixDeps, 'root'>;
+}
+
+/** What a remix is started from: a template the catalog lists, by key and version. */
+export interface RemixStartInput {
+  template: { key: string; version: string };
+  /** The model the site session starts with; the server's default when left out. */
+  connectionId?: string | undefined;
+  model?: string | undefined;
+}
+
+/** The person's answer to the Remix card. */
+export type RemixAnswer =
+  | { accept: false }
+  | {
+      accept: true;
+      /** The remix's name and key; the card's when left out. */
+      name?: string | undefined;
+      appKey?: string | undefined;
+      /** The add-ons of the card to install with it: the rest are only suggested. */
+      addOns?: readonly string[] | undefined;
+    };
+
+/** What a remix the person said yes to became: its app, whether the server applied it, and why not. */
+export interface RemixMade {
+  session: DesignerSession;
+  appKey: string;
+  applied: boolean;
+  problems: string[];
 }
 
 /** What the picture dialog draws: the app's spots and rows, where pictures may come from, and the mode. */
@@ -190,6 +224,21 @@ export interface Designer {
    * and a version named for the files. No model is called.
    */
   saveFiles(sessionId: string, files: readonly SavedFile[], by: Actor): Promise<SaveResult>;
+  /**
+   * Begin a remix of a catalog template (`templates/remix.ts`): the catalog is asked now, the package reviewed here, and
+   * a site session made that waits on the Remix card. Nothing of the site is written: the key it names is the one the
+   * card suggests. 404 `SITES_OFF`, `NO_TEMPLATES`, `TEMPLATE_NOT_LISTED`; 422 `TEMPLATE_PACKAGE`, `TEMPLATE_REVIEW`.
+   */
+  startRemix(input: RemixStartInput, by: Actor): Promise<DesignerSession>;
+  /** The Remix card of a session that waits on it. 409 `REMIX_ANSWERED` once it was answered. */
+  remixCard(sessionId: string): Promise<RemixCard>;
+  /**
+   * The person's answer to the Remix card. No: the session goes, and nothing was ever written. Yes: the template is
+   * asked of the catalog again (one withdrawn since is refused), written as the person's own app, applied (its sample
+   * rows go in with no rule run about them), and the session works on it. 409 `KEY` for a key that can't be the
+   * remix's, `REMIX_ANSWERED`; 422 `NAME`.
+   */
+  answerRemix(sessionId: string, answer: RemixAnswer, by: Actor): Promise<RemixMade | { declined: true }>;
   /** A site session's working copy, as the canvas opens it: the document and its revision, and the published copy's revision (null: never published). */
   siteDocument(sessionId: string): { rev: number; document: SiteDocument; published: { rev: number } | null };
   /** A site session's app, and the tables its site entries open, as its folder says them (applied or not). */
@@ -603,6 +652,146 @@ export function createDesigner(host: DesignerHost): Designer {
     });
     await host.audit('designer.session.created', by, { sessionId: session.id, appKey, kind: 'site', createdApp: given === undefined });
     return session;
+  }
+
+  /** Build the folder's apps and apply them, with no turn behind it: what is wrong with `key`, or nothing. */
+  async function buildAndApply(key: string, signal?: AbortSignal): Promise<string[]> {
+    const built = await rebuildApps(project(), { version: host.version, dev: true, ...(signal === undefined ? {} : { signal }) });
+    const app = built.apps.find((candidate) => candidate.key === key);
+    if (app === undefined) return [`apps/${key} was not built.`];
+    if ((app.problems ?? []).length > 0) return app.problems ?? [];
+    const apps = host.projectApps();
+    if (apps === null) return ['This server runs no project apps.'];
+    const result = (await apps.reconcile()).find((candidate) => candidate.key === key);
+    const applied = result !== undefined && (result.state === 'installed' || result.state === 'applied' || result.state === 'unchanged');
+    return applied ? [] : [`It was not applied${result?.stage === undefined ? '' : ` (${result.stage})`}: ${result?.message ?? 'the server did not say why.'}`];
+  }
+
+  /** Remixes waiting on their card, by session: what the person was shown, read again only after a restart. */
+  const asking = new Map<string, PreparedRemix>();
+  const remixDeps = (): RemixDeps => {
+    if (host.remix === undefined) throw new NotFoundError('This Designer remixes no templates.', { reason: 'NO_TEMPLATES' });
+    return { root: host.root, ...host.remix };
+  };
+  /** The keys remixes waiting on their card suggest: another remix suggests none of them. */
+  const askedKeys = (): Set<string> => new Set([...asking.keys()].flatMap((id) => (store.read(id).site?.remix?.state === 'asking' ? [store.read(id).appKey] : [])));
+  /** A remix the template or its package refused, as the page acts on it. */
+  function remixRefusal(error: unknown): unknown {
+    if (!(error instanceof RemixRefused)) return error;
+    switch (error.reason) {
+      case 'NO_CATALOG':
+        return new NotFoundError(error.message, { reason: 'NO_TEMPLATES' });
+      case 'NOT_LISTED':
+        return new NotFoundError(error.message, { reason: 'TEMPLATE_NOT_LISTED' });
+      case 'REVIEW':
+        return new ValidationFailedError(error.message, { reason: 'TEMPLATE_REVIEW', findings: error.findings.map((finding) => ({ code: finding.code, where: finding.where, words: finding.words })) });
+      case 'KEY':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'KEY' });
+      case 'NAME':
+        return new ValidationFailedError(error.message, { reason: 'NAME' });
+      case 'WRITE':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'REMIX_WRITE' });
+      default:
+        return new ValidationFailedError(error.message, { reason: 'TEMPLATE_PACKAGE' });
+    }
+  }
+  async function readRemixFor(template: { key: string; version: string }, sessionId: string | null): Promise<PreparedRemix> {
+    const taken = askedKeys();
+    if (sessionId !== null) taken.delete(store.read(sessionId).appKey);
+    try {
+      return await readRemix({ kind: 'catalog', key: template.key, version: template.version }, remixDeps(), taken);
+    } catch (error) {
+      throw remixRefusal(error);
+    }
+  }
+  /** A session waiting on its Remix card; 409 once it was answered. */
+  function askingSession(sessionId: string): DesignerSession & { site: { remix: { key: string; version: string } } } {
+    const session = siteSession(sessionId);
+    const remix = session.site?.remix;
+    if (remix === undefined || remix.state !== 'asking') throw new ConflictError('This remix was already answered.', 'CONFLICT', { reason: 'REMIX_ANSWERED' });
+    return session as DesignerSession & { site: { remix: { key: string; version: string } } };
+  }
+
+  async function startRemix(input: RemixStartInput, by: Actor): Promise<DesignerSession> {
+    if (!sitesEnabled()) throw new NotFoundError('This server does not make sites.', { reason: 'SITES_OFF' });
+    remixDeps();
+    // The session is a site's like any other: on the model the person chose, else the server's own.
+    let connectionId = input.connectionId ?? '';
+    let model = input.model ?? '';
+    if (connectionId === '' || model === '') {
+      const chosen = await host.connections.default().catch(() => null);
+      connectionId = chosen?.connection.id ?? '';
+      model = chosen?.model ?? '';
+    } else if ((await host.connections.find(connectionId)) === null) throw new NotFoundError('There is no such model connection.', { connectionId });
+    const prepared = await readRemixFor(input.template, null);
+    const session = store.create({
+      kind: 'site',
+      site: { appKey: prepared.card.appKey, remix: { state: 'asking', key: prepared.from.key, version: prepared.from.version } },
+      appKey: prepared.card.appKey,
+      title: prepared.card.name.slice(0, 80),
+      named: true,
+      target: 'web',
+      connectionId,
+      model,
+      createdApp: true,
+    });
+    asking.set(session.id, prepared);
+    await host.audit('designer.remix.asked', by, { sessionId: session.id, template: prepared.from.key, version: prepared.from.version });
+    return session;
+  }
+
+  async function answerRemix(sessionId: string, answer: RemixAnswer, by: Actor): Promise<RemixMade | { declined: true }> {
+    const session = askingSession(sessionId);
+    const { key, version } = session.site.remix;
+    if (!answer.accept) {
+      asking.delete(sessionId);
+      store.remove(sessionId);
+      await host.audit('designer.remix.declined', by, { sessionId, template: key, version });
+      return { declined: true };
+    }
+    const deps = remixDeps();
+    const name = (answer.name ?? '').trim();
+    // The catalog is asked again now: a template withdrawn while the card was open is not remixed.
+    const prepared = await readRemixFor({ key, version }, sessionId);
+    const others = askedKeys();
+    others.delete(session.appKey);
+    // The key the card showed, unless it was taken since: then the next free one from the name.
+    const appKey = answer.appKey ?? ((await remixKeyProblem(session.appKey, deps, others)) === null ? session.appKey : await remixKey(name === '' ? prepared.card.name : name, deps, others));
+    if (answer.appKey !== undefined && others.has(answer.appKey)) throw new ConflictError(`Another remix waiting for its answer holds "${answer.appKey}": choose another key.`, 'CONFLICT', { reason: 'KEY' });
+    const hold = runner.hold('start', sessionId);
+    try {
+      hold.announce();
+      try {
+        await writeRemix(prepared, { appKey, name: name === '' ? prepared.card.name : name, addOns: answer.addOns ?? [] }, deps);
+      } catch (error) {
+        throw remixRefusal(error);
+      }
+      asking.delete(sessionId);
+      // The person's own start: what the remix reaches is what a turn on the operator's AI may keep reaching.
+      recordApplied(host.root, appKey);
+      const next = store.update(sessionId, { appKey, site: { appKey, remix: { state: 'done', key, version } }, title: (name === '' ? prepared.card.name : name).slice(0, 80) });
+      const problems = await buildAndApply(appKey, hold.signal);
+      if (problems.length === 0) appliedMarks.set(appKey, appFolderMark(host.root, appKey));
+      // What the folder holds as the session begins: "put the files back" in its first turn returns to the remix.
+      await host.versions?.snapshot(next).catch((error: unknown) => {
+        host.log('could not record the folder after a remix', error);
+      });
+      await host.audit('designer.remix.made', by, { sessionId, appKey, template: key, version, reviewed: prepared.from.reviewed === true, addOns: [...(answer.addOns ?? [])], applied: problems.length === 0 });
+      return { session: store.read(sessionId), appKey, applied: problems.length === 0, problems };
+    } finally {
+      hold.release();
+    }
+  }
+
+  async function remixCard(sessionId: string): Promise<RemixCard> {
+    const session = askingSession(sessionId);
+    let prepared = asking.get(sessionId);
+    if (prepared === undefined) {
+      // Read again after a restart: what the catalog says now, under the key the session holds.
+      prepared = await readRemixFor(session.site.remix, sessionId);
+      asking.set(sessionId, prepared);
+    }
+    return { ...prepared.card, appKey: session.appKey };
   }
 
   /** Apps whose sample rows are to be added again once they are next applied. */
@@ -1238,6 +1427,9 @@ export function createDesigner(host: DesignerHost): Designer {
       await host.audit('designer.app.named', null, { sessionId: session.id, appKey: key, was: session.appKey });
       return { key, name };
     },
+    startRemix,
+    remixCard,
+    answerRemix,
     async createSession(input, by) {
       // Said before anything else: a server without sites has no such thing to start.
       if (input.kind === 'site' && !sitesEnabled()) throw new ValidationFailedError('This server does not make sites.', { reason: 'SITES_OFF' });
@@ -1697,17 +1889,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return out;
     },
     scopedConnection: (connectionId) => scopedSession({ connectionId }),
-    async buildAndApply(key, signal) {
-      const built = await rebuildApps(project(), { version: host.version, dev: true, ...(signal === undefined ? {} : { signal }) });
-      const app = built.apps.find((candidate) => candidate.key === key);
-      if (app === undefined) return [`apps/${key} was not built.`];
-      if ((app.problems ?? []).length > 0) return app.problems ?? [];
-      const apps = host.projectApps();
-      if (apps === null) return ['This server runs no project apps.'];
-      const result = (await apps.reconcile()).find((candidate) => candidate.key === key);
-      const applied = result !== undefined && (result.state === 'installed' || result.state === 'applied' || result.state === 'unchanged');
-      return applied ? [] : [`It was not applied${result?.stage === undefined ? '' : ` (${result.stage})`}: ${result?.message ?? 'the server did not say why.'}`];
-    },
+    buildAndApply,
     picturesOf(sessionId) {
       const session = appSession(sessionId);
       const base = `/api/v1/designer/sessions/${session.id}`;
