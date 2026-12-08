@@ -9,13 +9,20 @@
  * The host gives the document and is told of each change (its saving is the
  * host's: the site session's operations); it draws Bar 1 and the publish
  * toolbar, which opens the preview.
+ *
+ * The Agent tab holds the host's chat under "Talking about: {element} on
+ * {page}" (the selection, told to the host for its next message; Clear
+ * takes the selection off) and "Undo the Designer's change" while the
+ * Designer's changes are on its own Undo. The Designer's changes come as
+ * `aiOps`, each drawn once.
  */
-import { useMemo, useState, type ReactNode } from 'react';
-import { Check, Eye, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, Crosshair, Eye, Sparkles, Undo2, X } from 'lucide-react';
 import { SiteView, type SiteSlots } from '@adminium/site/render';
-import type { SiteDocument, SiteNode, SitePicture, SitePrimitive } from '@adminium/site';
+import { findNode, wordText, type SiteDocument, type SiteNode, type SiteOp, type SitePicture, type SitePrimitive } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
+import { nodeChip } from '../Frames.js';
 import { useCanvasDoc, type ChangeKind } from '../model.js';
 import type { AssetPicture } from '../panels/AssetsTab.js';
 import { LeftPanel, type ChooseFor } from '../panels/LeftPanel.js';
@@ -50,9 +57,28 @@ export interface SiteEditorProps {
   pictures?: readonly AssetPicture[];
   slots?: SiteSlots;
   settings?: LinkSettings;
+  /** The Agent tab's chat. */
   agent?: ReactNode;
+  /** "Ask the Designer" on an element: the Agent tab opens, talking about it. */
   onAsk?: (id: string) => void;
+  /** The Designer's changes as they arrive, each drawn once (by `id`) and put on its own Undo. */
+  aiOps?: readonly AiChange[];
+  /** What the Agent is talking about: the selected element, or nothing. */
+  onTalking?: (talking: Talking | null) => void;
   onAddPicture?: () => void;
+}
+
+/** One change of the Designer's, as the session's events bring it. */
+export interface AiChange {
+  id: string;
+  ops: SiteOp[];
+}
+
+/** The element the next message is about. */
+export interface Talking {
+  page: string;
+  node: string;
+  label: string;
 }
 
 export function SiteEditor(props: SiteEditorProps): ReactNode {
@@ -63,6 +89,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const [inspect, setInspect] = useState<'theme' | null>(null);
   const [chooseFor, setChooseFor] = useState<ChooseFor | null>(null);
   const [preview, setPreview] = useState(false);
+  const [agentAsks, setAgentAsks] = useState(0);
   const rows = useCanvasRows(props.readRows);
   const readOnly = props.readOnly === true || props.locked === true;
   const slots: SiteSlots = { ...props.slots, ...rows };
@@ -106,6 +133,68 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
     view.select(id);
     view.say(t('designer:canvas.insert.done', '{section} inserted.', { section: entry.name }));
   };
+
+  // The Designer's changes: each drawn once, in the order they came.
+  const drawn = useRef(new Set<string>());
+  const receive = doc.receive;
+  useEffect(() => {
+    for (const change of props.aiOps ?? []) {
+      if (drawn.current.has(change.id)) continue;
+      drawn.current.add(change.id);
+      const outcome = receive(change.ops);
+      if (!outcome.ok) view.toast('warn', t('designer:canvas.agent.notDrawn', 'A change of the Designer’s couldn’t be drawn: {reason}', { reason: outcome.message }));
+    }
+  }, [props.aiOps, receive, view]);
+
+  const selectedNode = view.selected === null ? null : findNode(document, view.selected);
+  const pageTitle = document.pages.find((one) => one.id === page)?.title;
+  const talking: Talking | null =
+    selectedNode === null || view.selected === null
+      ? null
+      : { page, node: view.selected, label: t('designer:canvas.agent.on', '{element} on {page}', { element: nodeChip(selectedNode.node), page: pageTitle === undefined ? page : wordText(document, pageTitle, props.language) }) };
+  const talkingKey = talking === null ? '' : `${talking.page}/${talking.node}/${talking.label}`;
+  const onTalking = useRef(props.onTalking);
+  onTalking.current = props.onTalking;
+  const talkingNow = useRef(talking);
+  talkingNow.current = talking;
+  useEffect(() => onTalking.current?.(talkingNow.current), [talkingKey]);
+
+  const undoAi = () => {
+    const outcome = doc.undoAi();
+    if (outcome === null) return;
+    if (outcome.ok) view.say(t('designer:canvas.agent.undone', 'The Designer’s change is taken back.'));
+    else view.toast('warn', t('designer:canvas.undoChanged', 'Couldn’t undo: that part changed since.'));
+  };
+  const agent =
+    props.agent === undefined ? undefined : (
+      <div className="flex h-full min-h-0 flex-col">
+        {talking === null && doc.aiChanges === 0 ? null : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3.5 py-[9px]">
+            {talking === null ? null : (
+              <span className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-accent-soft pe-[3px] ps-[9px] text-[12px] font-bold text-fg">
+                <Crosshair aria-hidden="true" className="size-[13px] shrink-0 text-accent" />
+                <span className="min-w-0 truncate">{t('designer:canvas.agent.talking', 'Talking about: {what}', { what: talking.label })}</span>
+                <button
+                  type="button"
+                  aria-label={t('designer:canvas.agent.clear', 'Clear “{what}”', { what: talking.label })}
+                  onClick={() => view.select(null)}
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface-2"
+                >
+                  <X aria-hidden="true" className="size-[13px]" />
+                </button>
+              </span>
+            )}
+            {doc.aiChanges === 0 ? null : (
+              <button type="button" disabled={readOnly} onClick={undoAi} className={`${BTN_SEC} ms-auto h-7 px-2.5`}>
+                <Undo2 aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                {t('designer:canvas.agent.undo', 'Undo the Designer’s change')}
+              </button>
+            )}
+          </div>
+        )}
+        {props.agent}
+      </div>
+    );
 
   const markFor = (node: SiteNode, selected: boolean): ReactNode => {
     if (node.ai !== true) return null;
@@ -188,7 +277,15 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
       locked={props.locked === true}
       {...(props.onStop !== undefined ? { onStop: props.onStop } : {})}
       askLabel={t('designer:canvas.askDesigner', 'Ask the Designer')}
-      {...(props.onAsk !== undefined ? { onAsk: props.onAsk } : {})}
+      {...(props.onAsk !== undefined || props.agent !== undefined
+        ? {
+            onAsk: (id: string) => {
+              view.select(id);
+              setAgentAsks((count) => count + 1);
+              props.onAsk?.(id);
+            },
+          }
+        : {})}
       markFor={markFor}
       preview={previewArea}
       profile="site"
@@ -229,7 +326,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           onInspect={setInspect}
           onChoosePagePicture={() => setChooseFor({ page })}
           onSwapPicture={(node) => setChooseFor({ node })}
-          {...(props.agent !== undefined ? { agent: props.agent } : {})}
+          {...(agent !== undefined ? { agent } : {})}
+          showAgent={agentAsks}
           {...(props.settings !== undefined ? { settings: props.settings } : {})}
           {...(drawPicture !== undefined ? { drawPicture } : {})}
         />

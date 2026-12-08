@@ -41,6 +41,8 @@ export interface RightPanelProps {
   onSwapPicture?: (id: string) => void;
   drawPicture?: (picture: SitePicture) => ReactNode;
   initial?: RightTab;
+  /** Counts the asks to show the Agent ("Ask the Designer" on the canvas): each new one opens it. */
+  showAgent?: number;
 }
 
 export function RightPanel(props: RightPanelProps): ReactNode {
@@ -49,6 +51,11 @@ export function RightPanel(props: RightPanelProps): ReactNode {
   const [tab, setTab] = useState<RightTab>(props.initial ?? 'style');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [seen, setSeen] = useState(props.inspect);
+  const [agentAsks, setAgentAsks] = useState(props.showAgent ?? 0);
+  if ((props.showAgent ?? 0) !== agentAsks) {
+    setAgentAsks(props.showAgent ?? 0);
+    setTab('agent');
+  }
   if (seen !== props.inspect) {
     // The Theme opened from the left panel: Style shows it.
     setSeen(props.inspect);

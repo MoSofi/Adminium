@@ -6,18 +6,21 @@
  *  2. A change is written once, a moment after the last one, with the hash it read; the next write names the new hash.
  *  3. A file changed elsewhere is a conflict, and the line says so.
  *  4. A session without a readable site says so.
+ *  6. The Designer's changes (`site-ops` events) are drawn once each, carry the AI mark, and its own Undo takes them back;
+ *     the Agent tab talks about the selected element.
  *  5. The operations store sends a burst's operations with the rev it is based on, moves past the Designer's
  *     changes, keeps a failed write's operations for the next one, and calls a stale rev a conflict.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { SiteDocument } from '@adminium/site';
+import { findNode, type SiteDocument } from '@adminium/site';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../app/api.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import type { DesignerSession } from '../api.js';
+import type { AiChange } from '../canvas/site/SiteEditor.js';
 import { sampleSite } from '../canvas/canvas.fixture.js';
 
 interface Saved {
@@ -56,7 +59,7 @@ vi.mock('../api.js', async (importOriginal) => {
   };
 });
 
-const { SiteWorkArea } = await import('./SiteWorkArea.js');
+const { SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
 const { useSiteSave } = await import('../canvas/site/siteSave.js');
 
 beforeAll(() => installTestI18n());
@@ -69,15 +72,17 @@ beforeEach(() => {
 
 const session = { id: 's1', kind: 'site' } as DesignerSession;
 
-function renderArea() {
+function renderArea(more: { aiOps?: AiChange[]; agent?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const draw = (aiOps: AiChange[] | undefined) => (
     <QueryClientProvider client={client}>
       <div className="h-[800px]">
-        <SiteWorkArea session={session} working={false} turnsDone={0} />
+        <SiteWorkArea session={session} working={false} turnsDone={0} {...(aiOps === undefined ? {} : { aiOps })} {...(more.agent === true ? { agent: <p>The chat</p> } : {})} />
       </div>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(draw(more.aiOps));
+  return { ...view, again: (aiOps: AiChange[]) => view.rerender(draw(aiOps)) };
 }
 
 const nodeIn = (id: string) => screen.getByRole('group', { name: 'Desktop frame, editing' }).querySelector(`[data-node-id="${id}"]`)!;
@@ -177,5 +182,50 @@ describe('the operations store', () => {
     act(() => result.current.schedule(sampleSite(), [op('b')]));
     await waitFor(() => expect(result.current.state).toBe('saved'));
     expect(tried.at(-1)).toEqual([op('a'), op('b')]);
+  });
+});
+
+describe('the Designer’s changes and the Agent tab', () => {
+  const named = (value: string): AiChange => ({ id: value, ops: [{ op: 'set', target: { node: 'about-p' }, key: 'name', value }] });
+  const agentTab = () => screen.getByRole('tab', { name: 'Agent' });
+
+  it('reads them from the session’s events', () => {
+    const events = [
+      { seq: 3, kind: 'text' },
+      { seq: 4, kind: 'site-ops', ops: named('x').ops, rev: 5 },
+      { seq: 5, kind: 'site-ops', ops: 'not a list' },
+    ];
+    expect(siteOpsOf(events)).toEqual([{ id: '4', ops: named('x').ops }]);
+  });
+
+  it('draws each once with its mark, and takes the latest back from the Agent tab', async () => {
+    const user = userEvent.setup();
+    const { again } = renderArea({ agent: true });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    again([named('First')]);
+    again([named('First'), named('Second')]);
+    again([named('First'), named('Second')]);
+    await waitFor(() => expect(saves.length + sent.length).toBe(0));
+    await user.click(agentTab());
+    expect(screen.getByText('The chat')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo the Designer’s change' }));
+    // Taking it back is the person's change, written like one.
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 3000 });
+    const kept = JSON.parse(saves[0]!.content) as SiteDocument;
+    expect(findNode(kept, 'about-p')!.node.name).toBe('First');
+    expect(findNode(kept, 'about-p')!.node.ai).toBe(true);
+  });
+
+  it('talks about the selected element, and Clear takes it off', async () => {
+    const user = userEvent.setup();
+    renderArea({ agent: true });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    fireEvent.click(nodeIn('hero-h'));
+    await user.click(screen.getByRole('button', { name: 'Ask the Designer' }));
+    expect(agentTab().getAttribute('aria-selected')).toBe('true');
+    const panel = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(within(panel).getByText('Talking about: Heading · H1 on Home')).toBeTruthy();
+    await user.click(within(panel).getByRole('button', { name: 'Clear “Heading · H1 on Home”' }));
+    expect(within(panel).queryByText('Talking about: Heading · H1 on Home')).toBeNull();
   });
 });

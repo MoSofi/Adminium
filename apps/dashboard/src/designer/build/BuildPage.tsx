@@ -82,7 +82,7 @@ import { useSessionEvents } from './useSessionEvents.js';
 import { VIEW_IDS, ViewSwitch, type BuildView } from './ViewSwitch.js';
 import { WorkArea } from './WorkArea.js';
 import { SkinWorkArea, skinWrites } from '../skin/SkinWorkArea.js';
-import { SiteWorkArea } from './SiteWorkArea.js';
+import { siteOpsOf, SiteWorkArea } from './SiteWorkArea.js';
 
 export { CHAT_WIDTH } from './barLevel.js';
 
@@ -127,6 +127,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
   const [offeringVersions, setOfferingVersions] = useState(false);
   const { events, loaded } = useSessionEvents(sessionId);
   const turns = useMemo(() => foldTurns(events), [events]);
+  const siteOps = useMemo(() => siteOpsOf(events), [events]);
   const working = isWorking(turns);
   /** The folder taken by something done from a page (this one or another): a style change, going back, a hand save. */
   const held = useMemo(() => heldBy(events), [events]);
@@ -664,6 +665,58 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
     );
   };
 
+  // A site session on a wide screen: the chat is the canvas's Agent tab.
+  const siteChat = data?.session.kind === 'site' && !layout.two;
+  const chatBody = (
+    <>
+      {/* `relative`: a word hidden for screen readers (a running step's "(running)") is placed absolutely. With no positioned ancestor it sat at its place in the whole chat's length, far below the window, and the page itself scrolled to empty space. */}
+      <div ref={follow.scroller} onScroll={follow.onScroll} aria-busy={!loaded} className="nb-scroll relative min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-[22px] [overflow-anchor:none]">
+        <div ref={follow.content} className="flex flex-col gap-5">
+          {turns.map((turn, index) => turnBlock(turn, index === turns.length - 1))}
+          {loaded && turns.length === 0 ? (
+            <p className="m-0 text-pretty text-center text-[13px] leading-normal text-fg-muted">
+              {data !== undefined && !data.session.createdApp && appSessions.length > 1
+                ? t('designer:build.emptyNew', 'A new session on {name}. The Designer starts from the app’s files as they are now; the earlier chats are kept under “Sessions on this app”, at the top.', { name: data.session.title })
+                : t('designer:build.empty', 'Describe what to build or change, and the Designer starts.')}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <SpendNotice warnings={spend} onNewSession={canStartNew ? () => newSession.mutate() : undefined} />
+      {askUnsaved && code.edited.size > 0 ? (
+        <div role="group" aria-label={t('designer:code.unsaved', 'Unsaved changes')} className="mx-3.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[12px] border border-border bg-surface-2 px-3 py-2.5 text-[12.5px] font-semibold leading-[1.45] text-fg-muted">
+          <span className="min-w-0 flex-1 basis-[200px]">{t('designer:code.composerUnsaved', 'You have unsaved changes in {count, plural, one {# file} other {# files}}. The Designer will not see them.', { count: code.edited.size })}</span>
+          <button type="button" onClick={saveThenSend} disabled={!code.canSave} className="rounded-[8px] border border-border-strong bg-surface px-2.5 py-1 text-[12px] font-bold text-fg hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45">
+            {t('designer:code.saveFirst', 'Save first')}
+          </button>
+          <button type="button" onClick={send} className="rounded-[8px] px-2.5 py-1 text-[12px] font-bold text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+            {t('designer:code.sendAnyway', 'Send anyway')}
+          </button>
+        </div>
+      ) : null}
+      <BuildComposer
+        value={text}
+        onChange={setText}
+        onSend={send}
+        onStop={() => stop.mutate()}
+        working={working && question === null}
+        canSend={canSend}
+        placeholder={placeholder}
+        model={control.element}
+        inputRef={box}
+        attach={question === null && !start.isPending ? attach : undefined}
+        tray={
+          question === null ? (
+            <>
+              <PickedTray picked={picked} onRemove={() => setPicked(null)} />
+              <AttachTray state={attach} modelName={model.picked?.model ?? null} readsImages={readsImages} />
+            </>
+          ) : null
+        }
+      />
+    </>
+  );
+
   return (
     <div className="flex h-dvh flex-col bg-bg text-fg">
       {desktopVersions === null ? null : <VersionsOfferDialog versions={desktopVersions} open={offeringVersions} onOpenChange={setOfferingVersions} />}
@@ -733,77 +786,37 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
 
       <div className="relative flex min-h-0 flex-1">
         {/* In two views the one out of sight keeps its size and is out of reach: hidden, never taken out of the layout. */}
-        <aside
-          {...(layout.two ? { id: VIEW_IDS.chat.panel, role: 'tabpanel', 'aria-labelledby': VIEW_IDS.chat.tab } : { 'aria-label': t('designer:build.chat', 'Chat') })}
-          inert={layout.two && view !== 'chat'}
-          style={{ '--designer-chat-w': `${String(chatWidth)}px` }}
-          className={
-            layout.two
-              ? `absolute inset-0 mx-auto flex w-full min-w-0 max-w-[680px] flex-col bg-surface ${view === 'chat' ? '' : 'invisible'}`
-              : 'flex w-[var(--designer-chat-w)] min-w-0 shrink-0 flex-col border-e border-border bg-surface'
-          }
-        >
-          {/* `relative`: a word hidden for screen readers (a running step's "(running)") is placed absolutely. With no positioned ancestor it sat at its place in the whole chat's length, far below the window, and the page itself scrolled to empty space. */}
-          <div ref={follow.scroller} onScroll={follow.onScroll} aria-busy={!loaded} className="nb-scroll relative min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-[22px] [overflow-anchor:none]">
-            <div ref={follow.content} className="flex flex-col gap-5">
-              {turns.map((turn, index) => turnBlock(turn, index === turns.length - 1))}
-              {loaded && turns.length === 0 ? (
-                <p className="m-0 text-pretty text-center text-[13px] leading-normal text-fg-muted">
-                  {data !== undefined && !data.session.createdApp && appSessions.length > 1
-                    ? t('designer:build.emptyNew', 'A new session on {name}. The Designer starts from the app’s files as they are now; the earlier chats are kept under “Sessions on this app”, at the top.', { name: data.session.title })
-                    : t('designer:build.empty', 'Describe what to build or change, and the Designer starts.')}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <SpendNotice warnings={spend} onNewSession={canStartNew ? () => newSession.mutate() : undefined} />
-          {askUnsaved && code.edited.size > 0 ? (
-            <div role="group" aria-label={t('designer:code.unsaved', 'Unsaved changes')} className="mx-3.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[12px] border border-border bg-surface-2 px-3 py-2.5 text-[12.5px] font-semibold leading-[1.45] text-fg-muted">
-              <span className="min-w-0 flex-1 basis-[200px]">{t('designer:code.composerUnsaved', 'You have unsaved changes in {count, plural, one {# file} other {# files}}. The Designer will not see them.', { count: code.edited.size })}</span>
-              <button type="button" onClick={saveThenSend} disabled={!code.canSave} className="rounded-[8px] border border-border-strong bg-surface px-2.5 py-1 text-[12px] font-bold text-fg hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45">
-                {t('designer:code.saveFirst', 'Save first')}
-              </button>
-              <button type="button" onClick={send} className="rounded-[8px] px-2.5 py-1 text-[12px] font-bold text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
-                {t('designer:code.sendAnyway', 'Send anyway')}
-              </button>
-            </div>
-          ) : null}
-          <BuildComposer
-            value={text}
-            onChange={setText}
-            onSend={send}
-            onStop={() => stop.mutate()}
-            working={working && question === null}
-            canSend={canSend}
-            placeholder={placeholder}
-            model={control.element}
-            inputRef={box}
-            attach={question === null && !start.isPending ? attach : undefined}
-            tray={
-              question === null ? (
-                <>
-                  <PickedTray picked={picked} onRemove={() => setPicked(null)} />
-                  <AttachTray state={attach} modelName={model.picked?.model ?? null} readsImages={readsImages} />
-                </>
-              ) : null
+        {siteChat ? null : (
+          <>
+          <aside
+            {...(layout.two ? { id: VIEW_IDS.chat.panel, role: 'tabpanel', 'aria-labelledby': VIEW_IDS.chat.tab } : { 'aria-label': t('designer:build.chat', 'Chat') })}
+            inert={layout.two && view !== 'chat'}
+            style={{ '--designer-chat-w': `${String(chatWidth)}px` }}
+            className={
+              layout.two
+                ? `absolute inset-0 mx-auto flex w-full min-w-0 max-w-[680px] flex-col bg-surface ${view === 'chat' ? '' : 'invisible'}`
+                : 'flex w-[var(--designer-chat-w)] min-w-0 shrink-0 flex-col border-e border-border bg-surface'
             }
-          />
-        </aside>
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={t('designer:build.resize', 'Resize the chat')}
-          aria-valuemin={CHAT_WIDTH.min}
-          aria-valuemax={layout.most}
-          aria-valuenow={chatWidth}
-          tabIndex={0}
-          onKeyDown={onDividerKey}
-          onPointerDown={onDividerDown}
-          hidden={layout.two}
-          className={`relative z-[5] -mx-1 w-[9px] shrink-0 cursor-col-resize touch-none justify-center focus-visible:outline-2 focus-visible:outline-accent ${layout.two ? 'hidden' : 'flex'}`}
-        >
-          <span aria-hidden="true" className="h-full w-px bg-border" />
-        </div>
+          >
+            {chatBody}
+          </aside>
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('designer:build.resize', 'Resize the chat')}
+            aria-valuemin={CHAT_WIDTH.min}
+            aria-valuemax={layout.most}
+            aria-valuenow={chatWidth}
+            tabIndex={0}
+            onKeyDown={onDividerKey}
+            onPointerDown={onDividerDown}
+            hidden={layout.two}
+            className={`relative z-[5] -mx-1 w-[9px] shrink-0 cursor-col-resize touch-none justify-center focus-visible:outline-2 focus-visible:outline-accent ${layout.two ? 'hidden' : 'flex'}`}
+          >
+            <span aria-hidden="true" className="h-full w-px bg-border" />
+          </div>
+          </>
+        )}
         <section
           {...(layout.two ? { id: VIEW_IDS.work.panel, role: 'tabpanel', 'aria-labelledby': VIEW_IDS.work.tab } : { 'aria-label': t('designer:build.workArea', 'Work area') })}
           inert={layout.two && view !== 'work'}
@@ -811,7 +824,14 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
         >
           {data === undefined ? null : data.session.kind === 'site' ? (
             // A site session: the site canvas over the session's own site.
-            <SiteWorkArea session={data.session} working={working || busy} turnsDone={turns.length} onStop={() => stop.mutate()} />
+            <SiteWorkArea
+              session={data.session}
+              working={working || busy}
+              turnsDone={turns.length}
+              onStop={() => stop.mutate()}
+              aiOps={siteOps}
+              {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}
+            />
           ) : data.session.kind === 'skin' ? (
             // A skin session: the shop wearing the skin, and the skin's panel.
             <SkinWorkArea session={data.session} turnsDone={turns.length} wrote={skinWrites(events)} working={working || busy} onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))} />
