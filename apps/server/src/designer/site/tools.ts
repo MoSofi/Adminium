@@ -439,11 +439,13 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         const light = isRecord(colors['light']) ? colors['light'] : {};
         const dark = isRecord(colors['dark']) ? colors['dark'] : null;
         const fonts = isRecord(input['fonts']) ? input['fonts'] : {};
+        // A dark scheme the site has not had yet starts from the light one as this call leaves it.
+        const lightNext = { ...now.colors.light, ...(light as Partial<SiteTheme['colors']['light']>) };
         const theme: SiteTheme = {
           ...now,
           colors: {
-            light: { ...now.colors.light, ...(light as Partial<SiteTheme['colors']['light']>) },
-            ...(dark === null ? (now.colors.dark === undefined ? {} : { dark: now.colors.dark }) : { dark: { ...(now.colors.dark ?? now.colors.light), ...(dark as Partial<SiteTheme['colors']['light']>) } }),
+            light: lightNext,
+            ...(dark === null ? (now.colors.dark === undefined ? {} : { dark: now.colors.dark }) : { dark: { ...(now.colors.dark ?? lightNext), ...(dark as Partial<SiteTheme['colors']['light']>) } }),
           },
           fonts: { ...now.fonts, ...(typeof fonts['heading'] === 'string' ? { heading: fonts['heading'] } : {}), ...(typeof fonts['body'] === 'string' ? { body: fonts['body'] } : {}) },
           ...(['radius', 'shadow', 'density', 'scale'] as const).reduce((out, key) => (typeof input[key] === 'string' ? { ...out, [key]: input[key] } : out), {}),
@@ -594,8 +596,9 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         const setting = {
           key,
           type: input['type'],
-          ...(str(input, 'label') === null ? {} : { label: label(input['label']) }),
-          ...(str(input, 'help') === null ? {} : { help: label(input['help']) }),
+          // A setting's words are a message with a key, as the manifest has them; Studio shows the fallback.
+          ...(str(input, 'label') === null ? {} : { label: { key: `settings.${key}.label`, fallback: str(input, 'label') } }),
+          ...(str(input, 'help') === null ? {} : { help: { key: `settings.${key}.help`, fallback: str(input, 'help') } }),
           ...(input['default'] === undefined ? {} : { default: input['default'] }),
           ...(input['type'] === 'enum' ? { enum: strings(input['enum']) } : {}),
           ...(input['required'] === true ? { required: true } : {}),
