@@ -46,7 +46,7 @@ import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
 import type { ProjectServerOptions } from '../project/service.js';
 import type { OpenLookPage } from '../project/skins/review-pages.js';
-import type { FetchTemplates, RemixTemplate } from './commands/template/seams.js';
+import { cliTemplateCatalog, cliTemplateSeams, type FetchTemplates, type RemixTemplate } from './commands/template/seams.js';
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
 import { trialPolicy } from '../trial/policy.js';
@@ -753,5 +753,7 @@ export function defaultCliDeps(): CliDeps {
     exportZip: defaultExportZip,
     importZip: defaultImportZip,
     openBrowser,
+    // `template new --from`, `template list` and `new --from`: the remix over the live templates list.
+    ...cliTemplateSeams(cliTemplateCatalog(process.env)),
   };
 }

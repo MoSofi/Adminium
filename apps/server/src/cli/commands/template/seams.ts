@@ -5,11 +5,20 @@
  * a function a test hands in through `CliDeps`; these are what the CLI uses
  * when none is handed in.
  *
- * Neither is on this server yet: the remix says so plainly and writes
- * nothing, and the catalog is listed as not open.
+ * `defaultCliDeps()` hands in the real ones (`cliTemplateSeams`): the
+ * remix (`templates/remix.ts`) and the live templates list
+ * (`templates/catalog.ts`), behind the sites switch and
+ * `ADMINIUM_NETWORK_FEATURES` of the command's environment. Without them the
+ * remix says plainly that it is not here and writes nothing, and the catalog
+ * is listed as not open.
  */
 
+import { envSchema } from '../../../config/env.js';
+import { createTemplateCatalog, type TemplateCatalog } from '../../../templates/catalog.js';
+import { templateListing } from '../../../templates/listing.js';
+import { readRemix, writeRemix, type RemixDeps, type ResolveCatalogTemplate } from '../../../templates/remix.js';
 import { CliError } from '../../exit.js';
+import { sitesOnIn } from '../new-from-template.js';
 
 /** What a remix is made from: a template the catalog lists, or a file a person has. */
 export type TemplateSource = { kind: 'catalog'; key: string; version: string } | { kind: 'file'; bytes: Uint8Array; label: string };
@@ -65,3 +74,57 @@ export type FetchTemplates = () => Promise<{ open: boolean; templates: readonly 
 
 /** The templates catalog, until its client is on this server: not open. */
 export const catalogNotHere: FetchTemplates = () => Promise.resolve({ open: false, templates: [] });
+
+/**
+ * The remix, over `templates/remix.ts`: read and reviewed now, written on the yes. A catalog template is read from
+ * `resolveCatalogTemplate` (the live list); without one, only a file is remixed.
+ */
+export function remixWith(resolveCatalogTemplate: ResolveCatalogTemplate | undefined): RemixTemplate {
+  return async (source, root) => {
+    // The command reads no app list: a template's key starts `template-` and is refused anyway, and the project's own
+    // folders are checked by the remix itself.
+    const deps: RemixDeps = { root, listedKeys: async () => Promise.resolve([]), ...(resolveCatalogTemplate === undefined ? {} : { resolveCatalogTemplate }) };
+    const prepared = await readRemix(source, deps);
+    return { card: prepared.card, write: (input) => writeRemix(prepared, input, deps) };
+  };
+}
+
+/** The templates list's listing, over its client: not open while the list is off, its English names otherwise. */
+export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 'fetchTemplates'>): FetchTemplates {
+  return async () => {
+    if (!(await catalog.isEnabled())) return { open: false, templates: [] };
+    let list: Awaited<ReturnType<TemplateCatalog['fetchTemplates']>>;
+    try {
+      list = await catalog.fetchTemplates();
+    } catch (error) {
+      throw new CliError(`adminium.dev did not answer: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const withdrawn = new Set(list.withdrawn.map((one) => one.key));
+    return {
+      open: true,
+      templates: list.templates.filter((entry) => !withdrawn.has(entry.key)).map((entry) => {
+        const { key, version, name, author } = templateListing(entry, 'en');
+        return { key, version, name, author };
+      }),
+    };
+  };
+}
+
+/**
+ * The templates list as a command reads it: no meta store and no kept copy, so it is on wherever the environment has
+ * sites (`ADMINIUM_EXPERIMENTAL_SITES`) and network features (`ADMINIUM_NETWORK_FEATURES`, on unless said off).
+ */
+export function cliTemplateCatalog(env: Record<string, string | undefined>, over: { fetchImpl?: typeof globalThis.fetch } = {}): TemplateCatalog {
+  const network = envSchema.shape.ADMINIUM_NETWORK_FEATURES.safeParse(env['ADMINIUM_NETWORK_FEATURES']);
+  return createTemplateCatalog({
+    networkFeatures: network.success && network.data,
+    sitesOn: () => sitesOnIn(env),
+    catalogEnabled: async () => Promise.resolve(true),
+    ...(over.fetchImpl === undefined ? {} : { fetchImpl: over.fetchImpl }),
+  });
+}
+
+/** The three template seams of `CliDeps`, real, over one templates list. */
+export function cliTemplateSeams(catalog: TemplateCatalog): { remixTemplate: RemixTemplate; fetchTemplates: FetchTemplates; resolveCatalogTemplate: ResolveCatalogTemplate } {
+  return { remixTemplate: remixWith(catalog.resolveCatalogTemplate), fetchTemplates: fetchTemplatesFrom(catalog), resolveCatalogTemplate: catalog.resolveCatalogTemplate };
+}
