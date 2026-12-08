@@ -183,6 +183,7 @@ import { createLandingCatalog } from './landing/catalog.js';
 import { createShopPages } from './landing/shop-pages.js';
 import { pagePictureOf } from './landing/pictures.js';
 import { pagesDoorRoutes } from './routes/pages-door/index.js';
+import { sitesDoorRoutes } from './routes/sites-door/index.js';
 import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
@@ -4681,6 +4682,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A live page's views are counted, and at "Per visitor" its data says what the banner reads.
       views: counting.counter,
       visitors: counting.visitors,
+      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      desktop: env.ADMINIUM_RUNTIME === 'desktop',
+      trustProxy: env.ADMINIUM_TRUST_PROXY,
+    }),
+  );
+  // THE SITE DOOR (`/x/sites/api/`): what a site's page reads, gated per request like the pages door (`routes/sites-door/`).
+  await app.register(
+    sitesDoorRoutes({
+      meta,
+      surfaces: () => installedApps.current(),
+      open: env.ADMINIUM_SITES,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,

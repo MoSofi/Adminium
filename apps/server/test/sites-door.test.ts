@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE SITE DOOR (`routes/sites-door/index.ts`): a site's published copy is
+ * read at `/x/sites/api/<app>/site` only while sites are on, the operator
+ * keeps their doors open, the outside can reach the server and the app is an
+ * installed, published site app; every other case answers one same "not
+ * available". The answer carries the `/x/` policy, and a signed-in person's
+ * session is let go.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { firstRun, settingsRepo } from '@adminium/meta';
+import Fastify from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import type { HostedSurface } from '../src/cli/surfaces-root.js';
+import { openMetaStore, type MetaStoreHandle } from '../src/meta/store.js';
+import { sitesDoorRoutes, type SitesDoorDeps } from '../src/routes/sites-door/index.js';
+import { useSites } from '../src/sites/document.js';
+import { TEST_SECRET } from './cli-helpers.js';
+
+const scratch = mkdtempSync(join(tmpdir(), 'sites-door-'));
+let handle: MetaStoreHandle;
+
+const DOC = {
+  v: 2,
+  rev: 3,
+  name: 'n',
+  defaultLanguage: 'en',
+  languages: ['en'],
+  home: 'home',
+  pages: [{ id: 'home', address: 'home', title: 't', description: 'd', sections: [{ id: 's', kind: 'section', children: [{ id: 'h', kind: 'text', as: 'heading', level: 1, text: 'n' }] }] }],
+  theme: {
+    colors: { light: { bg: '#ffffff', surface: '#f7f5f2', 'surface-2': '#efebe6', fg: '#1d1b18', 'fg-muted': '#5c5750', border: '#d9d3cb', accent: '#b3261e', 'accent-fg': '#ffffff', 'accent-2': '#1f4e3d', 'accent-2-fg': '#ffffff' } },
+    fonts: { faces: [], heading: 'system-sans', body: 'system-sans' },
+    radius: 'm',
+    shadow: 'soft',
+    density: 'm',
+    scale: 'm',
+  },
+  words: { en: { n: 'Name', t: 'Title', d: 'Description' } },
+};
+
+/** An installed app folder; published when asked. */
+function siteApp(key: string, published: boolean): HostedSurface {
+  const dir = join(scratch, key);
+  mkdirSync(join(dir, 'site', '.published'), { recursive: true });
+  writeFileSync(join(dir, 'site', 'site.json'), JSON.stringify(DOC));
+  if (published) writeFileSync(join(dir, 'site', '.published', 'site.json'), JSON.stringify(DOC));
+  return { appKey: key, side: 'customer', root: join(dir, 'site'), prefix: `/${key}`, manifest: null, site: true } as HostedSurface;
+}
+
+const SURFACES = [siteApp('bakery', true), siteApp('draft-only', false), { ...siteApp('staff-side', true), side: 'staff' } as HostedSurface];
+
+async function door(over: Partial<SitesDoorDeps> = {}) {
+  const app = Fastify();
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('user', null);
+  app.decorateRequest('session', null);
+  app.decorateRequest('apiKey', null);
+  app.decorateRequest('apiKeyPrincipal', null);
+  app.decorateRequest('rbacResolution', null);
+  app.addHook('onRequest', async (request) => {
+    request.user = { id: 'usr_owner' } as never;
+    request.session = { id: 'ses_owner', userId: 'usr_owner' } as never;
+  });
+  let seen: unknown = 'unset';
+  app.addHook('onResponse', async (request) => {
+    seen = request.user;
+  });
+  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, ...over }));
+  await app.ready();
+  return { app, seen: () => seen };
+}
+
+beforeAll(async () => {
+  handle = await openMetaStore({ metaUrl: undefined, dataDir: join(scratch, 'data'), secret: TEST_SECRET });
+  await firstRun(handle.meta);
+  await settingsRepo(handle.meta).set('system.publicOrigin', 'https://bakery.example.com');
+});
+afterAll(async () => {
+  await handle.close();
+  rmSync(scratch, { recursive: true, force: true });
+});
+afterEach(() => useSites(false));
+
+describe('the site door', () => {
+  it('reads a published site app\'s copy, under the /x/ policy, as nobody', async () => {
+    useSites(true);
+    const { app, seen } = await door();
+    const answer = await app.inject({ method: 'GET', url: '/x/sites/api/bakery/site' });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ state: 'live', document: { v: 2, rev: 3, home: 'home' } });
+    expect(answer.headers['content-security-policy']).toContain('script-src http://localhost:80/x/assets/;');
+    expect(seen()).toBeNull();
+    await app.close();
+  });
+
+  it('answers one same "not available" for every other case', async () => {
+    const cases: [string, Partial<SitesDoorDeps>, boolean, string][] = [
+      ['sites off', {}, false, 'bakery'],
+      ['doors closed', { open: false }, true, 'bakery'],
+      ['network off', { networkFeatures: false }, true, 'bakery'],
+      ['desktop', { desktop: true }, true, 'bakery'],
+      ['unpublished', {}, true, 'draft-only'],
+      ['a staff side', {}, true, 'staff-side'],
+      ['unknown app', {}, true, 'nowhere'],
+    ];
+    const bodies = new Set<string>();
+    for (const [, over, on, key] of cases) {
+      useSites(on);
+      const { app } = await door(over);
+      const answer = await app.inject({ method: 'GET', url: `/x/sites/api/${key}/site` });
+      expect(answer.statusCode).toBe(404);
+      expect(answer.json()).toMatchObject({ state: 'unavailable' });
+      bodies.add(answer.body);
+      await app.close();
+    }
+    expect(bodies.size).toBe(1);
+  });
+
+  it('refuses an app key out of shape, and a stranger behind an untrusted proxy', async () => {
+    useSites(true);
+    const { app } = await door();
+    expect((await app.inject({ method: 'GET', url: '/x/sites/api/Bad_Key/site' })).statusCode).toBe(400);
+    const proxied = await app.inject({ method: 'GET', url: '/x/sites/api/bakery/site', headers: { 'x-forwarded-for': '203.0.113.9' } });
+    expect(proxied.statusCode).toBe(404);
+    await app.close();
+  });
+});
