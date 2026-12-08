@@ -31,7 +31,7 @@
  * store it and the loser must read the winner's row.
  */
 
-import { CHAT_KEY, FORMS_KEY, LOCAL_PUBLISHER_ID } from '@adminium/manifest';
+import { CHAT_KEY, FORMS_KEY, LOCAL_PUBLISHER_ID, SITE_KEY } from '@adminium/manifest';
 import {
   manifestsRepo,
   newId,
@@ -309,6 +309,8 @@ export interface CreateKeyInput {
    * `chat` is an ordinary key of its own. Said only by the install's settling.
    */
   chatOrdinary?: boolean;
+  /** As `chatOrdinary`, for a key the app names `site` under a floor older than the release that reserved it. */
+  siteOrdinary?: boolean;
   /** Bound to a signed-in staff member holding this app role. */
   requiresStaff?: KeyStaffBinding | null;
   /** Switched off by a yes/no in the app's settings row. */
@@ -714,6 +716,8 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     // `chat` likewise: the entries a chat's left questions write through, read by the chat door alone. An app written
     // for an older Adminium may name its own key `chat` (`doorKeysOf`): only its install makes that key, saying so.
     if (input.purpose === CHAT_KEY && input.chatOrdinary !== true) throw new KeyCreateRefused([{ code: 'KEY_PURPOSE_RESERVED', message: `"${CHAT_KEY}" is the name of the entries a chat's left questions write through, and no key is made under it` }]);
+    // `site` likewise: the entries an app's site shows rows through, read by the site door alone.
+    if (input.purpose === SITE_KEY && input.siteOrdinary !== true) throw new KeyCreateRefused([{ code: 'KEY_PURPOSE_RESERVED', message: `"${SITE_KEY}" is the name of the entries an app's site shows rows through, and no key is made under it` }]);
     const { connectionId } = input;
     const kind: PublicKeyKind = input.kind ?? 'browser';
     await state.ensure(now());

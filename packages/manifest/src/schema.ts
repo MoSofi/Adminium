@@ -40,7 +40,7 @@ import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
-import { CHAT_KEY, FORMS_KEY, chatKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
+import { CHAT_KEY, FORMS_KEY, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
@@ -3459,6 +3459,7 @@ export function appReferenceIssues(
       mailsOnCreate: (table) => (m.outbox?.producers ?? []).some((producer) => 'onCreate' in producer && producer.onCreate.table === table),
       publicKeys: m.publicKeys,
       chatReserved: chatKeyReserved(m),
+      siteReserved: siteKeyReserved(m),
       roles: m.roles ?? [],
       outbox: m.outbox,
     }),
@@ -4472,7 +4473,7 @@ function installFloorIssues(m: { compatibility: { minAdminiumVersion: string } }
   if (compareSemver(floor, newest) >= 0) return [];
   return installFloorWords(m).flatMap((found) => {
     // Below its floor `chat` is an ordinary key name, as it was when the manifest was written: no word of the chat's.
-    if (found.word === 'publicAccess.chat') return [];
+    if (found.word === 'publicAccess.chat' || found.word === 'publicAccess.site') return [];
     const needs = WORD_FLOORS[found.word] ?? ADD_ON_INSTALL_FLOOR;
     if (compareSemver(floor, needs) >= 0) return [];
     return [
@@ -4739,6 +4740,43 @@ export function chatEntriesOf(m: Manifest): ChatEntry[] {
   if (!chatKeyReserved(m)) return [];
   // A chat entry names no source (the validator refuses one), so none is handed on.
   return entriesUnder(m, CHAT_KEY).map(({ source: _source, textConsent: _boxes, ...entry }) => entry);
+}
+
+/** One table an app opens to its site: the entry under the key `site`, as the site door reads it. */
+export interface SiteEntry {
+  /** The table, which is also the entry's name in the site's document. */
+  table: string;
+  select: string[];
+  filters: NonNullable<PublicAccess['filters']>;
+  orderable: string[];
+  filterable: NonNullable<PublicAccess['filterable']>;
+  searchable: string[];
+  pagination: PublicAccess['pagination'];
+  pictures: string[];
+  requireSetting: PublicAccess['requireSetting'];
+}
+
+/**
+ * The tables an app opens to its site, each with what it shows: the entries
+ * under the reserved key `site`. Empty for a manifest that opens none, or
+ * whose floor is older than the release that reserved `site`. The site door
+ * reads these and nothing else.
+ */
+export function siteEntriesOf(m: Manifest): SiteEntry[] {
+  if (!siteKeyReserved(m)) return [];
+  return (m.publicAccess ?? [])
+    .filter((entry) => entry.key === SITE_KEY)
+    .map((entry) => ({
+      table: entry.table,
+      select: [...(entry.select ?? [])],
+      filters: structuredClone(entry.filters ?? []),
+      orderable: [...(entry.orderable ?? [])],
+      filterable: structuredClone(entry.filterable ?? []),
+      searchable: [...(entry.searchable ?? [])],
+      pagination: entry.pagination === undefined ? undefined : { ...entry.pagination },
+      pictures: [...(entry.pictures ?? [])],
+      requireSetting: entry.requireSetting,
+    }));
 }
 
 /** The entries under one reserved key, as the door that writes through them reads them. */

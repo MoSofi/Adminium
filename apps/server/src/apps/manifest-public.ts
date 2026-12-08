@@ -24,7 +24,7 @@
  * stop the key working — the public API off, no `self` in the origin list,
  * a database with no time zone — before anything is written.
  */
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -62,16 +62,18 @@ export type PublicAccessEntry = NonNullable<Extract<Manifest, { kind: 'app' }>['
 /**
  * The entries the public API serves: every one but those under the reserved
  * keys `forms` and `chat`, which open a table to a form's answers or to a
- * chat's question left outside hours, and are read by that door alone. No
+ * chat's question left outside hours, and `site`, which opens it to what an
+ * app's site shows: each is read by its door alone. No
  * endpoint is planned for one and no key is made for it, so a request that
  * would reach one is answered as for a table nobody opened. Every reader that
  * numbers the entries into endpoints numbers these.
  *
- * `chat` is reserved only from the manifest's floor on (`doorKeysOf`): an app
- * written for an older Adminium that named a key `chat` keeps its entries.
+ * `chat` and `site` are reserved only from the manifest's floor on
+ * (`unservedKeysOf`): an app written for an older Adminium that named a key
+ * either way keeps its entries.
  */
 export function servedPublicEntries(manifest: { publicAccess?: readonly PublicAccessEntry[] | undefined; compatibility?: { minAdminiumVersion?: string | undefined } | undefined }): PublicAccessEntry[] {
-  const doors = doorKeysOf(manifest);
+  const doors = unservedKeysOf(manifest);
   return (manifest.publicAccess ?? []).filter((entry) => entry.key === undefined || !doors.includes(entry.key));
 }
 
@@ -1108,7 +1110,7 @@ export async function installPublicAccess(input: {
   const mine = (entry: PlannedPublicEndpoint) => entry.owner === manifest.key;
   // A key is made for what the manifest itself declares: an app's key is never made for an add-on's entries alone.
   const purposes = [...new Set(planned.filter(mine).map((entry) => entry.key))].filter(
-    (purpose) => !doorKeysOf(manifest).includes(purpose) && (manifest.kind === 'app' || (purpose === ownLink && opensByToken(manifest, purpose))),
+    (purpose) => !unservedKeysOf(manifest).includes(purpose) && (manifest.kind === 'app' || (purpose === ownLink && opensByToken(manifest, purpose))),
   );
   /*
    * The app's live keys, given what this version adds once the operator
@@ -1194,6 +1196,7 @@ export async function installPublicAccess(input: {
         installId: input.install.id,
         // A key the app itself names `chat`, under a floor where that is an ordinary name.
         ...(purpose === CHAT_KEY && !chatKeyReserved(manifest) ? { chatOrdinary: true } : {}),
+        ...(purpose === SITE_KEY && !siteKeyReserved(manifest) ? { siteOrdinary: true } : {}),
         purpose,
         ...(binding === null ? {} : binding),
       });
