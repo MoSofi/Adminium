@@ -221,6 +221,9 @@ for (const engine of META_ENGINES) {
       const kiln = (await config('/apps/shop/kiln/customer/surface-config.json')).skin;
       expect(fern?.key).toBe('local-fern-skin');
       expect(kiln?.key).toBe('local-kiln-skin');
+      // The skin's own name rides along, so an app's Skin pane needn't fetch skin.json for it.
+      expect((fern as { name?: string } | undefined)?.name).toBe('Fern');
+      expect((kiln as { name?: string } | undefined)?.name).toBe('Kiln');
       expect(fern?.base).toMatch(/^\/apps\/shop\/customer\/_skin\/1\.0\.0-[0-9a-f]{12}\/$/);
       expect(kiln?.base).toMatch(/^\/apps\/shop\/kiln\/customer\/_skin\/1\.0\.0-[0-9a-f]{12}\/$/);
       expect(fern?.files['css/header.css']).toMatch(/^sha256-/);

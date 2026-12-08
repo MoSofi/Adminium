@@ -133,3 +133,50 @@ describe('built-in looks in a contract', () => {
     expect(() => assertAdditive(SHOP_CONTRACT, { ...clone(SHOP_CONTRACT), looks })).not.toThrow();
   });
 });
+
+describe('the diff sees kit 1.2 fit rules', () => {
+  const on12 = (c: any) => {
+    const next = clone(c);
+    next.kit = '1.2';
+    return next;
+  };
+  it('lets the release that adopts kit 1.2 add a heading, a together group and per-theme shares as a minor', () => {
+    const next = on12(SHOP_CONTRACT);
+    next.contract = '1.1';
+    next.slots['home.hero'].props.title.heading = 1;
+    next.slots['home.hero'].props.sub = { kind: 'text', optional: true };
+    next.slots['home.hero'].together = [['title', 'sub']];
+    next.derived['--accent-soft'] = [next.derived['--accent-soft'][0], next.derived['--accent-soft'][1], { light: 10, dark: 20 }];
+    next.contractRadius = '12px';
+    const changes = assertAdditive(SHOP_CONTRACT, next);
+    expect(changes).toEqual(expect.arrayContaining([
+      { kind: 'additive', path: 'slots.home.hero.props.title', what: 'is a level-1 heading' },
+      { kind: 'additive', path: 'slots.home.hero.together', what: 'shows sub|title together' },
+      { kind: 'additive', path: 'contractRadius', what: 'unset became 12px' },
+    ]));
+  });
+  it('calls a new heading, a new group or a re-mixed derived token breaking once on kit 1.2', () => {
+    const base = on12(SHOP_CONTRACT);
+    const next = clone(base);
+    next.contract = '1.1';
+    next.slots['page.text'].props.title.heading = 1;
+    next.slots['home.hero'].together = [['title', 'sub']];
+    next.derived['--accent-soft'] = [next.derived['--accent-soft'][0], next.derived['--accent-soft'][1], { light: 10, dark: 20 }];
+    const breaking = diffContracts(base, next).filter((c) => c.kind === 'breaking').map((c) => c.path);
+    expect([...breaking].sort()).toEqual(['derived.--accent-soft', 'slots.home.hero.together', 'slots.page.text.props.title']);
+    expect(() => assertAdditive(base, next)).toThrow(/breaks skins/);
+  });
+  it('takes a heading or a group away as additive, and a corner change alone needs a minor', () => {
+    const base = on12(SHOP_CONTRACT);
+    base.slots['home.hero'].props.title.heading = 1;
+    base.slots['home.hero'].together = [['title', 'sub']];
+    const next = clone(base);
+    next.contract = '1.1';
+    delete next.slots['home.hero'].props.title.heading;
+    delete next.slots['home.hero'].together;
+    expect(diffContracts(base, next).every((c) => c.kind === 'additive')).toBe(true);
+    const corner = clone(base);
+    corner.contractRadius = '999px';
+    expect(() => assertAdditive(base, corner)).toThrow(/without a new minor/);
+  });
+});

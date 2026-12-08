@@ -94,6 +94,8 @@ export interface SkinVerdict {
   wants: string;
   /** The contract the app's served build speaks, or null when it speaks none. */
   speaks: string | null;
+  /** skin.json's `name`, when it has one. */
+  name?: string;
 }
 
 const verdictCache = new Map<string, SkinVerdict>();
@@ -171,7 +173,9 @@ export async function skinVerdict(files: SkinFiles, pkg: { key: string; version:
     const of = (skinJson as { of?: { app?: unknown; contract?: unknown } } | null)?.of;
     if (checked.ok && (of?.app !== block.of.app || of.contract !== block.of.contract)) problems.push({ path: 'skin.json › of', message: 'says another app or contract than the manifest' });
   }
-  const verdict: SkinVerdict = { ok: problems.length === 0, problems: problems.slice(0, 50), ...base };
+  const named = (skinJson as { name?: unknown } | null)?.name;
+  const name = typeof named === 'string' && named.trim() !== '' ? named.trim().slice(0, 80) : undefined;
+  const verdict: SkinVerdict = { ok: problems.length === 0, problems: problems.slice(0, 50), ...base, ...(name === undefined ? {} : { name }) };
   if (verdictCache.size > 500) verdictCache.clear();
   verdictCache.set(memo, verdict);
   return verdict;
@@ -186,6 +190,8 @@ export interface SkinConfigEntry {
   base: string;
   data: { path: string; integrity: string };
   files: Record<string, string>;
+  /** The skin's own name, so an app's Skin pane need not fetch skin.json for it. */
+  name?: string;
   /** `server`: worn because the server's admin chose it for every install of the app (the every-install switch). */
   set?: 'server';
 }
@@ -203,6 +209,7 @@ export function skinEntry(pkg: { key: string; version: string }, verdict: SkinVe
     base,
     data: { path: verdict.data, integrity: sriOf(verdict.files[verdict.data] ?? '') },
     files,
+    ...(verdict.name === undefined ? {} : { name: verdict.name }),
   };
 }
 
