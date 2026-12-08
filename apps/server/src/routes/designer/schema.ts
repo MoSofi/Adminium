@@ -30,8 +30,8 @@ export const designerSession = z.object({
   version: z.number().int().nullable(),
   createdApp: z.boolean(),
   tokens: z.object({ in: z.number().int(), out: z.number().int() }),
-  /** A skin session (`designer/skin/`): absent for an app's. */
-  kind: z.literal('skin').optional(),
+  /** A skin session (`designer/skin/`) or a site session (`designer/site/`): absent for an app's. */
+  kind: z.enum(['skin', 'site']).optional(),
   skin: z
     .object({
       folder: z.string(),
@@ -41,6 +41,8 @@ export const designerSession = z.object({
       from: z.object({ kind: z.enum(['blank', 'built-in', 'installed', 'catalog', 'own']) }).passthrough(),
     })
     .optional(),
+  /** A site session's site: the app whose `site/` it edits. */
+  site: z.object({ appKey: z.string() }).optional(),
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
@@ -100,7 +102,7 @@ export const designerSessionCreateBody = z.object({
   /** With a first message: the page that sends it will show the preview, and say what it sees of each build. */
   sees: z.boolean().optional(),
   /** A skin, not an app (`designer/skin/`): which marketplace app it is for, what it is called, and whose shop the preview wears it on. */
-  kind: z.literal('skin').optional(),
+  kind: z.enum(['skin', 'site']).optional(),
   skin: z
     .object({
       app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
@@ -115,6 +117,8 @@ export const designerSessionCreateBody = z.object({
         .optional(),
     })
     .optional(),
+  /** A site (`designer/site/`), only where the server has sites: a new one by its name, or a site app of the folder by its key. */
+  site: z.object({ name: z.string().min(1).max(80).optional(), appKey: z.string().max(80).optional() }).strict().optional(),
 });
 
 const styleKey = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);

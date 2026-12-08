@@ -568,6 +568,7 @@ import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
 import { useSites } from './sites/document.js';
+import { siteTools } from './designer/site/session.js';
 import { createSiteReadCache } from './sites/read-cache.js';
 import { createSiteScopes } from './sites/scope.js';
 
@@ -4138,7 +4139,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   },
                   session,
                 )
-              : createDesignerTools(
+              : siteTools(
+                  session,
+                  createDesignerTools(
               {
                 root,
                 version: APP_VERSION,
@@ -4174,6 +4177,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
               session.appKey,
               session.id,
             ).concat(readOrigins(root)[session.appKey] === undefined ? [] : [skinOffer()]),
+                ),
         });
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
         if (startPromptText !== null) {

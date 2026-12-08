@@ -50,8 +50,10 @@ export interface DesignerSession {
   version: number | null;
   createdApp: boolean;
   tokens: { in: number; out: number };
-  /** A skin session: its own prompt, tools and panel. Absent for an app's. */
-  kind?: 'skin';
+  /** A skin session: its own prompt, tools and panel; a site session: an app session that edits the app's site. Absent for an app's. */
+  kind?: 'skin' | 'site';
+  /** A site session's site: the app whose site it edits. */
+  site?: { appKey: string };
   skin?: {
     folder: string;
     app: string;
