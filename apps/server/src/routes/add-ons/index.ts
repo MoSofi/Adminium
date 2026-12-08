@@ -113,6 +113,7 @@ import {
 } from '../../add-ons/catalog.js';
 import { fitProblem, KIT_VERSION } from '@adminium/skin-kit';
 import { readSkinsCache, writeSkinsCache } from '../../skins/catalog.js';
+import { refuseTemplateUpload } from '../../templates/upload-refusal.js';
 import { customerSurfacesOf } from '../../surfaces/customer-surfaces.js';
 import { addOnHttpClientFor } from '../../add-ons/egress.js';
 import {
@@ -361,6 +362,8 @@ function uploadedManifest(bytes: Buffer, serverVersion: string): AddOnManifest {
       { reason: 'MANIFEST_MISSING' },
     );
   }
+  // A template is remixed in the Designer, never uploaded as an add-on: said as that, before any other rule.
+  refuseTemplateUpload(document);
   // A part that would run on the server, where the operator takes uploads without one only: said as that, before any other rule.
   refuseServerParts((document as { addOn?: unknown } | null)?.addOn, DECIDER_CONTRACTS);
   const result = validateManifest(document);

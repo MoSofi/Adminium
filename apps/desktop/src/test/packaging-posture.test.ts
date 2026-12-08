@@ -98,3 +98,20 @@ describe('the archive', () => {
     expect(hook).toContain("['skills', 'adminium-design', 'styles']");
   });
 });
+
+describe('the adminium: link', () => {
+  const builder = read('electron-builder.yml').replace(/^\s*#.*$/gm, '');
+
+  it('is registered on every system with the link after --, where the app reads it', () => {
+    // macOS's CFBundleURLTypes and Linux's MimeType come from this block.
+    expect(builder).toMatch(/^protocols:\n\s+- name: Adminium template link\n\s+schemes: \[adminium\]$/m);
+    // Linux: `Exec=… adminium -- %U`.
+    expect(builder).toMatch(/^\s+executableArgs: \["--", "%U"\]$/m);
+    // Windows: electron-builder's NSIS target writes no protocol keys, so the installer's own include does.
+    expect(builder).toMatch(/^nsis:\n\s+include: build\/installer\.nsh$/m);
+    const nsh = read('build/installer.nsh');
+    expect(nsh).toContain(`WriteRegStr SHELL_CONTEXT "Software\\Classes\\adminium\\shell\\open\\command" "" '"$appExe" -- "%1"'`);
+    expect(nsh).toContain('WriteRegStr SHELL_CONTEXT "Software\\Classes\\adminium" "URL Protocol" ""');
+    expect(nsh).toMatch(/!macro customUnInstall\n\s+DeleteRegKey SHELL_CONTEXT "Software\\Classes\\adminium"\n!macroend/);
+  });
+});

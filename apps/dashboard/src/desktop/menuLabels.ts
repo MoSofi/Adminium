@@ -72,14 +72,21 @@ const MENU_LABEL_SOURCES: ReadonlyArray<{
   { key: 'update.error.title', i18nKey: 'desktop:dialog.updateErrorTitle', fallback: 'Couldn’t check for updates' },
   { key: 'update.error.detail', i18nKey: 'desktop:dialog.updateErrorDetail', fallback: 'Check your internet connection and try again.' },
   { key: 'update.downloadFailed.title', i18nKey: 'desktop:dialog.updateDownloadFailedTitle', fallback: 'The update couldn’t be downloaded' },
+  // The question an `adminium://` template link asks. `{template}` / `{author}` are the shell's to fill.
+  { key: 'remix.title', i18nKey: 'desktop:dialog.remixTitle', fallback: 'Remix {template} by {author}?' },
+  { key: 'remix.detail', i18nKey: 'desktop:dialog.remixDetail', fallback: 'Published by {author}, reviewed and approved by Adminium. The remix is a copy of your own in this project.' },
+  { key: 'remix.yes', i18nKey: 'desktop:dialog.remixYes', fallback: 'Remix' },
+  { key: 'remix.no', i18nKey: 'desktop:dialog.remixNo', fallback: 'Cancel' },
+  { key: 'remix.failed', i18nKey: 'desktop:dialog.remixFailedTitle', fallback: 'The template couldn’t be opened' },
+  { key: 'remix.openProject', i18nKey: 'desktop:dialog.remixOpenProject', fallback: 'Open a project in Adminium Designer, then open the link again.' },
 ];
 
 /**
- * `{version}` and `{current}` are the shell's to fill. They are ICU arguments to
+ * `{version}`, `{current}`, `{template}` and `{author}` are the shell's to fill. They are ICU arguments to
  * the translator, so each is handed itself back: the text crosses as written,
  * without an ICU warning for a missing value.
  */
-const KEPT_PLACEHOLDERS = { version: '{version}', current: '{current}' } as const;
+const KEPT_PLACEHOLDERS = { version: '{version}', current: '{current}', template: '{template}', author: '{author}' } as const;
 
 /** Resolve every menu label through the app translator. Exported for tests. */
 export function resolveMenuLabels(

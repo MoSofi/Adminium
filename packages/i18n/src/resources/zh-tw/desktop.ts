@@ -269,7 +269,13 @@ export default {
     "updateRestart": "立即重新啟動",
     "updateErrorTitle": "無法檢查更新",
     "updateErrorDetail": "請檢查網路連線後再試一次。",
-    "updateDownloadFailedTitle": "無法下載更新"
+    "updateDownloadFailedTitle": "無法下載更新",
+    "remixTitle": "要重混 {author} 的 {template} 嗎？",
+    "remixDetail": "由 {author} 發布，經 Adminium 審核並核准。重混是你在此專案中的一份自己的副本。",
+    "remixYes": "重混",
+    "remixNo": "取消",
+    "remixFailedTitle": "無法開啟該範本",
+    "remixOpenProject": "請在 Adminium Designer 中開啟一個專案，然後再次開啟該連結。"
   },
   "export": {
     "pick": "開啟專案",

@@ -349,9 +349,10 @@ export type DesktopMenuLabelKey =
   | DesktopDialogLabelKey;
 
 /**
- * The words of the native About box and of the update check started from the
- * menu: dialogs the shell draws itself, so they cross on the same push as the
- * menu. `{version}` / `{current}` are filled in by the shell.
+ * The words of the native About box, of the update check started from the
+ * menu, and of the question an `adminium://` template link asks: dialogs the
+ * shell draws itself, so they cross on the same push as the menu. `{version}`
+ * / `{current}` / `{template}` / `{author}` are filled in by the shell.
  *
  * Kept apart from the menu's own keys for one reason: a project's page may come
  * from an OLDER Adminium that pushes only the menu's keys, so `ipc.ts` takes
@@ -372,7 +373,13 @@ export type DesktopDialogLabelKey =
   | 'update.restart'
   | 'update.error.title'
   | 'update.error.detail'
-  | 'update.downloadFailed.title';
+  | 'update.downloadFailed.title'
+  | 'remix.title'
+  | 'remix.detail'
+  | 'remix.yes'
+  | 'remix.no'
+  | 'remix.failed'
+  | 'remix.openProject';
 
 /**
  * The full label set for one locale. A `Record` (not a `Partial`) so the

@@ -105,6 +105,17 @@ import { createModelsStore, modelsFileFor, type ModelsStore } from './models.js'
 import { createVersionsOffer, type VersionsOffer, type VersionsOfferDeps } from './versions-offer.js';
 import { createStartService, displayPathOf, nameFromFolder, type StartChoice, type StartDeps, type StartService } from './start.js';
 import {
+  createTemplateLinks,
+  createTemplateLinkTransport,
+  isAdminiumLinkArgument,
+  parseTemplateLink,
+  templateLinkFromArgv,
+  type TemplateLink,
+  type TemplateLinkAsk,
+  type TemplateLinks,
+  type TemplateLinkTransport,
+} from './template-link.js';
+import {
   createServerManager,
   type CreateServerManagerOptions,
   type ServerExit,
@@ -148,11 +159,15 @@ export const LAUNCH_FILE_EXTENSIONS: readonly string[] = ['.zip', '.sqlite', '.d
  * head is the executable path and whose middle may carry Chromium switches
  * (`--allow-file-access-from-files`, `--original-process-start-time=…`). Options
  * are skipped rather than inspected, and the executable itself can never match,
- * because no extension listed above is one an executable carries.
+ * because no extension listed above is one an executable carries. An
+ * `adminium:` link is skipped too: a page chooses it, and one ending `.zip`
+ * must never reach the restore flow.
  */
 export function extractFileArgument(argv: readonly string[]): string | null {
   for (const arg of argv) {
     if (arg.startsWith('-')) continue;
+    // A link is never a file, whatever it ends with: `template-link.ts` alone reads it.
+    if (isAdminiumLinkArgument(arg)) continue;
     const lower = arg.toLowerCase();
     if (LAUNCH_FILE_EXTENSIONS.some((extension) => lower.endsWith(extension))) return arg;
   }
@@ -332,6 +347,12 @@ export interface DesktopAppHost {
   readonly platform: NodeJS.Platform;
   requestSingleInstanceLock(): boolean;
   onSecondInstance(handler: (argv: readonly string[]) => void): void;
+  /**
+   * macOS's `open-url`: an `adminium://` link the system hands a running (or
+   * launching) app. Registered before `whenReady`, because a link that starts
+   * the app arrives before it is ready. Absent where the platform has none.
+   */
+  onOpenUrl?(handler: (url: string) => void): void;
   onActivate(handler: () => void): void;
   onWindowAllClosed(handler: () => void): void;
   /**
@@ -668,6 +689,12 @@ export interface DesktopBootDeps {
    */
   confirmStopBusy?: ((busy: ServerBusy, why: 'quit' | 'close' | 'share', words: DesktopStopWords | null) => Promise<boolean>) | undefined;
   /**
+   * "Open in Adminium Designer" (`template-link.ts`): the server's two answers
+   * over the window's session, the native question, and a log line. Left out:
+   * `adminium://` links are dropped.
+   */
+  templateLinks?: { transport: TemplateLinkTransport; ask: TemplateLinkAsk; log?: ((line: string) => void) | undefined } | undefined;
+  /**
    * What "Export this project…" needs of the machine: the system's save
    * dialog, the file manager, and what this build is (for the export's stamp).
    * Left out: a project cannot be exported from this build.
@@ -802,6 +829,40 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
    * step 5 immediately supersedes.
    */
   let menuLabels: PushedMenuLabels | null = null;
+
+  /**
+   * "Open in Adminium Designer" (`template-link.ts`): one link at a time, asked
+   * about in the page's last words, made in the project open in the Designer.
+   * `null` when the shell gave no transport: links are then dropped.
+   */
+  const linkDeps = deps.templateLinks;
+  const templateLinks: TemplateLinks | null =
+    linkDeps === undefined
+      ? null
+      : createTemplateLinks({
+          target: () => {
+            const open = manager;
+            if (open === null || open.project === null || open.project.mode !== 'design' || open.state.status !== 'ready') return null;
+            const port = open.state.port;
+            return { origin: `http://127.0.0.1:${String(port)}`, root: open.project.root, port };
+          },
+          lookup: (target, link) => linkDeps.transport.lookup(target, link),
+          remix: (target, link) => linkDeps.transport.remix(target, link),
+          open: (target, sessionId) =>
+            windows.loadApp(projectUrl({ port: target.port, mode: 'design', token: null, to: `/design/${encodeURIComponent(sessionId)}` }), { preview: true }),
+          ask: (options) => linkDeps.ask(options),
+          words: () => menuTranslator(menuLabels),
+          log: (line) => linkDeps.log?.(line),
+        });
+  /** A link from argv or `open-url`, already read by its parser: a refused one is only logged. */
+  const takeLink = (link: TemplateLink | 'refused' | null): void => {
+    if (link === null) return;
+    if (link === 'refused') {
+      linkDeps?.log?.('[template-link] refused a link that is not adminium://template/<key>@<version> alone after --');
+      return;
+    }
+    templateLinks?.receive(link);
+  };
   let menuHandlers: MenuHandlers = {};
   const rebuildMenu = (): void => {
     deps.installMenu({ handlers: menuHandlers, t: menuTranslator(menuLabels) });
@@ -991,9 +1052,23 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
       }
       host.onSecondInstance((argv) => {
         windows.focus();
+        // A link first, by its own parser, and only on the two systems that hand it over in argv.
+        if (host.platform !== 'darwin') {
+          const link = templateLinkFromArgv(argv);
+          if (link !== null) {
+            takeLink(link);
+            return;
+          }
+        }
         const file = extractFileArgument(argv);
         if (file !== null) routeFileArgument(file);
       });
+      // macOS: before `whenReady`, so the link that launched the app is not missed. It waits for `ready()`.
+      host.onOpenUrl?.((url) => {
+        takeLink(parseTemplateLink(url) ?? 'refused');
+      });
+      // Windows and Linux: the link that launched the app, which also waits.
+      if (host.platform !== 'darwin') takeLink(templateLinkFromArgv(host.argv));
 
       // Single window; closing the last one quits everywhere but macOS,
       // where `activate` re-creates it.
@@ -1551,6 +1626,7 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
         runtime = { ...runtime, serverPort: ready.port };
         await show(ready);
         listen();
+        templateLinks?.ready();
       };
 
       /*
@@ -1628,6 +1704,8 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
               menuHandlers = withHandlers({ showLogs: () => void deps.showLogs(), ...withOpenExport() }, aboutBox(startCheck), startCheck);
               rebuildMenu();
               void windows.showStart?.();
+              // Start has no project to remix into: a waiting link is answered with how to open one.
+              templateLinks?.ready();
             });
             startOpen = false;
             if (choice.kind === 'project') {
@@ -1837,6 +1915,7 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
             ...bootTokenParam(loadedConfig.singleUser, manager.bootToken),
           }),
         );
+        templateLinks?.ready();
 
         // Step 9. The POLICY is the manager's — it is the only thing that knows
         // how many children have died and when — so the shell only renders what it
@@ -2629,6 +2708,12 @@ export function electronBootDeps(): DesktopBootDeps {
           handler(argv);
         });
       },
+      onOpenUrl: (handler) => {
+        app.on('open-url', (event, url) => {
+          event.preventDefault();
+          handler(url);
+        });
+      },
       onActivate: (handler) => {
         app.on('activate', () => {
           handler();
@@ -2759,6 +2844,24 @@ export function electronBootDeps(): DesktopBootDeps {
         t,
         deployLink: deployLinkShown(process.env),
       });
+    },
+    // "Open in Adminium Designer": the window's session for the project's server, Node's fetch over loopback.
+    templateLinks: {
+      transport: createTemplateLinkTransport({
+        cookie: async (target) => {
+          const names = sessionCookieNames(SESSION_COOKIE_NAME, target.port);
+          const held = (await session.fromPartition(projectPartition(target.root)).cookies.get({ url: target.origin })).find((cookie) => names.includes(cookie.name));
+          return held === undefined ? null : `${held.name}=${held.value}`;
+        },
+        fetch: (input, init) => fetch(input, init),
+      }),
+      ask: async (options) => {
+        const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
+        const box = { ...options, buttons: [...options.buttons] };
+        const result = parent === null ? await dialog.showMessageBox(box) : await dialog.showMessageBox(parent, box);
+        return result.response;
+      },
+      log: mainLog,
     },
     aboutDialogs: createAboutDialogs({
       ask: async (options) => {
