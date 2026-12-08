@@ -429,7 +429,7 @@ export function AttachMenu({
   const [open, setOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   // The project's site templates, asked when the menu opens: names only.
-  const templates = useQuery({ queryKey: designerKeys.siteTemplates, queryFn: designerApi.siteTemplates, enabled: open, staleTime: 5_000, retry: false });
+  const templates = useQuery({ queryKey: designerKeys.htmlSites, queryFn: designerApi.htmlSites, enabled: open, staleTime: 5_000, retry: false });
   const usable = (templates.data?.templates ?? []).filter((entry) => entry.usable);
   const figmaOff = figma?.network === false;
   const figmaOffWords = useFigmaOffWords();

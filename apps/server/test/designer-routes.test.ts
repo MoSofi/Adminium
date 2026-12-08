@@ -570,7 +570,7 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
     put(join(tpl, 'harbor bakery!', 'index.html'), '<!doctype html><html></html>');
     writeFileSync(join(root!, '.adminium', 'designer', 'site-template-note.json'), JSON.stringify({ name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' }));
 
-    const listed = await client.call('GET', '/api/v1/designer/site-templates');
+    const listed = await client.call('GET', '/api/v1/designer/html-sites');
     expect(listed.body).toEqual({
       templates: [
         { name: 'harbor bakery!', usable: false },
@@ -579,8 +579,8 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
       more: 0,
       note: { name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' },
     });
-    expect((await composed!.app.inject({ method: 'DELETE', url: '/api/v1/designer/site-templates/note', headers: { host: HOST, cookie: client.owner } })).statusCode).toBe(204);
-    expect((await client.call('GET', '/api/v1/designer/site-templates')).body['note']).toBeNull();
+    expect((await composed!.app.inject({ method: 'DELETE', url: '/api/v1/designer/html-sites/note', headers: { host: HOST, cookie: client.owner } })).statusCode).toBe(204);
+    expect((await client.call('GET', '/api/v1/designer/html-sites')).body['note']).toBeNull();
 
     // Taken by a listed name, never a path: a link inside is left out, never read.
     const take = (body: Record<string, unknown>) => client.call('POST', `/api/v1/designer/sessions/${session.id}/attachments/site-from-project`, body);

@@ -232,7 +232,7 @@ export const designerSiteFromProjectBody = z.object({
   name: z.string().min(1).max(120),
   replace: z.string().regex(/^att_[0-9a-f]{20}$/).optional(),
 });
-export const designerSiteTemplatesReply = z.object({
+export const designerHtmlSitesReply = z.object({
   templates: z.array(z.object({ name: z.string(), usable: z.boolean() })),
   more: z.number().int(),
   /** Why the folder the project was made in was not copied in as a site template; said once. */

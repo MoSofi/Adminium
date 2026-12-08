@@ -303,8 +303,8 @@ export interface RoleRights {
   more: number;
 }
 
-/** The project's site templates (`GET /designer/site-templates`): names only, and why a folder was not copied in. */
-export interface SiteTemplates {
+/** The project's HTML sites (`GET /designer/html-sites`): names only, and why a folder was not copied in. */
+export interface HtmlSites {
   templates: { name: string; usable: boolean }[];
   more: number;
   note: { name: string; why: string } | null;
@@ -797,7 +797,7 @@ export const designerKeys = {
   pictures: (id: string) => ['designer', 'pictures', id] as const,
   makers: ['designer', 'picture-makers'] as const,
   made: (id: string) => ['designer', 'made', id] as const,
-  siteTemplates: ['designer', 'site-templates'] as const,
+  htmlSites: ['designer', 'html-sites'] as const,
 };
 
 /** A file for a message, as its raw bytes (this client is JSON-only, so the call and its CSRF header are written out). */
@@ -975,8 +975,8 @@ export const designerApi = {
   sendSight: (id: string, sight: { side: 'staff' | 'customer'; width: number; faults: Record<string, string | number>[]; picture?: string; path?: string; scheme?: 'light' | 'dark'; hidden?: true }) => api.post<{ kept: boolean }>(`${BASE}/sessions/${id}/sight`, sight),
   uploadAttachment,
   uploadSite,
-  siteTemplates: () => api.get<SiteTemplates>(`${BASE}/site-templates`),
-  clearTemplateNote: () => api.delete<void>(`${BASE}/site-templates/note`),
+  htmlSites: () => api.get<HtmlSites>(`${BASE}/html-sites`),
+  clearHtmlSiteNote: () => api.delete<void>(`${BASE}/html-sites/note`),
   /** A site template of the project, taken into a session by its name: the server finds and reads the folder. */
   siteFromProject: (id: string, name: string, replace?: string) =>
     api.post<{ attachment: DesignerAttachment }>(`${BASE}/sessions/${id}/attachments/site-from-project`, { name, ...(replace === undefined ? {} : { replace }) }).then((reply) => reply.attachment),

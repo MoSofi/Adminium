@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Folder, FolderX, Info, LayoutTemplate, X } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
-import { designerApi, designerKeys, type SiteTemplates } from '../api.js';
+import { designerApi, designerKeys, type HtmlSites } from '../api.js';
 
 function Mono({ children }: { children: string }): ReactNode {
   return (
@@ -36,21 +36,21 @@ function named(text: string, name: string): ReactNode {
 
 export function HomeTemplates({ started, onStart }: { started: string | null; onStart: (name: string) => void }): ReactNode {
   const queryClient = useQueryClient();
-  const listed = useQuery({ queryKey: designerKeys.siteTemplates, queryFn: designerApi.siteTemplates, staleTime: 5_000, retry: false });
+  const listed = useQuery({ queryKey: designerKeys.htmlSites, queryFn: designerApi.htmlSites, staleTime: 5_000, retry: false });
   return (
     <HomeTemplatesView
       listing={listed.data ?? null}
       started={started}
       onStart={onStart}
       onDismiss={() => {
-        void designerApi.clearTemplateNote().finally(() => void queryClient.invalidateQueries({ queryKey: designerKeys.siteTemplates }));
+        void designerApi.clearHtmlSiteNote().finally(() => void queryClient.invalidateQueries({ queryKey: designerKeys.htmlSites }));
       }}
     />
   );
 }
 
 /** The card and the note, from a listing: what the stories draw. */
-export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { listing: SiteTemplates | null; started: string | null; onStart: (name: string) => void; onDismiss: () => void }): ReactNode {
+export function HomeTemplatesView({ listing, started, onStart, onDismiss }: { listing: HtmlSites | null; started: string | null; onStart: (name: string) => void; onDismiss: () => void }): ReactNode {
   const templates = listing?.templates ?? [];
   const note = listing?.note ?? null;
   const usable = templates.filter((entry) => entry.usable);

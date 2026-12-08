@@ -18,9 +18,9 @@ import type { ReactNode } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installTestI18n } from '../../i18n/testing.js';
-import type { DesignerAttachment, SiteTemplates } from '../api.js';
+import type { DesignerAttachment, HtmlSites } from '../api.js';
 
-let listing: SiteTemplates;
+let listing: HtmlSites;
 const taken: { sessionId: string; name: string; replace?: string }[] = [];
 let cleared = 0;
 vi.mock('../api.js', async (importOriginal) => {
@@ -29,8 +29,8 @@ vi.mock('../api.js', async (importOriginal) => {
     ...real,
     designerApi: {
       ...real.designerApi,
-      siteTemplates: async () => listing,
-      clearTemplateNote: async () => {
+      htmlSites: async () => listing,
+      clearHtmlSiteNote: async () => {
         cleared += 1;
         listing = { ...listing, note: null };
       },

@@ -79,7 +79,7 @@ import {
   designerAttachmentReply,
   designerSiteQuery,
   designerSiteFromProjectBody,
-  designerSiteTemplatesReply,
+  designerHtmlSitesReply,
   designerNothingReply,
   designerReadsImagesBody,
   designerReadsImagesReply,
@@ -718,13 +718,13 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       },
     );
 
-    // The project's site templates, by name, and why one was not copied in when the project was made.
-    app.get('/designer/site-templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerSiteTemplatesReply } } }, async () => ({
+    // The project's HTML sites, by name, and why one was not copied in when the project was made.
+    app.get('/designer/html-sites', { preHandler: guard, config: RATE, schema: { response: { 200: designerHtmlSitesReply } } }, async () => ({
       ...(await listHtmlSites(deps.root)),
       note: await readHtmlSiteNote(deps.root),
     }));
     app.delete(
-      '/designer/site-templates/note',
+      '/designer/html-sites/note',
       { preHandler: guard, config: { ...RATE, audit: auditExempt('a line the Designer said once is put away; nothing changes') }, schema: { response: { 204: designerNothingReply } } },
       async (_request, reply) => {
         await clearHtmlSiteNote(deps.root);
