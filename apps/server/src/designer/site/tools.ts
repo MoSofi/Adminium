@@ -53,7 +53,7 @@ export interface SiteToolsDeps {
 }
 
 /** What a part's setting holds, in brief. */
-const PART_SETTING_BRIEF: Record<string, string> = { setting: "site setting's key", entry: "entry's name", column: 'column', word: 'word key', currency: 'currency code', switch: 'true|false' };
+const PART_SETTING_BRIEF: Record<'setting' | 'entry' | 'column' | 'word' | 'currency' | 'switch', string> = { setting: "site setting's key", entry: "entry's name", column: 'column', word: 'word key', currency: 'currency code', switch: 'true|false' };
 
 /** The release that reads a `page-board`. */
 const BOARD_FLOOR = '0.3.28';
