@@ -55,6 +55,7 @@ describe('GET /api/v1/system/info', () => {
       runtime: 'self-host',
       smtpConfigured: false,
       networkFeaturesAllowed: true,
+      sites: false,
       // The LAN chip. False here for the same reason `runtime` is 'self-host':
       // the flag is env-derived, and only the Electron shell binds `0.0.0.0`
       // (applies the toggle by re-forking the child). This stays an

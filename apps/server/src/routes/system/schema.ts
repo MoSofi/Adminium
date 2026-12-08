@@ -112,6 +112,8 @@ export const systemInfoReply = z.object({
   smtpConfigured: z.boolean(),
   /** Operator policy for outbound features. NOT a reachability claim — see above. */
   networkFeaturesAllowed: z.boolean(),
+  /** This server has sites (`ADMINIUM_EXPERIMENTAL_SITES` and the operator's `ADMINIUM_SITES`): Studio offers Templates then. */
+  sites: z.boolean(),
   /**
    * This desktop process is bound to every interface, so other devices on the
    * LAN can reach it. Always `false` off the desktop runtime — see

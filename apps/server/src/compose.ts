@@ -252,6 +252,7 @@ import { designerLiveRoutes } from './routes/designer/live.js';
 import { pickLocalized } from './add-ons/catalog.js';
 import { designerRoutes } from './routes/designer/index.js';
 import { templatesRoutes } from './routes/templates/index.js';
+import { templatesListRoutes } from './routes/templates/list.js';
 import { designSessionRoutes } from './routes/auth/design-session.js';
 import { hostRole } from './designer/design-mode.js';
 import { onPreviewHost } from './designer/live-preview.js';
@@ -3576,6 +3577,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(appRoutes(appDeps));
       // What a door asks of the live templates list before it offers a remix (the desktop's `adminium://` link).
       await api.register(templatesRoutes({ templates: templateCatalog }));
+      // Studio › Templates: the list (the kept copy, or a fresh one when asked) and its switch.
+      await api.register(templatesListRoutes({ meta, templates: templateCatalog }));
       // Export everything (Studio): the archive's export variant, made here and downloaded once.
       // Whatever an earlier process left in its folder goes first.
       const everything = createExportEverything({

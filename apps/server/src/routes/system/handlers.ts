@@ -8,6 +8,7 @@ import { connectProviders } from '../../connect/providers.js';
 import { demoSeedAvailable } from '../../desktop/demo-seed.js';
 import { startPromptWaiting, startPromptWaitsUntil } from '../../designer/start-prompt.js';
 import { lanShareActive } from '../../desktop/lan-share.js';
+import { sitesEnabled } from '../../sites/document.js';
 import type { YourDatabaseState } from '../../project/your-database-state.js';
 import { trialPolicy } from '../../trial/policy.js';
 import { APP_VERSION } from '../../version.js';
@@ -126,6 +127,7 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
     runtime: env.ADMINIUM_RUNTIME,
     smtpConfigured: await smtpConfigured(meta),
     networkFeaturesAllowed: env.ADMINIUM_NETWORK_FEATURES,
+    sites: sitesEnabled(),
     lanShare: lanShareActive(env),
     deployLink: env.ADMINIUM_DEPLOY_LINK,
     presence: env.ADMINIUM_PRESENCE,

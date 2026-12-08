@@ -275,6 +275,9 @@
                     "networkFeaturesAllowed": {
                       "type": "boolean"
                     },
+                    "sites": {
+                      "type": "boolean"
+                    },
                     "lanShare": {
                       "type": "boolean"
                     },
@@ -646,6 +649,7 @@
                     "runtime",
                     "smtpConfigured",
                     "networkFeaturesAllowed",
+                    "sites",
                     "lanShare",
                     "deployLink",
                     "presence",
@@ -166641,6 +166645,12 @@
                               true
                             ]
                           },
+                          "site": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
                           "publisher": {
                             "type": "object",
                             "properties": {
@@ -170711,6 +170721,12 @@
                         true
                       ]
                     },
+                    "site": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "publisher": {
                       "type": "object",
                       "properties": {
@@ -171705,6 +171721,12 @@
                           }
                         },
                         "phone": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "site": {
                           "type": "boolean",
                           "enum": [
                             true
@@ -172874,6 +172896,12 @@
                           }
                         },
                         "phone": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "site": {
                           "type": "boolean",
                           "enum": [
                             true
@@ -178378,6 +178406,225 @@
                         "tagline",
                         "author",
                         "page"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/templates/catalog": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "refresh",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "vetoed": {
+                          "type": "boolean"
+                        },
+                        "fetchedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "refusal": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "templates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              },
+                              "tagline": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              },
+                              "author": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "page": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "languages": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "shots": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "src": {
+                                      "type": "string"
+                                    },
+                                    "thumb": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "src"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "page": {
+                                "type": "string"
+                              },
+                              "demo": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "version",
+                              "name",
+                              "tagline",
+                              "author",
+                              "languages",
+                              "shots",
+                              "page"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "vetoed",
+                        "fetchedAt",
+                        "refusal",
+                        "templates"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "vetoed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "vetoed"
                       ],
                       "additionalProperties": false
                     }
@@ -212931,6 +213178,89 @@
                   },
                   "required": [
                     "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{app}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "app",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "anyone": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "table": {
+                            "type": "string"
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "table",
+                          "columns"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "formsInto": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "table": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "table"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "published",
+                    "rev",
+                    "anyone",
+                    "formsInto"
                   ],
                   "additionalProperties": false
                 }
