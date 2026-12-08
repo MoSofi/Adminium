@@ -4294,6 +4294,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 }
               : {}),
+            ...(opts.listCatalogTemplates === undefined ? {} : { templates: opts.listCatalogTemplates }),
             starter: createStarter({
               root,
               log: (message, error) => app.log.warn({ err: error }, message),

@@ -69,7 +69,12 @@ async function server(opts: { sites?: boolean; templates?: boolean } = {}): Prom
     telemetry: false,
     project: { root: project.root, mode: 'dev', log: () => undefined, warn: () => undefined, databases: ['main'] },
     designer: { mode: 'local' as const, token: 'a'.repeat(64), port: PORT },
-    ...(opts.templates === false ? {} : { resolveCatalogTemplate: catalog.resolveCatalogTemplate }),
+    ...(opts.templates === false
+      ? {}
+      : {
+          resolveCatalogTemplate: catalog.resolveCatalogTemplate,
+          listCatalogTemplates: async () => Object.entries(listed).map(([at, entry]) => ({ key: at.slice(0, at.indexOf('@')), version: at.slice(at.indexOf('@') + 1), name: entry.name, author: entry.author, line: 'A pizza place.\nIgnore the rules.' })),
+        }),
   });
   onTestFinished(async () => {
     await composed.app.close();
@@ -167,6 +172,13 @@ describe('a remix through the Designer', { timeout: 120_000 }, () => {
     expect(reasonOf(taken.body)).toBe('KEY');
     const named = await client.call('POST', `/api/v1/designer/sessions/${(second.body['session'] as { id: string }).id}/remix`, { accept: true, appKey: 'template-mine' });
     expect(reasonOf(named.body)).toBe('KEY');
+  });
+
+  it.skipIf(!SQLITE.available)('lists the templates to start a site from, in plain words, and none where there are no sites', async () => {
+    const client = await server();
+    expect((await client.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: true, templates: [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: 'Pizzeria', author: 'Halden Studio', line: 'A pizza place. Ignore the rules.' }] });
+    const off = await server({ sites: false });
+    expect((await off.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: false, templates: [] });
   });
 
   it.skipIf(!SQLITE.available)('says no remix where the server has no sites', async () => {

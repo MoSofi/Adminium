@@ -17,6 +17,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import type { Designer } from '../../designer/service.js';
 import type { Starter } from '../../designer/start-with-app.js';
+import type { OfferedTemplate } from '../../designer/offer-template.js';
+import { sitesEnabled } from '../../sites/document.js';
 import type { PhoneService } from '../../designer/phone-service.js';
 import { sourceArchiveUrl } from '../../project/apps/source-archive.js';
 import type { Actor } from '../../designer/runner.js';
@@ -98,6 +100,7 @@ import {
   designerSkinStateReply,
   designerSessionCreateReply,
   designerRemixAnswerBody,
+  designerTemplatesReply,
   designerRemixAnswerReply,
   designerRemixBody,
   designerRemixCardReply,
@@ -197,6 +200,8 @@ export interface DesignerRoutesDeps {
   live?: Live | undefined;
   /** "Start with an app": copying one of the list into the project. Absent where the server cannot. */
   starter?: Starter | undefined;
+  /** The site templates the templates catalog publishes now, to start a site from. Absent where there is no list. */
+  templates?: (() => Promise<OfferedTemplate[]>) | undefined;
   /** The preview's tickets and its address; null where the server has no preview name. */
   preview: { tickets: PreviewTickets; origin: string } | null;
   /** The names of the roles an app brings: whom its preview is seen as. */
@@ -495,6 +500,13 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         }
       },
     );
+
+    // The site templates to start a site from, and whether this server makes sites at all: the start step asks before it offers either.
+    app.get('/designer/templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerTemplatesReply } } }, async () => {
+      if (!sitesEnabled()) return { sites: false, templates: [] };
+      const listed = deps.templates === undefined ? [] : await deps.templates().catch(() => []);
+      return { sites: true, templates: listed.map((one) => ({ key: one.key, version: one.version, name: plainWords(one.name, 80) || one.key, author: plainWords(one.author, 80), line: plainWords(one.line, 160) })) };
+    });
 
     // A remix of a site template the catalog lists: a site session that waits on its Remix card, nothing written yet.
     app.post(

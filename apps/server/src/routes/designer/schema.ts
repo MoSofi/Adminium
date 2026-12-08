@@ -199,6 +199,11 @@ export const designerRemixCard = z.object({
 });
 export const designerRemixReply = z.object({ session: designerSession, appKey: z.string(), card: designerRemixCard });
 export const designerRemixCardReply = z.object({ card: designerRemixCard });
+/** `GET /designer/templates`: whether this server makes sites, and the templates the list publishes now, in the server's words. */
+export const designerTemplatesReply = z.object({
+  sites: z.boolean(),
+  templates: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), line: z.string() })),
+});
 /** The answer to the Remix card: no, or yes with the name and key (the card's when left out) and the add-ons to install. */
 export const designerRemixAnswerBody = z.discriminatedUnion('accept', [
   z.object({ accept: z.literal(false) }).strict(),
