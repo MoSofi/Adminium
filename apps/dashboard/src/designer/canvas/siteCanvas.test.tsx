@@ -207,3 +207,19 @@ describe('narrow', () => {
     expect(screen.queryByRole('dialog', { name: 'Layers' })).toBeNull();
   });
 });
+
+describe('the VRT stories', () => {
+  // A story that throws reads as a VRT timeout: each renders here first.
+  it('draw the shell and every publish state', async () => {
+    const stories = await import('./siteCanvas.stories.js');
+    const shell = render(<>{stories.Shell.render()}</>);
+    expect(screen.getByRole('group', { name: 'Desktop frame, editing' })).toBeTruthy();
+    expect(screen.getByText('Unpublished changes')).toBeTruthy();
+    shell.unmount();
+    render(<>{stories.PublishStates.render()}</>);
+    expect(screen.getAllByRole('group', { name: 'Publishing' })).toHaveLength(5);
+    expect(screen.getByText('Not online yet')).toBeTruthy();
+    expect(screen.getByText('Published · live to visitors')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Put it online' })).toBeTruthy();
+  });
+});
