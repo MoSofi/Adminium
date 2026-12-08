@@ -3,16 +3,18 @@
  * "Publish as template" in a site session (`designer/site/publish-template.ts`): what Describe starts from, the
  * check over the working copy, the pack, and `templates.json`, so the next one says "New version of".
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { writeBlankSite } from '../src/designer/site/blank.js';
-import { checkAppTemplate, nextVersion, packAppTemplate, readTemplateMarks, templateDraft, templateKeyOf, templateManifest, TEMPLATES_FILE } from '../src/designer/site/publish-template.js';
+import { checkAppTemplate, confirmPicture, CONFIRMED_FILE, isPictureFile, nextVersion, packAppTemplate, readTemplateMarks, templateDraft, templateKeyOf, templateManifest, TEMPLATES_FILE } from '../src/designer/site/publish-template.js';
+import { appDir } from '../src/project/apps/read-app.js';
 import { readTemplateTarball } from '../src/templates/pack.js';
 import { APP_VERSION } from '../src/version.js';
 import { tempProject } from './app-project-helpers.js';
+import { png } from './picture-images.js';
 
 const KEY = 'rosa-flowers';
 let root: string;
@@ -76,5 +78,32 @@ describe('publish as template', () => {
     mkdirSync(dirname(join(root, TEMPLATES_FILE)), { recursive: true });
     writeFileSync(join(root, TEMPLATES_FILE), '{ not json');
     expect(readTemplateMarks(root)).toEqual({});
+  });
+
+  it('asks the catalog for the person’s word on a picture marked Your own, once', async () => {
+    const dir = join(appDir(root, KEY), 'assets', 'pictures');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'hero.png'), png({}).bytes);
+    writeFileSync(join(dir, 'spots.json'), `${JSON.stringify({ hero: { label: 'Hero', shape: 'wide', shows: 'the shop', search: 'flowers', file: 'hero.png', alt: 'The shop', decorative: false } })}\n`);
+    writeFileSync(join(dir, 'CREDITS.json'), `${JSON.stringify([{ file: 'assets/pictures/hero.png', title: 'Shop', creator: 'Rosa', creatorUrl: '', licence: 'Own picture', licenceUrl: '', source: 'Upload', page: '', licenceCode: 'own' }])}\n`);
+    const draft = templateDraft(root, KEY).description;
+    const own = (findings: readonly { code: string; where: string }[]) => findings.filter((one) => one.code === 'picture-own').map((one) => one.where);
+
+    expect(own((await checkAppTemplate(root, KEY, draft, 'catalog', APP_VERSION)).findings)).toEqual(['assets/pictures/hero.png']);
+    // The private check doesn't ask: the person keeps their own package.
+    expect(own((await checkAppTemplate(root, KEY, draft, 'private', APP_VERSION)).findings)).toEqual([]);
+
+    expect(confirmPicture(root, KEY, 'assets/pictures/hero.png')).toBe(true);
+    expect(own((await checkAppTemplate(root, KEY, draft, 'catalog', APP_VERSION)).findings)).toEqual([]);
+    expect(readFileSync(join(root, CONFIRMED_FILE), 'utf8')).toContain('assets/pictures/hero.png');
+  });
+
+  it('keeps a word only on a picture the app has', () => {
+    expect(isPictureFile('assets/pictures/hero.png')).toBe(true);
+    expect(isPictureFile('assets/pictures/../../app.json')).toBe(false);
+    expect(isPictureFile('assets/pictures/a/b.png')).toBe(false);
+    expect(isPictureFile('assets/pictures/')).toBe(false);
+    expect(confirmPicture(root, KEY, 'assets/pictures/missing.png')).toBe(false);
+    expect(confirmPicture(root, KEY, '../outside.png')).toBe(false);
   });
 });

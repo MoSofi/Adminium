@@ -6,6 +6,7 @@
  *        → {key, again, description, check}: the template's key, what Describe starts from, and the check over it
  *   POST /designer/sessions/:id/site/template/check  {profile, ...description} → the check, as described
  *   POST /designer/sessions/:id/site/template/pack   {profile, ...description} → the package (base64)
+ *   POST /designer/sessions/:id/site/template/confirm {file} → 204: the person's word that they may share a picture marked Your own
  *
  * Only a site session, only while this server has sites (`siteEntries` refuses otherwise). A pack the review does
  * not pass is a 422 `TEMPLATE_CHECK` with the findings; nothing is written then.
@@ -16,8 +17,8 @@ import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import type { Designer } from '../../designer/service.js';
-import { checkAppTemplate, packAppTemplate, TEMPLATE_CATEGORIES, templateDraft, templateKeyOf } from '../../designer/site/publish-template.js';
-import { ValidationFailedError } from '../../errors.js';
+import { checkAppTemplate, confirmPicture, packAppTemplate, TEMPLATE_CATEGORIES, templateDraft, templateKeyOf } from '../../designer/site/publish-template.js';
+import { NotFoundError, ValidationFailedError } from '../../errors.js';
 import { TemplateRefused } from '../../templates/pack.js';
 import { APP_VERSION } from '../../version.js';
 import { designerSessionParams } from './schema.js';
@@ -86,6 +87,19 @@ export function siteTemplateRoutes(app: App, deps: { designer: Designer; root: s
         if (error instanceof TemplateRefused) throw new ValidationFailedError(error.message, { reason: 'TEMPLATE_CHECK', findings: error.review.findings });
         throw error;
       }
+    },
+  );
+
+  app.post(
+    '/designer/sessions/:id/site/template/confirm',
+    {
+      preHandler: deps.guard,
+      config: { ...RATE, audit: auditExempt('the person’s word on a picture of their own, kept in the project’s own template-confirmed.json; nothing leaves the project') },
+      schema: { params: designerSessionParams, body: z.object({ file: z.string().min(1).max(300) }).strict() },
+    },
+    async (request, reply) => {
+      if (!confirmPicture(deps.root, appKeyOf(request.params.id), request.body.file)) throw new NotFoundError('No such picture in this app');
+      return reply.code(204).send();
     },
   );
 }

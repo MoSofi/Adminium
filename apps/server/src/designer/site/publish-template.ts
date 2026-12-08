@@ -12,11 +12,16 @@
  *    catalog, over the package as it would be packed, its manifest made from
  *    what the person described.
  *  - **The pack** cleans the pictures and packs only a package the review
- *    passes (`templates/pack.ts`). It reads files, never the database (N11).
+ *    passes (`templates/pack.ts`). It reads files, never the database.
  *  - **`.adminium/designer/templates.json`** maps each app to the template it
  *    was last packed as, `{appKey → {template, version, …}}`, so the next
  *    "Publish as template" says "New version of" and proposes the next
- *    version (CAN-16).
+ *    version.
+ *
+ * **Pictures marked "Your own"** (`own` in the credits) are the person's word
+ * that they may share them. The catalog check asks them to say so once
+ * ("I confirm", a should-fix until then); what they confirmed is kept per app in
+ * `.adminium/designer/template-confirmed.json`, `{appKey → [picture file]}`.
  *
  * The categories the person picks (Food, Beauty, …) are not the manifest's: a
  * template is filed under `template` alone. They are kept in `templates.json`
@@ -80,6 +85,45 @@ export function writeTemplateMark(root: string, appKey: string, mark: TemplateMa
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(`${file}.tmp`, `${JSON.stringify(marks, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
+}
+
+/** Where the project keeps the pictures marked "Your own" the person confirmed they may share. */
+export const CONFIRMED_FILE = join('.adminium', 'designer', 'template-confirmed.json');
+
+export function readConfirmed(root: string, appKey: string): string[] {
+  const file = join(root, CONFIRMED_FILE);
+  if (!existsSync(file)) return [];
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    const list = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>)[appKey] : undefined;
+    return Array.isArray(list) ? list.filter((one): one is string => typeof one === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A picture's file as the package names it: one file straight under the pictures folder. */
+export function isPictureFile(file: string): boolean {
+  return file.startsWith(`${TEMPLATE_PICTURES}/`) && !file.slice(TEMPLATE_PICTURES.length + 1).includes('/') && !file.includes('..') && file.length > TEMPLATE_PICTURES.length + 1;
+}
+
+/** Keeps the person's word that they may share a picture of the app's (one that is there). */
+export function confirmPicture(root: string, appKey: string, file: string): boolean {
+  if (!isPictureFile(file) || !existsSync(join(appDir(root, appKey), ...file.split('/')))) return false;
+  const path = join(root, CONFIRMED_FILE);
+  let all: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) all = parsed as Record<string, unknown>;
+  } catch {
+    all = {};
+  }
+  const mine = readConfirmed(root, appKey);
+  if (!mine.includes(file)) mine.push(file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(`${path}.tmp`, `${JSON.stringify({ ...all, [appKey]: mine.sort() }, null, 2)}\n`);
+  renameSync(`${path}.tmp`, path);
+  return true;
 }
 
 /** `1.0.3` → `1.0.4`; anything else → `1.0.0`. */
@@ -160,7 +204,17 @@ export interface TemplateCheck {
 export async function checkAppTemplate(root: string, appKey: string, described: TemplateDescription, profile: TemplateProfile, engineVersion: string): Promise<TemplateCheck> {
   const { pkg, left } = packageOf(root, appKey, described, engineVersion);
   const review = await reviewTemplate(pkg, { profile });
-  return { verdict: review.verdict, findings: review.findings, left };
+  const findings = [...review.findings];
+  // The catalog's: a picture marked Your own waits on the person's word.
+  if (profile === 'catalog') {
+    const confirmed = readConfirmed(root, appKey);
+    for (const picture of review.pictures) {
+      if (picture.licence === 'own' && !confirmed.includes(picture.file)) {
+        findings.push({ level: 'should-fix', code: 'picture-own', where: picture.file, words: 'is marked Your own: confirm you may share it under the template\'s licence' });
+      }
+    }
+  }
+  return { verdict: review.verdict, findings, left };
 }
 
 export interface PackedAppTemplate {
