@@ -6,12 +6,16 @@
  *  2. The tool bar's tools are the site format's operations: Move up/down within the list, Duplicate with fresh ids, Wrap in a
  *     stack (never a section), Delete; a header or footer section has none.
  *  3. Undo and Redo walk the inverses; typing into one field within 1,200 ms is one entry; a new change clears Redo.
+ *  4. Two writers: the Designer's changes have their own Undo; a change by the other writer to what an entry touches
+ *     refuses that entry's Undo ("changed since") rather than taking the other's work back; reading the site again
+ *     clears both.
  */
-import { findNode } from '@adminium/site';
+import { act, renderHook } from '@testing-library/react';
+import { findNode, type SiteDocument } from '@adminium/site';
 import { describe, expect, it } from 'vitest';
 
-import { sampleLanding } from './canvas.fixture.js';
-import { applyToHistory, fitScale, framesShown, GROUP_MS, toolOps, zoomStep, zoomText, type DocHistory } from './model.js';
+import { sampleLanding, sampleSite } from './canvas.fixture.js';
+import { applyToHistory, CHANGED_SINCE, fitScale, framesShown, GROUP_MS, toolOps, touchesOf, useCanvasDoc, zoomStep, zoomText, type ChangeKind, type DocHistory } from './model.js';
 
 describe('frames and zoom', () => {
   it('fits the shown frames to the area', () => {
@@ -111,5 +115,73 @@ describe('undo and redo', () => {
     const doc = sampleLanding();
     const outcome = applyToHistory(doc, empty, [{ op: 'remove', target: { node: 'gone-away' } }], { profile: 'landing', kind: 'undo', now: 0 });
     expect(outcome.outcome.ok).toBe(false);
+  });
+});
+
+describe('two writers', () => {
+  const nameOf = (doc: SiteDocument, id: string) => findNode(doc, id)!.node.name;
+  const setup = () => {
+    const kinds: ChangeKind[] = [];
+    const hook = renderHook(() => useCanvasDoc(sampleSite(), { profile: 'site', onChange: (_document, _applied, kind) => kinds.push(kind) }));
+    return { hook, kinds, doc: () => hook.result.current };
+  };
+
+  it('says what a change touches', () => {
+    expect(touchesOf([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Intro' }, { op: 'word', language: 'de', key: 'home.about', value: 'Hallo' }, { op: 'set', target: { site: true }, key: 'name', value: 'site.name' }])).toEqual(['about-p', 'word:de:home.about', 'site:name']);
+  });
+
+  it('refuses the person’s Undo when the Designer changed that part since, and keeps the Designer’s work', () => {
+    const { doc, kinds } = setup();
+    act(() => void doc().apply([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Mine' }]));
+    act(() => void doc().receive([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }]));
+    expect(findNode(doc().document, 'about-p')!.node.ai).toBe(true);
+    expect(doc().aiChanges).toBe(1);
+    let outcome: unknown;
+    act(() => void (outcome = doc().undo()));
+    expect(outcome).toEqual(CHANGED_SINCE);
+    expect(doc().canUndo).toBe(false);
+    expect(nameOf(doc().document, 'about-p')).toBe('Designer’s');
+    expect(kinds).toEqual(['edit', 'received']);
+  });
+
+  it('keeps the person’s Undo when the Designer changed something else', () => {
+    const { doc } = setup();
+    act(() => void doc().apply([{ op: 'set', target: { node: 'hero-h' }, key: 'name', value: 'Mine' }]));
+    act(() => void doc().receive([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }]));
+    act(() => void doc().undo());
+    expect(nameOf(doc().document, 'hero-h')).toBeUndefined();
+    expect(nameOf(doc().document, 'about-p')).toBe('Designer’s');
+  });
+
+  it('takes the Designer’s change back with its mark, as the person’s change their Undo puts back', () => {
+    const { doc, kinds } = setup();
+    act(() => void doc().receive([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }]));
+    act(() => void doc().undoAi());
+    expect(nameOf(doc().document, 'about-p')).toBeUndefined();
+    expect(findNode(doc().document, 'about-p')!.node.ai).toBeUndefined();
+    expect(doc().aiChanges).toBe(0);
+    act(() => void doc().undo());
+    expect(nameOf(doc().document, 'about-p')).toBe('Designer’s');
+    expect(kinds).toEqual(['received', 'edit', 'undo']);
+  });
+
+  it('refuses the Designer’s Undo when the person changed that part since', () => {
+    const { doc } = setup();
+    act(() => void doc().receive([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }]));
+    act(() => void doc().apply([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Mine' }]));
+    let outcome: unknown;
+    act(() => void (outcome = doc().undoAi()));
+    expect(outcome).toEqual(CHANGED_SINCE);
+    expect(doc().aiChanges).toBe(0);
+    expect(nameOf(doc().document, 'about-p')).toBe('Mine');
+  });
+
+  it('clears both when the site is read again', () => {
+    const { doc } = setup();
+    act(() => void doc().apply([{ op: 'set', target: { node: 'hero-h' }, key: 'name', value: 'Mine' }]));
+    act(() => void doc().receive([{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }]));
+    act(() => doc().replace(sampleSite()));
+    expect(doc().canUndo).toBe(false);
+    expect(doc().aiChanges).toBe(0);
   });
 });

@@ -6,6 +6,7 @@
  * (the dashboard may not import server code). Change both together.
  */
 import { queryOptions } from '@tanstack/react-query';
+import type { SitePrimitive } from '@adminium/site';
 
 import { api, ApiError, csrfHeaders } from '../app/api.js';
 
@@ -1019,6 +1020,8 @@ export const designerApi = {
     api.get<DesignerFilesFound>(`${BASE}/sessions/${id}/files/search?q=${encodeURIComponent(find.query)}${find.matchCase ? '&case=1' : ''}${find.wholeWord ? '&word=1' : ''}`),
   saveFiles: (id: string, files: readonly { path: string; content: string; base: string }[]) => api.put<DesignerFilesSaved>(`${BASE}/sessions/${id}/files`, { files }),
   /** One of the app's files a person may open, whole, with the hash it has now. */
+  /** The site session's operations route: a burst of the canvas's changes, `baseRev` the rev it is based on; a stale rev is a 409. */
+  siteOps: (id: string, save: { baseRev: number; ops: readonly SitePrimitive[] }) => api.post<{ rev: number }>(`${BASE}/sessions/${id}/site/ops`, save),
   fileContent: (id: string, path: string) => api.get<{ path: string; content: string; hash: string }>(`${BASE}/sessions/${id}/files/content?path=${encodeURIComponent(path)}`),
   /** The app's phone side: how it stands, the door a phone comes through, this computer's addresses. */
   phone: (id: string) => api.get<PhoneStatus>(`${BASE}/sessions/${id}/phone`),

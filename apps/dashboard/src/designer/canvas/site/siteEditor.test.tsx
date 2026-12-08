@@ -8,6 +8,7 @@
  *  3. The AI's mark: "AI · check" on a written section, "Looks right" takes it away.
  *  4. Preview as visitor draws the published copy; with none, it says so.
  *  5. Data elements without rows show sample rows made from their columns.
+ *  6. Swap a picture: Assets chooses another file, and the picture keeps its alt text.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -25,8 +26,7 @@ beforeAll(() => installTestI18n());
 
 let latest: SiteDocument | null = null;
 
-function renderEditor(published: { document: SiteDocument; when: string } | null = null) {
-  const start = sampleSite();
+function renderEditor(published: { document: SiteDocument; when: string } | null = null, start: SiteDocument = sampleSite()) {
   latest = start;
   return render(
     <div className="h-[800px]">
@@ -35,6 +35,7 @@ function renderEditor(published: { document: SiteDocument; when: string } | null
         language="en"
         status="ready"
         published={published}
+        pictures={[{ id: 'oven', label: 'Pizza in the oven', licence: 'Unsplash Licence', picture: { src: 'oven', decorative: true } }]}
         onChange={(document) => {
           latest = document;
         }}
@@ -111,6 +112,24 @@ describe('the section library', () => {
     expect(sections.map((section) => section.id)).toEqual(['hero', 'quote-2', 'about']);
     expect(latest!.words['en']?.['lib.quote.text']).toBe('What a happy customer said about you.');
     expect(screen.queryByRole('dialog', { name: 'Insert a section' })).toBeNull();
+  });
+});
+
+describe('swapping a picture', () => {
+  it('chooses another file in Assets and keeps the alt text', async () => {
+    const user = userEvent.setup();
+    const start = sampleSite();
+    start.pages[0]!.sections[1]!.children!.push({ id: 'about-pic', kind: 'picture', picture: { src: 'old-oven', alt: 'home.about.alt' } });
+    start.words['en']!['home.about.alt'] = 'Our oven';
+    renderEditor(null, start);
+    fireEvent.click(nodeIn('about-pic'));
+    await user.click(screen.getByRole('button', { name: 'Swap the picture' }));
+    expect(screen.getByRole('tab', { name: 'Assets' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Choose the picture to show in its place. Its alt text stays.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Use Pizza in the oven' }));
+    const node = findNode(latest!, 'about-pic')!.node;
+    expect(node.kind === 'picture' ? node.picture : null).toEqual({ src: 'oven', alt: 'home.about.alt' });
+    expect(screen.getByRole('tab', { name: 'Layers' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 

@@ -8,7 +8,7 @@
  * page shows Layers only (it has no site parts of its own).
  */
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { SiteOp, SitePicture } from '@adminium/site';
+import { findNode, type SiteDocument, type SiteOp, type SitePicture } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import type { CanvasDoc } from '../model.js';
@@ -17,6 +17,16 @@ import { AssetsTab, type AssetPicture } from './AssetsTab.js';
 import { LayersTree } from './LayersTree.js';
 import { PagesTab } from './PagesTab.js';
 import { SiteTab } from './SiteTab.js';
+
+/** What Assets is asked to choose a picture for. */
+export type ChooseFor = { page: string } | { node: string };
+
+/** A picture element takes the chosen picture's file and keeps its own words (alt text or decorative). */
+export function swapOp(doc: SiteDocument, id: string, chosen: SitePicture): SiteOp {
+  const node = findNode(doc, id)?.node;
+  const own = node?.kind === 'picture' ? node.picture : chosen;
+  return { op: 'set', target: { node: id }, key: 'picture', value: { ...own, src: chosen.src } };
+}
 
 export type LeftTab = 'site' | 'pages' | 'layers' | 'assets';
 export const LEFT_TABS: readonly LeftTab[] = ['site', 'pages', 'layers', 'assets'];
@@ -48,18 +58,18 @@ export interface LeftPanelProps {
   aiLabel?: string;
   /** The tab it opens on (the comp opens on Layers). */
   initial?: LeftTab;
-  /** The Page inspector's "Choose a picture": Assets opens to choose the page's shared picture. */
-  choosePage?: string | null;
-  onChoosePageDone?: () => void;
+  /** "Choose a picture" for a page's shared link, or "Swap the picture" of a picture element: Assets opens to choose it. */
+  chooseFor?: ChooseFor | null;
+  onChooseDone?: () => void;
 }
 
 export function LeftPanel(props: LeftPanelProps): ReactNode {
   const [tab, setTab] = useState<LeftTab>(props.initial ?? 'layers');
   const [choosing, setChoosing] = useState<'icon' | 'logo' | null>(null);
-  const forPage = props.choosePage ?? null;
-  const [seenPage, setSeenPage] = useState<string | null>(null);
+  const forPage = props.chooseFor ?? null;
+  const [seenPage, setSeenPage] = useState<ChooseFor | null>(null);
   if (forPage !== seenPage) {
-    // A new request from the Page inspector: Assets, choosing for the page.
+    // A new request from the Page inspector or a picture's Swap: Assets, choosing for it.
     setSeenPage(forPage);
     if (forPage !== null) {
       setChoosing(null);
@@ -71,7 +81,7 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
     setTab(next);
     if (next !== 'assets') {
       setChoosing(null);
-      if (forPage !== null) props.onChoosePageDone?.();
+      if (forPage !== null) props.onChooseDone?.();
     }
     if (focus) requestAnimationFrame(() => globalThis.document.getElementById(`${id}-tab-${next}`)?.focus());
   };
@@ -86,7 +96,7 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
   };
   const choose = (picture: AssetPicture) => {
     if (choosing === null && forPage === null) return;
-    const ops: SiteOp[] = [choosing === null ? { op: 'set', target: { page: forPage ?? '' }, key: 'picture', value: picture.picture } : { op: 'set', target: { site: true }, key: choosing, value: picture.picture }];
+    const ops: SiteOp[] = [choosing !== null ? { op: 'set', target: { site: true }, key: choosing, value: picture.picture } : forPage !== null && 'node' in forPage ? swapOp(props.doc.document, forPage.node, picture.picture) : { op: 'set', target: { page: forPage?.page ?? '' }, key: 'picture', value: picture.picture }];
     const outcome = props.doc.apply(ops);
     if (outcome.ok) props.view.say(t('designer:canvas.assets.chosen', '{picture} chosen.', { picture: picture.label }));
     else props.view.toast('warn', t('designer:canvas.couldNot', 'Couldn’t change that: {reason}', { reason: outcome.message }));
@@ -134,7 +144,7 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
             document={props.doc.document}
             pictures={props.pictures ?? []}
             readOnly={props.readOnly === true}
-            choosing={choosing ?? (forPage === null ? null : 'page')}
+            choosing={choosing ?? (forPage === null ? null : 'node' in forPage ? 'element' : 'page')}
             onChoose={choose}
             onCancelChoose={() => pick(choosing === null ? 'layers' : 'site')}
             {...(props.onAddPicture !== undefined ? { onAddPicture: props.onAddPicture } : {})}

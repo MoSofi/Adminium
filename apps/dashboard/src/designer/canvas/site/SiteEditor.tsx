@@ -18,7 +18,7 @@ import type { SiteDocument, SiteNode, SitePicture, SitePrimitive } from '@admini
 import { t } from '../../../i18n/t.js';
 import { useCanvasDoc, type ChangeKind } from '../model.js';
 import type { AssetPicture } from '../panels/AssetsTab.js';
-import { LeftPanel } from '../panels/LeftPanel.js';
+import { LeftPanel, type ChooseFor } from '../panels/LeftPanel.js';
 import type { LinkSettings } from '../panels/LinkPicker.js';
 import { RightPanel } from '../panels/RightPanel.js';
 import { BTN_PRI, BTN_SEC } from '../PublishBar.js';
@@ -61,7 +61,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const document = doc.document;
   const [page, setPage] = useState(document.home ?? document.pages[0]?.id ?? '');
   const [inspect, setInspect] = useState<'theme' | null>(null);
-  const [choosePage, setChoosePage] = useState<string | null>(null);
+  const [chooseFor, setChooseFor] = useState<ChooseFor | null>(null);
   const [preview, setPreview] = useState(false);
   const rows = useCanvasRows(props.readRows);
   const readOnly = props.readOnly === true || props.locked === true;
@@ -207,8 +207,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           }}
           pictures={props.pictures ?? []}
           onTheme={() => setInspect('theme')}
-          choosePage={choosePage}
-          onChoosePageDone={() => setChoosePage(null)}
+          chooseFor={chooseFor}
+          onChooseDone={() => setChooseFor(null)}
           aiLabel={t('designer:canvas.aiCheck', 'AI · check')}
           {...(drawPicture !== undefined ? { drawPicture } : {})}
           {...(props.onAddPicture !== undefined ? { onAddPicture: props.onAddPicture } : {})}
@@ -227,7 +227,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           locked={props.locked === true}
           inspect={inspect}
           onInspect={setInspect}
-          onChoosePagePicture={() => setChoosePage(page)}
+          onChoosePagePicture={() => setChooseFor({ page })}
+          onSwapPicture={(node) => setChooseFor({ node })}
           {...(props.agent !== undefined ? { agent: props.agent } : {})}
           {...(props.settings !== undefined ? { settings: props.settings } : {})}
           {...(drawPicture !== undefined ? { drawPicture } : {})}

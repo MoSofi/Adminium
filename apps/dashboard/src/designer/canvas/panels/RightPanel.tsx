@@ -38,6 +38,7 @@ export interface RightPanelProps {
   agent?: ReactNode;
   settings?: LinkSettings;
   onChoosePagePicture?: () => void;
+  onSwapPicture?: (id: string) => void;
   drawPicture?: (picture: SitePicture) => ReactNode;
   initial?: RightTab;
 }
@@ -115,6 +116,7 @@ export function RightPanel(props: RightPanelProps): ReactNode {
                 closed={closed}
                 onToggle={toggle}
                 {...(props.settings !== undefined ? { settings: props.settings } : {})}
+                {...(props.onSwapPicture !== undefined ? { onSwapPicture: props.onSwapPicture } : {})}
               />
             ) : (
               <PageInspector

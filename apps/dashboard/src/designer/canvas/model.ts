@@ -15,6 +15,11 @@
  *   {@link GROUP_MS} is one entry, so Undo takes back a word, not a letter.
  *   An inverse the document refuses (its nodes changed since) is dropped with
  *   "Couldn't undo: that part changed since.".
+ * - **Two writers.** The person's changes and the Designer's (`receive`, the
+ *   site session's `site-ops`) each have their own Undo. Each entry knows the
+ *   pages, nodes, words and site keys it touches; a change by the other writer
+ *   to any of them marks the entry "changed since", and its Undo is refused
+ *   and dropped rather than taking back the other writer's work.
  *
  * Pure but for the clock it is handed; the React hook is `useCanvasDoc`.
  */
@@ -27,6 +32,7 @@ import {
   type SiteDocument,
   type SiteFrame,
   type SiteNode,
+  opTouches,
   type SiteOp,
   type SitePlace,
   type SitePrimitive,
@@ -145,6 +151,31 @@ interface Entry {
   ops: SitePrimitive[];
   group: string | null;
   at: number;
+  /** What it changes: pages and nodes by id, `word:<language>:<key>`, `site:<key>`. */
+  touches: string[];
+  /** The other writer changed something it touches since: its Undo is refused. */
+  stale?: true;
+}
+
+/** Who made a change: the person on the canvas, or the Designer. */
+export type Writer = 'person' | 'ai';
+
+/** The pages, nodes, words and site keys some primitives change. */
+export function touchesOf(ops: readonly SitePrimitive[]): string[] {
+  const out = new Set<string>();
+  for (const op of ops) {
+    if (op.op === 'word') out.add(`word:${op.language}:${op.key}`);
+    else if (op.op === 'set' && 'site' in op.target) out.add(`site:${op.key}`);
+    else for (const id of opTouches(op)) out.add(id);
+  }
+  return [...out];
+}
+
+/** Marks the entries that touch any of `touched` as changed since. */
+export function markStale(entries: readonly Entry[], touched: readonly string[]): Entry[] {
+  if (touched.length === 0) return [...entries];
+  const set = new Set(touched);
+  return entries.map((entry) => (entry.stale === undefined && entry.touches.some((one) => set.has(one)) ? { ...entry, stale: true } : entry));
 }
 
 export type ApplyOutcome = { ok: true; document: SiteDocument; applied: SitePrimitive[] } | { ok: false; code: string; message: string };
@@ -153,6 +184,12 @@ export interface DocHistory {
   past: Entry[];
   future: Entry[];
 }
+
+/** The Designer's own Undo: its changes as they arrived, newest last. */
+export type AiHistory = Entry[];
+
+/** Undo refused: the other writer changed that part since. */
+export const CHANGED_SINCE = { ok: false, code: 'since', message: 'that part changed since' } as const;
 
 /** Applies operations to a document (a change, an undo or a redo) and keeps the history: pure. */
 export function applyToHistory(
@@ -164,13 +201,13 @@ export function applyToHistory(
   const result = applySiteSave(document, { baseRev: document.rev, ops }, { profile: options.profile, ...(options.kind === 'edit' ? {} : { undo: true }) });
   if (!result.ok) return { outcome: { ok: false, code: result.code, message: result.message }, history };
   const outcome: ApplyOutcome = { ok: true, document: result.document, applied: result.applied };
-  const entry: Entry = { ops: result.inverse, group: options.group ?? null, at: options.now };
+  const entry: Entry = { ops: result.inverse, group: options.group ?? null, at: options.now, touches: touchesOf(result.applied) };
   if (options.kind === 'undo') return { outcome, history: { past: history.past.slice(0, -1), future: [...history.future, entry] } };
   if (options.kind === 'redo') return { outcome, history: { past: [...history.past, entry].slice(-HISTORY_MAX), future: history.future.slice(0, -1) } };
   const last = history.past.at(-1);
   if (last !== undefined && entry.group !== null && last.group === entry.group && options.now - last.at < GROUP_MS) {
     // One field typed into again: one entry. Taking both back runs the newer inverse first.
-    const merged: Entry = { ops: [...entry.ops, ...last.ops], group: entry.group, at: options.now };
+    const merged: Entry = { ops: [...entry.ops, ...last.ops], group: entry.group, at: options.now, touches: [...new Set([...entry.touches, ...last.touches])], ...(last.stale === undefined ? {} : { stale: true as const }) };
     return { outcome, history: { past: [...history.past.slice(0, -1), merged], future: [] } };
   }
   return { outcome, history: { past: [...history.past, entry].slice(-HISTORY_MAX), future: [] } };
@@ -184,38 +221,57 @@ export interface CanvasDoc {
   apply: (ops: SiteOp[], group?: string) => ApplyOutcome;
   undo: () => ApplyOutcome | null;
   redo: () => ApplyOutcome | null;
-  /** The document read again from where it is kept: the history is cleared. */
+  /** The document read again from where it is kept: every Undo is cleared. */
   replace: (document: SiteDocument) => void;
+  /** The Designer's change, already kept where the site is: drawn, and put on its own Undo. */
+  receive: (ops: SiteOp[]) => ApplyOutcome;
+  /** How many of the Designer's changes its Undo holds. */
+  aiChanges: number;
+  /** Takes back the Designer's latest change (a change of the person's, kept like one). */
+  undoAi: () => ApplyOutcome | null;
 }
 
-/** Why a change happened, for the adapter that keeps it. */
-export type ChangeKind = 'edit' | 'undo' | 'redo';
+/** Why a change happened, for the adapter that keeps it: `received` is already kept. */
+export type ChangeKind = 'edit' | 'undo' | 'redo' | 'received';
+
+interface DocState {
+  document: SiteDocument;
+  history: DocHistory;
+  ai: AiHistory;
+}
+
+const EMPTY: Omit<DocState, 'document'> = { history: { past: [], future: [] }, ai: [] };
 
 export function useCanvasDoc(
   initial: SiteDocument,
   options: { profile: SiteProfile; onChange?: (document: SiteDocument, applied: SitePrimitive[], kind: ChangeKind) => void; now?: () => number },
 ): CanvasDoc {
-  const [state, setState] = useState<{ document: SiteDocument; history: DocHistory }>({ document: initial, history: { past: [], future: [] } });
+  const [state, setState] = useState<DocState>({ document: initial, ...EMPTY });
   // The latest state, so two changes in one tick each see the other.
   const live = useRef(state);
   live.current = state;
   const opts = useRef(options);
   opts.current = options;
+  const commit = (next: DocState) => {
+    live.current = next;
+    setState(next);
+  };
 
-  const run = useCallback((ops: SiteOp[], kind: ChangeKind, group?: string): ApplyOutcome => {
-    const { document, history } = live.current;
+  const run = useCallback((ops: SiteOp[], kind: 'edit' | 'undo' | 'redo', group?: string): ApplyOutcome => {
+    const { document, history, ai } = live.current;
+    const entry = kind === 'undo' ? history.past.at(-1) : kind === 'redo' ? history.future.at(-1) : undefined;
+    const dropped = (): DocHistory => (kind === 'undo' ? { past: history.past.slice(0, -1), future: history.future } : { past: history.past, future: history.future.slice(0, -1) });
+    if (entry?.stale === true) {
+      commit({ document, history: dropped(), ai });
+      return CHANGED_SINCE;
+    }
     const next = applyToHistory(document, history, ops, { profile: opts.current.profile, kind, group: group ?? null, now: (opts.current.now ?? Date.now)() });
     if (!next.outcome.ok) {
       // An inverse the document refuses is dropped: it can never apply again.
-      if (kind !== 'edit') {
-        const dropped = kind === 'undo' ? { past: history.past.slice(0, -1), future: history.future } : { past: history.past, future: history.future.slice(0, -1) };
-        live.current = { document, history: dropped };
-        setState(live.current);
-      }
+      if (kind !== 'edit') commit({ document, history: dropped(), ai });
       return next.outcome;
     }
-    live.current = { document: next.outcome.document, history: next.history };
-    setState(live.current);
+    commit({ document: next.outcome.document, history: next.history, ai: markStale(ai, touchesOf(next.outcome.applied)) });
     opts.current.onChange?.(next.outcome.document, next.outcome.applied, kind);
     return next.outcome;
   }, []);
@@ -229,10 +285,49 @@ export function useCanvasDoc(
     const last = live.current.history.future.at(-1);
     return last === undefined ? null : run(last.ops, 'redo');
   }, [run]);
-  const replace = useCallback((document: SiteDocument) => {
-    live.current = { document, history: { past: [], future: [] } };
-    setState(live.current);
+  const replace = useCallback((document: SiteDocument) => commit({ document, ...EMPTY }), []);
+
+  const receive = useCallback((ops: SiteOp[]): ApplyOutcome => {
+    const { document, history, ai } = live.current;
+    const result = applySiteSave(document, { baseRev: document.rev, ops }, { profile: opts.current.profile, writer: 'ai' });
+    if (!result.ok) return { ok: false, code: result.code, message: result.message };
+    const touched = touchesOf(result.applied);
+    const entry: Entry = { ops: result.inverse, group: null, at: (opts.current.now ?? Date.now)(), touches: touched };
+    commit({ document: result.document, history: { past: markStale(history.past, touched), future: markStale(history.future, touched) }, ai: [...ai, entry].slice(-HISTORY_MAX) });
+    opts.current.onChange?.(result.document, result.applied, 'received');
+    return { ok: true, document: result.document, applied: result.applied };
   }, []);
 
-  return { document: state.document, canUndo: state.history.past.length > 0, canRedo: state.history.future.length > 0, apply, undo, redo, replace };
+  const undoAi = useCallback((): ApplyOutcome | null => {
+    const { document, history, ai } = live.current;
+    const last = ai.at(-1);
+    if (last === undefined) return null;
+    if (last.stale === true) {
+      commit({ document, history, ai: ai.slice(0, -1) });
+      return CHANGED_SINCE;
+    }
+    const result = applySiteSave(document, { baseRev: document.rev, ops: last.ops }, { profile: opts.current.profile, undo: true });
+    if (!result.ok) {
+      commit({ document, history, ai: ai.slice(0, -1) });
+      return { ok: false, code: result.code, message: result.message };
+    }
+    // Taking the Designer's change back is the person's change: their Undo puts it back.
+    const entry: Entry = { ops: result.inverse, group: null, at: (opts.current.now ?? Date.now)(), touches: touchesOf(result.applied) };
+    commit({ document: result.document, history: { past: [...history.past, entry].slice(-HISTORY_MAX), future: [] }, ai: ai.slice(0, -1) });
+    opts.current.onChange?.(result.document, result.applied, 'edit');
+    return { ok: true, document: result.document, applied: result.applied };
+  }, []);
+
+  return {
+    document: state.document,
+    canUndo: state.history.past.length > 0,
+    canRedo: state.history.future.length > 0,
+    apply,
+    undo,
+    redo,
+    replace,
+    receive,
+    aiChanges: state.ai.length,
+    undoAi,
+  };
 }

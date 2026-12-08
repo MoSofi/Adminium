@@ -12,14 +12,14 @@
  * takes the frame's own value off.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Info, Link as LinkIcon, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
+import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
 import { PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import { frameName, nodeChip } from '../Frames.js';
 import type { CanvasDoc } from '../model.js';
 import type { CanvasView } from '../useCanvasView.js';
-import { Check, FIELD, Pick, Prop, ResetButton, Section, Seg, Switch } from './controls.js';
+import { Check, FIELD, Pick, Prop, ResetButton, SEC_BUTTON, Section, Seg, Switch } from './controls.js';
 import { LinkPicker, linkSummary, type LinkSettings } from './LinkPicker.js';
 import { inheritedValue, isContainer, overridden, resetOps, SECTION_KEYS, sectionsFor, shownOn, shownOps, styleKeyOps, TEXT_COLOURS, TEXT_STYLES, valueOn, type StyleSection } from './styleModel.js';
 
@@ -89,6 +89,8 @@ export interface StylePanelProps {
   onToggle: (section: string) => void;
   /** The site's settings a link may take an e-mail address or a phone number from. */
   settings?: LinkSettings;
+  /** "Swap the picture": Assets opens to choose another file for this picture. */
+  onSwapPicture?: (id: string) => void;
 }
 
 export function StylePanel(props: StylePanelProps): ReactNode {
@@ -150,6 +152,12 @@ export function StylePanel(props: StylePanelProps): ReactNode {
         ) : null}
         {node.kind === 'picture' ? (
           <>
+            {props.onSwapPicture === undefined ? null : (
+              <button type="button" disabled={dis} onClick={() => props.onSwapPicture?.(node.id)} className={SEC_BUTTON}>
+                <ImageIcon aria-hidden="true" className="size-3.5" />
+                {t('designer:canvas.style.swapPicture', 'Swap the picture')}
+              </button>
+            )}
             <Prop label={t('designer:canvas.style.ratio', 'Shape')} over={over('ratio')} onReset={reset('ratio')} disabled={dis}>
               <Seg
                 label={t('designer:canvas.style.ratio', 'Shape')}

@@ -82,6 +82,7 @@ import { useSessionEvents } from './useSessionEvents.js';
 import { VIEW_IDS, ViewSwitch, type BuildView } from './ViewSwitch.js';
 import { WorkArea } from './WorkArea.js';
 import { SkinWorkArea, skinWrites } from '../skin/SkinWorkArea.js';
+import { SiteWorkArea } from './SiteWorkArea.js';
 
 export { CHAT_WIDTH } from './barLevel.js';
 
@@ -808,7 +809,10 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
           inert={layout.two && view !== 'work'}
           className={layout.two ? `absolute inset-0 flex min-w-0 flex-col bg-bg ${view === 'work' ? '' : 'invisible'}` : 'flex min-w-0 flex-1 flex-col bg-bg'}
         >
-          {data === undefined ? null : data.session.kind === 'skin' ? (
+          {data === undefined ? null : data.session.kind === 'site' ? (
+            // A site session: the site canvas over the session's own site.
+            <SiteWorkArea session={data.session} working={working || busy} turnsDone={turns.length} onStop={() => stop.mutate()} />
+          ) : data.session.kind === 'skin' ? (
             // A skin session: the shop wearing the skin, and the skin's panel.
             <SkinWorkArea session={data.session} turnsDone={turns.length} wrote={skinWrites(events)} working={working || busy} onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))} />
           ) : (
