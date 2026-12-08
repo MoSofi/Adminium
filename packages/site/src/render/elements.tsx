@@ -17,7 +17,7 @@ import { styleClasses } from '../resolve.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
 import { hrefOf, isExternal } from './href.js';
 import { Part } from './parts.js';
-import { Words } from './text.js';
+import { Paragraphs, Words } from './text.js';
 
 /** The attributes every drawn node carries: its classes, and on the canvas its id and marks. */
 export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: string; 'data-node-id'?: string; 'data-ai'?: string; 'data-template'?: string } {
@@ -228,12 +228,7 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
           </Tag>
         );
       }
-      if (node.as === 'paragraph')
-        return (
-          <p {...nodeProps(node, ctx, 'site-paragraph')}>
-            <Words id={node.text} ctx={ctx} />
-          </p>
-        );
+      if (node.as === 'paragraph') return <Paragraphs id={node.text} ctx={ctx} attrs={nodeProps(node, ctx, 'site-paragraph')} />;
       const List = node.ordered === true ? 'ol' : 'ul';
       return (
         <List {...nodeProps(node, ctx, 'site-list')}>

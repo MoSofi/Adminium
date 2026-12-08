@@ -92,6 +92,8 @@
 .site-h4 { font-size: calc(1.25rem * var(--site-scale)); }
 .site-h5, .site-h6 { font-size: calc(1.1rem * var(--site-scale)); }
 .site-paragraph { margin: 0; max-inline-size: 70ch; }
+.site-paragraphs { display: flex; flex-direction: column; gap: 0.75em; }
+.site-paragraph-part { margin: 0; }
 .site-list { margin: 0; padding-inline-start: 1.25em; }
 .site-picture { margin: 0; }
 .site-picture-frame {

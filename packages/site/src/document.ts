@@ -71,8 +71,10 @@ export const SITE_TEXT_MAX = {
   title: 70,
   /** A page's description: a shared link's line. */
   description: 200,
-  /** A heading, a summary, a name, a person. */
+  /** A heading, a name, a person. */
   heading: 120,
+  /** A disclosure's summary: a question. */
+  question: 200,
   /** A quote, a list item. */
   short: 600,
   /** A paragraph. */

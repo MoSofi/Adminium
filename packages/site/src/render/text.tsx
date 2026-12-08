@@ -7,7 +7,7 @@
 import { Fragment, type ReactNode } from 'react';
 
 import type { Run, Word } from '../document.js';
-import { resolveWord } from '../words.js';
+import { paragraphsOf, resolveWord } from '../words.js';
 import type { Ctx } from './context.js';
 import { hrefOf, isExternal } from './href.js';
 
@@ -48,9 +48,31 @@ function Lines({ text }: { text: string }) {
 export function Words({ id, ctx }: { id: string | undefined; ctx: Ctx }) {
   if (id === undefined) return null;
   const found = resolveWord(ctx.doc, id, ctx.language);
-  if (found === null) return null;
-  const word: Word = found.word;
+  return found === null ? null : <Body word={found.word} fellBack={found.language === ctx.language ? null : found.language} ctx={ctx} />;
+}
+
+function Body({ word, fellBack, ctx }: { word: Word; fellBack: string | null; ctx: Ctx }) {
   const body = typeof word === 'string' ? <Lines text={word} /> : <Runs runs={word} ctx={ctx} />;
-  if (ctx.canvas && found.language !== ctx.language) return <span data-fallback={found.language}>{body}</span>;
-  return body;
+  return ctx.canvas && fellBack !== null ? <span data-fallback={fellBack}>{body}</span> : body;
+}
+
+/**
+ * A paragraph word, drawn: one `<p>`, or, when the word holds blank lines,
+ * one `<p>` a paragraph inside a `<div>` that carries the element.
+ */
+export function Paragraphs({ id, ctx, attrs }: { id: string; ctx: Ctx; attrs: { className: string } }) {
+  const found = resolveWord(ctx.doc, id, ctx.language);
+  const parts = found === null ? [] : paragraphsOf(found.word);
+  const fellBack = found === null || found.language === ctx.language ? null : found.language;
+  if (parts.length <= 1)
+    return <p {...attrs}>{parts.length === 1 ? <Body word={parts[0]!} fellBack={fellBack} ctx={ctx} /> : null}</p>;
+  return (
+    <div {...attrs} className={`${attrs.className} site-paragraphs`}>
+      {parts.map((part, i) => (
+        <p key={i} className="site-paragraph-part">
+          <Body word={part} fellBack={fellBack} ctx={ctx} />
+        </p>
+      ))}
+    </div>
+  );
 }

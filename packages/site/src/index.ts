@@ -18,3 +18,4 @@ export * from './walk.js';
 export * from './resolve.js';
 export * from './words.js';
 export * from './ops.js';
+export * from './convert.js';

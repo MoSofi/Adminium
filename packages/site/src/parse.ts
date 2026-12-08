@@ -358,7 +358,7 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
       children(w, at('children'), n['children'], depth, inData, tree);
       return;
     case 'disclosure':
-      word(w, at('summary'), n['summary'], 'heading');
+      word(w, at('summary'), n['summary'], 'question');
       children(w, at('children'), n['children'], depth, inData, tree);
       return;
     case 'text': {

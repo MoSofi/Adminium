@@ -12,7 +12,7 @@
  *
  * Pure.
  */
-import type { SiteDocument, SitePage, Word, WordKey } from './document.js';
+import type { Run, SiteDocument, SitePage, Word, WordKey } from './document.js';
 import { nodesOf } from './walk.js';
 
 /** A word read for a language, and the language it came from (another one when it fell back). */
@@ -55,6 +55,36 @@ export function wordText(document: Pick<SiteDocument, 'defaultLanguage' | 'langu
   if (key === undefined) return '';
   const found = resolveWord(document, key, language);
   return found === null ? '' : plainText(found.word);
+}
+
+const BLANK_LINE = /\n[ \t]*\n/;
+
+/**
+ * A paragraph word's paragraphs: split at a blank line (a single line break
+ * stays inside its paragraph), the edges of each trimmed, empty ones dropped.
+ * Runs keep their marks across the split.
+ */
+export function paragraphsOf(word: Word): Word[] {
+  if (typeof word === 'string')
+    return word
+      .split(BLANK_LINE)
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+  const out: Run[][] = [[]];
+  for (const run of word) {
+    run.text.split(BLANK_LINE).forEach((piece, i) => {
+      if (i > 0) out.push([]);
+      if (piece !== '') out[out.length - 1]!.push({ ...run, text: piece });
+    });
+  }
+  return out
+    .map((runs) => {
+      if (runs.length === 0) return runs;
+      runs[0] = { ...runs[0]!, text: runs[0]!.text.trimStart() };
+      runs[runs.length - 1] = { ...runs[runs.length - 1]!, text: runs[runs.length - 1]!.text.trimEnd() };
+      return runs.filter((run) => run.text !== '');
+    })
+    .filter((runs) => runs.length > 0);
 }
 
 /** Every word key a part of a document uses, with the language a one-language page pins it to. */
