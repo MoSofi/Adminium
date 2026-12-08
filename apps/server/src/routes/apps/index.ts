@@ -205,6 +205,7 @@ import {
   uploadAppQuery,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { refuseTemplateUpload } from '../../templates/upload-refusal.js';
 
 /**
  * 32 MB, the add-on upload's limit.
@@ -400,6 +401,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         identify: (bytes, paths) => {
           // A workspace file is uploaded on its own route, which reads it one app at a time.
           if (paths.includes(WORKSPACE_FILE)) throw workspaceFileRefusal(bytes, serverVersion);
+          // A template is remixed in the Designer, never uploaded as an app.
+          refuseTemplateUpload(bytes);
           const manifest = appManifestFrom(bytes, null);
           read.manifest = manifest;
           if (asserted.key !== undefined && asserted.key !== manifest.key) {
