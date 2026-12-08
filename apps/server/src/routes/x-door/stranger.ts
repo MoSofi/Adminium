@@ -31,14 +31,19 @@ export function asksPreviewRead(request: Pick<FastifyRequest, 'method' | 'query'
   return (request.query as { preview?: unknown } | undefined)?.preview === '1';
 }
 
+/** Lets go of the signed-in person and any key on one request. */
+export function letGo(request: FastifyRequest): void {
+  request.user = null;
+  request.session = null;
+  request.apiKey = null;
+  request.apiKeyPrincipal = null;
+  request.rbacResolution = null;
+}
+
 /** Lets go of the signed-in person and any key on every request of this plugin, a preview's read aside. */
 export function strangerDoor(app: FastifyInstance): void {
   app.addHook('onRequest', async (request) => {
     if (asksPreviewRead(request)) return;
-    request.user = null;
-    request.session = null;
-    request.apiKey = null;
-    request.apiKeyPrincipal = null;
-    request.rbacResolution = null;
+    letGo(request);
   });
 }

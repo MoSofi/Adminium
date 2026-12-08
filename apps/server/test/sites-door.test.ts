@@ -49,7 +49,8 @@ const DOC = {
 function siteApp(key: string, published: boolean): HostedSurface {
   const dir = join(scratch, key);
   mkdirSync(join(dir, 'site', '.published'), { recursive: true });
-  writeFileSync(join(dir, 'site', 'site.json'), JSON.stringify(DOC));
+  // The working copy runs ahead of the published one.
+  writeFileSync(join(dir, 'site', 'site.json'), JSON.stringify({ ...DOC, rev: 4 }));
   if (published) writeFileSync(join(dir, 'site', '.published', 'site.json'), JSON.stringify(DOC));
   return { appKey: key, side: 'customer', root: join(dir, 'site'), prefix: `/${key}`, manifest: null, site: true } as HostedSurface;
 }
@@ -59,7 +60,7 @@ const SURFACES = [siteApp('bakery', true), siteApp('draft-only', false), { ...si
 /** Every fixture app installed, each customer side on and live. */
 const INSTALLED: SurfaceSettings = { apps: {}, domains: {}, statuses: { bakery: 'installed', 'draft-only': 'installed', 'staff-side': 'installed' } };
 
-async function door(over: Partial<SitesDoorDeps> = {}) {
+async function door(over: Partial<SitesDoorDeps> = {}, rights: readonly string[] = [], key = false) {
   const app = Fastify();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -68,9 +69,13 @@ async function door(over: Partial<SitesDoorDeps> = {}) {
   app.decorateRequest('apiKey', null);
   app.decorateRequest('apiKeyPrincipal', null);
   app.decorateRequest('rbacResolution', null);
+  app.decorateRequest('can', null as never);
   app.addHook('onRequest', async (request) => {
     request.user = { id: 'usr_owner' } as never;
     request.session = { id: 'ses_owner', userId: 'usr_owner' } as never;
+    if (key) request.apiKey = { id: 'key_1' } as never;
+    // What the person holds, read when the door asks (a stranger, let go, holds nothing it asks for).
+    request.can = (async (right: string) => request.user !== null && rights.includes(right)) as never;
   });
   let seen: unknown = 'unset';
   app.addHook('onResponse', async (request) => {
@@ -170,6 +175,43 @@ describe('the site door', () => {
     expect(await ask(mapped, 'pages.example.com')).toBe(404);
     // An unmapped host serves surface one.
     expect(await ask(mapped, 'admin.example.com')).toBe(200);
+  });
+
+  it('previews the working copy to a signed-in person who may edit sites, and reads rows as nobody even then', async () => {
+    useSites(true);
+    const editor = await door({}, ['system:designer:use']);
+    const preview = await editor.app.inject({ method: 'GET', url: '/x/sites/api/bakery/site?preview=1' });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ state: 'preview', document: { rev: 4 } });
+    expect(preview.headers['cache-control']).toBe('no-store');
+    // Unpublished, and closed to strangers: a preview still draws it.
+    const closed = await door({ open: false, surfaceSettings: async () => ({ ...INSTALLED, statuses: {} }) }, ['system:designer:use']);
+    expect((await closed.app.inject({ method: 'GET', url: '/x/sites/api/draft-only/site?preview=1' })).json()).toMatchObject({ state: 'preview', document: { rev: 4 } });
+    // A row read asking for a preview still runs as nobody.
+    await editor.app.inject({ method: 'GET', url: '/x/sites/api/bakery/rows/products?preview=1' });
+    expect(editor.seen()).toBeNull();
+    // The live copy is what it was.
+    expect((await editor.app.inject({ method: 'GET', url: '/x/sites/api/bakery/site' })).json()).toMatchObject({ state: 'live', document: { rev: 3 } });
+    await Promise.all([editor.app.close(), closed.app.close()]);
+    // No right, a key, another word than 1, sites off, a staff side: not available.
+    const refusals: [Partial<SitesDoorDeps>, string[], boolean, boolean, string][] = [
+      [{}, [], false, true, '/x/sites/api/bakery/site?preview=1'],
+      [{}, ['system:designer:use'], true, true, '/x/sites/api/bakery/site?preview=1'],
+      [{}, ['system:designer:use'], false, false, '/x/sites/api/bakery/site?preview=1'],
+      [{}, ['system:designer:use'], false, true, '/x/sites/api/staff-side/site?preview=1'],
+    ];
+    for (const [over, rights, key, on, url] of refusals) {
+      useSites(on);
+      const { app } = await door(over, rights, key);
+      const answer = await app.inject({ method: 'GET', url });
+      expect(answer.statusCode).toBe(404);
+      expect(answer.json()).toMatchObject({ state: 'unavailable' });
+      await app.close();
+    }
+    useSites(true);
+    const { app } = await door({}, ['system:designer:use']);
+    expect((await app.inject({ method: 'GET', url: '/x/sites/api/bakery/site?preview=yes' })).statusCode).toBe(400);
+    await app.close();
   });
 
   it('holds each site to its own ceiling a minute, whatever address asks', async () => {

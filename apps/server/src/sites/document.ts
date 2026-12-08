@@ -49,6 +49,11 @@ export function publishedFile(appDir: string): string {
   return join(appDir, SITE_FOLDER, PUBLISHED_FOLDER, SITE_FILE);
 }
 
+/** The working copy's file: what the canvas and the Designer write. */
+export function workingFile(appDir: string): string {
+  return join(appDir, SITE_FOLDER, SITE_FILE);
+}
+
 const cache = new Map<string, { stamp: string; document: SiteDocument | null }>();
 
 /**
@@ -57,8 +62,19 @@ const cache = new Map<string, { stamp: string; document: SiteDocument | null }>(
  * published, or a file that doesn't read. Cached by the file's size and time.
  */
 export async function publishedSite(appDir: string): Promise<SiteDocument | null> {
+  return siteAt(publishedFile(appDir));
+}
+
+/**
+ * The working document, read as the published one is: only ever for a
+ * preview by someone who may edit the site, never for a visitor.
+ */
+export async function workingSite(appDir: string): Promise<SiteDocument | null> {
+  return siteAt(workingFile(appDir));
+}
+
+async function siteAt(file: string): Promise<SiteDocument | null> {
   if (!sitesOn) return null;
-  const file = publishedFile(appDir);
   let stamp: string;
   try {
     const info = await stat(file);

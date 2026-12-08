@@ -4,6 +4,7 @@
  * nothing it writes:
  *
  *   GET /x/sites/api/<app>/site                the published copy, as Publish wrote it
+ *   GET /x/sites/api/<app>/site?preview=1      the working copy, to a signed-in person who may edit sites
  *   GET /x/sites/api/<app>/rows/<entry>        the rows a `site` entry reaches, a page at a time
  *       ?where= &q= &order= &limit= &offset= &cursor=   asked only within the entry's own lists
  *
@@ -25,7 +26,9 @@
  * - the outside can reach this server (the forms door's own rule).
  *
  * A stranger's door: a signed-in person's session or key is let go, and the
- * `/x/` headers are the last word on every answer.
+ * `/x/` headers are the last word on every answer. A preview keeps the
+ * session for the working copy alone; the rows a preview shows are read as
+ * every visitor reads them, never as the person previewing.
  */
 import { dirname } from 'node:path';
 
@@ -55,13 +58,13 @@ import type { SiteScopes } from '../../sites/scope.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
-import { publishedSite, sitesEnabled } from '../../sites/document.js';
+import { publishedSite, sitesEnabled, workingSite } from '../../sites/document.js';
 import { customerSurfaceOf, addressOfMapping, showsPagesToAnyone, surfaceIdForHost } from '../../surfaces/customer-surfaces.js';
 import { domainMappingFor, pagesMappingFor, type SurfaceSettings } from '../../surfaces/settings.js';
 import { normalizeHost } from '../../security/csrf.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { X_PREFIX } from '../x-door/prefix.js';
-import { strangerDoor } from '../x-door/stranger.js';
+import { letGo, strangerDoor } from '../x-door/stranger.js';
 
 export interface SitesDoorDeps {
   meta: MetaDb;
@@ -146,6 +149,9 @@ const rowsQuery = z.object({
 /** The site door's routes, under `/x/sites/api/`. */
 export const SITES_API = `${X_PREFIX}/sites/api`;
 
+/** The right that edits a site, and so may preview its working copy: the Designer's. */
+export const SITE_PREVIEW_RIGHT = 'system:designer:use';
+
 export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
   /** The folder of the installed site app this key names, or null. */
   function siteAppDir(app: string): string | null {
@@ -156,7 +162,13 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
   return async (app) => {
     tagRoutes(app, 'public');
     strangerDoor(app);
-    xDoorHeaders(app, { framed: framedPageOf([]), websites: async () => [], previewing: () => false });
+    // Only the document keeps a preview's session: rows are read as a stranger's, `?preview=1` or not (SEC-21).
+    app.addHook('onRequest', async (request) => {
+      if (request.routeOptions.url !== `${SITES_API}/:app/site`) letGo(request);
+    });
+    /** The requests answered with a working copy: framed by this host alone, never kept. */
+    const previewing = new WeakSet<FastifyRequest>();
+    xDoorHeaders(app, { framed: framedPageOf([]), websites: async () => [], previewing: (request) => previewing.has(request) });
 
     async function unavailable(reply: FastifyReply): Promise<FastifyReply> {
       return reply.status(404).send({ state: 'unavailable', ...(await strangerBusiness(deps.meta)) });
@@ -175,8 +187,22 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
 
     app.get(
       `${SITES_API}/:app/site`,
-      { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }) } },
+      {
+        config: { rateLimitBucket: 'sites-door' },
+        schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }), querystring: z.object({ preview: z.literal('1').optional() }) },
+      },
       async (request, reply) => {
+        if (request.query.preview !== undefined) {
+          // A preview: the working copy, published or not, live or not, to a signed-in person who may edit sites (never a key).
+          const dir = sitesEnabled() ? siteAppDir(request.params.app) : null;
+          const signedIn = request.user !== null && request.user !== undefined && request.session !== null && request.session !== undefined;
+          const keyless = request.apiKey === null || request.apiKey === undefined;
+          const allowed = dir !== null && signedIn && keyless && (await request.can(SITE_PREVIEW_RIGHT).catch(() => false));
+          const document = allowed ? await workingSite(dir) : null;
+          if (document === null) return unavailable(reply);
+          previewing.add(request);
+          return reply.header('cache-control', 'no-store').send({ state: 'preview', document });
+        }
         if (!(await open(request, request.params.app))) return unavailable(reply);
         const dir = siteAppDir(request.params.app);
         const document = dir === null ? null : await publishedSite(dir);
