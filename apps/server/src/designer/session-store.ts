@@ -62,15 +62,27 @@ export type BuiltInLookFrom = {
   losses?: string[];
 };
 
+/**
+ * What a site session edits (`kind: 'site'`): an app of the project whose customer side is a site document,
+ * `apps/<appKey>/site/` (`designer/site/session.ts`).
+ */
+export interface SiteSessionTarget {
+  /** The site's app (the session's `appKey` too). */
+  appKey: string;
+}
+
 export interface DesignerSession {
   id: string;
   /**
-   * What the session makes: an app (absent, the first kind there was) or a skin. A skin session has its own prompt and
-   * tools, and writes only its skin's folder: an app session pays nothing for it.
+   * What the session makes: an app (absent, the first kind there was), a skin or a site. A skin session has its own
+   * prompt and tools, and writes only its skin's folder; a site session is an app session that writes only through
+   * typed tools. An app session pays nothing for either.
    */
-  kind?: 'skin';
+  kind?: 'skin' | 'site';
   /** A skin session's skin. */
   skin?: SkinSessionTarget;
+  /** A site session's site. */
+  site?: SiteSessionTarget;
   /** The app this session builds: `apps/<appKey>/`. A skin session's app: the marketplace app the skin is for. */
   appKey: string;
   title: string;

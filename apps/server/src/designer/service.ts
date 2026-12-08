@@ -50,6 +50,9 @@ import { createSkinJail } from './skin/jail.js';
 import { copyingLook, lookOf as builtInLookOf, writeLookCopy, type LookCopy } from './skin/copy-look.js';
 import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
 import { skinRenderedReports } from './skin/rendered.js';
+import { writeBlankSite } from './site/blank.js';
+import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
+import { sitesEnabled, workingFile } from '../sites/document.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -153,8 +156,10 @@ export interface CreateSessionInput {
   /** A style picked at the start: a design skill's key. */
   style?: string | undefined;
   /** A skin, not an app: `skin` says which app it is for and what it is called (`skin/session.ts`). */
-  kind?: 'skin' | undefined;
+  kind?: 'skin' | 'site' | undefined;
   skin?: SkinStart | undefined;
+  /** A site (`site/session.ts`): a new one by its name, or a site app of the folder by its key. Only on a server that has sites. */
+  site?: SiteStart | undefined;
 }
 
 export interface Designer {
@@ -503,12 +508,60 @@ export function createDesigner(host: DesignerHost): Designer {
     if (name !== '' && name !== session.title && name.length <= 80) store.update(session.id, { title: name });
   };
 
-  /** A session on the operator's AI under its dashboard scope: its turns, and the person's own actions in it, are held to it. */
-  const scopedSession = (session: Pick<DesignerSession, 'connectionId'>): boolean => host.operatorScope === true && host.connections.isOperator(session.connectionId);
+  /**
+   * A session on the operator's AI under its dashboard scope: its turns, and the person's own actions in it, are held to
+   * it. Never a site session: the AI the server includes may build simple sites, which carry no code (`site/session.ts`).
+   */
+  const scopedSession = (session: Pick<DesignerSession, 'connectionId' | 'kind'>): boolean => host.operatorScope === true && !isSiteSession(session) && host.connections.isOperator(session.connectionId);
   /** The person's own action in such a session, refused as the scope refuses it in a turn. */
   const refuseScoped = (): never => {
     throw new OffByOperatorError('customerScreensOnOperatorAi', 'operator-ai-scope', SCOPE_OFF_MESSAGE);
   };
+
+  /**
+   * A site session: a new site written blank under a key made from its name, or a site app the folder holds already.
+   * Only where the host turned sites on. Not held to the operator's dashboard scope; a new site is the person's own
+   * start, so what it reaches is kept as an apply keeps it.
+   */
+  async function startSite(start: SiteStart | undefined, connectionId: string, input: CreateSessionInput, by: Actor): Promise<DesignerSession> {
+    const name = (start?.name ?? '').trim();
+    const given = start?.appKey;
+    if ((given === undefined) === (name === '')) throw new ValidationFailedError('A site session says either the new site’s name or the site it works on.', { reason: 'SITE' });
+    let appKey: string;
+    let title: string;
+    if (given !== undefined) {
+      if (appKeyProblem(given) !== null || !existsSync(join(host.root, APPS_DIR, given))) throw new NotFoundError(`There is no app "${given}" in this project.`, { appKey: given });
+      if (!existsSync(workingFile(join(host.root, APPS_DIR, given)))) throw new ConflictError(`apps/${given} has no site.`, 'CONFLICT', { reason: 'NOT_A_SITE' });
+      appKey = given;
+      const manifest = checkApp(host.root, appKey, { version: host.version }).manifest;
+      title = manifest?.name ?? nameFromKey(appKey);
+    } else {
+      if (name.length > 80) throw new ValidationFailedError('A site’s name is at most 80 characters.', { reason: 'NAME' });
+      appKey = keyFromName(host.root, name);
+      writeBlankSite(host.root, { key: appKey, name, version: host.version });
+      // The person's own start: what the new site reaches is what a turn on the operator's AI may keep reaching.
+      recordApplied(host.root, appKey);
+      title = name;
+    }
+    const session = store.create({
+      kind: 'site',
+      site: { appKey },
+      appKey,
+      title: title.slice(0, 80),
+      named: true,
+      target: 'web',
+      connectionId,
+      model: input.model,
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      createdApp: given === undefined,
+    });
+    // What the folder held as the session began: "put the files back" in its first turn returns to the blank site.
+    await host.versions?.snapshot(session).catch((error: unknown) => {
+      host.log('could not record the folder before a Designer session', error);
+    });
+    await host.audit('designer.session.created', by, { sessionId: session.id, appKey, kind: 'site', createdApp: given === undefined });
+    return session;
+  }
 
   /** Apps whose sample rows are to be added again once they are next applied. */
   const reseeds = new Set<string>();
@@ -669,7 +722,7 @@ export function createDesigner(host: DesignerHost): Designer {
   const SIGHT_FILE = /^the (staff|customer) page as it shows\.jpg$/;
 
   const skinContractOf = host.skinContractOf ?? (() => Promise.resolve(null));
-  const runner = createDesignerRunner(skinAware({
+  const runner = createDesignerRunner(skinAware(siteAware({
     store,
     // A session worked in while versions were off gets its folder recorded as it stands, before this turn touches it.
     beforeLaterTurn: async (session) => {
@@ -863,7 +916,7 @@ export function createDesigner(host: DesignerHost): Designer {
     auditCard: (sessionId, by, detail) => host.audit('designer.card.answered', by, { sessionId, ...detail }),
     log: host.log,
     ...(host.holdCapMs === undefined ? {} : { holdCapMs: host.holdCapMs }),
-  }, { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf, { rendered: skinRenderedReports }) }));
+  }), { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf, { rendered: skinRenderedReports }) }));
 
   /** The turn a person's own action stands in for: no turn at all, its events marked so, and nobody to ask. */
   const outsideATurn = (session: DesignerSession, by: Actor, signal: AbortSignal, events: EventLog = personLog(runner.events(session.id))): TurnHandle => ({
@@ -1085,6 +1138,8 @@ export function createDesigner(host: DesignerHost): Designer {
       return { key, name };
     },
     async createSession(input, by) {
+      // Said before anything else: a server without sites has no such thing to start.
+      if (input.kind === 'site' && !sitesEnabled()) throw new ValidationFailedError('This server does not make sites.', { reason: 'SITES_OFF' });
       if (!(DESIGNER_TARGETS as readonly string[]).includes(input.target)) {
         throw new ValidationFailedError('Choose what to build for: auto, dashboard or web.', { reason: 'TARGET' });
       }
@@ -1124,6 +1179,7 @@ export function createDesigner(host: DesignerHost): Designer {
         await host.audit('designer.session.created', by, { sessionId: session.id, appKey: skin.app, kind: 'skin', skin: skin.folder });
         return session;
       }
+      if (input.kind === 'site') return startSite(input.site, connection.id, input, by);
       let appKey = input.appKey;
       let createdApp = false;
       if (appKey === undefined) {

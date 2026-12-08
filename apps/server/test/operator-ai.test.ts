@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { createProviderClient, createProviderRunner, estimateTokens, PictureError, ProviderError, type PictureMaker, type ProviderConfig } from '@adminium/llm';
 import { operatorTalliesRepo, settingsRepo, type MetaDb } from '@adminium/meta';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createArchive } from '../src/archive/create.js';
 import { NEVER_ARCHIVED_TABLES, sanitizeDump } from '../src/archive/policy.js';
@@ -36,6 +36,7 @@ import type { DesignerSession } from '../src/designer/session-store.js';
 import type { DesignerTool, ToolContext } from '../src/designer/tool-types.js';
 import { DESIGNER_TOOL_NAMES } from '../src/designer/tool-types.js';
 import { exportZip } from '../src/export/zip-service.js';
+import { useSites } from '../src/sites/document.js';
 import { createAiEnv } from '../src/llm/ai-env.js';
 import { createAiConnections } from '../src/llm/connections.js';
 import { AI_TOKENS_TALLY, createOperatorAiMeter, OperatorAiUsedUpError, operatorAiRules, PICTURE_TOKENS, USED_UP_MESSAGE, USED_UP_MESSAGE_HERE, usedUpMessage } from '../src/llm/operator-ai.js';
@@ -440,7 +441,7 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
     try {
       mkdirSync(join(dir, 'apps', 'repairs'), { recursive: true });
       const jail = createJail(dir, 'repairs');
-      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css'];
+      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css', 'apps/repairs/site/site.json', 'apps/repairs/site/pictures/spots.json'];
       const scope = enterScope(dir, 'repairs');
       for (const path of paths) expect(() => jail.write(path, 'x'), path).toThrow(JailError);
       expect(scope.tripped()).toBe(true);
@@ -470,6 +471,8 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
         ['emails.json', { outbox: { table: 'mail' } }],
         ['emails.json', { textTemplates: [{ key: 'repairs-ready', name: 'Ready', locales: { 'en-US': { body: 'Your repair is ready.' } } }] }],
         ['saved.json', { payments: { links: [] } }],
+        // A rule's text goes to a number the row holds: never staff.
+        ['automations.json', [{ key: 'ready', graph: { nodes: [{ id: 'a', kind: 'action', action: { kind: 'text', templateKey: 'repairs-ready', to: { kind: 'field', column: 'phone' } } }] } }]],
       ];
       for (const [file, content] of grows) {
         writeFileSync(join(parts, file), JSON.stringify(content));
@@ -483,6 +486,32 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
       expect(reachRefusal(dir, 'repairs')).not.toBeNull();
       scope.end();
       expect(reachRefusal(dir, 'repairs')).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a site is public reach: its working copy and its published one, each its own mark', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'adminium-scope-'));
+    try {
+      const app = join(dir, 'apps', 'repairs');
+      mkdirSync(join(app, 'manifest'), { recursive: true });
+      writeFileSync(join(app, 'manifest', 'app.json'), JSON.stringify({ kind: 'app', key: 'repairs', frontends: [{ side: 'staff', kind: 'none' }] }));
+      // An empty site folder draws nothing.
+      mkdirSync(join(app, 'site', '.published'), { recursive: true });
+      expect([...publicReach(dir, 'repairs')].filter((mark) => mark.startsWith('site:'))).toEqual([]);
+      const scope = enterScope(dir, 'repairs');
+      writeFileSync(join(app, 'site', 'site.json'), '{}');
+      expect(publicReach(dir, 'repairs').has('site:document')).toBe(true);
+      expect(reachRefusal(dir, 'repairs')).toContain('site:document');
+      scope.end();
+      // The person's own start of it is kept, as an apply is: what is published next is new again.
+      recordApplied(dir, 'repairs');
+      const next = enterScope(dir, 'repairs');
+      expect(reachRefusal(dir, 'repairs')).toBeNull();
+      writeFileSync(join(app, 'site', '.published', 'site.json'), '{}');
+      expect(reachRefusal(dir, 'repairs')).toContain('site:published');
+      next.end();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -715,6 +744,36 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operatorâ€™s AI', { time
     expect(cardOf(own.events)).toBeNull();
     expect(asked[0]!.messages[0]!.content ?? '').toContain('call add_side ("staff" or "customer") first');
     expect(asked[0]!.tools).not.toContain('needs_own_ai_key');
+  });
+
+  it('a site session is let through on the operatorâ€™s AI: no card, no free file to write, and the blank site applies', async () => {
+    const client = await server({ ...SCOPED, ADMINIUM_EXPERIMENTAL_SITES: 'on' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    const screen = { name: 'write_file', arguments: { path: 'apps/rosa-flowers/customer/src/App.tsx', content: 'export default function App() { return null; }' } };
+    script = [() => ({ calls: [screen] }), () => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready to change.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const session = created.body['session'] as { id: string };
+    expect(created.body['session']).toMatchObject({ kind: 'site', site: { appKey: 'rosa-flowers' }, appKey: 'rosa-flowers', target: 'web', createdApp: true });
+    // The person's own start is kept as the reach a turn may keep.
+    expect(readFileSync(join(root!, '.adminium', 'designer', 'applied', 'rosa-flowers.reach.json'), 'utf8')).toContain('site:document');
+    const events = await finishedTurn(client, session.id);
+    expect(cardOf(events)).toBeNull();
+    for (const tool of ['write_file', 'edit_file', 'add_side', 'needs_own_ai_key']) expect(asked[0]!.tools).not.toContain(tool);
+    expect(asked[0]!.tools).toContain('apply_app');
+    expect(existsSync(join(root!, 'apps', 'rosa-flowers', 'customer'))).toBe(false);
+    expect(events.some((event) => event.kind === 'apply' && event.state === 'installed')).toBe(true);
+    expect(events.at(-1)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('a site session is refused plainly on a server without sites', async () => {
+    const client = await server({});
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake' });
+    expect(created.status).toBe(422);
+    expect(JSON.stringify(created.body)).toContain('SITES_OFF');
+    expect(existsSync(join(root!, 'apps', 'rosa-flowers'))).toBe(false);
   });
 
   it('without the variable, a turn on the operatorâ€™s connection writes a customer side as any turn does', async () => {

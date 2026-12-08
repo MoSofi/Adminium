@@ -5,13 +5,14 @@
  * While a Designer turn runs on the operator's connection, the limit is held
  * WHERE THINGS TAKE EFFECT, not by leaving tools out of the model's list:
  *
- *   - the jail writes and deletes nothing in a customer side, the phone app or
- *     an HTML site's folder (`jail.ts`, {@link scopedPathRefusal}), whoever asks it;
+ *   - the jail writes and deletes nothing in a customer side, the phone app,
+ *     an HTML site's folder or a site's (`jail.ts`, {@link scopedPathRefusal}),
+ *     whoever asks it;
  *   - the build and the apply refuse an app that can now reach more of the
  *     public than it could when the turn began: a customer side or a phone
- *     app, a public endpoint or form, mail to customers, a pay page, a site
- *     template, a picture spot (`build_sides`, the pipeline that `apply_app`
- *     and the end of the turn run; {@link reachRefusal});
+ *     app, a public endpoint or form, mail or texts to customers, a pay page,
+ *     an HTML site, a site, a picture spot (`build_sides`, the pipeline that
+ *     `apply_app` and the end of the turn run; {@link reachRefusal});
  *   - `add_side` for customers or the phone, and `use_html_site`, are refused at
  *     their door, with the same words;
  *   - nothing the server runs is written (the declarative-only rule), as under
@@ -37,6 +38,14 @@
  * (`build-apps.ts`). The person's own actions in a session on the operator's
  * connection (a hand save, a style, pictures, going back) are held to the
  * same kept reach.
+ *
+ * A SITE SESSION (`kind: 'site'`) is not held to it: a site is a document the
+ * engine draws, with no code and no screens of its own, its forms land in the
+ * person's own table, and every apply of it meets the site allow-list
+ * (`templateManifestIssues`). So the AI the server includes may build simple
+ * sites, never a React customer screen: a turn of an app session still may not
+ * write a site's folder. A person's own start of a site (a blank one, a remix)
+ * records what it reaches as kept, as an apply does ({@link recordApplied}).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -44,6 +53,7 @@ import { join, resolve } from 'node:path';
 import { PHONE_SIDE } from '../project/apps/phone.js';
 import { appDir, readAppFolder } from '../project/apps/read-app.js';
 import { SITE_DIR } from '../project/apps/site-swap.js';
+import { publishedFile, SITE_FOLDER, workingFile } from '../sites/document.js';
 import { DESIGNER_DIR } from './session-store.js';
 import { readSpots } from './spots.js';
 
@@ -130,7 +140,10 @@ function hold(root: string, appKey: string, before: ReadonlySet<string>): void {
   writeKept(root, appKey, { marks: [...(readKept(root, appKey)?.marks ?? before)].sort(), held: true });
 }
 
-/** The app was applied: what it reaches now is what a scoped turn may keep reaching, and any hold is let go. */
+/**
+ * The app was applied, or the person started it themselves (a blank site, a remix): what it reaches now is what a
+ * scoped turn may keep reaching, and any hold is let go.
+ */
 export function recordApplied(root: string, appKey: string): void {
   writeKept(root, appKey, { marks: [...publicReach(root, appKey)].sort(), held: false });
 }
@@ -183,7 +196,7 @@ export function trip(root: string): void {
 
 /**
  * Why the jail may not write or delete `normal` (its own spelling, `apps/<key>/…`) in a scoped turn, or null.
- * A customer side, the phone app, and any side's HTML site are customer-facing, whatever the file.
+ * A customer side, the phone app, any side's HTML site and the app's site are customer-facing, whatever the file.
  */
 export function scopedPathRefusal(root: string, normal: string): string | null {
   if (scopeIn(root) === null || !customerFacingPath(normal)) return null;
@@ -191,15 +204,17 @@ export function scopedPathRefusal(root: string, normal: string): string | null {
   return SCOPE_REFUSAL;
 }
 
-/** Whether a project path (`apps/<key>/…`) is in a customer side, the phone app or any side's HTML site. */
+/** Whether a project path (`apps/<key>/…`) is in a customer side, the phone app, any side's HTML site or the app's site (its folder too). */
 export function customerFacingPath(path: string): boolean {
   const parts = path
     .normalize('NFC')
     .toLowerCase()
     .split(/[\\/]+/)
     .filter((part) => part !== '' && part !== '.');
-  if (parts[0] !== 'apps' || parts.length < 4) return false;
+  if (parts[0] !== 'apps' || parts.length < 3) return false;
   const side = parts[2];
+  if (side === SITE_FOLDER) return true;
+  if (parts.length < 4) return false;
   return side === 'customer' || side === PHONE_SIDE || (parts[3] === 'src' && parts[4] === SITE_DIR);
 }
 
@@ -217,7 +232,8 @@ const words = (value: unknown): string[] => (Array.isArray(value) ? value.filter
 /**
  * Everything of an app that a stranger can reach, as plain marks, read from its files as they are (an app that does
  * not pass the check yet included): its customer side and phone app, each public entry with its methods and columns,
- * the browser keys beyond its own, mail to customers, pay pages, HTML sites, picture spots.
+ * the browser keys beyond its own, mail and texts to customers, pay pages, HTML sites, its site (the working copy and
+ * the published one, whatever they draw), picture spots.
  */
 export function publicReach(root: string, appKey: string): Set<string> {
   const out = new Set<string>();
@@ -253,9 +269,10 @@ export function publicReach(root: string, appKey: string): Set<string> {
     for (const template of list(document['emailTemplates'])) out.add(`mail:template:${String(template['kind'] ?? template['key'] ?? '')}:${stable(template)}`);
     // A text reaches the public as a mail does: a change of its words is new reach.
     for (const template of list(document['textTemplates'])) out.add(`mail:template:text:${String(template['key'] ?? '')}:${stable(template)}`);
-    // An automation's email to a record's own address (or any address that is not a staff member's): mail to the public.
+    // An automation's email to a record's own address (or any address that is not a staff member's), or its text: mail
+    // to the public.
     for (const rule of list(document['automations'])) {
-      for (const step of emailSteps(rule)) out.add(`mail:automation:${String(rule['key'])}:${stable(step)}`);
+      for (const step of publicMessageSteps(rule)) out.add(`mail:automation:${String(rule['key'])}:${stable(step)}`);
     }
     if (document['payments'] !== undefined) out.add('pay').add(`pay:${stable(document['payments'])}`);
   }
@@ -266,6 +283,9 @@ export function publicReach(root: string, appKey: string): Set<string> {
   }
   if (isFolder(join(dir, PHONE_SIDE))) out.add(`side:${PHONE_SIDE}`);
   if (isFolder(join(dir, 'customer', 'src'))) out.add('side:customer');
+  // The app's site, drawn for anyone once published: the folder is the mark, as it is for the engine.
+  if (isFile(workingFile(dir))) out.add('site:document');
+  if (isFile(publishedFile(dir))) out.add('site:published');
   for (const spot of readSpots(root, appKey)) out.add(`spot:${spot.id}`);
   return out;
 }
@@ -282,8 +302,8 @@ function stable(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** Every email step anywhere in an automation's graph that does not go to staff. */
-function emailSteps(rule: Loose): Loose[] {
+/** Every step anywhere in an automation's graph that writes to someone who is not staff: an email elsewhere, any text. */
+function publicMessageSteps(rule: Loose): Loose[] {
   const found: Loose[] = [];
   const walk = (value: unknown, depth: number): void => {
     if (depth > 12 || value === null || typeof value !== 'object') return;
@@ -294,6 +314,8 @@ function emailSteps(rule: Loose): Loose[] {
     const node = value as Loose;
     const to = node['to'] as Loose | undefined;
     if (node['kind'] === 'email' && !(to !== null && typeof to === 'object' && (to['kind'] === 'staff' || to['kind'] === 'listed'))) found.push(node);
+    // A text goes to a number the row holds: never a staff member's.
+    if (node['kind'] === 'text') found.push(node);
     for (const child of Object.values(node)) walk(child, depth + 1);
   };
   walk(rule['graph'], 0);
@@ -305,6 +327,14 @@ function safeList(dir: string): string[] {
     return readdirSync(dir);
   } catch {
     return [];
+  }
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
   }
 }
 
