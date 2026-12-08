@@ -12631,6 +12631,10 @@
     "status": "mt",
     "srcHash": "37ecf5f7b58a"
   },
+  "designer.canvas.assets.choosingPage": {
+    "status": "mt",
+    "srcHash": "4935e3020ed6"
+  },
   "designer.canvas.assets.chosen": {
     "status": "mt",
     "srcHash": "d795ca716a34"
@@ -13175,6 +13179,90 @@
     "status": "src",
     "srcHash": "5b6825d3c67a"
   },
+  "designer.canvas.link.form": {
+    "status": "mt",
+    "srcHash": "e0ecf34feb45"
+  },
+  "designer.canvas.link.mail": {
+    "status": "mt",
+    "srcHash": "9b224f558d4d"
+  },
+  "designer.canvas.link.page": {
+    "status": "mt",
+    "srcHash": "fe78eb042e9f"
+  },
+  "designer.canvas.link.row": {
+    "status": "mt",
+    "srcHash": "4295c9fc6635"
+  },
+  "designer.canvas.link.tel": {
+    "status": "mt",
+    "srcHash": "37cd6225c6d1"
+  },
+  "designer.canvas.link.thisForm": {
+    "status": "mt",
+    "srcHash": "a75d76b03770"
+  },
+  "designer.canvas.link.to": {
+    "status": "mt",
+    "srcHash": "12d6f96ab299"
+  },
+  "designer.canvas.link.url": {
+    "status": "mt",
+    "srcHash": "6840810b14ec"
+  },
+  "designer.canvas.link.urlBad": {
+    "status": "mt",
+    "srcHash": "696f430845fe"
+  },
+  "designer.canvas.page.address": {
+    "status": "mt",
+    "srcHash": "d70f93df5e8f"
+  },
+  "designer.canvas.page.addressHint": {
+    "status": "mt",
+    "srcHash": "7b8cbfe3ccc4"
+  },
+  "designer.canvas.page.addressReserved": {
+    "status": "mt",
+    "srcHash": "b2f611ece808"
+  },
+  "designer.canvas.page.addressTaken": {
+    "status": "mt",
+    "srcHash": "26b8b4539277"
+  },
+  "designer.canvas.page.description": {
+    "status": "src",
+    "srcHash": "55f8ebc805e6"
+  },
+  "designer.canvas.page.hideFooter": {
+    "status": "mt",
+    "srcHash": "c6d19546be84"
+  },
+  "designer.canvas.page.hideHeader": {
+    "status": "mt",
+    "srcHash": "8781aeecfd92"
+  },
+  "designer.canvas.page.picture": {
+    "status": "mt",
+    "srcHash": "d3a322ad4ac1"
+  },
+  "designer.canvas.page.pictureChange": {
+    "status": "mt",
+    "srcHash": "f608b5f8aa6b"
+  },
+  "designer.canvas.page.pictureNone": {
+    "status": "mt",
+    "srcHash": "69a861e85fdb"
+  },
+  "designer.canvas.page.pictureRemove": {
+    "status": "mt",
+    "srcHash": "54b96fa4a10a"
+  },
+  "designer.canvas.page.title": {
+    "status": "mt",
+    "srcHash": "768e0c1c6957"
+  },
   "designer.canvas.pages.add": {
     "status": "mt",
     "srcHash": "d7e0bea3fd07"
@@ -13311,6 +13399,22 @@
     "status": "mt",
     "srcHash": "c7ba85c0e611"
   },
+  "designer.canvas.right.agent": {
+    "status": "src",
+    "srcHash": "5ce2e6f40299"
+  },
+  "designer.canvas.right.aria": {
+    "status": "mt",
+    "srcHash": "8222c902ae07"
+  },
+  "designer.canvas.right.locked": {
+    "status": "mt",
+    "srcHash": "1533b3ef38f5"
+  },
+  "designer.canvas.right.style": {
+    "status": "src",
+    "srcHash": "99a0efc6cfd8"
+  },
   "designer.canvas.said.delete": {
     "status": "mt",
     "srcHash": "48ea780f3c3c"
@@ -13435,9 +13539,501 @@
     "status": "mt",
     "srcHash": "9e253470c876"
   },
+  "designer.canvas.style.a11y": {
+    "status": "mt",
+    "srcHash": "d660049bc1f2"
+  },
+  "designer.canvas.style.across": {
+    "status": "mt",
+    "srcHash": "cfd46a36afd8"
+  },
+  "designer.canvas.style.align": {
+    "status": "mt",
+    "srcHash": "7f8c5176c3f0"
+  },
+  "designer.canvas.style.alignStack": {
+    "status": "mt",
+    "srcHash": "97fa2b540c5f"
+  },
+  "designer.canvas.style.alt": {
+    "status": "mt",
+    "srcHash": "f978200b1120"
+  },
+  "designer.canvas.style.appear": {
+    "status": "mt",
+    "srcHash": "e54edfd716cf"
+  },
+  "designer.canvas.style.background": {
+    "status": "mt",
+    "srcHash": "64dd60fe1a04"
+  },
+  "designer.canvas.style.body": {
+    "status": "mt",
+    "srcHash": "718a7e8a582e"
+  },
+  "designer.canvas.style.border": {
+    "status": "mt",
+    "srcHash": "5d10d3f42121"
+  },
+  "designer.canvas.style.box": {
+    "status": "mt",
+    "srcHash": "239ca5767afa"
+  },
+  "designer.canvas.style.centre": {
+    "status": "src",
+    "srcHash": "16e5447a8046"
+  },
+  "designer.canvas.style.colour": {
+    "status": "mt",
+    "srcHash": "f28563a477a9"
+  },
+  "designer.canvas.style.columns": {
+    "status": "mt",
+    "srcHash": "cf723c59b62a"
+  },
+  "designer.canvas.style.contain": {
+    "status": "mt",
+    "srcHash": "e33d5859ef80"
+  },
+  "designer.canvas.style.corners": {
+    "status": "mt",
+    "srcHash": "f1fb1395d195"
+  },
+  "designer.canvas.style.cover": {
+    "status": "mt",
+    "srcHash": "00018f6a3e02"
+  },
+  "designer.canvas.style.decorative": {
+    "status": "mt",
+    "srcHash": "299f8cbe5098"
+  },
+  "designer.canvas.style.differs": {
+    "status": "mt",
+    "srcHash": "85fe7f18eb27"
+  },
+  "designer.canvas.style.direction": {
+    "status": "src",
+    "srcHash": "fd8e45bac7d3"
+  },
+  "designer.canvas.style.display": {
+    "status": "mt",
+    "srcHash": "574ff9b0c49c"
+  },
+  "designer.canvas.style.down": {
+    "status": "mt",
+    "srcHash": "bf93e5ce8bc1"
+  },
+  "designer.canvas.style.editingOverride": {
+    "status": "mt",
+    "srcHash": "56ba3d3aa67a"
+  },
+  "designer.canvas.style.end": {
+    "status": "mt",
+    "srcHash": "a2bb9d34b8a1"
+  },
+  "designer.canvas.style.fade": {
+    "status": "mt",
+    "srcHash": "5298d08bb7ae"
+  },
+  "designer.canvas.style.fill": {
+    "status": "mt",
+    "srcHash": "7adb6736cf2c"
+  },
+  "designer.canvas.style.fit": {
+    "status": "mt",
+    "srcHash": "dab564d8093c"
+  },
+  "designer.canvas.style.fitPicture": {
+    "status": "mt",
+    "srcHash": "e82c6e24fda7"
+  },
+  "designer.canvas.style.gap": {
+    "status": "mt",
+    "srcHash": "b2464742da10"
+  },
+  "designer.canvas.style.grow": {
+    "status": "mt",
+    "srcHash": "7e2299a8cab8"
+  },
+  "designer.canvas.style.h1": {
+    "status": "mt",
+    "srcHash": "fdc7d47a5223"
+  },
+  "designer.canvas.style.h2": {
+    "status": "mt",
+    "srcHash": "6542d3860ab0"
+  },
+  "designer.canvas.style.half": {
+    "status": "mt",
+    "srcHash": "ea907a7d531e"
+  },
+  "designer.canvas.style.height": {
+    "status": "mt",
+    "srcHash": "3f608b4935ea"
+  },
+  "designer.canvas.style.hover": {
+    "status": "mt",
+    "srcHash": "270d13d82ffe"
+  },
+  "designer.canvas.style.layout": {
+    "status": "mt",
+    "srcHash": "972ad8d8a503"
+  },
+  "designer.canvas.style.lessMotion": {
+    "status": "mt",
+    "srcHash": "9dda82fc29a3"
+  },
+  "designer.canvas.style.level": {
+    "status": "mt",
+    "srcHash": "7c7f5d049fad"
+  },
+  "designer.canvas.style.lift": {
+    "status": "mt",
+    "srcHash": "efd0976a0ad5"
+  },
+  "designer.canvas.style.lifted": {
+    "status": "mt",
+    "srcHash": "c38755fdd5cd"
+  },
+  "designer.canvas.style.link": {
+    "status": "mt",
+    "srcHash": "d0517071aa37"
+  },
+  "designer.canvas.style.medium": {
+    "status": "mt",
+    "srcHash": "d404968ea90b"
+  },
+  "designer.canvas.style.motion": {
+    "status": "mt",
+    "srcHash": "e040db2b7f13"
+  },
+  "designer.canvas.style.name": {
+    "status": "mt",
+    "srcHash": "709a23220f2c"
+  },
+  "designer.canvas.style.narrow": {
+    "status": "mt",
+    "srcHash": "697edbe4acd1"
+  },
+  "designer.canvas.style.none": {
+    "status": "mt",
+    "srcHash": "6eef6648406c"
+  },
+  "designer.canvas.style.padding": {
+    "status": "mt",
+    "srcHash": "9c47ca559e67"
+  },
+  "designer.canvas.style.position": {
+    "status": "src",
+    "srcHash": "cf1c85adba54"
+  },
+  "designer.canvas.style.press": {
+    "status": "mt",
+    "srcHash": "ea683ad61606"
+  },
+  "designer.canvas.style.pressIn": {
+    "status": "mt",
+    "srcHash": "de940dc547bf"
+  },
+  "designer.canvas.style.ratio": {
+    "status": "mt",
+    "srcHash": "ea5c1a20b7cf"
+  },
+  "designer.canvas.style.ratioOwn": {
+    "status": "mt",
+    "srcHash": "f5088c523fe9"
+  },
+  "designer.canvas.style.reset": {
+    "status": "mt",
+    "srcHash": "85b3c36af83a"
+  },
+  "designer.canvas.style.resetOne": {
+    "status": "mt",
+    "srcHash": "67e1ca06788d"
+  },
+  "designer.canvas.style.resetSection": {
+    "status": "mt",
+    "srcHash": "7749947c0732"
+  },
+  "designer.canvas.style.round": {
+    "status": "mt",
+    "srcHash": "ec7b59833520"
+  },
+  "designer.canvas.style.sameEverywhere": {
+    "status": "mt",
+    "srcHash": "cc5bb216b090"
+  },
+  "designer.canvas.style.scaleIn": {
+    "status": "mt",
+    "srcHash": "4317c4c54b58"
+  },
+  "designer.canvas.style.screen": {
+    "status": "mt",
+    "srcHash": "b177d9ebb3ab"
+  },
+  "designer.canvas.style.shadow": {
+    "status": "mt",
+    "srcHash": "aa0e7e86b7aa"
+  },
+  "designer.canvas.style.shownOn": {
+    "status": "mt",
+    "srcHash": "66d03ce27e4e"
+  },
+  "designer.canvas.style.size": {
+    "status": "mt",
+    "srcHash": "b7152342a267"
+  },
+  "designer.canvas.style.slideUp": {
+    "status": "mt",
+    "srcHash": "15b24f4db88a"
+  },
+  "designer.canvas.style.small": {
+    "status": "mt",
+    "srcHash": "c74fd9714e38"
+  },
+  "designer.canvas.style.smooth": {
+    "status": "mt",
+    "srcHash": "69b894ec48c8"
+  },
+  "designer.canvas.style.soft": {
+    "status": "mt",
+    "srcHash": "968c009e49bf"
+  },
+  "designer.canvas.style.square": {
+    "status": "mt",
+    "srcHash": "82810cb97184"
+  },
+  "designer.canvas.style.stagger": {
+    "status": "mt",
+    "srcHash": "e806742c5c18"
+  },
+  "designer.canvas.style.start": {
+    "status": "mt",
+    "srcHash": "952f375412e8"
+  },
+  "designer.canvas.style.stick": {
+    "status": "mt",
+    "srcHash": "abac5a21539f"
+  },
+  "designer.canvas.style.stretch": {
+    "status": "mt",
+    "srcHash": "b148ed24bfc6"
+  },
+  "designer.canvas.style.tall": {
+    "status": "mt",
+    "srcHash": "c548fc56156c"
+  },
+  "designer.canvas.style.text": {
+    "status": "mt",
+    "srcHash": "c3328c39b0e2"
+  },
+  "designer.canvas.style.textAlign": {
+    "status": "mt",
+    "srcHash": "4d3d8187c370"
+  },
+  "designer.canvas.style.textStyle": {
+    "status": "mt",
+    "srcHash": "7c5a150efab3"
+  },
+  "designer.canvas.style.themes": {
+    "status": "mt",
+    "srcHash": "ded5bd993580"
+  },
+  "designer.canvas.style.tint": {
+    "status": "mt",
+    "srcHash": "773f359d6690"
+  },
+  "designer.canvas.style.visibility": {
+    "status": "mt",
+    "srcHash": "7d9ff4f0de39"
+  },
+  "designer.canvas.style.wide": {
+    "status": "mt",
+    "srcHash": "9ec4d86f6bc5"
+  },
+  "designer.canvas.style.width": {
+    "status": "mt",
+    "srcHash": "a58ddf50c5ea"
+  },
   "designer.canvas.tablet": {
     "status": "mt",
     "srcHash": "fabcacd2a76a"
+  },
+  "designer.canvas.theme.arabic": {
+    "status": "mt",
+    "srcHash": "b45696f78dbb"
+  },
+  "designer.canvas.theme.asDesigned": {
+    "status": "mt",
+    "srcHash": "677a910de0bd"
+  },
+  "designer.canvas.theme.back": {
+    "status": "mt",
+    "srcHash": "d42bd8dfc7de"
+  },
+  "designer.canvas.theme.change": {
+    "status": "mt",
+    "srcHash": "1c6b52342c35"
+  },
+  "designer.canvas.theme.closeList": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "designer.canvas.theme.colours": {
+    "status": "mt",
+    "srcHash": "eb4e9125510f"
+  },
+  "designer.canvas.theme.dark": {
+    "status": "mt",
+    "srcHash": "ae1ef0143294"
+  },
+  "designer.canvas.theme.density": {
+    "status": "mt",
+    "srcHash": "90e2fca9e990"
+  },
+  "designer.canvas.theme.faceChosen": {
+    "status": "mt",
+    "srcHash": "af734859b36d"
+  },
+  "designer.canvas.theme.faces": {
+    "status": "mt",
+    "srcHash": "fdbb8fef1941"
+  },
+  "designer.canvas.theme.headings": {
+    "status": "mt",
+    "srcHash": "c97d4c3dede1"
+  },
+  "designer.canvas.theme.hex": {
+    "status": "mt",
+    "srcHash": "315a5c7f42e5"
+  },
+  "designer.canvas.theme.larger": {
+    "status": "mt",
+    "srcHash": "84ed58754c87"
+  },
+  "designer.canvas.theme.light": {
+    "status": "mt",
+    "srcHash": "a36ef8aba229"
+  },
+  "designer.canvas.theme.noFace": {
+    "status": "mt",
+    "srcHash": "fc5b2c33cdca"
+  },
+  "designer.canvas.theme.pair": {
+    "status": "mt",
+    "srcHash": "b59ff5288e7c"
+  },
+  "designer.canvas.theme.pairLow": {
+    "status": "mt",
+    "srcHash": "a95fb23a19b1"
+  },
+  "designer.canvas.theme.picker": {
+    "status": "mt",
+    "srcHash": "f28563a477a9"
+  },
+  "designer.canvas.theme.roomy": {
+    "status": "mt",
+    "srcHash": "4f848f7fc60b"
+  },
+  "designer.canvas.theme.sans": {
+    "status": "mt",
+    "srcHash": "c1ccf83eea10"
+  },
+  "designer.canvas.theme.scale": {
+    "status": "mt",
+    "srcHash": "3cc6e124a8e4"
+  },
+  "designer.canvas.theme.scheme": {
+    "status": "mt",
+    "srcHash": "a17b3a7e8f28"
+  },
+  "designer.canvas.theme.search": {
+    "status": "mt",
+    "srcHash": "9aa3b5693d58"
+  },
+  "designer.canvas.theme.serif": {
+    "status": "mt",
+    "srcHash": "a5c78a86fab1"
+  },
+  "designer.canvas.theme.shadows": {
+    "status": "mt",
+    "srcHash": "446d99fcaae5"
+  },
+  "designer.canvas.theme.sizes": {
+    "status": "mt",
+    "srcHash": "480c4fa39f4d"
+  },
+  "designer.canvas.theme.smaller": {
+    "status": "mt",
+    "srcHash": "302190228652"
+  },
+  "designer.canvas.theme.snug": {
+    "status": "mt",
+    "srcHash": "a0b15b53b8af"
+  },
+  "designer.canvas.theme.system": {
+    "status": "mt",
+    "srcHash": "cf904651806f"
+  },
+  "designer.canvas.theme.systemMono": {
+    "status": "mt",
+    "srcHash": "64bdd82cdea0"
+  },
+  "designer.canvas.theme.systemSans": {
+    "status": "mt",
+    "srcHash": "3e267485c77f"
+  },
+  "designer.canvas.theme.systemSerif": {
+    "status": "mt",
+    "srcHash": "45feeac3365b"
+  },
+  "designer.canvas.theme.textFace": {
+    "status": "mt",
+    "srcHash": "c3328c39b0e2"
+  },
+  "designer.canvas.theme.tokenAria": {
+    "status": "mt",
+    "srcHash": "58feb124669d"
+  },
+  "designer.canvas.token.accent": {
+    "status": "src",
+    "srcHash": "233064dd90bd"
+  },
+  "designer.canvas.token.accent2": {
+    "status": "src",
+    "srcHash": "b3e953317a67"
+  },
+  "designer.canvas.token.accent2Fg": {
+    "status": "mt",
+    "srcHash": "89c4642b1b45"
+  },
+  "designer.canvas.token.accentFg": {
+    "status": "mt",
+    "srcHash": "612b49b6990d"
+  },
+  "designer.canvas.token.bg": {
+    "status": "src",
+    "srcHash": "fb06270f7c21"
+  },
+  "designer.canvas.token.border": {
+    "status": "mt",
+    "srcHash": "ea9676003762"
+  },
+  "designer.canvas.token.fg": {
+    "status": "mt",
+    "srcHash": "c3328c39b0e2"
+  },
+  "designer.canvas.token.fgMuted": {
+    "status": "mt",
+    "srcHash": "b9e78ced88a4"
+  },
+  "designer.canvas.token.surface": {
+    "status": "src",
+    "srcHash": "cda05ca6d84a"
+  },
+  "designer.canvas.token.surface2": {
+    "status": "src",
+    "srcHash": "35a8ef354c23"
   },
   "designer.canvas.tool.delete": {
     "status": "mt",
