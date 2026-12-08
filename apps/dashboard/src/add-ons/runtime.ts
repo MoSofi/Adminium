@@ -68,6 +68,7 @@ import { PageSurface } from '../shell/PageSurface.js';
 import { useShortcut } from '../shell/ShortcutsProvider.js';
 import { formatSince } from '../team/teamApi.js';
 import { DocumentPaymentPanel } from '../payments-panel/documentPanelDoor.js';
+import { LandingCanvas } from './landingCanvasDoor.js';
 import { useLocaleTag } from './locale.js';
 import { registerMessages } from './messages.js';
 import {
@@ -126,6 +127,7 @@ export function ensureAddOnRuntime(options: { data?: boolean } = {}): Promise<vo
           CurrentWorkspaceChip,
           DocumentPaymentPanel,
           HiddenHereNote,
+          LandingCanvas,
           PageActions,
           PageSurface,
           ShownInChips,
