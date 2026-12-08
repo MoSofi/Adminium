@@ -221,6 +221,8 @@ const DESCRIPTIONS = {
   system: 'Version and instance information',
   users: 'People on the server — invite, suspend, delete, assign roles',
   teams: 'Teams and who leads them: a lead reaches the rows of the people in the team',
+  templates:
+    'The templates list on adminium.dev — what Adminium Designer reads of a template before it offers a remix',
   workspaces:
     'Workspaces: named groups of the server’s databases, kept by whoever manages connections. A database may be ' +
     'in several workspaces or in none, and deleting a workspace leaves its databases where they are. Save workspace makes one app per database and downloads them as one file',
