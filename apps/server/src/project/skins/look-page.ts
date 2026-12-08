@@ -15,7 +15,7 @@ export const openLookPage: OpenLookPage = async (opts) => {
   try {
     // Playwright is the author's own install, so its module is read only now.
     const { openPageWearing } = await import('./review-pages.js');
-    const opened = await openPageWearing(preview.customerUrl, opts.look);
+    const opened = await openPageWearing(preview.customerUrl, opts.look, { own: opts.own === true });
     return {
       page: opened.page,
       close: async () => {

@@ -29,7 +29,7 @@ import { downloadUrlFor } from '../../../add-ons/catalog.js';
 import { isSkinKey, parseSkinsDocument, skinsUrl } from '../../../skins/catalog.js';
 import { writeBlankSkin } from '../../../project/skins/blank-skin.js';
 import { contractOfApp, localSkinManifest, readSkinFolder } from '../../../project/skins/skin-folder.js';
-import { readPackageFile, releasedApp, requiredAddOns, type ReleasedApp } from '../../../project/skins/released-app.js';
+import { readPackageFile, releasedApp, demoAddOns, type ReleasedApp } from '../../../project/skins/released-app.js';
 import { APP_VERSION } from '../../../version.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command } from '../../command.js';
@@ -154,11 +154,11 @@ async function copyLook(
   opts: { name: string | null; author: string; addOnsDir: string | undefined; deps: CliDeps; say: (text: string) => void },
 ): Promise<string[]> {
   const { look, contract, app } = found;
-  // The add-ons a released app requires come from the marketplace, as for  skin preview.
-  const addOnsDir = opts.addOnsDir ?? ((app.requires ?? []).length > 0 ? await requiredAddOns(app.requires ?? [], mkdtempSync(join(tmpdir(), 'adminium-skin-add-ons-'))) : undefined);
+  // The add-ons a released app requires and suggests come from the marketplace, as for  skin preview.
+  const addOnsDir = opts.addOnsDir ?? (await demoAddOns(app, mkdtempSync(join(tmpdir(), 'adminium-skin-add-ons-'))));
   const open = opts.deps.openLookPage ?? (await import('../../../project/skins/look-page.js')).openLookPage;
   opts.say(`Starting ${app.key} ${app.version} wearing ${look.name}…`);
-  const opened = await open({ app, look: look.id, ...(addOnsDir === undefined ? {} : { addOnsDir }), onStep: opts.say });
+  const opened = await open({ app, look: look.id, own: contract.looks?.[0]?.id === look.id, ...(addOnsDir === undefined ? {} : { addOnsDir }), onStep: opts.say });
   let copy: BuiltInCopy;
   try {
     const { readBuiltInSkin } = await import('@adminium/skin-kit/testing');

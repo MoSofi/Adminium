@@ -107,6 +107,18 @@ describe('adminium skin new --from <look>', () => {
     expect(said).toContain(`✓ ${folder}`);
   });
 
+  it("tells the page which look is the app's own, the first listed, which a page may wear unmarked", async () => {
+    const { cwd, pkg } = workspace({ ...CONTRACT, looks: LOOKS });
+    const own: Record<string, boolean | undefined> = {};
+    const open: OpenLookPage = async (opts) => {
+      own[opts.look] = opts.own;
+      return { page: fakePage(), close: async () => undefined };
+    };
+    expect((await run(cwd, ['ecommerce-shop', 'first', '--from', 'workshop', '--package', pkg], open)).code).toBe(0);
+    expect((await run(cwd, ['ecommerce-shop', 'second', '--from', 'editorial', '--package', pkg], open)).code).toBe(0);
+    expect(own).toEqual({ workshop: true, editorial: false });
+  });
+
   it('takes --name for the copy', async () => {
     const { cwd, pkg } = workspace({ ...CONTRACT, looks: LOOKS });
     const { code } = await run(cwd, ['ecommerce-shop', 'mine', '--from', 'workshop', '--package', pkg, '--name', 'Bench'], async () => ({ page: fakePage(), close: async () => undefined }));

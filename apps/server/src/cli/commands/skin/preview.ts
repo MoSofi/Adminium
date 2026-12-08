@@ -8,8 +8,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { readPackageFile, releasedApp, requiredAddOns, type ReleasedApp } from '../../../project/skins/released-app.js';
+import { readPackageFile, releasedApp, demoAddOns, type ReleasedApp } from '../../../project/skins/released-app.js';
 import { startSkinPreview } from '../../../project/skins/preview-skin.js';
+import { contractOfApp } from '../../../project/skins/skin-folder.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command } from '../../command.js';
 import { CliError, CliUsageError, EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
@@ -55,8 +56,8 @@ export const skinPreviewCommand: Command = {
     let addOnsDir = typeof values['add-ons'] === 'string' ? resolve(deps.cwd, values['add-ons']) : undefined;
     try {
       app = typeof values['package'] === 'string' ? readPackageFile(resolve(deps.cwd, values['package'])) : await releasedApp(key, typeof values['version'] === 'string' ? values['version'] : null);
-      // The add-ons a released app requires come from the marketplace too, checked the same way.
-      if (addOnsDir === undefined && (app.requires ?? []).length > 0) addOnsDir = await requiredAddOns(app.requires ?? [], mkdtempSync(join(tmpdir(), 'adminium-skin-add-ons-')));
+      // The add-ons a released app requires (and those it suggests, for the demo) come from the marketplace too, checked the same way.
+      if (addOnsDir === undefined) addOnsDir = await demoAddOns(app, mkdtempSync(join(tmpdir(), 'adminium-skin-add-ons-')));
     } catch (error) {
       throw new CliError(error instanceof Error ? error.message : String(error));
     }
@@ -85,7 +86,8 @@ export const skinPreviewCommand: Command = {
     }
     try {
       const { runSkinPages } = await import('../../../project/skins/review-pages.js');
-      const result = await runSkinPages({ customerUrl: preview.customerUrl, paths, review, shots });
+      const { hostStandIns } = await import('@adminium/skin-kit/testing');
+      const result = await runSkinPages({ customerUrl: preview.customerUrl, paths, review, shots, standIns: hostStandIns(contractOfApp(app)) });
       if (shots !== null) {
         mkdirSync(shots, { recursive: true });
         for (const shot of result.shots) writeFileSync(join(shots, shot.name), shot.png);

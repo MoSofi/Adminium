@@ -25,6 +25,8 @@ export interface ReleasedApp {
   version: string;
   /** The add-ons the release requires, by key (empty for a package handed over by path). */
   requires?: readonly string[];
+  /** The add-ons the release suggests, by key: a demo of the app shows the parts they bring. */
+  suggests?: readonly string[];
   /** `sha512-<base64>`. */
   integrity: string;
   tarball: Buffer;
@@ -66,7 +68,7 @@ export async function releasedApp(key: string, version: string | null, deps: Rel
   if (entry === undefined) throw new Error(`No released app "${key}" is in the marketplace. Known: ${catalog.apps.map((a) => a.key).join(', ')}.`);
   if (version !== null && version !== entry.version) throw new Error(`The marketplace offers ${key} ${entry.version}, not ${version}. Pass --package <file> for another version.`);
   const got = await download(doFetch, appDownloadUrlFor(key, entry.version), join(deps.cacheDir ?? defaultCacheDir(), `${key}-${entry.version}.tgz`), entry.integrity);
-  return { key, version: entry.version, integrity: entry.integrity, requires: entry.addOns?.requires ?? [], ...got };
+  return { key, version: entry.version, integrity: entry.integrity, requires: entry.addOns?.requires ?? [], suggests: entry.addOns?.suggests ?? [], ...got };
 }
 
 /** A file from downloads.adminium.dev, cached, kept only when its sha512 is the listed one. */
@@ -85,21 +87,29 @@ async function download(doFetch: typeof fetch, url: string, cached: string, inte
   return { tarball, from: url };
 }
 
+/** The add-ons a demo of `app` runs with: the ones it requires, and the ones it suggests that are offered. */
+export async function demoAddOns(app: ReleasedApp, folder: string, deps: ReleasedAppDeps = {}): Promise<string | undefined> {
+  if ((app.requires ?? []).length === 0 && (app.suggests ?? []).length === 0) return undefined;
+  return requiredAddOns(app.requires ?? [], folder, deps, app.suggests ?? []);
+}
+
 /**
- * The released add-ons an app requires, written into a folder as
+ * The released add-ons an app requires (and, best effort, those it suggests), written into a folder as
  * `<key>-<version>.tgz` with `.tgz.integrity` beside, the way the preview
  * server and `adminium app try` take them. Returns the folder.
  */
-export async function requiredAddOns(keys: readonly string[], folder: string, deps: ReleasedAppDeps = {}): Promise<string> {
+export async function requiredAddOns(keys: readonly string[], folder: string, deps: ReleasedAppDeps = {}, suggested: readonly string[] = []): Promise<string> {
   mkdirSync(folder, { recursive: true });
-  if (keys.length === 0) return folder;
+  if (keys.length === 0 && suggested.length === 0) return folder;
   const doFetch = deps.fetch ?? fetch;
   const response = await doFetch(`${CATALOG_ENDPOINT}?adminium=${encodeURIComponent(APP_VERSION)}`, { redirect: 'error' });
   if (!response.ok) throw new Error(`The marketplace answered ${String(response.status)} for its add-on list.`);
   const shelf = parseShelf(addOnItemWireSchema, await response.json());
   if (shelf === null) throw new Error('The marketplace\'s add-on list is not in a format this Adminium reads.');
   const catalog = addOnCatalogFromShelf(shelf);
-  for (const key of keys) {
+  // A suggested add-on the marketplace doesn't offer to this Adminium is left out: the app runs without it.
+  const offered = suggested.filter((key) => !keys.includes(key) && catalog.addOns.some((a) => a.key === key));
+  for (const key of [...keys, ...offered]) {
     const entry = catalog.addOns.find((a) => a.key === key);
     if (entry === undefined) throw new Error(`The app needs the add-on "${key}", which the marketplace doesn't offer to this Adminium.`);
     const name = `${key}-${entry.version}.tgz`;

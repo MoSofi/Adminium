@@ -144,7 +144,11 @@ export async function startSkinPreview(opts: SkinPreviewOptions): Promise<SkinPr
     const planned = await call('POST', '/api/v1/apps/plan', { payload: { key, version, connectionId } });
     const plan = record(record(planned.json)['plan']);
     if (planned.status !== 200 || plan['installable'] !== true) throw new Error(`${key} ${version} can't be installed here: ${planned.status === 200 ? JSON.stringify(plan['blockers'] ?? plan['problems'] ?? plan).slice(0, 600) : why(planned)}${opts.addOnsDir === undefined ? ' (does it need an add-on? pass --add-ons <folder>)' : ''}`);
-    const installed = await call('POST', '/api/v1/apps/install', { payload: { key, version, connectionId, publicAccess: true, ...(typeof plan['checksum'] === 'string' ? { planChecksum: plan['checksum'] } : {}) } });
+    // Every add-on the check ticks and has here is taken, as an owner leaving the ticks would: the app's parts on them then work in the preview.
+    const chosen = (Array.isArray(plan['addOns']) ? plan['addOns'] : []).map(record).flatMap((row) =>
+      row['checked'] === true && row['action'] === 'install' && row['staged'] === true && typeof row['key'] === 'string' && typeof row['offeredVersion'] === 'string' ? [{ key: row['key'], version: row['offeredVersion'] }] : [],
+    );
+    const installed = await call('POST', '/api/v1/apps/install', { payload: { key, version, connectionId, publicAccess: true, ...(chosen.length > 0 ? { addOns: chosen } : {}), ...(typeof plan['checksum'] === 'string' ? { planChecksum: plan['checksum'] } : {}) } });
     if (installed.status !== 200) throw new Error(`${key} ${version} would not install: ${why(installed)}`);
     say(`${key} ${version} is installed on a throwaway Adminium`);
 

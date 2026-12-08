@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { readPackageFile, releasedApp, requiredAddOns, sha512Of } from '../src/project/skins/released-app.js';
+import { demoAddOns, readPackageFile, releasedApp, requiredAddOns, sha512Of } from '../src/project/skins/released-app.js';
 
 const APP = Buffer.from('the maker package');
 const ADDON = Buffer.from('the customiser package');
@@ -63,6 +63,11 @@ describe('a released app for the skin commands', () => {
     expect((await readdir(folder)).sort()).toEqual(['customiser-0.2.14.tgz', 'customiser-0.2.14.tgz.integrity']);
     expect((await readFile(join(folder, 'customiser-0.2.14.tgz.integrity'), 'utf8')).trim()).toBe(sha512Of(ADDON));
     await expect(requiredAddOns(['gone'], folder, { fetch, cacheDir })).rejects.toThrow('doesn\'t offer');
+
+    // A demo also takes the add-ons the app suggests, those offered here; one not offered is left out, not refused.
+    const demo = await demoAddOns({ ...app, requires: [], suggests: ['customiser', 'gone'] }, join(cacheDir, 'demo'), { fetch, cacheDir });
+    expect((await readdir(demo!)).sort()).toEqual(['customiser-0.2.14.tgz', 'customiser-0.2.14.tgz.integrity']);
+    expect(await demoAddOns({ ...app, requires: [], suggests: [] }, join(cacheDir, 'none'), { fetch, cacheDir })).toBeUndefined();
   });
 
   it('keeps nothing whose bytes are not the listed ones', async () => {
