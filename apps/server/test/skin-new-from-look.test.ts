@@ -92,7 +92,7 @@ describe('adminium skin new --from <look>', () => {
     const folder = join(cwd, 'ecommerce-shop-skin');
     const skin = JSON.parse(readFileSync(join(folder, 'skin.json'), 'utf8')) as { name: string; of: unknown; tokens: { light: Record<string, string>; dark: Record<string, string> }; slots: object };
     expect(skin.name).toBe('Editorial copy');
-    expect(skin.of).toEqual({ app: 'ecommerce-shop', contract: '1.3' });
+    expect(skin.of).toEqual({ app: 'ecommerce-shop', contract: '1.5' });
     expect(skin.tokens.light['--fg']).toBe('#111111');
     expect(skin.tokens.dark['--fg']).toBe('#000000');
     expect(skin.slots).toEqual({});

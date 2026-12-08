@@ -34,7 +34,7 @@ afterEach(() => {
 const SESSION: DesignerSession = {
   id: 'ds_000000000000000000000001',
   kind: 'skin',
-  skin: { folder: 'harbour', app: 'ecommerce-shop', contract: '1.3', address: null, from: { kind: 'blank' } },
+  skin: { folder: 'harbour', app: 'ecommerce-shop', contract: '1.5', address: null, from: { kind: 'blank' } },
   appKey: 'ecommerce-shop',
   title: 'Harbour',
   target: 'web',
@@ -52,7 +52,7 @@ const STATE = (over: Partial<SkinState> = {}): SkinState => ({
   folder: 'harbour',
   app: 'ecommerce-shop',
   address: null,
-  contract: '1.3',
+  contract: '1.5',
   skin: { name: 'Harbour', tokens: { light: { '--bg': '#f7f7f5', '--accent': '#1d3557' }, dark: { '--bg': '#121211' } }, faces: [{ family: 'Lora', file: 'fonts/lora-400.woff2', weight: '400' }], slots: { header: {} } },
   slots: ['header', 'footer'],
   rulesSlots: ['header', 'announcement', 'footer'],
@@ -97,7 +97,7 @@ describe('a skin session’s work area', () => {
     expect(JSON.parse(String(staged?.init?.body))).toEqual({ files: { 'skin.json': 'e30=' } });
     expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/preview'))?.init?.body))).toEqual({ skin: { draft: 'd1' } });
 
-    expect(screen.getByText('For ecommerce-shop, skin contract 1.3')).toBeTruthy();
+    expect(screen.getByText('For ecommerce-shop, skin contract 1.5')).toBeTruthy();
     expect(screen.getByText('de lacks 1 word, so it doesn’t count yet.')).toBeTruthy();
     expect(screen.getByText('Drawn by the skin')).toBeTruthy();
     expect(screen.getByText('The shop’s own')).toBeTruthy();
@@ -272,8 +272,8 @@ describe('Your skins on Designer Home', () => {
   const APP: SkinApp = {
     key: 'ecommerce-shop',
     name: 'Online Shop',
-    contract: '1.3',
-    installed: [{ key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', own: true, contract: '1.3' }],
+    contract: '1.5',
+    installed: [{ key: 'local-dune-skin', version: '1.2.0', name: 'Dune', author: 'Our shop', own: true, contract: '1.5' }],
     looks: [{ id: 'poster', name: 'Poster', author: 'the Shop authors' }],
     sessions: [{ id: 'ds_000000000000000000000009', title: 'Harbour', folder: 'harbour', updatedAt: Date.now() }],
   };
@@ -339,7 +339,7 @@ describe('a skin started as a copy of a built-in look', () => {
   const PREVIEW = 'https://preview.example.test';
   const LOOK = { id: 'poster', name: 'Poster', author: 'the Shop authors' };
   const COPYING: DesignerSession = { ...SESSION, skin: { ...SESSION.skin!, from: { kind: 'built-in', look: 'poster', name: 'Poster', author: 'the Shop authors', copied: false } } };
-  const CONTRACT = { app: 'ecommerce-shop', contract: '1.3' };
+  const CONTRACT = { app: 'ecommerce-shop', contract: '1.5' };
   const FRAME = { url: `${PREVIEW}/designer-preview/enter?ticket=t&to=%2F`, origin: PREVIEW, root: '/apps/ecommerce-shop/customer/', copy: { look: LOOK, contract: CONTRACT } };
   const REPORT = { type: 'adminium:skin-frame', path: '/apps/ecommerce-shop/customer/', rules: false, skinned: false, ran: true, theme: 'light', lang: 'en', look: 'poster', findings: [] };
   const COPIED = { type: 'adminium:skin-copied', look: 'poster', skin: { name: 'Poster copy' }, files: { 'fonts/OFL-Lora.txt': 'T0ZM' }, losses: ['The drawings stay behind.'] };
