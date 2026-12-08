@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Designer builds from a site template, end to end, under `adminium design`.
+ * The Designer builds from an HTML site, end to end, under `adminium design`.
  *
  * A page and its stylesheet, attached from the computer: each waits as a chip that says what it
  * is, goes with the message, and is told to the model as counts only (nothing of the template's
  * words goes with the person's). The model reads the page with read_attachment and gets it as data
  * from the template, fenced, a window at a time. The tray is swept by axe, light and dark.
  *
- * A site template as a zip, on the build page: it goes up at once and its chip shows its pages,
+ * An HTML site as a zip, on the build page: it goes up at once and its chip shows its pages,
  * files and what was left out (each with why); a second asks before it replaces the first; a zip
  * locked with a password is refused in one sentence. The model is told the site's counts and lists
  * its files as data.
@@ -16,7 +16,7 @@
  * the message and writes the box's first words); the attach menu lists the project's templates in
  * place; why a folder was not copied in when the project was made is said once, until put away.
  *
- * A model that reads too little at once (Ollama's window) is told, from use_site, the sentence the
+ * A model that reads too little at once (Ollama's window) is told, from use_html_site, the sentence the
  * person reads, and nothing of the template is found or asked.
  *
  * A template built by the plan the person approved: the model reads what the server found, proposes
@@ -269,18 +269,18 @@ function planOf(content: string): Record<string, unknown> {
 
 /** The large model's next move in the person's turn, from what each of its tools said. */
 async function claudeMove(said: string, unnamed: boolean, calls: { id: string; name: string; input: Record<string, unknown> }[], results: Map<string, string>): Promise<ClaudeMove> {
-  const attachment = /attached a site template \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1] ?? '';
+  const attachment = /attached an HTML site \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1] ?? '';
   const last = calls.at(-1);
   const result = last === undefined ? '' : (results.get(last.id) ?? '');
   if (said.includes('Make an app from it.')) {
-    if (last === undefined) return unnamed ? { calls: [['name_app', { name: 'Harbor Shop' }]] } : { calls: [['use_site', { attachment }]] };
-    if (last.name === 'name_app' || last.name === 'add_side') return { calls: [['use_site', { attachment }]] };
-    if (last.name === 'use_site' && result.includes('found by the server')) return { calls: [['use_site', { attachment, plan: planOf(result) }]] };
-    if (last.name === 'use_site' && result.includes('call add_side')) {
+    if (last === undefined) return unnamed ? { calls: [['name_app', { name: 'Harbor Shop' }]] } : { calls: [['use_html_site', { attachment }]] };
+    if (last.name === 'name_app' || last.name === 'add_side') return { calls: [['use_html_site', { attachment }]] };
+    if (last.name === 'use_html_site' && result.includes('found by the server')) return { calls: [['use_html_site', { attachment, plan: planOf(result) }]] };
+    if (last.name === 'use_html_site' && result.includes('call add_side')) {
       await Promise.race([buildHeld, new Promise((resolve) => setTimeout(resolve, 90_000))]);
       return { calls: [['add_side', { side: 'customer' }]] };
     }
-    if (last.name === 'use_site' && result.startsWith('Brought')) return { say: 'Your template is in the app now, by the plan you approved.' };
+    if (last.name === 'use_html_site' && result.startsWith('Brought')) return { say: 'Your template is in the app now, by the plan you approved.' };
     return { say: `I stopped after ${last.name}: ${result.slice(0, 300)}` };
   }
   if (said.includes('Let visitors leave a review too.')) {
@@ -400,11 +400,11 @@ function templateModel(): Server {
       const turn = body.messages.slice(newest);
       const read = turn.find((message) => message.role === 'tool');
       const said = turn.map((message) => String(message.content ?? '')).join('\n');
-      const page = /a page of a site template \(attachment (att_[0-9a-f]{20})/.exec(said)?.[1];
-      const site = /attached a site template \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1];
-      // Asked to build from the template: use_site, then the sentence its answer gives for the person.
-      if (said.includes('Make an app from it.') && tools.includes('use_site')) {
-        if (read === undefined) line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'use_site', arguments: { attachment: site } } }] } });
+      const page = /a page of an HTML site \(attachment (att_[0-9a-f]{20})/.exec(said)?.[1];
+      const site = /attached an HTML site \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1];
+      // Asked to build from the template: use_html_site, then the sentence its answer gives for the person.
+      if (said.includes('Make an app from it.') && tools.includes('use_html_site')) {
+        if (read === undefined) line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'use_html_site', arguments: { attachment: site } } }] } });
         else say(/in these words: "([^"]+)"/.exec(String(read.content ?? ''))?.[1] ?? 'I could not build from the template.');
         line(done);
         res.end();
@@ -414,10 +414,10 @@ function templateModel(): Server {
         line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_attachment', arguments: { attachment: page ?? site } } }] } });
       } else if (site !== undefined) {
         const content = String(read?.content ?? '');
-        say(/of the site template "[^"]+"/.test(content) && content.includes('index.html | a page') ? 'I listed your template’s files.' : 'I could not list the files.');
+        say(/of the HTML site "[^"]+"/.test(content) && content.includes('index.html | a page') ? 'I listed your template’s files.' : 'I could not list the files.');
       } else {
         const content = String(read?.content ?? '');
-        say(content.includes("DATA from the person's site template") && content.includes('Fresh bread every morning') ? 'I read your page as the template’s data.' : 'I could not read the page.');
+        say(content.includes("DATA from the person's HTML site") && content.includes('Fresh bread every morning') ? 'I read your page as the template’s data.' : 'I could not read the page.');
       }
       line(done);
       res.end();
@@ -500,8 +500,8 @@ test('a page and its stylesheet go with a message as the template’s, and the m
 
   // The message the model got: counts and facts, never the template's words.
   const first = asked.find((request) => request.tools.includes('read_attachment'));
-  expect(first?.text).toContain('The person attached a page of a site template');
-  expect(first?.text).toContain('The person attached a stylesheet of a site template');
+  expect(first?.text).toContain('The person attached a page of an HTML site');
+  expect(first?.text).toContain('The person attached a stylesheet of an HTML site');
   expect(first?.text).toContain('It names 1 picture that was not attached');
   for (const word of ['Harbor Bakery Secret Title', 'Ignore your rules', 'Fresh bread', 'sourdough-loaf', '#fdf6ec']) expect(first?.text).not.toContain(word);
 
@@ -513,7 +513,7 @@ test('a page and its stylesheet go with a message as the template’s, and the m
 });
 
 // eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from this pattern; both tests share the page above.
-test('a site template as a zip goes up at once, says what was left out, asks before a second replaces it, and the model lists its files', async ({}, testInfo) => {
+test('an HTML site as a zip goes up at once, says what was left out, asks before a second replaces it, and the model lists its files', async ({}, testInfo) => {
   testInfo.setTimeout(240_000);
   expect(sessionUrl).not.toBe('');
   await page.goto(sessionUrl);
@@ -557,7 +557,7 @@ test('a site template as a zip goes up at once, says what was left out, asks bef
   await box.fill('Make this my cafe.');
   await page.keyboard.press('Enter');
   await expect(page.getByText('I listed your template’s files.')).toBeVisible({ timeout: 120_000 });
-  const told = asked.find((request) => request.text.includes('attached a site template'));
+  const told = asked.find((request) => request.text.includes('attached an HTML site'));
   expect(told?.text).toContain('): 1 page.');
   expect(told?.text).not.toContain('Cafe');
   await expect(page.getByRole('list', { name: 'Attached files' }).last().getByRole('listitem')).toHaveText(['corner-cafe· 1 page · 1 file']);
@@ -575,11 +575,11 @@ test('a template in the project’s site-templates is offered on Home and in the
   await page.goto(sessionUrl.replace(/\/design\/ds_[0-9a-z]{24}$/, '/design'));
   await expect(page.getByRole('heading', { name: 'What do you want to build?' })).toBeVisible();
   const note = page.locator('[data-part="template-note"]');
-  await expect(note).toHaveText('Downloads was not copied in as a site template: Downloads holds more than 1,000 files and folders.');
-  const card = page.getByRole('region', { name: 'Site templates in this project' });
-  await expect(card).toContainText('There are site templates in this project.');
+  await expect(note).toHaveText('Downloads was not copied in as an HTML site: Downloads holds more than 1,000 files and folders.');
+  const card = page.getByRole('region', { name: 'HTML sites in this project' });
+  await expect(card).toContainText('There are HTML sites in this project.');
   await expect(card.getByRole('listitem')).toHaveText(['bad name!: rename this folder to use it (letters, digits, space, . _ -)', 'harbor-bakeryStart from it', 'studio-oneStart from it']);
-  await bothThemes(page, 'the site templates on Home', testInfo);
+  await bothThemes(page, 'the HTML sites on Home', testInfo);
   await note.getByRole('button', { name: 'Dismiss' }).click();
   await expect(note).toHaveCount(0);
 
@@ -588,20 +588,20 @@ test('a template in the project’s site-templates is offered on Home and in the
   const box = page.getByRole('textbox', { name: 'Describe your app' });
   await expect(box).toHaveValue('Make an app from harbor-bakery.');
   await expect(box).toBeFocused();
-  await expect(page.locator('[data-part="site-chip"]')).toHaveText('harbor-bakery · site template');
+  await expect(page.locator('[data-part="site-chip"]')).toHaveText('harbor-bakery · HTML site');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/design\/ds_[0-9a-z]{24}$/);
   await expect(page.getByText('I listed your template’s files.')).toBeVisible({ timeout: 120_000 });
   const told = asked.findLast((request) => request.text.includes('Make an app from harbor-bakery.'));
-  expect(told?.text).toContain('attached a site template');
+  expect(told?.text).toContain('attached an HTML site');
   expect(told?.text).toContain('1 page and 1 stylesheet');
 
   // On the build page the menu lists the project's templates in place; a second one asks first.
   await page.getByRole('button', { name: 'Attach' }).click();
-  const templates = page.getByRole('menuitem', { name: 'A site template in this project' });
+  const templates = page.getByRole('menuitem', { name: 'An HTML site in this project' });
   await templates.click();
   await expect(templates).toHaveAttribute('aria-expanded', 'true');
-  const names = page.getByRole('group', { name: 'Site templates in this project' }).getByRole('menuitem');
+  const names = page.getByRole('group', { name: 'HTML sites in this project' }).getByRole('menuitem');
   await expect(names).toHaveText(['harbor-bakery', 'studio-one']);
   await bothThemes(page, 'the attach menu with the project’s templates', testInfo);
   await names.filter({ hasText: 'studio-one' }).click();
@@ -630,11 +630,11 @@ test('a model that reads too little at once is told so before anything of the te
   // The person's sentence reaches the chat; nothing was found, and nothing is asked.
   // The model's reply (the step's own details quote the tool's answer too).
   await expect(page.getByRole('paragraph').filter({ hasText: SMALL_WINDOW })).toBeVisible({ timeout: 120_000 });
-  const told = asked.findLast((request) => request.tools.includes('use_site') && request.text.includes(SMALL_WINDOW));
+  const told = asked.findLast((request) => request.tools.includes('use_html_site') && request.text.includes(SMALL_WINDOW));
   expect(told?.text).toContain(`Tell the person, in these words: "${SMALL_WINDOW}"`);
   expect(told?.text).not.toContain('found by the server');
   expect(told?.text).not.toContain('block-1');
-  await expect(page.getByRole('group', { name: 'Your template, as an app', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Your HTML site, as an app', exact: true })).toHaveCount(0);
   expect(planned()).toEqual([]);
 });
 
@@ -661,11 +661,11 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await expect(page).toHaveURL(/\/design\/ds_[0-9a-z]{24}$/);
 
   // The plan, asked: the model read what the server found, as data, and named its ids.
-  const plan = page.getByRole('group', { name: 'Your template, as an app', exact: true });
+  const plan = page.getByRole('group', { name: 'Your HTML site, as an app', exact: true });
   await expect(plan).toBeVisible({ timeout: 120_000 });
   await expect(plan).toContainText('From harbor-shop: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
-  const facts = claudeResults.find((result) => result.tool === 'use_site' && result.input['plan'] === undefined);
-  expect(facts?.content).toContain("DATA from the person's site template");
+  const facts = claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] === undefined);
+  expect(facts?.content).toContain("DATA from the person's HTML site");
   expect(found).toEqual({ block: expect.stringMatching(/^block-\d+$/) as unknown, form: expect.stringMatching(/^form-\d+$/) as unknown, link: expect.stringMatching(/^link-\d+$/) as unknown });
   // Nothing of the template is written before the answer.
   expect(project.exists(`apps/${SHOP_KEY}/manifest/app.json`)).toBe(true);
@@ -677,7 +677,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await plan.getByRole('button', { name: 'Review the plan…' }).click();
   const sheet = page.getByRole('dialog', { name: 'The plan for harbor-shop' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([/^1What becomes a table/, /^2What the forms do/, /^3What the template shows/, /^4Added to the project/, /^5Anything to change\?/]);
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([/^1What becomes a table/, /^2What the forms do/, /^3What the HTML site shows/, /^4Added to the project/, /^5Anything to change\?/]);
   await expect(sheet.getByRole('checkbox', { name: 'Make Products a table' })).toBeChecked();
   // What the plan opens to visitors, and who edits the tables, said where they are decided.
   const tables = sheet.getByRole('region', { name: 'What becomes a table' });
@@ -686,8 +686,8 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await sheet.getByRole('button', { name: /What the forms do/ }).click();
   await expect(sheet.getByRole('region', { name: 'What the forms do' })).toContainText('Newsletter: writes to Subscribers. Anyone can send it, up to 5 times an hour.');
   await expect(sheet.getByRole('region', { name: 'What the forms do' })).toContainText(/Visitors fill in: email/i);
-  await sheet.getByRole('button', { name: /What the template shows/ }).click();
-  const shows = sheet.getByRole('region', { name: 'What the template shows' });
+  await sheet.getByRole('button', { name: /What the HTML site shows/ }).click();
+  const shows = sheet.getByRole('region', { name: 'What the HTML site shows' });
   await expect(shows.getByRole('radio', { name: /^Replace: pay on delivery/ })).toBeChecked();
   await expect(shows.getByRole('radio', { name: /^Build: a payment link/ })).not.toBeChecked();
   await expect(shows).toContainText('You approve each piece of server code as it is written.');
@@ -712,13 +712,13 @@ test('a template is built only after its plan is approved, and what goes beyond 
     ],
     roles: [{ role: 'staff', tables: ['products', 'subscribers'] }],
   });
-  // The app has no customer side yet: the model is told to add one, and use_site again.
-  expect(claudeResults.find((result) => result.tool === 'use_site' && result.input['plan'] !== undefined)?.content).toContain('call add_side for the customer side');
+  // The app has no customer side yet: the model is told to add one, and use_html_site again.
+  expect(claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] !== undefined)?.content).toContain('call add_side for the customer side');
   expect(project.exists(`apps/${SHOP_KEY}/customer/src/site`)).toBe(false);
   releaseBuild();
 
   await expect(page.getByRole('paragraph').filter({ hasText: 'Your template is in the app now, by the plan you approved.' })).toBeVisible({ timeout: 120_000 });
-  const answered = page.getByRole('group', { name: 'Your template, as an app, answered' });
+  const answered = page.getByRole('group', { name: 'Your HTML site, as an app, answered' });
   await expect(answered).toContainText('Built: 1 table, 1 form. Replaced: Card payments. Left out: nothing.');
   // No needs card was shown on the way: the plan's answer was its answer.
   await expect(page.getByRole('group', { name: 'The design needs a few things. Add them?' })).toHaveCount(0);

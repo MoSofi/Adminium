@@ -192,8 +192,8 @@ function sideModulePlugin(root: string, file: string) {
 /** The stylesheets of a side, in the order they are loaded. `tailwind` is not a file: the build makes its text. */
 export const SIDE_STYLES = ['theme.css', 'fonts.css', 'app.css', 'tailwind', 'style.css', 'design.css'] as const;
 /**
- * A side that follows its site template: the colour variables, the template's stylesheets (as
- * use_site copied them), then the fixes of `design.css`, which still win. None of Adminium's own
+ * A side that follows its HTML site: the colour variables, the template's stylesheets (as
+ * use_html_site copied them), then the fixes of `design.css`, which still win. None of Adminium's own
  * look, and no Tailwind, whose reset and its `collapse` and `container` change a template's page.
  */
 export const TEMPLATE_SIDE_STYLES = ['theme.css', 'site/index.css', 'design.css'] as const;
@@ -618,7 +618,7 @@ export async function buildSide(opts: SideBuildOptions): Promise<BuiltSide> {
   mkdirSync(join(staging, 'assets'), { recursive: true });
 
   const src = join(source, 'src');
-  // A side that follows its site template: its copy put back in order after a crash, and no Tailwind.
+  // A side that follows its HTML site: its copy put back in order after a crash, and no Tailwind.
   const template = readLook(root, key)?.templateSides?.includes(side) === true;
   if (template) recoverSiteSwap(src);
   // Tailwind, when the project carries the one this build knows; a project without it builds as it always did.

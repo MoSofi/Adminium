@@ -44,7 +44,7 @@ export function siteBaseOf(path: string, surface: Pick<HostedSurface, 'appKey' |
 export function sitePages(app: FastifyInstance) {
   const marked = new WeakSet<FastifyRequest>();
   app.addHook('onSend', async (request, reply, payload) => {
-    if (marked.has(request)) applyXHeaders(request, reply, { own: false, framers: [], indexable: false });
+    if (marked.has(request)) applyXHeaders(request, reply, { own: false, framers: [], indexable: false, siteFonts: true });
     return payload;
   });
 

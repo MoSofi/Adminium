@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The business a site template names, read from its pages' titles.
+ * The business an HTML site names, read from its pages' titles.
  *
  * A new app is named first, before the model has read anything of the template: from a zip it knows only the
  * request ("Make an app from it") and named the app after itself ("Site Studio"), though every page of the
@@ -32,7 +32,7 @@ export function titleOf(html: string): string | null {
 }
 
 /** The titles of the templates a session holds: a site's pages, and each page attached by itself. */
-export function templateTitles(attachments: Attachments, sessionId: string): string[] {
+export function htmlSiteTitles(attachments: Attachments, sessionId: string): string[] {
   const titles: string[] = [];
   const take = (bytes: Buffer | null | undefined): void => {
     if (bytes === null || bytes === undefined || titles.length >= PAGES_MAX) return;

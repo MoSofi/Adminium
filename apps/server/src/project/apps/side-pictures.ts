@@ -40,7 +40,7 @@ function files(root: string, key: string): { file: string; text: string }[] {
     if (!existsSync(folder) || out.length >= 80) return;
     for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.isSymbolicLink()) continue;
-      // A side's copy of its site template: use_site took the other sites' addresses out of it, and a host found only there is never proposed.
+      // A side's copy of its HTML site: use_html_site took the other sites' addresses out of it, and a host found only there is never proposed.
       if (entry.isDirectory() && entry.name === 'site' && /^(staff|customer)\/src$/.test(rel)) continue;
       if (entry.isDirectory()) walk(join(folder, entry.name), `${rel}/${entry.name}`);
       else if (entry.isFile() && /\.(?:tsx?|jsx?|mjs|css|html|json)$/.test(entry.name) && out.length < 80 && statSync(join(folder, entry.name)).size <= 256 * 1024) {

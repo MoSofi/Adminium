@@ -46,7 +46,7 @@ export interface Look {
   ownFonts?: OwnFont[];
   /** What a design does with the page's pictures: leaves placeholders (the default), or opens the picture dialog after it. */
   pictures?: LookPictures;
-  /** The sides that follow a site template's own look, not a style's. */
+  /** The sides that follow an HTML site's own look, not a style's. */
   templateSides?: AppSide[];
 }
 
@@ -347,7 +347,7 @@ export function ownFontPatch(look: Look | null): ThemePatch {
 
 /** The font families a look asks for and the project does not carry yet. */
 export function missingFonts(root: string, look: Look, places?: LookPlaces & { key?: string }): { family: string; use: 'heading' | 'body' }[] {
-  // An app whose every side follows its site template loads none of the style's fonts: the template has its own.
+  // An app whose every side follows its HTML site loads none of the style's fonts: the template has its own.
   if (places?.key !== undefined) {
     const sides = sidesWithScreens(root, places.key);
     if (sides.length > 0 && sides.every((side) => look.templateSides?.includes(side) === true)) return [];
@@ -411,7 +411,7 @@ export function applyLook(root: string, key: string, look: LookInput, places?: L
     written.push(`assets/fonts/${font.name}`);
   }
   for (const side of sidesWithScreens(root, key)) {
-    // A side that follows its site template takes the colours only: the template's stylesheets are its look.
+    // A side that follows its HTML site takes the colours only: the template's stylesheets are its look.
     if (kept.templateSides?.includes(side) === true) {
       if (made.resolved.theme !== null) write(`${side}/src/theme.css`, themeColoursCss(made.resolved.theme));
       if (!existsSync(join(dir, side, 'src', 'design.css'))) write(`${side}/src/design.css`, DESIGN_CSS_START);

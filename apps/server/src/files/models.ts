@@ -19,7 +19,7 @@
  *    its grammar (`solid` … `endsolid`, every facet three vertices). Never by
  *    "starts with solid".
  *  - 3MF (a print model) is a zip. It is read from its central directory
- *    (`designer/site/zip.ts`'s strict rules, a piece of the file at a time,
+ *    (`designer/html-import/zip.ts`'s strict rules, a piece of the file at a time,
  *    never the whole file held): at most 64 entries, each declared size within
  *    the 200 MB the whole may unpack to, `[Content_Types].xml`, `_rels/.rels`
  *    and the model part the relationships name. The two small parts are read
@@ -37,7 +37,7 @@ import { open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { createInflateRaw, crc32 } from 'node:zlib';
 
-import { readZipDirectoryOf, ZipRefusal, type ZipBytes, type ZipEntry } from '../designer/site/zip.js';
+import { readZipDirectoryOf, ZipRefusal, type ZipBytes, type ZipEntry } from '../designer/html-import/zip.js';
 import { extensionOf, MODEL_TYPES, type SniffResult, type SniffTypeKey } from './sniff.js';
 
 /** A file that is not the model or font it was taken for, with the sentence the person reads. */

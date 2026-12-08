@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A stylesheet of a site template, made fit to copy into an app: comments taken out but a licence
+ * A stylesheet of an HTML site, made fit to copy into an app: comments taken out but a licence
  * kept, addresses on other sites taken out, extensions in lower case, a url() to a missing file set
  * to none. Then the security rules, each with a case that would pass the stylesheet through if the
  * rule were gone: escapes decoded, every way of naming an address, any scheme, only the site's own
@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { cleanCss, CSS_REMOVED_LISTED, resolveSitePath } from '../src/designer/site/css.js';
+import { cleanCss, CSS_REMOVED_LISTED, resolveHtmlSitePath } from '../src/designer/html-import/css.js';
 
 const SITE = new Set(['css/style.css', 'css/base.css', 'css/Base.css', 'css/img/a.png', 'css/IMG/Hero.png', 'css/fonts/A.woff2', 'img/a.png', 'img/My Pic.jpg', 'css/deep/style.css']);
 const has = (path: string): boolean => SITE.has(path);
@@ -330,20 +330,20 @@ describe('cleaning twice', () => {
   });
 });
 
-describe('resolveSitePath', () => {
+describe('resolveHtmlSitePath', () => {
   it('resolves from the stylesheet’s folder, or from the top for a leading slash', () => {
-    expect(resolveSitePath('css/style.css', 'img/a.png')).toBe('css/img/a.png');
-    expect(resolveSitePath('css/style.css', '../img/A.PNG?x=1#y')).toBe('img/A.png');
-    expect(resolveSitePath('css/style.css', '/img/a.png')).toBe('img/a.png');
-    expect(resolveSitePath('style.css', './a/./b/../c.PNG')).toBe('a/c.png');
-    expect(resolveSitePath('css/style.css', 'My%20Pic.JPG')).toBe('css/My Pic.jpg');
-    expect(resolveSitePath('css/style.css', '  img\\a.png ')).toBe('css/img/a.png');
-    expect(resolveSitePath('style.css', 'a.b.TAR.GZ')).toBe('a.b.TAR.gz');
+    expect(resolveHtmlSitePath('css/style.css', 'img/a.png')).toBe('css/img/a.png');
+    expect(resolveHtmlSitePath('css/style.css', '../img/A.PNG?x=1#y')).toBe('img/A.png');
+    expect(resolveHtmlSitePath('css/style.css', '/img/a.png')).toBe('img/a.png');
+    expect(resolveHtmlSitePath('style.css', './a/./b/../c.PNG')).toBe('a/c.png');
+    expect(resolveHtmlSitePath('css/style.css', 'My%20Pic.JPG')).toBe('css/My Pic.jpg');
+    expect(resolveHtmlSitePath('css/style.css', '  img\\a.png ')).toBe('css/img/a.png');
+    expect(resolveHtmlSitePath('style.css', 'a.b.TAR.GZ')).toBe('a.b.TAR.gz');
   });
 
   it('is null for an address that leaves the site or is not a relative path', () => {
     for (const address of ['../../x.png', '/../x.png', '%2e%2e/x.png', 'https://x.com/a.png', '//x.com/a.png', '\\\\x.com\\a.png', '/\\x.com/a.png', 'C:/x.png', 'data:image/png,x', '#frag', '?q', '', ' ', 'img/', 'img/..', 'a//b.png', 'a%2Fb.png', 'a%00.png', '%zz.png', 'java\tscript:x']) {
-      expect(resolveSitePath('style.css', address), address).toBeNull();
+      expect(resolveHtmlSitePath('style.css', address), address).toBeNull();
     }
   });
 });

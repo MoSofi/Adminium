@@ -6,13 +6,13 @@
  * WHERE THINGS TAKE EFFECT, not by leaving tools out of the model's list:
  *
  *   - the jail writes and deletes nothing in a customer side, the phone app or
- *     a site template's folder (`jail.ts`, {@link scopedPathRefusal}), whoever asks it;
+ *     an HTML site's folder (`jail.ts`, {@link scopedPathRefusal}), whoever asks it;
  *   - the build and the apply refuse an app that can now reach more of the
  *     public than it could when the turn began: a customer side or a phone
  *     app, a public endpoint or form, mail to customers, a pay page, a site
  *     template, a picture spot (`build_sides`, the pipeline that `apply_app`
  *     and the end of the turn run; {@link reachRefusal});
- *   - `add_side` for customers or the phone, and `use_site`, are refused at
+ *   - `add_side` for customers or the phone, and `use_html_site`, are refused at
  *     their door, with the same words;
  *   - nothing the server runs is written (the declarative-only rule), as under
  *     trial mode;
@@ -183,7 +183,7 @@ export function trip(root: string): void {
 
 /**
  * Why the jail may not write or delete `normal` (its own spelling, `apps/<key>/…`) in a scoped turn, or null.
- * A customer side, the phone app, and any side's site template are customer-facing, whatever the file.
+ * A customer side, the phone app, and any side's HTML site are customer-facing, whatever the file.
  */
 export function scopedPathRefusal(root: string, normal: string): string | null {
   if (scopeIn(root) === null || !customerFacingPath(normal)) return null;
@@ -191,7 +191,7 @@ export function scopedPathRefusal(root: string, normal: string): string | null {
   return SCOPE_REFUSAL;
 }
 
-/** Whether a project path (`apps/<key>/…`) is in a customer side, the phone app or any side's site template. */
+/** Whether a project path (`apps/<key>/…`) is in a customer side, the phone app or any side's HTML site. */
 export function customerFacingPath(path: string): boolean {
   const parts = path
     .normalize('NFC')
@@ -203,7 +203,7 @@ export function customerFacingPath(path: string): boolean {
   return side === 'customer' || side === PHONE_SIDE || (parts[3] === 'src' && parts[4] === SITE_DIR);
 }
 
-/** A refusal at a tool's own door (a customer side, a site template), in a scoped turn; null when not scoped. */
+/** A refusal at a tool's own door (a customer side, an HTML site), in a scoped turn; null when not scoped. */
 export function scopedDoorRefusal(root: string): string | null {
   if (scopeIn(root) === null) return null;
   trip(root);
@@ -217,7 +217,7 @@ const words = (value: unknown): string[] => (Array.isArray(value) ? value.filter
 /**
  * Everything of an app that a stranger can reach, as plain marks, read from its files as they are (an app that does
  * not pass the check yet included): its customer side and phone app, each public entry with its methods and columns,
- * the browser keys beyond its own, mail to customers, pay pages, site templates, picture spots.
+ * the browser keys beyond its own, mail to customers, pay pages, HTML sites, picture spots.
  */
 export function publicReach(root: string, appKey: string): Set<string> {
   const out = new Set<string>();
@@ -259,7 +259,7 @@ export function publicReach(root: string, appKey: string): Set<string> {
     }
     if (document['payments'] !== undefined) out.add('pay').add(`pay:${stable(document['payments'])}`);
   }
-  // A site template's folder in any side, and the phone app's folder, whatever the manifest says yet.
+  // An HTML site's folder in any side, and the phone app's folder, whatever the manifest says yet.
   const dir = appDir(root, appKey);
   for (const side of safeList(dir)) {
     if (isFolder(join(dir, side, 'src', SITE_DIR))) out.add(`site:${side}`);

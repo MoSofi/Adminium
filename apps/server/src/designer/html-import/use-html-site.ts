@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `use_site`: the person's site template into one side of their app.
+ * `use_html_site`: the person's HTML site into one side of their app.
  *
  * The template's stylesheets, pictures, SVGs and fonts are copied into `<side>/src/site/`, keeping
  * their folders, so a `url("../img/hero.png")` still finds its file; each stylesheet with four
@@ -34,15 +34,15 @@ import type { Attachment, Attachments, SiteIndex } from '../attachments.js';
 import { PICTURES_DIR, readCredits, readSpots, SPOT_ID, SPOTS_MAX, writeCredits, writeSpots, type SpotEntry } from '../spots.js';
 import type { DesignerTool, ToolOutcome } from '../tool-types.js';
 import { dataWindow, plainWords, quoted } from '../untrusted.js';
-import { lastPart, namedFiles } from '../site-text.js';
-import { cleanCss, resolveSitePath } from './css.js';
+import { lastPart, namedFiles } from './text.js';
+import { cleanCss, resolveHtmlSitePath } from './css.js';
 import { componentNameOf, convertPage, ConvertRefusal, screenPathOf, type ConvertedPage, type PageImage } from './convert.js';
-import type { SiteFileKind } from './judge.js';
-import { askPlan, buildFromPlan, notFoundLine, PLAN_GUIDE, siteFacts, SMALL_WINDOW_SENTENCE, tooSmall, type PlanStepDeps, type SitePages } from './plan-step.js';
-import { planFor, type TemplatePlanFile } from './template-plan.js';
+import type { HtmlSiteFileKind } from './judge.js';
+import { askPlan, buildFromPlan, notFoundLine, PLAN_GUIDE, htmlSiteFacts, SMALL_WINDOW_SENTENCE, tooSmall, type PlanStepDeps, type HtmlSitePages } from './plan-step.js';
+import { planFor, type HtmlPlanFile } from './plan.js';
 import { fontPackage } from '../../project/apps/theme.js';
 
-/** What `use_site` kept of what it wrote: each file's hash, by its path in the side's `src/`. */
+/** What `use_html_site` kept of what it wrote: each file's hash, by its path in the side's `src/`. */
 const WRITTEN_FILE = '.written.json';
 /** Which spot each of the template's pictures became, by page, path and place on the page: a second call keeps the same spot, and what the person put in it. */
 const SPOTS_FILE = '.spots.json';
@@ -54,7 +54,7 @@ const PICTURE_EXT = /\.(png|jpe?g|gif|webp)$/i;
 /** Where a template's pictures go when they become spots. */
 const TEMPLATE_PICTURES = 'template';
 
-export interface UseSiteDeps extends PlanStepDeps {
+export interface UseHtmlSiteDeps extends PlanStepDeps {
   root: string;
   attachments: Attachments;
   /** Adds what the plan's "Added to the project" ticked, with no card of its own. */
@@ -90,7 +90,7 @@ export function googleFonts(texts: readonly string[]): { family: string; weights
   return [...out].slice(0, 6).map(([family, weights]) => ({ family, weights: [...weights].sort((a, b) => a - b) }));
 }
 
-/** A bookkeeping file of use_site's own: an object of strings, or nothing (a file that does not read is as good as none). */
+/** A bookkeeping file of use_html_site's own: an object of strings, or nothing (a file that does not read is as good as none). */
 function readRecord(path: string): Record<string, string> {
   try {
     const read = JSON.parse(readFileSync(path, 'utf8')) as unknown;
@@ -101,7 +101,7 @@ function readRecord(path: string): Record<string, string> {
   }
 }
 
-/** use_site's own files in `src/site/`: written fresh each time, never carried over as the template's. */
+/** use_html_site's own files in `src/site/`: written fresh each time, never carried over as the template's. */
 const BOOKKEEPING = new Set([WRITTEN_FILE, SPOTS_FILE, TEMPLATE_CLASSES_FILE, 'index.css']);
 
 /** Every file under a folder, by its path from it; links and dot folders left out. */
@@ -171,7 +171,7 @@ function spotIdOf(label: string, taken: Set<string>): string {
   return id;
 }
 
-/** The files of the template as `use_site` reads them: a site's, or the pages and stylesheets a person attached one by one, as one site. */
+/** The files of the template as `use_html_site` reads them: a site's, or the pages and stylesheets a person attached one by one, as one site. */
 interface TemplateFiles {
   name: string;
   /** The attachment the plan's card names: the site, or the first page attached (a stylesheet when there is no page). */
@@ -179,13 +179,13 @@ interface TemplateFiles {
   /** What tells this template from another: a site's own; of loose files, the pages' (a page's stylesheet changes nothing that is planned). */
   sha256: string;
   /** Each file's site path (its extension in lower case), kind and bytes. */
-  files: Map<string, { kind: SiteFileKind; read: () => Buffer | null }>;
+  files: Map<string, { kind: HtmlSiteFileKind; read: () => Buffer | null }>;
 }
 
-function templateFiles(deps: UseSiteDeps, sessionId: string, attachment: string): TemplateFiles | string {
+function templateFiles(deps: UseHtmlSiteDeps, sessionId: string, attachment: string): TemplateFiles | string {
   const entry = deps.attachments.find(sessionId, attachment);
   if (entry === null) return 'There is no such attachment in this session. Its id is in the message it came with.';
-  const files = new Map<string, { kind: SiteFileKind; read: () => Buffer | null }>();
+  const files = new Map<string, { kind: HtmlSiteFileKind; read: () => Buffer | null }>();
   if (entry.kind === 'site') {
     const index: SiteIndex | null = deps.attachments.siteFiles(sessionId, entry.id);
     if (index === null) return `${quoted(entry.label, 120)} could not be read.`;
@@ -211,7 +211,7 @@ function templateFiles(deps: UseSiteDeps, sessionId: string, attachment: string)
       if (html === null) continue;
       for (const named of namedFiles('html', html).local) {
         if (named.kind !== 'stylesheet') continue;
-        const resolved = resolveSitePath(path, named.path);
+        const resolved = resolveHtmlSitePath(path, named.path);
         if (resolved !== null && !linked.has(lastPart(resolved))) linked.set(lastPart(resolved), lowerExt(resolved));
       }
     }
@@ -223,7 +223,7 @@ function templateFiles(deps: UseSiteDeps, sessionId: string, attachment: string)
     const shas = (pages.length > 0 ? pages : members).map((each) => each.sha256);
     return { name: first.label.replace(/\.(html?|css)$/i, ''), entry: first, sha256: shas.length === 1 ? (shas[0] as string) : sha([...shas].sort().join('\n')), files };
   }
-  return `${quoted(entry.label, 120)} is not a site template, a page or a stylesheet: use_site takes those.`;
+  return `${quoted(entry.label, 120)} is not an HTML site, a page or a stylesheet: use_html_site takes those.`;
 }
 
 const textOf = (bytes: Buffer | null): string | null => {
@@ -269,14 +269,14 @@ export function pageRoutes(pages: readonly string[], filesTaken: ReadonlySet<str
   return routes;
 }
 
-export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string): DesignerTool | null {
+export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId: string): DesignerTool | null {
   // Only in a session that holds a template: elsewhere the definition would take room from every request for nothing.
   if (!deps.attachments.list(sessionId).some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css')) return null;
   const refused = (content: string): ToolOutcome => ({ content, label: 'Did not build from the template', isError: true, facts: { outcome: 'refused' } });
   return {
-    name: 'use_site',
+    name: 'use_html_site',
     description:
-      'Build from the person\'s site template (a site attachment, or an attached page or stylesheet). First call it with the attachment alone: it says what the template holds and how to make the plan. Then call it with "plan": the person approves it on a card, and only then is the template brought into the side: its stylesheets, pictures and fonts copied into <side>/src/site/, each page made a screen <side>/src/pages/<page>.tsx with its markup as it was, its content pictures made filled picture spots. Then build by the plan. "side": customer (the default) or staff. "also": more of its files to copy. A file the person changed is kept unless "replace" is true; then the person is asked.',
+      'Build from the person\'s HTML site (a site attachment, or an attached page or stylesheet). First call it with the attachment alone: it says what the template holds and how to make the plan. Then call it with "plan": the person approves it on a card, and only then is the template brought into the side: its stylesheets, pictures and fonts copied into <side>/src/site/, each page made a screen <side>/src/pages/<page>.tsx with its markup as it was, its content pictures made filled picture spots. Then build by the plan. "side": customer (the default) or staff. "also": more of its files to copy. A file the person changed is kept unless "replace" is true; then the person is asked.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -295,14 +295,14 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
     run: async (input, ctx) => {
       const side: AppSide = input['side'] === 'staff' ? 'staff' : 'customer';
       const root = deps.root;
-      if (hasOwnBuild(root, appKey)) return refused('This app builds its own screens with a build of its own: a site template is not brought into it here.');
+      if (hasOwnBuild(root, appKey)) return refused('This app builds its own screens with a build of its own: an HTML site is not brought into it here.');
       // Below the floor the model would build from pages it never read whole: refused before anything is found or asked.
       if (await tooSmall(deps, ctx.session)) return refused(`Tell the person, in these words: "${SMALL_WINDOW_SENTENCE}" Build nothing from the template with this model.`);
       const template = templateFiles(deps, ctx.session.id, typeof input['attachment'] === 'string' ? input['attachment'] : '');
       if (typeof template === 'string') return refused(template);
       const { files } = template;
       const has = (path: string): boolean => files.has(lowerExt(path));
-      const site: SitePages = {
+      const site: HtmlSitePages = {
         attachment: template.entry.id,
         name: template.name,
         sha256: template.sha256,
@@ -321,14 +321,14 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
       // never asked, and it never writes a plan: its look is brought in beside whatever the side already has.
       const pageless = site.pages.length === 0;
       // The plan first: approved for this very template, or asked now. A different template asks again.
-      let plan: TemplatePlanFile | null = pageless ? null : planFor(root, appKey, site.sha256, side);
+      let plan: HtmlPlanFile | null = pageless ? null : planFor(root, appKey, site.sha256, side);
       let needsSaid = '';
       if (!pageless && plan === null) {
         if (input['plan'] === undefined) {
-          const { facts, text } = await siteFacts(site, ctx.signal);
+          const { facts, text } = await htmlSiteFacts(site, ctx.signal);
           const missing = notFoundLine(facts);
           return {
-            content: `What the template ${quoted(template.name, 80)} holds, found by the server:\n${dataWindow(`the person's site template ${quoted(template.name, 80)}`, text)}\n\n${missing === '' ? '' : `${missing}\n`}${PLAN_GUIDE}`,
+            content: `What the template ${quoted(template.name, 80)} holds, found by the server:\n${dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, text)}\n\n${missing === '' ? '' : `${missing}\n`}${PLAN_GUIDE}`,
             label: `Read ${template.name}`,
             // No outcome: nothing was built or approved yet. The page says "Read what … holds", not "Built N screens".
             facts: { count: site.pages.length },
@@ -346,11 +346,11 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
         }
       }
       if (pageless && !sidesWithScreens(root, appKey).includes(side)) {
-        return refused(`The app has no ${side} side with screens yet: call add_side for the ${side} side, then use_site again with the same attachment to bring the stylesheet in.`);
+        return refused(`The app has no ${side} side with screens yet: call add_side for the ${side} side, then use_html_site again with the same attachment to bring the stylesheet in.`);
       }
       if (!sidesWithScreens(root, appKey).includes(side)) {
         return {
-          content: `The plan is approved and kept in apps/${appKey}/template-plan.json.${needsSaid === '' ? '' : `\n${needsSaid}\n`} The app has no ${side} side with screens yet: call add_side for the ${side} side (nothing more is asked), then use_site again with the same attachment to bring the template in.`,
+          content: `The plan is approved and kept in apps/${appKey}/template-plan.json.${needsSaid === '' ? '' : `\n${needsSaid}\n`} The app has no ${side} side with screens yet: call add_side for the ${side} side (nothing more is asked), then use_html_site again with the same attachment to bring the template in.`,
           label: 'The plan is approved',
           facts: { outcome: 'added' },
         };
@@ -391,7 +391,7 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
       const newSpots: (SpotEntry & { from: string })[] = [];
       const converted: { page: string; file: string; screen: string; out: ConvertedPage }[] = [];
       const refusedPages: string[] = [];
-      // A screen file use_site did not write (the person's, or the model's own) is never written over: its page takes another name.
+      // A screen file use_html_site did not write (the person's, or the model's own) is never written over: its page takes another name.
       const notOurs = new Set(filesUnder(join(src, 'pages')).map((name) => `pages/${name}`).filter((file) => written[file] === undefined));
       const routes = pageRoutes(pages, notOurs);
       for (const page of pages) {
@@ -485,7 +485,7 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
         for (const host of cleaned.hosts) hosts.add(host);
         for (const one of cleaned.removed.slice(0, 20)) removed.push(`${path}: ${one.address} (${one.why})`);
       }
-      // "also": one more file of a kind use_site writes, touching nothing else.
+      // "also": one more file of a kind use_html_site writes, touching nothing else.
       const also = (Array.isArray(input['also']) ? input['also'] : []).filter((path): path is string => typeof path === 'string');
       const notCopied: string[] = [];
       for (const path of also) {
@@ -508,7 +508,7 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
         return use.map((weight) => `${fontPackage(font.family)}/${String(weight)}.css`);
       });
       const index = [
-        '/* The site template, loaded in its pages\' own order. Written by use_site: change the template\'s files with use_site, and fix what you need in design.css. */',
+        '/* The HTML site, loaded in its pages\' own order. Written by use_html_site: change the template\'s files with use_html_site, and fix what you need in design.css. */',
         ...fontImports.map((path) => `@import ${JSON.stringify(path)};`),
         ...[...order, ...inline].map((path) => `@import ${JSON.stringify(`./${path}`)};`),
       ].join('\n');
@@ -641,8 +641,8 @@ export function useSiteTool(deps: UseSiteDeps, appKey: string, sessionId: string
         '4. Keep every <Picture spot> where it is: the person fills and swaps them. Keep a credit line the template\'s licence asks for exactly where it is, and tell the person why.',
         '5. Fix what you must in design.css, never in the files under site/.',
         `6. ${buildFromPlan(appKey, plan)}`,
-        dataWindow(`the person's site template ${quoted(template.name, 80)}`, data),
-        `What the server found in it (blocks, forms, links), for the sample rows:\n${dataWindow(`the person's site template ${quoted(template.name, 80)}`, (await siteFacts(site, ctx.signal, 8_000)).text)}`,
+        dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, data),
+        `What the server found in it (blocks, forms, links), for the sample rows:\n${dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, (await htmlSiteFacts(site, ctx.signal, 8_000)).text)}`,
       ].join('\n');
       return { content: said, label: `Built ${String(converted.length)} screens from ${template.name}`, facts: { count: converted.length, outcome: 'added' } };
     },

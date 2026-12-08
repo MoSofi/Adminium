@@ -20,10 +20,10 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, parse as parsePath, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, join, parse as parsePath, relative, resolve, sep } from 'node:path';
 
 import { parseDsn } from '../../connections/dsn.js';
-import { copyTemplateInto, pageAtTop, SITE_TEMPLATES_DIR, snapshotTemplate, templateNameOf, writeTemplateNote } from '../../designer/site/folder.js';
+import { copyHtmlSiteInto, pageAtTop, HTML_SITES_DIR, snapshotHtmlSite, htmlSiteNameOf, writeHtmlSiteNote } from '../../designer/html-import/folder.js';
 import { adoptConnections, expandFolder, holdsInstance, importInstance, writeConfig } from '../../project/adopt.js';
 import { addToDotEnv, oneLine, readDotEnv } from '../../project/dotenv.js';
 import { diskFileStore } from '../../project/file-store.js';
@@ -78,6 +78,11 @@ export function packageNameFor(folder: string): string {
     .replace(/-+$/, '')
     .slice(0, 214);
   return name === '' || projectNameProblem(name) !== null ? 'adminium-project' : name;
+}
+
+/** Whether a --from value reads as a folder: a path's marks, or a folder that is there. */
+function looksLikePath(value: string, cwd: string): boolean {
+  return isAbsolute(value) || /[\\/]/.test(value) || value.startsWith('.') || value.startsWith('~') || existsSync(resolve(cwd, value));
 }
 
 function isEmptyFolder(dir: string): boolean {
@@ -214,11 +219,13 @@ export const newCommand: Command = {
       describe: 'Adminium to install: a version, or a tarball path',
       defaultDescription: `${APP_VERSION}, this version`,
     },
-    'site-template': {
+    'from-html': {
       type: 'string',
       placeholder: '<folder>',
-      describe: "When this folder holds a site template (a page at its top), copy it into the project's site-templates/ (the folder itself is not changed)",
+      describe: "When this folder holds an HTML site (a page at its top), copy it into the project's site-templates/ (the folder itself is not changed)",
     },
+    'site-template': { type: 'string', placeholder: '<folder>', describe: 'The old name of --from-html', hidden: true },
+    from: { type: 'string', placeholder: '<template>', describe: 'A template by its name, never a folder', hidden: true },
   },
 
   async run({ io, deps, argv }) {
@@ -278,21 +285,33 @@ export const newCommand: Command = {
     const specFlag = stringFlag(values.adminium);
     const spec = specFlag === undefined ? APP_VERSION : adminiumSpec(specFlag, cwd);
 
-    // A site template the project is made in: its entries are read now, before the project's own folder exists
-    // inside it, so the copy never meets the project it goes into. The template's folder is never written to.
-    const templateFlag = stringFlag(values['site-template']);
-    let template: { label: string; name: string; snapshot: Awaited<ReturnType<typeof snapshotTemplate>> } | null = null;
+    // --from names a template, never a folder: a folder of HTML is --from-html's.
+    const fromFlag = stringFlag(values.from);
+    if (fromFlag !== undefined) {
+      if (looksLikePath(fromFlag, cwd)) throw new CliUsageError(`--from takes a template's name, not a folder. For a folder that holds an HTML site, use --from-html ${fromFlag}`, newCommand.name);
+      throw new CliUsageError(`There is no template named ${fromFlag}.`, newCommand.name);
+    }
+
+    // An HTML site the project is made in: its entries are read now, before the project's own folder exists
+    // inside it, so the copy never meets the project it goes into. The site's folder is never written to.
+    // --site-template is its old name, still taken.
+    const fromHtml = stringFlag(values['from-html']);
+    const oldName = stringFlag(values['site-template']);
+    if (fromHtml !== undefined && oldName !== undefined) throw new CliUsageError('--site-template is the old name of --from-html; pass one.', newCommand.name);
+    const htmlFlagName = oldName === undefined ? 'from-html' : 'site-template';
+    const templateFlag = fromHtml ?? oldName;
+    let template: { label: string; name: string; snapshot: Awaited<ReturnType<typeof snapshotHtmlSite>> } | null = null;
     if (templateFlag !== undefined) {
-      if (here) throw new CliUsageError('--site-template makes the project in a folder of its own; give that folder a name.', newCommand.name);
+      if (here) throw new CliUsageError(`--${htmlFlagName} makes the project in a folder of its own; give that folder a name.`, newCommand.name);
       const from = resolve(cwd, templateFlag);
       const inside = relative(from, root);
       const label = basename(from);
-      // A folder with no page at its top holds no template: nothing to copy, and nothing to say.
+      // A folder with no page at its top holds no HTML site: nothing to copy, and nothing to say.
       if (await pageAtTop(from)) {
         try {
-          template = { label, name: templateNameOf(label), snapshot: await snapshotTemplate(from, inside.startsWith('..') ? '' : (inside.split(sep)[0] ?? '')) };
+          template = { label, name: htmlSiteNameOf(label), snapshot: await snapshotHtmlSite(from, inside.startsWith('..') ? '' : (inside.split(sep)[0] ?? '')) };
         } catch {
-          throw new CliUsageError(`--site-template: ${templateFlag} is not a folder that can be read.`, newCommand.name);
+          throw new CliUsageError(`--${htmlFlagName}: ${templateFlag} is not a folder that can be read.`, newCommand.name);
         }
       }
     }
@@ -444,13 +463,13 @@ export const newCommand: Command = {
     if (result.skipped.length > 0) io.out(`  Left alone:  ${result.skipped.join(', ')}`);
     for (const note of result.notes) io.out(`  ${note}`);
     if (template !== null) {
-      const copied = await copyTemplateInto(template.label, template.snapshot, root, template.name);
+      const copied = await copyHtmlSiteInto(template.label, template.snapshot, root, template.name);
       if (copied.copied) {
-        io.out(`  Copied the site template in ${template.label} into ${SITE_TEMPLATES_DIR}/${template.name}/ (${String(copied.pages)} ${copied.pages === 1 ? 'page' : 'pages'}, ${String(copied.files)} ${copied.files === 1 ? 'file' : 'files'}). ${template.label}'s own files were not changed.`);
+        io.out(`  Copied the HTML site in ${template.label} into ${HTML_SITES_DIR}/${template.name}/ (${String(copied.pages)} ${copied.pages === 1 ? 'page' : 'pages'}, ${String(copied.files)} ${copied.files === 1 ? 'file' : 'files'}). ${template.label}'s own files were not changed.`);
       } else {
-        io.out(`  ${template.label} was not copied in as a site template: ${copied.why}`);
+        io.out(`  ${template.label} was not copied in as an HTML site: ${copied.why}`);
         // Said again on the Designer's home, where the Desktop app's person sees it.
-        await writeTemplateNote(root, { name: template.label, why: copied.why });
+        await writeHtmlSiteNote(root, { name: template.label, why: copied.why });
       }
     }
     io.out('');

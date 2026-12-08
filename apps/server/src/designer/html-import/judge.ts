@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The judge of a site template: one set of rules for every way a template comes in (a zip now, a
+ * The judge of an HTML site: one set of rules for every way a template comes in (a zip now, a
  * project's folder later). A reader hands it a list of entries (a path, a declared size, what the
  * entry is, a way to read its bytes); it decides what is kept, what is left out with a reason, and
  * what refuses the whole template with one sentence naming the file.
@@ -23,16 +23,16 @@ import { createHash } from 'node:crypto';
 
 import { imageTypeOf } from '../picture-type.js';
 
-export const SITE_MAX_ENTRIES = 1000;
-export const SITE_MAX_FILES = 300;
-export const SITE_MAX_BYTES = 24 * 1024 * 1024;
+export const HTML_SITE_MAX_ENTRIES = 1000;
+export const HTML_SITE_MAX_FILES = 300;
+export const HTML_SITE_MAX_BYTES = 24 * 1024 * 1024;
 /** Folders a file may sit in, below the template's own top. */
-export const SITE_MAX_DEPTH = 8;
-export const SITE_MAX_PATH = 200;
+export const HTML_SITE_MAX_DEPTH = 8;
+export const HTML_SITE_MAX_PATH = 200;
 /** The most reasons kept for the person to read; the count says how many there were. */
-export const SITE_LEFT_OUT_LISTED = 100;
+export const HTML_SITE_LEFT_OUT_LISTED = 100;
 
-export type SiteFileKind = 'html' | 'css' | 'js' | 'picture' | 'svg' | 'font' | 'text';
+export type HtmlSiteFileKind = 'html' | 'css' | 'js' | 'picture' | 'svg' | 'font' | 'text';
 
 /** Why a file was left out: a code the page says in the person's language, and its words here. */
 export const LEFT_OUT_REASONS = {
@@ -60,8 +60,8 @@ export type LeftOutReason = keyof typeof LEFT_OUT_REASONS;
 const KB = 1024;
 const MB = 1024 * KB;
 /** The most one file of each kind may be. */
-export const SITE_FILE_CAPS: Record<SiteFileKind, number> = { picture: 5 * MB, font: 1 * MB, html: 512 * KB, css: 1 * MB, js: 1 * MB, svg: 512 * KB, text: 64 * KB };
-const CAP_WORDS: Record<SiteFileKind, [string, string]> = {
+export const HTML_SITE_FILE_CAPS: Record<HtmlSiteFileKind, number> = { picture: 5 * MB, font: 1 * MB, html: 512 * KB, css: 1 * MB, js: 1 * MB, svg: 512 * KB, text: 64 * KB };
+const CAP_WORDS: Record<HtmlSiteFileKind, [string, string]> = {
   picture: ['5 MB', 'a picture'],
   font: ['1 MB', 'a font'],
   html: ['512 KB', 'a page'],
@@ -71,7 +71,7 @@ const CAP_WORDS: Record<SiteFileKind, [string, string]> = {
   text: ['64 KB', 'a licence or readme'],
 };
 
-export interface SiteEntry {
+export interface HtmlSiteEntry {
   path: string;
   /** Its size as the reader declares it; the judge reads no more. */
   size: number;
@@ -81,14 +81,14 @@ export interface SiteEntry {
 
 export interface JudgedFile {
   path: string;
-  kind: SiteFileKind;
+  kind: HtmlSiteFileKind;
   bytes: Buffer;
   sha256: string;
 }
 
 export interface Judged {
   files: JudgedFile[];
-  /** What was left out, each with its reason, at most `SITE_LEFT_OUT_LISTED` of them. */
+  /** What was left out, each with its reason, at most `HTML_SITE_LEFT_OUT_LISTED` of them. */
   leftOut: { path: string; reason: LeftOutReason; why: string }[];
   leftOutCount: number;
   pages: number;
@@ -97,20 +97,20 @@ export interface Judged {
   sha256: string;
 }
 
-export type SiteRefusalReason = 'SITE_PATH' | 'SITE_DUPLICATE' | 'SITE_LIMIT' | 'SITE_NOTHING';
+export type HtmlSiteRefusalReason = 'SITE_PATH' | 'SITE_DUPLICATE' | 'SITE_LIMIT' | 'SITE_NOTHING';
 
 /** A template refused whole, with the one sentence the person reads. */
-export class SiteRefusal extends Error {
-  override readonly name = 'SiteRefusal';
+export class HtmlSiteRefusal extends Error {
+  override readonly name = 'HtmlSiteRefusal';
   constructor(
-    readonly reason: SiteRefusalReason,
+    readonly reason: HtmlSiteRefusalReason,
     message: string,
   ) {
     super(message);
   }
 }
 
-const EXT_KIND: Record<string, SiteFileKind> = {
+const EXT_KIND: Record<string, HtmlSiteFileKind> = {
   html: 'html',
   htm: 'html',
   css: 'css',
@@ -152,7 +152,7 @@ export const foldPath = (path: string): string => path.normalize('NFC').toUpperC
 
 /** The parts of a path, refused whole when one of them could land anywhere but where it says. */
 function partsOf(raw: string, label: string): string[] {
-  const refuse = (why: string): SiteRefusal => new SiteRefusal('SITE_PATH', `${label} has a file ${why}.`);
+  const refuse = (why: string): HtmlSiteRefusal => new HtmlSiteRefusal('SITE_PATH', `${label} has a file ${why}.`);
   // eslint-disable-next-line no-control-regex -- refusing control characters is the point
   if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) throw refuse('whose name holds a control character');
   if (raw.includes('\\')) throw refuse(`whose name holds a backslash (${raw})`);
@@ -196,26 +196,26 @@ const textOf = (bytes: Buffer): string | null => {
 const SVG_RUNS = /<script|\son[a-z]+\s*=|<foreignobject|<!entity|<\?xml-stylesheet|javascript:|data:text\/html/i;
 
 /** Judges a template's entries: what is kept, what is left out and why, or one sentence that refuses it whole. */
-export async function judgeSite(label: string, entries: readonly SiteEntry[]): Promise<Judged> {
-  if (entries.length > SITE_MAX_ENTRIES) throw new SiteRefusal('SITE_LIMIT', `${label} has more than ${SITE_MAX_ENTRIES.toLocaleString('en-US')} files and folders.`);
+export async function judgeHtmlSite(label: string, entries: readonly HtmlSiteEntry[]): Promise<Judged> {
+  if (entries.length > HTML_SITE_MAX_ENTRIES) throw new HtmlSiteRefusal('SITE_LIMIT', `${label} has more than ${HTML_SITE_MAX_ENTRIES.toLocaleString('en-US')} files and folders.`);
   const leftOut: { path: string; reason: LeftOutReason; why: string }[] = [];
   let leftOutCount = 0;
   const leave = (path: string, reason: LeftOutReason): void => {
     leftOutCount += 1;
-    if (leftOut.length < SITE_LEFT_OUT_LISTED) leftOut.push({ path, reason, why: LEFT_OUT_REASONS[reason] });
+    if (leftOut.length < HTML_SITE_LEFT_OUT_LISTED) leftOut.push({ path, reason, why: LEFT_OUT_REASONS[reason] });
   };
 
   // Every path is checked, junk too: a bad name refuses the template wherever it sits.
   const seen = new Map<string, string>();
-  const kept: { entry: SiteEntry; parts: string[] }[] = [];
+  const kept: { entry: HtmlSiteEntry; parts: string[] }[] = [];
   for (const entry of entries) {
     const parts = partsOf(entry.path, label);
     if (parts.some(SYSTEM)) continue;
     const name = parts.join('/');
     const folded = foldPath(name);
     const before = seen.get(folded);
-    if (before !== undefined && before !== name) throw new SiteRefusal('SITE_DUPLICATE', `Two files have the same name apart from capital letters: ${before} and ${name}.`);
-    if (before === name && entry.type !== 'dir') throw new SiteRefusal('SITE_DUPLICATE', `${label} holds ${name} twice.`);
+    if (before !== undefined && before !== name) throw new HtmlSiteRefusal('SITE_DUPLICATE', `Two files have the same name apart from capital letters: ${before} and ${name}.`);
+    if (before === name && entry.type !== 'dir') throw new HtmlSiteRefusal('SITE_DUPLICATE', `${label} holds ${name} twice.`);
     seen.set(folded, name);
     kept.push({ entry, parts });
   }
@@ -223,13 +223,13 @@ export async function judgeSite(label: string, entries: readonly SiteEntry[]): P
   // One folder that wraps everything is taken off.
   const tops = new Set(kept.map(({ parts }) => parts[0]));
   const wrapped = tops.size === 1 && kept.every(({ entry, parts }) => parts.length > 1 || entry.type === 'dir');
-  const candidates: { entry: SiteEntry; path: string; kind: SiteFileKind }[] = [];
+  const candidates: { entry: HtmlSiteEntry; path: string; kind: HtmlSiteFileKind }[] = [];
   for (const { entry, parts: whole } of kept) {
     const parts = wrapped ? whole.slice(1) : whole;
     if (entry.type === 'dir' || parts.length === 0) continue;
     const path = parts.join('/');
-    if (path.length > SITE_MAX_PATH) throw new SiteRefusal('SITE_LIMIT', `${label} has a file path over ${String(SITE_MAX_PATH)} characters (${path.slice(0, 60)}…).`);
-    if (parts.length - 1 > SITE_MAX_DEPTH) throw new SiteRefusal('SITE_LIMIT', `${label} has a file more than ${String(SITE_MAX_DEPTH)} folders deep (${path}).`);
+    if (path.length > HTML_SITE_MAX_PATH) throw new HtmlSiteRefusal('SITE_LIMIT', `${label} has a file path over ${String(HTML_SITE_MAX_PATH)} characters (${path.slice(0, 60)}…).`);
+    if (parts.length - 1 > HTML_SITE_MAX_DEPTH) throw new HtmlSiteRefusal('SITE_LIMIT', `${label} has a file more than ${String(HTML_SITE_MAX_DEPTH)} folders deep (${path}).`);
     if (entry.type === 'link') {
       leave(path, 'link');
       continue;
@@ -257,20 +257,20 @@ export async function judgeSite(label: string, entries: readonly SiteEntry[]): P
       leave(path, LEFT_OUT_BY_EXT.find(([pattern]) => pattern.test(ext))?.[1] ?? 'kind');
       continue;
     }
-    if (entry.size > SITE_FILE_CAPS[kind]) {
+    if (entry.size > HTML_SITE_FILE_CAPS[kind]) {
       const [cap, what] = CAP_WORDS[kind];
-      throw new SiteRefusal('SITE_LIMIT', `${path} is over ${cap}, larger than ${what} of a site template is.`);
+      throw new HtmlSiteRefusal('SITE_LIMIT', `${path} is over ${cap}, larger than ${what} of an HTML site is.`);
     }
     candidates.push({ entry, path, kind });
   }
-  if (candidates.length > SITE_MAX_FILES) throw new SiteRefusal('SITE_LIMIT', `${label} has more than ${String(SITE_MAX_FILES)} files to keep.`);
+  if (candidates.length > HTML_SITE_MAX_FILES) throw new HtmlSiteRefusal('SITE_LIMIT', `${label} has more than ${String(HTML_SITE_MAX_FILES)} files to keep.`);
   // The whole archive stops at its limit before a byte is inflated: each read is held to its declared size.
-  if (candidates.reduce((sum, each) => sum + each.entry.size, 0) > SITE_MAX_BYTES) throw new SiteRefusal('SITE_LIMIT', `${label} holds more than 24 MB of files to keep.`);
+  if (candidates.reduce((sum, each) => sum + each.entry.size, 0) > HTML_SITE_MAX_BYTES) throw new HtmlSiteRefusal('SITE_LIMIT', `${label} holds more than 24 MB of files to keep.`);
 
   const files: JudgedFile[] = [];
   for (const { entry, path, kind } of candidates) {
     const bytes = await entry.read();
-    if (bytes.length > SITE_FILE_CAPS[kind] || bytes.length > entry.size) throw new SiteRefusal('SITE_LIMIT', `${path} is larger than it says.`);
+    if (bytes.length > HTML_SITE_FILE_CAPS[kind] || bytes.length > entry.size) throw new HtmlSiteRefusal('SITE_LIMIT', `${path} is larger than it says.`);
     if (kind === 'picture' && !isPicture(bytes)) {
       leave(path, 'not-picture');
       continue;
@@ -292,7 +292,7 @@ export async function judgeSite(label: string, entries: readonly SiteEntry[]): P
     }
     files.push({ path, kind, bytes, sha256: createHash('sha256').update(bytes).digest('hex') });
   }
-  if (!files.some((file) => file.kind === 'html' || file.kind === 'css')) throw new SiteRefusal('SITE_NOTHING', `${label} holds no page or stylesheet of a site.`);
+  if (!files.some((file) => file.kind === 'html' || file.kind === 'css')) throw new HtmlSiteRefusal('SITE_NOTHING', `${label} holds no page or stylesheet of a site.`);
   const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return {
     files: sorted,

@@ -35,6 +35,8 @@ export interface FlagSpec {
   placeholder?: string;
   /** Shown in `--help` as `(default: …)`. Documentation only — commands own defaults. */
   defaultDescription?: string;
+  /** Left out of `--help`: an old name kept working for scripts written before. */
+  hidden?: boolean;
 }
 
 export type FlagSpecs = Readonly<Record<string, FlagSpec>>;

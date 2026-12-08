@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The project's site templates in the Designer:
+ * The project's HTML sites in the Designer:
  *
  *  1. Home names one in a sentence with "Start from it"; several in a list, one with a name the
  *     Designer cannot take saying to rename it; past 100, how many more. Why a folder was not copied
@@ -18,9 +18,9 @@ import type { ReactNode } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installTestI18n } from '../../i18n/testing.js';
-import type { DesignerAttachment, SiteTemplates } from '../api.js';
+import type { DesignerAttachment, HtmlSites } from '../api.js';
 
-let listing: SiteTemplates;
+let listing: HtmlSites;
 const taken: { sessionId: string; name: string; replace?: string }[] = [];
 let cleared = 0;
 vi.mock('../api.js', async (importOriginal) => {
@@ -29,8 +29,8 @@ vi.mock('../api.js', async (importOriginal) => {
     ...real,
     designerApi: {
       ...real.designerApi,
-      siteTemplates: async () => listing,
-      clearTemplateNote: async () => {
+      htmlSites: async () => listing,
+      clearHtmlSiteNote: async () => {
         cleared += 1;
         listing = { ...listing, note: null };
       },
@@ -54,17 +54,17 @@ beforeEach(() => {
 
 const wrap = (node: ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>;
 
-describe('the site templates on Home', () => {
+describe('the HTML sites on Home', () => {
   it('names one in a sentence, and "Start from it" says so in the box and goes', async () => {
     listing = { templates: [{ name: 'harbor-bakery', usable: true }], more: 0, note: null };
     const started: string[] = [];
     const view = render(wrap(<HomeTemplates started={null} onStart={(name) => started.push(name)} />));
-    const card = await screen.findByRole('region', { name: 'Site templates in this project' });
-    expect(card.textContent).toContain('There is a site template in this project: harbor-bakery.');
+    const card = await screen.findByRole('region', { name: 'HTML sites in this project' });
+    expect(card.textContent).toContain('There is an HTML site in this project: harbor-bakery.');
     await userEvent.click(within(card).getByRole('button', { name: 'Start from it' }));
     expect(started).toEqual(['harbor-bakery']);
     view.rerender(wrap(<HomeTemplates started="harbor-bakery" onStart={() => undefined} />));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Site templates in this project' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'HTML sites in this project' })).toBeNull());
   });
 
   it('lists several, says to rename one it cannot take, and how many more there are', async () => {
@@ -78,8 +78,8 @@ describe('the site templates on Home', () => {
       note: null,
     };
     render(wrap(<HomeTemplates started={null} onStart={() => undefined} />));
-    const card = await screen.findByRole('region', { name: 'Site templates in this project' });
-    expect(card.textContent).toContain('There are site templates in this project.');
+    const card = await screen.findByRole('region', { name: 'HTML sites in this project' });
+    expect(card.textContent).toContain('There are HTML sites in this project.');
     expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['harbor bakery!: rename this folder to use it (letters, digits, space, . _ -)', 'lantern-booksStart from it', 'tidewater-yogaStart from it']);
     expect(within(card).getByRole('button', { name: 'Start from it: tidewater-yoga' })).toBeTruthy();
     expect(card.textContent).toContain('and 4 more');
@@ -88,7 +88,7 @@ describe('the site templates on Home', () => {
   it('says why a folder was not copied in, until it is put away', async () => {
     listing = { templates: [], more: 0, note: { name: 'Downloads', why: 'Downloads holds more than 1,000 files and folders.' } };
     render(wrap(<HomeTemplates started={null} onStart={() => undefined} />));
-    expect((await screen.findByRole('status')).textContent).toBe('Downloads was not copied in as a site template: Downloads holds more than 1,000 files and folders.');
+    expect((await screen.findByRole('status')).textContent).toBe('Downloads was not copied in as an HTML site: Downloads holds more than 1,000 files and folders.');
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(cleared).toBe(1);
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
@@ -98,7 +98,7 @@ describe('the site templates on Home', () => {
     const { result } = renderHook(() => useAttach());
     act(() => result.current.site.addProject('harbor-bakery'));
     render(<AttachTray state={result.current} modelName={null} readsImages={null} />);
-    expect((document.querySelector('[data-part="site-chip"]') as HTMLElement).textContent).toBe('harbor-bakery · site template');
+    expect((document.querySelector('[data-part="site-chip"]') as HTMLElement).textContent).toBe('harbor-bakery · HTML site');
     expect(taken).toEqual([]);
     expect(await result.current.upload('ds_000000000000000000000001')).toEqual(['att_00000000000000000007']);
     expect(taken).toEqual([{ sessionId: 'ds_000000000000000000000001', name: 'harbor-bakery' }]);
@@ -111,12 +111,12 @@ describe('the attach menu', () => {
     const { result } = renderHook(() => useAttach({ sessionId: 'ds_000000000000000000000002' }));
     render(wrap(<AttachMenu state={result.current} figma={undefined} onFigma={() => undefined} place="chat" />));
     await userEvent.click(screen.getByRole('button', { name: 'Attach' }));
-    expect(await screen.findByRole('menuitem', { name: /A folder… A site template, as a folder/ })).toBeTruthy();
-    const group = await screen.findByRole('menuitem', { name: 'A site template in this project' });
+    expect(await screen.findByRole('menuitem', { name: /A folder… An HTML site, as a folder/ })).toBeTruthy();
+    const group = await screen.findByRole('menuitem', { name: 'An HTML site in this project' });
     expect(group.getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(group);
     expect(group.getAttribute('aria-expanded')).toBe('true');
-    const names = within(screen.getByRole('group', { name: 'Site templates in this project' })).getAllByRole('menuitem');
+    const names = within(screen.getByRole('group', { name: 'HTML sites in this project' })).getAllByRole('menuitem');
     expect(names.map((name) => name.textContent)).toEqual(['harbor-bakery', 'studio-one']);
     await userEvent.click(names[1]!);
     await waitFor(() => expect(taken).toEqual([{ sessionId: 'ds_000000000000000000000002', name: 'studio-one' }]));
@@ -127,6 +127,6 @@ describe('the attach menu', () => {
     render(wrap(<AttachMenu state={result.current} figma={undefined} onFigma={() => undefined} />));
     await userEvent.click(screen.getByRole('button', { name: 'Attach' }));
     expect(await screen.findByRole('menuitem', { name: /A folder…/ })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'A site template in this project' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'An HTML site in this project' })).toBeNull();
   });
 });

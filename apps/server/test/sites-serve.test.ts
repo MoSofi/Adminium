@@ -114,7 +114,7 @@ describe('a site page', () => {
     const page = await app.inject({ method: 'GET', url: '/apps/shop/customer/menu?x=1', headers: { host: 'shop.example' } });
     expect(page.statusCode).toBe(200);
     expect(page.body).toContain('<meta name="adminium-site" content="shop"><meta name="adminium-site-base" content="/apps/shop/customer"></head>');
-    expect(page.headers['content-security-policy']).toBe(xContentPolicy('http://shop.example'));
+    expect(page.headers['content-security-policy']).toBe(xContentPolicy('http://shop.example', [], { siteFonts: true }));
     expect(page.headers['cross-origin-opener-policy']).toBe('same-origin');
     expect(page.headers['referrer-policy']).toBe('no-referrer');
     expect(page.headers['x-robots-tag']).toBe('noindex');

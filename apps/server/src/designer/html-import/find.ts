@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a site template holds, found by rule on the server, for the model to plan an app from.
+ * What an HTML site holds, found by rule on the server, for the model to plan an app from.
  *
  * Before anything is built, the model proposes a plan to the person: what becomes a table, what the
  * forms do, what the template shows that Adminium cannot do. It proposes it from these facts, not
@@ -22,7 +22,7 @@
 import { parse } from 'parse5';
 
 import { plainWords, quoted } from '../untrusted.js';
-import { resolveSitePath } from './css.js';
+import { resolveHtmlSitePath } from './css.js';
 import { attrOf, HTML_NS, isElement, isHtml, textOf, type Element, type Node, type ParentNode } from './dom.js';
 
 export type FieldKind = 'heading' | 'text' | 'price' | 'date' | 'picture' | 'link' | 'rating';
@@ -71,7 +71,7 @@ export interface FoundLink {
   text: string;
 }
 
-export interface SiteFacts {
+export interface HtmlSiteFacts {
   pages: { path: string; title: string | null }[];
   blocks: FoundBlock[];
   forms: FoundForm[];
@@ -366,7 +366,7 @@ const PICTURE_PATH = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp)$/;
 function picturePath(img: Element, page: string): string | null {
   for (const name of ['src', 'data-src']) {
     const value = attrOf(img, name);
-    const path = value === null ? null : resolveSitePath(page, value);
+    const path = value === null ? null : resolveHtmlSitePath(page, value);
     if (path !== null && PICTURE_PATH.test(path)) return path;
   }
   return null;
@@ -376,7 +376,7 @@ function picturePath(img: Element, page: string): string | null {
 function pageLinkOf(a: Element, page: string): string | null {
   const href = attrOf(a, 'href');
   if (href === null || href.trim().startsWith('#')) return null;
-  const path = resolveSitePath(page, href);
+  const path = resolveHtmlSitePath(page, href);
   if (path === null) return null;
   const last = path.split('/').at(-1) ?? '';
   return !last.includes('.') || /\.(?:html?|php)$/.test(last) ? path : null;
@@ -756,7 +756,7 @@ class Features {
     if (src !== null) {
       const remote = remoteOf(src);
       if (remote === null) {
-        this.add('script', resolveSitePath(page, src) ?? src, page);
+        this.add('script', resolveHtmlSitePath(page, src) ?? src, page);
         return;
       }
       const where = `${remote.host}${remote.path}`;
@@ -776,7 +776,7 @@ class Features {
   frame(el: Element, page: string): void {
     const src = attrOf(el, 'src');
     const remote = src === null ? null : remoteOf(src);
-    if (remote === null) this.add('frame', src === null || src.trim() === '' ? 'inline frame' : (resolveSitePath(page, src) ?? src), page);
+    if (remote === null) this.add('frame', src === null || src.trim() === '' ? 'inline frame' : (resolveHtmlSitePath(page, src) ?? src), page);
     else if (VIDEO_HOST.test(remote.host)) this.add('video', remote.host, page);
     else if (isMap(remote.host, remote.path)) this.add('map', remote.host, page);
     else this.add('frame', remote.host, page);
@@ -815,7 +815,7 @@ function linkTextOf(a: Element): string {
 
 // ---- the cart ----
 
-function cartOf(pages: readonly { path: string; title: string | null }[]): SiteFacts['cart'] {
+function cartOf(pages: readonly { path: string; title: string | null }[]): HtmlSiteFacts['cart'] {
   let cart: string | null = null;
   let checkout: string | null = null;
   let thanks: string | null = null;
@@ -832,12 +832,12 @@ function cartOf(pages: readonly { path: string; title: string | null }[]): SiteF
 
 const pause = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-/** Finds what a site template's pages hold. Gives the event loop a turn between pages, and stops between pages when `signal` is aborted. */
-export async function findInSite(pages: readonly { path: string; html: string }[], opts: { signal?: AbortSignal } = {}): Promise<SiteFacts> {
+/** Finds what an HTML site's pages hold. Gives the event loop a turn between pages, and stops between pages when `signal` is aborted. */
+export async function findInHtmlSite(pages: readonly { path: string; html: string }[], opts: { signal?: AbortSignal } = {}): Promise<HtmlSiteFacts> {
   const shapes = new Shapes();
   const kinds = new Map<number, BlockKind>();
   const features = new Features();
-  const facts: SiteFacts = { pages: [], blocks: [], forms: [], cart: null, features: features.list, links: [] };
+  const facts: HtmlSiteFacts = { pages: [], blocks: [], forms: [], cart: null, features: features.list, links: [] };
   const linkTexts = new Set<string>();
 
   for (const { path: page, html } of pages) {
@@ -972,7 +972,7 @@ function pathWords(path: string): string {
 }
 
 /** Facts as plain text lines for the model (the caller wraps it as DATA). At most `maxChars` characters; what is cut is said in a last line. */
-export function factsText(facts: SiteFacts, maxChars: number): string {
+export function factsText(facts: HtmlSiteFacts, maxChars: number): string {
   const lines: string[] = [];
   const pages = facts.pages.map((page) => `${pathWords(page.path)}${page.title === null ? '' : ` ${quoted(page.title, 60)}`}`);
   for (let at = 0; at < Math.max(1, pages.length); at += 12) lines.push(`${at === 0 ? 'Pages' : 'More pages'}: ${pages.slice(at, at + 12).join(' | ') || 'none'}`);

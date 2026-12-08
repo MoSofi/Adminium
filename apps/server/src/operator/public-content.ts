@@ -22,6 +22,7 @@ import { linksOf, nodesOf, picturesOf, type SiteLink } from '@adminium/site';
 
 import type { HostedSurface } from '../cli/surfaces-root.js';
 import { publishedSite } from '../sites/document.js';
+import { sitePictureHashes } from '../sites/pictures.js';
 
 /** File types whose text is sent along; every other file is listed with its size and hash. */
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(['.html', '.htm', '.js', '.mjs', '.cjs', '.css', '.json', '.txt', '.svg', '.md', '.xml', '.webmanifest', '.map']);
@@ -153,6 +154,8 @@ function linkWord(link: SiteLink): string {
 export async function publicSiteOf(surface: Pick<HostedSurface, 'appKey' | 'root' | 'prefix'>, hosts: readonly string[]): Promise<PublicSite | null> {
   const document = await publishedSite(dirname(surface.root));
   if (document === null) return null;
+  // What each picture's file is, as visitors get it from this server (`sites/pictures.ts`); null for one it does not serve.
+  const hashes = sitePictureHashes(dirname(surface.root), document);
   const forms: PublicSiteForm[] = [];
   for (const { node } of nodesOf(document)) {
     if (node.kind === 'form' && 'entry' in node) forms.push({ element: node.id, entry: node.entry, fields: node.fields.map((field) => ({ column: field.column, kind: field.kind, required: field.required === true })) });
@@ -165,7 +168,7 @@ export async function publicSiteOf(surface: Pick<HostedSurface, 'appKey' | 'root
     words: document.words as Record<string, Record<string, unknown>>,
     pages: document.pages.map((page) => ({ id: page.id, address: page.address })),
     links: [...new Set(linksOf(document).map(({ link }) => linkWord(link)))],
-    pictures: picturesOf(document).map((picture) => ({ src: picture.src, sha256: null })),
+    pictures: picturesOf(document).map((picture) => ({ src: picture.src, sha256: hashes.get(picture.src) ?? null })),
     forms,
   };
 }

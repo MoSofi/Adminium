@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The site template's zip reader: a well-made zip and macOS's are read; every zip a reader could
+ * The HTML site's zip reader: a well-made zip and macOS's are read; every zip a reader could
  * read two ways is refused whole. Where the zip library the server already has (fflate) would take
  * the same bytes, the test says so: those are the cases a naive reader lets through.
  */
@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { readZipDirectory, readZipEntry, ZIP_MAX_ENTRIES, type ZipRefusalReason } from '../src/designer/site/zip.js';
+import { readZipDirectory, readZipEntry, ZIP_MAX_ENTRIES, type ZipRefusalReason } from '../src/designer/html-import/zip.js';
 import { makeZip, type ZipPart } from './zip-maker.js';
 
 const PAGE = '<!doctype html><html><body>Hi</body></html>';

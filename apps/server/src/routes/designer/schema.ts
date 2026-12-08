@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import { LICENCE_CODES } from '../../designer/licences.js';
 import { PICTURE_PAGES_MAX, PICTURE_SHAPES, SOURCE_NAMES } from '../../designer/pictures.js';
-import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/site/judge.js';
+import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/html-import/judge.js';
 
 const target = z.enum(['auto', 'dashboard', 'web', 'mobile']);
 
@@ -44,7 +44,7 @@ export const designerSession = z.object({
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
-export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'template-plan', 'access-change', 'skins']) }).passthrough();
+export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins']) }).passthrough();
 
 /** An event as the page reads it. Its fields depend on its kind. */
 export const designerEvent = z.object({ seq: z.number().int(), turn: z.number().int(), at: z.number(), kind: z.string() }).passthrough();
@@ -219,7 +219,7 @@ export const designerAttachment = z.object({
   bytes: z.number().int(),
   rows: z.number().int().optional(),
   columns: z.array(z.string()).optional(),
-  /** A site template's pages and files kept, and what was left out (the first of them) with how many there were. */
+  /** An HTML site's pages and files kept, and what was left out (the first of them) with how many there were. */
   pages: z.number().int().optional(),
   files: z.number().int().optional(),
   leftOut: z.array(z.object({ file: z.string(), reason: z.enum(Object.keys(LEFT_OUT_REASONS) as [LeftOutReason, ...LeftOutReason[]]) })).optional(),
@@ -232,10 +232,10 @@ export const designerSiteFromProjectBody = z.object({
   name: z.string().min(1).max(120),
   replace: z.string().regex(/^att_[0-9a-f]{20}$/).optional(),
 });
-export const designerSiteTemplatesReply = z.object({
+export const designerHtmlSitesReply = z.object({
   templates: z.array(z.object({ name: z.string(), usable: z.boolean() })),
   more: z.number().int(),
-  /** Why the folder the project was made in was not copied in as a site template; said once. */
+  /** Why the folder the project was made in was not copied in as an HTML site; said once. */
   note: z.object({ name: z.string(), why: z.string() }).nullable(),
 });
 export const designerSiteQuery = z.object({

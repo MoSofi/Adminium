@@ -19,7 +19,7 @@ vi.mock('node:zlib', async (importOriginal) => {
   };
 });
 
-const { readZipDirectory, readZipEntry } = await import('../src/designer/site/zip.js');
+const { readZipDirectory, readZipEntry } = await import('../src/designer/html-import/zip.js');
 const { makeZip } = await import('./zip-maker.js');
 
 describe('an entry that inflates past what it declares', () => {

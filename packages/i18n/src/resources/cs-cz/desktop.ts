@@ -124,7 +124,7 @@ export default {
       "line": "Nový projekt můžete vytvořit ve složce uvnitř ní.",
       "another": "Vybrat jinou složku",
       "make": "Vytvořit zde nový projekt",
-      "template": "Tato složka obsahuje šablonu webu. Nový projekt se vytvoří uvnitř a šablona se do něj zkopíruje. Vlastní soubory této složky se nezmění."
+      "template": "Tato složka obsahuje HTML web. Nový projekt se vytvoří uvnitř a web se do něj zkopíruje. Vlastní soubory této složky se nezmění."
     }
   },
   "key": {

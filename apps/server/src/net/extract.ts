@@ -22,7 +22,7 @@ import type { CompanyFacts, WebsitePage } from '@adminium/add-on-contracts';
 import { parse } from 'parse5';
 
 import { plainWords } from '../designer/untrusted.js';
-import { attrOf, HTML_NS, isElement, type Element, type Node } from '../designer/site/dom.js';
+import { attrOf, HTML_NS, isElement, type Element, type Node } from '../designer/html-import/dom.js';
 
 export type { CompanyFacts, WebsitePage };
 

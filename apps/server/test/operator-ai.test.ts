@@ -6,7 +6,7 @@
  *    picture maker `llm/connections.ts` hands out), for every feature on the operator's connection; it survives a
  *    restart and travels with no archive or export.
  *  - `ADMINIUM_AI_OPERATOR_SCOPE=dashboard` holds a Designer turn on the operator's connection to dashboards where things
- *    take effect: the jail, the build, the apply, `add_side` and `use_site`, whatever the model is offered. Each guard
+ *    take effect: the jail, the build, the apply, `add_side` and `use_html_site`, whatever the model is offered. Each guard
  *    both ways: on the person's own key the same turn goes through.
  *  - `ADMINIUM_AI_OPERATOR_ONLY` refuses a typed address for every provider, and a refused saved connection gives way to
  *    the operator's.
@@ -422,7 +422,7 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
 
       // The doors that are customer-facing whatever they are given, and add_side by the side it is asked for.
       const named = (name: string): DesignerTool => ({ ...unknown, name });
-      const [site, side] = scopeTools(dir, 'repairs', [named('use_site'), named('add_side')]);
+      const [site, side] = scopeTools(dir, 'repairs', [named('use_html_site'), named('add_side')]);
       const again = enterScope(dir, 'repairs');
       expect(await site!.run({}, ctx)).toMatchObject({ isError: true, facts: { operator: 'operator-ai-scope' } });
       expect(await side!.run({ side: 'customer' }, ctx)).toMatchObject({ isError: true });

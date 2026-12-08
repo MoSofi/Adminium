@@ -41,7 +41,7 @@ import type { PictureDialog } from './picture-dialog.js';
 import { UNSPLASH_HOST } from './pictures.js';
 import { readSpots, SPOTS_FILE, spotScreens, spotsFileProblem, type SpotScreen } from './spots.js';
 import { currentSnapshot, outsideChanges, pageTables, readApplied, withApproved, writeApplied } from './outside-check.js';
-import { approvedAll, readTemplatePlan } from './site/template-plan.js';
+import { approvedAll, readHtmlPlan } from './html-import/plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
@@ -952,22 +952,22 @@ export function createDesigner(host: DesignerHost): Designer {
   const outsideAnswers = new Map<string, { turn: number; answers: Map<string, boolean> }>();
 
   /**
-   * In a session that holds words from outside (a site template, a Figma frame), what the app would
+   * In a session that holds words from outside (an HTML site, a Figma frame), what the app would
    * newly let strangers do, or its pages reach, is asked before it goes live: once a turn for each.
    * Null when nothing stands in the way; else what the model is to take out.
    */
-  /** Whether a session or its app holds words from outside: a site template or a Figma design attached, or an app built from a template. */
+  /** Whether a session or its app holds words from outside: an HTML site or a Figma design attached, or an app built from a template. */
   const holdsOutsideWords = (session: DesignerSession): boolean => {
     const files = host.attachments?.list(session.id) ?? [];
     if (files.some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css' || entry.source === 'figma')) return true;
-    return readTemplatePlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
+    return readHtmlPlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
   };
 
   /** Changes said in a line for the model: the first twelve, and how many more. */
   const changeLines = (changes: readonly { line: string }[]): string => `${changes.slice(0, 12).map((change) => change.line).join('; ')}${changes.length > 12 ? `; and ${String(changes.length - 12)} more` : ''}`;
 
   /**
-   * In a session that holds words from outside (a site template, a Figma frame), what the app would
+   * In a session that holds words from outside (an HTML site, a Figma frame), what the app would
    * newly let strangers do, or its pages reach, is asked before it goes live: once a turn for each.
    * Outside a turn nothing can be asked, so a change not yet allowed keeps the app from being applied.
    * Null when nothing stands in the way; else what is to be taken out.
@@ -976,7 +976,7 @@ export function createDesigner(host: DesignerHost): Designer {
     if (!holdsOutsideWords(session)) return null;
     const key = session.appKey;
     // What the person approved on the template's plan is not asked again: only what goes beyond it.
-    const plan = readTemplatePlan(host.root, key);
+    const plan = readHtmlPlan(host.root, key);
     const now = currentSnapshot(host.root, key);
     const changes = outsideChanges(host.root, key, withApproved(readApplied(host.root, key), now, plan === null ? undefined : approvedAll(plan), pageTables(host.root, key)), now);
     if (changes.length === 0) return null;
@@ -1219,7 +1219,7 @@ export function createDesigner(host: DesignerHost): Designer {
         // An app that still waits for its name is moved to another folder when it gets one: nothing is saved into it before.
         if (needsName(session)) throw new ConflictError('The app has no name yet. Send the Designer a message first.', 'CONFLICT', { reason: 'APP_UNNAMED' });
 
-        // A session on the operator's AI builds dashboards: a customer side, the phone app or a site template is not saved from it.
+        // A session on the operator's AI builds dashboards: a customer side, the phone app or an HTML site is not saved from it.
         if (scopedSession(session) && files.some((file) => customerFacingPath(file.path))) refuseScoped();
 
         // 1. The list, made now: a path that is not on it is not saved, and neither is anything else of this save.

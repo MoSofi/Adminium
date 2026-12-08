@@ -141,6 +141,39 @@ function readLines<T>(file: string): T[] {
   return out;
 }
 
+/**
+ * Names an older server wrote that are called otherwise now. A session written before holds them in its transcript and
+ * its events; they are read as today's names, and the files are never rewritten.
+ */
+const RENAMED_TOOLS: Readonly<Record<string, string>> = { use_site: 'use_html_site' };
+const RENAMED_CARDS: Readonly<Record<string, string>> = { 'template-plan': 'html-plan' };
+
+/** A message as it reads today: a tool call by an old name is a call by the new one. */
+export function messageOfNow(entry: { turn: number; message: RunMessage }): { turn: number; message: RunMessage } {
+  const { message } = entry;
+  if (!message.content.some((block) => block.type === 'tool_call' && RENAMED_TOOLS[block.name] !== undefined)) return entry;
+  const content = message.content.map((block) => (block.type === 'tool_call' && RENAMED_TOOLS[block.name] !== undefined ? { ...block, name: RENAMED_TOOLS[block.name] as string } : block));
+  return { turn: entry.turn, message: { ...message, content } as RunMessage };
+}
+
+/** An event as it reads today: a step of a renamed tool, a card of a renamed type and its answer, by the new names. */
+export function eventOfNow(event: DesignerEvent): DesignerEvent {
+  if (event.kind === 'step') {
+    const tool = RENAMED_TOOLS[event.tool];
+    return tool === undefined ? event : { ...event, tool };
+  }
+  if (event.kind === 'card') {
+    const type = RENAMED_CARDS[event.card.type];
+    return type === undefined ? event : ({ ...event, card: { ...event.card, type } } as DesignerEvent);
+  }
+  if (event.kind === 'card-answered' && typeof event.value === 'object' && event.value !== null) {
+    const said = (event.value as { type?: unknown }).type;
+    const type = typeof said === 'string' ? RENAMED_CARDS[said] : undefined;
+    return type === undefined ? event : { ...event, value: { ...event.value, type } };
+  }
+  return event;
+}
+
 export function createSessionStore(root: string, opts: { now?: () => number } = {}): SessionStore {
   const now = opts.now ?? Date.now;
   const sessionsDir = join(root, DESIGNER_DIR, 'sessions');
@@ -190,14 +223,16 @@ export function createSessionStore(root: string, opts: { now?: () => number } = 
       appendFileSync(join(dirOf(id), 'transcript.jsonl'), `${JSON.stringify({ turn, message })}\n`, { mode: 0o600 });
     },
     messages(id) {
-      return readLines<{ turn: number; message: RunMessage }>(join(dirOf(id), 'transcript.jsonl'));
+      return readLines<{ turn: number; message: RunMessage }>(join(dirOf(id), 'transcript.jsonl')).map(messageOfNow);
     },
     appendEvent(id, event) {
       appendFileSync(join(dirOf(id), 'events.jsonl'), `${JSON.stringify(event)}\n`, { mode: 0o600 });
       seqs.set(id, event.seq);
     },
     eventsSince(id, after, limit) {
-      const all = readLines<DesignerEvent>(join(dirOf(id), 'events.jsonl')).filter((event) => event.seq > after);
+      const all = readLines<DesignerEvent>(join(dirOf(id), 'events.jsonl'))
+        .filter((event) => event.seq > after)
+        .map(eventOfNow);
       return { events: all.slice(0, limit), more: all.length > limit };
     },
     lastSeq(id) {

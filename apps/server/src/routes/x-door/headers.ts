@@ -40,13 +40,14 @@ import { X_PREFIX } from './prefix.js';
  * on. `framers` are the origins that may frame this answer: none, unless it
  * is a page drawn for a frame and the owner listed websites.
  */
-export function xContentPolicy(origin: string, framers: readonly string[] = []): string {
+export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean } = {}): string {
   const assets = `${origin}${X_PREFIX}/assets/`;
   return [
     "default-src 'none'",
     `script-src ${assets}`,
     `style-src ${assets}`,
-    `font-src ${assets}`,
+    // A site's page also loads the faces its published copy lists, from its door's one fonts path (SEC-7, SEC-8).
+    opts.siteFonts === true ? `font-src ${assets} ${origin}${X_PREFIX}/sites/fonts/` : `font-src ${assets}`,
     // Pictures from this host only: no bundle draws a `data:` picture, and a page's own pictures are served under `/x/`.
     "img-src 'self'",
     // Every call the pages make is under the doors' own prefix: never the dashboard's API.
@@ -97,8 +98,8 @@ function originOf(request: FastifyRequest): string {
  * own files. Shared by every door's hook and by the site branch of the
  * surfaces' page reply, which sets them from its own plugin's hook.
  */
-export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean }): void {
-  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers));
+export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean }): void {
+  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true }));
   void reply.header('cross-origin-opener-policy', 'same-origin');
   void reply.header('referrer-policy', 'no-referrer');
   void reply.header('x-content-type-options', 'nosniff');

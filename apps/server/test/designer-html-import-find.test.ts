@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The finder: what a site template holds, found by rule for the model to plan from. Repeated blocks
+ * The finder: what an HTML site holds, found by rule for the model to plan from. Repeated blocks
  * (one per shape across pages, filler counted, fields typed), forms and what each is for, the cart
  * pages, what a page loads or does that a screen does not hold, and links that lead nowhere. Every
  * word from the template comes out as cleaned data, and the work gives the event loop turns.
@@ -8,12 +8,12 @@
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 import { describe, expect, it } from 'vitest';
 
-import { factsText, findInSite, repeatedBlockOf, type FoundBlock, type SiteFacts } from '../src/designer/site/find.js';
+import { factsText, findInHtmlSite, repeatedBlockOf, type FoundBlock, type HtmlSiteFacts } from '../src/designer/html-import/find.js';
 
 type Element = DefaultTreeAdapterMap['element'];
 
 const html = (title: string, body: string, head = ''): string => `<!doctype html><html><head><title>${title}</title>${head}</head><body>${body}</body></html>`;
-const blockOn = (facts: SiteFacts, field: string, value: string): FoundBlock | undefined => facts.blocks.find((block) => block.samples.some((sample) => sample[field] === value));
+const blockOn = (facts: HtmlSiteFacts, field: string, value: string): FoundBlock | undefined => facts.blocks.find((block) => block.samples.some((sample) => sample[field] === value));
 
 // ---- a shop template ----
 
@@ -110,7 +110,7 @@ const SITE = [
 
 describe('repeated blocks', () => {
   it('finds the product cards of two pages as one block, counting the filler and typing the fields', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     const products = facts.blocks.filter((block) => block.shape === 'a.product-item');
     expect(products).toHaveLength(1);
     const block = products[0];
@@ -134,7 +134,7 @@ describe('repeated blocks', () => {
     // Seen 2026-11-26: read as one run of text, each slide was one field and the three were no block at all, so the
     // plan had no rows "from the template" to count and a model called the template's own reviews "made up".
     const slide = (words: string, who: string, active = false): string => `<p class="slide${active ? ' active' : ''}">"${words}"<cite>${who}</cite></p>`;
-    const facts = await findInSite([
+    const facts = await findInHtmlSite([
       { path: 'index.html', html: `<!doctype html><html><head><title>Pots</title></head><body><section><h2>What people say</h2><div class="slider">${slide('My morning coffee tastes better from this mug.', 'Ruth, Sheffield', true)}${slide('The teapot pours without a drip.', 'Graham, Bakewell')}${slide('We left with a car full of bowls.', 'Anna & Tom, Leeds')}<div class="dots"><button aria-label="Show review 1"></button><button aria-label="Show review 2"></button></div></div></section></body></html>` },
     ]);
     const reviews = blockOn(facts, 'author', 'Ruth, Sheffield');
@@ -147,7 +147,7 @@ describe('repeated blocks', () => {
   });
 
   it('finds testimonials and a team, with quotes, roles and star ratings', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     const quotes = blockOn(facts, 'name', 'Maria Jones');
     expect(quotes).toMatchObject({ shape: 'div.testimonial-block', pages: ['about.html'], count: 3, filler: 0 });
     expect(quotes?.fields).toEqual([
@@ -166,7 +166,7 @@ describe('repeated blocks', () => {
   });
 
   it('types dates and text stars, names a dated heading a title, and resolves pictures against the page folder', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     const posts = blockOn(facts, 'title', 'First Time Home Owner Ideas');
     expect(posts?.shape).toBe('article.post');
     expect(posts?.fields).toEqual([
@@ -187,7 +187,7 @@ describe('repeated blocks', () => {
   });
 
   it('reports a price plan once, its list of perks as its fields, not as a block of its own', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     const plans = blockOn(facts, 'name', 'Basic');
     expect(plans).toMatchObject({ shape: 'div.plan', count: 3 });
     expect(plans?.fields.slice(0, 3)).toEqual([
@@ -203,7 +203,7 @@ describe('repeated blocks', () => {
   });
 
   it('does not report navigation, footer lists, a list of links, a two-column layout, paragraphs, empty slides or options', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     const values = facts.blocks.flatMap((block) => block.samples.flatMap((sample) => Object.values(sample)));
     for (const word of ['Home', 'Shop', 'Careers', 'About us', 'Shop all', 'Why choose us', 'images/why.jpg', 'One paragraph.', 'Newest', 'Nav promo A', 'Footer post one']) expect(values).not.toContain(word);
     expect(facts.blocks.map((block) => block.shape).sort()).toEqual(['a.product-item', 'article.post', 'div.col-12.col-md-6.col-lg-3.mb-5', 'div.note', 'div.plan', 'div.testimonial-block', 'img']);
@@ -247,7 +247,7 @@ const FORMS = html(
 
 describe('forms', () => {
   it('reads each form: method, action, fields with labels and required, and what it is for', async () => {
-    const facts = await findInSite([{ path: 'contact.html', html: FORMS }]);
+    const facts = await findInHtmlSite([{ path: 'contact.html', html: FORMS }]);
     expect(facts.forms.map((form) => form.purpose)).toEqual(['contact', 'newsletter', 'newsletter', 'search', 'login', 'signup', 'coupon', 'checkout', 'other']);
     expect(facts.forms.map((form) => form.id)).toEqual(['form-1', 'form-2', 'form-3', 'form-4', 'form-5', 'form-6', 'form-7', 'form-8', 'form-9']);
     expect(facts.forms[0]).toEqual({
@@ -273,7 +273,7 @@ describe('forms', () => {
 
 describe('the cart', () => {
   it('names the cart, checkout and thank-you pages by name or title', async () => {
-    const facts = await findInSite([
+    const facts = await findInHtmlSite([
       { path: 'index.html', html: html('Home', '<p>Hi</p>') },
       { path: 'basket.html', html: html('Your items', '<p>Items</p>') },
       { path: 'pay.html', html: html('Checkout', '<p>Pay</p>') },
@@ -283,7 +283,7 @@ describe('the cart', () => {
   });
 
   it('says null when there is no cart, even with a thank-you page', async () => {
-    const facts = await findInSite([
+    const facts = await findInHtmlSite([
       { path: 'index.html', html: html('Home', '<p>Hi</p>') },
       { path: 'thanks.html', html: html('Thank you for writing', '<p>Soon</p>') },
     ]);
@@ -309,7 +309,7 @@ const FEATURE_PAGE = html(
 
 describe('features', () => {
   it('reports each kind once, with its detail and pages', async () => {
-    const facts = await findInSite([
+    const facts = await findInHtmlSite([
       { path: 'checkout.html', html: FEATURE_PAGE },
       { path: 'other.html', html: html('Other', '<script src="js/bootstrap.bundle.min.js"></script><script>go()</script>') },
       { path: 'data.html', html: html('Data', '<script type="application/ld+json">{"@type":"Organization"}</script>') },
@@ -351,7 +351,7 @@ describe('features', () => {
 
 describe('links that lead nowhere', () => {
   it('names each once by its text, aria-label or icon, on the first page it is met', async () => {
-    const facts = await findInSite(SITE);
+    const facts = await findInHtmlSite(SITE);
     expect(facts.links).toEqual([
       { id: 'link-1', page: 'index.html', text: 'Learn more' },
       { id: 'link-2', page: 'index.html', text: 'Careers' },
@@ -381,7 +381,7 @@ describe('the template’s words are data', () => {
   );
 
   it('cleans every word and never puts one in an id', async () => {
-    const facts = await findInSite([{ path: 'index.html', html: page }]);
+    const facts = await findInHtmlSite([{ path: 'index.html', html: page }]);
     const json = JSON.stringify(facts);
     // eslint-disable-next-line no-control-regex -- control characters are what must not be there
     expect(json).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/);
@@ -412,7 +412,7 @@ describe('the template’s words are data', () => {
 
 describe('factsText', () => {
   it('writes one compact line per fact', async () => {
-    const facts = await findInSite([...SITE, { path: 'contact.html', html: FORMS }, { path: 'cart.html', html: html('Cart', '<p>Cart</p>') }]);
+    const facts = await findInHtmlSite([...SITE, { path: 'contact.html', html: FORMS }, { path: 'cart.html', html: html('Cart', '<p>Cart</p>') }]);
     const lines = factsText(facts, 100_000).split('\n');
     expect(lines[0]).toBe('Pages: index.html "Home" | shop.html "Shop" | about.html "About us" | pricing.html "Pricing" | blog/index.html "Blog" | contact.html "Contact" | cart.html "Cart"');
     expect(lines).toContain(
@@ -430,7 +430,7 @@ describe('factsText', () => {
 
   it('keeps within maxChars, cutting whole lines and saying how many', async () => {
     const many = html('Links', Array.from({ length: 150 }, (_, k) => `<a href="#">Dead link number ${String(k)}</a>`).join(''));
-    const facts = await findInSite([...SITE, { path: 'links.html', html: many }]);
+    const facts = await findInHtmlSite([...SITE, { path: 'links.html', html: many }]);
     const full = factsText(facts, 1_000_000);
     expect(full).not.toContain('more lines cut');
     for (const max of [200, 777, 2000]) {
@@ -451,10 +451,10 @@ describe('factsText', () => {
 describe('the event loop', () => {
   it('stops between pages when its signal is aborted', async () => {
     const controller = new AbortController();
-    const run = findInSite(SITE, { signal: controller.signal });
+    const run = findInHtmlSite(SITE, { signal: controller.signal });
     controller.abort();
     await expect(run).rejects.toMatchObject({ name: 'AbortError' });
-    await expect(findInSite(SITE, { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(findInHtmlSite(SITE, { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('lets a timer tick while nine large pages are found', async () => {
@@ -466,7 +466,7 @@ describe('the event loop', () => {
     }, 5);
     const started = Date.now();
     try {
-      const facts = await findInSite(pages);
+      const facts = await findInHtmlSite(pages);
       expect(facts.blocks[0]?.count).toBe(9 * 1500);
     } finally {
       clearInterval(timer);

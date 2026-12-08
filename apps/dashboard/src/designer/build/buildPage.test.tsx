@@ -662,7 +662,7 @@ describe('the build page', () => {
 
     // What is plainly neither kind is said at once, and nothing is sent for it.
     fireEvent.drop(screen.getByRole('textbox', { name: 'Message to Adminium Designer' }), { dataTransfer: { files: [new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })], types: ['Files'] } });
-    expect(screen.getByRole('alert').textContent).toBe('Only a picture (PNG, JPEG, WebP or GIF), a CSV file, a font (.woff2), a Markdown file (.md), an HTML or a CSS file, or a site template (.zip) can be attached.');
+    expect(screen.getByRole('alert').textContent).toBe('Only a picture (PNG, JPEG, WebP or GIF), a CSV file, a font (.woff2), a Markdown file (.md), an HTML or a CSS file, or an HTML site (.zip) can be attached.');
 
     // A font of the person's own goes with the message too, known by its name where the browser gives no type; one too large for a font is said at once.
     await userEvent.upload(input, new File(['wOF2'], 'Brand Sans.woff2', { type: '' }));
@@ -792,7 +792,7 @@ describe('the build page', () => {
   it('asks the template plan on its card, and sends the plan as it stands', async () => {
     stored = [ev(1, { kind: 'turn-started', text: 'Build it from my template.' }), ev(1, { kind: 'card', card: { ...BAKERY_PLAN, id: 't1' } })];
     await open();
-    const card = await screen.findByRole('group', { name: 'Your template, as an app' });
+    const card = await screen.findByRole('group', { name: 'Your HTML site, as an app' });
     expect(card.dataset['cardId']).toBe('t1');
     expect(card.textContent).toContain('From harbor-bakery: 5 tables, 2 forms, 3 things to decide, 6 links to fill.');
     await userEvent.click(within(card).getByRole('button', { name: 'Review the plan…' }));
@@ -819,11 +819,11 @@ describe('the build page', () => {
     stored = [
       ev(1, { kind: 'turn-started', text: 'Build it from my template.' }),
       ev(1, { kind: 'card', card: { ...BAKERY_PLAN, id: 't1' } }),
-      ev(1, { kind: 'card-answered', id: 't1', value: { type: 'template-plan', tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' }, links: {}, takeOutEmpty: true, added: [] } }),
+      ev(1, { kind: 'card-answered', id: 't1', value: { type: 'html-plan', tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' }, links: {}, takeOutEmpty: true, added: [] } }),
       ev(1, { kind: 'turn-finished', outcome: 'done' }),
     ];
     await open();
-    const card = await screen.findByRole('group', { name: 'Your template, as an app, answered' });
+    const card = await screen.findByRole('group', { name: 'Your HTML site, as an app, answered' });
     expect(card.textContent).toContain('Built: 4 tables, 2 forms. Replaced: Card payments, Search, and Chat widget. Left out: nothing.');
     expect(within(card).queryByRole('button')).toBeNull();
   });

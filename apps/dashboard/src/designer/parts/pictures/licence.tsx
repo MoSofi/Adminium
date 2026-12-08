@@ -44,7 +44,7 @@ export function badgeName(badge: LicenceBadge, source: string): string {
     case 'own':
       return t('designer:pictureDialog.badge.own', 'Your picture');
     case 'template':
-      return t('designer:pictureDialog.badge.template', 'From your template');
+      return t('designer:pictureDialog.badge.template', 'Came with your HTML site');
     case 'made':
       return t('designer:pictureDialog.badge.made', 'Made with AI');
   }
@@ -64,7 +64,7 @@ export function badgeSentence(badge: LicenceBadge, source: string): string | nul
     case 'own':
       return null;
     case 'template':
-      return t('designer:pictureDialog.sentence.template', 'Its licence is the template’s. Check the template’s licence file.');
+      return t('designer:pictureDialog.sentence.template', 'Its licence is the HTML site’s. Check the HTML site’s licence file.');
     case 'made':
       return t('designer:pictureDialog.sentence.made', 'Made with AI from words. Check the service’s terms before you sell it as it is.');
   }

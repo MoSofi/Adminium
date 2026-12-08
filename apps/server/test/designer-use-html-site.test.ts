@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Building from a site template with `use_site`: the plan first, then the template into the side.
+ * Building from an HTML site with `use_html_site`: the plan first, then the template into the side.
  *
  * Nothing of the template is written before the person approves a plan on its card, and only for the very
  * template it was made for. Then the template's files come in under `src/site/`, its pages become screens,
@@ -22,13 +22,13 @@ import { designIssues } from '../src/project/apps/design-check.js';
 import { sideBuildDir } from '../src/project/apps/side-build.js';
 import { createSkills } from '../src/designer/skills.js';
 import type { DesignerSession } from '../src/designer/session-store.js';
-import { judgeSite, type SiteEntry } from '../src/designer/site/judge.js';
+import { judgeHtmlSite, type HtmlSiteEntry } from '../src/designer/html-import/judge.js';
 import { picturesState, prepareFills, writeFills } from '../src/designer/pictures-apply.js';
 import { readSpots } from '../src/designer/spots.js';
-import { approvedAll, planFor, readTemplatePlan, writeTemplatePlan, type TemplatePlanAnswer, type TemplatePlanFile } from '../src/designer/site/template-plan.js';
-import { notFoundLine, PLAN_GUIDE, seenInSite, SMALL_WINDOW_SENTENCE } from '../src/designer/site/plan-step.js';
-import { nameFits, nameInTitles, titleOf } from '../src/designer/site/template-name.js';
-import { pageRoutes } from '../src/designer/site/use-site.js';
+import { approvedAll, planFor, readHtmlPlan, writeHtmlPlan, type HtmlPlanAnswer, type HtmlPlanFile } from '../src/designer/html-import/plan.js';
+import { notFoundLine, PLAN_GUIDE, seenInHtmlSite, SMALL_WINDOW_SENTENCE } from '../src/designer/html-import/plan-step.js';
+import { nameFits, nameInTitles, titleOf } from '../src/designer/html-import/name.js';
+import { pageRoutes } from '../src/designer/html-import/use-html-site.js';
 import type { DesignerTool, ToolContext } from '../src/designer/tool-types.js';
 import { createDesignerTools } from '../src/designer/tools.js';
 import { runCli } from '../src/cli/run.js';
@@ -59,11 +59,11 @@ const INDEX = `${HEAD('Furni')}<body class="home"><nav><a href="index.html">Home
 </body></html>`;
 const SHOP = `${HEAD('Shop')}<body><div class="row">${card('Nordic Chair', '$50.00', 'images/chair.png')}${card('Kruzo Chair', '$78.00', 'images/kruzo.png')}</div><a href="index.html">Back home</a></body></html>`;
 
-const at = (path: string, data: string | Buffer): SiteEntry => {
+const at = (path: string, data: string | Buffer): HtmlSiteEntry => {
   const bytes = typeof data === 'string' ? Buffer.from(data) : data;
   return { path, size: bytes.length, type: 'file', read: async () => bytes };
 };
-const SITE: SiteEntry[] = [
+const SITE: HtmlSiteEntry[] = [
   at('index.html', INDEX),
   at('shop.html', SHOP),
   at('about.htm', `${HEAD('About')}<body><p>About us</p><a href="about.html">Same name</a></body></html>`),
@@ -127,8 +127,8 @@ const make = (): void => {
   );
 };
 const useSite = (input: Record<string, unknown>) => {
-  const found = tools.find((candidate) => candidate.name === 'use_site');
-  if (found === undefined) throw new Error('no use_site in this session');
+  const found = tools.find((candidate) => candidate.name === 'use_html_site');
+  if (found === undefined) throw new Error('no use_html_site in this session');
   return found.run(input, context());
 };
 const app = (path: string): string => join(root, 'apps', 'repairs', path);
@@ -142,7 +142,7 @@ beforeEach(async () => {
   deps.runProcess = () => ({ status: 0, stdout: '' });
   expect(await runCli(['app', 'new', 'repairs', '--customer'], { io, deps }), io.stderr()).toBe(0);
   attachments = createAttachments(root);
-  site = attachments.addSite(session.id, { label: 'furni', judged: await judgeSite('furni.zip', SITE) }).attachment.id;
+  site = attachments.addSite(session.id, { label: 'furni', judged: await judgeHtmlSite('furni.zip', SITE) }).attachment.id;
   asked = [];
   answers = [];
   window = 160_000;
@@ -168,19 +168,19 @@ const PLAN = {
   links: [{ id: 'link-1', label: '“Learn more” on Home' }],
   roles: [{ role: 'staff', tables: ['products', 'subscribers'] }],
 };
-const approve = (overrides: Partial<TemplatePlanAnswer> = {}) => (request: CardRequest): CardAnswer => {
-  const offered = request as Extract<CardRequest, { type: 'template-plan' }>;
-  return { type: 'template-plan', tables: offered.tables.map((table) => table.table), decisions: {}, links: { 'link-1': '' }, takeOutEmpty: true, added: offered.added.map((item) => item.id), ...overrides };
+const approve = (overrides: Partial<HtmlPlanAnswer> = {}) => (request: CardRequest): CardAnswer => {
+  const offered = request as Extract<CardRequest, { type: 'html-plan' }>;
+  return { type: 'html-plan', tables: offered.tables.map((table) => table.table), decisions: {}, links: { 'link-1': '' }, takeOutEmpty: true, added: offered.added.map((item) => item.id), ...overrides };
 };
 
 describe('the first call, with the attachment alone', () => {
   it('says what the template holds, as data, and how to make the plan, and writes nothing', async () => {
     const done = await useSite({ attachment: site });
     expect(done.isError).toBeUndefined();
-    expect(done.content).toContain('DATA from the person\'s site template');
+    expect(done.content).toContain('DATA from the person\'s HTML site');
     expect(done.content).toMatch(/block-1/);
     expect(done.content).toMatch(/form-1/);
-    expect(done.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(done.content).toContain('call use_html_site again with the same attachment and "plan"');
     expect(asked).toEqual([]);
     expect(existsSync(side('site'))).toBe(false);
     expect(existsSync(app('template-plan.json'))).toBe(false);
@@ -228,7 +228,7 @@ describe('the plan', () => {
     expect(asked).toEqual([]);
     // Found: an id the server gave, words of a page (whatever their case or spacing), a placeholder in the markup.
     for (const seen of ['form-1', 'block-1', 'link-1', 'modern   INTERIOR', 'Your email', 'Learn more']) {
-      answers.push({ type: 'template-plan', tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' });
+      answers.push({ type: 'html-plan', tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' });
       const fine = await useSite({ attachment: site, plan: { report: [row(seen)] } });
       expect(fine.isError, `${seen}: ${fine.content}`).toBeUndefined();
     }
@@ -237,8 +237,8 @@ describe('the plan', () => {
   it('finds what a row saw in a page’s text, its markup and its comments, with entities and quotes read as a person reads them', () => {
     const pages = [{ html: '<!-- Please add a loyalty points scheme --><p>Tea &amp; cake, &#8220;fresh&#8221; daily</p><input placeholder="Search the shop…"><a class="pay-with-paypal">Pay</a>' }];
     const ids = new Set(['feature-1']);
-    for (const seen of ['feature-1', 'Tea & cake', '"fresh" daily', 'loyalty points scheme', 'Search the shop...', 'search the shop…', 'pay-with-paypal']) expect(seenInSite(seen, ids, pages), seen).toBe(true);
-    for (const seen of ['feature-2', 'Card or PayPal payment', 'Search products', 'ab', '   ']) expect(seenInSite(seen, ids, pages), seen).toBe(false);
+    for (const seen of ['feature-1', 'Tea & cake', '"fresh" daily', 'loyalty points scheme', 'Search the shop...', 'search the shop…', 'pay-with-paypal']) expect(seenInHtmlSite(seen, ids, pages), seen).toBe(true);
+    for (const seen of ['feature-2', 'Card or PayPal payment', 'Search products', 'ab', '   ']) expect(seenInHtmlSite(seen, ids, pages), seen).toBe(false);
   });
 
   it('is told, with what was found, what the server did not find, as the server’s own word outside the template’s data', async () => {
@@ -258,7 +258,7 @@ describe('the plan', () => {
     const checkout = `<form method="post" action="#">${field('name', 'Full name')}${field('email', 'Email')}${field('address', 'Delivery address')}${field('postcode', 'Postcode')}<button>Place order</button></form>`;
     const shop = attachments.addSite(session.id, {
       label: 'pots',
-      judged: await judgeSite('pots.zip', [
+      judged: await judgeHtmlSite('pots.zip', [
         at('index.html', `${HEAD('Pots')}<body><h1>Pots</h1><a href="cart.html">Basket</a></body></html>`),
         at('cart.html', `${HEAD('Your basket')}<body><h1>Your basket</h1>${checkout}</body></html>`),
         // The same fields on a page that is no basket: a form the finder also calls a checkout, and no order.
@@ -284,7 +284,7 @@ describe('the plan', () => {
     expect(asked).toEqual([]);
     // As the guide asks: the order, its lines, the product and the quantity. A form that is no basket's is left alone,
     // whatever the finder called it; so are names that only look like sums.
-    const later = { type: 'template-plan' as const, tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' };
+    const later = { type: 'html-plan' as const, tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' };
     answers.push(later);
     const sound = await useSite({
       attachment: shop,
@@ -316,8 +316,8 @@ describe('the plan', () => {
   it('is asked on one card with the server’s own counts and what the project needs added, and its changes approve nothing', async () => {
     answers.push((request) => ({ ...approve()(request), changes: 'Keep Categories as fixed text.' }) as CardAnswer);
     const done = await useSite({ attachment: site, plan: PLAN });
-    const shown = asked[0] as Extract<CardRequest, { type: 'template-plan' }>;
-    expect(shown.type).toBe('template-plan');
+    const shown = asked[0] as Extract<CardRequest, { type: 'html-plan' }>;
+    expect(shown.type).toBe('html-plan');
     expect(shown.site).toMatchObject({ attachment: site, name: 'furni', pages: 4 });
     expect(shown.forms[0]).toMatchObject({ table: 'subscribers', tableLabel: 'Subscribers' });
     // The template's Google font is offered with what the screens are built with: the app carries it.
@@ -334,8 +334,8 @@ describe('the plan', () => {
     answers.push(approve({ tables: ['products'], decisions: { payments: 'leave' }, links: { 'link-1': 'https://furni.example/about' } }));
     const done = await useSite({ attachment: site, plan: PLAN });
     expect(done.isError, done.content).toBeUndefined();
-    expect(asked.map((request) => request.type)).toEqual(['template-plan']);
-    const kept = readTemplatePlan(root, 'repairs');
+    expect(asked.map((request) => request.type)).toEqual(['html-plan']);
+    const kept = readHtmlPlan(root, 'repairs');
     expect(kept?.site).toMatchObject({ attachment: site, name: 'furni', sha256: attachments.find(session.id, site)?.sha256 });
     expect(kept?.answer).toMatchObject({ tables: ['products'], decisions: { payments: 'leave' }, links: { 'link-1': 'https://furni.example/about' } });
     expect(kept?.approved.access).toEqual([
@@ -378,22 +378,22 @@ describe('the plan', () => {
     // A plan sent again changes nothing: the approved one stands.
     await useSite({ attachment: site, plan: { ...PLAN, tables: [] } });
     expect(asked).toEqual([]);
-    expect(readTemplatePlan(root, 'repairs')?.plan.tables).toHaveLength(2);
+    expect(readHtmlPlan(root, 'repairs')?.plan.tables).toHaveLength(2);
   });
 
   it('is asked again for a different template', async () => {
     answers.push(approve());
     await useSite({ attachment: site, plan: PLAN });
-    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`)]) }).attachment.id;
+    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeHtmlSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`)]) }).attachment.id;
     make();
     const first = await useSite({ attachment: other });
-    expect(first.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(first.content).toContain('call use_html_site again with the same attachment and "plan"');
     answers.push(approve());
     await useSite({ attachment: other, plan: { report: [] } });
-    expect(asked.at(-1)?.type).toBe('template-plan');
+    expect(asked.at(-1)?.type).toBe('html-plan');
     // An empty plan never takes the place of one with something on it: the app is still built by the first, and the
     // second is kept beside it, so it is not asked again (seen 2026-11-26: an empty plan replaced the approved one).
-    const kept = readTemplatePlan(root, 'repairs');
+    const kept = readHtmlPlan(root, 'repairs');
     expect(kept?.site.name).toBe('furni');
     expect(kept?.plan.tables).toHaveLength(2);
     expect(kept?.others?.map((entry) => entry.site.name)).toEqual(['corner-cafe']);
@@ -405,11 +405,11 @@ describe('the plan', () => {
   it('keeps what an earlier plan approved when another template’s plan becomes the one the app is built by', async () => {
     answers.push(approve());
     await useSite({ attachment: site, plan: PLAN });
-    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`)]) }).attachment.id;
+    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeHtmlSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`)]) }).attachment.id;
     make();
-    answers.push((request) => ({ ...(approve()(request) as TemplatePlanAnswer), links: {} }));
+    answers.push((request) => ({ ...(approve()(request) as HtmlPlanAnswer), links: {} }));
     await useSite({ attachment: other, plan: { tables: [{ table: 'dishes', label: 'Dishes', columns: [{ column: 'name', label: 'name' }], madeUp: 2, publicRead: ['name'] }], roles: [{ role: 'staff', tables: ['dishes'] }] } });
-    const kept = readTemplatePlan(root, 'repairs') as TemplatePlanFile;
+    const kept = readHtmlPlan(root, 'repairs') as HtmlPlanFile;
     expect(kept.site.name).toBe('corner-cafe');
     expect(kept.others?.map((entry) => entry.site.name)).toEqual(['furni']);
     // The check before going live reads every plan the person approved: nothing of the first is "not on the plan".
@@ -419,9 +419,9 @@ describe('the plan', () => {
     // The first template again, with a narrower answer, replaces its own plan whole: its old yes does not outlive it.
     answers.push(approve({ tables: [] }));
     expect(planFor(root, 'repairs', kept.others?.[0]?.site.sha256 ?? '', 'customer')?.site.name).toBe('furni');
-    writeTemplatePlan(root, 'repairs', { ...kept, others: [] });
+    writeHtmlPlan(root, 'repairs', { ...kept, others: [] });
     await useSite({ attachment: site, plan: PLAN });
-    const again = readTemplatePlan(root, 'repairs') as TemplatePlanFile;
+    const again = readHtmlPlan(root, 'repairs') as HtmlPlanFile;
     expect(again.site.name).toBe('furni');
     expect(approvedAll(again).access.map((entry) => `${entry.table}:${entry.methods.join()}`)).toEqual(['subscribers:POST', 'dishes:GET']);
   });
@@ -596,7 +596,7 @@ describe('what a second call never loses', () => {
   it('drops what another template brought in, unchanged, when a new one comes; keeps what the person changed or added', async () => {
     writeFileSync(side('site/notes.css'), '.added-by-me{}\n');
     writeFileSync(side('site/images/bg.png'), png(10, 10, 'changed by me'));
-    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`), at('css/style.css', '.cafe{}')]) }).attachment.id;
+    const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeHtmlSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`), at('css/style.css', '.cafe{}')]) }).attachment.id;
     make();
     answers.push(approve());
     await useSite({ attachment: other, plan: { report: [] } });
@@ -628,7 +628,7 @@ describe('a first call into a side that already has screens', () => {
 describe('a page’s own stylesheet', () => {
   it('copies what its <style> imports, and two pages’ styles never share one file', async () => {
     const styled = (body: string): string => `<!doctype html><html><head><title>S</title><style>@import url("css/extra.css"); .x{color:red}</style></head><body>${body}</body></html>`;
-    const other = attachments.addSite(session.id, { label: 'styled', judged: await judgeSite('styled.zip', [at('a.html', styled('<p>a</p>')), at('a.htm', styled('<p>b</p>')), at('css/extra.css', '.extra{margin:0}')]) }).attachment.id;
+    const other = attachments.addSite(session.id, { label: 'styled', judged: await judgeHtmlSite('styled.zip', [at('a.html', styled('<p>a</p>')), at('a.htm', styled('<p>b</p>')), at('css/extra.css', '.extra{margin:0}')]) }).attachment.id;
     make();
     answers.push(approve());
     await useSite({ attachment: other, plan: { report: [] } });
@@ -643,7 +643,7 @@ describe('a page’s own stylesheet', () => {
 describe('a page too deep or too wide to convert in one go', () => {
   it('is converted, or listed, and never stops the other pages', async () => {
     const wide = `<!doctype html><html><head><title>W</title></head><body><div>${'<br>'.repeat(130_000)}</div></body></html>`;
-    const big = attachments.addSite(session.id, { label: 'wide', judged: await judgeSite('wide.zip', [at('index.html', `${HEAD('Home')}<body><h1>Home</h1></body></html>`), at('wide.html', wide)]) }).attachment.id;
+    const big = attachments.addSite(session.id, { label: 'wide', judged: await judgeHtmlSite('wide.zip', [at('index.html', `${HEAD('Home')}<body><h1>Home</h1></body></html>`), at('wide.html', wide)]) }).attachment.id;
     make();
     answers.push(approve());
     const done = await useSite({ attachment: big, plan: { report: [] } });
@@ -677,7 +677,7 @@ describe('the name of an app made from a template', () => {
     expect(nameFits('Fernhill Pottery', 'Fernhill Ceramics', 'Make an app from it.')).toBe(false);
     expect(nameFits('Ceramics Shop', 'Fernhill Ceramics', '')).toBe(false);
     expect(nameFits('Site Studio', 'Fernhill Ceramics', 'Make an app from it.')).toBe(false);
-    expect(nameFits('Site App', 'Fernhill Ceramics', 'Make an app from this site template.')).toBe(false);
+    expect(nameFits('Site App', 'Fernhill Ceramics', 'Make an app from this HTML site.')).toBe(false);
     expect(nameFits('Anna Flowers', 'Shopwise', 'A shop for Anna’s flowers from this template.')).toBe(true);
   });
 
@@ -709,7 +709,7 @@ describe('the name of an app made from a template', () => {
     expect((await nameApp('Site Studio')).label).toBe('Named the app Site Studio');
     // A template whose pages all name the business.
     const other = 'ds_000000000000000000000001';
-    attachments.addSite(other, { label: 'fernhill', judged: await judgeSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>x</p></body></html>`))) });
+    attachments.addSite(other, { label: 'fernhill', judged: await judgeHtmlSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>x</p></body></html>`))) });
     named.length = 0;
     const told = await nameApp('Site Studio', other);
     expect(told.isError).toBeUndefined();
@@ -725,13 +725,13 @@ describe('the name of an app made from a template', () => {
     expect(named).toEqual(['Site Studio']);
     // The server's own note about the attached file is not the person's words: "customer" in it makes no name theirs.
     const fourth = 'ds_000000000000000000000003';
-    attachments.addSite(fourth, { label: 'fernhill', judged: await judgeSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>x</p></body></html>`))) });
-    said.note = '\n\nAttached: a site template (fernhill). Its pages become the customer side of an app.';
+    attachments.addSite(fourth, { label: 'fernhill', judged: await judgeHtmlSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>x</p></body></html>`))) });
+    said.note = '\n\nAttached: an HTML site (fernhill). Its pages become the customer side of an app.';
     expect((await nameApp('Customer Portal', fourth)).label).toBe('Read the template\'s own name first');
     said.note = '';
     // A name of the business, or one the person asked for, is taken at once.
     const third = 'ds_000000000000000000000002';
-    attachments.addSite(third, { label: 'fernhill', judged: await judgeSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>y</p></body></html>`))) });
+    attachments.addSite(third, { label: 'fernhill', judged: await judgeHtmlSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>y</p></body></html>`))) });
     expect((await nameApp('Fernhill Ceramics', third)).label).toBe('Named the app Fernhill Ceramics');
   });
 });
@@ -740,7 +740,7 @@ describe('the plan before the app, in a session that holds a template', () => {
   // A new app this session made, never applied: the furni zip is attached, no plan is approved.
   const fresh = { ...session, createdApp: true, version: null } as DesignerSession;
   const TABLE = JSON.stringify({ ref: 'products', columns: [{ ref: 'name', type: 'text' }] });
-  const NOT_YET = 'Not yet: this session holds a site template, and its plan comes first.\nThe person has not approved a plan for it.';
+  const NOT_YET = 'Not yet: this session holds an HTML site, and its plan comes first.\nThe person has not approved a plan for it.';
   let transcript: { turn: number; message: { role: string; content: Record<string, unknown>[] } }[];
   const mine = (): DesignerTool[] =>
     createDesignerTools(
@@ -766,7 +766,7 @@ describe('the plan before the app, in a session that holds a template', () => {
       // Every call of the reply gets the same answer: none of a batch is half written.
       expect(said.isError, `${name}: ${said.content}`).toBe(true);
       expect(said.content).toContain(NOT_YET);
-      expect(said.content).toContain('call use_site with the attachment');
+      expect(said.content).toContain('call use_html_site with the attachment');
     }
     expect(existsSync(app('manifest/tables/products.json'))).toBe(false);
     expect(readFileSync(app('manifest/tables/items.json'), 'utf8')).toBe(before);
@@ -788,16 +788,16 @@ describe('the plan before the app, in a session that holds a template', () => {
     expect(existsSync(app('manifest/tables/products.json'))).toBe(true);
   });
 
-  it('is not said once use_site was answered, with a plan kept, for an app that was applied, or with no template to plan', async () => {
+  it('is not said once use_html_site was answered, with a plan kept, for an app that was applied, or with no template to plan', async () => {
     const write = (as?: DesignerSession) => call('write_file', { path: 'apps/repairs/manifest/tables/products.json', content: TABLE }, as);
-    // use_site answered (the plan was proposed, sent back, or this model cannot build from a template): the model knows.
+    // use_html_site answered (the plan was proposed, sent back, or this model cannot build from a template): the model knows.
     transcript = [
-      { turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_site', input: {} }] } },
+      { turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_html_site', input: {} }] } },
       { turn: 1, message: { role: 'user', content: [{ type: 'tool_result', callId: 'u1', content: 'What the template holds…' }] } },
     ];
     expect((await write()).isError).toBeUndefined();
-    // A use_site call of this very reply, not answered yet, is no answer: the writes beside it are still held.
-    transcript = [{ turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_site', input: {} }] } }];
+    // A use_html_site call of this very reply, not answered yet, is no answer: the writes beside it are still held.
+    transcript = [{ turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_html_site', input: {} }] } }];
     expect((await write()).isError).toBe(true);
     transcript = [];
     // An app that was there before, or was applied: what it lets strangers do is asked by the card before it goes live.
@@ -836,7 +836,7 @@ describe('a page and its stylesheet, attached one by one', () => {
     answers.push(approve({ links: {} }));
     await useSite({ attachment: page, plan: { forms: [{ form: 'form-1', label: 'Newsletter', table: 'subscribers', writable: ['email'] }] } });
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatchObject({ type: 'template-plan', site: { name: 'index', pages: 1, files: 2 } });
+    expect(asked[0]).toMatchObject({ type: 'html-plan', site: { name: 'index', pages: 1, files: 2 } });
     // The stylesheet goes where the page names it, and comes in with the page.
     expect(readFileSync(side('site/css/style.css'), 'utf8')).toContain('.hero');
     expect(readFileSync(side('site/index.css'), 'utf8')).toContain('"./css/style.css"');
@@ -845,7 +845,7 @@ describe('a page and its stylesheet, attached one by one', () => {
     const again = await useSite({ attachment: sheet });
     expect(again.isError, again.content).toBeUndefined();
     expect(asked).toEqual([]);
-    const kept = readTemplatePlan(root, 'repairs');
+    const kept = readHtmlPlan(root, 'repairs');
     expect(kept?.plan.forms).toHaveLength(1);
     expect(kept?.others).toBeUndefined();
   });
@@ -853,7 +853,7 @@ describe('a page and its stylesheet, attached one by one', () => {
   it('says in the message that they are one template, by counts and never by a name', () => {
     const note = attachmentNote(attachments, session.id, [page, sheet]);
     expect(note).toContain('The pages and stylesheets attached to this session are one template: that one call brings them all in, by one plan.');
-    expect(note).toContain('call use_site once, with the page, and this stylesheet comes in with it. Never call use_site with the stylesheet by itself.');
+    expect(note).toContain('call use_html_site once, with the page, and this stylesheet comes in with it. Never call use_html_site with the stylesheet by itself.');
     for (const word of ['style.css', 'index.html', 'Fernhill']) expect(note).not.toContain(word);
   });
 });
@@ -882,8 +882,8 @@ describe('a stylesheet by itself', () => {
     const done = await useSite({ attachment: sheet });
     expect(done.isError, done.content).toBeUndefined();
     expect(asked).toEqual([]);
-    expect(readTemplatePlan(root, 'repairs')?.site.name).toBe('furni');
-    expect(readTemplatePlan(root, 'repairs')?.others).toBeUndefined();
+    expect(readHtmlPlan(root, 'repairs')?.site.name).toBe('furni');
+    expect(readHtmlPlan(root, 'repairs')?.others).toBeUndefined();
     // The template's own files and screens are where they were, and the new stylesheet loads after them.
     for (const kept of ['site/css/style.css', 'site/images/chair.png', 'pages/index.tsx', 'pages/shop.tsx']) expect(existsSync(side(kept)), kept).toBe(true);
     const index = readFileSync(side('site/index.css'), 'utf8');
@@ -906,9 +906,9 @@ describe('the side a plan is for', () => {
   it('is kept with it: another side asks for its own plan, and add_side of another side asks as ever', async () => {
     answers.push(approve());
     await useSite({ attachment: site, plan: PLAN });
-    expect(readTemplatePlan(root, 'repairs')?.side).toBe('customer');
+    expect(readHtmlPlan(root, 'repairs')?.side).toBe('customer');
     const staff = await useSite({ attachment: site, side: 'staff' });
-    expect(staff.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(staff.content).toContain('call use_html_site again with the same attachment and "plan"');
   });
 
   it('asks no style fonts for an app whose every side follows its template', async () => {
@@ -939,7 +939,7 @@ describe('what is refused', () => {
 
   it('a page too large to be a screen is listed, and the others are still built', async () => {
     const huge = `${HEAD('Big')}<body>${'<p>x</p>'.repeat(60_000)}</body></html>`;
-    const big = attachments.addSite(session.id, { label: 'big', judged: await judgeSite('big.zip', [...SITE.filter((entry) => entry.path !== 'about.htm'), at('big.html', huge)]) }).attachment.id;
+    const big = attachments.addSite(session.id, { label: 'big', judged: await judgeHtmlSite('big.zip', [...SITE.filter((entry) => entry.path !== 'about.htm'), at('big.html', huge)]) }).attachment.id;
     make();
     answers.push(approve());
     const done = await useSite({ attachment: big, plan: PLAN });

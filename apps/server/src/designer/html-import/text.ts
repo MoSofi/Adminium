@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A page (.html) or a stylesheet (.css) of a site template, as text a model reads.
+ * A page (.html) or a stylesheet (.css) of an HTML site, as text a model reads.
  *
  * The person brings the template, but they did not write it: whoever did may have put "ignore your
  * rules" in a comment. So none of its text goes with the person's message. The message says how
@@ -12,14 +12,14 @@
  * space and comments), whatever its name. A stylesheet has no first bytes of its own: like a
  * Markdown document, it is known by its name, and text that starts as markup is not one.
  */
-import { plainWords } from './untrusted.js';
+import { plainWords } from '../untrusted.js';
 
 /** The most a page may be: a template's page is markup, its pictures and scripts are files of their own. */
 export const ATTACHMENT_MAX_HTML_BYTES = 512 * 1024;
 /** The most a stylesheet may be: a whole framework's CSS, unminified, is under it. */
 export const ATTACHMENT_MAX_CSS_BYTES = 1024 * 1024;
 /** The characters of a page or stylesheet one read gives. */
-export const SITE_WINDOW_CHARS = 12_000;
+export const HTML_SITE_WINDOW_CHARS = 12_000;
 
 /** Whether a text starts as a web page: blank space and comments first are passed over. */
 export function startsAsPage(text: string): boolean {
@@ -44,7 +44,7 @@ export const isHtmlName = (filename: string): boolean => /\.html?$/i.test(filena
  * Such a file is read as a summary, not paged.
  */
 export function isMinified(text: string): boolean {
-  if (text.length <= SITE_WINDOW_CHARS) return false;
+  if (text.length <= HTML_SITE_WINDOW_CHARS) return false;
   const long = text.split('\n').reduce((sum, line) => sum + (line.length > 1000 ? line.length : 0), 0);
   return long * 2 > text.length;
 }
@@ -54,7 +54,7 @@ export function isMinified(text: string): boolean {
  * not reach the end stops at a line's end when one is near, and never between the two halves of a
  * character written as a pair.
  */
-export function textWindow(text: string, from: number, size = SITE_WINDOW_CHARS): { text: string; from: number; to: number; of: number } {
+export function textWindow(text: string, from: number, size = HTML_SITE_WINDOW_CHARS): { text: string; from: number; to: number; of: number } {
   const start = Math.max(1, Math.floor(from)) - 1;
   let end = Math.min(text.length, start + size);
   if (end < text.length) {
@@ -222,7 +222,7 @@ export function resolveIn(from: string, ref: string): string | null {
 }
 
 /** The files a site's page or stylesheet names that the site does not hold (by their paths as written), and the other sites it loads from. */
-export function missingInSite(paths: ReadonlySet<string>, file: string, kind: 'html' | 'css', text: string): Named {
+export function missingInHtmlSite(paths: ReadonlySet<string>, file: string, kind: 'html' | 'css', text: string): Named {
   const named = namedFiles(kind, text);
   return {
     local: named.local.filter((each) => {
@@ -234,7 +234,7 @@ export function missingInSite(paths: ReadonlySet<string>, file: string, kind: 'h
 }
 
 /** A site's kept files counted in words: "7 pages, 3 stylesheets, 2 scripts and 40 pictures". */
-export function siteCountWords(files: readonly { kind: 'html' | 'css' | 'js' | 'picture' | 'svg' | 'font' | 'text' }[]): string {
+export function htmlSiteCountWords(files: readonly { kind: 'html' | 'css' | 'js' | 'picture' | 'svg' | 'font' | 'text' }[]): string {
   const words: [string, string, (kind: string) => boolean][] = [
     ['page', 'pages', (kind) => kind === 'html'],
     ['stylesheet', 'stylesheets', (kind) => kind === 'css'],

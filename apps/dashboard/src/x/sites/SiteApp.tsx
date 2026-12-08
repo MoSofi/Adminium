@@ -42,6 +42,7 @@ import { XFooter, XHeader } from '../Shell.js';
 import { fetchSite, type XSite } from './api.js';
 import { addressOf, pagePath, placeAt, rowPath, siteHeadOf, type SiteHead } from './address.js';
 import { needsOf, priceListKey, readNeeds, type SiteData } from './data.js';
+import { loadSiteFonts, rowPictureSrc, spotSrc } from './media.js';
 import { SiteForm } from './SiteForm.js';
 
 const NOBODY: XBusiness = { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
@@ -86,6 +87,8 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
           const head = pageHead(next.document, page, shown.language);
           document.title = head.title;
           document.documentElement.lang = head.language;
+          // Its faces, by the names its theme lists: a face that does not load falls back to the system's.
+          if (next.document.theme !== undefined) loadSiteFonts(place.head.app, next.document.theme);
           // The page's data, read beside the drawing: each element is drawn as its rows come.
           void readNeeds(place.head.app, needsOf(next.document, shown.page), shown.row).then(setRows);
         }
@@ -124,6 +127,11 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
             return held === undefined || held === null || Array.isArray(held) ? null : held;
           },
           form: (element, words) => ('entry' in element ? <SiteForm app={place.head.app} element={element} words={words} language={shown.language} /> : null),
+          picture: (picture, { alt }) => <img src={spotSrc(place.head.app, picture.src)} alt={alt} loading="lazy" decoding="async" />,
+          rowPicture: (entry, row, column, alt) => {
+            const src = rowPictureSrc(place.head.app, entry, row, column);
+            return src === null ? null : <img src={src} alt={alt} loading="lazy" decoding="async" />;
+          },
         }}
       />
     );

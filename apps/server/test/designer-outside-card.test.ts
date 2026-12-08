@@ -2,7 +2,7 @@
 /**
  * "Check this before it goes live", on a whole server over a real project, on every engine.
  *
- * In a session that holds words from outside (a site template, a page, a stylesheet, a Figma
+ * In a session that holds words from outside (an HTML site, a page, a stylesheet, a Figma
  * frame), what an app newly lets strangers do, or newly grants a role, is asked of the person
  * before the apply puts it on the server. What the last apply allowed is the measure; taking
  * access away is never asked; a change answered in a turn is not asked again in it; and what the
@@ -29,8 +29,8 @@ import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { ConnectionManager } from '../src/connections/manager.js';
 import { registerAdapters } from '../src/connections/register-adapters.js';
 import { createAttachments } from '../src/designer/attachments.js';
-import { judgeSite, type SiteEntry } from '../src/designer/site/judge.js';
-import type { TemplatePlanFile } from '../src/designer/site/template-plan.js';
+import { judgeHtmlSite, type HtmlSiteEntry } from '../src/designer/html-import/judge.js';
+import type { HtmlPlanFile } from '../src/designer/html-import/plan.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
@@ -335,16 +335,16 @@ const attachFigma = (desk: Desk): void => {
     imported: { source: 'figma', figma: { fileKey: 'AbCdEf123456', nodeId: '1:2', version: '42', frame: 'Contact' }, label: 'Contact (Figma)' },
   });
 };
-const entry = (path: string, text: string): SiteEntry => ({ path, size: Buffer.byteLength(text), type: 'file', read: async () => Buffer.from(text, 'utf8') });
+const entry = (path: string, text: string): HtmlSiteEntry => ({ path, size: Buffer.byteLength(text), type: 'file', read: async () => Buffer.from(text, 'utf8') });
 async function attachSite(desk: Desk): Promise<{ id: string; sha256: string }> {
-  const judged = await judgeSite('harbor.zip', [entry('index.html', PAGE), entry('css/site.css', 'body { margin: 0; }\n')]);
+  const judged = await judgeHtmlSite('harbor.zip', [entry('index.html', PAGE), entry('css/site.css', 'body { margin: 0; }\n')]);
   const { attachment } = files(desk).addSite(desk.id, { label: 'harbor', judged });
   return { id: attachment.id, sha256: attachment.sha256 };
 }
 
 /** A plan the person approved: the contact form's create on messages, and staff given the products. */
 function writePlan(desk: Desk, site: { id: string; sha256: string }): void {
-  const plan: TemplatePlanFile = {
+  const plan: HtmlPlanFile = {
     version: 1,
     site: { attachment: site.id, name: 'harbor', sha256: site.sha256 },
     at: new Date(0).toISOString(),

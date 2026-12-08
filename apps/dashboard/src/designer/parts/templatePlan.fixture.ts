@@ -2,13 +2,13 @@
 /** A template plan as the server sends it, for the card's tests and stories: the bakery of the comp. */
 import type { DesignerCard } from '../api.js';
 
-export type PlanCardFixture = Extract<DesignerCard, { type: 'template-plan' }>;
+export type PlanCardFixture = Extract<DesignerCard, { type: 'html-plan' }>;
 
 const columns = (...names: string[]): { column: string; label: string }[] => names.map((label) => ({ column: label.replaceAll(' ', '_'), label }));
 
 export const BAKERY_PLAN: PlanCardFixture = {
   id: 'plan-1',
-  type: 'template-plan',
+  type: 'html-plan',
   site: { attachment: 'att_00000000000000000001', name: 'harbor-bakery', pages: 9, files: 64 },
   tables: [
     { table: 'products', label: 'Products', columns: columns('name', 'price', 'picture', 'description', 'category', 'in stock', 'weight'), shownOn: ['Home', 'Menu', 'Product'], fromTemplate: 12, filler: 0, madeUp: 4, publicRead: ['name', 'price'] },

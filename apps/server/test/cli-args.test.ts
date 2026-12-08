@@ -138,10 +138,13 @@ describe('--help', () => {
 
 describe('help text is derived from the flag specs', () => {
   it.each(COMMANDS.map((command) => [command.name, command] as const))(
-    '%s documents every flag it accepts',
+    '%s documents every flag it accepts, but an old name it hides',
     (_name, command) => {
       const help = renderCommandHelp(command);
-      for (const flag of Object.keys(command.flags)) expect(help).toContain(`--${flag}`);
+      for (const [flag, spec] of Object.entries(command.flags)) {
+        if (spec.hidden === true) expect(help).not.toContain(`--${flag} `);
+        else expect(help).toContain(`--${flag}`);
+      }
     },
   );
 

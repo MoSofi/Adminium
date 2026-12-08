@@ -4721,6 +4721,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       cache: siteReads,
       secret: env.ADMINIUM_SECRET,
       writes: recordWrites,
+      storage,
     }),
   );
   // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).

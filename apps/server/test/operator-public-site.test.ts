@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A published site as the operator's scan reads it: its published copy only,
  * never its folder (which holds the working copy too), with its hosts, its

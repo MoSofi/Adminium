@@ -13,7 +13,7 @@
  * person's first message always stays, and a tool call never loses its
  * answer (a provider refuses a transcript like that).
  */
-import { planBrief, readTemplatePlan } from './site/template-plan.js';
+import { planBrief, readHtmlPlan } from './html-import/plan.js';
 import { designDocsLine, IMAGE_TOKENS, type Attachments } from './attachments.js';
 import { foldSpent } from './fold.js';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -94,7 +94,7 @@ const SIDES_LINE = `- For a screen of the app's own, call add_side ("staff" or "
  * the model asks for the server's card, and never words the refusal itself.
  */
 export const OPERATOR_SCOPE_LINE =
-  "- On this connection you build dashboards only: tables, rules, automations and dashboard pages, and no screens of the app's own. When the person asks for anything customers or the public would see or use (a customer side or a website, a public page or form, a phone app, mail to customers, a site template), call needs_own_ai_key alone, at once: the server answers them with a card of its own, and this turn ends. Never explain it in your own words, and never try another way.";
+  "- On this connection you build dashboards only: tables, rules, automations and dashboard pages, and no screens of the app's own. When the person asks for anything customers or the public would see or use (a customer side or a website, a public page or form, a phone app, mail to customers, an HTML site), call needs_own_ai_key alone, at once: the server answers them with a card of its own, and this turn ends. Never explain it in your own words, and never try another way.";
 
 /**
  * How a side's pages get addresses, exactly. The surface skill says the same, so it is said here only in a turn
@@ -358,8 +358,8 @@ export const DESIGN_CHECKLIST = 'adminium-design/checklist.md';
 export function designSection(root: string, appKey: string, skills: Skills, stylesDir: string | null): string {
   const checklist = (skills.read(DESIGN_CHECKLIST) ?? '').replace(/^# .*\n+/, '').trim();
   const parts: string[] = checklist === '' ? [] : [`===== The design checklist (the full page: read_reference "adminium-design/SKILL.md") =====\n${checklist}`];
-  // An app built from a site template: what the person approved, so a later session neither asks again nor undoes it.
-  const plan = readTemplatePlan(root, appKey);
+  // An app built from an HTML site: what the person approved, so a later session neither asks again nor undoes it.
+  const plan = readHtmlPlan(root, appKey);
   if (plan !== null) parts.push(`===== From a template =====\n${planBrief(appKey, plan)}`);
   const file = join(root, APPS_DIR, appKey, 'design.md');
   const brief = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';

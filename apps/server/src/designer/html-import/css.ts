@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A stylesheet of a site template, made fit to copy into an app. The app's public page bundles it,
+ * A stylesheet of an HTML site, made fit to copy into an app. The app's public page bundles it,
  * so it must load nothing from another site and name no file the template lacks. It is kept as it
  * is, with four changes: comments are taken out (a licence comment that opens with `/*!` stays),
  * addresses on other sites are taken out, file extensions are written in lower case (the copier
@@ -61,7 +61,7 @@ const IN_IMAGE_SET = /^(url|src|type|image|(-[a-z]+-)?image-set|(-[a-z]+-)?(repe
  * Resolves an address a stylesheet (or page) at `from` names, to a site path: null when it leaves the site or is not a relative path.
  * Query and fragment dropped; percent-escapes decoded; a leading '/' is from the site's top; the extension lower-cased.
  */
-export function resolveSitePath(from: string, address: string): string | null {
+export function resolveHtmlSitePath(from: string, address: string): string | null {
   // Read as a browser's URL reader does: spaces at the ends and tabs and newlines anywhere are dropped, a backslash is a slash.
   let rest = address.replace(EDGE_SPACE, '').replace(TAB_OR_NEWLINE, '').replace(/\\/g, '/');
   if (rest === '' || rest.startsWith('//') || SCHEME.test(rest)) return null;
@@ -95,7 +95,7 @@ export function resolveSitePath(from: string, address: string): string | null {
   return parts.join('/');
 }
 
-/** Cleans one stylesheet of a site template. `path` is its own path in the site; `has` says whether the site holds a file. */
+/** Cleans one stylesheet of an HTML site. `path` is its own path in the site; `has` says whether the site holds a file. */
 export function cleanCss(text: string, opts: { path: string; has: (path: string) => boolean }): CssCleaned {
   const ledger = new Ledger(opts.path, opts.has);
   // A byte order mark is not part of the text; left in, it would join the first selector.
@@ -168,7 +168,7 @@ function judgeAddress(address: string, use: Use, ledger: Ledger): string | null 
     return ledger.drop(shown, 'remote');
   }
   if (SCHEME.test(slashed)) return ledger.drop(shown, 'not-allowed');
-  const path = resolveSitePath(ledger.path, address);
+  const path = resolveHtmlSitePath(ledger.path, address);
   if (path === null) return ledger.drop(shown, 'not-allowed');
   if (!ledger.has(path)) return ledger.drop(shown, 'missing');
   (use === 'import' ? ledger.imports : ledger.files).add(path);
