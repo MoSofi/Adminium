@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.93',
+    date: '2026-12-08',
+    title: 'Make your own skin, and find skins others made',
+    summary:
+      'The Designer and the Adminium skills now make skins for your shops, Studio has a Skins tab for the catalog on adminium.dev, and one skin can dress every shop of an app.',
+    changes: [
+      { tag: 'New', text: 'The Designer makes skins: start from a blank, from a skin you have, or from a copy of one of the app’s built-in looks, see it on your shop as it changes, fix colours that don’t read, then use it on your shop or send it to the catalog.' },
+      { tag: 'New', text: 'Before you start a new skin, the Designer and the skills suggest the skins that already fit your app, so you don’t spend time making one from scratch.' },
+      { tag: 'New', text: 'Studio › Add-ons › Skins lists the catalog’s skins that fit the apps you run, with who made them, the languages they speak and the fonts they carry. Preview one on your shop before you install it.' },
+      { tag: 'New', text: '“Use on every install of this app” dresses every shop of an app in one skin; a page with a skin of its own keeps it.' },
+      { tag: 'New', text: 'The `adminium skin` commands make, check, preview and pack a skin from your terminal, and the new Adminium skin skill guides Claude, Codex and other agents through it.' },
+      { tag: 'Improved', text: 'Milo answers in fewer rounds, and a model set in the server’s environment can be tested from Settings › AI.' },
+    ],
+  },
+  {
     version: '0.3.92',
     date: '2026-12-06',
     title: 'Updates that finish on their own, and accepted quotes that say so',

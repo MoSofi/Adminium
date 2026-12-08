@@ -1,5 +1,7 @@
 # @adminium/add-on-contracts
 
+## 0.3.93
+
 ## 0.3.93-rc.1
 
 ## 0.3.93-rc.0

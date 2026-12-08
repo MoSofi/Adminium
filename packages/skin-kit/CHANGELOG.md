@@ -1,5 +1,36 @@
 # @adminium/skin-kit
 
+## 0.3.93
+
+### Patch Changes
+
+- d157de7: **The Designer's skin mode can start a skin as a copy of one of the app's built-in looks.**
+  
+  - **"A copy of <look> (built in)"** is offered in "Make a skin" for each look the app's skin contract lists, and says first what a copy can't take: the look's drawings stay in the app.
+  - **Read in your own preview:** while the skin is still the blank it started as, only your framed preview is served the shop wearing the look (no skin over it, allowed in production because no other visitor or page sees it). The preview reads its colours and faces with the kit's `readBuiltInSkin` and hands them to the Designer.
+  - **Checked before it is written:** the server takes only a copy of that look for that contract, no slot drawn, fonts as `use_font` takes them (OFL in the file's name table, an OFL text beside each family, never a face the app owns), every file within the kit's caps. It writes `skin.json`, the faces, `AUTHORS.txt` ("Based on …") and `SOURCES.txt`, audits it, and refuses while a turn runs. The preview then wears the skin again.
+  - **What the copy could not take** is named in the skin's panel, and told to the model.
+  - **Kit:** `readBuiltInSkin` runs in the page itself too (it is in `@adminium/skin-kit/testing/dom`), and leaves out a file over the kit's caps, saying so.
+- 4261400: **The Designer's skin mode, after a run with real models.**
+  
+  - **The look check stays current during a turn:** the preview reloads after each file-writing step, and `check_skin` waits briefly for the browser's report, so it no longer says "of an earlier version".
+  - **Fonts:** `delete_file` can remove font files no face uses; `use_font` removes a replaced family's files, keeps one OFL text per family, and accepts a font whose name table carries its weight ("Archivo SemiBold").
+  - **AUTHORS.txt** names the person by display name, never by e-mail address.
+  - **With the shop's public API off,** the preview says why it's empty and links to the setting.
+  - **No more 409** from the pictures request on a skin session.
+  - **Clearer words for the model:** `cls` is one string of class names; the prop path in the prompt is an example.
+- 21408d7: **The kit's contract diff sees kit 1.2's fit rules, a label may name the page title, and the served skin carries its name.**
+  
+  - **`diffContracts` / `assertAdditive`** now compare a title's `heading`, a slot's `together` groups, the app's `derived` shares and `contractRadius`. Adding a heading or a group, or mixing a derived token differently, refuses skins that fitted, so it is breaking, except in the one release that moves a contract onto kit 1.2 (no skin could have been checked against them before). Taking one away is additive; the contract button's corner never changes a skin's fit.
+  - **A title's heading** holds only a block's `text`: a section's `label` or a picture's `alt` may name the title too (an accessible name, not a second title on the page).
+  - **The served config's skin entry has `name`** (skin.json's own), so an app's Skin pane can say what is worn without fetching skin.json. The kit's `readSkinConfig` keeps it.
+- 65b3967: **A skin can start as a copy of an app's built-in look.**
+  
+  - **The skin contract may list the app's built-in looks:** `looks: [{ id, name, author }]`, in the order the app offers them. Listing them needs no new contract version.
+  - **`adminium skin new <app> --from <look id>`** starts the released app on a throwaway Adminium wearing that look, opens its home in Chromium, and writes its colours and faces as a skin folder with a local manifest. What the copy can't take (the look's own drawings, above all) is printed. An id that is no look names the looks the app has. `--from` is read in order: a folder that exists, a catalog key, a look.
+  - **`adminium skin list --app <key>`** also lists the app's built-in looks and, run inside a project, the skins installed there for the app (own or catalog). `--json` carries both.
+- 3078b20: **The skin kit reviews a skin the way the catalog will, and speaks kit 1.2.** `reviewSkin(contract, pkg, { profile })` (in `./testing`) gives one report for every door: the format's own checks, what each woff2 really is (its family and OFL licence from the name table, no colour, bitmap or symbol fonts), the OFL text beside each font and its line in `SOURCES.txt`, complete languages only, no empty or invisible-marked words, no name passing for Adminium, and, for the `catalog` profile, no pictures and no pages, upstream font files and 600 KB of fonts in all. `fixSkin` applies the repairs that need no judgement. `reviewRendered(page)` reads a drawn page: hosts covered or unreadable, words hidden or too faint, an ink check by screenshot, and axe. `readBuiltInSkin(page)` reads a built-in skin's tokens and faces off a page as the start of a copy. Kit 1.2 adds, in a contract, a derived share per theme, the contract button's pinned corner (`contractRadius`), hosts in a reusable card, a page title's heading level and `together` props; in a skin's CSS, token-only gradient patterns, `opacity` from 0.6, and caps on repeats and lengths. A preview can carry a picture the owner has not made live yet. A host something paints over no longer counts as readable.
+
 ## 0.3.93-rc.1
 
 ### Patch Changes

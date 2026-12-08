@@ -1,5 +1,27 @@
 # @adminium/desktop
 
+## 0.3.93
+
+### Patch Changes
+
+- 4520bd8: **"Update Adminium" on the Start screen always gives an answer.** A project folder written by a newer Adminium offers "Update Adminium" on the Start screen. Clicking it started a check and said a newer version would be offered there, but nothing on the Start screen listened, so nothing came. It now opens the same dialog as Help → "Check for Updates…": you're up to date, the check failed, or a newer version to download. While it downloads, the notice behind the dialog shows the percent. Then it offers "Restart now", or says the download failed so you can try again.
+- 4520bd8: **The Start screen uses more of a wide window.** Its column grows to 1040 px, up from 640 px, and still narrows with a smaller window. Recent projects now show their whole path. The four cards under "What would you like to do?" look alike: "Build an app" is no longer drawn as if it were already chosen, because each card is the button. Each card puts its title beside its icon, in a larger size, with the description underneath.
+- d7232fe: **The desktop app says when an update is downloading.** Clicking "Download and Install" used to close the dialog and go quiet until the download finished. Now a toast shows at the click, "Downloading the update in the background", with the percent as it comes down. It then turns into "Update ready to install" with a "Restart now" button, or into "The update could not be downloaded" with a short reason. It is one toast that changes as the download goes on, whether the download was started from the menu or from the About page. The main process sends a new `downloading` update event at the click, and a failed download's reason is cut to its first line.
+- Updated dependencies [d157de7]
+- Updated dependencies [4261400]
+- Updated dependencies [21408d7]
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [061257a]
+- Updated dependencies [1831cfe]
+- Updated dependencies [65b3967]
+- Updated dependencies [3078b20]
+  - @adminium/server@0.3.93
+  - @adminium/adapter-mysql@0.3.93
+  - @adminium/adapter-postgres@0.3.93
+  - @adminium/adapter-sqlite@0.3.93
+
 ## 0.3.93-rc.1
 
 ### Patch Changes

@@ -1,5 +1,77 @@
 # @adminium/server
 
+## 0.3.93
+
+### Patch Changes
+
+- d157de7: **The Designer's skin mode can start a skin as a copy of one of the app's built-in looks.**
+  
+  - **"A copy of <look> (built in)"** is offered in "Make a skin" for each look the app's skin contract lists, and says first what a copy can't take: the look's drawings stay in the app.
+  - **Read in your own preview:** while the skin is still the blank it started as, only your framed preview is served the shop wearing the look (no skin over it, allowed in production because no other visitor or page sees it). The preview reads its colours and faces with the kit's `readBuiltInSkin` and hands them to the Designer.
+  - **Checked before it is written:** the server takes only a copy of that look for that contract, no slot drawn, fonts as `use_font` takes them (OFL in the file's name table, an OFL text beside each family, never a face the app owns), every file within the kit's caps. It writes `skin.json`, the faces, `AUTHORS.txt` ("Based on …") and `SOURCES.txt`, audits it, and refuses while a turn runs. The preview then wears the skin again.
+  - **What the copy could not take** is named in the skin's panel, and told to the model.
+  - **Kit:** `readBuiltInSkin` runs in the page itself too (it is in `@adminium/skin-kit/testing/dom`), and leaves out a file over the kit's caps, saying so.
+- 4261400: **The Designer's skin mode, after a run with real models.**
+  
+  - **The look check stays current during a turn:** the preview reloads after each file-writing step, and `check_skin` waits briefly for the browser's report, so it no longer says "of an earlier version".
+  - **Fonts:** `delete_file` can remove font files no face uses; `use_font` removes a replaced family's files, keeps one OFL text per family, and accepts a font whose name table carries its weight ("Archivo SemiBold").
+  - **AUTHORS.txt** names the person by display name, never by e-mail address.
+  - **With the shop's public API off,** the preview says why it's empty and links to the setting.
+  - **No more 409** from the pictures request on a skin session.
+  - **Clearer words for the model:** `cls` is one string of class names; the prop path in the prompt is an example.
+- 21408d7: **The kit's contract diff sees kit 1.2's fit rules, a label may name the page title, and the served skin carries its name.**
+  
+  - **`diffContracts` / `assertAdditive`** now compare a title's `heading`, a slot's `together` groups, the app's `derived` shares and `contractRadius`. Adding a heading or a group, or mixing a derived token differently, refuses skins that fitted, so it is breaking, except in the one release that moves a contract onto kit 1.2 (no skin could have been checked against them before). Taking one away is additive; the contract button's corner never changes a skin's fit.
+  - **A title's heading** holds only a block's `text`: a section's `label` or a picture's `alt` may name the title too (an accessible name, not a second title on the page).
+  - **The served config's skin entry has `name`** (skin.json's own), so an app's Skin pane can say what is worn without fetching skin.json. The kit's `readSkinConfig` keeps it.
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- 7b82525: **The Designer makes skins.** A skin is a shop's own look for an app it runs here: its colours, faces, words and the layout of its header, home sections, cards and footer. Until now a skin was made by hand or with `adminium skin new`; now the Designer makes one with you.
+  
+  - **Make a skin** from the Designer's home, for any installed app whose shop takes a skin. Start from a blank on the app's own look, from a copy of a skin installed on this server (its AUTHORS.txt keeps whose it was), or from the next version of your shop's own skin.
+  - **A skin session is its own kind of session.** It is told only what a skin is and the app's skin contract, so it sends about 3,000 tokens with each request where an app session sends about 15,700. It writes only the skin's folder (`skins/<name>/`), never the app.
+  - **Its tools:** colours with a contrast check on every change, OFL fonts brought in from Google's catalogue with their licence and source lines, each part of the shop drawn and checked against the contract before it is written, each part's CSS, and the skin's own words per language.
+  - **The preview** shows your shop wearing the skin as it is after each step, for you alone, "Preview, not live yet". A shop on its own domain opens in a tab.
+  - **The panel** shows the colours, faces, languages and which parts the skin draws, and the check: each finding with **Fix it**. Then **Use on this shop**, **Download package**, or **Submit to the catalog** once the catalog's check passes.
+  - **Skins that already fit are offered first.** Before a new look is made, the Designer shows the skins installed here and the catalog's that fit the shop, so a skin that already exists costs none of your AI. A "Start with an app" copy is offered the skins of the app it was copied from.
+  - **Using a skin on a shop makes it that shop's choice.** Before, a shop that already had a skin kept wearing the first one attached, and a second "Use on…" changed nothing visible. Now the skin last used on a shop is what its pages set to "Same as the install" wear; a page with a skin of its own keeps it, and the every-install switch still comes first. The surfaces page names that skin: "Same as the install (Harbour)".
+  - **Studio › Add-ons › Skins:** Install asks which shops to use the skin on, and an update says what changed and which shops it changes.
+- 061257a: **Milo uses Claude's own tool calls.** Milo used to ask every model to write its tool calls as JSON text. Claude models sometimes wrote their own tool syntax instead, and once Claude Sonnet 5.5 repeated it until it had used 8,000 tokens on a single reply. On an Anthropic model, Milo now offers its tools as real tools of the API. A call arrives as a call, and a call written as JSON is still read as before. After a tool result, Claude often answers in plain words; on a page that drafts nothing, those words are now taken as the answer instead of being sent back for a repair. In a live run of nine questions on Claude Sonnet 5.5, this left no unreadable replies (three before) and no stray tool syntax. The slowest answer dropped from 46 s to 28 s, and the output tokens halved. Other providers are asked exactly as before.
+- 1831cfe: **The operator can show a held skin inside its own admin page.** A new setting, `ADMINIUM_OPERATOR_ORIGIN`, names the operator's admin page. That one origin may frame a held package's preview on `ADMINIUM_PREVIEW_ORIGIN`, so the person who checks the package sees the shop wearing it before they pass or refuse it. Only that app's customer pages, asked with the preview's cookie, may be framed there; the Designer's preview and every other page keep their framing as before. A preview ticket spent inside a frame now gets a cookie that works there (`SameSite=None; Secure; Partitioned`). Unset, nothing changes.
+- 65b3967: **A skin can start as a copy of an app's built-in look.**
+  
+  - **The skin contract may list the app's built-in looks:** `looks: [{ id, name, author }]`, in the order the app offers them. Listing them needs no new contract version.
+  - **`adminium skin new <app> --from <look id>`** starts the released app on a throwaway Adminium wearing that look, opens its home in Chromium, and writes its colours and faces as a skin folder with a local manifest. What the copy can't take (the look's own drawings, above all) is printed. An id that is no look names the looks the app has. `--from` is read in order: a folder that exists, a catalog key, a look.
+  - **`adminium skin list --app <key>`** also lists the app's built-in looks and, run inside a project, the skins installed there for the app (own or catalog). `--json` carries both.
+- 3078b20: **Skins can be previewed, fetched from the catalog and chosen for every install.** `adminium skin preview <folder>` installs the released app with its sample data on a throwaway loopback server and wears the folder as its skin, read again on every save; `--review` and `--shots` run the kit's drawn review and take phone and desktop shots in Chromium. A staff preview of a live shop can now wear a stored skin package or a draft staged in memory (`PUT …/customer-surfaces/:surface/skin-draft`), in that one browser only, with the preview bar. The server reads the skins list at `/api/v1/marketplace/skins` behind the add-on catalogue's switches, and a skin's download is checked against that list alone (`GET /api/v1/add-ons/skins`). `POST /api/v1/add-ons/skins/:key/use` puts a skin on chosen installs, and `PUT /api/v1/add-ons/skins/every-install/:appKey` makes every install of an app wear it on the surfaces that follow their install (the served config says `set: "server"`).
+- Updated dependencies [d157de7]
+- Updated dependencies [4261400]
+- Updated dependencies [21408d7]
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [4520bd8]
+- Updated dependencies [65b3967]
+- Updated dependencies [3078b20]
+- Updated dependencies [3078b20]
+  - @adminium/skin-kit@0.3.93
+  - @adminium/llm@0.3.93
+  - @adminium/i18n@0.3.93
+  - @adminium/meta@0.3.93
+  - @adminium/engine@0.3.93
+  - @adminium/adapter-mysql@0.3.93
+  - @adminium/adapter-postgres@0.3.93
+  - @adminium/adapter-sqlite@0.3.93
+  - @adminium/schema-import@0.3.93
+  - @adminium/add-on-contracts@0.3.93
+  - @adminium/legal-kit@0.3.93
+  - @adminium/manifest@0.3.93
+
 ## 0.3.93-rc.1
 
 ### Patch Changes
