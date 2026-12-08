@@ -22,6 +22,7 @@ import type { AppInstallService, InstallActor, InstallHost } from '../apps/insta
 import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { AiConnections, ConnectionId } from '../llm/connections.js';
 import { rebuildApps } from '../project/build.js';
+import { appBuildDir } from '../project/apps/build-apps.js';
 import { checkApp } from '../project/apps/check-app.js';
 import { dashboardPageLine, designIssues } from '../project/apps/design-check.js';
 import { builtInStylesDir, findDesignSkill, listDesignSkills, type DesignSkill } from '../project/apps/design-skills.js';
@@ -53,8 +54,10 @@ import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, ty
 import { skinRenderedReports } from './skin/rendered.js';
 import { writeBlankSite } from './site/blank.js';
 import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
-import { appFolderMark, mirrorSiteFiles, publishedRev, readWorkingSite, saveSite, selectedNote, siteEntryTables, siteOpsEvent, type SiteSaveRefusal } from './site/save.js';
-import { sitesEnabled, workingFile } from '../sites/document.js';
+import { checkSite } from './site/check.js';
+import { siteRenderedReports, type SiteRenderedReport } from './site/rendered.js';
+import { appFolderMark, mirrorSiteFiles, publishedRev, publishedStamp, publishWorkingSite, readWorkingSite, saveSite, selectedNote, siteEntryTables, siteOpsEvent, type SiteSaveRefusal } from './site/save.js';
+import { publishedSite, sitesEnabled, workingFile } from '../sites/document.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -121,6 +124,8 @@ export interface DesignerHost {
   publicApiState?: () => Promise<'on' | 'off' | 'unserved'>;
   /** The apps installed on this server (marketplace ones included), each once: a skin is made for one that takes one. */
   installedApps?: () => Promise<{ key: string; name: string }[]>;
+  /** What strangers get may have changed (a site published): the operator's events look again. Absent: nobody is told. */
+  publicChanged?: () => void;
 }
 
 /** What the picture dialog draws: the app's spots and rows, where pictures may come from, and the mode. */
@@ -195,6 +200,20 @@ export interface Designer {
    * document change moves nothing of the manifest. 409 while a turn runs (one writer at a time).
    */
   saveSiteOps(sessionId: string, save: { baseRev: number; ops: readonly unknown[]; undo?: boolean | undefined }, by: Actor): Promise<SiteOpsResult>;
+  /** What the canvas saw as it drew the working copy (`site/rendered.ts`): kept in memory, read by the next turn and `check_site`. */
+  siteRendered(sessionId: string, report: Omit<SiteRenderedReport, 'at'>): void;
+  /**
+   * Publish the working copy at revision `rev`: what visitors get from then on (`site/.published/site.json`, written
+   * whole through a file beside it). 409 `SITE_REV` when `rev` is not the working copy's; 422 `SITE_CHECK` with the
+   * verdict while anything blocks it (`site/check.ts`), and nothing is written.
+   */
+  publishSite(sessionId: string, input: { rev: number }, by: Actor): Promise<{ published: { rev: number } }>;
+  /**
+   * What the site door serves for this session's site: the published copy where the app is served from (its build),
+   * read as the door reads it, and when it was published (null for a copy published before that was kept). 404
+   * `SITE_UNPUBLISHED` when there is none.
+   */
+  sitePublished(sessionId: string): Promise<{ rev: number; document: SiteDocument; at: string | null }>;
   /**
    * Put the folder back as version `n` was (0: before the session), and apply
    * it. With `record` that is a new version on top; without, it is "put
@@ -842,6 +861,13 @@ export function createDesigner(host: DesignerHost): Designer {
       // A page the server wrote with nothing in it is as unfinished as an error.
       ...(pageWarnings.get(session.appKey) ?? []).map((warning) => `- ${warning} (the page was made empty: fix it or make it a "page-crud")`),
       ...(accessWarnings.get(session.appKey) ?? []).map((warning) => `- ${warning} The customer screen is refused what access.json now grants there: change the entry so the server takes it, or tell the person what is left for them.`),
+      // A site with something that stops its Publish is unfinished too (the app's own errors are said above; the
+      // release it asks for is not the model's to change).
+      ...(isSiteSession(session)
+        ? checkSite(host.root, session.appKey, { version: host.version })
+            .blocking.filter((finding) => finding.code !== 'app' && finding.code !== 'release')
+            .map((finding) => `- the site · ${finding.where} · ${finding.words}`)
+        : []),
     ],
     advice: (session) => {
       const manifest = checkApp(host.root, session.appKey, { version: host.version }).manifest;
@@ -1535,6 +1561,37 @@ export function createDesigner(host: DesignerHost): Designer {
       } finally {
         hold.release();
       }
+    },
+    siteRendered(sessionId, report) {
+      const session = siteSession(sessionId);
+      siteRenderedReports.put(session.id, { at: Date.now(), ...report });
+    },
+    async publishSite(sessionId, input, by) {
+      const session = siteSession(sessionId);
+      // One writer at a time: a turn or a save cannot change the working copy while it is checked and copied.
+      const hold = runner.hold('site', session.id);
+      try {
+        const read = readWorkingSite(host.root, session.appKey);
+        if (!read.ok) throw siteRefusal(read);
+        const rev = read.document.rev;
+        if (input.rev !== rev) throw new ConflictError('The site changed since you looked. Check it again before you publish.', 'CONFLICT', { reason: 'SITE_REV', rev });
+        const verdict = checkSite(host.root, session.appKey, { version: host.version });
+        if (verdict.rev !== rev) throw new ConflictError('The site changed since you looked. Check it again before you publish.', 'CONFLICT', { reason: 'SITE_REV', ...(verdict.rev === null ? {} : { rev: verdict.rev }) });
+        if (verdict.blocking.length > 0) throw new ValidationFailedError('The site can’t be published yet: some things must be fixed first.', { reason: 'SITE_CHECK', rev, blocking: verdict.blocking, advice: verdict.advice });
+        publishWorkingSite(host.root, session.appKey, { rev, at: new Date() });
+        personLog(runner.events(session.id)).emit(store.read(session.id).turns, { kind: 'site-published', rev });
+        await host.audit('designer.site.published', by, { sessionId, appKey: session.appKey, rev });
+        host.publicChanged?.();
+        return { published: { rev } };
+      } finally {
+        hold.release();
+      }
+    },
+    async sitePublished(sessionId) {
+      const session = siteSession(sessionId);
+      const document = await publishedSite(appBuildDir(host.root, session.appKey));
+      if (document === null) throw new NotFoundError('This site is not published yet.', { reason: 'SITE_UNPUBLISHED' });
+      return { rev: document.rev, document, at: publishedStamp(host.root, session.appKey, document.rev) };
     },
     lookOf,
     publicLook,

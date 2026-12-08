@@ -4063,6 +4063,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             }
             return [...seen].map(([key, name]) => ({ key, name }));
           },
+          // A Publish changes what strangers get: the operator's events look again.
+          publicChanged: () => publicSidesChanged(),
           root,
           version: APP_VERSION,
           meta,

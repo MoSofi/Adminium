@@ -111,7 +111,9 @@ export type DesignerEventBody =
    * `ai`: the Designer's tools wrote them, in a turn; set by the server from the writer, never by what it was sent.
    * Without it, `by: 'person'`: the person's own canvas, with the version that burst was saved as.
    */
-  | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } };
+  | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } }
+  /** A site's working copy at revision `rev` became what visitors get (Publish, `by: 'person'`). */
+  | { kind: 'site-published'; rev: number };
 
 /**
  * A button under a reply, as `next-steps.ts` lets it stand: a request the person sends with a press; an add-on by the

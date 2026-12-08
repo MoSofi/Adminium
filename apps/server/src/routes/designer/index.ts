@@ -60,6 +60,10 @@ import {
   designerSkinFrameBody,
   designerSkinFrameReply,
   designerSkinRenderedBody,
+  designerSitePublishBody,
+  designerSitePublishReply,
+  designerSitePublishedReply,
+  designerSiteRenderedBody,
   designerSkinTokensBody,
   designerSkinTokensReply,
   designerAppsReply,
@@ -1197,6 +1201,12 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerSiteReply } } },
       async (request, reply) => reply.header('cache-control', 'no-store').send(designer.siteDocument(request.params.id) as unknown as z.infer<typeof designerSiteReply>),
     );
+    // What visitors get: the published copy as the site door reads it, and when it was published ("Preview as visitor").
+    app.get(
+      '/designer/sessions/:id/site/published',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerSitePublishedReply } } },
+      async (request, reply) => reply.header('cache-control', 'no-store').send((await designer.sitePublished(request.params.id)) as unknown as z.infer<typeof designerSitePublishedReply>),
+    );
     // A site entry's rows, as its data elements draw them on the canvas: staff reads, only the entry's columns and rows.
     app.get(
       '/designer/sessions/:id/site/rows',
@@ -1219,6 +1229,29 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         schema: { params: designerSessionParams, body: designerSiteOpsBody, response: { 200: designerSiteOpsReply } },
       },
       async (request) => (await designer.saveSiteOps(request.params.id, request.body, actorOf(request))) as unknown as z.infer<typeof designerSiteOpsReply>,
+    );
+    // What the canvas saw as it drew the working copy: the next turn and `check_site` read it (`designer/site/rendered.ts`).
+    app.put(
+      '/designer/sessions/:id/site/rendered',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a report of the person’s own canvas, kept in memory for the Designer; nothing changes') },
+        schema: { params: designerSessionParams, body: designerSiteRenderedBody },
+      },
+      async (request, reply) => {
+        designer.siteRendered(request.params.id, request.body);
+        return reply.code(204).send();
+      },
+    );
+    // Publish: the working copy becomes what visitors get, once nothing stops it (`designer/site/check.ts`).
+    app.post(
+      '/designer/sessions/:id/site/publish',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a Publish itself, as the person’s act, with its revision') },
+        schema: { params: designerSessionParams, body: designerSitePublishBody, response: { 200: designerSitePublishReply } },
+      },
+      async (request) => designer.publishSite(request.params.id, request.body, actorOf(request)),
     );
 
     // The preview's way in: a one-use ticket, spent on the preview's own name for a session that holds only the app's roles.
