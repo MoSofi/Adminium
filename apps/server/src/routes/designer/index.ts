@@ -97,6 +97,11 @@ import {
   designerSkinStateQuery,
   designerSkinStateReply,
   designerSessionCreateReply,
+  designerRemixAnswerBody,
+  designerRemixAnswerReply,
+  designerRemixBody,
+  designerRemixCardReply,
+  designerRemixReply,
   designerSessionParams,
   designerSessionPatchBody,
   designerSessionReply,
@@ -488,6 +493,41 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         } finally {
           claim?.release();
         }
+      },
+    );
+
+    // A remix of a site template the catalog lists: a site session that waits on its Remix card, nothing written yet.
+    app.post(
+      '/designer/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the remix is audited by the Designer itself, asked and answered') },
+        schema: { body: designerRemixBody, response: { 201: designerRemixReply } },
+      },
+      async (request, reply) => {
+        const session = await designer.startRemix(request.body, actorOf(request));
+        return reply.code(201).send({ session, appKey: session.appKey, card: await designer.remixCard(session.id) });
+      },
+    );
+    app.get(
+      '/designer/sessions/:id/remix',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerRemixCardReply } } },
+      async (request) => ({ card: await designer.remixCard(request.params.id) }),
+    );
+    app.post(
+      '/designer/sessions/:id/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the answer is audited by the Designer itself, and what it applies by the apply') },
+        schema: { params: designerSessionParams, body: designerRemixAnswerBody, response: { 200: designerRemixAnswerReply } },
+      },
+      async (request) => {
+        const answer = request.body;
+        // An add-on the template needs is installed on this server with it: only by someone who may install add-ons.
+        if (answer.accept && (answer.addOns ?? []).length > 0 && !(await request.can(PERMISSIONS.manifestsManage))) {
+          throw new ForbiddenError('Only someone who manages apps and add-ons can install the add-ons a template needs. Remix it without them.', 'FORBIDDEN', { reason: 'ADD_ONS' });
+        }
+        return designer.answerRemix(request.params.id, answer, actorOf(request));
       },
     );
 
