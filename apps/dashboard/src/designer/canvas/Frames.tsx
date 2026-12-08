@@ -204,11 +204,12 @@ function FrameLabel(props: { frame: SiteFrame; width: number; edited: boolean; o
       onClick={props.edited ? undefined : props.onEdit}
       className={`-ms-1.5 inline-flex min-h-6 items-center gap-1.5 self-start whitespace-nowrap rounded-[7px] border border-transparent px-1.5 py-0.5 text-[11.5px] font-bold ${props.edited ? 'cursor-default text-fg' : 'cursor-pointer text-fg-muted hover:border-border-strong hover:bg-surface'}`}
     >
-      {name}
-      <span aria-hidden="true">·</span>
+      {/* Spaces between the parts: the visible words, read in order, are the label's (whitespace in a flex box draws nothing). */}
+      {name}{' '}
+      <span aria-hidden="true">·</span>{' '}
       <span dir="ltr" className="font-mono font-semibold">
         {props.width}
-      </span>
+      </span>{' '}
       {props.edited ? (
         <span className="inline-flex h-[18px] items-center gap-[3px] rounded-full bg-accent px-1.5 text-[10.5px] font-extrabold text-accent-fg">
           <Pencil aria-hidden="true" className="size-2.5" />
