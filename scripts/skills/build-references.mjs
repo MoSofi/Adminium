@@ -294,7 +294,7 @@ function skinContracts(repo) {
   const files = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     const c = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-    const cell = (text) => String(text).replace(/\|/g, '\\|');
+    const cell = (text) => String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
     const list = (items) => (items === undefined || items.length === 0 ? 'none' : items.map((item) => `\`${item}\``).join(', '));
     const heading = `${c.app}'s skin contract ${c.contract}`;
     const head = [
