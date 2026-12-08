@@ -16,7 +16,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, LoaderCircle } from 'lucide-react';
 
 import { ApiError } from '../../app/api.js';
 import { useOwnCodeOff } from '../../app/ownCode.js';
@@ -83,11 +83,14 @@ import { useSessionEvents } from './useSessionEvents.js';
 import { VIEW_IDS, ViewSwitch, type BuildView } from './ViewSwitch.js';
 import { WorkArea } from './WorkArea.js';
 import { SkinWorkArea, skinWrites } from '../skin/SkinWorkArea.js';
-import { siteOpsOf, SiteWorkArea } from './SiteWorkArea.js';
+import { siteOpsOf } from './siteEvents.js';
 
 export { CHAT_WIDTH } from './barLevel.js';
 
 /** The operator's fixed card ("needs your own AI key"): loaded the first time a turn ends with it. */
+/** A site session's canvas: loaded with the first site session, so no other page (nor the Code tab) carries it. */
+const SiteWorkArea = lazy(async () => ({ default: (await import('./SiteWorkArea.js')).SiteWorkArea }));
+
 const OperatorAiCard = lazy(async () => ({ default: (await import('../parts/OperatorAiCard.js')).OperatorAiCard }));
 
 /** The window's width, kept current. */
@@ -841,6 +844,14 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
         >
           {data === undefined ? null : data.session.kind === 'site' ? (
             // A site session: the site canvas over the session's own site.
+            <Suspense
+              fallback={
+                <div role="status" className="m-6 flex items-center gap-2 text-[13px] text-fg-muted">
+                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                  {t('designer:canvas.siteLoading', 'Opening the site…')}
+                </div>
+              }
+            >
             <SiteWorkArea
               session={data.session}
               working={working || busy}
@@ -850,6 +861,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
               onSelected={setSelected}
               {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}
             />
+            </Suspense>
           ) : data.session.kind === 'skin' ? (
             // A skin session: the shop wearing the skin, and the skin's panel.
             <SkinWorkArea session={data.session} turnsDone={turns.length} wrote={skinWrites(events)} working={working || busy} onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))} />

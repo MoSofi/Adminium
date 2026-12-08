@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
-import { parseSite, type SiteOp } from '@adminium/site';
+import { parseSite } from '@adminium/site';
 
 import { t } from '../../i18n/t.js';
 import { designerApi, type DesignerSession, type SiteSelected } from '../api.js';
@@ -48,15 +48,7 @@ export async function readSite(id: string): Promise<SiteRead> {
   return { from: 'file', document: file.content, path, hash: file.hash, tag: file.hash };
 }
 
-/** The Designer's changes among the session's events: `site-ops` with `ai`, in order. */
-export function siteOpsOf(events: readonly { seq: number; kind: string }[]): AiChange[] {
-  return events.flatMap((event) => {
-    const body = event as { seq: number; kind: string; ops?: unknown; rev?: unknown; ai?: unknown };
-    // The person's own saves come back as events too: they are drawn already.
-    if (body.kind !== 'site-ops' || body.ai !== true || !Array.isArray(body.ops)) return [];
-    return [{ id: String(body.seq), ops: body.ops as SiteOp[], ...(typeof body.rev === 'number' ? { rev: body.rev } : {}) }];
-  });
-}
+export { siteOpsOf } from './siteEvents.js';
 
 function saveLine(state: SiteSaveState): string {
   switch (state) {
