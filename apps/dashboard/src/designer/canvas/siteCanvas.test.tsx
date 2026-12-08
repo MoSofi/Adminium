@@ -3,7 +3,7 @@
  * The canvas shell:
  *
  *  1. Three frames: the edited one live (a group, reachable), the other two `inert` and `aria-hidden`; a frame's
- *     label makes it the edited one; one frame shown is the edited one.
+ *     label makes it the edited one; one frame shown is the edited one; no id repeats across the frames.
  *  2. A click selects: the chip and the floating tool bar; Move down reorders by the site format's operation and says so;
  *     Undo and Redo walk it back and forward; Escape lets the selection go.
  *  3. While the Designer works: the "Designer is working…" bar with Stop, clicks select nothing, the tool bar
@@ -13,10 +13,11 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { siteFromV1, type SiteDocument } from '@adminium/site';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { installTestI18n } from '../../i18n/testing.js';
-import { sampleLanding } from './canvas.fixture.js';
+import { SAMPLE_V1, sampleLanding } from './canvas.fixture.js';
 import { useCanvasDoc, type CanvasDoc } from './model.js';
 import { PublishBar, PublishDialog } from './PublishBar.js';
 import { SiteCanvas, type SiteCanvasProps } from './SiteCanvas.js';
@@ -26,8 +27,8 @@ beforeAll(() => installTestI18n());
 
 let latest: { doc: CanvasDoc; view: CanvasView } | null = null;
 
-function Harness(props: Partial<SiteCanvasProps> & { frames?: 'all' | 'desktop' }) {
-  const doc = useCanvasDoc(sampleLanding(), { profile: 'landing' });
+function Harness(props: Partial<SiteCanvasProps> & { frames?: 'all' | 'desktop'; initial?: SiteDocument }) {
+  const doc = useCanvasDoc(props.initial ?? sampleLanding(), { profile: 'landing' });
   const view = useCanvasView({ frames: props.frames ?? 'all' });
   latest = { doc, view };
   return <SiteCanvas doc={doc} view={view} page={doc.document.pages[0]!.id} language="en" scheme="light" topBar={<div>top</div>} status="Designer is ready" askLabel="Ask the Designer" onAsk={() => undefined} {...props} />;
@@ -49,6 +50,15 @@ describe('the frames', () => {
     await user.click(screen.getByRole('radio', { name: 'Phone' }));
     expect(screen.getByRole('group', { name: 'Phone frame, editing' })).toBeTruthy();
     expect(container.querySelectorAll('[inert]')).toHaveLength(0);
+  });
+
+  it('never repeats an id across the frames: each frame’s form anchor carries its frame', () => {
+    const withForm = siteFromV1({ ...SAMPLE_V1, blocks: [...SAMPLE_V1.blocks, { id: 'book', kind: 'form', form: 'bookings', addOn: 'pages' }] }, { profile: 'landing', language: 'en' });
+    const { container } = render(<Harness initial={withForm} slots={{ form: () => <p>Form</p> }} />);
+    const ids = Array.from(container.querySelectorAll('.site-root [id]')).map((one) => one.id);
+    const forms = ids.filter((id) => id.includes('site-form-'));
+    expect(forms.map((id) => id.split('-site-form-')[0])).toEqual(['desktop', 'tablet', 'phone']);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

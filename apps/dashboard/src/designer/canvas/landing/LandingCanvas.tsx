@@ -263,7 +263,7 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
           body: (
             <main aria-label={t('designer:canvas.landing.preview', 'Preview')} className="min-w-0 flex-1 overflow-auto bg-surface-3 px-6 py-3">
               <div className="mx-auto max-w-[1280px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--border-strong)]">
-                <SiteView document={doc.document} page={page.id} language={language} mode="visitor" />
+                <SiteView document={doc.document} page={page.id} language={language} mode="visitor" idPrefix="preview-" />
               </div>
             </main>
           ),
