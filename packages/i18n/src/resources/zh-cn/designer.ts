@@ -2138,7 +2138,11 @@ export default {
       "submitDesc": "我们会人工审核每个模板，通常在一周内完成。你的包已保存为 {file}。打开的页面已填好名称：用你的邮箱登录，然后添加你刚保存的文件。",
       "licence": "模板采用 MIT 许可并署你的名；每张图片保留各自的许可。",
       "saveAndOpen": "保存并打开 adminium.dev",
-      "saved": "已保存 {file} · {size} MB"
+      "saved": "已保存 {file} · {size} MB",
+      "fixIt": "修复",
+      "addThem": "补上",
+      "confirm": "我确认",
+      "fixMessage": "在将此网站发布为模板之前，请修复：{words}（{where}）"
     }
   },
   "siteReach": {

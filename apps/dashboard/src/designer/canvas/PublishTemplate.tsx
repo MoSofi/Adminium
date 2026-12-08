@@ -4,8 +4,11 @@
  * its dialog in three steps.
  *
  *  - **Check**: the catalog review of the app as it is now, by tone (to fix, to
- *    look at, note), each with where it is; the last note says live rows,
- *    people, keys, chats and secrets are never packed.
+ *    look at, note), each with where it is and what can be done in place:
+ *    "Fix it" and "Add them" hand the finding to the Designer (the dialog
+ *    closes; a running turn hides them), "I confirm" keeps the person's word on
+ *    a picture marked Your own. The last note says live rows, people, keys,
+ *    chats and secrets are never packed.
  *  - **Describe**: name, description, categories and version. A template packed
  *    before says "New version of {name} `{version}`" and offers the next one
  *    (the server keeps what was packed in `.adminium/designer/templates.json`).
@@ -16,20 +19,23 @@
  * Only site sessions draw it, and the server refuses it without sites.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleX, Download, Ellipsis, ExternalLink, History, Info, Package, Send, TriangleAlert } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Check, CircleX, Download, Ellipsis, ExternalLink, History, Info, Package, Plus, Send, TriangleAlert, WandSparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Modal, ModalBody, ModalFooter, ModalHeader } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
 import { BTN_PRI, BTN_SEC } from './PublishBar.js';
 import {
+  actionOf,
   checkTemplate,
+  confirmTemplatePicture,
   packTemplate,
   readTemplateDraft,
   saveTarball,
   submitUrl,
   TEMPLATE_CATEGORIES,
   TEMPLATE_VERSION,
+  type FindingAction,
   type TemplateCategory,
   type TemplateDescription,
   type TemplateFinding,
@@ -111,10 +117,31 @@ function Stepper({ step }: { step: number }): ReactNode {
   );
 }
 
-function Findings({ findings }: { findings: readonly TemplateFinding[] }): ReactNode {
-  const rows: { tone: Tone; words: string; where: string | null }[] = [
-    ...(['fix', 'look', 'note'] as const).flatMap((tone) => findings.filter((one) => TONE_OF[one.level] === tone).map((one) => ({ tone, words: one.words, where: one.where === '' ? null : one.where }))),
-    { tone: 'note', words: t('designer:canvas.template.neverPacked', 'Your live rows, people, keys, chats and secrets are never packed. The template takes its sample rows only.'), where: null },
+const ACTION_ICON: Record<FindingAction, ReactNode> = {
+  fix: <WandSparkles aria-hidden="true" className="size-[13px]" />,
+  add: <Plus aria-hidden="true" className="size-[13px]" />,
+  confirm: <Check aria-hidden="true" className="size-[13px]" />,
+};
+
+function actionWords(action: FindingAction): string {
+  if (action === 'add') return t('designer:canvas.template.addThem', 'Add them');
+  if (action === 'confirm') return t('designer:canvas.template.confirm', 'I confirm');
+  return t('designer:canvas.template.fixIt', 'Fix it');
+}
+
+interface FindingsProps {
+  findings: readonly TemplateFinding[];
+  /** Hands a finding to the Designer; absent while it is busy (Fix it and Add them are hidden then). */
+  onFix?: ((finding: TemplateFinding) => void) | undefined;
+  onConfirm: (finding: TemplateFinding) => void;
+  /** A confirmation on its way: its button waits. */
+  confirming: string | null;
+}
+
+function Findings({ findings, onFix, onConfirm, confirming }: FindingsProps): ReactNode {
+  const rows: { tone: Tone; words: string; where: string | null; finding: TemplateFinding | null }[] = [
+    ...(['fix', 'look', 'note'] as const).flatMap((tone) => findings.filter((one) => TONE_OF[one.level] === tone).map((one) => ({ tone, words: one.words, where: one.where === '' ? null : one.where, finding: one }))),
+    { tone: 'note', words: t('designer:canvas.template.neverPacked', 'Your live rows, people, keys, chats and secrets are never packed. The template takes its sample rows only.'), where: null, finding: null },
   ];
   const count = (tone: Tone) => rows.filter((row) => row.tone === tone).length;
   return (
@@ -131,10 +158,30 @@ function Findings({ findings }: { findings: readonly TemplateFinding[] }): React
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className={`text-[10.5px] font-extrabold uppercase tracking-[.05em] ${TONE_TEXT[row.tone]}`}>{toneWords(row.tone)}</span>
               <span className="text-pretty text-[12.5px] leading-normal text-fg">{row.words}</span>
-              {row.where === null ? null : (
-                <span dir="ltr" className={`${MONO} self-start whitespace-nowrap rounded-md bg-surface-3 px-[7px] py-0.5 text-[11px] font-semibold text-fg-muted`}>
-                  {row.where}
-                </span>
+              {row.where === null && row.finding === null ? null : (
+                <div className="flex flex-wrap items-center gap-2">
+                  {row.where === null ? null : (
+                    <span dir="ltr" className={`${MONO} min-w-0 truncate rounded-md bg-surface-3 px-[7px] py-0.5 text-[11px] font-semibold text-fg-muted`}>
+                      {row.where}
+                    </span>
+                  )}
+                  {(() => {
+                    const finding = row.finding;
+                    const action = finding === null ? null : actionOf(finding);
+                    if (finding === null || action === null || (action !== 'confirm' && onFix === undefined)) return null;
+                    return (
+                      <button
+                        type="button"
+                        disabled={action === 'confirm' && confirming !== null}
+                        onClick={() => (action === 'confirm' ? onConfirm(finding) : onFix?.(finding))}
+                        className={`${BTN_SEC} ms-auto h-7 rounded-lg px-2.5 text-xs`}
+                      >
+                        {ACTION_ICON[action]}
+                        {actionWords(action)}
+                      </button>
+                    );
+                  })()}
+                </div>
               )}
             </div>
           </li>
@@ -210,17 +257,24 @@ export interface PublishTemplateProps {
   sessionId: string;
   /** Says the package was saved (the site bar's toast). */
   onSaved: (fileName: string, bytes: number) => void;
+  /** Starts a Designer turn with this message; absent while the Designer is busy. */
+  onFix?: ((message: string) => void) | undefined;
+  /** The dialog open from the start (the stories). */
+  initial?: TemplateDialog;
 }
 
-type Dialog = { kind: 'steps'; step: number } | { kind: 'submit' } | null;
+export type TemplateDialog = { kind: 'steps'; step: number } | { kind: 'submit' } | null;
+type Dialog = TemplateDialog;
 
 /** The "More" menu beside Publish, and the dialogs it opens. */
 export function PublishTemplate(props: PublishTemplateProps): ReactNode {
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<Dialog>(props.initial ?? null);
   const [described, setDescribed] = useState<TemplateDescription | null>(null);
   const [busy, setBusy] = useState<'download' | 'submit' | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const whyId = useId();
+  const queries = useQueryClient();
   const open = dialog !== null;
   const draft = useQuery({ queryKey: ['designer', 'site-template', props.sessionId], queryFn: () => readTemplateDraft(props.sessionId, 'catalog'), enabled: open, retry: false, staleTime: 0 });
   const value = described ?? draft.data?.description ?? null;
@@ -265,6 +319,19 @@ export function PublishTemplate(props: PublishTemplateProps): ReactNode {
     }
   };
 
+  const confirm = async (file: string) => {
+    setConfirming(file);
+    setFailed(null);
+    try {
+      await confirmTemplatePicture(props.sessionId, file);
+      await queries.invalidateQueries({ queryKey: ['designer', 'site-template', props.sessionId] });
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : String(error));
+    } finally {
+      setConfirming(null);
+    }
+  };
+
   let body: ReactNode = null;
   let foot: ReactNode = null;
   if (dialog?.kind === 'steps') {
@@ -273,7 +340,8 @@ export function PublishTemplate(props: PublishTemplateProps): ReactNode {
       setFailed(null);
       setDialog({ kind: 'steps', step: next });
     };
-    if (draft.isError) {
+    // A check that can't be read again keeps the one it had.
+    if (draft.isError && draft.data === undefined) {
       body = (
         <p role="alert" className="m-0 text-[13px] text-danger">
           {draft.error instanceof Error ? draft.error.message : String(draft.error)}
@@ -286,7 +354,22 @@ export function PublishTemplate(props: PublishTemplateProps): ReactNode {
         </p>
       );
     } else if (step === 0) {
-      body = <Findings findings={draft.data.check.findings} />;
+      const onFix = props.onFix;
+      body = (
+        <Findings
+          findings={draft.data.check.findings}
+          confirming={confirming}
+          onFix={
+            onFix === undefined
+              ? undefined
+              : (finding) => {
+                  close();
+                  onFix(t('designer:canvas.template.fixMessage', 'Before this site is published as a template, fix this: {words} ({where})', { words: finding.words, where: finding.where }));
+                }
+          }
+          onConfirm={(finding) => void confirm(finding.where)}
+        />
+      );
     } else if (step === 1) {
       body = <Describe value={value} again={again} onChange={setDescribed} />;
     } else {

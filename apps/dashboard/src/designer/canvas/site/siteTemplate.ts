@@ -5,6 +5,7 @@
  *   GET  …/designer/sessions/:id/site/template?profile=   → {key, again, description, check}
  *   POST …/site/template/check {profile, ...description}  → the check
  *   POST …/site/template/pack  {profile, ...description}  → {key, version, fileName, integrity, bytes, tarball}
+ *   POST …/site/template/confirm {file}                  → 204: the person's word on a picture marked Your own
  *
  * A pack the review refuses is a 422 whose details carry the findings
  * (`{reason: 'TEMPLATE_CHECK', findings}`). The server keeps what was packed in
@@ -67,6 +68,23 @@ export function readTemplateDraft(id: string, profile: TemplateProfile): Promise
 
 export function checkTemplate(id: string, profile: TemplateProfile, described: TemplateDescription): Promise<TemplateCheck> {
   return api.post<TemplateCheck>(`${base(id)}/check`, { ...described, profile });
+}
+
+export async function confirmTemplatePicture(id: string, file: string): Promise<void> {
+  await api.post(`${base(id)}/confirm`, { file });
+}
+
+/** What a finding offers in place: the Designer fixes it, adds the missing words, or the person confirms a picture of their own. */
+export type FindingAction = 'fix' | 'add' | 'confirm';
+
+/** What the Designer can put right in the site itself; the rest (the name, the catalog's own checks) is not its to fix. */
+const DESIGNER_FIXES = new Set(['real-address', 'real-phone', 'secret', 'picture-licence', 'picture-credit', 'app-empty', 'site-invalid', 'seeds-invalid', 'seeds-missing', 'credits-invalid']);
+
+export function actionOf(finding: TemplateFinding): FindingAction | null {
+  if (finding.level === 'note') return null;
+  if (finding.code === 'picture-own') return 'confirm';
+  if (finding.code === 'language-incomplete') return 'add';
+  return DESIGNER_FIXES.has(finding.code) ? 'fix' : null;
 }
 
 function findingsOf(details: unknown): TemplateFinding[] {

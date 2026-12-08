@@ -2138,7 +2138,11 @@ export default {
       "submitDesc": "We review every template by hand, usually within a week. Your package is saved as {file}. The page that opens has the name filled in: sign in with your e-mail and add the file you just saved.",
       "licence": "Templates are under the MIT licence and credited to you; each picture keeps its own licence.",
       "saveAndOpen": "Save and open adminium.dev",
-      "saved": "Saved {file} · {size} MB"
+      "saved": "Saved {file} · {size} MB",
+      "fixIt": "Fix it",
+      "addThem": "Add them",
+      "confirm": "I confirm",
+      "fixMessage": "Before this site is published as a template, fix this: {words} ({where})"
     }
   },
   "siteReach": {

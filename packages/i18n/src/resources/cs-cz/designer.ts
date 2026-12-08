@@ -2138,7 +2138,11 @@ export default {
       "submitDesc": "Každou šablonu kontrolujeme ručně, obvykle do týdne. Váš balíček se uloží jako {file}. Stránka, která se otevře, má název vyplněný: přihlaste se e-mailem a přidejte soubor, který jste právě uložili.",
       "licence": "Šablony jsou pod licencí MIT a připsané vám; každý obrázek si ponechává vlastní licenci.",
       "saveAndOpen": "Uložit a otevřít adminium.dev",
-      "saved": "Uloženo {file} · {size} MB"
+      "saved": "Uloženo {file} · {size} MB",
+      "fixIt": "Opravit",
+      "addThem": "Doplnit",
+      "confirm": "Potvrzuji",
+      "fixMessage": "Než se tento web zveřejní jako šablona, oprav tohle: {words} ({where})"
     }
   },
   "siteReach": {

@@ -2128,7 +2128,11 @@
       "submitDesc": "Vi gennemgår hver skabelon i hånden, som regel inden for en uge. Din pakke gemmes som {file}. Siden, der åbner, har navnet udfyldt: log ind med din e-mail, og tilføj filen, du lige har gemt.",
       "licence": "Skabeloner er under MIT-licensen og krediteret dig; hvert billede beholder sin egen licens.",
       "saveAndOpen": "Gem og åbn adminium.dev",
-      "saved": "Gemte {file} · {size} MB"
+      "saved": "Gemte {file} · {size} MB",
+      "fixIt": "Ret det",
+      "addThem": "Tilføj dem",
+      "confirm": "Jeg bekræfter",
+      "fixMessage": "Før dette websted udgives som skabelon, så ret dette: {words} ({where})"
     }
   },
   "siteReach": {

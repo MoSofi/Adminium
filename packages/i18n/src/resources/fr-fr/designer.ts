@@ -2138,7 +2138,11 @@ export default {
       "submitDesc": "Nous examinons chaque modèle à la main, en général sous une semaine. Votre paquet est enregistré sous {file}. La page qui s’ouvre a déjà le nom : connectez-vous avec votre e-mail et ajoutez le fichier que vous venez d’enregistrer.",
       "licence": "Les modèles sont sous licence MIT et vous sont crédités ; chaque image garde sa propre licence.",
       "saveAndOpen": "Enregistrer et ouvrir adminium.dev",
-      "saved": "{file} enregistré · {size} Mo"
+      "saved": "{file} enregistré · {size} Mo",
+      "fixIt": "Corriger",
+      "addThem": "Les ajouter",
+      "confirm": "Je confirme",
+      "fixMessage": "Avant de publier ce site comme modèle, corrige ceci : {words} ({where})"
     }
   },
   "siteReach": {

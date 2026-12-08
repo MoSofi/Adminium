@@ -861,6 +861,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
               onStop={() => stop.mutate()}
               aiOps={siteOps}
               onSelected={setSelected}
+              onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))}
               {...(sitePublished !== undefined ? { publishedRev: sitePublished } : {})}
               {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}
             />

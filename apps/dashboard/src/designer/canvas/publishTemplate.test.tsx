@@ -19,6 +19,7 @@ let catalog: TemplateCheck;
 let packs: { profile: TemplateProfile; described: TemplateDescription }[] = [];
 let packReply: PackOutcome;
 let saved: string[] = [];
+let confirmed: string[] = [];
 
 vi.mock('./site/siteTemplate.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('./site/siteTemplate.js')>();
@@ -32,6 +33,10 @@ vi.mock('./site/siteTemplate.js', async (importOriginal) => {
     },
     saveTarball: (fileName: string) => {
       saved.push(fileName);
+    },
+    confirmTemplatePicture: async (_id: string, file: string) => {
+      confirmed.push(file);
+      draft = { ...draft, check: { ...draft.check, findings: draft.check.findings.filter((one) => one.where !== file) } };
     },
   };
 });
@@ -51,8 +56,8 @@ beforeEach(() => {
       verdict: 'changes',
       left: [],
       findings: [
-        { level: 'must-fix', code: 'sample-address', where: 'Messages › row 3', words: 'A sample address looks real.' },
-        { level: 'should-fix', code: 'words', where: 'words · de', words: 'Deutsch is missing 6 words.' },
+        { level: 'must-fix', code: 'real-address', where: 'Messages › row 3', words: 'A sample address looks real.' },
+        { level: 'should-fix', code: 'language-incomplete', where: 'words · de', words: 'Deutsch is missing 6 words.' },
       ],
     },
   };
@@ -60,6 +65,7 @@ beforeEach(() => {
   packs = [];
   packReply = { ok: true, packed: PACKED };
   saved = [];
+  confirmed = [];
 });
 
 function wrap(node: ReactNode) {
@@ -67,10 +73,10 @@ function wrap(node: ReactNode) {
   return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 
-async function openDialog() {
+async function openDialog(onFix?: (message: string) => void) {
   const user = userEvent.setup();
   const onSaved = vi.fn();
-  wrap(<PublishTemplate sessionId="s1" onSaved={onSaved} />);
+  wrap(<PublishTemplate sessionId="s1" onSaved={onSaved} onFix={onFix} />);
   const more = screen.getByRole('button', { name: 'More' });
   more.focus();
   fireEvent.keyDown(more, { key: 'Enter' });
@@ -161,5 +167,32 @@ describe('Publish as template', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('The name can’t say Adminium.');
     expect(saved).toEqual([]);
+  });
+
+  it('hands a finding to the Designer, and closes', async () => {
+    const onFix = vi.fn();
+    const { user, dialog } = await openDialog(onFix);
+    await within(dialog).findByText('A sample address looks real.');
+    expect(within(dialog).getByRole('button', { name: 'Add them' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Fix it' }));
+    expect(onFix).toHaveBeenCalledWith('Before this site is published as a template, fix this: A sample address looks real. (Messages › row 3)');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('hides Fix it and Add them while the Designer is busy', async () => {
+    const { dialog } = await openDialog();
+    await within(dialog).findByText('A sample address looks real.');
+    expect(within(dialog).queryByRole('button', { name: 'Fix it' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Add them' })).toBeNull();
+  });
+
+  it('keeps the person’s word on a picture of their own, and checks again', async () => {
+    draft.check.findings.push({ level: 'should-fix', code: 'picture-own', where: 'assets/pictures/hero.png', words: 'is marked Your own: confirm you may share it under the template’s licence' });
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText('1 to fix · 2 to look at · 1 note')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'I confirm' }));
+    expect(confirmed).toEqual(['assets/pictures/hero.png']);
+    expect(await within(dialog).findByText('1 to fix · 1 to look at · 1 note')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'I confirm' })).toBeNull();
   });
 });

@@ -118,6 +118,8 @@ export interface SiteWorkAreaProps {
   onSelected?: (selected: SiteSelected | null) => void;
   /** The rev of the session's latest `site-published` event (`sitePublishedOf`). */
   publishedRev?: number;
+  /** Starts a Designer turn with this message (a template check's "Fix it"). */
+  onFix?: (message: string) => void;
 }
 
 /** Where a Publish stands in the bar: the dialog open, a publish running, the server's refusal. */
@@ -297,7 +299,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
               onPutOnline={putOnline}
               busy={publishing.busy}
             />
-            <PublishTemplate sessionId={id} onSaved={(file, bytes) => toasts.push({ variant: 'success', title: t('designer:canvas.template.saved', 'Saved {file} · {size} MB', { file, size: megabytes(bytes) }) })} />
+            <PublishTemplate sessionId={id} onFix={props.working ? undefined : props.onFix} onSaved={(file, bytes) => toasts.push({ variant: 'success', title: t('designer:canvas.template.saved', 'Saved {file} · {size} MB', { file, size: megabytes(bytes) }) })} />
             {/* How an export went is said by the build page's top bar (its project button's `useExportOutcome`). */}
             {putting === 'share' ? <ShareDialog open onOpenChange={(open) => setPutting(open ? 'share' : null)} /> : null}
             {putting === 'export' && desktop !== null ? <ExportDialog name={desktop.name} open onOpenChange={(open) => setPutting(open ? 'export' : null)} /> : null}

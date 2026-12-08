@@ -2138,7 +2138,11 @@ export default {
       "submitDesc": "我們會人工審查每個範本，通常在一週內完成。你的套件已儲存為 {file}。開啟的頁面已填好名稱：用你的電子郵件登入，然後加入你剛儲存的檔案。",
       "licence": "範本採用 MIT 授權並標示為你的作品；每張圖片保留各自的授權。",
       "saveAndOpen": "儲存並開啟 adminium.dev",
-      "saved": "已儲存 {file} · {size} MB"
+      "saved": "已儲存 {file} · {size} MB",
+      "fixIt": "修正",
+      "addThem": "補上",
+      "confirm": "我確認",
+      "fixMessage": "在將此網站發布為範本之前，請修正：{words}（{where}）"
     }
   },
   "siteReach": {

@@ -2128,7 +2128,11 @@
       "submitDesc": "Wir prüfen jede Vorlage von Hand, meist innerhalb einer Woche. Dein Paket wird als {file} gespeichert. Auf der Seite, die sich öffnet, ist der Name schon eingetragen: Melde dich mit deiner E-Mail an und füge die gerade gespeicherte Datei hinzu.",
       "licence": "Vorlagen stehen unter der MIT-Lizenz und werden dir zugeschrieben; jedes Bild behält seine eigene Lizenz.",
       "saveAndOpen": "Speichern und adminium.dev öffnen",
-      "saved": "{file} gespeichert · {size} MB"
+      "saved": "{file} gespeichert · {size} MB",
+      "fixIt": "Beheben",
+      "addThem": "Ergänzen",
+      "confirm": "Ich bestätige",
+      "fixMessage": "Bevor diese Website als Vorlage veröffentlicht wird, behebe das: {words} ({where})"
     }
   },
   "siteReach": {
