@@ -7,6 +7,7 @@
  * un-enveloped, like the assistant's.
  */
 import { RUN_EFFORTS } from '@adminium/llm';
+import { SITE_OPS_MAX } from '@adminium/site';
 import { z } from 'zod';
 
 import { LICENCE_CODES } from '../../designer/licences.js';
@@ -46,7 +47,7 @@ export const designerSession = z.object({
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
-export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins']) }).passthrough();
+export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins', 'site-reach']) }).passthrough();
 
 /** An event as the page reads it. Its fields depend on its kind. */
 export const designerEvent = z.object({ seq: z.number().int(), turn: z.number().int(), at: z.number(), kind: z.string() }).passthrough();
@@ -197,6 +198,12 @@ export const designerTurnBody = z.object({
       height: z.number().optional(),
     })
     .optional(),
+  /**
+   * A site session only (422 `TURN_SELECTED` otherwise): what the person selected on the canvas, a page of the working
+   * copy and a node on it, or `node: null` for the page itself (422 when either is not there). The server words it to
+   * the model from its own copy, the node's words quoted as data; `turn-started` carries it back as sent.
+   */
+  selected: z.object({ page: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), node: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).nullable() }).optional(),
 });
 
 /** What the preview saw of the app's screen: what is measurably broken on it, and a picture of it as a JPEG data address. */
@@ -497,7 +504,7 @@ export const designerRestoreReply = z.object({
 });
 
 /** What has the app's folder: a turn, or something a person does from the page. */
-const designerBusy = z.enum(['turn', 'save', 'style', 'restore', 'start', 'pictures']);
+const designerBusy = z.enum(['turn', 'save', 'style', 'restore', 'start', 'pictures', 'site']);
 const designerFileHash = z.string().regex(/^[0-9a-f]{64}$/);
 /** A file's path in the project. Held against the server's own list, as a string; its shape is not what lets it in. */
 const designerFilePath = z.string().min(1).max(300);
@@ -534,6 +541,48 @@ export const designerFilesSaveBody = z.object({
     .min(1)
     .max(40),
 });
+/**
+ * A site's canvas saves a burst: `POST /designer/sessions/:id/site/ops`.
+ *
+ *   baseRev   the document's `rev` the operations were made against
+ *   ops       1 to 500 of `@adminium/site`'s operations (`insert`, `remove`, `move`, `set`, `word`, `duplicate`,
+ *             `wrap`), each judged by `applySiteSave`; the whole save is refused when one is
+ *   undo      the canvas's own undo or redo: the primitives are applied as they are given (never the Designer's)
+ *
+ * 200 `{rev, applied, inverse, version}`: the revision now, the primitives as applied (marks included) and what undoes
+ * them, and the version the burst was saved as (null with versions off or nothing changed). Nothing is checked, built
+ * or applied. 409 `CONFLICT` with `reason`: `SITE_REV` (stale `baseRev`; `rev` names the revision now), `SITE_GONE`
+ * (an operation's target or list is gone; `rev`, `op`), `TURN_RUNNING`/`DESIGNER_BUSY` (one writer at a time),
+ * `NOT_A_SITE`. 422 `SITE_OPS` with `code`, `op`, `problems`: the save is no save, or what it makes does not read.
+ * 404 `SITES_OFF` on a server without sites. Taken on trials too: it writes a document, never code.
+ */
+export const designerSiteOpsBody = z.object({
+  baseRev: z.number().int().min(0),
+  ops: z.array(z.record(z.string(), z.unknown())).min(1).max(SITE_OPS_MAX),
+  undo: z.boolean().optional(),
+});
+const sitePrimitives = z.array(z.record(z.string(), z.unknown()));
+export const designerSiteOpsReply = z.object({
+  rev: z.number().int(),
+  applied: sitePrimitives,
+  inverse: sitePrimitives,
+  version: z.object({ n: z.number(), name: z.string() }).nullable(),
+});
+/**
+ * A site session's working copy, as the canvas opens it: `GET /designer/sessions/:id/site` → `{document, rev,
+ * published}`. `rev` is what `site/ops` checks `baseRev` against; `published` is the published copy's revision, or null
+ * while the site was never published.
+ */
+export const designerSiteReply = z.object({ rev: z.number().int(), document: z.record(z.string(), z.unknown()), published: z.object({ rev: z.number().int() }).nullable() });
+/**
+ * A site entry's rows as the canvas draws them: `GET /designer/sessions/:id/site/rows?entry=<table>&limit=<n>` →
+ * `{rows: [{id, values}]}`, read by staff through the app's own tables: the entry's columns only, under its filters,
+ * at most 50. 404 `SITE_ENTRY` for an entry the site's folder does not name; 409 `SITE_UNAPPLIED` while its table is not
+ * on the server yet.
+ */
+export const designerSiteRowsQuery = z.object({ entry: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/), limit: z.coerce.number().int().min(1).max(50).optional() });
+export const designerSiteRowsReply = z.object({ rows: z.array(z.object({ id: z.string().nullable(), values: z.record(z.string(), z.unknown()) })) });
+
 export const designerFilesSaveReply = z.object({
   applied: z.boolean(),
   version: z.object({ n: z.number().int(), name: z.string() }).nullable(),

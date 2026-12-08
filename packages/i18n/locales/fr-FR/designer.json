@@ -2087,5 +2087,16 @@
       "clear": "Retirer « {what} »",
       "undo": "Annuler la modification du Designer"
     }
+  },
+  "siteReach": {
+    "title": "Ce changement en montre plus à tout le monde",
+    "opens": "{table} : {columns}",
+    "more": "{table} : + {columns}",
+    "line": "{count, plural, one {Les visiteurs verront cette colonne sur chaque page qui liste {table}.} other {Les visiteurs verront ces colonnes sur chaque page qui liste {table}.}}",
+    "rows": "Les lignes que ses filtres retenaient peuvent aussi s’afficher.",
+    "dont": "Non",
+    "show": "L’afficher",
+    "shown": "Affiché.",
+    "notShown": "Non affiché."
   }
 }

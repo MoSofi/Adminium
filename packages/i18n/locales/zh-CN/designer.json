@@ -2087,5 +2087,16 @@
       "clear": "清除“{what}”",
       "undo": "撤销设计器的更改"
     }
+  },
+  "siteReach": {
+    "title": "这项更改会向所有人显示更多内容",
+    "opens": "{table}：{columns}",
+    "more": "{table}：+ {columns}",
+    "line": "{count, plural, other {访客会在每个列出{table}的页面上看到这些列。}}",
+    "rows": "原本被筛选条件挡住的行也可能显示出来。",
+    "dont": "不要",
+    "show": "显示",
+    "shown": "已显示。",
+    "notShown": "未显示。"
   }
 }

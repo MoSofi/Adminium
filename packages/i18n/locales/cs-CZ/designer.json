@@ -2087,5 +2087,16 @@
       "clear": "Zrušit „{what}“",
       "undo": "Vrátit změnu od Designeru"
     }
+  },
+  "siteReach": {
+    "title": "Tato změna ukáže víc komukoli",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Návštěvníci uvidí tento sloupec na každé stránce, která vypisuje {table}.} few {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.} many {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.} other {Návštěvníci uvidí tyto sloupce na každé stránce, která vypisuje {table}.}}",
+    "rows": "Řádky, které filtry zadržovaly, se mohou ukázat také.",
+    "dont": "Neukazovat",
+    "show": "Ukázat",
+    "shown": "Ukázáno.",
+    "notShown": "Neukázáno."
   }
 }

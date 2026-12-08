@@ -2097,5 +2097,16 @@ export default {
       "clear": "清除「{what}」",
       "undo": "復原設計器的變更"
     }
+  },
+  "siteReach": {
+    "title": "這項變更會向所有人顯示更多內容",
+    "opens": "{table}：{columns}",
+    "more": "{table}：+ {columns}",
+    "line": "{count, plural, other {訪客會在每個列出{table}的頁面上看到這些欄位。}}",
+    "rows": "原本被篩選條件擋住的列也可能顯示出來。",
+    "dont": "不要",
+    "show": "顯示",
+    "shown": "已顯示。",
+    "notShown": "未顯示。"
   }
 } as const;

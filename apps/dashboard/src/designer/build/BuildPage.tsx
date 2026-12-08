@@ -46,6 +46,7 @@ import {
   SKINS_PAGE,
   PackageCard,
   RowsCard,
+  SiteReachCard,
   PersonMessage,
   QuestionCard,
   RemovalCard,
@@ -603,6 +604,20 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
                   busy={busy}
                   onLoad={() => answer.mutate({ cardId: card.id, value: { accept: true } })}
                   onSkip={() => answer.mutate({ cardId: card.id, value: { accept: false } })}
+                />
+              );
+            }
+            if (card.type === 'site-reach') {
+              return (
+                <SiteReachCard
+                  key={card.id}
+                  card={card}
+                  answered={answered}
+                  closed={!live}
+                  accepted={yes}
+                  busy={busy}
+                  onShow={() => answer.mutate({ cardId: card.id, value: { accept: true } })}
+                  onDont={() => answer.mutate({ cardId: card.id, value: { accept: false } })}
                 />
               );
             }

@@ -2097,5 +2097,16 @@ export default {
       "clear": "„{what}“ entfernen",
       "undo": "Änderung des Designers rückgängig machen"
     }
+  },
+  "siteReach": {
+    "title": "Diese Änderung zeigt allen mehr",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Besucher sehen diese Spalte auf jeder Seite, die {table} auflistet.} other {Besucher sehen diese Spalten auf jeder Seite, die {table} auflistet.}}",
+    "rows": "Zeilen, die die Filter zurückgehalten haben, können ebenfalls erscheinen.",
+    "dont": "Nicht",
+    "show": "Zeigen",
+    "shown": "Gezeigt.",
+    "notShown": "Nicht gezeigt."
   }
 } as const;

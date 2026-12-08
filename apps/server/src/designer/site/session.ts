@@ -29,7 +29,8 @@ export interface SiteStart {
 
 /**
  * The app tools a site session keeps: reading, the check and the apply, rows from a file and its picture spots.
- * Never a tool that writes a free file, a screen, a side, a look, a package or code.
+ * Never a tool that writes a free file, a screen, a side, a look, a package or code. Its own typed tools, `use_font`
+ * among them, are added beside these (`site/tools.ts`).
  */
 export const SITE_TOOL_NAMES: readonly string[] = [
   'list_files',
@@ -52,10 +53,14 @@ export const isSiteSession = (session: Pick<DesignerSession, 'kind'>): boolean =
 
 /**
  * A session's tools out of the app's: a site session keeps only those {@link SITE_TOOL_NAMES} names, each as gated as
- * it was; any other session keeps them all.
+ * it was, and takes its own (`site/tools.ts`), each standing in for an app tool of its name; any other session keeps
+ * them all.
  */
-export function siteTools(session: Pick<DesignerSession, 'kind'>, tools: readonly DesignerTool[]): DesignerTool[] {
-  return isSiteSession(session) ? tools.filter((tool) => SITE_TOOL_NAMES.includes(tool.name)) : [...tools];
+export function siteTools(session: Pick<DesignerSession, 'kind'>, tools: readonly DesignerTool[], own: () => readonly DesignerTool[] = () => []): DesignerTool[] {
+  if (!isSiteSession(session)) return [...tools];
+  const mine = own();
+  const replaced = new Set(mine.map((tool) => tool.name));
+  return [...tools.filter((tool) => SITE_TOOL_NAMES.includes(tool.name) && !replaced.has(tool.name)), ...mine];
 }
 
 /** The runner's parts as a site session takes them: no sight, no design, no advice; the rest as an app's. */

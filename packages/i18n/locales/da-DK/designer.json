@@ -2087,5 +2087,16 @@
       "clear": "Ryd “{what}”",
       "undo": "Fortryd Designerens ændring"
     }
+  },
+  "siteReach": {
+    "title": "Denne ændring viser mere til alle",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Besøgende vil se denne kolonne på hver side, der viser {table}.} other {Besøgende vil se disse kolonner på hver side, der viser {table}.}}",
+    "rows": "Rækker, som filtrene holdt tilbage, kan også blive vist.",
+    "dont": "Lad være",
+    "show": "Vis den",
+    "shown": "Vist.",
+    "notShown": "Ikke vist."
   }
 }

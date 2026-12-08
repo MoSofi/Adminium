@@ -9,7 +9,7 @@
  * context, option groups, a token hint) and the `assistant` words.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Ban, Blocks, Camera, Check, ChevronDown, CircleAlert, CirclePause, CircleSlash2, CircleStop, CircleX, Copy, FileSpreadsheet, Gauge, GitCommitHorizontal, Globe, Image as ImageIcon, ImageMinus, Images, Info, LayoutGrid, ListChecks, ListPlus, LoaderCircle, MessageCircleQuestion, Minus, Package, Palette, Play, Plug, RotateCcw, RotateCw, Shapes, ShieldAlert, Sparkles, TriangleAlert, Type, Undo2, UserPlus, UsersRound, Wind } from 'lucide-react';
+import { ArrowDown, ArrowRight, Ban, Blocks, Camera, Check, ChevronDown, CircleAlert, CirclePause, CircleSlash2, CircleStop, CircleX, Copy, Eye, FileSpreadsheet, Gauge, GitCommitHorizontal, Globe, Image as ImageIcon, ImageMinus, Images, Info, LayoutGrid, ListChecks, ListPlus, LoaderCircle, MessageCircleQuestion, Minus, Package, Palette, Play, Plug, RotateCcw, RotateCw, Shapes, ShieldAlert, Sparkles, TriangleAlert, Type, Undo2, UserPlus, UsersRound, Wind } from 'lucide-react';
 import { AdminiumMark } from '@adminium/ui';
 
 import { getI18nInstance, t } from '../../i18n/t.js';
@@ -1152,6 +1152,63 @@ export function RowsCard({
           </button>
           <button type="button" disabled={busy} onClick={onSkip} className={SECONDARY}>
             {t('designer:card.rowsSkip', 'Do not load')}
+          </button>
+        </div>
+      )}
+    </CardShell>
+  );
+}
+
+/**
+ * A site change that would show more to anyone, asked before it is written. Every word on it is the server's (the
+ * table and its columns by the app's labels). The safe answer comes first: "Don't" leaves the site as it was.
+ */
+export function SiteReachCard({
+  card,
+  answered,
+  closed = false,
+  accepted,
+  busy,
+  onShow,
+  onDont,
+}: {
+  card: Extract<DesignerCard, { type: 'site-reach' }>;
+  answered: boolean;
+  /** The turn ended without an answer. */
+  closed?: boolean;
+  accepted?: boolean | undefined;
+  busy: boolean;
+  onShow: () => void;
+  onDont: () => void;
+}): ReactNode {
+  const columns = card.columns.map((column) => column.label).join(', ');
+  return (
+    <CardShell cardId={card.id} role="alert" icon={<Eye className="size-[15px]" />} title={t('designer:siteReach.title', 'This change shows more to anyone')}>
+      {card.columns.length === 0 ? null : (
+        <p dir="auto" data-part="site-reach-chip" className="m-0 self-start rounded-[9px] border border-border bg-surface-2 px-2.5 py-[5px] text-[13px] font-bold">
+          {card.opens ? t('designer:siteReach.opens', '{table}: {columns}', { table: card.table.label, columns }) : t('designer:siteReach.more', '{table}: + {columns}', { table: card.table.label, columns })}
+        </p>
+      )}
+      {card.columns.length === 0 ? null : (
+        <p dir="auto" className="m-0 text-[13px] leading-normal text-fg-muted">
+          {t('designer:siteReach.line', '{count, plural, one {Visitors will see this column on every page that lists {table}.} other {Visitors will see these columns on every page that lists {table}.}}', {
+            count: card.columns.length,
+            table: card.table.label,
+          })}
+        </p>
+      )}
+      {card.rows ? <p className="m-0 text-[13px] leading-normal text-fg-muted">{t('designer:siteReach.rows', 'Rows its filters kept back may show too.')}</p> : null}
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{accepted === true ? t('designer:siteReach.shown', 'Shown.') : t('designer:siteReach.notShown', 'Not shown.')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={onDont} className={SECONDARY}>
+            {t('designer:siteReach.dont', 'Don’t')}
+          </button>
+          <button type="button" disabled={busy} onClick={onShow} className={PRIMARY}>
+            {t('designer:siteReach.show', 'Show it')}
           </button>
         </div>
       )}

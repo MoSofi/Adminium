@@ -2097,5 +2097,16 @@ export default {
       "clear": "Clear “{what}”",
       "undo": "Undo the Designer’s change"
     }
+  },
+  "siteReach": {
+    "title": "This change shows more to anyone",
+    "opens": "{table}: {columns}",
+    "more": "{table}: + {columns}",
+    "line": "{count, plural, one {Visitors will see this column on every page that lists {table}.} other {Visitors will see these columns on every page that lists {table}.}}",
+    "rows": "Rows its filters kept back may show too.",
+    "dont": "Don’t",
+    "show": "Show it",
+    "shown": "Shown.",
+    "notShown": "Not shown."
   }
 } as const;

@@ -4,8 +4,9 @@
  * server, and the one refusal a tool gives when the operator turned that off
  * (`trial/own-code.ts`).
  *
- * Every tool is in {@link TOOL_REACH}, by name. A tool the table does not
- * name is refused whole while own code is off: a new tool is reviewed into the
+ * Every tool is in {@link TOOL_REACH}, by name (a site session's own tools in
+ * {@link SITE_TOOL_REACH}). A tool neither table names
+ * is refused whole while own code is off: a new tool is reviewed into the
  * table before it runs on such a server (`trial-own-code.test.ts` fails until
  * it is). The table is the door; the guards where the effect happens stay
  * the rule:
@@ -78,6 +79,36 @@ export const TOOL_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ToolReach>
   allow_picture_site: 'declarative',
 };
 
+/**
+ * The site kind's own tools (`site/session.ts`, `site/tools.ts`), by name: they write the site's document through its
+ * operations, a face into its fonts, and its manifest one typed part at a time. The site kind keeps none of the app's
+ * free-file tools, so these are the only ways it writes; a tool neither table names is refused whole while own code
+ * is off.
+ */
+export const SITE_TOOL_REACH = {
+  add_page: 'declarative',
+  add_section: 'declarative',
+  set_element: 'declarative',
+  move_element: 'declarative',
+  remove_element: 'declarative',
+  set_words: 'declarative',
+  bind_rows: 'declarative',
+  place_part: 'declarative',
+  set_theme: 'declarative',
+  add_table: 'declarative',
+  set_columns: 'declarative',
+  add_setting: 'declarative',
+  add_board: 'declarative',
+  // Opens a table to anyone: asked on a card first, in the server's words.
+  set_access_entry: 'declarative',
+} as const satisfies Record<string, ToolReach>;
+
+/** The names of the site kind's own tools. */
+export const SITE_OWN_TOOL_NAMES = Object.keys(SITE_TOOL_REACH) as (keyof typeof SITE_TOOL_REACH)[];
+
+/** A tool's line, in the app's table or the site kind's. */
+const reachOf = (name: string): ToolReach | undefined => (TOOL_REACH as Record<string, ToolReach | undefined>)[name] ?? (SITE_TOOL_REACH as Record<string, ToolReach | undefined>)[name];
+
 /** What a refused tool tells the model, after the operator's sentence. */
 const TOLD_MODEL =
   'This is the server’s setting, not the person’s: do not ask them to allow it, and do not call this again in this session. Build what was asked with the manifest, pages and screens, and tell the person in one sentence that this server does not allow the rest.';
@@ -109,7 +140,7 @@ export function ownCodeRefusal(question: OwnCodeQuestion): ToolOutcome | null {
  */
 export function gateTools(tools: readonly DesignerTool[]): DesignerTool[] {
   return tools.map((tool) => {
-    const reach = (TOOL_REACH as Record<string, ToolReach | undefined>)[tool.name];
+    const reach = reachOf(tool.name);
     if (reach === 'reads' || reach === 'declarative' || reach === 'build' || reach === 'catalogue' || reach === 'files') return tool;
     const questionOf = reach === undefined ? () => 'designerCode' as const : typeof reach === 'function' ? reach : () => reach;
     return {

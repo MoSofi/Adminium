@@ -51,11 +51,12 @@ import {
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { answerFor, noAnswer, type CardAnswer, type DesignerCard } from './cards.js';
 import { isOperatorAiUsedUp } from '../llm/operator-ai.js';
-import type { DesignerEvent, DesignerEventBody, EventLog, HoldKind, LimitKind, SpendMark, TurnOutcome } from './events.js';
+import type { DesignerEvent, DesignerEventBody, EventLog, HoldKind, LimitKind, SiteSelected, SpendMark, TurnOutcome } from './events.js';
 import { createEventLog, withoutProviderName } from './events.js';
 import type { DesignerSession, SessionStore } from './session-store.js';
 import type { Actor, DesignerTool, ToolContext, TurnHandle } from './tool-types.js';
 import { TurnStoppedError } from './tool-types.js';
+import { SITE_OWN_TOOL_NAMES } from './declarative.js';
 import { closeDangling, joinUserMessages } from './transcript.js';
 import { HAND_EDITS_MAX, plainPath } from './write-guard.js';
 
@@ -156,6 +157,12 @@ export interface RunnerDeps {
    */
   operatorConnection?(session: DesignerSession): boolean;
   now?: () => number;
+  /**
+   * What the person selected on a site's canvas, as the turn is told of it (`site/save.ts`, `selectedNote`): its
+   * words quoted, a template's fenced as data. Refused for a session that is not a site's, and for a page or node
+   * its working copy does not have.
+   */
+  selectedNote?(session: DesignerSession, selected: SiteSelected): { note: string } | { refused: 'not-a-site' | 'gone' };
   /** How long a hold may last before its work is told to stop; `HOLD_CAP_MS` when left out. */
   holdCapMs?: number;
   /** How long the start prompt's run waits on the offer of a published app; `APP_OFFER_WAIT_MS` when left out. */
@@ -189,7 +196,7 @@ export interface DesignerRunner {
   /** Start a turn. 409 while another turn runs in this folder (reason `TURN_RUNNING`) or something else has it (`DESIGNER_BUSY`). */
   start(
     sessionId: string,
-    input: { text: string; by: Actor; attachments?: readonly string[]; /** Every card the turn shows is answered no at once, by nobody (the start prompt's run). */ defaultNo?: boolean; /** The page that sent this shows the preview, and will say what it sees after a build. */ sees?: boolean; /** The element of the preview the person pointed at, as the page sent it. */ picked?: unknown; /** The folder, kept for this turn beforehand. */ claim?: TurnClaim },
+    input: { text: string; by: Actor; attachments?: readonly string[]; /** Every card the turn shows is answered no at once, by nobody (the start prompt's run). */ defaultNo?: boolean; /** The page that sent this shows the preview, and will say what it sees after a build. */ sees?: boolean; /** The element of the preview the person pointed at, as the page sent it. */ picked?: unknown; /** What the person selected on a site's canvas: a page, and a node on it or null for the page. */ selected?: SiteSelected; /** The folder, kept for this turn beforehand. */ claim?: TurnClaim },
   ): Promise<{ turn: number }>;
   /**
    * Take the folder for something a person does from the page, at once or not
@@ -255,7 +262,27 @@ export const RETRY_WAITS_MS: readonly number[] = [2000, 6000];
 /** How many more times a reply whose tool call the provider lost is asked for: at the 3 in 10 seen, 4 asks fail together about once in 120. */
 export const LOST_CALL_ASKS = 3;
 /** The tools that change, check or apply the app. */
-const ACTING: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'check_app', 'build_sides', 'apply_app', 'add_side', 'build_on_shape', 'post_to_ledger', 'set_style', 'add_ui_part', 'add_spots', 'remove_spots', 'fill_spot', 'use_pictures', 'use_html_site']);
+const ACTING: ReadonlySet<string> = new Set([
+  'write_file',
+  'edit_file',
+  'delete_file',
+  'check_app',
+  'build_sides',
+  'apply_app',
+  'add_side',
+  'build_on_shape',
+  'post_to_ledger',
+  'set_style',
+  'add_ui_part',
+  'add_spots',
+  'remove_spots',
+  'fill_spot',
+  'use_pictures',
+  'use_html_site',
+  // A site session's own tools: each writes the site's document or its manifest (`site/tools.ts`).
+  ...SITE_OWN_TOOL_NAMES,
+  'use_font',
+]);
 const PASSING: ReadonlySet<string> = new Set(['server', 'rate_limit', 'network', 'timeout']);
 
 /** Wait, unless the turn is stopped first. */
@@ -938,6 +965,14 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
       // The element the person pointed at: said by a page a model wrote, so held to its shape before a word of it is passed on.
       const picked = input.picked === undefined ? null : cleanPicked(input.picked);
       if (input.picked !== undefined && picked === null) throw new ValidationFailedError('The element you picked could not be read. Pick it again.', { reason: 'TURN_PICKED' });
+      // The site's node the person selected: told in the server's words, never as the page sent it.
+      const said = input.selected === undefined ? null : (deps.selectedNote?.(session, input.selected) ?? ({ refused: 'not-a-site' } as const));
+      if (said !== null && 'refused' in said) {
+        throw said.refused === 'not-a-site'
+          ? new ValidationFailedError('Only a site’s canvas selects a part to talk about.', { reason: 'TURN_SELECTED', selected: 'not-a-site' })
+          : new ValidationFailedError('The part you selected is not on the site any more. Select it again.', { reason: 'TURN_SELECTED', selected: 'gone' });
+      }
+      const selected = said === null ? null : said.note;
       const turn = session.turns + 1;
       // Claimed before anything is awaited, so two starts cannot both pass the check above.
       const claim: Running = { sessionId, turn, controller: new AbortController(), by: input.by, cards: new Map(), done: Promise.resolve(), sees: input.sees === true, defaultNo: input.defaultNo === true };
@@ -963,6 +998,7 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
             { type: 'text', text },
             ...(note === '' ? [] : [{ type: 'text' as const, text: `\n\n${note}` }]),
             ...(picked === null ? [] : [{ type: 'text' as const, text: `\n\n${pickedNote(picked)}` }]),
+            ...(selected === null ? [] : [{ type: 'text' as const, text: `\n\n${selected}` }]),
             ...(edited.length === 0
               ? []
               : [
@@ -981,6 +1017,7 @@ export function createDesignerRunner(deps: RunnerDeps): DesignerRunner {
             ? {}
             : { attachments: files.map((file) => ({ id: file.id, label: file.label, kind: file.kind, ...(file.rows === undefined ? {} : { rows: file.rows }), ...(file.kind === 'site' ? { pages: file.pages ?? 0, files: file.files ?? 0 } : {}) })) }),
           ...(picked === null ? {} : { picked }),
+          ...(selected === null || input.selected === undefined ? {} : { selected: { page: input.selected.page, node: input.selected.node } }),
         });
         await deps.audit?.('designer.turn.started', updated, { turn, by: input.by.label });
         claim.done = loop(updated, turn, claim, input.by).finally(() => {
