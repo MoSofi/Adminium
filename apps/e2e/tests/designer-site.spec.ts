@@ -13,6 +13,9 @@
  * stranger with no session visits the Menu page at the public origin and reads the row put in the
  * table. That half waits for the site's Publish route (lane A, queued after D3).
  *
+ * A landing page on the same canvas, as an editor and as a reader, waits for the Pages add-on to
+ * mount it.
+ *
  * The model proves the wiring, never that a real model builds a site.
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -227,7 +230,10 @@ test('the Designer builds a Menu page from a table, drawn on the canvas in three
   expect(site.published).toBeNull();
 
   // Three frames, the panels and the publish toolbar: swept by axe, light and dark.
-  await expect(page.getByRole('group', { name: 'Publishing' })).toContainText('Not online yet');
+  // Under `adminium design` Publish shows it at this computer's address; a browser has nowhere to put it online from here.
+  const publishing = page.getByRole('group', { name: 'Publishing' });
+  await expect(publishing.getByRole('button', { name: 'Show it at this computer’s address' })).toBeVisible();
+  await expect(publishing.getByRole('button', { name: 'Put it online' })).toHaveCount(0);
   await bothThemes(page, 'the site canvas with three frames', testInfo);
 });
 
@@ -247,7 +253,7 @@ test('Publish puts the site online, and a stranger reads the menu from the table
   // Publish: the dialog asks the person to look at what the AI made, then the site is live.
   await page.goto(sessionUrl);
   const bar = page.getByRole('group', { name: 'Publishing' });
-  await bar.getByRole('button', { name: 'Publish' }).click();
+  await bar.getByRole('button', { name: 'Show it at this computer’s address' }).click();
   const dialog = page.getByRole('dialog', { name: /^Publish / });
   await expect(dialog).toContainText('This site isn’t online yet. Publishing opens it to anyone who has the address.');
   await expect(dialog).toContainText('Anyone can see: Menu items');
@@ -273,4 +279,11 @@ test('Publish puts the site online, and a stranger reads the menu from the table
     await stranger.close();
     await page.request.put(`${PROJECT_URL}/api/v1/settings/email`, { data: { data: { publicOrigin: before.data.publicOrigin ?? null } } });
   }
+});
+
+test('a landing page on the canvas: an editor changes and keeps it, a reader only reads it', () => {
+  test.fixme(true, 'waits for the Pages add-on to mount host.app.LandingCanvas (add-on repo, outside stage 1)');
+  // Once it mounts: an editor opens a landing page in the Pages add-on, changes its heading on the
+  // canvas and sees "Saved"; a reader opens the same page, finds the canvas read-only (no Publish,
+  // no editing frame) with the editor's heading; both swept by axe, light and dark.
 });
