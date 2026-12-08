@@ -79,7 +79,9 @@ const StudioSettingsPageLazy = lazy(async () => {
 });
 
 const TemplatesPageLazy = lazy(async () => {
-  const mod = await import('./templates/TemplatesPage.js');
+  // The cards' Remix is the Designer's own, in its words: they come with the page.
+  const [mod, words] = await Promise.all([import('./templates/TemplatesPage.js'), import('../designer/designerMessages.js')]);
+  await words.designerMessagesReady();
   return { default: mod.TemplatesPage };
 });
 const AddOnsPageLazy = lazy(async () => {

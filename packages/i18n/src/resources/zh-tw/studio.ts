@@ -8024,12 +8024,8 @@ export default {
   "templates": {
     "title": "範本",
     "note": "範本來自 adminium.dev。重混是副本：永遠不會收到更新。",
-    "needsDesigner": "重混需要 Adminium Designer",
-    "runHere": "在此伺服器上執行：",
     "demo": "線上示範",
     "newTab": "（在新分頁中開啟）",
-    "remix": "重混",
-    "remixMissing": "此伺服器尚不支援重混。",
     "cantRead": "無法讀取範本",
     "loading": "正在讀取範本…",
     "off": "此伺服器已關閉範本目錄。",
@@ -8039,7 +8035,7 @@ export default {
     "emptyBody": "經 Adminium 審查並核准的範本將顯示在這裡。",
     "listLabel": "範本",
     "stale": "無法連線 adminium.dev：這是先前保存的清單。",
-    "remixFailed": "重混未能開始",
-    "unreachable": "無法連線 adminium.dev，這裡也還沒有保存的清單。"
+    "unreachable": "無法連線 adminium.dev，這裡也還沒有保存的清單。",
+    "cantTurnOn": "無法開啟清單"
   }
 } as const;

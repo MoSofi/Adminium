@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Studio › Templates' cards, for the VRT: where the Designer runs (Remix), and where it doesn't ("Remix needs
- * Adminium Designer" with the command). A card without a picture or a demo is among them. Nothing reads a server.
+ * Studio › Templates' cards, for the VRT: where the Designer runs (its Remix), and where it doesn't ("Remix needs
+ * Adminium Designer" with the command). A card without a picture or a demo is among them. The server's facts are
+ * seeded: nothing reads a server.
  */
-import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
 
+import { systemInfoQuery, type SystemInfo } from '../../app/capabilities.js';
 import { TemplateCard } from './TemplatesPage.js';
 import type { ListedTemplate } from './templatesApi.js';
 
@@ -18,17 +22,34 @@ const SAMPLES: readonly ListedTemplate[] = [
   { key: 'template-corner-cafe', version: '1.0.0', name: { en: 'Corner Café' }, tagline: { en: 'Collect a stamp with every cup. The tenth one is on us.' }, author: { name: 'Halden Studio' }, languages: ['en'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-corner-cafe/' },
 ];
 
-function Grid({ canRemix }: { canRemix: boolean }): ReactNode {
+export function TemplatesGrid({ canRemix }: { canRemix: boolean }): ReactNode {
+  const [client] = useState(() => {
+    const seeded = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    seeded.setQueryData(systemInfoQuery().queryKey, { designer: { mode: canRemix ? 'live' : 'off', link: false }, sites: true } as unknown as SystemInfo);
+    return seeded;
+  });
+  const [router] = useState(() =>
+    createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <ul className="m-0 grid w-full max-w-[1040px] list-none items-start gap-4 bg-bg p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {SAMPLES.map((template) => (
+              <li key={template.key} className="min-w-0">
+                <TemplateCard template={template} canRemix={canRemix} />
+              </li>
+            ))}
+          </ul>
+        ),
+      }),
+      history: createMemoryHistory({ initialEntries: ['/studio/templates'] }),
+    }),
+  );
   return (
-    <ul className="m-0 grid w-full max-w-[1040px] list-none items-start gap-4 bg-bg p-4 sm:grid-cols-2 xl:grid-cols-3">
-      {SAMPLES.map((template) => (
-        <li key={template.key} className="min-w-0">
-          <TemplateCard template={template} canRemix={canRemix} busy={false} onRemix={() => undefined} />
-        </li>
-      ))}
-    </ul>
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>
   );
 }
 
-export const WithDesigner = { tags: ['vrt'], render: (): ReactNode => <Grid canRemix /> };
-export const WithoutDesigner = { tags: ['vrt'], render: (): ReactNode => <Grid canRemix={false} /> };
+export const WithDesigner = { tags: ['vrt'], render: (): ReactNode => <TemplatesGrid canRemix /> };
+export const WithoutDesigner = { tags: ['vrt'], render: (): ReactNode => <TemplatesGrid canRemix={false} /> };

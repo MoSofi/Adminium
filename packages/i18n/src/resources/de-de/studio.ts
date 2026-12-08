@@ -8024,12 +8024,8 @@ export default {
   "templates": {
     "title": "Vorlagen",
     "note": "Vorlagen kommen von adminium.dev. Remixe sind Kopien: Sie bekommen nie Updates.",
-    "needsDesigner": "Remixen braucht Adminium Designer",
-    "runHere": "Auf diesem Server ausführen:",
     "demo": "Live-Demo",
     "newTab": "(öffnet sich in einem neuen Tab)",
-    "remix": "Remixen",
-    "remixMissing": "Remixen gibt es auf diesem Server noch nicht.",
     "cantRead": "Die Vorlagen konnten nicht gelesen werden",
     "loading": "Vorlagen werden gelesen…",
     "off": "Der Vorlagenkatalog ist auf diesem Server ausgeschaltet.",
@@ -8039,7 +8035,7 @@ export default {
     "emptyBody": "Von Adminium geprüfte und freigegebene Vorlagen erscheinen hier.",
     "listLabel": "Vorlagen",
     "stale": "adminium.dev war nicht erreichbar: Das ist die zuvor gespeicherte Liste.",
-    "remixFailed": "Der Remix wurde nicht gestartet",
-    "unreachable": "adminium.dev war nicht erreichbar, und hier ist noch keine Liste gespeichert."
+    "unreachable": "adminium.dev war nicht erreichbar, und hier ist noch keine Liste gespeichert.",
+    "cantTurnOn": "Die Liste konnte nicht eingeschaltet werden"
   }
 } as const;

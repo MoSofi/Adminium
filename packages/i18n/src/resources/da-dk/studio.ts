@@ -8024,12 +8024,8 @@ export default {
   "templates": {
     "title": "Skabeloner",
     "note": "Skabeloner kommer fra adminium.dev. Remixes er kopier: de får aldrig opdateringer.",
-    "needsDesigner": "Remix kræver Adminium Designer",
-    "runHere": "Kør på denne server:",
     "demo": "Live-demo",
     "newTab": "(åbner i en ny fane)",
-    "remix": "Remix",
-    "remixMissing": "Remix findes ikke på denne server endnu.",
     "cantRead": "Skabelonerne kunne ikke læses",
     "loading": "Læser skabelonerne…",
     "off": "Skabelonkataloget er slået fra på denne server.",
@@ -8039,7 +8035,7 @@ export default {
     "emptyBody": "Skabeloner, som Adminium har gennemgået og godkendt, vises her.",
     "listLabel": "Skabeloner",
     "stale": "adminium.dev kunne ikke nås: dette er listen, der blev gemt tidligere.",
-    "remixFailed": "Remixet startede ikke",
-    "unreachable": "adminium.dev kunne ikke nås, og der er endnu ingen gemt liste her."
+    "unreachable": "adminium.dev kunne ikke nås, og der er endnu ingen gemt liste her.",
+    "cantTurnOn": "Listen kunne ikke slås til"
   }
 } as const;

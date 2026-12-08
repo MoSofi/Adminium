@@ -8024,12 +8024,8 @@ export default {
   "templates": {
     "title": "Šablony",
     "note": "Šablony pocházejí z adminium.dev. Remixy jsou kopie: nikdy nedostávají aktualizace.",
-    "needsDesigner": "Remix vyžaduje Adminium Designer",
-    "runHere": "Na tomto serveru spusťte:",
     "demo": "Živá ukázka",
     "newTab": "(otevře se na nové kartě)",
-    "remix": "Remixovat",
-    "remixMissing": "Remixování na tomto serveru zatím není.",
     "cantRead": "Šablony se nepodařilo načíst",
     "loading": "Načítám šablony…",
     "off": "Katalog šablon je na tomto serveru vypnutý.",
@@ -8039,7 +8035,7 @@ export default {
     "emptyBody": "Zde se zobrazí šablony, které Adminium zkontroloval a schválil.",
     "listLabel": "Šablony",
     "stale": "adminium.dev není dostupný: toto je dříve uložený seznam.",
-    "remixFailed": "Remix se nespustil",
-    "unreachable": "adminium.dev není dostupný a zatím tu není uložený žádný seznam."
+    "unreachable": "adminium.dev není dostupný a zatím tu není uložený žádný seznam.",
+    "cantTurnOn": "Seznam se nepodařilo zapnout"
   }
 } as const;

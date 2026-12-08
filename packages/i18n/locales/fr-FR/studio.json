@@ -8014,12 +8014,8 @@
   "templates": {
     "title": "Modèles",
     "note": "Les modèles viennent d’adminium.dev. Les remix sont des copies : ils ne reçoivent jamais de mises à jour.",
-    "needsDesigner": "Le remix nécessite Adminium Designer",
-    "runHere": "Sur ce serveur, lancez :",
     "demo": "Démo en direct",
     "newTab": "(s’ouvre dans un nouvel onglet)",
-    "remix": "Remixer",
-    "remixMissing": "Le remix n’est pas encore disponible sur ce serveur.",
     "cantRead": "Les modèles n’ont pas pu être lus",
     "loading": "Lecture des modèles…",
     "off": "Le catalogue de modèles est désactivé sur ce serveur.",
@@ -8029,7 +8025,7 @@
     "emptyBody": "Les modèles examinés et approuvés par Adminium apparaîtront ici.",
     "listLabel": "Modèles",
     "stale": "adminium.dev est injoignable : voici la liste conservée auparavant.",
-    "remixFailed": "Le remix n’a pas démarré",
-    "unreachable": "adminium.dev est injoignable, et aucune liste n’est encore conservée ici."
+    "unreachable": "adminium.dev est injoignable, et aucune liste n’est encore conservée ici.",
+    "cantTurnOn": "La liste n’a pas pu être activée"
   }
 }

@@ -11,15 +11,16 @@ beforeAll(() => {
 });
 
 describe('Studio › Templates stories', () => {
-  it('draws the cards with Remix', () => {
+  it('draws the cards with the Designer’s Remix', async () => {
     render(WithDesigner.render());
+    expect(await screen.findAllByRole('button', { name: 'Remix' })).toHaveLength(3);
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: 'Remix' })).toHaveLength(3);
   });
 
-  it('draws the cards without the Designer', () => {
+  it('draws the cards without the Designer', async () => {
     render(WithoutDesigner.render());
-    expect(screen.getAllByText('Remix needs Adminium Designer')).toHaveLength(3);
+    expect(await screen.findAllByText('Remix needs Adminium Designer')).toHaveLength(3);
+    expect(screen.getByText('adminium new my-site --from template-pizzeria@1.0.0')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remix' })).toBeNull();
   });
 });

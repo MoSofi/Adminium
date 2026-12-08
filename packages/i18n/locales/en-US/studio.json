@@ -8014,12 +8014,8 @@
   "templates": {
     "title": "Templates",
     "note": "Templates come from adminium.dev. Remixes are copies: they never get updates.",
-    "needsDesigner": "Remix needs Adminium Designer",
-    "runHere": "On this server, run:",
     "demo": "Live demo",
     "newTab": "(opens in a new tab)",
-    "remix": "Remix",
-    "remixMissing": "Remixing isn’t on this server yet.",
     "cantRead": "The templates couldn’t be read",
     "loading": "Reading the templates…",
     "off": "The templates catalog is off on this server.",
@@ -8029,7 +8025,7 @@
     "emptyBody": "Templates reviewed and approved by Adminium will show here.",
     "listLabel": "Templates",
     "stale": "adminium.dev couldn’t be reached: this is the list kept from before.",
-    "remixFailed": "The remix didn’t start",
-    "unreachable": "adminium.dev couldn’t be reached, and no list is kept here yet."
+    "unreachable": "adminium.dev couldn’t be reached, and no list is kept here yet.",
+    "cantTurnOn": "The list couldn’t be turned on"
   }
 }

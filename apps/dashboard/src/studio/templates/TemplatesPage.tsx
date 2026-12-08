@@ -5,10 +5,11 @@
  * Each card: the template's picture, its name, "Published by <author>,
  * reviewed and approved by Adminium" (the website account's name, which
  * adminium.dev verified), its line, its live demo (a new tab), and Remix.
- * Remix starts a site session in the Designer from the template, which opens
- * on the Remix card; where this server has no Designer, or the person may not
- * use it, the card says "Remix needs Adminium Designer" with the command that
- * remixes it on this server instead.
+ * Remix is the Designer's own (`RemixTemplateAction`): it starts a site
+ * session from the template, which opens on the Remix card. Where this server
+ * has no Designer, or the person may not use it, the card says "Remix needs
+ * Adminium Designer" with the command that makes one in a project of their
+ * own (`RemixNeedsDesigner`).
  *
  * The list is read fresh when the page opens; the server keeps it for
  * showing, and a remix reads the live list again. With the list switched off
@@ -19,9 +20,8 @@
  * otherwise.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { CopyPlus, ExternalLink, Info, LayoutTemplate } from 'lucide-react';
+import { ExternalLink, LayoutTemplate } from 'lucide-react';
 import { Alert, Button, EmptyState } from '@adminium/ui';
 
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
@@ -29,24 +29,27 @@ import { systemInfoQuery } from '../../app/capabilities.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
+import type { SiteTemplate } from '../../designer/api.js';
+import { RemixNeedsDesigner, RemixTemplateAction } from '../../designer/remix/RemixTemplateAction.js';
 import { localized } from '../add-ons/skinsApi.js';
-import { remixCommand, remixTemplate, setTemplatesCatalog, TEMPLATES_QUERY_KEY, templatesQuery, type ListedTemplate, type RemixOutcome } from './templatesApi.js';
+import { setTemplatesCatalog, TEMPLATES_QUERY_KEY, templatesQuery, type ListedTemplate } from './templatesApi.js';
 
 const language = (): string => getI18nInstance()?.language ?? 'en';
 
-const BTN = 'inline-flex h-8 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-45';
-const BTN_SEC = `${BTN} border border-border-strong bg-surface text-fg hover:bg-surface-2`;
-const BTN_PRI = `${BTN} bg-accent text-accent-fg hover:brightness-105`;
+const BTN_SEC = 'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] border border-border-strong bg-surface px-3 text-[12.5px] font-bold text-fg hover:bg-surface-2';
+
+/** A listed template as the Designer's remix parts take it, in the reader's language. */
+export function siteTemplateOf(template: ListedTemplate, lang: string = language()): SiteTemplate {
+  return { key: template.key, version: template.version, name: localized(template.name, lang), author: template.author.name, line: localized(template.tagline, lang) };
+}
 
 export interface TemplateCardProps {
   template: ListedTemplate;
-  /** The Designer runs here and this person may use it: Remix; otherwise the note. */
+  /** The Designer runs here and this person may use it: Remix (the Designer's own); otherwise where a remix is made. */
   canRemix: boolean;
-  busy: boolean;
-  onRemix: () => void;
 }
 
-export function TemplateCard({ template, canRemix, busy, onRemix }: TemplateCardProps): ReactNode {
+export function TemplateCard({ template, canRemix }: TemplateCardProps): ReactNode {
   const name = localized(template.name, language());
   const id = `template-${template.key}`;
   const shot = template.shots[0];
@@ -68,17 +71,9 @@ export function TemplateCard({ template, canRemix, busy, onRemix }: TemplateCard
         <p className="m-0 text-xs leading-normal text-fg-muted">{t('studio:addOns.skins.publishedBy', 'Published by {author}, reviewed and approved by Adminium', { author: template.author.name })}</p>
         <p className="m-0 text-[12.5px] leading-normal text-fg">{localized(template.tagline, language())}</p>
         {canRemix ? null : (
-          <div className="mt-2.5 flex flex-col gap-2 rounded-[11px] border border-[color-mix(in_srgb,var(--info)_26%,transparent)] bg-info-soft px-3 py-2.5 text-xs leading-normal text-fg">
-            <p className="m-0 flex items-start gap-[7px] font-bold">
-              <Info aria-hidden="true" className="mt-px size-[15px] shrink-0 text-info" />
-              {t('studio:templates.needsDesigner', 'Remix needs Adminium Designer')}
-            </p>
-            <details open>
-              <summary className="min-h-6 cursor-pointer font-bold">{t('studio:templates.runHere', 'On this server, run:')}</summary>
-              <code dir="ltr" className="mt-1.5 block truncate rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-mono text-[11.5px] font-medium text-fg">
-                {remixCommand(template.key)}
-              </code>
-            </details>
+          <div className="mt-2.5">
+            {/* No link that opens the Designer yet: a published desktop doesn't handle adminium:// links. */}
+            <RemixNeedsDesigner template={siteTemplateOf(template)} />
           </div>
         )}
         <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border pt-3">
@@ -89,30 +84,19 @@ export function TemplateCard({ template, canRemix, busy, onRemix }: TemplateCard
               <span className="sr-only"> {t('studio:templates.newTab', '(opens in a new tab)')}</span>
             </a>
           )}
-          {canRemix ? (
-            <button type="button" disabled={busy} onClick={onRemix} className={BTN_PRI}>
-              <CopyPlus aria-hidden="true" className="size-3.5" />
-              {t('studio:templates.remix', 'Remix')}
-            </button>
-          ) : null}
+          {canRemix ? <RemixTemplateAction template={siteTemplateOf(template)} /> : null}
         </div>
       </div>
     </article>
   );
 }
 
-function remixWords(outcome: Exclude<RemixOutcome, { ok: true }>): string {
-  return outcome.kind === 'missing' ? t('studio:templates.remixMissing', 'Remixing isn’t on this server yet.') : outcome.message;
-}
-
 export function TemplatesPage(): ReactNode {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const list = useQuery(templatesQuery());
   const info = useQuery(systemInfoQuery()).data;
   const bootstrap = useQuery(bootstrapQuery()).data;
   const [said, setSaid] = useState<string | null>(null);
-  const [remixing, setRemixing] = useState<string | null>(null);
   const designer = info?.designer?.mode !== undefined && info.designer.mode !== 'off' && bootstrap !== undefined && holdsSystemAction(bootstrap, 'designer.use');
 
   const turnOn = useMutation({
@@ -120,15 +104,6 @@ export function TemplatesPage(): ReactNode {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: TEMPLATES_QUERY_KEY }),
     onError: (error) => setSaid(error instanceof Error ? error.message : String(error)),
   });
-
-  const remix = async (template: ListedTemplate) => {
-    setRemixing(template.key);
-    setSaid(null);
-    const outcome = await remixTemplate(template.key, template.version);
-    setRemixing(null);
-    if (outcome.ok) await navigate({ to: '/design/$sessionId', params: { sessionId: outcome.sessionId } });
-    else setSaid(remixWords(outcome));
-  };
 
   const data = list.data;
   let body: ReactNode;
@@ -173,7 +148,7 @@ export function TemplatesPage(): ReactNode {
       <ul aria-label={t('studio:templates.listLabel', 'Templates')} className="m-0 grid list-none items-start gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
         {data.templates.map((template) => (
           <li key={template.key} className="min-w-0">
-            <TemplateCard template={template} canRemix={designer} busy={remixing !== null} onRemix={() => void remix(template)} />
+            <TemplateCard template={template} canRemix={designer} />
           </li>
         ))}
       </ul>
@@ -189,7 +164,7 @@ export function TemplatesPage(): ReactNode {
         </Alert>
       )}
       {said === null ? null : (
-        <Alert tone="danger" title={t('studio:templates.remixFailed', 'The remix didn’t start')}>
+        <Alert tone="danger" title={t('studio:templates.cantTurnOn', 'The list couldn’t be turned on')}>
           {said}
         </Alert>
       )}

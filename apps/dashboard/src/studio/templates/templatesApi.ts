@@ -4,15 +4,16 @@
  *
  *   GET /api/v1/templates/catalog?refresh=true → {data: {enabled, vetoed, fetchedAt, refusal, templates}}
  *   PUT /api/v1/templates/catalog {enabled}    → {data: {enabled, vetoed}}
- *   POST /api/v1/designer/remix {template: {key, version}} → {session: {id}, appKey}
  *
- * The list answers 404 on a server without sites. Remix is the Designer's
- * (plan 88 T5); a server without it answers 404, which reads as "not on this
- * server yet".
+ * The list answers 404 on a server without sites. It is Studio's, not the
+ * Designer's `GET /designer/templates`: it answers where no Designer runs
+ * (those cards say where a remix is made), and carries each template's demo,
+ * pictures and the switch's state. Remix itself is the Designer's
+ * (`designer/remix/RemixTemplateAction.tsx`).
  */
 import { queryOptions } from '@tanstack/react-query';
 
-import { api, ApiError } from '../../app/api.js';
+import { api } from '../../app/api.js';
 
 export interface ListedTemplate {
   key: string;
@@ -52,24 +53,4 @@ export function templatesQuery() {
 
 export async function setTemplatesCatalog(enabled: boolean): Promise<{ enabled: boolean; vetoed: boolean }> {
   return (await api.put<{ data: { enabled: boolean; vetoed: boolean } }>('/api/v1/templates/catalog', { enabled })).data;
-}
-
-export type RemixOutcome = { ok: true; sessionId: string; appKey: string } | { ok: false; kind: 'missing' } | { ok: false; kind: 'failed'; message: string };
-
-/** Starts a remix in the Designer: a new site session, which opens on the Remix card. */
-export async function remixTemplate(key: string, version: string): Promise<RemixOutcome> {
-  try {
-    const reply = await api.post<{ session: { id: string }; appKey: string }>('/api/v1/designer/remix', { template: { key, version } });
-    return { ok: true, sessionId: reply.session.id, appKey: reply.appKey };
-  } catch (error) {
-    // A 404 with no reason is a server without the route; one with a reason (a template no longer offered) is said.
-    const reason = error instanceof ApiError && typeof error.details === 'object' && error.details !== null && 'reason' in error.details;
-    if (error instanceof ApiError && error.status === 404 && !reason) return { ok: false, kind: 'missing' };
-    return { ok: false, kind: 'failed', message: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-/** The command a person runs on a server without the Designer, to remix this template there. */
-export function remixCommand(key: string): string {
-  return `adminium new --from ${key}`;
 }

@@ -8024,12 +8024,8 @@ export default {
   "templates": {
     "title": "模板",
     "note": "模板来自 adminium.dev。重混是副本：永远不会收到更新。",
-    "needsDesigner": "重混需要 Adminium Designer",
-    "runHere": "在此服务器上运行：",
     "demo": "在线演示",
     "newTab": "（在新标签页中打开）",
-    "remix": "重混",
-    "remixMissing": "此服务器尚不支持重混。",
     "cantRead": "无法读取模板",
     "loading": "正在读取模板…",
     "off": "此服务器已关闭模板目录。",
@@ -8039,7 +8035,7 @@ export default {
     "emptyBody": "经 Adminium 审核并批准的模板将显示在这里。",
     "listLabel": "模板",
     "stale": "无法连接 adminium.dev：这是之前保存的列表。",
-    "remixFailed": "重混未能开始",
-    "unreachable": "无法连接 adminium.dev，此处也还没有保存的列表。"
+    "unreachable": "无法连接 adminium.dev，此处也还没有保存的列表。",
+    "cantTurnOn": "无法开启列表"
   }
 } as const;

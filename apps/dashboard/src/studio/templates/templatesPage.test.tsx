@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Studio › Templates: the cards (credit, line, live demo in a new tab, Remix), "Remix needs Adminium Designer"
- * where this server or person has no Designer, Remix opening the new session, a server without remix yet, and the
+ * Studio › Templates: the cards (credit, line, live demo in a new tab, the Designer's Remix), "Remix needs Adminium
+ * Designer" where this server or person has no Designer, Remix opening the new session, a refused remix, and the
  * list switched off (with the switch, or vetoed).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -111,13 +111,13 @@ describe('Studio › Templates', () => {
     expect(remixed).toEqual([{ template: { key: 'template-pizzeria', version: '1.0.0' } }]);
   });
 
-  it('says so when this server has no remix yet', async () => {
+  it('says why when the server refuses the remix, and stays', async () => {
     const { ApiError } = await import('../../app/api.js');
-    remixReply = new ApiError(404, 'NOT_FOUND', 'Route POST:/api/v1/designer/remix not found', null);
+    remixReply = new ApiError(409, 'REQUIRES_NEWER_ADMINIUM', 'This template needs Adminium 0.4.0 or newer.', null);
     const user = userEvent.setup();
     renderPage();
     await user.click(within(await screen.findByRole('article', { name: 'Pizzeria' })).getByRole('button', { name: 'Remix' }));
-    expect(await screen.findByText('Remixing isn’t on this server yet.')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe('This template needs Adminium 0.4.0 or newer.');
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -128,7 +128,7 @@ describe('Studio › Templates', () => {
     renderPage(opts);
     const pizza = await screen.findByRole('article', { name: 'Pizzeria' });
     expect(within(pizza).getByText('Remix needs Adminium Designer')).toBeTruthy();
-    expect(within(pizza).getByText('adminium new --from template-pizzeria')).toBeTruthy();
+    expect(within(pizza).getByText('adminium new my-site --from template-pizzeria@1.0.0')).toBeTruthy();
     expect(within(pizza).queryByRole('button', { name: 'Remix' })).toBeNull();
     expect(within(pizza).getByRole('link', { name: /Live demo/ })).toBeTruthy();
   });
