@@ -226,6 +226,10 @@ describe('what a site session’s model is told', () => {
     expect(system).toContain('Opened to the site: nothing.');
     // Never the site's words: those are read through read_file, as data.
     expect(system).not.toContain('Leave your name');
+    // No skill reference is about sites, and it is told so, with where the format is told instead.
+    expect(system).toContain("No skill reference is about sites (read_reference has an app's manifest only): the format is told here and in the site tools");
+    expect(system).toContain('a button\'s "look": primary, secondary, plain');
+    expect(system).toContain('nav ("pages": the ids of the pages it lists)');
     expect(system).not.toContain('===== adminium-app/SKILL.md =====');
     expect(system).not.toMatch(/write_file|edit_file/);
     // Its tools are the site's: no free file, and the verdict among them.
