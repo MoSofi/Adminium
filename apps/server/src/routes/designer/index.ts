@@ -148,14 +148,23 @@ import {
   designerFilesReply,
   designerFilesSaveBody,
   designerFilesSaveReply,
+  designerSiteOpsBody,
+  designerSiteOpsReply,
+  designerSiteReply,
+  designerSiteRowsQuery,
+  designerSiteRowsReply,
   designerPhoneOpenBody,
   designerPhoneReply,
   designerStartPromptReply,
 } from './schema.js';
 import { FILES_SAVE_BODY_BYTES } from '../../designer/files.js';
+import { SITE_OPS_BODY_BYTES } from '../../designer/site/save.js';
+import { SITE_STAFF_ROWS_MOST, type SiteStaffRowsReader } from '../../sites/staff-rows.js';
 
 export interface DesignerRoutesDeps {
   designer: Designer;
+  /** A site entry's rows as the canvas draws them, read by staff (`sites/staff-rows.ts`). Absent: no rows to draw. */
+  siteRows?: SiteStaffRowsReader;
   /** The operator's start prompt, decoded, and the store that says whether it ran (`designer/start-prompt.ts`). Absent: none. */
   startPrompt?: { meta: MetaDb; prompt: string | null; retry?: StartPromptRetry | null | undefined } | undefined;
   /** The phone side's service: only where an app is designed on this computer (`adminium design`, the desktop app). */
@@ -540,6 +549,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
           ...(request.body.attachments === undefined ? {} : { attachments: request.body.attachments }),
           ...(request.body.sees === true ? { sees: true } : {}),
           ...(request.body.picked === undefined ? {} : { picked: request.body.picked }),
+          ...(request.body.selected === undefined ? {} : { selected: request.body.selected }),
         });
         return reply.code(202).send(started);
       },
@@ -1178,6 +1188,37 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         schema: { params: designerSessionParams, body: designerFilesSaveBody, response: { 200: designerFilesSaveReply } },
       },
       async (request) => designer.saveFiles(request.params.id, request.body.files, actorOf(request)),
+    );
+
+    // A site's canvas: its working copy, and a burst of its operations saved (`designer/site/save.ts`). Never the
+    // Designer's uploads: it writes a document the engine draws, never a file of code, so trials take it too.
+    app.get(
+      '/designer/sessions/:id/site',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerSiteReply } } },
+      async (request, reply) => reply.header('cache-control', 'no-store').send(designer.siteDocument(request.params.id) as unknown as z.infer<typeof designerSiteReply>),
+    );
+    // A site entry's rows, as its data elements draw them on the canvas: staff reads, only the entry's columns and rows.
+    app.get(
+      '/designer/sessions/:id/site/rows',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, querystring: designerSiteRowsQuery, response: { 200: designerSiteRowsReply } } },
+      async (request, reply) => {
+        const { appKey, entries } = designer.siteEntries(request.params.id);
+        if (!entries.includes(request.query.entry)) throw new NotFoundError('This site has no such entry.', { reason: 'SITE_ENTRY', entry: request.query.entry });
+        const read = deps.siteRows === undefined ? ({ state: 'unapplied' } as const) : await deps.siteRows.rowsOf(appKey, request.query.entry, request.query.limit ?? SITE_STAFF_ROWS_MOST);
+        if (read.state === 'unapplied') throw new ConflictError('This table is not on the server yet: apply the site first.', 'CONFLICT', { reason: 'SITE_UNAPPLIED', entry: request.query.entry });
+        return reply.header('cache-control', 'no-store').send({ rows: read.rows });
+      },
+    );
+    app.post(
+      '/designer/sessions/:id/site/ops',
+      {
+        preHandler: guard,
+        bodyLimit: SITE_OPS_BODY_BYTES,
+        // A canvas saves a burst every second or so: the Designer's own budget, not the files'.
+        config: { ...RATE, audit: auditExempt('the Designer audits a site save itself, with its revision and version') },
+        schema: { params: designerSessionParams, body: designerSiteOpsBody, response: { 200: designerSiteOpsReply } },
+      },
+      async (request) => (await designer.saveSiteOps(request.params.id, request.body, actorOf(request))) as unknown as z.infer<typeof designerSiteOpsReply>,
     );
 
     // The preview's way in: a one-use ticket, spent on the preview's own name for a session that holds only the app's roles.

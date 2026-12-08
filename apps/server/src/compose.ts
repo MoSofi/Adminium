@@ -569,6 +569,8 @@ import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-se
 import { forgetSources } from './lead-sources/state.js';
 import { useSites } from './sites/document.js';
 import { siteTools } from './designer/site/session.js';
+import { createSiteTools } from './designer/site/tools.js';
+import { createSiteStaffRows } from './sites/staff-rows.js';
 import { createSiteReadCache } from './sites/read-cache.js';
 import { createSiteScopes } from './sites/scope.js';
 
@@ -2850,6 +2852,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * kept working for up to the cache TTL.
    */
   const publicViews = createPublicViews(meta);
+  // What each site app's site may read and write, compiled once for the door, Studio and the Designer's canvas alike.
+  const siteScopes = createSiteScopes({
+    meta,
+    modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
+  });
   const publicResolver = createPublicResolver(meta, publicViews);
   // Saving endpoints and making keys: one service for the API keys page and
   // the app installer, so both check against the same views.
@@ -4173,10 +4182,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                 readAddOn: (key) => readAddOnManifest({ meta, credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), store: addOnStore }, key),
                 figma: { reader: figmaReader, cache: figmaCache, windowOf: async (forSession) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(forSession.connectionId))?.provider ?? 'openai-compatible'] },
                 windowOf: async (forSession) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(forSession.connectionId))?.provider ?? 'openai-compatible'],
+                ...(session.kind === 'site' ? { site: true } : {}),
               },
               session.appKey,
               session.id,
             ).concat(readOrigins(root)[session.appKey] === undefined ? [] : [skinOffer()]),
+                  () => createSiteTools({ root, version: APP_VERSION, attachments: designerAttachments }, session.appKey),
                 ),
         });
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
@@ -4195,6 +4206,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           designerRoutes({
             designer,
             versions: designerVersions,
+            // What a site's data elements draw on the canvas: its entries' rows, read by staff (`sites/staff-rows.ts`).
+            siteRows: createSiteStaffRows({ scopes: siteScopes, viewFor: (connectionId) => publicViews.viewFor(connectionId), data: (connectionId) => manager.data(connectionId) }),
             connections: aiConnections,
             // The operator's first request, run once after the first-run account step (`designer/start-prompt.ts`).
             startPrompt: { meta, prompt: startPromptText, retry: startPromptRetry },
@@ -4696,13 +4709,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   );
   // THE SITE DOOR (`/x/sites/api/`): what a site's page reads, gated per request like the pages door (`routes/sites-door/`).
   const siteReads = createSiteReadCache();
-  // What each site app's site may read and write, compiled once for the door and Studio alike.
-  const siteScopes = createSiteScopes({
-    meta,
-    modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
-    viewFor: (connectionId) => publicViews.viewFor(connectionId),
-    tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
-  });
   app.decorate('sitesDoor', {
     onRecordEvent(event: { connectionId: string; table: { id: string } }) {
       siteReads.forget(event.connectionId, event.table.id);

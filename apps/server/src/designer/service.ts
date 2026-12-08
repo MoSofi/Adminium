@@ -16,6 +16,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { MetaDb } from '@adminium/meta';
+import type { SiteDocument, SitePrimitive } from '@adminium/site';
 
 import type { AppInstallService, InstallActor, InstallHost } from '../apps/install-service.js';
 import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
@@ -52,6 +53,7 @@ import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, ty
 import { skinRenderedReports } from './skin/rendered.js';
 import { writeBlankSite } from './site/blank.js';
 import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
+import { appFolderMark, mirrorSiteFiles, publishedRev, readWorkingSite, saveSite, selectedNote, siteEntryTables, siteOpsEvent, type SiteSaveRefusal } from './site/save.js';
 import { sitesEnabled, workingFile } from '../sites/document.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
@@ -183,6 +185,16 @@ export interface Designer {
    * and a version named for the files. No model is called.
    */
   saveFiles(sessionId: string, files: readonly SavedFile[], by: Actor): Promise<SaveResult>;
+  /** A site session's working copy, as the canvas opens it: the document and its revision, and the published copy's revision (null: never published). */
+  siteDocument(sessionId: string): { rev: number; document: SiteDocument; published: { rev: number } | null };
+  /** A site session's app, and the tables its site entries open, as its folder says them (applied or not). */
+  siteEntries(sessionId: string): { appKey: string; entries: string[] };
+  /**
+   * The person's canvas saves a burst of the document's operations (`site/save.ts`): all or none, against the
+   * revision it was made on. Written at once and saved as one version; nothing is checked, built or applied, since a
+   * document change moves nothing of the manifest. 409 while a turn runs (one writer at a time).
+   */
+  saveSiteOps(sessionId: string, save: { baseRev: number; ops: readonly unknown[]; undo?: boolean | undefined }, by: Actor): Promise<SiteOpsResult>;
   /**
    * Put the folder back as version `n` was (0: before the session), and apply
    * it. With `record` that is a new version on top; without, it is "put
@@ -281,6 +293,17 @@ export interface SaveResult {
   files: { path: string; hash: string }[];
   /** Why it was not applied: the stage that said no, and its words. */
   problems?: { stage: 'check' | 'build' | 'apply'; lines: string[] };
+}
+
+/** The name a canvas burst's version takes after its number. */
+export const SITE_BURST_LABEL = 'Changed on the canvas';
+
+/** What a canvas burst answers: the document's revision now, the primitives as applied and their inverse, the version it made. */
+export interface SiteOpsResult {
+  rev: number;
+  applied: SitePrimitive[];
+  inverse: SitePrimitive[];
+  version: { n: number; name: string } | null;
 }
 
 /** Words that ask, beyond doubt, for a screen of the app's own: a turn that ends with none is sent back. (A phone number is no screen.) */
@@ -579,6 +602,17 @@ export function createDesigner(host: DesignerHost): Designer {
     '- The app’s customer screens can read and save nothing yet: nobody has allowed its public access, and only a person can, on the app’s own page in Adminium (Studio → Apps → this app → “Public access”), where the server lists what would open. ' +
     'Nothing in the app’s files changes this, so change nothing for it: tell the person, in a sentence, that this is where they allow it.';
 
+  /** Each site app's folder as its last apply in this process left it, its document aside (`appFolderMark`). */
+  const appliedMarks = new Map<string, string>();
+  /**
+   * Whether all that changed in a site's app since its last apply here is its document: the rest of its folder is as
+   * that apply left it. Never before a first apply in this process (a new site's tables are made by one).
+   */
+  async function documentOnly(session: DesignerSession): Promise<boolean> {
+    const mark = appliedMarks.get(session.appKey);
+    return mark !== undefined && mark === appFolderMark(host.root, session.appKey);
+  }
+
   async function pipeline(session: DesignerSession, handle: TurnHandle, opts: { version?: boolean; askRemovals?: boolean; label?: string; saved?: readonly string[] } = {}): Promise<PipelineResult> {
     const { events, turn } = handle;
     const key = session.appKey;
@@ -598,6 +632,19 @@ export function createDesigner(host: DesignerHost): Designer {
     if (reachRefusal(host.root, key) !== null || (scopedSession(session) && !scopedNow(host.root) && outsideReachRefusal(host.root, key) !== null)) {
       events.emit(turn, { kind: 'apply', ok: false, state: 'not-applied', stage: 'operator', message: SCOPE_LABEL });
       return { ok: false, version: null };
+    }
+
+    // A site whose only change is its document (its pages, words and theme, its faces): nothing of the manifest moved,
+    // so nothing is built or applied. The build's preview copy is brought up to date, and the version is saved.
+    if (isSiteSession(session) && (await documentOnly(session))) {
+      mirrorSiteFiles(host.root, key);
+      if (opts.version === false || host.versions == null) return { ok: true, version: null };
+      const version = await host.versions.commit(session, opts.label);
+      if (version !== null) {
+        store.update(session.id, { version: version.n });
+        events.emit(turn, { kind: 'version', n: version.n, name: version.name });
+      }
+      return { ok: true, version };
     }
 
     // In a turn: a picture the person placed is never taken off its screen without their word.
@@ -664,6 +711,8 @@ export function createDesigner(host: DesignerHost): Designer {
 
     // What the app allows now is what the next apply in a session of outside words is compared with.
     writeApplied(host.root, key, currentSnapshot(host.root, key));
+    // A site's folder as applied: a later change of its document alone needs no apply.
+    if (isSiteSession(session)) appliedMarks.set(key, appFolderMark(host.root, key));
     // And what it reaches of the public, what a turn on the operator's AI may keep reaching.
     recordApplied(host.root, key);
     // An apply that changes nothing says nothing about its pages: what the last real one said still holds.
@@ -777,6 +826,13 @@ export function createDesigner(host: DesignerHost): Designer {
     ...(host.attachments === undefined ? {} : { attachments: host.attachments }),
     ...(host.windowOf === undefined ? {} : { windowOf: host.windowOf }),
     tools: (session) => host.tools?.(session) ?? [],
+    // A node the person selected on a site's canvas: from the working copy, its words quoted (a template's fenced).
+    selectedNote: (session, selected) => {
+      if (!isSiteSession(session)) return { refused: 'not-a-site' };
+      const read = readWorkingSite(host.root, session.appKey);
+      const note = read.ok ? selectedNote(read.document, selected) : null;
+      return note === null ? { refused: 'gone' } : { note };
+    },
     prompt: async (session, messages, opts) => host.prompt?.(session, messages, opts) ?? { system: 'You are Adminium Designer.', messages },
     pipeline: (session, handle) => pipeline(session, handle),
     problems: (session) => [
@@ -934,6 +990,25 @@ export function createDesigner(host: DesignerHost): Designer {
     const session = store.read(sessionId);
     if (session.kind === 'skin') throw new ConflictError('This is a skin’s session: its files are the skin’s, not an app’s.', 'CONFLICT', { reason: 'SKIN_SESSION' });
     return session;
+  }
+  /** A site session, on a server that has sites; 404 for one that has none, 409 for a session that is no site's. */
+  function siteSession(sessionId: string): DesignerSession {
+    if (!sitesEnabled()) throw new NotFoundError('This server has no sites.', { reason: 'SITES_OFF' });
+    const session = store.read(sessionId);
+    if (!isSiteSession(session)) throw new ConflictError('This session is not a site’s.', 'CONFLICT', { reason: 'NOT_A_SITE' });
+    return session;
+  }
+  /**
+   * A save the document refused, as the canvas acts on it: a stale revision, or an operation whose target is gone, is a
+   * conflict naming the revision now (the canvas reloads); anything else is a bad save, with where and why.
+   */
+  function siteRefusal(refusal: SiteSaveRefusal): Error {
+    const at = { ...(refusal.rev === null ? {} : { rev: refusal.rev }), ...(refusal.op === undefined ? {} : { op: refusal.op }) };
+    if (refusal.code === 'rev') return new ConflictError('The site changed since you opened it. Reload it.', 'CONFLICT', { reason: 'SITE_REV', ...at });
+    if (refusal.code === 'gone') return new ConflictError('A part this change names is not on the site any more. Reload it.', 'CONFLICT', { reason: 'SITE_GONE', message: refusal.message, ...at });
+    if (refusal.code === 'missing') return new NotFoundError('This site has no document.', { reason: 'SITE_MISSING' });
+    if (refusal.code === 'unreadable') return new ConflictError('The site’s document does not read.', 'CONFLICT', { reason: 'SITE_UNREADABLE', ...(refusal.problems === undefined ? {} : { problems: refusal.problems }) });
+    return new ValidationFailedError(`This change was not saved: ${refusal.message}.`, { reason: 'SITE_OPS', code: refusal.code, message: refusal.message, ...at, ...(refusal.problems === undefined ? {} : { problems: refusal.problems }) });
   }
   const jailOf = (appKey: string) => createJail(host.root, appKey);
   const editable = (appKey: string) => listEditable(host.root, appKey, { look: lookOf(appKey) !== null });
@@ -1424,6 +1499,39 @@ export function createDesigner(host: DesignerHost): Designer {
         }
         await host.audit('designer.files.saved', by, { sessionId, appKey: key, files: paths, version: verdict.version?.n ?? null, applied: verdict.ok });
         return result;
+      } finally {
+        hold.release();
+      }
+    },
+    siteDocument(sessionId) {
+      const session = siteSession(sessionId);
+      const read = readWorkingSite(host.root, session.appKey);
+      if (!read.ok) throw siteRefusal(read);
+      return { rev: read.document.rev, document: read.document, published: publishedRev(host.root, session.appKey) };
+    },
+    siteEntries(sessionId) {
+      const session = siteSession(sessionId);
+      return { appKey: session.appKey, entries: siteEntryTables(host.root, session.appKey) };
+    },
+    async saveSiteOps(sessionId, save, by) {
+      const session = siteSession(sessionId);
+      if (save.ops.length === 0) throw new ValidationFailedError('A save holds at least one operation.', { reason: 'SITE_OPS', code: 'save' });
+      // One writer at a time: refused at once while a turn runs or anything else holds the folder. Never announced: a
+      // burst is short, and the pages are told what it changed by the `site-ops` event.
+      const hold = runner.hold('site', session.id);
+      try {
+        const saved = saveSite(host.root, session.appKey, { baseRev: save.baseRev, ops: save.ops }, { writer: 'person', ...(save.undo === true ? { undo: true } : {}) });
+        if (!saved.ok) throw siteRefusal(saved);
+        // One version per burst. A document change moves nothing of the manifest: no check, no build, no apply.
+        const version =
+          (await host.versions?.commit(store.read(session.id), SITE_BURST_LABEL).catch((error: unknown) => {
+            host.log('could not record a version of a site change', error);
+            return null;
+          })) ?? null;
+        if (version !== null) store.update(session.id, { version: version.n });
+        personLog(runner.events(session.id)).emit(store.read(session.id).turns, siteOpsEvent(saved, { ai: false, version }));
+        await host.audit('designer.site.saved', by, { sessionId, appKey: session.appKey, rev: saved.rev, ops: saved.applied.length, version: version?.n ?? null, undo: save.undo === true });
+        return { rev: saved.rev, applied: saved.applied, inverse: saved.inverse, version };
       } finally {
         hold.release();
       }
