@@ -28,7 +28,8 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 export function plainCreditWords(value: string): boolean {
   if (value.trim() !== value || value === '') return false;
   // Controls, zero-width and direction marks: what hides or reorders what a person reads.
-  if (/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/u.test(value)) return false;
+  // eslint-disable-next-line no-control-regex -- control characters are what this refuses.
+  if (/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u.test(value)) return false;
   if (/[<>`]/.test(value)) return false;
   // An address of any kind: a scheme, a web name, an e-mail address.
   if (/[a-z][a-z0-9+.-]*:\/\//i.test(value) || /\bwww\./i.test(value) || /\S@\S/.test(value)) return false;
