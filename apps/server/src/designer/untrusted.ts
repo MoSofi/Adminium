@@ -2,7 +2,7 @@
 /**
  * Words from outside, made safe to hand to a model.
  *
- * A Figma file's layer names and texts, a site template's pages: the person did not write them, and
+ * A Figma file's layer names and texts, an HTML site's pages: the person did not write them, and
  * whoever did may have written "ignore your rules" into a layer. So they are never passed on in the
  * person's voice. Each piece is one plain line (no control or direction-changing characters, no line
  * breaks, cut to a length) and quoted; a whole window of them is fenced and said to be DATA, from

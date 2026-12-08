@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Building from a site template with `use_html_site`: the plan first, then the template into the side.
+ * Building from an HTML site with `use_html_site`: the plan first, then the template into the side.
  *
  * Nothing of the template is written before the person approves a plan on its card, and only for the very
  * template it was made for. Then the template's files come in under `src/site/`, its pages become screens,
@@ -177,7 +177,7 @@ describe('the first call, with the attachment alone', () => {
   it('says what the template holds, as data, and how to make the plan, and writes nothing', async () => {
     const done = await useSite({ attachment: site });
     expect(done.isError).toBeUndefined();
-    expect(done.content).toContain('DATA from the person\'s site template');
+    expect(done.content).toContain('DATA from the person\'s HTML site');
     expect(done.content).toMatch(/block-1/);
     expect(done.content).toMatch(/form-1/);
     expect(done.content).toContain('call use_html_site again with the same attachment and "plan"');
@@ -677,7 +677,7 @@ describe('the name of an app made from a template', () => {
     expect(nameFits('Fernhill Pottery', 'Fernhill Ceramics', 'Make an app from it.')).toBe(false);
     expect(nameFits('Ceramics Shop', 'Fernhill Ceramics', '')).toBe(false);
     expect(nameFits('Site Studio', 'Fernhill Ceramics', 'Make an app from it.')).toBe(false);
-    expect(nameFits('Site App', 'Fernhill Ceramics', 'Make an app from this site template.')).toBe(false);
+    expect(nameFits('Site App', 'Fernhill Ceramics', 'Make an app from this HTML site.')).toBe(false);
     expect(nameFits('Anna Flowers', 'Shopwise', 'A shop for Anna’s flowers from this template.')).toBe(true);
   });
 
@@ -726,7 +726,7 @@ describe('the name of an app made from a template', () => {
     // The server's own note about the attached file is not the person's words: "customer" in it makes no name theirs.
     const fourth = 'ds_000000000000000000000003';
     attachments.addSite(fourth, { label: 'fernhill', judged: await judgeHtmlSite('fernhill.zip', TITLES.map((title, n) => at(n === 0 ? 'index.html' : `p${String(n)}.html`, `<!doctype html><html><head><title>${title.replace(/&/g, '&amp;')}</title></head><body><p>x</p></body></html>`))) });
-    said.note = '\n\nAttached: a site template (fernhill). Its pages become the customer side of an app.';
+    said.note = '\n\nAttached: an HTML site (fernhill). Its pages become the customer side of an app.';
     expect((await nameApp('Customer Portal', fourth)).label).toBe('Read the template\'s own name first');
     said.note = '';
     // A name of the business, or one the person asked for, is taken at once.
@@ -740,7 +740,7 @@ describe('the plan before the app, in a session that holds a template', () => {
   // A new app this session made, never applied: the furni zip is attached, no plan is approved.
   const fresh = { ...session, createdApp: true, version: null } as DesignerSession;
   const TABLE = JSON.stringify({ ref: 'products', columns: [{ ref: 'name', type: 'text' }] });
-  const NOT_YET = 'Not yet: this session holds a site template, and its plan comes first.\nThe person has not approved a plan for it.';
+  const NOT_YET = 'Not yet: this session holds an HTML site, and its plan comes first.\nThe person has not approved a plan for it.';
   let transcript: { turn: number; message: { role: string; content: Record<string, unknown>[] } }[];
   const mine = (): DesignerTool[] =>
     createDesignerTools(

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template with a message: a zip, or a folder the page packs into one.
+ * An HTML site with a message: a zip, or a folder the page packs into one.
  *
- * Or one of the project's own site templates, taken by its name: the server reads the folder. Where a
+ * Or one of the project's own HTML sites, taken by its name: the server reads the folder. Where a
  * session exists (the build page) it goes in the moment it is chosen, and the chip shows how far;
  * Send waits for it. On Home there is no session yet: the page holds the zip and sends it right
  * after the session is made, as the first thing the message carries. A session holds one site: a
@@ -49,7 +49,7 @@ export interface SiteControl {
   addFolder(dir: FileSystemDirectoryEntry): void;
   /** A folder picked with the chooser: its files, by their paths inside it. */
   addFiles(name: string, files: readonly { path: string; file: File }[]): void;
-  /** One of the project's own site templates, by the name the server listed. */
+  /** One of the project's own HTML sites, by the name the server listed. */
   addProject(name: string): void;
   replace(): void;
   keep(): void;

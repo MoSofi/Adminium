@@ -2,7 +2,7 @@
 /**
  * "Check this before it goes live", on a whole server over a real project, on every engine.
  *
- * In a session that holds words from outside (a site template, a page, a stylesheet, a Figma
+ * In a session that holds words from outside (an HTML site, a page, a stylesheet, a Figma
  * frame), what an app newly lets strangers do, or newly grants a role, is asked of the person
  * before the apply puts it on the server. What the last apply allowed is the measure; taking
  * access away is never asked; a change answered in a turn is not asked again in it; and what the

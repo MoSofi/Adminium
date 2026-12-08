@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a site template holds, found by rule on the server, for the model to plan an app from.
+ * What an HTML site holds, found by rule on the server, for the model to plan an app from.
  *
  * Before anything is built, the model proposes a plan to the person: what becomes a table, what the
  * forms do, what the template shows that Adminium cannot do. It proposes it from these facts, not
@@ -832,7 +832,7 @@ function cartOf(pages: readonly { path: string; title: string | null }[]): HtmlS
 
 const pause = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-/** Finds what a site template's pages hold. Gives the event loop a turn between pages, and stops between pages when `signal` is aborted. */
+/** Finds what an HTML site's pages hold. Gives the event loop a turn between pages, and stops between pages when `signal` is aborted. */
 export async function findInHtmlSite(pages: readonly { path: string; html: string }[], opts: { signal?: AbortSignal } = {}): Promise<HtmlSiteFacts> {
   const shapes = new Shapes();
   const kinds = new Map<number, BlockKind>();

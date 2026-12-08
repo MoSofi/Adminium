@@ -488,7 +488,7 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
     expect(imports.data[0]).toMatchObject({ status: 'succeeded', stats: { inserted: 3 } });
   });
 
-  it('take a site template as a zip the moment it is dropped, ask before a second replaces it, and keep one that went with a message', async () => {
+  it('take an HTML site as a zip the moment it is dropped, ask before a second replaces it, and keep one that went with a message', async () => {
     const client = await server({ designer: true });
     script = [writesStarter];
     const session = (await client.call('POST', '/api/v1/designer/sessions', createBody())).body['session'] as { id: string };
@@ -538,7 +538,7 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
     expect((await client.call('POST', `/api/v1/designer/sessions/${session.id}/turns`, { text: 'Make this my cafe.', attachments: [cafe.id] })).status).toBe(202);
     const events = (await finishedTurn(client, session.id, 2)) as (EventRow & { text?: string; attachments?: unknown })[];
     expect(events.find((event) => event.kind === 'turn-started' && event.text === 'Make this my cafe.')).toMatchObject({ attachments: [{ id: cafe.id, label: 'corner-cafe', kind: 'site', pages: 1, files: 1 }] });
-    expect(JSON.stringify(asked[0])).toContain(`The person attached a site template (attachment ${cafe.id}): 1 page.`);
+    expect(JSON.stringify(asked[0])).toContain(`The person attached an HTML site (attachment ${cafe.id}): 1 page.`);
     const off = await composed!.app.inject({ method: 'DELETE', url: `/api/v1/designer/sessions/${session.id}/attachments/${cafe.id}`, headers: { host: HOST, cookie: client.owner } });
     expect(off.statusCode).toBe(409);
     expect(off.json()).toMatchObject({ error: { message: 'That file went with a message, so it stays in the session.', details: { reason: 'SENT' } } });
@@ -552,7 +552,7 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
     expect((await composed!.app.inject({ method: 'DELETE', url: `/api/v1/designer/sessions/${session.id}/attachments/${other.id}`, headers: { host: HOST, cookie: client.owner } })).statusCode).toBe(404);
   });
 
-  it('list the project’s site templates by name, take one by its name only, and say once why a folder was not copied in', async () => {
+  it('list the project’s HTML sites by name, take one by its name only, and say once why a folder was not copied in', async () => {
     const client = await server({ designer: true });
     script = [writesStarter];
     const session = (await client.call('POST', '/api/v1/designer/sessions', createBody())).body['session'] as { id: string };

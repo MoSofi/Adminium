@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The judge of a site template: one set of rules for every way a template comes in (a zip now, a
+ * The judge of an HTML site: one set of rules for every way a template comes in (a zip now, a
  * project's folder later). A reader hands it a list of entries (a path, a declared size, what the
  * entry is, a way to read its bytes); it decides what is kept, what is left out with a reason, and
  * what refuses the whole template with one sentence naming the file.
@@ -259,7 +259,7 @@ export async function judgeHtmlSite(label: string, entries: readonly HtmlSiteEnt
     }
     if (entry.size > HTML_SITE_FILE_CAPS[kind]) {
       const [cap, what] = CAP_WORDS[kind];
-      throw new HtmlSiteRefusal('SITE_LIMIT', `${path} is over ${cap}, larger than ${what} of a site template is.`);
+      throw new HtmlSiteRefusal('SITE_LIMIT', `${path} is over ${cap}, larger than ${what} of an HTML site is.`);
     }
     candidates.push({ entry, path, kind });
   }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template's page turned into a React screen: the mechanical conversion (attribute names,
+ * An HTML site's page turned into a React screen: the mechanical conversion (attribute names,
  * styles, form defaults, links, pictures), what the page hands back as data, and the rules that
  * keep the template's words from ever running as code. Each hostile page is compiled with the real
  * esbuild and run against a stub React, and a careless converter is shown failing the same checks.

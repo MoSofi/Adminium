@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The finder: what a site template holds, found by rule for the model to plan from. Repeated blocks
+ * The finder: what an HTML site holds, found by rule for the model to plan from. Repeated blocks
  * (one per shape across pages, filler counted, fields typed), forms and what each is for, the cart
  * pages, what a page loads or does that a screen does not hold, and links that lead nowhere. Every
  * word from the template comes out as cleaned data, and the work gives the event loop turns.

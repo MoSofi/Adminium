@@ -281,7 +281,7 @@ export interface DesignerAttachment {
   bytes: number;
   rows?: number;
   columns?: string[];
-  /** A site template's pages and files kept, and what was left out (the first of them) with how many there were. */
+  /** An HTML site's pages and files kept, and what was left out (the first of them) with how many there were. */
   pages?: number;
   files?: number;
   leftOut?: SiteLeftOut[];
@@ -310,7 +310,7 @@ export interface HtmlSites {
   note: { name: string; why: string } | null;
 }
 
-/** Why a site template's file was left out, as the server names it. */
+/** Why an HTML site's file was left out, as the server names it. */
 export type LeftOutReason = 'php' | 'video' | 'sound' | 'scss' | 'map' | 'zip' | 'source' | 'build-file' | 'build-folder' | 'hidden' | 'link' | 'not-file' | 'kind' | 'not-picture' | 'not-font' | 'svg-runs' | 'not-svg' | 'not-text';
 export interface SiteLeftOut {
   file: string;
@@ -366,7 +366,7 @@ export type DesignerCard =
   | { id: string; type: 'keep-spot'; spot: string; label: string; screen: string }
   /** In a session of outside words: what the app would newly let strangers do, or its pages reach. Asked before it goes live. */
   | { id: string; type: 'access-change'; changes: AccessChangeView[]; /** Changes past those listed that the same answer is for. */ more?: number; planned: boolean }
-  /** The plan for building an app from a site template, asked once before anything is written. */
+  /** The plan for building an app from an HTML site, asked once before anything is written. */
   | ({ id: string } & TemplatePlanView)
   /** Free pictures the Designer found: tick the ones to use. `shelf` and a picture's id name its small copy on this server. */
   | { id: string; type: 'pictures'; shelf: string; groups: PictureGroup[]; /** A site some of these are shown from, never copied. */ site?: string }
@@ -857,7 +857,7 @@ async function uploadAttachment(sessionId: string, file: Blob & { name?: string 
 }
 
 /**
- * A site template, as a zip: sent the moment it is dropped, with how far it has gone. `replace` is the
+ * An HTML site, as a zip: sent the moment it is dropped, with how far it has gone. `replace` is the
  * site the person said this one replaces. A refusal throws the server's words; a session that already
  * holds a site answers 409 with that site in its details.
  */
@@ -977,7 +977,7 @@ export const designerApi = {
   uploadSite,
   htmlSites: () => api.get<HtmlSites>(`${BASE}/html-sites`),
   clearHtmlSiteNote: () => api.delete<void>(`${BASE}/html-sites/note`),
-  /** A site template of the project, taken into a session by its name: the server finds and reads the folder. */
+  /** An HTML site of the project, taken into a session by its name: the server finds and reads the folder. */
   siteFromProject: (id: string, name: string, replace?: string) =>
     api.post<{ attachment: DesignerAttachment }>(`${BASE}/sessions/${id}/attachments/site-from-project`, { name, ...(replace === undefined ? {} : { replace }) }).then((reply) => reply.attachment),
   /** A file taken off a message before it is sent. */

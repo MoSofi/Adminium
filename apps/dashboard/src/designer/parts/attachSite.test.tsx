@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A page or a stylesheet of a site template, attached to a Designer message: its chip says what
+ * A page or a stylesheet of an HTML site, attached to a Designer message: its chip says what
  * it is after its name, a sent one says so too, and one too large is refused naming the file.
  */
 import { act, render, renderHook, screen, within } from '@testing-library/react';
@@ -20,7 +20,7 @@ describe('a page or a stylesheet with a message', () => {
     expect(kindOf(file('page', 10, 'text/html'))).toBe('html');
     expect(kindOf(file('style.css'))).toBe('css');
     expect(kindOf(file('theme', 10, 'text/css'))).toBe('css');
-    // A zip is a site template: it waits apart from the files (see siteTray.test.tsx).
+    // A zip is an HTML site: it waits apart from the files (see siteTray.test.tsx).
     expect(kindOf(file('site.zip'))).toBe('site');
     expect(kindOf(file('notes.txt'))).toBeNull();
   });

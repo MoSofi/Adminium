@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template that is a folder: one in a project's `site-templates/<name>/`, or a folder a
+ * An HTML site that is a folder: one in a project's `site-templates/<name>/`, or a folder a
  * person makes a project in (`adminium design` there, or the Desktop's "Make a new project here").
  *
  * The folder is untrusted like an upload: anything that writes to it could have put a link in it,
@@ -21,7 +21,7 @@ import { join, relative, sep } from 'node:path';
 import { DESIGNER_DIR } from '../session-store.js';
 import { judgeHtmlSite, HTML_SITE_MAX_ENTRIES, HtmlSiteRefusal, type HtmlSiteEntry } from './judge.js';
 
-/** Where a project keeps its site templates. */
+/** Where a project keeps its HTML sites. */
 export const HTML_SITES_DIR = 'site-templates';
 /** How long a walk may take before it stops: a folder that big is not a template. */
 export const FOLDER_WALK_MS = 5000;
@@ -142,7 +142,7 @@ export interface HtmlSiteListing {
   more: number;
 }
 
-/** The project's site templates: real folders of `site-templates/` holding a page, by name, in order. */
+/** The project's HTML sites: real folders of `site-templates/` holding a page, by name, in order. */
 export async function listHtmlSites(projectRoot: string): Promise<HtmlSiteListing> {
   const dir = join(projectRoot, HTML_SITES_DIR);
   try {
@@ -208,7 +208,7 @@ export async function writeHtmlSiteCopy(projectRoot: string, name: string, files
 }
 
 /**
- * A folder a project is made in that holds a site template: its entries read BEFORE the project's
+ * A folder a project is made in that holds an HTML site: its entries read BEFORE the project's
  * own folder exists (that folder is left out of the walk by name), so the copy never meets the
  * project it is copied into.
  */
@@ -233,7 +233,7 @@ export async function copyHtmlSiteInto(
     throw error;
   }
   const done = await writeHtmlSiteCopy(projectRoot, name, judged.files);
-  if (done === 'exists') return { copied: false, why: `The project already has a site template named ${name}.` };
+  if (done === 'exists') return { copied: false, why: `The project already has an HTML site named ${name}.` };
   return { copied: true, pages: judged.pages, files: judged.files.length };
 }
 

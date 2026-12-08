@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A stylesheet of a site template, made fit to copy into an app: comments taken out but a licence
+ * A stylesheet of an HTML site, made fit to copy into an app: comments taken out but a licence
  * kept, addresses on other sites taken out, extensions in lower case, a url() to a missing file set
  * to none. Then the security rules, each with a case that would pass the stylesheet through if the
  * rule were gone: escapes decoded, every way of naming an address, any scheme, only the site's own

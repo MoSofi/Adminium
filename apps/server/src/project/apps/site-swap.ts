@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A side's copy of its site template (`src/site/`) is changed whole: the new copy is written beside
+ * A side's copy of its HTML site (`src/site/`) is changed whole: the new copy is written beside
  * it (`src/.site-new/`), the old one moved aside (`src/.site-aside/`), the new one moved in, and the
  * old one taken away. A crash can stop that at any step, so every `use_html_site` and every side build
  * first puts the folder back in order: an aside copy alone is the last good one and goes back; an

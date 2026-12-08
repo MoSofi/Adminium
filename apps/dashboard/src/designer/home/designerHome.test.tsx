@@ -73,7 +73,7 @@ let apps: YourApp[];
 let styles: DesignerStyle[] | null;
 
 let designerMode: 'local' | 'live' = 'local';
-/** The project's site templates, as the listing gives them. */
+/** The project's HTML sites, as the listing gives them. */
 let htmlSites: { name: string; usable: boolean }[] = [];
 beforeEach(() => {
   htmlSites = [];
@@ -175,7 +175,7 @@ describe('Designer Home with a model that cannot build', () => {
 });
 
 describe('sending from Designer Home', () => {
-  it('starts from a site template of the project: the box says so, and the session is made first, then the template, then the message that names it', async () => {
+  it('starts from an HTML site of the project: the box says so, and the session is made first, then the template, then the message that names it', async () => {
     htmlSites = [{ name: 'harbor-bakery', usable: true }];
     const router = await renderHome();
     await waitFor(() => expect(box().disabled).toBe(false));

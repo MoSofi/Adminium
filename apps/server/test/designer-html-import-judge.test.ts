@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The judge of a site template: one set of rules whichever reader hands it the entries. What
+ * The judge of an HTML site: one set of rules whichever reader hands it the entries. What
  * refuses the whole template (with the sentence the person reads), what is left out with its reason,
  * what is kept and how, and the limits.
  */
@@ -176,8 +176,8 @@ describe('the limits', () => {
   });
 
   it('refuses a file over its kind’s limit, a path over 200 characters, and one more than 8 folders deep', async () => {
-    expect(await said([at('index.html'), { path: 'img/huge.png', size: 5 * 1024 * 1024 + 1, type: 'file', read: async () => PNG }])).toBe('img/huge.png is over 5 MB, larger than a picture of a site template is.');
-    expect(await said([{ path: 'index.html', size: 512 * 1024 + 1, type: 'file', read: async () => Buffer.from(PAGE) }])).toBe('index.html is over 512 KB, larger than a page of a site template is.');
+    expect(await said([at('index.html'), { path: 'img/huge.png', size: 5 * 1024 * 1024 + 1, type: 'file', read: async () => PNG }])).toBe('img/huge.png is over 5 MB, larger than a picture of an HTML site is.');
+    expect(await said([{ path: 'index.html', size: 512 * 1024 + 1, type: 'file', read: async () => Buffer.from(PAGE) }])).toBe('index.html is over 512 KB, larger than a page of an HTML site is.');
     expect(await said([at('index.html'), at(`${'a'.repeat(200)}.css`, 'a{}')])).toMatch(/^harbor\.zip has a file path over 200 characters/);
     expect(await said([at('index.html'), at('1/2/3/4/5/6/7/8/9/a.css', 'a{}')])).toBe('harbor.zip has a file more than 8 folders deep (1/2/3/4/5/6/7/8/9/a.css).');
     expect(await said([at('index.html'), at('1/2/3/4/5/6/7/8/a.css', 'a{}')])).toBe('kept');

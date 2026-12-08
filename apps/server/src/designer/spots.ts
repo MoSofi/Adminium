@@ -326,7 +326,7 @@ export function serverOwned(appKey: string, normal: string): string | null {
     return `${normal} is the person's: they fill the picture spots in the Pictures dialog, and the server writes it. Name a new spot with add_spots; put a picture the person attached in this message into a spot with fill_spot. Never write, edit or delete this file.`;
   }
   if (inside === 'template-plan.json') return `${normal} is the plan the person approved, written by the server. Never write, edit or delete it.`;
-  if (/(^|\/)src\/site\//.test(inside)) return `${normal} is the person's site template, as use_html_site wrote it: change it with use_html_site, never with a file tool.`;
+  if (/(^|\/)src\/site\//.test(inside)) return `${normal} is the person's HTML site, as use_html_site wrote it: change it with use_html_site, never with a file tool.`;
   return null;
 }
 

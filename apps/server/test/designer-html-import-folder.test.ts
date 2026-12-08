@@ -129,7 +129,7 @@ describe('reading one file of a template folder', () => {
   });
 });
 
-describe('the listing of a project’s site templates', () => {
+describe('the listing of a project’s HTML sites', () => {
   it('names real folders holding a page at their top or one folder down, and nothing else', async () => {
     const tpl = join(dir, 'site-templates');
     put(join(tpl, 'harbor-bakery', 'index.html'), PAGE);

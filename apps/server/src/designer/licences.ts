@@ -15,7 +15,7 @@
  *    shows the picture, under "Picture credits", by the side's `Picture`;
  *  - `credit-same`: CC BY-SA, hidden from a search until the person asks;
  *  - `own`: a picture the person uploaded;
- *  - `template`: a picture that came with the person's site template;
+ *  - `template`: a picture that came with the person's HTML site;
  *  - `made`: a picture made with AI in the dialog or by the Designer
  *. Its credit names the service and the model, never a person.
  *

@@ -605,7 +605,7 @@ export async function designIssues(root: string, key: string, opts: DesignCheckO
   for (const side of sides) {
     const src = join(dir, side, 'src');
     const at = (name: string): string => appPath(key, side, 'src', name);
-    // A side that follows its site template: the template decides colours, fonts and the page's markup.
+    // A side that follows its HTML site: the template decides colours, fonts and the page's markup.
     const template = look?.templateSides?.includes(side) === true;
     const screens = sources(src, /\.(?:tsx|jsx)$/);
     const sheets = template ? [...sources(src, /\.css$/).filter((sheet) => !sheet.name.startsWith(`${SITE_DIR}/`)), ...siteSheets(join(src, SITE_DIR))] : sources(src, /\.css$/);

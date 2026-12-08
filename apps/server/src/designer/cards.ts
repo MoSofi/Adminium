@@ -169,7 +169,7 @@ export type DesignerCard =
   | {
       id: string;
       /**
-       * In a session that holds words from outside (a site template, a Figma frame): what the app would
+       * In a session that holds words from outside (an HTML site, a Figma frame): what the app would
        * let strangers do, or its pages reach, that the person did not approve. Every word is the server's.
        */
       type: 'access-change';
@@ -179,7 +179,7 @@ export type DesignerCard =
       /** The person approved a template plan: what is asked is what was not on it. */
       planned: boolean;
     }
-  /** The plan for building from a site template, asked before anything is written (see `html-import/plan.ts`). */
+  /** The plan for building from an HTML site, asked before anything is written (see `html-import/plan.ts`). */
   | ({ id: string } & HtmlPlanRequest)
   | {
       id: string;

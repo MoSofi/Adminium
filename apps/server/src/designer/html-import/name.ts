@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The business a site template names, read from its pages' titles.
+ * The business an HTML site names, read from its pages' titles.
  *
  * A new app is named first, before the model has read anything of the template: from a zip it knows only the
  * request ("Make an app from it") and named the app after itself ("Site Studio"), though every page of the

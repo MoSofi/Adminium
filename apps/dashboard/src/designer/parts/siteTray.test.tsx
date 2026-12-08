@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template in the Designer's message box:
+ * An HTML site in the Designer's message box:
  *
  *  1. On the build page a zip goes up at once: its chip shows the percent and Cancel, then the site's
  *     counts and what was left out (each with why); Send waits for it and says so.
@@ -79,7 +79,7 @@ function setup(sessionId?: string) {
   return { hook, said, redraw };
 }
 
-describe('a site template on the build page', () => {
+describe('an HTML site on the build page', () => {
   it('goes up at once, with its percent, then shows its counts and what was left out', async () => {
     const { hook, redraw } = setup(SESSION);
     act(() => hook.result.current.add([zip('harbor-bakery.zip')]));
@@ -189,7 +189,7 @@ describe('a site template on the build page', () => {
   });
 });
 
-describe('a site template on Home', () => {
+describe('an HTML site on Home', () => {
   it('is held, then goes up first when the message is sent, right after the session is made', async () => {
     const { hook, redraw } = setup();
     act(() => hook.result.current.add([zip('harbor-bakery.zip')]));

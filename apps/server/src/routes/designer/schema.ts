@@ -219,7 +219,7 @@ export const designerAttachment = z.object({
   bytes: z.number().int(),
   rows: z.number().int().optional(),
   columns: z.array(z.string()).optional(),
-  /** A site template's pages and files kept, and what was left out (the first of them) with how many there were. */
+  /** An HTML site's pages and files kept, and what was left out (the first of them) with how many there were. */
   pages: z.number().int().optional(),
   files: z.number().int().optional(),
   leftOut: z.array(z.object({ file: z.string(), reason: z.enum(Object.keys(LEFT_OUT_REASONS) as [LeftOutReason, ...LeftOutReason[]]) })).optional(),
@@ -235,7 +235,7 @@ export const designerSiteFromProjectBody = z.object({
 export const designerHtmlSitesReply = z.object({
   templates: z.array(z.object({ name: z.string(), usable: z.boolean() })),
   more: z.number().int(),
-  /** Why the folder the project was made in was not copied in as a site template; said once. */
+  /** Why the folder the project was made in was not copied in as an HTML site; said once. */
   note: z.object({ name: z.string(), why: z.string() }).nullable(),
 });
 export const designerSiteQuery = z.object({

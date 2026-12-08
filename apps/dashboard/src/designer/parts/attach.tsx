@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Files with a message: a picture, a CSV, a font, a Markdown document, or a
- * page or stylesheet of a site template, attached from the Attach menu, a paste or a drop, and a frame imported from
+ * page or stylesheet of an HTML site, attached from the Attach menu, a paste or a drop, and a frame imported from
  * Figma. They wait in the page and go up when the message is sent, so Home
  * (where there is no session yet) and the build page work the same way. The
  * server decides what a file is, from its bytes; what is checked here is only
@@ -31,10 +31,10 @@ const MAX_STYLESHEET_BYTES = 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const ACCEPT = [...IMAGE_TYPES, '.csv', 'text/csv', '.woff2', 'font/woff2', '.md', '.markdown', 'text/markdown', '.html', '.htm', 'text/html', '.css', 'text/css', '.zip', 'application/zip', 'application/x-zip-compressed'].join(',');
 
-/** Why a site template's zip or folder is not taken: the operator keeps uploads to the Designer off. */
+/** Why an HTML site's zip or folder is not taken: the operator keeps uploads to the Designer off. */
 const siteOffWords = (): string => t('designer:ownCode.siteOff', 'HTML sites are turned off on this server by its operator.');
 
-/** What a file with a message is; a site template (a zip) waits apart from the others. */
+/** What a file with a message is; an HTML site (a zip) waits apart from the others. */
 export type AttachKind = 'image' | 'csv' | 'font' | 'doc' | 'html' | 'css' | 'site';
 
 export interface PendingFile {
@@ -98,9 +98,9 @@ export interface AttachState {
   /** Send every waiting file to the session; the ids to give the turn. Throws what the server said of a file it refused. */
   upload(sessionId: string): Promise<string[]>;
   hasImage: boolean;
-  /** A site template with the message: sent at drop where there is a session, at send where there is none. */
+  /** An HTML site with the message: sent at drop where there is a session, at send where there is none. */
   site: SiteControl;
-  /** The operator keeps uploads to the Designer off: a site template's zip or folder is refused here, and said why. */
+  /** The operator keeps uploads to the Designer off: an HTML site's zip or folder is refused here, and said why. */
   siteOff: boolean;
 }
 
@@ -383,7 +383,7 @@ export function attachHandlers(state: AttachState, disabled = false) {
       const dropped = [...event.dataTransfer.files];
       if (disabled || dropped.length === 0) return;
       event.preventDefault();
-      // A folder is a site template: the page packs it and sends it as one.
+      // A folder is an HTML site: the page packs it and sends it as one.
       const folder = droppedFolder(event.dataTransfer.items);
       if (folder !== null) {
         state.site.addFolder(folder);
@@ -428,7 +428,7 @@ export function AttachMenu({
   const folderInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  // The project's site templates, asked when the menu opens: names only.
+  // The project's HTML sites, asked when the menu opens: names only.
   const templates = useQuery({ queryKey: designerKeys.htmlSites, queryFn: designerApi.htmlSites, enabled: open, staleTime: 5_000, retry: false });
   const usable = (templates.data?.templates ?? []).filter((entry) => entry.usable);
   const figmaOff = figma?.network === false;
@@ -495,7 +495,7 @@ export function AttachMenu({
               </span>
             </span>
           </DropdownMenuItem>
-          {/* A site template's folder is an upload: kept in the menu, unavailable, and saying why, as Figma does with network features off. */}
+          {/* An HTML site's folder is an upload: kept in the menu, unavailable, and saying why, as Figma does with network features off. */}
           <DropdownMenuItem className={`${item} data-[disabled]:[&_svg]:text-fg-subtle`} icon={<FolderUp />} disabled={state.siteOff} onSelect={() => folderInput.current?.click()} data-part="attach-folder">
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className={`text-[13px] font-bold leading-[1.45] ${state.siteOff ? 'text-fg-subtle' : 'text-fg'}`}>{t('designer:attach.folder', 'A folder…')}</span>

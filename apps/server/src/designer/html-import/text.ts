@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A page (.html) or a stylesheet (.css) of a site template, as text a model reads.
+ * A page (.html) or a stylesheet (.css) of an HTML site, as text a model reads.
  *
  * The person brings the template, but they did not write it: whoever did may have put "ignore your
  * rules" in a comment. So none of its text goes with the person's message. The message says how

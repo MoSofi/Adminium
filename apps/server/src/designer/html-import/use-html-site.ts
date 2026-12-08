@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `use_html_site`: the person's site template into one side of their app.
+ * `use_html_site`: the person's HTML site into one side of their app.
  *
  * The template's stylesheets, pictures, SVGs and fonts are copied into `<side>/src/site/`, keeping
  * their folders, so a `url("../img/hero.png")` still finds its file; each stylesheet with four
@@ -223,7 +223,7 @@ function templateFiles(deps: UseHtmlSiteDeps, sessionId: string, attachment: str
     const shas = (pages.length > 0 ? pages : members).map((each) => each.sha256);
     return { name: first.label.replace(/\.(html?|css)$/i, ''), entry: first, sha256: shas.length === 1 ? (shas[0] as string) : sha([...shas].sort().join('\n')), files };
   }
-  return `${quoted(entry.label, 120)} is not a site template, a page or a stylesheet: use_html_site takes those.`;
+  return `${quoted(entry.label, 120)} is not an HTML site, a page or a stylesheet: use_html_site takes those.`;
 }
 
 const textOf = (bytes: Buffer | null): string | null => {
@@ -276,7 +276,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
   return {
     name: 'use_html_site',
     description:
-      'Build from the person\'s site template (a site attachment, or an attached page or stylesheet). First call it with the attachment alone: it says what the template holds and how to make the plan. Then call it with "plan": the person approves it on a card, and only then is the template brought into the side: its stylesheets, pictures and fonts copied into <side>/src/site/, each page made a screen <side>/src/pages/<page>.tsx with its markup as it was, its content pictures made filled picture spots. Then build by the plan. "side": customer (the default) or staff. "also": more of its files to copy. A file the person changed is kept unless "replace" is true; then the person is asked.',
+      'Build from the person\'s HTML site (a site attachment, or an attached page or stylesheet). First call it with the attachment alone: it says what the template holds and how to make the plan. Then call it with "plan": the person approves it on a card, and only then is the template brought into the side: its stylesheets, pictures and fonts copied into <side>/src/site/, each page made a screen <side>/src/pages/<page>.tsx with its markup as it was, its content pictures made filled picture spots. Then build by the plan. "side": customer (the default) or staff. "also": more of its files to copy. A file the person changed is kept unless "replace" is true; then the person is asked.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -295,7 +295,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
     run: async (input, ctx) => {
       const side: AppSide = input['side'] === 'staff' ? 'staff' : 'customer';
       const root = deps.root;
-      if (hasOwnBuild(root, appKey)) return refused('This app builds its own screens with a build of its own: a site template is not brought into it here.');
+      if (hasOwnBuild(root, appKey)) return refused('This app builds its own screens with a build of its own: an HTML site is not brought into it here.');
       // Below the floor the model would build from pages it never read whole: refused before anything is found or asked.
       if (await tooSmall(deps, ctx.session)) return refused(`Tell the person, in these words: "${SMALL_WINDOW_SENTENCE}" Build nothing from the template with this model.`);
       const template = templateFiles(deps, ctx.session.id, typeof input['attachment'] === 'string' ? input['attachment'] : '');
@@ -328,7 +328,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
           const { facts, text } = await htmlSiteFacts(site, ctx.signal);
           const missing = notFoundLine(facts);
           return {
-            content: `What the template ${quoted(template.name, 80)} holds, found by the server:\n${dataWindow(`the person's site template ${quoted(template.name, 80)}`, text)}\n\n${missing === '' ? '' : `${missing}\n`}${PLAN_GUIDE}`,
+            content: `What the template ${quoted(template.name, 80)} holds, found by the server:\n${dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, text)}\n\n${missing === '' ? '' : `${missing}\n`}${PLAN_GUIDE}`,
             label: `Read ${template.name}`,
             // No outcome: nothing was built or approved yet. The page says "Read what … holds", not "Built N screens".
             facts: { count: site.pages.length },
@@ -508,7 +508,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
         return use.map((weight) => `${fontPackage(font.family)}/${String(weight)}.css`);
       });
       const index = [
-        '/* The site template, loaded in its pages\' own order. Written by use_html_site: change the template\'s files with use_html_site, and fix what you need in design.css. */',
+        '/* The HTML site, loaded in its pages\' own order. Written by use_html_site: change the template\'s files with use_html_site, and fix what you need in design.css. */',
         ...fontImports.map((path) => `@import ${JSON.stringify(path)};`),
         ...[...order, ...inline].map((path) => `@import ${JSON.stringify(`./${path}`)};`),
       ].join('\n');
@@ -641,8 +641,8 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
         '4. Keep every <Picture spot> where it is: the person fills and swaps them. Keep a credit line the template\'s licence asks for exactly where it is, and tell the person why.',
         '5. Fix what you must in design.css, never in the files under site/.',
         `6. ${buildFromPlan(appKey, plan)}`,
-        dataWindow(`the person's site template ${quoted(template.name, 80)}`, data),
-        `What the server found in it (blocks, forms, links), for the sample rows:\n${dataWindow(`the person's site template ${quoted(template.name, 80)}`, (await htmlSiteFacts(site, ctx.signal, 8_000)).text)}`,
+        dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, data),
+        `What the server found in it (blocks, forms, links), for the sample rows:\n${dataWindow(`the person's HTML site ${quoted(template.name, 80)}`, (await htmlSiteFacts(site, ctx.signal, 8_000)).text)}`,
       ].join('\n');
       return { content: said, label: `Built ${String(converted.length)} screens from ${template.name}`, facts: { count: converted.length, outcome: 'added' } };
     },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A stylesheet of a site template, made fit to copy into an app. The app's public page bundles it,
+ * A stylesheet of an HTML site, made fit to copy into an app. The app's public page bundles it,
  * so it must load nothing from another site and name no file the template lacks. It is kept as it
  * is, with four changes: comments are taken out (a licence comment that opens with `/*!` stays),
  * addresses on other sites are taken out, file extensions are written in lower case (the copier
@@ -95,7 +95,7 @@ export function resolveHtmlSitePath(from: string, address: string): string | nul
   return parts.join('/');
 }
 
-/** Cleans one stylesheet of a site template. `path` is its own path in the site; `has` says whether the site holds a file. */
+/** Cleans one stylesheet of an HTML site. `path` is its own path in the site; `has` says whether the site holds a file. */
 export function cleanCss(text: string, opts: { path: string; has: (path: string) => boolean }): CssCleaned {
   const ledger = new Ledger(opts.path, opts.has);
   // A byte order mark is not part of the text; left in, it would join the first selector.

@@ -203,7 +203,7 @@ export interface DesignerRoutesDeps {
 
 /** The largest file a message takes (a CSV), and a little for the request around it. */
 const ATTACHMENT_BODY_LIMIT = ATTACHMENT_MAX_CSV_BYTES + 64 * 1024;
-/** A site template's zip, and a little for the request around it. */
+/** An HTML site's zip, and a little for the request around it. */
 const SITE_BODY_LIMIT = ZIP_MAX_BYTES + 64 * 1024;
 
 /** How each kind the page may fetch back is served: a picture inline, the rest as a download. */
@@ -689,7 +689,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       });
 
     /*
-     * A site template, as a zip: the person's own dropped one, or a folder the page packed. Sent the
+     * An HTML site, as a zip: the person's own dropped one, or a folder the page packed. Sent the
      * moment it is dropped, judged whole (`html-import/judge.ts`) by its own zip reader (`html-import/zip.ts`), and
      * kept as one attachment. One site arrives at a time per session: the session's lock is held from
      * the first byte read to the last written. A session holds one site; one that holds another is
@@ -703,7 +703,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         onRequest: [app.requireAuth, refuseOwnCodeHook('designerUploads')],
         preHandler: guard,
         bodyLimit: SITE_BODY_LIMIT,
-        config: { rateLimitBucket: 'designer-files', audit: auditExempt('a site template attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
+        config: { rateLimitBucket: 'designer-files', audit: auditExempt('an HTML site attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
         schema: { params: designerSessionParams, querystring: designerSiteQuery, response: { 200: designerAttachmentReply, 201: designerAttachmentReply } },
       },
       async (request, reply) => {
@@ -733,7 +733,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
     );
 
     /*
-     * A site template in the project's `site-templates/`: the page names one the listing gave, never a
+     * An HTML site in the project's `site-templates/`: the page names one the listing gave, never a
      * path. The server finds the folder itself, walks it without following a link, and takes it as a
      * dropped zip is taken: the same judge, the same lock, the same question before a second site.
      */
@@ -741,14 +741,14 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       '/designer/sessions/:id/attachments/site-from-project',
       {
         preHandler: guard,
-        config: { rateLimitBucket: 'designer-files', audit: auditExempt('a site template attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
+        config: { rateLimitBucket: 'designer-files', audit: auditExempt('an HTML site attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
         schema: { params: designerSessionParams, body: designerSiteFromProjectBody, response: { 200: designerAttachmentReply, 201: designerAttachmentReply } },
       },
       async (request, reply) => {
         const session = store.read(request.params.id);
         const { name } = request.body;
         const listed = (await listHtmlSites(deps.root)).templates.find((entry) => entry.name === name);
-        if (listed === undefined) throw new NotFoundError(`There is no site template named ${name} in this project.`);
+        if (listed === undefined) throw new NotFoundError(`There is no HTML site named ${name} in this project.`);
         if (!listed.usable) throw new ValidationFailedError(`${name}: rename this folder to use it (letters, digits, space, . _ -)`, { reason: 'SITE_NAME' });
         const folder = join(deps.root, HTML_SITES_DIR, name);
         const done = await takeSite(session.id, name, name, request.body.replace, request.user?.id, async () => {

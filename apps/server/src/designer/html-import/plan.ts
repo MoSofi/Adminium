@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The plan for building an app from a site template: one shape, asked once.
+ * The plan for building an app from an HTML site: one shape, asked once.
  *
  * The model proposes it (`use_html_site` with `plan`), from what the server found in the template
  * (`find.ts`). The server checks it, adds what only the server knows (the template's counts, whether an
@@ -366,7 +366,7 @@ export function planBrief(appKey: string, file: HtmlPlanFile): string {
   const filled = file.plan.links.filter((link) => (file.answer.links[link.id] ?? '') !== '').length;
   const empty = file.plan.links.length - filled;
   return [
-    `From a template: the app's ${planSide(file)} side is built from a site template by the plan the person approved (apps/${appKey}/${HTML_PLAN_FILE}; read it for the whole plan). Build only what it approved, and never ask for it again.`,
+    `From a template: the app's ${planSide(file)} side is built from an HTML site by the plan the person approved (apps/${appKey}/${HTML_PLAN_FILE}; read it for the whole plan). Build only what it approved, and never ask for it again.`,
     `Tables: ${tables.length === 0 ? 'none' : listed(tables, 6)}.${fixed.length === 0 ? '' : ` Kept as fixed text: ${listed(fixed, 6)}.`}`,
     ...(forms.length === 0 ? [] : [`Forms: ${listed(forms, 6)}.`]),
     // A basket's total with delivery quietly inside it read as a wrong sum (seen 2026-11-26: "Total: £62" for £32 + £24).

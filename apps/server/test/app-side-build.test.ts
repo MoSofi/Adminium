@@ -336,7 +336,7 @@ describe.skipIf(!ready)('what the build brings and what it keeps out', () => {
     expect(css.split('h1{')).toHaveLength(2);
   });
 
-  it('loads a side that follows its site template as theme, template, design.css, with none of Adminium’s look, and its .ttf, .otf and .eot fonts', async () => {
+  it('loads a side that follows its HTML site as theme, template, design.css, with none of Adminium’s look, and its .ttf, .otf and .eot fonts', async () => {
     put('apps/repairs/look.json', JSON.stringify({ skill: 'clean', templateSides: ['staff'] }));
     put('apps/repairs/staff/src/main.tsx', MAIN.replace("import './app.css';\n", ''));
     put('apps/repairs/staff/src/theme.css', ':root { --accent: #a04e26; }\n');
@@ -534,7 +534,7 @@ describe.skipIf(!ready || tailwindFolder() === null)('Tailwind in a side', () =>
     expect(cssOf((await build()).dir)).not.toContain('md\\:p-8');
   });
 
-  it('gives a side that follows its site template no Tailwind, even in a project that has it', async () => {
+  it('gives a side that follows its HTML site no Tailwind, even in a project that has it', async () => {
     withTailwind();
     put('apps/repairs/look.json', JSON.stringify({ skill: 'clean', templateSides: ['staff'] }));
     put('apps/repairs/staff/src/main.tsx', SCREEN);

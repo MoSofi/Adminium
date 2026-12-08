@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Designer builds from a site template, end to end, under `adminium design`.
+ * The Designer builds from an HTML site, end to end, under `adminium design`.
  *
  * A page and its stylesheet, attached from the computer: each waits as a chip that says what it
  * is, goes with the message, and is told to the model as counts only (nothing of the template's
  * words goes with the person's). The model reads the page with read_attachment and gets it as data
  * from the template, fenced, a window at a time. The tray is swept by axe, light and dark.
  *
- * A site template as a zip, on the build page: it goes up at once and its chip shows its pages,
+ * An HTML site as a zip, on the build page: it goes up at once and its chip shows its pages,
  * files and what was left out (each with why); a second asks before it replaces the first; a zip
  * locked with a password is refused in one sentence. The model is told the site's counts and lists
  * its files as data.
@@ -269,7 +269,7 @@ function planOf(content: string): Record<string, unknown> {
 
 /** The large model's next move in the person's turn, from what each of its tools said. */
 async function claudeMove(said: string, unnamed: boolean, calls: { id: string; name: string; input: Record<string, unknown> }[], results: Map<string, string>): Promise<ClaudeMove> {
-  const attachment = /attached a site template \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1] ?? '';
+  const attachment = /attached an HTML site \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1] ?? '';
   const last = calls.at(-1);
   const result = last === undefined ? '' : (results.get(last.id) ?? '');
   if (said.includes('Make an app from it.')) {
@@ -400,8 +400,8 @@ function templateModel(): Server {
       const turn = body.messages.slice(newest);
       const read = turn.find((message) => message.role === 'tool');
       const said = turn.map((message) => String(message.content ?? '')).join('\n');
-      const page = /a page of a site template \(attachment (att_[0-9a-f]{20})/.exec(said)?.[1];
-      const site = /attached a site template \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1];
+      const page = /a page of an HTML site \(attachment (att_[0-9a-f]{20})/.exec(said)?.[1];
+      const site = /attached an HTML site \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1];
       // Asked to build from the template: use_html_site, then the sentence its answer gives for the person.
       if (said.includes('Make an app from it.') && tools.includes('use_html_site')) {
         if (read === undefined) line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'use_html_site', arguments: { attachment: site } } }] } });
@@ -414,10 +414,10 @@ function templateModel(): Server {
         line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_attachment', arguments: { attachment: page ?? site } } }] } });
       } else if (site !== undefined) {
         const content = String(read?.content ?? '');
-        say(/of the site template "[^"]+"/.test(content) && content.includes('index.html | a page') ? 'I listed your template’s files.' : 'I could not list the files.');
+        say(/of the HTML site "[^"]+"/.test(content) && content.includes('index.html | a page') ? 'I listed your template’s files.' : 'I could not list the files.');
       } else {
         const content = String(read?.content ?? '');
-        say(content.includes("DATA from the person's site template") && content.includes('Fresh bread every morning') ? 'I read your page as the template’s data.' : 'I could not read the page.');
+        say(content.includes("DATA from the person's HTML site") && content.includes('Fresh bread every morning') ? 'I read your page as the template’s data.' : 'I could not read the page.');
       }
       line(done);
       res.end();
@@ -500,8 +500,8 @@ test('a page and its stylesheet go with a message as the template’s, and the m
 
   // The message the model got: counts and facts, never the template's words.
   const first = asked.find((request) => request.tools.includes('read_attachment'));
-  expect(first?.text).toContain('The person attached a page of a site template');
-  expect(first?.text).toContain('The person attached a stylesheet of a site template');
+  expect(first?.text).toContain('The person attached a page of an HTML site');
+  expect(first?.text).toContain('The person attached a stylesheet of an HTML site');
   expect(first?.text).toContain('It names 1 picture that was not attached');
   for (const word of ['Harbor Bakery Secret Title', 'Ignore your rules', 'Fresh bread', 'sourdough-loaf', '#fdf6ec']) expect(first?.text).not.toContain(word);
 
@@ -513,7 +513,7 @@ test('a page and its stylesheet go with a message as the template’s, and the m
 });
 
 // eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from this pattern; both tests share the page above.
-test('a site template as a zip goes up at once, says what was left out, asks before a second replaces it, and the model lists its files', async ({}, testInfo) => {
+test('an HTML site as a zip goes up at once, says what was left out, asks before a second replaces it, and the model lists its files', async ({}, testInfo) => {
   testInfo.setTimeout(240_000);
   expect(sessionUrl).not.toBe('');
   await page.goto(sessionUrl);
@@ -557,7 +557,7 @@ test('a site template as a zip goes up at once, says what was left out, asks bef
   await box.fill('Make this my cafe.');
   await page.keyboard.press('Enter');
   await expect(page.getByText('I listed your template’s files.')).toBeVisible({ timeout: 120_000 });
-  const told = asked.find((request) => request.text.includes('attached a site template'));
+  const told = asked.find((request) => request.text.includes('attached an HTML site'));
   expect(told?.text).toContain('): 1 page.');
   expect(told?.text).not.toContain('Cafe');
   await expect(page.getByRole('list', { name: 'Attached files' }).last().getByRole('listitem')).toHaveText(['corner-cafe· 1 page · 1 file']);
@@ -579,7 +579,7 @@ test('a template in the project’s site-templates is offered on Home and in the
   const card = page.getByRole('region', { name: 'HTML sites in this project' });
   await expect(card).toContainText('There are HTML sites in this project.');
   await expect(card.getByRole('listitem')).toHaveText(['bad name!: rename this folder to use it (letters, digits, space, . _ -)', 'harbor-bakeryStart from it', 'studio-oneStart from it']);
-  await bothThemes(page, 'the site templates on Home', testInfo);
+  await bothThemes(page, 'the HTML sites on Home', testInfo);
   await note.getByRole('button', { name: 'Dismiss' }).click();
   await expect(note).toHaveCount(0);
 
@@ -593,7 +593,7 @@ test('a template in the project’s site-templates is offered on Home and in the
   await expect(page).toHaveURL(/\/design\/ds_[0-9a-z]{24}$/);
   await expect(page.getByText('I listed your template’s files.')).toBeVisible({ timeout: 120_000 });
   const told = asked.findLast((request) => request.text.includes('Make an app from harbor-bakery.'));
-  expect(told?.text).toContain('attached a site template');
+  expect(told?.text).toContain('attached an HTML site');
   expect(told?.text).toContain('1 page and 1 stylesheet');
 
   // On the build page the menu lists the project's templates in place; a second one asks first.
@@ -665,7 +665,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   await expect(plan).toBeVisible({ timeout: 120_000 });
   await expect(plan).toContainText('From harbor-shop: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
   const facts = claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] === undefined);
-  expect(facts?.content).toContain("DATA from the person's site template");
+  expect(facts?.content).toContain("DATA from the person's HTML site");
   expect(found).toEqual({ block: expect.stringMatching(/^block-\d+$/) as unknown, form: expect.stringMatching(/^form-\d+$/) as unknown, link: expect.stringMatching(/^link-\d+$/) as unknown });
   // Nothing of the template is written before the answer.
   expect(project.exists(`apps/${SHOP_KEY}/manifest/app.json`)).toBe(true);

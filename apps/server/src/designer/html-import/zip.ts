@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A zip, read by its own written rules: a site template a person drops on the Designer.
+ * A zip, read by its own written rules: an HTML site a person drops on the Designer.
  *
  * Two readers that disagree about one zip are how a bad path or a bad size gets past a check, so
  * this one reads only what it can classify with certainty and refuses the whole zip otherwise:
@@ -114,7 +114,7 @@ function nameOf(bytes: Buffer, utf8: boolean, zip: string): string {
 }
 
 /**
- * The bytes a zip is read from: a buffer held whole (a site template), or a
+ * The bytes a zip is read from: a buffer held whole (an HTML site), or a
  * file read a piece at a time (`files/models.ts`, a 3MF): the rules are the
  * same either way, so one reader keeps them.
  */

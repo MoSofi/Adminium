@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * One page of a site template, turned into a React screen file by rule, on the server.
+ * One page of an HTML site, turned into a React screen file by rule, on the server.
  *
  * The page is read with parse5, which builds the tree a browser would: a stray closing tag is
  * dropped, entities are decoded, a table row gets its body. The tree is then written out as JSX.

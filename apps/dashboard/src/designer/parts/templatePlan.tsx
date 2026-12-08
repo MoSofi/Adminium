@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The plan for building an app from a site template, asked once: a short card in the chat, and
+ * The plan for building an app from an HTML site, asked once: a short card in the chat, and
  * "Review the plan…" opens the whole plan in a sheet at the side. The person ticks what becomes a
  * table, reads what the forms do, decides how each thing Adminium does not have is handled, fills the
  * links that lead nowhere and ticks what is added to the project. "Build this" sends the answer;

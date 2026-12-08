@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The project's site templates, offered on the Designer's home: one is named in a sentence with
+ * The project's HTML sites, offered on the Designer's home: one is named in a sentence with
  * "Start from it"; several are listed, a folder whose name the Designer cannot take says to rename
  * it. "Start from it" puts the template with the message and writes "Make an app from {name}." in
  * the box, for the person to change and send. Why a folder was not copied in when the project was

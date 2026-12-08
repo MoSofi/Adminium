@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The project's site templates in the Designer:
+ * The project's HTML sites in the Designer:
  *
  *  1. Home names one in a sentence with "Start from it"; several in a list, one with a name the
  *     Designer cannot take saying to rename it; past 100, how many more. Why a folder was not copied
@@ -54,7 +54,7 @@ beforeEach(() => {
 
 const wrap = (node: ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>;
 
-describe('the site templates on Home', () => {
+describe('the HTML sites on Home', () => {
   it('names one in a sentence, and "Start from it" says so in the box and goes', async () => {
     listing = { templates: [{ name: 'harbor-bakery', usable: true }], more: 0, note: null };
     const started: string[] = [];

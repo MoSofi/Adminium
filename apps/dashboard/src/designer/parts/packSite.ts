@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A folder dropped on the message box, packed into a zip the page sends as a site template.
+ * A folder dropped on the message box, packed into a zip the page sends as an HTML site.
  *
  * The browser hands a dropped folder over as entries to walk; they are read here and packed into
  * a zip without compressing (stored), names in UTF-8. What can be said at once is said before
