@@ -5,6 +5,8 @@
  *  - a new site starts blank: one page with a contact form, a theme, the
  *    Messages table and its inbox page, the form a forms entry fit for a site,
  *    the whole of it passing the app check and the site allow-list;
+ *  - every check of a site's app holds it to the allow-list (a role, a screen,
+ *    a build of its own are refused), and only on a server that has sites;
  *  - a site session's tools have no free file to write, and the page is not
  *    looked at nor judged as a design;
  *  - the blank site applies on every engine, its inbox's table made.
@@ -117,6 +119,41 @@ describe('a new site, started blank', () => {
     writeFileSync(join(root, 'apps', KEY, 'notes.md'), 'mine');
     expect(() => writeBlankSite(root, { key: KEY, name: 'Rosa', version: APP_VERSION })).toThrow(/not empty/);
     expect(readFileSync(join(root, 'apps', KEY, 'notes.md'), 'utf8')).toBe('mine');
+  });
+});
+
+describe('every check of a site’s app holds it to what a site may hold', () => {
+  let root: string;
+  beforeEach(() => {
+    root = tempProject('adminium-designer-site-');
+    writeBlankSite(root, { key: KEY, name: 'Rosa', version: APP_VERSION });
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('refuses a role, in the file it is written in', () => {
+    sitesOn();
+    const parts = join(root, 'apps', KEY, 'manifest');
+    writeFileSync(join(parts, 'roles.json'), JSON.stringify([{ key: 'staff', name: 'Staff', permissions: [`page:@${KEY}-messages:view`] }]));
+    expect(errorsOf(root)).toEqual([`apps/${KEY}/manifest/roles.json ·  · "roles" (roles.json) is not part of a site: take it out`]);
+  });
+
+  it('refuses screens of its own and a build of its own', () => {
+    sitesOn();
+    const file = join(root, 'apps', KEY, 'manifest', 'app.json');
+    const app = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    writeFileSync(file, JSON.stringify({ ...app, frontends: [{ side: 'staff', kind: 'none' }, { side: 'customer', kind: 'spa' }] }));
+    writeFileSync(join(root, 'apps', KEY, 'build.json'), JSON.stringify({ command: 'npm run build' }));
+    const errors = errorsOf(root).join('\n');
+    expect(errors).toContain('a site has no screens of its own');
+    expect(errors).toContain(`apps/${KEY}/build.json ·  · is a build of the app’s own, and a site is drawn by Adminium`);
+  });
+
+  it('is an ordinary app’s check on a server without sites', () => {
+    const parts = join(root, 'apps', KEY, 'manifest');
+    writeFileSync(join(parts, 'roles.json'), JSON.stringify([{ key: 'staff', name: 'Staff', permissions: [] }]));
+    expect(errorsOf(root).join('\n')).not.toContain('not part of a site');
   });
 });
 
