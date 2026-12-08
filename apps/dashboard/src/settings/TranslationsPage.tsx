@@ -48,6 +48,7 @@ import {
   type LocaleManifestEntry,
 } from '../api/i18n.js';
 import { bootstrapQuery } from '../app/bootstrap.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { resyncOverrides } from '../i18n/setup.js';
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
@@ -574,6 +575,7 @@ function LocaleManager({ locales, onChanged }: { locales: LocaleManifestEntry[];
 // --- page --------------------------------------------------------------------
 
 export function TranslationsPage(): ReactNode {
+  useCommonWords();
   const queryClient = useQueryClient();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const manifest = useManifest();

@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createI18n, switchLocale } from './create-i18n.js';
 import { loadLocaleBundle } from './resources/lazy.js';
 import { DEFERRED_NAMESPACES } from './resources/namespaces.js';
+import { wordsReady } from './ui-words.js';
 
 /**
  * The first string leaf in a bundle that takes no arguments, as `dotted.key`
@@ -77,6 +78,8 @@ describe('createI18n', () => {
 
   it('formats the settings adoption message with plural + number args', async () => {
     const i18n = await createI18n({ locale: 'en_US' });
+    // `settings` is a group en-US delivers later: its screens wait for it.
+    await wordsReady(i18n, 'common');
     expect(i18n.t('settings.defaults.adoption', { following: 8, total: 12 })).toBe(
       '8 of 12 users follow this default.',
     );

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFERRED_COMMON_KEY } from '../../scripts/entry-deferred-keys.mjs';
 
 const pattern = DEFERRED_COMMON_KEY as RegExp;
-const PERMISSION_NAMES = new Set(['reports', 'audit']);
+const PERMISSION_NAMES = new Set(['reports', 'audit', 'settings']);
 
 describe('the entry gate’s deferred groups of common', () => {
   it.each(COMMON_DEFERRED_GROUPS.filter((group) => !PERMISSION_NAMES.has(group)))('catches a key of %s, bare or named', (group) => {

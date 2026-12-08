@@ -97,7 +97,10 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'pages/sizeCapNotice.tsx': ['trial/ReadOnlyChip.tsx'],
   // Five page templates' words (`board`, `calendar`, `scheduler`, `chat`, `planning`): each binding is fetched with its page.
   'pages/PageBoardBinding.tsx': [],
-  'pages/PageCalendarBinding.tsx': [],
+  // The calendar's create dialog says a failed save in the notification settings' words (`settings`).
+  'pages/PageCalendarBinding.tsx': ['pages/planning/PlanningCreateDialog.tsx'],
+  // Languages and translations (`settings`), a lazy screen of its own.
+  'settings/TranslationsPage.tsx': [],
   'pages/PageChatBinding.tsx': [],
   'pages/PageSchedulerBinding.tsx': [],
   'pages/planning/PlanningRecordDrawer.tsx': [],
@@ -221,7 +224,8 @@ describe('the modules that read a deferred group of common', () => {
   it('name only keys the catalogue has', () => {
     // `audit.read` is spelled like a key of the `audit` group and is a permission's name (the router, the sidebar);
     // `chat.budget`, `chat.waiting`, `chat.paused` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
-    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed']);
+    // `settings.manage` is a permission's name; `settings.defaults.updated` and `settings.branding.updated` are realtime events.
+    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated']);
     const missing = sourceFiles(SRC).flatMap((file) => keysIn(file).filter((key) => !notWords.has(key) && catalogued(key) === undefined).map((key) => `${relative(SRC, file)}: ${key}`));
     expect(missing).toEqual([]);
   });

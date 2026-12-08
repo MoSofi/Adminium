@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -1806,5 +1806,100 @@ export default {
     "failed": "That did not work. Try again.",
     "retry": "Try again",
     "continue": "Continue"
+  },
+  "settings": {
+    "defaults": {
+      "title": "Global defaults",
+      "subtitle": "Server-wide appearance and language defaults.",
+      "explainer": "These defaults apply to all users unless they override them. Anyone can set their own preference under Profile → Preferences — personal preferences always win for that user.",
+      "appearanceHeading": "Appearance defaults",
+      "languageHeading": "Language & region defaults",
+      "adoption": "{following, number} of {total, plural, one {# user} other {# users}} follow this default.",
+      "weekStartNote": "Week start and number formats follow the language.",
+      "save": "Save defaults",
+      "saved": "Server defaults updated",
+      "saveFailed": "Could not save the server defaults. Try again.",
+      "liveNote": "Saving broadcasts the change live — signed-in users who follow a default see it apply without a reload.",
+      "workspaceView": {
+        "label": "Workspaces in the menu"
+      }
+    },
+    "notifications": {
+      "subtitle": "Choose what you’re notified about and how",
+      "matrixLabel": "Notify me about",
+      "rowHeader": "Event",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "unavailable": "Not available yet",
+      "loading": "Loading preferences",
+      "errorTitle": "These settings failed to load",
+      "emptyTitle": "Nothing to configure yet",
+      "emptyBody": "Notification events appear here as producers ship.",
+      "saveFailed": "Could not save this change."
+    },
+    "translations": {
+      "title": "Languages & translations",
+      "subtitle": "Change any wording in Adminium, choose which languages people can pick, and add languages of your own.",
+      "warning": "Error messages and sign-in text are editable too. Those are what people read when something goes wrong, so change them carefully.",
+      "editor": {
+        "heading": "Edit translations"
+      },
+      "localeLabel": "Language",
+      "groupLabel": "Area",
+      "allAreas": "All areas",
+      "stateLabel": "Show",
+      "state": {
+        "all": "Everything",
+        "overridden": "Customised only",
+        "untranslated": "Untranslated only",
+        "stale": "English changed since"
+      },
+      "searchLabel": "Search",
+      "searchPlaceholder": "Key or English text",
+      "loading": "Loading strings…",
+      "noMatches": "No strings match those filters.",
+      "count": "{total, plural, one {# string} other {# strings}}",
+      "badge": {
+        "custom": "Customised",
+        "stale": "English changed",
+        "a11y": "Accessible name"
+      },
+      "sourceLabel": "English source",
+      "valueLabel": "Translation",
+      "save": "Save",
+      "saved": "Translation saved",
+      "resetAction": "Reset to built-in",
+      "reset": "Reset to the built-in text",
+      "locales": {
+        "heading": "Available languages",
+        "help": "Turn a language off to remove it from every language picker. Anyone already using it keeps it until they choose another."
+      },
+      "locale": {
+        "builtin": "Built in",
+        "custom": "Custom",
+        "overrides": "{count, plural, =0 {no custom text} one {# custom string} other {# custom strings}}",
+        "enable": "Turn on",
+        "disable": "Turn off",
+        "delete": "Delete",
+        "deleted": "Language removed",
+        "deletedDetail": "{users, plural, one {# person} other {# people}} moved back to the server default; {strings, plural, one {# translation} other {# translations}} deleted.",
+        "deleteFailed": "Could not remove that language",
+        "add": "Add a language",
+        "added": "Language added",
+        "create": "Add language",
+        "id": "Language code",
+        "intlTag": "Formatting rules from",
+        "native": "Name in the language itself",
+        "english": "Name in English",
+        "dir": "Text direction",
+        "ltr": "Left to right",
+        "rtl": "Right to left",
+        "font": "Script",
+        "latin": "Latin",
+        "arabic": "Arabic",
+        "cjk": "Chinese / Japanese / Korean",
+        "intlHelp": "Formatting rules decide how numbers, dates and plurals behave. Pick the closest language that already has them — it does not have to match your language code."
+      }
+    }
   }
 } as const;
