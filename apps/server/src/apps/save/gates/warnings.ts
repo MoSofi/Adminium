@@ -99,10 +99,15 @@ export function randomLooking(text: string): string | null {
   return null;
 }
 
+/** Which provider's secret a string holds, by the shape providers give them; null for none. */
+export function providerSecret(text: string): string | null {
+  for (const shape of PROVIDER_SHAPES) if (shape.pattern.test(text)) return shape.name;
+  return null;
+}
+
 /** What a string looks like, when it looks like a secret. */
 export function secretLooking(text: string): string | null {
-  for (const shape of PROVIDER_SHAPES) if (shape.pattern.test(text)) return shape.name;
-  return randomLooking(text) === null ? null : 'a long random string, like a key';
+  return providerSecret(text) ?? (randomLooking(text) === null ? null : 'a long random string, like a key');
 }
 
 function typed(leaf: Leaf): boolean {

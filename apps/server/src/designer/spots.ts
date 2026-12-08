@@ -229,34 +229,38 @@ export function readCredits(root: string, key: string): PictureCredit[] {
   const file = join(appDir(root, key), ...CREDITS_FILE.split('/'));
   if (!existsSync(file)) return [];
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw.flatMap((entry: unknown): PictureCredit[] => {
-      if (entry === null || typeof entry !== 'object') return [];
-      const line = entry as Record<string, unknown>;
-      const text = (name: string, most: number): string => plainWords(line[name], most);
-      const https = (name: string): string => (typeof line[name] === 'string' && /^https:\/\/[^\s"'<>]{1,1000}$/.test(line[name]) ? line[name] : '');
-      const file = typeof line['file'] === 'string' ? line['file'] : '';
-      if (file === '' || file.length > 1000) return [];
-      return [
-        {
-          file,
-          title: text('title', 120),
-          creator: text('creator', 80),
-          creatorUrl: https('creatorUrl'),
-          licence: text('licence', 40),
-          licenceUrl: https('licenceUrl'),
-          source: text('source', 40),
-          page: https('page'),
-          ...(isLicenceCode(line['licenceCode']) ? { licenceCode: line['licenceCode'] } : {}),
-          // A made picture's words: kept for "make again", never drawn on a page.
-          ...(typeof line['words'] === 'string' && line['words'] !== '' ? { words: text('words', 600) } : {}),
-        },
-      ];
-    });
+    return creditsFromJson(JSON.parse(readFileSync(file, 'utf8')) as unknown);
   } catch {
     return [];
   }
+}
+
+/** A credits list as read (`CREDITS.json` parsed), cleaned line by line; none when it is not a list. */
+export function creditsFromJson(raw: unknown): PictureCredit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry: unknown): PictureCredit[] => {
+    if (entry === null || typeof entry !== 'object') return [];
+    const line = entry as Record<string, unknown>;
+    const text = (name: string, most: number): string => plainWords(line[name], most);
+    const https = (name: string): string => (typeof line[name] === 'string' && /^https:\/\/[^\s"'<>]{1,1000}$/.test(line[name]) ? line[name] : '');
+    const file = typeof line['file'] === 'string' ? line['file'] : '';
+    if (file === '' || file.length > 1000) return [];
+    return [
+      {
+        file,
+        title: text('title', 120),
+        creator: text('creator', 80),
+        creatorUrl: https('creatorUrl'),
+        licence: text('licence', 40),
+        licenceUrl: https('licenceUrl'),
+        source: text('source', 40),
+        page: https('page'),
+        ...(isLicenceCode(line['licenceCode']) ? { licenceCode: line['licenceCode'] } : {}),
+        // A made picture's words: kept for "make again", never drawn on a page.
+        ...(typeof line['words'] === 'string' && line['words'] !== '' ? { words: text('words', 600) } : {}),
+      },
+    ];
+  });
 }
 
 export function writeCredits(root: string, key: string, credits: readonly PictureCredit[]): void {

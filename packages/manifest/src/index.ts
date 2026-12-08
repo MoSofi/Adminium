@@ -158,6 +158,8 @@ export {
   type ValidateManifestResult,
   type ValidateManifestOptions,
   type ManifestIssue,
+  TEMPLATE_CATEGORY,
+  TEMPLATE_KEY_PREFIX,
 } from './validate.js';
 
 export { BOOKING_WEEKDAYS, bookingSchema, type BookingRule } from './booking.js';
