@@ -32,7 +32,7 @@ export interface AssetsTabProps {
   pictures: readonly AssetPicture[];
   readOnly?: boolean;
   /** The icon or the logo is being chosen. */
-  choosing?: 'icon' | 'logo' | null;
+  choosing?: 'icon' | 'logo' | 'page' | null;
   onChoose?: (picture: AssetPicture) => void;
   onCancelChoose?: () => void;
   /** "Add a picture": the host opens the chat's attach or Pictures › Apply. */
@@ -51,7 +51,7 @@ export function AssetsTab(props: AssetsTabProps): ReactNode {
       <h3 className={LABEL}>{t('designer:canvas.assets.pictures', 'Pictures')}</h3>
       {choosing !== null ? (
         <p role="status" className="m-0 flex items-center gap-2 rounded-lg bg-info-soft px-2.5 py-1.5 text-[12px] font-semibold text-fg">
-          <span className="flex-1">{t('designer:canvas.assets.choosing', 'Choose a picture for the {what}.', { what })}</span>
+          <span className="flex-1">{choosing === 'page' ? t('designer:canvas.assets.choosingPage', 'Choose the picture a shared link to this page shows.') : t('designer:canvas.assets.choosing', 'Choose a picture for the {what}.', { what })}</span>
           <button type="button" onClick={props.onCancelChoose} className="rounded-md px-1.5 text-[12px] font-bold text-accent hover:bg-surface">
             {t('designer:canvas.cancel', 'Cancel')}
           </button>

@@ -25,10 +25,10 @@ import { t } from '../../../i18n/t.js';
 import { frameName, kindName } from '../Frames.js';
 import { placeOf, toolOps, type CanvasDoc } from '../model.js';
 import type { CanvasView } from '../useCanvasView.js';
+import { shownOn, shownOps } from './styleModel.js';
 
 type Frame = 'desktop' | 'tablet' | 'phone';
 const FRAMES: readonly Frame[] = ['desktop', 'tablet', 'phone'];
-const STYLE_KEY: Record<Frame, 'style' | 'tablet' | 'phone'> = { desktop: 'style', tablet: 'tablet', phone: 'phone' };
 
 export interface LayerRow {
   node: SiteNode;
@@ -54,9 +54,9 @@ export function layerRows(doc: SiteDocument, pageId: string, closed: ReadonlySet
   return out;
 }
 
-/** The frames a node is hidden on. */
+/** The frames a node is hidden on (hidden on Desktop hides it on every frame that doesn't say otherwise). */
 export function hiddenOn(node: SiteNode): Frame[] {
-  return FRAMES.filter((frame) => node[STYLE_KEY[frame]]?.visible === false);
+  return FRAMES.filter((frame) => !shownOn(node, frame));
 }
 
 /** What Layers calls a node: its own name, else its kind with its first words ("Heading “Our menu”"). */
@@ -79,12 +79,9 @@ function shownText(node: SiteNode): string {
   return t('designer:canvas.layers.shownSome', 'Shown on {shown}; hidden on {hidden}', { shown: list(FRAMES.filter((frame) => !hidden.includes(frame))), hidden: list(hidden) });
 }
 
-/** Shows or hides a node on one frame: the frame's own style gains or loses `visible: false`. */
+/** Shows or hides a node on one frame, and only there. */
 export function visibilityOps(node: SiteNode, frame: Frame, shown: boolean): SiteOp[] {
-  const key = STYLE_KEY[frame];
-  const { visible: _visible, ...rest } = node[key] ?? {};
-  const next = shown ? rest : { ...rest, visible: false };
-  return [Object.keys(next).length === 0 ? { op: 'set', target: { node: node.id }, key } : { op: 'set', target: { node: node.id }, key, value: next }];
+  return shownOps(node, frame, shown);
 }
 
 /** A drop: the dragged node takes the place of the row it was dropped on, in that row's list. */

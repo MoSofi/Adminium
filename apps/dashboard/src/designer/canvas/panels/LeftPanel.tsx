@@ -48,15 +48,31 @@ export interface LeftPanelProps {
   aiLabel?: string;
   /** The tab it opens on (the comp opens on Layers). */
   initial?: LeftTab;
+  /** The Page inspector's "Choose a picture": Assets opens to choose the page's shared picture. */
+  choosePage?: string | null;
+  onChoosePageDone?: () => void;
 }
 
 export function LeftPanel(props: LeftPanelProps): ReactNode {
   const [tab, setTab] = useState<LeftTab>(props.initial ?? 'layers');
   const [choosing, setChoosing] = useState<'icon' | 'logo' | null>(null);
+  const forPage = props.choosePage ?? null;
+  const [seenPage, setSeenPage] = useState<string | null>(null);
+  if (forPage !== seenPage) {
+    // A new request from the Page inspector: Assets, choosing for the page.
+    setSeenPage(forPage);
+    if (forPage !== null) {
+      setChoosing(null);
+      setTab('assets');
+    }
+  }
   const id = useId();
   const pick = (next: LeftTab, focus = false) => {
     setTab(next);
-    if (next !== 'assets') setChoosing(null);
+    if (next !== 'assets') {
+      setChoosing(null);
+      if (forPage !== null) props.onChoosePageDone?.();
+    }
     if (focus) requestAnimationFrame(() => globalThis.document.getElementById(`${id}-tab-${next}`)?.focus());
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -69,12 +85,13 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
     pick(next, true);
   };
   const choose = (picture: AssetPicture) => {
-    if (choosing === null) return;
-    const ops: SiteOp[] = [{ op: 'set', target: { site: true }, key: choosing, value: picture.picture }];
+    if (choosing === null && forPage === null) return;
+    const ops: SiteOp[] = [choosing === null ? { op: 'set', target: { page: forPage ?? '' }, key: 'picture', value: picture.picture } : { op: 'set', target: { site: true }, key: choosing, value: picture.picture }];
     const outcome = props.doc.apply(ops);
     if (outcome.ok) props.view.say(t('designer:canvas.assets.chosen', '{picture} chosen.', { picture: picture.label }));
     else props.view.toast('warn', t('designer:canvas.couldNot', 'Couldn’t change that: {reason}', { reason: outcome.message }));
-    pick('site');
+    // Leaving Assets ends the page's request.
+    pick(choosing === null ? 'layers' : 'site');
   };
 
   return (
@@ -117,9 +134,9 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
             document={props.doc.document}
             pictures={props.pictures ?? []}
             readOnly={props.readOnly === true}
-            choosing={choosing}
+            choosing={choosing ?? (forPage === null ? null : 'page')}
             onChoose={choose}
-            onCancelChoose={() => pick('site')}
+            onCancelChoose={() => pick(choosing === null ? 'layers' : 'site')}
             {...(props.onAddPicture !== undefined ? { onAddPicture: props.onAddPicture } : {})}
           />
         ) : (
