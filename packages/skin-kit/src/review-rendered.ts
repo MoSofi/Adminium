@@ -19,6 +19,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { SkinContract } from './contract.js';
+import type { HostStandIns } from './rendered.js';
 import type { FindingLevel, ReviewFinding, ReviewProfile } from './review.js';
 
 /** The slice of a Playwright page this needs. */
@@ -55,8 +57,15 @@ function axeScript(): string | null {
   }
 }
 
+/** The hosts of each slot that stand in for each other: its `requiredHosts` groups. */
+export function hostStandIns(contract: SkinContract): HostStandIns {
+  const out: Record<string, readonly (readonly string[])[]> = {};
+  for (const [slot, spec] of Object.entries(contract.slots)) if ((spec.requiredHosts ?? []).length > 0) out[slot] = spec.requiredHosts ?? [];
+  return out;
+}
+
 /** Review the skin a page is wearing, as a shopper's browser draws it. */
-export async function reviewRendered(page: ReviewPage, options: { profile?: ReviewProfile; axe?: boolean } = {}): Promise<RenderedReview> {
+export async function reviewRendered(page: ReviewPage, options: { profile?: ReviewProfile; axe?: boolean; standIns?: HostStandIns } = {}): Promise<RenderedReview> {
   const profile = options.profile ?? 'catalog';
   const strict: FindingLevel = profile === 'catalog' ? 'must-fix' : 'should-fix';
   const here = page.url();
@@ -64,7 +73,12 @@ export async function reviewRendered(page: ReviewPage, options: { profile?: Revi
 
   const loaded = await page.evaluate(() => typeof (globalThis as { AdminiumSkinKitDom?: unknown }).AdminiumSkinKitDom === 'object', undefined);
   if (!loaded) await page.addScriptTag({ content: domScript() });
-  const findings = (await page.evaluate((p) => (globalThis as unknown as { AdminiumSkinKitDom: { renderedProblems(root: Document, profile: string): ReviewFinding[] } }).AdminiumSkinKitDom.renderedProblems(document, p), profile)).map(tag);
+  const findings = (
+    await page.evaluate(
+      (a) => (globalThis as unknown as { AdminiumSkinKitDom: { renderedProblems(root: Document, profile: string, standIns: HostStandIns): ReviewFinding[] } }).AdminiumSkinKitDom.renderedProblems(document, a.profile, a.standIns),
+      { profile, standIns: options.standIns ?? {} },
+    )
+  ).map(tag);
 
   // The ink check.
   const hosts = await page.evaluate(() => {

@@ -181,9 +181,16 @@ const OFL_RE = /open font licen[cs]e|scripts\.sil\.org\/ofl|openfontlicense\.org
 /** A weight or style word at the end of a name ID 1: "Bold", "SemiBold Italic", "Extra Light"… */
 const STYLE_TAIL_RE = /(?:\s+(?:thin|hairline|(?:extra|ultra)[\s-]?light|light|regular|normal|book|medium|(?:semi|demi)[\s-]?bold|(?:extra|ultra)[\s-]?bold|bold|(?:extra|ultra)[\s-]?black|black|heavy|italic|oblique))+$/i;
 
-/** A family name without the weight and style words a name ID 1 may end with; the name itself when nothing is left. */
+/** An optical size at the end of a name, as a static cut of an `opsz` font names itself: "DM Sans 9pt", "… 96pt". */
+const OPTICAL_TAIL_RE = /\s+\d+(?:\.\d+)?\s?pt$/i;
+
+/** A family name without the weight, style and optical-size words a name ID 1 may end with; the name itself when nothing is left. */
 export function familyWithoutStyle(name: string): string {
-  const bare = name.trim().replace(STYLE_TAIL_RE, '').trim();
+  let bare = name.trim();
+  for (let before = ''; before !== bare; ) {
+    before = bare;
+    bare = bare.replace(STYLE_TAIL_RE, '').replace(OPTICAL_TAIL_RE, '').trim();
+  }
   return bare === '' ? name.trim() : bare;
 }
 

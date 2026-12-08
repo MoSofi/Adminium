@@ -263,6 +263,8 @@ export async function readBuiltInSkin(page: ReadPage, options: ReadBuiltInOption
 
   files.set('AUTHORS.txt', new TextEncoder().encode(`${name}\nBased on "${options.from}" by ${options.fromAuthor} (its colours and faces, read from ${page.url()}).\n`));
   files.set('SOURCES.txt', new TextEncoder().encode(`${sources.join('\n')}\n`));
+  // The page served the faces from a throwaway address: where each came from is the author's to name.
+  if (sources.length > 1) losses.push(`Still to fix: SOURCES.txt: give each of the ${String(sources.length - 1)} font file(s) its upstream https address (each line there says which); the catalog compares the files with them.`);
 
   const check = validateSkin(skin, contract, { files: [...files.keys()] });
   for (const p of check.problems) losses.push(`Still to fix: ${p.path}: ${p.message}.`);

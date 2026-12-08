@@ -53,7 +53,8 @@ test('a built-in look becomes the start of a data skin, with what it lost named'
     expect(copy.skin.tokens.light['--font-display']).toBe('serif');
     expect(copy.skin.tokens.light['--font-text']).toBe("'Manrope', system-ui, sans-serif");
     expect(copy.skin.tokens.light['--font-heading']).toBe("'Bricolage Grotesque', system-ui, sans-serif");
-    expect(copy.losses.filter((l) => l.startsWith('Still to fix'))).toEqual([]);
+    // Where the face came from is the author's to name: the page served it from a throwaway address.
+    expect(copy.losses.filter((l) => l.startsWith('Still to fix'))).toEqual(['Still to fix: SOURCES.txt: give each of the 1 font file(s) its upstream https address (each line there says which); the catalog compares the files with them.']);
     // The page's own theme is put back.
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
 

@@ -94,3 +94,21 @@ test('axe findings inside a slot are must-fixes', async ({}, info) => {
     await close();
   }
 });
+
+test('a host the app hides at this width counts as off while its stand-in reads; alone, it fails', async ({}, info) => {
+  // The app's own CSS shows the menu button on a phone and the nav on a desktop.
+  const css = '.app-menu { display: none } .app-nav { color: #1d1a16; padding: 8px; display: inline-block }';
+  const hosts = '<span class="kit-host" data-kit-host="nav"><a class="app-nav" href="#n">Shop all</a></span><span class="kit-host" data-kit-host="menu"><button class="app-menu">Menu</button></span>';
+  const { page, close } = await open(browserOf(info), slot(`${HOST}${hosts}`, css));
+  try {
+    const standIns = { footer: [['basket'], ['nav', 'menu']] };
+    expect(codes(await reviewRendered(page, { axe: false, standIns }))).toEqual([]);
+    // Without the contract's groups, the hidden menu fails as before.
+    expect(codes(await reviewRendered(page, { axe: false }))).toContain('host-unreadable');
+    // A stand-in that doesn't read either leaves the hidden one failing.
+    await page.addStyleTag({ content: '.app-nav { color: #ffffff }' });
+    expect(codes(await reviewRendered(page, { axe: false, standIns }))).toContain('host-unreadable');
+  } finally {
+    await close();
+  }
+});

@@ -57,6 +57,10 @@ describe('readFontFile', () => {
     expect(readFontFile(fakeWoff2({ family: 'Work Sans Extra Light Italic' })).typographic).toBe('Work Sans');
     expect(readFontFile(fakeWoff2({ family: 'DM Serif Display' })).typographic).toBe('DM Serif Display');
     expect(readFontFile(fakeWoff2({ family: 'Black' })).typographic).toBe('Black');
+    // A static cut of an optical-size font names its size too.
+    expect(readFontFile(fakeWoff2({ family: 'Bricolage Grotesque 96pt ExtraBold' })).typographic).toBe('Bricolage Grotesque');
+    expect(readFontFile(fakeWoff2({ family: 'DM Sans 9pt' })).typographic).toBe('DM Sans');
+    expect(readFontFile(fakeWoff2({ family: 'Inter 18 pt Italic' })).typographic).toBe('Inter');
     expect(readFontFile(fakeWoff2({})).typographic).toBeNull();
   });
 

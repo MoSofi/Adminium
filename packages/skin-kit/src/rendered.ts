@@ -70,8 +70,35 @@ export function hiddenWhy(element: Element): string | null {
   return null;
 }
 
-/** Every reason a drawn page's skin fails a shopper, slot by slot. */
-export function renderedProblems(root: Document | Element, profile: ReviewProfile = 'catalog'): ReviewFinding[] {
+/**
+ * The hosts that stand in for each other, per slot: the contract's `requiredHosts` groups. An app may draw
+ * one of a group only at some widths (a menu button on a phone, the nav on a desktop), hiding the other with
+ * its own CSS.
+ */
+export type HostStandIns = Readonly<Record<string, readonly (readonly string[])[]>>;
+
+/** Whether a host is out of the page: not drawn, or drawn with no room at all. */
+function takesNoRoom(host: HTMLElement): boolean {
+  if (!host.checkVisibility({ opacityProperty: false, visibilityProperty: true })) return true;
+  const rect = host.getBoundingClientRect();
+  return rect.width < 1 || rect.height < 1;
+}
+
+/** Whether another host of a group `name` is in reads in `frame`. */
+function standsInFor(frame: HTMLElement, box: DOMRect, name: string, groups: readonly (readonly string[])[]): boolean {
+  const others = new Set(groups.filter((g) => g.includes(name)).flat().filter((n) => n !== name));
+  for (const other of Array.from(frame.querySelectorAll<HTMLElement>('[data-kit-host]'))) {
+    if (other.closest('[data-kit-slot]') !== frame || !others.has(other.getAttribute('data-kit-host') ?? '')) continue;
+    if (!other.hasAttribute('data-kit-host-off') && hostReadable(other, box)) return true;
+  }
+  return false;
+}
+
+/**
+ * Every reason a drawn page's skin fails a shopper, slot by slot. With `standIns`, a host that takes no room
+ * counts as off where another host of its group reads in the same slot: the app shows that one at this width.
+ */
+export function renderedProblems(root: Document | Element, profile: ReviewProfile = 'catalog', standIns: HostStandIns = {}): ReviewFinding[] {
   const strict: FindingLevel = profile === 'catalog' ? 'must-fix' : 'should-fix';
   const out: ReviewFinding[] = [];
   const scope = 'documentElement' in root ? root.documentElement : root;
@@ -84,7 +111,7 @@ export function renderedProblems(root: Document | Element, profile: ReviewProfil
       const where = `slot ${slot} › host ${name}`;
       const covered = host.hasAttribute('data-kit-host-off') ? [] : coveredWords(host);
       if (covered.length > 0) out.push({ level: strict, code: 'host-covered', where, words: `something the skin draws covers "${snippet(covered[0] ?? '')}": the app's own control must show whole` });
-      else if (!hostReadable(host, box)) out.push({ level: strict, code: 'host-unreadable', where, words: `doesn't read where the skin put it (drawn, ${String(24)} px, inside its slot, ${String(HOST_TEXT_CONTRAST)}:1): the app draws its own instead` });
+      else if (!hostReadable(host, box) && !(takesNoRoom(host) && standsInFor(frame, box, name, standIns[slot] ?? []))) out.push({ level: strict, code: 'host-unreadable', where, words: `doesn't read where the skin put it (drawn, ${String(24)} px, inside its slot, ${String(HOST_TEXT_CONTRAST)}:1): the app draws its own instead` });
     }
     const doc = frame.ownerDocument;
     const walker = doc.createTreeWalker(frame, 4);
