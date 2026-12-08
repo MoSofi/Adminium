@@ -8,7 +8,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
-import { frameName } from './Frames.js';
+import { frameName } from './names.js';
 import { zoomStep, zoomText, type FrameChoice } from './model.js';
 import type { CanvasView } from './useCanvasView.js';
 

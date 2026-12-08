@@ -16,7 +16,7 @@ import { Bold, Italic, Link as LinkIcon, Unlink } from 'lucide-react';
 import { directionOf, PROFILE_RULES, wordText, type Run, type SiteDocument, type SiteLink, type SiteNode, type SiteProfile, type Word } from '@adminium/site';
 
 import { t } from '../../i18n/t.js';
-import { nodeChip } from './Frames.js';
+import { nodeChip } from './names.js';
 import { LinkPicker } from './panels/LinkPicker.js';
 import { nativeName } from './panels/SiteTab.js';
 

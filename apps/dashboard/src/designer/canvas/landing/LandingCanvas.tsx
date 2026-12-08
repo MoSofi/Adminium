@@ -27,7 +27,7 @@ import { SiteView } from '@adminium/site/render';
 
 import { api, ApiError, installOptions } from '../../../app/api.js';
 import { t } from '../../../i18n/t.js';
-import { nodeChip } from '../Frames.js';
+import { nodeChip } from '../names.js';
 import { useCanvasDoc } from '../model.js';
 import { BTN, BTN_PRI, BTN_SEC } from '../PublishBar.js';
 import { SiteCanvas } from '../SiteCanvas.js';

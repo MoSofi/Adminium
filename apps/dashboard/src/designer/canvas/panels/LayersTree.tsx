@@ -22,7 +22,7 @@ import { ChevronDown, ChevronRight, Eye, Lock, Move, Sparkles } from 'lucide-rea
 import { childrenOf, wordText, type SiteDocument, type SiteNode, type SiteOp } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
-import { frameName, kindName } from '../Frames.js';
+import { frameName, kindName } from '../names.js';
 import { placeOf, toolOps, type CanvasDoc } from '../model.js';
 import type { CanvasView } from '../useCanvasView.js';
 import { shownOn, shownOps } from './styleModel.js';

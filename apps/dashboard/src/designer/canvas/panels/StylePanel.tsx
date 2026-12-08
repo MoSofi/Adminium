@@ -16,7 +16,7 @@ import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Play, Monitor,
 import { PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
-import { frameName, nodeChip } from '../Frames.js';
+import { frameName, nodeChip } from '../names.js';
 import type { CanvasDoc } from '../model.js';
 import type { CanvasView } from '../useCanvasView.js';
 import { Check, FIELD, Pick, Prop, ResetButton, SEC_BUTTON, Section, Seg, Switch } from './controls.js';

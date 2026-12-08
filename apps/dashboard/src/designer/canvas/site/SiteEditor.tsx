@@ -22,7 +22,7 @@ import { SiteView, type SiteSlots } from '@adminium/site/render';
 import { findNode, nodesOf, wordText, type SiteDocument, type SiteNode, type SiteOp, type SitePicture, type SitePrimitive } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
-import { nodeChip } from '../Frames.js';
+import { nodeChip } from '../names.js';
 import { useCanvasDoc, type ChangeKind, type SiteFrame } from '../model.js';
 import type { AssetPicture } from '../panels/AssetsTab.js';
 import { LeftPanel, type ChooseFor } from '../panels/LeftPanel.js';
