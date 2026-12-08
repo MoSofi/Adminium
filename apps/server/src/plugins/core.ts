@@ -398,6 +398,10 @@ export const RATE_BUCKETS = {
   // Generous, as the forms door's, and a bucket of its own so a page's
   // traffic never spends the budget a form's sender needs.
   'pages-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
+  // The site door (`/x/sites/api/`): a site's pages read their rows, by network address, in a bucket of
+  // its own so a site's traffic never spends a landing page's or a form's. Each site is also held to a
+  // ceiling of its own across every address (`routes/sites-door/`).
+  'sites-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A mail service's notices: a few addresses, bursts after a send. The service's own proof is the gate.
   'mail-notice': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A provider calling back with texts and delivery reports: a few addresses, bursts after a send. Its signature is the gate.

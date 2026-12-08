@@ -123,6 +123,24 @@ describe('the site door', () => {
     expect(bodies.size).toBe(1);
   });
 
+  it('holds each site to its own ceiling a minute, whatever address asks', async () => {
+    useSites(true);
+    let now = 0;
+    const { app } = await door({ readsAMinute: 2, now: () => now });
+    const ask = (key: string) => app.inject({ method: 'GET', url: `/x/sites/api/${key}/rows/products` });
+    // Two reads (here "not available": the bakery opens no rows), then busy for the rest of the minute.
+    expect((await ask('bakery')).statusCode).toBe(404);
+    expect((await ask('bakery')).statusCode).toBe(404);
+    const busy = await ask('bakery');
+    expect(busy.statusCode).toBe(429);
+    expect(busy.json()).toEqual({ state: 'busy' });
+    // Another site has a ceiling of its own; the next minute starts again.
+    expect((await ask('draft-only')).statusCode).toBe(404);
+    now = 60_000;
+    expect((await ask('bakery')).statusCode).toBe(404);
+    await app.close();
+  });
+
   it('refuses an app key out of shape, and a stranger behind an untrusted proxy', async () => {
     useSites(true);
     const { app } = await door();

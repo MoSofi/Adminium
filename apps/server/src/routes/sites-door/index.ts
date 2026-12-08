@@ -71,6 +71,32 @@ export interface SitesDoorDeps {
   data: (connectionId: string) => Promise<{ db: Parameters<typeof runList>[0]['db']; dialect: Dialect }>;
   /** The settings an entry may need on. */
   switches: Pick<Switches, 'isOn'>;
+  now?: () => number;
+  /** Tests: a lower ceiling than {@link SITE_READS_A_MINUTE}. */
+  readsAMinute?: number;
+}
+
+/**
+ * The most reads one site answers in a minute, whoever asks: past it the
+ * site says it is busy for the rest of the minute. Each address is held
+ * apart by the `sites-door` bucket; this holds a crowd of addresses, so one
+ * site's visitors never take the whole server.
+ */
+export const SITE_READS_A_MINUTE = 6_000;
+
+/** The reads each site answered this minute, in this process. */
+function siteReads(now: () => number, most: number) {
+  const counted = new Map<string, { minute: number; n: number }>();
+  return (appKey: string): boolean => {
+    const minute = Math.floor(now() / 60_000);
+    const seen = counted.get(appKey);
+    if (seen === undefined || seen.minute !== minute) {
+      counted.set(appKey, { minute, n: 1 });
+      return true;
+    }
+    seen.n += 1;
+    return seen.n <= most;
+  };
 }
 
 /** A visitor's list question the entry does not take: said without naming why. */
@@ -104,13 +130,15 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
       return reply.status(404).send({ state: 'unavailable', ...(await strangerBusiness(deps.meta)) });
     }
 
+    const counted = siteReads(deps.now ?? Date.now, deps.readsAMinute ?? SITE_READS_A_MINUTE);
+
     async function open(request: FastifyRequest): Promise<boolean> {
       return sitesEnabled() && deps.open && (await formsReach(deps.meta, deps, request)).state === 'reachable';
     }
 
     app.get(
       `${SITES_API}/:app/site`,
-      { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }) } },
+      { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }) } },
       async (request, reply) => {
         if (!(await open(request))) return unavailable(reply);
         const dir = siteAppDir(request.params.app);
@@ -123,6 +151,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     /** The entry's table and what it shows, for a published site's own app; a reply when it answers nothing. */
     async function entryOf(request: FastifyRequest, reply: FastifyReply, appKey: string, entry: string) {
       if (!(await open(request))) return unavailable(reply);
+      if (!counted(appKey)) return reply.status(429).header('retry-after', '60').send({ state: 'busy' });
       // Only a published site's own app reads: an app with no published site has no door.
       const dir = siteAppDir(appKey);
       if (dir === null || (await publishedSite(dir)) === null) return unavailable(reply);
@@ -201,7 +230,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
 
     app.get(
       `${SITES_API}/:app/rows/:entry`,
-      { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams, querystring: rowsQuery } },
+      { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: entryParams, querystring: rowsQuery } },
       async (request, reply) => {
         const found = await entryOf(request, reply, request.params.app, request.params.entry);
         if ('statusCode' in found) return found;
@@ -234,7 +263,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
      */
     app.get(
       `${SITES_API}/:app/row/:entry/:id`,
-      { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams.extend({ id: z.string().min(1).max(200) }) } },
+      { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: entryParams.extend({ id: z.string().min(1).max(200) }) } },
       async (request, reply) => {
         const found = await entryOf(request, reply, request.params.app, request.params.entry);
         if ('statusCode' in found) return found;
@@ -266,7 +295,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     for (const kind of ['groups', 'board'] as const) {
       app.get(
         `${SITES_API}/:app/${kind}/:entry`,
-        { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams, querystring: groupedQuery } },
+        { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: entryParams, querystring: groupedQuery } },
         async (request, reply) => {
           const found = await entryOf(request, reply, request.params.app, request.params.entry);
           if ('statusCode' in found) return found;
