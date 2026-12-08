@@ -31,7 +31,7 @@
  */
 import type { SiteDocument, SiteNode, SitePage, Word, WordKey } from './document.js';
 import { LANGUAGE_RE, NODE_ID_RE, WORD_KEY_RE } from './links.js';
-import { parseSite, type SiteParseOptions, type SiteProblem } from './parse.js';
+import { parseSite, unknownInWords, type SiteParseOptions, type SiteProblem } from './parse.js';
 import { PROFILE_RULES } from './profiles.js';
 import { childrenOf, findNode, nodesOf } from './walk.js';
 import { nodeWordKeys, renameNodeWordKeys } from './words.js';
@@ -401,6 +401,12 @@ export function applySiteSave(document: SiteDocument, save: unknown, options: Si
   doc.rev = document.rev + 1;
   const after = parseSite(doc, parse);
   if (!after.ok) return { ok: false, code: 'problems', message: 'the document it makes has problems', problems: after.problems };
-  if (after.unknown.length > before.unknown.length) return { ok: false, code: 'unknown', message: 'an operation brings in something this version does not know' };
+  if (after.unknown.length > before.unknown.length) {
+    // Named, so the writer can fix it: what is new, else (a place that moved) all of it.
+    const was = new Set(before.unknown);
+    const fresh = after.unknown.filter((path) => !was.has(path));
+    const problems = (fresh.length > 0 ? fresh : after.unknown).map((path) => ({ path, code: 'unknown', message: unknownInWords(doc, path) }));
+    return { ok: false, code: 'unknown', message: 'an operation brings in what this version does not know', problems };
+  }
   return { ok: true, document: doc, applied, inverse };
 }
