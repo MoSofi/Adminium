@@ -29,6 +29,8 @@ import { t } from '../../i18n/t.js';
 export type PublishState = 'changes' | 'live' | 'local' | 'never';
 
 export interface ReachProblem {
+  /** "Visitors can't reach this server yet", in the words of whoever says why (Studio's, loaded with it). */
+  title: string;
   /** The server's reason, in words. */
   text: string;
   /** Where to fix it. */
@@ -51,7 +53,8 @@ export interface PublishBarProps {
   onPublish: () => void;
   /** (c) only. */
   onShowHere?: () => void;
-  onPutOnline?: () => void;
+  /** (c) only; absent where nothing here can put it online (a browser on `adminium design`): the button is left out. */
+  onPutOnline?: (() => void) | undefined;
   busy?: boolean;
 }
 
@@ -100,7 +103,7 @@ export function PublishBar(props: PublishBarProps): ReactNode {
     chip = (
       <button ref={reachTrigger} type="button" aria-haspopup="dialog" aria-expanded={reachOpen} onClick={() => setReachOpen((open) => !open)} className={`${CHIP} cursor-pointer border border-[color-mix(in_srgb,var(--warn)_55%,transparent)] bg-warn-soft text-warn`}>
         <TriangleAlert aria-hidden="true" className="size-3.5" />
-        {t('designer:canvas.publish.unreached', 'Visitors can’t reach this server yet')}
+        {props.unreached.title}
       </button>
     );
   } else if (live) {
@@ -134,11 +137,13 @@ export function PublishBar(props: PublishBarProps): ReactNode {
       </button>
       {props.state === 'local' ? (
         <>
-          <button type="button" onClick={props.onPutOnline} className={BTN_SEC}>
-            <CloudUpload aria-hidden="true" className="size-[15px]" />
-            {t('designer:canvas.publish.putOnline', 'Put it online')}
-          </button>
-          <button type="button" onClick={props.onShowHere} className={BTN_PRI}>
+          {props.onPutOnline === undefined ? null : (
+            <button type="button" onClick={props.onPutOnline} className={BTN_SEC}>
+              <CloudUpload aria-hidden="true" className="size-[15px]" />
+              {t('designer:canvas.publish.putOnline', 'Put it online')}
+            </button>
+          )}
+          <button ref={pubTrigger} type="button" disabled={props.busy === true} aria-haspopup="dialog" aria-expanded={refusedOpen ? true : undefined} onClick={props.onShowHere} className={BTN_PRI}>
             <Monitor aria-hidden="true" className="size-[15px]" />
             {t('designer:canvas.publish.showHere', 'Show it at this computer’s address')}
           </button>
@@ -150,7 +155,7 @@ export function PublishBar(props: PublishBarProps): ReactNode {
         </button>
       )}
       {reachOpen && props.unreached !== null && props.unreached !== undefined ? (
-        <div ref={reachBox} role="dialog" aria-label={t('designer:canvas.publish.unreached', 'Visitors can’t reach this server yet')} className={`${POP} w-[360px]`}>
+        <div ref={reachBox} role="dialog" aria-label={props.unreached.title} className={`${POP} w-[360px]`}>
           <p className="m-0 flex items-start gap-2 text-[13px] leading-[1.55] text-fg">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-[15px] shrink-0 text-warn" />
             {props.unreached.text}

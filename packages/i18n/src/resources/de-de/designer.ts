@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "Besucher können diesen Server noch nicht erreichen",
       "live": "Veröffentlicht · für Besucher sichtbar",
       "never": "Noch nicht online",
       "changes": "Unveröffentlichte Änderungen",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "Veröffentlichen gibt es auf diesem Server noch nicht.",
       "stale": "Die Website hat sich beim Veröffentlichen geändert. Sieh sie dir noch einmal an und veröffentliche dann.",
       "failed": "Konnte nicht veröffentlichen: {reason}",
-      "previewSoon": "Die veröffentlichte Fassung kann hier noch nicht gezeigt werden. Besucher sehen sie unter der Adresse der Website."
+      "previewSoon": "Die veröffentlichte Fassung kann hier noch nicht gezeigt werden. Besucher sehen sie unter der Adresse der Website.",
+      "whenRev": "als Version {rev}"
     },
     "preview": "Als Besucher ansehen",
     "cancel": "Abbrechen",

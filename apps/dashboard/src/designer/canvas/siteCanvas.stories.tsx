@@ -45,7 +45,7 @@ export const PublishStates = {
       {STATES.map((state) => (
         <PublishBar key={state} state={state} onPreview={noop} onPublish={noop} onShowHere={noop} onPutOnline={noop} />
       ))}
-      <PublishBar state="changes" unreached={{ text: 'This server has no public address.', link: { label: 'Set the address', href: '#' } }} onPreview={noop} onPublish={noop} />
+      <PublishBar state="changes" unreached={{ title: 'Visitors can’t reach this server yet', text: 'This server has no public https address.', link: { label: 'Open the address settings', href: '#' } }} onPreview={noop} onPublish={noop} />
     </div>
   ),
 };

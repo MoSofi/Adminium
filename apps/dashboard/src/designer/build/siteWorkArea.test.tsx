@@ -44,6 +44,12 @@ let route: { document: SiteDocument; rev: number } | null = null;
 /** The publish route: what it answers; null: this server has none (404). */
 let publishReply: { rev: number } | ApiError | null = null;
 let published: { rev: number }[] = [];
+/** The published read: the copy visitors see; null: none, or no route yet (404). */
+let publishedCopy: { rev: number; document: SiteDocument; at?: string } | null = null;
+/** The privacy page's reach check; null: it can't be read. */
+let reachState: string | null = null;
+/** The server's Designer mode; null: no system info. */
+let designerMode: 'local' | 'live' | null = null;
 
 vi.mock('../../app/api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../app/api.js')>();
@@ -53,6 +59,18 @@ vi.mock('../../app/api.js', async (importOriginal) => {
       ...real.api,
       get: async (path: string) => {
         if (path === '/api/v1/sites/pizza') return { published: false, rev: null, anyone: [{ table: 'Menu items', columns: ['name', 'price'] }], formsInto: [{ table: 'Messages' }] };
+        if (path === '/api/v1/system/info') {
+          if (designerMode === null) throw new real.ApiError(404, 'NOT_FOUND', 'Not found', null);
+          return { designer: { mode: designerMode, link: false } };
+        }
+        if (path === '/api/v1/privacy/reach') {
+          if (reachState === null) throw new real.ApiError(403, 'FORBIDDEN', 'Not yours', null);
+          return { data: { state: reachState, origin: null, checkedAt: '2026-12-08T12:00:00Z', proxyUnchecked: false } };
+        }
+        if (path === '/api/v1/designer/sessions/s1/site/published') {
+          if (publishedCopy === null) throw new real.ApiError(404, 'SITE_UNPUBLISHED', 'Not published', null);
+          return publishedCopy;
+        }
         return real.api.get(path);
       },
       post: async (path: string, body: unknown) => {
@@ -99,6 +117,8 @@ vi.mock('../api.js', async (importOriginal) => {
 const { readSite, SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
 const { useSiteSave } = await import('../canvas/site/siteSave.js');
 const { sitePublishedOf } = await import('../canvas/site/sitePublish.js');
+const { publishedWhen } = await import('./SiteWorkArea.js');
+const { forgetDesktopProject } = await import('../parts/DesktopProject.js');
 
 beforeAll(() => installTestI18n());
 beforeEach(() => {
@@ -109,6 +129,11 @@ beforeEach(() => {
   route = null;
   publishReply = null;
   published = [];
+  publishedCopy = null;
+  reachState = null;
+  designerMode = null;
+  forgetDesktopProject();
+  Reflect.deleteProperty(window, 'adminiumDesktop');
 });
 
 const session = { id: 's1', kind: 'site', site: { appKey: 'pizza' } } as DesignerSession;
@@ -381,6 +406,82 @@ describe('publishing', () => {
     expect(screen.getByText('Not published. Fix these first:')).toBeTruthy();
   });
 
+  it('draws the published copy in Preview as visitor', async () => {
+    route = { document: sampleSite(), rev: 6 };
+    publishedCopy = { rev: 4, document: sampleSite() };
+    const user = userEvent.setup();
+    renderArea({ publishedRev: 4 });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    expect(within(bar()).getByText('Unpublished changes')).toBeTruthy();
+    await waitFor(async () => {
+      await user.click(within(bar()).getByRole('button', { name: 'Preview as visitor' }));
+      expect(screen.getByText('Preview as visitor: what visitors see now · published as version 4')).toBeTruthy();
+    });
+    expect(screen.getByRole('main', { name: 'Preview as visitor' })).toBeTruthy();
+  });
+
+  it('says when the copy was published where the server gives the time', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    expect(publishedWhen({ rev: 4, document: null, at: '2026-12-08T11:55:00Z' }, now)).toBe('5 min. ago');
+    expect(publishedWhen({ rev: 4, document: null, at: null }, now)).toBe('as version 4');
+    expect(publishedWhen({ rev: 4, document: null, at: 'not a time' }, now)).toBe('as version 4');
+  });
+
+  it('says when visitors can’t reach this server, in the Studio site card’s words', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    reachState = 'this-computer';
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(await within(bar()).findByRole('button', { name: 'Visitors can’t reach this server yet' }));
+    const why = screen.getByRole('dialog', { name: 'Visitors can’t reach this server yet' });
+    expect(within(why).getByText('This server has no public https address.')).toBeTruthy();
+    expect(within(why).getByRole('link', { name: 'Open the address settings' }).getAttribute('href')).toBe('/studio/settings#email-link-origin');
+  });
+
+  it('says nothing of reach while visitors can reach it, or the check can’t be read', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await waitFor(() => expect(within(bar()).getByText('Not online yet')).toBeTruthy());
+    expect(within(bar()).queryByRole('button', { name: 'Visitors can’t reach this server yet' })).toBeNull();
+  });
+
+  it('under `adminium design`, shows it at this computer’s address, with nowhere to put it online from a browser', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    publishReply = { rev: 5 };
+    designerMode = 'local';
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    const here = await within(bar()).findByRole('button', { name: 'Show it at this computer’s address' });
+    expect(within(bar()).queryByRole('button', { name: 'Put it online' })).toBeNull();
+    expect(within(bar()).queryByRole('button', { name: 'Publish' })).toBeNull();
+    await user.click(here);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    await waitFor(() => expect(published).toEqual([{ rev: 5 }]));
+  });
+
+  it('in the desktop app, puts it online through Share, or Export on an app older than sharing', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    const project = { info: async () => ({ name: 'Harbor Pizza', displayPath: '~/Adminium/harbor-pizza', mode: 'design' }), share: async () => undefined };
+    Object.defineProperty(window, 'adminiumDesktop', { value: { platform: 'darwin', project }, configurable: true });
+    const user = userEvent.setup();
+    const view = renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(await within(bar()).findByRole('button', { name: 'Put it online' }));
+    expect(await screen.findByRole('dialog', { name: 'Before you share' })).toBeTruthy();
+    view.unmount();
+    forgetDesktopProject();
+    Object.defineProperty(window, 'adminiumDesktop', { value: { platform: 'darwin', project: { info: project.info, export: async () => undefined } }, configurable: true });
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(await within(bar()).findByRole('button', { name: 'Put it online' }));
+    expect(await screen.findByRole('dialog', { name: 'Export Harbor Pizza' })).toBeTruthy();
+  });
+
   it('reads the latest published rev from the session’s events', () => {
     expect(sitePublishedOf([{ kind: 'text' }])).toBeUndefined();
     expect(sitePublishedOf([{ kind: 'site-published', rev: 3 }, { kind: 'site-ops' }, { kind: 'site-published', rev: 6 }, { kind: 'site-published', rev: 'x' }])).toBe(6);
@@ -392,7 +493,7 @@ describe('publishing', () => {
     renderArea({ publishedRev: 4 });
     await screen.findByRole('group', { name: 'Desktop frame, editing' });
     expect(within(bar()).getByText('Published · live to visitors')).toBeTruthy();
-    // Its copy is not read here yet: Preview says where visitors see it, not that nothing is published.
+    // A server without the published read: Preview says where visitors see it, not that nothing is published.
     await user.click(within(bar()).getByRole('button', { name: 'Preview as visitor' }));
     expect(await screen.findByText('The published copy can’t be shown here yet. Visitors see it at the site’s address.')).toBeTruthy();
     fireEvent.click(nodeIn('hero'));

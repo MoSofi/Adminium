@@ -19,21 +19,39 @@
  * rev the canvas last saved. Publish opens the dialog (the AI's marks to look
  * at, what anyone can see and where forms go, as Studio says them); its
  * Publish clears the marks, waits for the save and publishes that rev.
+ * Preview as visitor draws the published copy, read again at each new
+ * published rev. When visitors can't reach this server the bar says so, in
+ * the Studio site card's words and from the same check (`reachQuery()`).
+ *
+ * Under `adminium design`, or in the desktop app on a project being built,
+ * publishing shows the site at this computer's address (the same Publish),
+ * and "Put it online" opens the desktop's Share (or, on an app older than
+ * sharing, its Export); a browser on `adminium design` has nowhere to put it
+ * online from here, and leaves the button out.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { parseSite, wordText } from '@adminium/site';
 
-import { t } from '../../i18n/t.js';
+import { systemInfoQuery } from '../../app/capabilities.js';
+import { getI18nInstance, t } from '../../i18n/t.js';
+import { getDesktopApi } from '../../lib/desktop-runtime.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { designerApi, type DesignerSession, type SiteSelected } from '../api.js';
+import { relativeTime } from '../../studio/api-keys/model.js';
 import { siteFactsQuery } from '../../studio/apps/appsApi.js';
-import { PublishBar, PublishDialog, type PublishState, type Refusal } from '../canvas/PublishBar.js';
+import { siteReachLink, siteReachReason, siteReachTitle } from '../../studio/apps/siteReach.js';
+import { reachQuery } from '../../studio/privacy/privacyApi.js';
+import { studioMessagesReady } from '../../studio/studioMessages.js';
+import { PublishBar, PublishDialog, type PublishState, type ReachProblem, type Refusal } from '../canvas/PublishBar.js';
 import { SiteEditor, type AiChange, type SiteTopBarActions } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
-import { publishSite } from '../canvas/site/sitePublish.js';
+import { publishSite, readPublished, type PublishedCopy } from '../canvas/site/sitePublish.js';
 import { fileStore, opsStore, useSiteSave, type SiteSaveState, type SiteStore } from '../canvas/site/siteSave.js';
+import { ExportDialog } from '../parts/DesktopExport.js';
+import { useDesktopProject } from '../parts/DesktopProject.js';
+import { ShareDialog } from '../parts/DesktopShare.js';
 
 /** Where a site session keeps its site, in the app's folder. */
 export const SITE_PATH = /(^|\/)site\/site\.json$/;
@@ -59,6 +77,13 @@ export async function readSite(id: string): Promise<SiteRead> {
 }
 
 export { siteOpsOf } from './siteEvents.js';
+
+/** When the copy was published, for the preview's line: "5 min. ago", or its version where the server gives no time. */
+export function publishedWhen(copy: PublishedCopy, now: number): string {
+  const at = copy.at === null ? Number.NaN : Date.parse(copy.at);
+  if (Number.isNaN(at)) return t('designer:canvas.publish.whenRev', 'as version {rev}', { rev: copy.rev });
+  return relativeTime(at, now, getI18nInstance()?.language ?? 'en-US') ?? '';
+}
 
 function saveLine(state: SiteSaveState): string {
   switch (state) {
@@ -98,6 +123,27 @@ interface Publishing {
 }
 
 const NO_OPS: readonly AiChange[] = [];
+
+/** Why visitors can't reach this server, once the Studio's words for it are in; null while they can (or the check can't be read). */
+function useUnreached(): ReachProblem | null {
+  const reach = useQuery({ ...reachQuery(), retry: false });
+  const state = reach.data?.state;
+  const [wordsIn, setWordsIn] = useState(false);
+  useEffect(() => {
+    if (state === undefined || state === 'reachable' || wordsIn) return;
+    let alive = true;
+    void studioMessagesReady().then(
+      () => alive && setWordsIn(true),
+      () => alive && setWordsIn(true),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [state, wordsIn]);
+  if (state === undefined || !wordsIn) return null;
+  const text = siteReachReason(state);
+  return text === null ? null : { title: siteReachTitle(), text, link: siteReachLink(state) };
+}
 
 export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const id = props.session.id;
@@ -141,7 +187,22 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const revs = [routeRead?.published?.rev, props.publishedRev, publishing.rev ?? undefined].filter((rev): rev is number => rev !== undefined);
   const publishedRev = revs.length === 0 ? null : Math.max(...revs);
   const savedRev = store?.rev?.() ?? null;
-  const publishState: PublishState = publishedRev === null ? 'never' : save.state !== 'saved' || savedRev !== publishedRev ? 'changes' : 'live';
+  const copy = useQuery({ queryKey: ['designer', 'site-published', id, publishedRev], queryFn: () => readPublished(id), enabled: publishedRev !== null, retry: false });
+  const published = useMemo(() => {
+    if (copy.data === undefined || copy.data === null) return null;
+    const one = parseSite(copy.data.document, { profile: 'site', mode: 'read' });
+    return one.ok ? { document: one.document, when: publishedWhen(copy.data, Date.now()) } : null;
+  }, [copy.data]);
+  const unreached = useUnreached();
+  const onServer: PublishState = publishedRev === null ? 'never' : save.state !== 'saved' || savedRev !== publishedRev ? 'changes' : 'live';
+  // On this computer: the same Publish shows it at this computer's address; Put it online is the desktop's Share, or its Export.
+  const info = useQuery(systemInfoQuery());
+  const desktop = useDesktopProject();
+  const local = info.data?.designer?.mode === 'local' || desktop?.mode === 'design';
+  const publishState: PublishState = local && onServer !== 'live' ? 'local' : onServer;
+  const [putting, setPutting] = useState<'share' | 'export' | null>(null);
+  const bridge = getDesktopApi()?.project;
+  const putOnline = desktop === null ? undefined : bridge?.share !== undefined ? () => setPutting('share') : bridge?.export !== undefined ? () => setPutting('export') : undefined;
 
   const publish = async () => {
     setPublishing((now) => ({ ...now, busy: true }));
@@ -188,7 +249,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
         // The Designer's own changes are kept already.
         if (kind !== 'received') save.schedule(document, applied);
       }}
-      published={null}
+      published={published}
       readRows={readRows}
       aiOps={newOps}
       onTalking={(talking) => props.onSelected?.(talking === null ? null : { page: talking.page, node: talking.node })}
@@ -200,16 +261,22 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
           <div className="flex min-h-11 shrink-0 items-center justify-end gap-2 border-b border-border bg-surface px-3.5">
             <PublishBar
               state={publishState}
+              unreached={unreached}
               refused={refusals}
               onDismissRefused={() => setPublishing((now) => ({ ...now, refused: null }))}
               onPreview={() => {
-                // The route gives the published copy's rev, not the copy: until it can be read, say so rather than "nothing is published".
-                if (publishedRev === null) actions.onPreview();
+                // A server without the published read gives its rev, not the copy: say so rather than "nothing is published".
+                if (publishedRev === null || published !== null) actions.onPreview();
                 else toasts.push({ variant: 'info', title: t('designer:canvas.publish.previewSoon', 'The published copy can’t be shown here yet. Visitors see it at the site’s address.') });
               }}
               onPublish={() => setPublishing((now) => ({ ...now, open: true, refused: null }))}
+              onShowHere={() => setPublishing((now) => ({ ...now, open: true, refused: null }))}
+              onPutOnline={putOnline}
               busy={publishing.busy}
             />
+            {/* How an export went is said by the build page's top bar (its project button's `useExportOutcome`). */}
+            {putting === 'share' ? <ShareDialog open onOpenChange={(open) => setPutting(open ? 'share' : null)} /> : null}
+            {putting === 'export' && desktop !== null ? <ExportDialog name={desktop.name} open onOpenChange={(open) => setPutting(open ? 'export' : null)} /> : null}
             <PublishDialog
               open={publishing.open}
               name={parsed.document.name === undefined ? (appKey ?? '') : wordText(parsed.document, parsed.document.name, parsed.document.defaultLanguage)}

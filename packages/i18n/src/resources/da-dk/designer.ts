@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "Besøgende kan ikke nå denne server endnu",
       "live": "Udgivet · synlig for besøgende",
       "never": "Ikke online endnu",
       "changes": "Ikke-udgivne ændringer",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "Udgivelse findes ikke på denne server endnu.",
       "stale": "Sitet ændrede sig under udgivelsen. Se det igen, og udgiv derefter.",
       "failed": "Kunne ikke udgive: {reason}",
-      "previewSoon": "Den udgivne version kan ikke vises her endnu. Besøgende ser den på sitets adresse."
+      "previewSoon": "Den udgivne version kan ikke vises her endnu. Besøgende ser den på sitets adresse.",
+      "whenRev": "som version {rev}"
     },
     "preview": "Se som besøgende",
     "cancel": "Annuller",

@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "访客暂时无法访问此服务器",
       "live": "已发布 · 访客可见",
       "never": "尚未上线",
       "changes": "有未发布的更改",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "此服务器暂不支持发布。",
       "stale": "发布时网站有了变化。请再看一遍，然后发布。",
       "failed": "无法发布：{reason}",
-      "previewSoon": "这里暂时无法显示已发布的版本。访客可在网站地址看到它。"
+      "previewSoon": "这里暂时无法显示已发布的版本。访客可在网站地址看到它。",
+      "whenRev": "（版本 {rev}）"
     },
     "preview": "以访客身份预览",
     "cancel": "取消",

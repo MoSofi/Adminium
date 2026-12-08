@@ -13,7 +13,8 @@ import { installTestI18n } from '../../i18n/testing.js';
 import { makeBootstrap } from '../../test/fixtures.js';
 import { renderListPage } from '../../test/workspaceLists.js';
 import type { AppSettingsView, InstalledApp, SiteFacts } from './appsApi.js';
-import { columnWords, SiteCard, siteReachReason, tableWords } from './SiteCard.js';
+import { columnWords, SiteCard, tableWords } from './SiteCard.js';
+import { siteReachLink, siteReachReason } from './siteReach.js';
 
 const APP = { key: 'pepperwell', version: '1.0.0', source: 'folder', sides: [{ side: 'customer', prefix: '/apps/pepperwell/customer', navAvailable: false, openUrl: '/apps/pepperwell/customer/', state: 'on' }], site: true, status: 'enabled' } as unknown as InstalledApp;
 const SETTINGS = { off: [] } as unknown as AppSettingsView;
@@ -38,6 +39,8 @@ describe('a site app in Studio', () => {
     expect(siteReachReason('reachable')).toBeNull();
     expect(siteReachReason('not-https')).toBe('This server has no public https address.');
     expect(siteReachReason('proxy-hidden')).toBe('This server is behind a proxy that hides visitors’ addresses.');
+    expect(siteReachLink('this-computer')).toEqual({ label: 'Open the address settings', href: '/studio/settings#email-link-origin' });
+    expect(siteReachLink('proxy-hidden')).toEqual({ label: 'See what to change', href: '/studio/privacy?tab=websites' });
   });
 
   it('says what anyone can see and where forms go; reachable, it warns of nothing', async () => {

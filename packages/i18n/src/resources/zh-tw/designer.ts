@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "訪客暫時無法連上此伺服器",
       "live": "已發布 · 訪客可見",
       "never": "尚未上線",
       "changes": "有未發布的變更",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "此伺服器尚不支援發布。",
       "stale": "發布時網站有了變更。請再看一次，然後發布。",
       "failed": "無法發布：{reason}",
-      "previewSoon": "這裡暫時無法顯示已發布的版本。訪客可在網站位址看到它。"
+      "previewSoon": "這裡暫時無法顯示已發布的版本。訪客可在網站位址看到它。",
+      "whenRev": "（版本 {rev}）"
     },
     "preview": "以訪客身分預覽",
     "cancel": "取消",

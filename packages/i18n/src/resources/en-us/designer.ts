@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "Visitors can’t reach this server yet",
       "live": "Published · live to visitors",
       "never": "Not online yet",
       "changes": "Unpublished changes",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "Publishing isn’t on this server yet.",
       "stale": "The site changed while publishing. Look again, then publish.",
       "failed": "Couldn’t publish: {reason}",
-      "previewSoon": "The published copy can’t be shown here yet. Visitors see it at the site’s address."
+      "previewSoon": "The published copy can’t be shown here yet. Visitors see it at the site’s address.",
+      "whenRev": "as version {rev}"
     },
     "preview": "Preview as visitor",
     "cancel": "Cancel",

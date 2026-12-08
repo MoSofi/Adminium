@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4399 entries. */
+/** `namespace:key` — 4400 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1022,7 +1022,6 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.publish.showPart',
   'designer:canvas.publish.stale',
   'designer:canvas.publish.title',
-  'designer:canvas.publish.unreached',
   'designer:canvas.pva',
   'designer:canvas.redo',
   'designer:canvas.right.aria',
@@ -2202,6 +2201,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:apps.look.confirmSubtitle',
   'studio:apps.look.confirmTitle',
   'studio:apps.site.loadFailed',
+  'studio:apps.site.openAddress',
+  'studio:apps.site.openReach',
   'studio:design.ceiling.prompt',
   'studio:design.column.default',
   'studio:design.column.defaultValue',

@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "Les visiteurs ne peuvent pas encore joindre ce serveur",
       "live": "Publié · visible par les visiteurs",
       "never": "Pas encore en ligne",
       "changes": "Modifications non publiées",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "La publication n’est pas encore disponible sur ce serveur.",
       "stale": "Le site a changé pendant la publication. Regardez à nouveau, puis publiez.",
       "failed": "Impossible de publier : {reason}",
-      "previewSoon": "La version publiée ne peut pas encore être affichée ici. Les visiteurs la voient à l’adresse du site."
+      "previewSoon": "La version publiée ne peut pas encore être affichée ici. Les visiteurs la voient à l’adresse du site.",
+      "whenRev": "en version {rev}"
     },
     "preview": "Voir comme un visiteur",
     "cancel": "Annuler",

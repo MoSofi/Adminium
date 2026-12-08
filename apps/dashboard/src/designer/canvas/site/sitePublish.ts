@@ -8,6 +8,10 @@
  * with the site check's blocking problems. A server without the route
  * answers 404: the site can't be published from here yet. Each publish comes
  * back as a `site-published` event, so a second tab sees it too.
+ *
+ * `GET …/site/published` → `{rev, document, at?}` gives the copy visitors
+ * see (Preview as visitor draws it); 404 `SITE_UNPUBLISHED`, or a server
+ * without the route, gives none.
  */
 import { api, ApiError } from '../../../app/api.js';
 
@@ -53,4 +57,21 @@ export function sitePublishedOf(events: readonly { kind: string; rev?: unknown }
     if (event.kind === 'site-published' && typeof event.rev === 'number') rev = event.rev;
   }
   return rev;
+}
+
+/** The copy visitors see: its rev, the document as stored, and when it was published (an ISO time) where the server says. */
+export interface PublishedCopy {
+  rev: number;
+  document: unknown;
+  at: string | null;
+}
+
+export async function readPublished(sessionId: string): Promise<PublishedCopy | null> {
+  try {
+    const reply = await api.get<{ rev: number; document: unknown; at?: string }>(`/api/v1/designer/sessions/${encodeURIComponent(sessionId)}/site/published`);
+    return { rev: reply.rev, document: reply.document, at: typeof reply.at === 'string' ? reply.at : null };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }

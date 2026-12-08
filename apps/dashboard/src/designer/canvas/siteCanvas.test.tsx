@@ -146,9 +146,12 @@ describe('publishing', () => {
     expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true);
     rerender(<PublishBar state="never" onPreview={noop} onPublish={noop} />);
     expect(screen.getByText('Not online yet')).toBeTruthy();
-    rerender(<PublishBar state="local" onPreview={noop} onPublish={noop} />);
+    rerender(<PublishBar state="local" onPreview={noop} onPublish={noop} onPutOnline={noop} />);
     expect(screen.getByRole('button', { name: 'Show it at this computer’s address' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Put it online' })).toBeTruthy();
+    // Nowhere to put it online from here: the button is left out.
+    rerender(<PublishBar state="local" onPreview={noop} onPublish={noop} />);
+    expect(screen.queryByRole('button', { name: 'Put it online' })).toBeNull();
   });
 
   it('opens the reach popover and lists a refusal with Show me', async () => {
@@ -157,7 +160,7 @@ describe('publishing', () => {
     render(
       <PublishBar
         state="changes"
-        unreached={{ text: 'This server has no public HTTPS address.', link: { label: 'Open the address settings', href: '#a' } }}
+        unreached={{ title: 'Visitors can’t reach this server yet', text: 'This server has no public HTTPS address.', link: { label: 'Open the address settings', href: '#a' } }}
         refused={[{ text: 'A picture on Contact has no alt text.', onShow }]}
         onPreview={() => undefined}
         onPublish={() => undefined}

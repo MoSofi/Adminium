@@ -1639,7 +1639,6 @@ export default {
   },
   "canvas": {
     "publish": {
-      "unreached": "Návštěvníci se k tomuto serveru zatím nedostanou",
       "live": "Zveřejněno · vidí to návštěvníci",
       "never": "Zatím není online",
       "changes": "Nezveřejněné změny",
@@ -1664,7 +1663,8 @@ export default {
       "missing": "Zveřejňování na tomto serveru zatím není.",
       "stale": "Web se během zveřejňování změnil. Podívejte se znovu a pak zveřejněte.",
       "failed": "Nepodařilo se zveřejnit: {reason}",
-      "previewSoon": "Zveřejněnou verzi tu zatím nelze ukázat. Návštěvníci ji vidí na adrese webu."
+      "previewSoon": "Zveřejněnou verzi tu zatím nelze ukázat. Návštěvníci ji vidí na adrese webu.",
+      "whenRev": "jako verze {rev}"
     },
     "preview": "Zobrazit jako návštěvník",
     "cancel": "Zrušit",

@@ -13503,10 +13503,6 @@
     "status": "mt",
     "srcHash": "4ea8ff0b1f9e"
   },
-  "designer.canvas.publish.unreached": {
-    "status": "mt",
-    "srcHash": "58ab109af488"
-  },
   "designer.canvas.publish.unreachedNote": {
     "status": "mt",
     "srcHash": "d4fbaedb8b3e"
@@ -13514,6 +13510,10 @@
   "designer.canvas.publish.whatAnyone": {
     "status": "mt",
     "srcHash": "44b58bcb9e2e"
+  },
+  "designer.canvas.publish.whenRev": {
+    "status": "mt",
+    "srcHash": "69c40d3b66c8"
   },
   "designer.canvas.pva": {
     "status": "mt",

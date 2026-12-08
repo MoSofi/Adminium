@@ -24,13 +24,10 @@ import { useId, type ReactNode } from 'react';
 import { Alert, Skeleton, Switch } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
-import type { ReachabilityState } from '../payments/paymentsApi.js';
 import { reachQuery } from '../privacy/privacyApi.js';
 import { CARD, CardTitle } from './appPageParts.js';
 import { siteFactsQuery, type AppSettingsView, type InstalledApp, type patchAppSettings } from './appsApi.js';
-
-/** The states that mean "no public https address", as the privacy page groups them. */
-const NO_ADDRESS: ReadonlySet<ReachabilityState> = new Set(['not-set', 'this-computer', 'private-network', 'dot-local', 'not-https']);
+import { NO_ADDRESS, siteReachReason, siteReachTitle } from './siteReach.js';
 
 const LINK = 'inline-flex items-center gap-1 self-start font-bold text-accent hover:underline';
 
@@ -43,24 +40,6 @@ export function tableWords(name: string): string {
 /** "unit_price" → "unit price", as a column reads in a list. */
 export function columnWords(name: string): string {
   return name.replace(/[_-]+/g, ' ').trim();
-}
-
-/** Why visitors cannot reach this server, in a line; null while they can. */
-export function siteReachReason(state: ReachabilityState): string | null {
-  switch (state) {
-    case 'reachable':
-      return null;
-    case 'proxy-hidden':
-      return t('studio:apps.site.reason.proxy', 'This server is behind a proxy that hides visitors’ addresses.');
-    case 'network-off':
-      return t('studio:apps.site.reason.networkOff', 'This server is set to work without the internet.');
-    case 'desktop':
-      return t('studio:apps.site.reason.thisComputer', 'This server runs on this computer only.');
-    case 'operator-off':
-      return t('studio:apps.site.reason.operatorOff', 'Your host has switched public pages off on this server.');
-    default:
-      return t('studio:apps.site.reason.noAddress', 'This server has no public https address.');
-  }
 }
 
 export function SiteCard({
@@ -152,7 +131,7 @@ export function SiteCard({
             <div role="note" className="flex items-start gap-2.5 rounded-[12px] border border-warn/25 bg-warn-soft px-3.5 py-3" data-testid="app-site-reach">
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />
               <div className="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] leading-[1.5]">
-                <span className="font-bold text-fg">{t('studio:apps.site.cantReach', 'Visitors can’t reach this server yet')}</span>
+                <span className="font-bold text-fg">{siteReachTitle()}</span>
                 <span className="text-fg-muted">{reason}</span>
                 {/* No public address: the setting itself (the comp's link); any other reason: the privacy page's reach card says what to change. */}
                 {reach.data !== undefined && NO_ADDRESS.has(reach.data.state) ? (
