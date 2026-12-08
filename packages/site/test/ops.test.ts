@@ -139,6 +139,10 @@ describe('the save', () => {
       expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.glow: "glow" is no style key; the keys are direction, wrap, /),
       expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.textSize: textSize is one of .*, not "huge"$/),
     ]);
+    // A frame's own values put inside the style are pointed to their place beside it.
+    expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'style', value: { tablet: { gap: 's' } } }])).toEqual([
+      'pages.0.sections.0.children.0.style.tablet: "tablet" is no style key: a tablet\'s own values go beside "style", as the element\'s "tablet": { … }, with the same keys',
+    ]);
     expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'motion', value: { sparkle: 'yes', hover: 'spin' } }])).toEqual([
       'pages.0.sections.0.children.0.motion.sparkle: "sparkle" is no motion; the motions are appear, stagger, hover, press, transition',
       'pages.0.sections.0.children.0.motion.hover: hover is one of lift, tint, grow, not "spin"',

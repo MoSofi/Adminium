@@ -748,6 +748,7 @@ export function unknownInWords(json: unknown, path: string): string {
   const holder = steps[steps.length - 2];
   if (holder === 'style' || holder === 'tablet' || holder === 'phone') {
     const allowed = (STYLE_VALUES as Record<string, readonly unknown[] | undefined>)[last];
+    if (holder === 'style' && (last === 'tablet' || last === 'phone')) return `"${last}" is no style key: a ${last}'s own values go beside "style", as the element's "${last}": { … }, with the same keys`;
     return allowed === undefined ? `"${last}" is no style key; the keys are ${Object.keys(STYLE_VALUES).join(', ')}` : `${last} is one of ${allowed.map(String).join(', ')}, not ${shown}`;
   }
   if (holder === 'motion') {
