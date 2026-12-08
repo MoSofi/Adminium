@@ -1,5 +1,11 @@
 # @adminium/engine
 
+## 0.3.95
+
+### Patch Changes
+
+- @adminium/widgets@0.3.95
+
 ## 0.3.94
 
 ### Patch Changes

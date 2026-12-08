@@ -1,5 +1,9 @@
 # @adminium/legal-kit
 
+## 0.3.95
+
+No changes in this release.
+
 ## 0.3.94
 
 No changes in this release.

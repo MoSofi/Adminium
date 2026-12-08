@@ -67,6 +67,20 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.95',
+    date: '2026-12-08',
+    title: 'Sites and templates, to try out',
+    summary:
+      'A first look at sites: pages for your visitors, made and edited in the Designer on a canvas, published when you are ready, and shared as templates. It is an experiment and stays off unless the server starts with ADMINIUM_EXPERIMENTAL_SITES=true.',
+    changes: [
+      { tag: 'New', text: 'With the switch on, the Designer starts a site blank or from a template and lets you edit it on a canvas: desktop, tablet and phone side by side, words typed on the page, sections inserted and moved, pictures swapped, the theme set in a panel.' },
+      { tag: 'New', text: 'The Designer asks before a change lets anyone see a table or more of its rows, and marks what Milo changed until you have looked at it. Publish checks the site first, then visitors get the published copy at the app’s address.' },
+      { tag: 'New', text: 'Publish a site as a template, browse the catalog in Studio › Templates, and remix a template into a new site from the Designer, Studio, `adminium new --from` or an adminium:// link the desktop app opens.' },
+      { tag: 'Improved', text: 'What the Designer called a site template is now an HTML site, and `adminium new --from-html` takes it; `--site-template` still works.' },
+      { tag: 'Improved', text: 'The dashboard loads less before its first screen.' },
+    ],
+  },
+  {
     version: '0.3.93',
     date: '2026-12-08',
     title: 'Make your own skin, and find skins others made',
