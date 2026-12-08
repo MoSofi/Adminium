@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { SITE_CAPS, type SiteDocument, type SiteElement } from '../src/document.js';
-import { parseSite, siteProblems, type SiteParseOptions } from '../src/parse.js';
+import { parseSite, siteProblems, unknownInWords, type SiteParseOptions } from '../src/parse.js';
+import { partSettingsInWords } from '../src/parts.js';
 import { landing, served, site } from './fixtures.js';
 
 const SITE: SiteParseOptions = { profile: 'site' };
@@ -219,6 +220,21 @@ describe('parseSite: the tree', () => {
     (setting.pages[0]!.sections[1]!.children[1] as { settings: Record<string, unknown> }).settings['stars'] = 5;
     expect(codes(setting)).toEqual(['pages.0.sections.1.children.1.settings.stars settings']);
     expect(parseSite(setting, { profile: 'site', mode: 'read' })).toMatchObject({ ok: true });
+    // Named in words, with the settings the part takes.
+    expect(unknownInWords(setting, 'pages.0.sections.1.children.1.settings.stars')).toBe('"stars" is no setting of opening-hours; it takes ' + partSettingsInWords('opening-hours'));
+    expect(unknownInWords(doc, 'pages.0.sections.1.children.1.part')).toBe('part "reviews" is not one of opening-hours, price-list, where-we-are, booking-request');
+    expect(unknownInWords(site(), 'theme.glow')).toBe('"glow" is not known here');
+  });
+
+  it('says what a part with no settings needs, and its settings in a line', () => {
+    const doc = site();
+    doc.pages[0]!.sections[1]!.children[1] = { id: 'hours', kind: 'part', part: 'opening-hours' } as unknown as SiteElement;
+    expect(siteProblems(doc, SITE)).toEqual([
+      { path: 'pages.0.sections.1.children.1.settings', code: 'settings', message: 'a part needs "settings": { key: value }. opening-hours takes hours (a site setting\'s key, needed), title (a word key), note (a word key), layout (list or table)' },
+    ]);
+    expect(partSettingsInWords('booking-request')).toMatch(/^entry \(an entry's name, needed\), date \(a column, needed\), .*people \(a column\), note \(a column\), title \(a word key\)$/);
+    expect(partSettingsInWords('price-list')).toContain('currency (a currency code such as EUR)');
+    expect(partSettingsInWords('where-we-are')).toBe("address (a site setting's key, needed), title (a word key), note (a word key), mapLink (true or false)");
   });
 
   it('checks each element kind', () => {

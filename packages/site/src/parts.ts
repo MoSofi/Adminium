@@ -69,6 +69,29 @@ export const PART_SPECS: Readonly<Record<SitePartName, PartSpec>> = {
   },
 };
 
+const SETTING_WORDS: Record<Setting['kind'], string> = {
+  setting: "a site setting's key",
+  entry: "an entry's name",
+  column: 'a column',
+  word: 'a word key',
+  currency: 'a currency code such as EUR',
+  switch: 'true or false',
+  choice: '',
+};
+
+/** A part's settings in a line, the ones it needs first: `hours (a site setting's key, needed), title (a word key), …`. */
+export function partSettingsInWords(part: SitePartName): string {
+  const spec = PART_SPECS[part];
+  const keys = Object.keys(spec.settings).sort((a, b) => Number(!spec.required.includes(a)) - Number(!spec.required.includes(b)));
+  return keys
+    .map((key) => {
+      const setting = spec.settings[key]!;
+      const what = setting.kind === 'choice' ? setting.values.join(' or ') : SETTING_WORDS[setting.kind];
+      return `${key} (${what}${spec.required.includes(key) ? ', needed' : ''})`;
+    })
+    .join(', ');
+}
+
 /** A part's settings that name word keys, and what each word is used for. */
 export function partWordSettings(part: SitePartName): { key: string; use: SiteTextUse }[] {
   return Object.entries(PART_SPECS[part].settings)

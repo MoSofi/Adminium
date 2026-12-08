@@ -381,15 +381,31 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           if (named.some((column) => column === '' || !resource.orderable.has(column))) return reply.status(400).send(REFUSED);
         }
         if ((q.offset !== undefined && q.offset > SHOPPER_OFFSET_MOST) || (q.offset !== undefined && q.cursor !== undefined)) return reply.status(400).send(REFUSED);
+        const order = q.order ?? resource.defaultOrder ?? undefined;
+        const limit = Math.min(q.limit ?? resource.defaultLimit, resource.limit);
+        /*
+         * A cursor carries the sort columns and the key, so it pages only an entry
+         * that shows them all. An entry that keeps its key back pages by offset,
+         * its next page an `o:<n>` the door wrote, never the key.
+         */
+        const keyed = keysetShown(resource.expose, found.table.primaryKey, order);
+        let from: number | undefined = q.offset;
+        if (!keyed && q.cursor !== undefined && q.cursor !== '') {
+          const at = /^o:(\d{1,6})$/.exec(q.cursor);
+          if (at === null) return reply.status(400).send(REFUSED);
+          from = Number(at[1]);
+          if (from > SHOPPER_OFFSET_MOST) return reply.status(400).send(REFUSED);
+        }
         const page = await read(found, {
           ...question,
-          ...(q.order !== undefined ? { order: q.order } : resource.defaultOrder === null ? {} : { order: resource.defaultOrder }),
-          limit: Math.min(q.limit ?? resource.defaultLimit, resource.limit),
-          // Paged by cursor (the first page an empty one) unless an offset is asked.
-          ...(q.offset === undefined ? { cursor: q.cursor ?? '' } : { offset: q.offset }),
+          ...(order === undefined ? {} : { order }),
+          limit,
+          // Paged by cursor (the first page an empty one) unless an offset is asked or the key is kept back.
+          ...(keyed && from === undefined ? { cursor: q.cursor ?? '' } : { offset: from ?? 0 }),
         });
         if (page === null) return reply.status(400).send(REFUSED);
-        return reply.send({ state: 'live', rows: page.rows, next: page.next });
+        const next = keyed ? page.next : page.rows.length === limit && (from ?? 0) + limit <= SHOPPER_OFFSET_MOST ? `o:${(from ?? 0) + limit}` : null;
+        return reply.send({ state: 'live', rows: page.rows, next });
       },
     );
 
@@ -609,4 +625,10 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     // Its pictures and fonts: only what the published copy names, or a row's picture through its entry (`media.ts`).
     registerSiteMedia(app, { meta: deps.meta, storage: deps.storage, api: SITES_API, open, siteAppDir, unavailable, entryOf, files });
   };
+}
+
+/** Whether a cursor would show nothing the entry keeps back: every column it sorts by, and the key, are shown. */
+export function keysetShown(shown: readonly string[], key: readonly string[], order: string | undefined): boolean {
+  const sorted = (order ?? '').split(',').map((part) => (part.split('.')[0] ?? '').trim()).filter((name) => name !== '');
+  return [...sorted, ...key].every((column) => shown.includes(column));
 }

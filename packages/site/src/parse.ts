@@ -52,9 +52,9 @@ import {
   isSiteAddress,
   isSiteHref,
 } from './links.js';
-import { partProblems, partWordSettings } from './parts.js';
+import { PART_SPECS, partProblems, partSettingsInWords, partWordSettings } from './parts.js';
 import { PROFILE_RULES, type ProfileRules, type SiteProfile } from './profiles.js';
-import { styleProblems, type StyleCheck } from './style.js';
+import { STYLE_VALUES, styleProblems, type StyleCheck } from './style.js';
 import { themeProblems } from './theme.js';
 
 export interface SiteProblem {
@@ -443,6 +443,10 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
         return;
       }
       const settings = n['settings'];
+      if (settings === undefined) {
+        problem(w, at('settings'), 'settings', `a part needs "settings": { key: value }. ${String(part)} takes ${partSettingsInWords(part as (typeof SITE_PART_NAMES)[number])}`);
+        return;
+      }
       if (!isRecord(settings) || Object.keys(settings).length > SITE_CAPS.partSettings) {
         problem(w, at('settings'), 'settings', `settings is { key: value }, up to ${String(SITE_CAPS.partSettings)}`);
         return;
@@ -723,6 +727,46 @@ export function parseSite(json: unknown, options: SiteParseOptions): ParsedSite 
   }
 
   return w.problems.length === 0 ? { ok: true, document: value as unknown as SiteDocument, unknown: w.unknown } : fail();
+}
+
+/**
+ * One of a lenient read's `unknown` places in a line: the kind, part, key, setting or style value there that this
+ * version does not know, and what it knows in its place. `json` is the document the place is in.
+ */
+export function unknownInWords(json: unknown, path: string): string {
+  const steps = path.split('.');
+  const last = steps[steps.length - 1] ?? '';
+  // Every value along the path, the document first.
+  const along: unknown[] = [json];
+  for (const step of steps) {
+    const at = along[along.length - 1];
+    along.push(Array.isArray(at) ? at[Number(step)] : isRecord(at) ? at[step] : undefined);
+  }
+  const value = along[along.length - 1];
+  const parent = along[along.length - 2];
+  const shown = typeof value === 'string' ? `"${value.slice(0, 40)}"` : (JSON.stringify(value) ?? 'nothing').slice(0, 40);
+  const holder = steps[steps.length - 2];
+  if (holder === 'style' || holder === 'tablet' || holder === 'phone') {
+    const allowed = (STYLE_VALUES as Record<string, readonly unknown[] | undefined>)[last];
+    if (holder === 'style' && (last === 'tablet' || last === 'phone')) return `"${last}" is no style key: a ${last}'s own values go beside "style", as the element's "${last}": { … }, with the same keys`;
+    return allowed === undefined ? `"${last}" is no style key; the keys are ${Object.keys(STYLE_VALUES).join(', ')}` : `${last} is one of ${allowed.map(String).join(', ')}, not ${shown}`;
+  }
+  if (holder === 'motion') {
+    const allowed = MOTION_VALUES[last];
+    return allowed === undefined ? `"${last}" is no motion; the motions are ${Object.keys(MOTION_VALUES).join(', ')}` : `${last} is one of ${allowed.map(String).join(', ')}, not ${shown}`;
+  }
+  const owner = along[along.length - 3];
+  if (holder === 'settings' && isRecord(owner) && owner['kind'] === 'part' && Object.hasOwn(PART_SPECS, String(owner['part']))) {
+    const part = owner['part'] as (typeof SITE_PART_NAMES)[number];
+    return `"${last}" is no setting of ${part}; it takes ${partSettingsInWords(part)}`;
+  }
+  if (isRecord(parent) && typeof parent['kind'] === 'string') {
+    if (last === 'kind') return `kind ${shown} is not an element; the kinds are ${SITE_ELEMENT_KINDS.join(', ')}`;
+    if (last === 'part') return `part ${shown} is not one of ${SITE_PART_NAMES.join(', ')}`;
+    const own = KIND_KEYS[parent['kind']];
+    if (own !== undefined) return `a ${parent['kind']} has no "${last}"; its own keys are ${own.length === 0 ? 'none' : own.join(', ')}, beside ${BASE_KEYS.join(', ')}`;
+  }
+  return `"${last}" is not known here`;
 }
 
 /** Every reason a value is not a document in this profile (empty when it is one). */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
-import type { SiteDocument, SiteNode } from '../src/document.js';
+import { SITE_ELEMENT_KINDS, type SiteDocument, type SiteNode } from '../src/document.js';
 import { SITE_OPS_MAX, applySiteSave, isSiteOp, opTouches, type SiteOp, type SitePrimitive, type SiteSaveOptions } from '../src/ops.js';
 import { childrenOf, findNode, nodesOf } from '../src/walk.js';
 import { site } from './fixtures.js';
@@ -123,6 +123,30 @@ describe('the save', () => {
     expect(save(doc, [{ op: 'set', target: { node: 'hero-h' }, key: 'level', value: 9 }])).toMatchObject({ ok: false, code: 'problems' });
     expect(save(doc, [{ op: 'set', target: { node: 'hero-h' }, key: 'sparkle', value: true }])).toMatchObject({ ok: false, code: 'unknown' });
     expect(save(doc, [{ op: 'insert', into: { node: 'faq' }, index: 0, item: { id: 'c', kind: 'carousel' } }])).toMatchObject({ ok: false, code: 'unknown' });
+    // What it does not know is named, with what it knows in its place.
+    const named = (ops: unknown[]) => {
+      const result = save(doc, ops);
+      return result.ok ? [] : (result.problems ?? []).map((p) => `${p.path}: ${p.message}`);
+    };
+    expect(named([{ op: 'insert', into: { node: 'faq' }, index: 0, item: { id: 'c', kind: 'carousel' } }])).toEqual([`pages.0.sections.2.children.0.kind: kind "carousel" is not an element; the kinds are ${SITE_ELEMENT_KINDS.join(', ')}`]);
+    expect(named([{ op: 'set', target: { site: true }, key: 'header', value: { id: 'hdr', kind: 'section', children: [{ id: 'n', kind: 'nav', links: [{ page: 'home' }] }] } }])).toEqual([
+      'header.children.0.links: a nav has no "links"; its own keys are pages, beside id, kind, name, ai, origin, motion, style, tablet, phone',
+    ]);
+    expect(named([{ op: 'insert', into: { node: 'faq' }, index: 0, item: { id: 'd', kind: 'divider', size: 3 } }])).toEqual([
+      'pages.0.sections.2.children.0.size: a divider has no "size"; its own keys are none, beside id, kind, name, ai, origin, motion, style, tablet, phone',
+    ]);
+    expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'style', value: { glow: true, textSize: 'huge' } }])).toEqual([
+      expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.glow: "glow" is no style key; the keys are direction, wrap, /),
+      expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.textSize: textSize is one of .*, not "huge"$/),
+    ]);
+    // A frame's own values put inside the style are pointed to their place beside it.
+    expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'style', value: { tablet: { gap: 's' } } }])).toEqual([
+      'pages.0.sections.0.children.0.style.tablet: "tablet" is no style key: a tablet\'s own values go beside "style", as the element\'s "tablet": { … }, with the same keys',
+    ]);
+    expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'motion', value: { sparkle: 'yes', hover: 'spin' } }])).toEqual([
+      'pages.0.sections.0.children.0.motion.sparkle: "sparkle" is no motion; the motions are appear, stagger, hover, press, transition',
+      'pages.0.sections.0.children.0.motion.hover: hover is one of lift, tint, grow, not "spin"',
+    ]);
     expect(save(doc, [{ op: 'insert', into: { node: 'faq' }, index: 0, item: para('hero-h') }])).toMatchObject({ ok: false, code: 'problems' });
     // What a newer engine wrote is kept, moved and saved; it just can't grow.
     const newer = site() as unknown as { pages: { sections: { children: unknown[] }[] }[] } & SiteDocument;

@@ -42,7 +42,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const pk = { ref: 'id', type: 'int', role: 'pk' };
 
 /** The shop, its products shown by its site: shown ones only, a short page by name. */
-function shopWithSite(): Record<string, unknown> {
+function shopWithSite(select: string[] = ['id', 'name', 'price', 'category']): Record<string, unknown> {
   const base = shopManifest();
   const schema = base['requiredSchema'] as { prefixed: true; tables: { ref: string }[] };
   return {
@@ -70,7 +70,7 @@ function shopWithSite(): Record<string, unknown> {
         table: 'products',
         key: 'site',
         methods: ['GET'],
-        select: ['id', 'name', 'price', 'category'],
+        select,
         filters: [{ column: 'shown', op: 'eq', value: true }],
         orderable: ['name', 'price'],
         filterable: ['category'],
@@ -154,9 +154,9 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     await door.ready();
   }
 
-  async function installed(): Promise<void> {
+  async function installed(select?: string[]): Promise<void> {
     h = await addOnHarness(dialect);
-    await h.stageApp(shopWithSite());
+    await h.stageApp(shopWithSite(select));
     const done = await h.install('shop', '1.0.0');
     expect(done.statusCode, done.body).toBe(200);
     await settingsRepo(h.meta).set('system.publicOrigin', 'https://shop.example.com');
@@ -195,6 +195,24 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     expect(names((await get(`products?where=${encodeURIComponent(JSON.stringify({ column: 'category', op: 'eq', value: 'cake' }))}`)).json())).toEqual(['Apple cake', 'Carrot cake']);
     expect(names((await get('products?order=price.desc&limit=3')).json())).toEqual(['Apple cake', 'Carrot cake', 'Rye loaf']);
     expect(names((await get('products?q=cake')).json())).toEqual(['Apple cake', 'Carrot cake']);
+  });
+
+  it.skipIf(!available)('pages an entry that keeps its key back by the door\'s own offsets, never the key', async () => {
+    await installed(['name', 'price', 'category']);
+    await serve(siteSide(`k-${dialect}`, true));
+    const first = await get('products');
+    expect(first.statusCode, first.body).toBe(200);
+    const body = first.json();
+    expect(names(body)).toEqual(['Apple cake', 'Brioche']);
+    expect(Object.keys(body.rows[0]).sort()).toEqual(['category', 'name', 'price']);
+    expect(body.next).toBe('o:2');
+    const rest = (await get(`products?cursor=${encodeURIComponent(body.next)}`)).json();
+    expect(names(rest)).toEqual(['Carrot cake', 'Rye loaf']);
+    expect(rest.next).toBe('o:4');
+    expect((await get('products?cursor=o:4')).json()).toMatchObject({ rows: [], next: null });
+    // A cursor the door did not write is refused, as is one past the deepest page.
+    expect((await get('products?cursor=bogus')).statusCode).toBe(400);
+    expect((await get('products?cursor=o:999999')).statusCode).toBe(400);
   });
 
   it.skipIf(!available)('shows a row\'s picture only through a column its entry shows as one', async () => {

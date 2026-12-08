@@ -50,6 +50,8 @@ export {
   SKIN_FILE_RE,
   SKIN_FILES_MAX,
   type AddOnSkin,
+  addOnTemplateSchema,
+  type AddOnTemplate,
   addOnConnectSchema,
   addOnEventSchema,
   addOnNavGroupSchema,
