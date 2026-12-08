@@ -126,6 +126,8 @@ import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, t
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
 import { servedLegal } from '../legal/served.js';
+import { X_PREFIX } from '../routes/x-door/prefix.js';
+import { sitePages } from '../sites/serve.js';
 
 /** The folder a shop's own skin files are served under, beside its customer mount. */
 export const SKIN_FOLDER = '_skin';
@@ -362,13 +364,8 @@ export const PAYMENT_WEBHOOK_PREFIX = '/api/v1/payments/webhook/';
 /** The mail door (`/m/u/…` unsubscribe, `/m/l/…` click links): a mail's links may be written on a customer domain. */
 export const MAIL_DOOR_PREFIX = '/m';
 
-/**
- * The pages a stranger sees (`/x/forms/<slug>`, their API, their own files
- * under `/x/assets/` and the website loader `/x/embed.js`): drawn by the
- * engine from data, served on every host a customer one included, like the
- * pay page.
- */
-export const X_PREFIX = '/x';
+/** The stranger's pages' prefix (`/x`), from its own module so the doors' headers can read it without this one. */
+export { X_PREFIX };
 
 /** Where a mail service tells of bounces and spam reports. Public by nature: each service proves its call. */
 export const MAIL_NOTICE_PREFIX = '/api/v1/email/notices/';
@@ -863,7 +860,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         return null;
       }
     };
+    const sites = sitePages(app);
     app.decorate('sendSurfaceIndex', async (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => {
+      // A site's customer side: the engine draws its published site, under the strangers' pages' policy.
+      if (surface.site === true) return sites.send(request, reply, surface);
       await framing.mark(request, reply, surface);
       const headed = await inSitePageHead(request, surface);
       // The Designer's framed skin preview: its helper first, before the shop's own code (`designer/skin/frame-script.ts`).

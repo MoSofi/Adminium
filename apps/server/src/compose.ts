@@ -565,6 +565,7 @@ import type { OnMetaRelocated } from './meta/relocate.js';
 import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
+import { useSites } from './sites/document.js';
 
 /**
  * Daily, at 04:00 UTC, with an hour of jitter (below). Telemetry is the least
@@ -946,6 +947,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * one. An empty registry serves nothing extra and the next install refreshes
    * it.
    */
+  // Sites exist only where the host turned them on: before any app's surfaces are read.
+  useSites(env.ADMINIUM_EXPERIMENTAL_SITES);
   const appStore = createAppStore({ dataDir: env.ADMINIUM_DATA_DIR });
   // The owners' own builds of an install's customer screens (`apps/forks.ts`).
   const forkBuilds = createForkBuilds({ dataDir: env.ADMINIUM_DATA_DIR });

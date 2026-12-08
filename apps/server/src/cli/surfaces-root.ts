@@ -91,6 +91,11 @@ export interface HostedSurface {
    * schema that throws.
    */
   manifest: SurfaceManifest | null;
+  /**
+   * A site's customer side: `root` is the app's `site/` folder, and the page
+   * sent is the stranger's bundle drawing the site's published copy.
+   */
+  site?: true;
 }
 
 /** The shape version this server understands. A newer file is ignored. */

@@ -94,6 +94,7 @@
     "@adminium/manifest": "workspace:*",
     "@adminium/meta": "workspace:*",
     "@adminium/schema-import": "workspace:*",
+    "@adminium/site": "workspace:*",
     "@adminium/skin-kit": "workspace:*",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",

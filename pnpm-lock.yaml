@@ -437,6 +437,9 @@ importers:
       '@adminium/schema-import':
         specifier: workspace:*
         version: link:../../packages/schema-import
+      '@adminium/site':
+        specifier: workspace:*
+        version: link:../../packages/site
       '@adminium/skin-kit':
         specifier: workspace:*
         version: link:../../packages/skin-kit
