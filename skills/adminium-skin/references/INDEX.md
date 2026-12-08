@@ -28,6 +28,22 @@ file. Every file is 8 KB or less.
 | `references/guides/shop-skins--for-an-app-the-kit-s-shared-parts--tests-every-app-runs.md` | For an app: the kit's shared parts — Tests every app runs | 1491 |
 | `references/guides/shop-skins--moving-a-server.md` | Moving a server | 336 |
 
+## contracts
+
+| File | What it covers | Bytes |
+|---|---|---|
+| `references/contracts/contract--bookings.md` | bookings's skin contract 1.2 | 4547 |
+| `references/contracts/contract--clients.md` | clients's skin contract 1.2 | 2115 |
+| `references/contracts/contract--clinic.md` | clinic's skin contract 1.2 | 2044 |
+| `references/contracts/contract--crm.md` | crm's skin contract 1.2 | 1877 |
+| `references/contracts/contract--ecommerce-shop.md` | ecommerce-shop's skin contract 1.5 | 5268 |
+| `references/contracts/contract--events.md` | events's skin contract 1.3 | 6740 |
+| `references/contracts/contract--hotel.md` | hotel's skin contract 1.3 | 4262 |
+| `references/contracts/contract--maker.md` | maker's skin contract 1.2 | 3764 |
+| `references/contracts/contract--ordering.md` | ordering's skin contract 1.3 | 5012 |
+| `references/contracts/contract--pos.md` | pos's skin contract 1.1 | 1806 |
+| `references/contracts/contract--printing.md` | printing's skin contract 1.3 | 3248 |
+
 ## cli
 
 | File | What it covers | Bytes |

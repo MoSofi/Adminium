@@ -1,0 +1,569 @@
+{
+  "$comment": "Hotel Reservations' skin contract: what a house's own skin package may fill on its guest site. A minor only adds; skin-contracts/ keeps each released one, and the kit's assertAdditive holds them. 1.0: the header (the nav, the theme switch, the guest's reservation and \"Search your dates\" are the site's own hosts; the nav and the theme switch are required), the footer (the house's name and line, its links, and the legal pages' links read-only; the language switch is a required host), the home page's hero, its three cards (the house, the morning, finding us) and a rooms section the house's own look leaves empty, and a room type's card (reused for each room of a list). The home page, the rooms, Find us and the not-found page are free screens; every other screen (what is open, a room type's page with its prices, reserving, the confirmation, signing in, the guest's reservations, one reservation, the gift card) is a rules screen, where only the header and the footer draw, and any screen not listed is one too. A room type's colour is the house's own drawing's, in no prop. Pages show at /pages/. 1.1 adds the house's legal pages (the legal notice, the terms and the privacy notice, at legal/<page>, each a rules screen named legal, drawn by the house through legal-kit's small Markdown, the terms page with how the contract is made) as the route ids legal-notice, terms and privacy, and fills the footer's read-only legal links with the pages the house has written; the legal band after the footer, outside every slot, is guarded. 1.2 adds the house's announcement (one line of the owner's words and a link, drawn above the header on every screen; a package's drawing only on a free screen) and the footer's own contact lines and links elsewhere (optional), each set in the desk's Skin pane. 1.2 also draws the house's pages at /pages/<address> (a live Landing page or the worn skin's own, the Landing page winning an address both have) as a free screen; the nav host names them after the house's own places, and the footer's links start with them, each a page:<address> route. The customer surface's gate (closed, or for invited guests only) is a rules screen. 1.3 (kit 1.2) pins the contract button's corner at the house's own (contractRadius, 11px), so no skin's control corner reaches it, and derives the accent's tint per theme as the house draws it (a share of 10 in the light theme, 20 in the dark one). The hero's title and a room card's price note are not yet held to a heading or to the price: a 1.0 skin (Fernlight) names its hero by the title and shows a card's price alone.",
+  "app": "hotel",
+  "contract": "1.3",
+  "kit": "1.2",
+  "container": "house",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "house",
+      "name": "House",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "soft",
+      "name": "Soft",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "postcard",
+      "name": "Postcard",
+      "author": "the Hotel Reservations authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "11px",
+  "routes": [
+    "home",
+    "rooms",
+    "find",
+    "account",
+    "giftcard",
+    "legal-notice",
+    "terms",
+    "privacy"
+  ],
+  "pages": {
+    "prefix": "/pages/"
+  },
+  "icons": [
+    "app-window",
+    "arrow-left",
+    "arrow-left-right",
+    "arrow-right",
+    "badge-check",
+    "ban",
+    "bath",
+    "bed",
+    "bed-double",
+    "bed-single",
+    "beer",
+    "bell",
+    "bird",
+    "book-open",
+    "calendar",
+    "calendar-check",
+    "calendar-days",
+    "calendar-plus",
+    "calendar-range",
+    "calendar-search",
+    "calendar-x",
+    "car",
+    "car-front",
+    "check",
+    "chevron-down",
+    "chevron-up",
+    "circle",
+    "circle-alert",
+    "circle-check",
+    "clock",
+    "clock-alert",
+    "coffee",
+    "concierge-bell",
+    "copy",
+    "croissant",
+    "dog",
+    "door-closed",
+    "door-open",
+    "ellipsis",
+    "file-x",
+    "flask-conical",
+    "footprints",
+    "gift",
+    "globe",
+    "grid-3x3",
+    "hourglass",
+    "house",
+    "info",
+    "key-round",
+    "lamp-desk",
+    "languages",
+    "layout-dashboard",
+    "link",
+    "list",
+    "loader-circle",
+    "lock",
+    "log-in",
+    "log-out",
+    "mail",
+    "mail-open",
+    "map-pin",
+    "menu",
+    "message-square-text",
+    "monitor-smartphone",
+    "moon",
+    "notebook-pen",
+    "pencil",
+    "pencil-line",
+    "phone",
+    "plus",
+    "printer",
+    "receipt-text",
+    "refresh-cw",
+    "rotate-ccw",
+    "sandwich",
+    "scale",
+    "search",
+    "shield-check",
+    "shirt",
+    "shower-head",
+    "sofa",
+    "sparkles",
+    "spray-can",
+    "square-pen",
+    "sun",
+    "sunrise",
+    "tag",
+    "timer-off",
+    "train-front",
+    "trash-2",
+    "trees",
+    "triangle-alert",
+    "undo-2",
+    "unplug",
+    "user-round",
+    "user-x",
+    "wallet",
+    "washing-machine",
+    "waves",
+    "wifi",
+    "wifi-off",
+    "wine",
+    "wrench",
+    "x"
+  ],
+  "hosts": {
+    "nav": {},
+    "theme": {},
+    "account": {},
+    "check": {},
+    "language": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "hosts": [
+        "nav",
+        "theme",
+        "account",
+        "check"
+      ],
+      "requiredHosts": [
+        [
+          "nav"
+        ],
+        [
+          "theme"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text"
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          },
+          "optional": true
+        },
+        "social": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      "hosts": [
+        "language",
+        "theme"
+      ],
+      "requiredHosts": [
+        [
+          "language"
+        ]
+      ]
+    },
+    "home.hero": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "sub": {
+          "kind": "text"
+        },
+        "mark": {
+          "kind": "text"
+        },
+        "since": {
+          "kind": "figure",
+          "optional": true
+        }
+      },
+      "hosts": [
+        "check"
+      ]
+    },
+    "home.story": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "kinds": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "count": {
+                "kind": "figure"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.morning": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "fromPrice": {
+          "kind": "figure",
+          "optional": true
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.visit": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "more": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.rooms": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "code": {
+                "kind": "figure"
+              },
+              "icon": {
+                "kind": "icon"
+              },
+              "sleepsLine": {
+                "kind": "text"
+              },
+              "sleeps": {
+                "kind": "text"
+              },
+              "long": {
+                "kind": "text"
+              },
+              "countLine": {
+                "kind": "text"
+              },
+              "count": {
+                "kind": "figure"
+              },
+              "floors": {
+                "kind": "text"
+              },
+              "numbers": {
+                "kind": "figure"
+              },
+              "fromPrice": {
+                "kind": "figure"
+              },
+              "fromNote": {
+                "kind": "text"
+              },
+              "has": {
+                "kind": "list",
+                "of": {
+                  "kind": "object",
+                  "props": {
+                    "label": {
+                      "kind": "text"
+                    },
+                    "icon": {
+                      "kind": "icon"
+                    }
+                  }
+                }
+              },
+              "openNote": {
+                "kind": "text",
+                "optional": true
+              }
+            }
+          }
+        },
+        "all": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title",
+        "look"
+      ]
+    },
+    "room.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            },
+            "code": {
+              "kind": "figure"
+            },
+            "icon": {
+              "kind": "icon"
+            },
+            "sleepsLine": {
+              "kind": "text"
+            },
+            "sleeps": {
+              "kind": "text"
+            },
+            "long": {
+              "kind": "text"
+            },
+            "countLine": {
+              "kind": "text"
+            },
+            "count": {
+              "kind": "figure"
+            },
+            "floors": {
+              "kind": "text"
+            },
+            "numbers": {
+              "kind": "figure"
+            },
+            "fromPrice": {
+              "kind": "figure"
+            },
+            "fromNote": {
+              "kind": "text"
+            },
+            "has": {
+              "kind": "list",
+              "of": {
+                "kind": "object",
+                "props": {
+                  "label": {
+                    "kind": "text"
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  }
+                }
+              }
+            },
+            "openNote": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "look"
+      ],
+      "reusable": true
+    }
+  },
+  "screens": {
+    "rules": [
+      "results",
+      "type",
+      "reserve",
+      "conf",
+      "signin",
+      "list",
+      "one",
+      "giftcard",
+      "legal",
+      "gate"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#wh-main"
+  ]
+}

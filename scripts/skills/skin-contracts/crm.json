@@ -1,0 +1,201 @@
+{
+  "$comment": "The Sales CRM's skin contract: what a business's own skin package may draw on its customers' quote page. The customer side is one quote page reached from the business's e-mail, not a site, so a look draws its frame only and restyles the rest through tokens. A minor only adds; skin-contracts/ keeps each released one, and the kit's assertAdditive holds them. 1.0: the owner's one line above the header (the announcement: its words and a link to one of the page's routes or a checked https: or mailto: address), the header (the business's name, its first letter, its logo and its line; the language is the page's own host, required) and the footer (the business's name, the © line or the owner's own lines in its place, how to reach the business by e-mail and phone, and the legal pages' links read-only; the language as a host). Every screen is a rules screen (the quote, with its answer and paying; a link that opens nothing): only the header and the footer draw there, and any screen not listed is one too. The seller (the business's name and address as its legal texts name it) is drawn by the page right under the header, outside every slot, and guarded, so no skin hides it. The contract button, the figures above it and the legal band after the footer are the page's own, never a slot. 1.1 adds the business's legal pages (its legal notice, privacy notice and terms written in Adminium, and while it sells to consumers in the EU its withdrawal information with the model form, at legal/<page>, one rules screen named legal; and \"Cancel a contract\" at cancel, a rules screen) with their route ids legal-notice, privacy, terms, withdrawal and cancel, and fills the footer's read-only legal links with the pages shown; the legal band after the footer, outside every slot, is guarded; the gated screen (a surface closed, or for signed-in or invited customers only) is a rules screen too. 1.2 (kit 1.2) adds no slot, prop or screen: it pins the contract button's corner to the app's own control corner (contractRadius 12px), so a skin's corners never reach it, and derives the accent's tint per theme as the page draws it (10% over the surface in light, 12% in dark). No slot holds the page's title (the header draws the business's name, the quote's number is the page's own heading) or a price, so no heading or together; no slot is reusable.",
+  "app": "crm",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "quote",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "own",
+      "name": "The app's own",
+      "author": "the Sales CRM authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Sales CRM authors"
+    },
+    {
+      "id": "ledger",
+      "name": "Ledger",
+      "author": "the Sales CRM authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 12
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "12px",
+  "routes": [
+    "legal-notice",
+    "privacy",
+    "terms",
+    "withdrawal",
+    "cancel"
+  ],
+  "hosts": {
+    "language": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          }
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "quote"
+      ],
+      "hosts": [
+        "language"
+      ],
+      "requiredHosts": [
+        [
+          "language"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "contact": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "email",
+        "phone"
+      ],
+      "hosts": [
+        "language"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "quote",
+      "not-found",
+      "legal",
+      "cancel",
+      "gated"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "[data-legal=\"seller\"]",
+    "main#main"
+  ]
+}

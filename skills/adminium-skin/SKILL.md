@@ -11,7 +11,9 @@ words per language, and each slot the app opens drawn in a fixed set of blocks),
 per slot, the fonts with their OFL texts, `AUTHORS.txt` and `SOURCES.txt`. It is written
 against one app's **skin contract**: the slots, the props each slot is given, the app's own
 controls a skin may place (hosts) and the routes it may link to. Read
-`references/guides/shop-skins--*.md` before writing one. The verbs are in `commands.md`.
+`references/guides/shop-skins--*.md` before writing one, and the app's own contract in
+`references/contracts/contract--<app key>.md` (its slots, props, hosts, routes and built-in
+looks, as released). The verbs are in `commands.md`.
 
 ## Suggest before you make
 

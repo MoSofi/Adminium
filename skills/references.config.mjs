@@ -47,6 +47,7 @@ export default {
   ],
   'adminium-skin': [
     { area: 'guides', page: 'guides/shop-skins.md' },
+    { area: 'contracts', generator: 'skin-contracts' },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-surface': [
