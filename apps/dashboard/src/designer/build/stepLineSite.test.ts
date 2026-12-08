@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * use_site's step line: building the screens from the template while it runs, how many it built,
+ * use_html_site's step line: building the screens from the template while it runs, how many it built,
  * and a build that did not happen said plainly.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,9 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { stepCost, stepLine, SUBJECT } from './stepLine.js';
 import type { StepRow } from './turns.js';
 
-const row = (over: Partial<StepRow>): StepRow => ({ id: '1', tool: 'use_site', label: 'x', state: 'done', ms: 10, detail: null, folded: 1, subject: 'harbor-bakery', ...over });
+const row = (over: Partial<StepRow>): StepRow => ({ id: '1', tool: 'use_html_site', label: 'x', state: 'done', ms: 10, detail: null, folded: 1, subject: 'harbor-bakery', ...over });
 
-describe('use_site’s line', () => {
+describe('use_html_site’s line', () => {
   it('says each of its steps as what it is: reading, the plan, and only then building', () => {
     expect(stepLine(row({ state: 'running' }))).toBe(`Working from the template ${SUBJECT}`);
     // The first call only reads what the template holds (seen 2026-11-27: it read "Built 5 screens" before anything was built).

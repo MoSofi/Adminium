@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `use_site`: the person's site template into one side of their app.
+ * `use_html_site`: the person's site template into one side of their app.
  *
  * The template's stylesheets, pictures, SVGs and fonts are copied into `<side>/src/site/`, keeping
  * their folders, so a `url("../img/hero.png")` still finds its file; each stylesheet with four
@@ -42,7 +42,7 @@ import { askPlan, buildFromPlan, notFoundLine, PLAN_GUIDE, htmlSiteFacts, SMALL_
 import { planFor, type HtmlPlanFile } from './plan.js';
 import { fontPackage } from '../../project/apps/theme.js';
 
-/** What `use_site` kept of what it wrote: each file's hash, by its path in the side's `src/`. */
+/** What `use_html_site` kept of what it wrote: each file's hash, by its path in the side's `src/`. */
 const WRITTEN_FILE = '.written.json';
 /** Which spot each of the template's pictures became, by page, path and place on the page: a second call keeps the same spot, and what the person put in it. */
 const SPOTS_FILE = '.spots.json';
@@ -90,7 +90,7 @@ export function googleFonts(texts: readonly string[]): { family: string; weights
   return [...out].slice(0, 6).map(([family, weights]) => ({ family, weights: [...weights].sort((a, b) => a - b) }));
 }
 
-/** A bookkeeping file of use_site's own: an object of strings, or nothing (a file that does not read is as good as none). */
+/** A bookkeeping file of use_html_site's own: an object of strings, or nothing (a file that does not read is as good as none). */
 function readRecord(path: string): Record<string, string> {
   try {
     const read = JSON.parse(readFileSync(path, 'utf8')) as unknown;
@@ -101,7 +101,7 @@ function readRecord(path: string): Record<string, string> {
   }
 }
 
-/** use_site's own files in `src/site/`: written fresh each time, never carried over as the template's. */
+/** use_html_site's own files in `src/site/`: written fresh each time, never carried over as the template's. */
 const BOOKKEEPING = new Set([WRITTEN_FILE, SPOTS_FILE, TEMPLATE_CLASSES_FILE, 'index.css']);
 
 /** Every file under a folder, by its path from it; links and dot folders left out. */
@@ -171,7 +171,7 @@ function spotIdOf(label: string, taken: Set<string>): string {
   return id;
 }
 
-/** The files of the template as `use_site` reads them: a site's, or the pages and stylesheets a person attached one by one, as one site. */
+/** The files of the template as `use_html_site` reads them: a site's, or the pages and stylesheets a person attached one by one, as one site. */
 interface TemplateFiles {
   name: string;
   /** The attachment the plan's card names: the site, or the first page attached (a stylesheet when there is no page). */
@@ -223,7 +223,7 @@ function templateFiles(deps: UseHtmlSiteDeps, sessionId: string, attachment: str
     const shas = (pages.length > 0 ? pages : members).map((each) => each.sha256);
     return { name: first.label.replace(/\.(html?|css)$/i, ''), entry: first, sha256: shas.length === 1 ? (shas[0] as string) : sha([...shas].sort().join('\n')), files };
   }
-  return `${quoted(entry.label, 120)} is not a site template, a page or a stylesheet: use_site takes those.`;
+  return `${quoted(entry.label, 120)} is not a site template, a page or a stylesheet: use_html_site takes those.`;
 }
 
 const textOf = (bytes: Buffer | null): string | null => {
@@ -274,7 +274,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
   if (!deps.attachments.list(sessionId).some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css')) return null;
   const refused = (content: string): ToolOutcome => ({ content, label: 'Did not build from the template', isError: true, facts: { outcome: 'refused' } });
   return {
-    name: 'use_site',
+    name: 'use_html_site',
     description:
       'Build from the person\'s site template (a site attachment, or an attached page or stylesheet). First call it with the attachment alone: it says what the template holds and how to make the plan. Then call it with "plan": the person approves it on a card, and only then is the template brought into the side: its stylesheets, pictures and fonts copied into <side>/src/site/, each page made a screen <side>/src/pages/<page>.tsx with its markup as it was, its content pictures made filled picture spots. Then build by the plan. "side": customer (the default) or staff. "also": more of its files to copy. A file the person changed is kept unless "replace" is true; then the person is asked.',
     inputSchema: {
@@ -346,11 +346,11 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
         }
       }
       if (pageless && !sidesWithScreens(root, appKey).includes(side)) {
-        return refused(`The app has no ${side} side with screens yet: call add_side for the ${side} side, then use_site again with the same attachment to bring the stylesheet in.`);
+        return refused(`The app has no ${side} side with screens yet: call add_side for the ${side} side, then use_html_site again with the same attachment to bring the stylesheet in.`);
       }
       if (!sidesWithScreens(root, appKey).includes(side)) {
         return {
-          content: `The plan is approved and kept in apps/${appKey}/template-plan.json.${needsSaid === '' ? '' : `\n${needsSaid}\n`} The app has no ${side} side with screens yet: call add_side for the ${side} side (nothing more is asked), then use_site again with the same attachment to bring the template in.`,
+          content: `The plan is approved and kept in apps/${appKey}/template-plan.json.${needsSaid === '' ? '' : `\n${needsSaid}\n`} The app has no ${side} side with screens yet: call add_side for the ${side} side (nothing more is asked), then use_html_site again with the same attachment to bring the template in.`,
           label: 'The plan is approved',
           facts: { outcome: 'added' },
         };
@@ -391,7 +391,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
       const newSpots: (SpotEntry & { from: string })[] = [];
       const converted: { page: string; file: string; screen: string; out: ConvertedPage }[] = [];
       const refusedPages: string[] = [];
-      // A screen file use_site did not write (the person's, or the model's own) is never written over: its page takes another name.
+      // A screen file use_html_site did not write (the person's, or the model's own) is never written over: its page takes another name.
       const notOurs = new Set(filesUnder(join(src, 'pages')).map((name) => `pages/${name}`).filter((file) => written[file] === undefined));
       const routes = pageRoutes(pages, notOurs);
       for (const page of pages) {
@@ -485,7 +485,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
         for (const host of cleaned.hosts) hosts.add(host);
         for (const one of cleaned.removed.slice(0, 20)) removed.push(`${path}: ${one.address} (${one.why})`);
       }
-      // "also": one more file of a kind use_site writes, touching nothing else.
+      // "also": one more file of a kind use_html_site writes, touching nothing else.
       const also = (Array.isArray(input['also']) ? input['also'] : []).filter((path): path is string => typeof path === 'string');
       const notCopied: string[] = [];
       for (const path of also) {
@@ -508,7 +508,7 @@ export function useHtmlSiteTool(deps: UseHtmlSiteDeps, appKey: string, sessionId
         return use.map((weight) => `${fontPackage(font.family)}/${String(weight)}.css`);
       });
       const index = [
-        '/* The site template, loaded in its pages\' own order. Written by use_site: change the template\'s files with use_site, and fix what you need in design.css. */',
+        '/* The site template, loaded in its pages\' own order. Written by use_html_site: change the template\'s files with use_html_site, and fix what you need in design.css. */',
         ...fontImports.map((path) => `@import ${JSON.stringify(path)};`),
         ...[...order, ...inline].map((path) => `@import ${JSON.stringify(`./${path}`)};`),
       ].join('\n');

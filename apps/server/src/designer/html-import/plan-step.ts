@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The plan step of `use_site`: before anything of a template is written, the person approves one plan.
+ * The plan step of `use_html_site`: before anything of a template is written, the person approves one plan.
  *
  * First call (no plan): the server reads the template's pages (`find.ts`) and gives the model what it found,
  * as data, with how to propose a plan. Second call (`plan`): the proposal is checked against what was found,
@@ -26,7 +26,7 @@ const FACTS_CHARS = 14_000;
 
 /** How the model is to make the plan: sent only with what was found, never with every request. */
 export const PLAN_GUIDE = [
-  'Make the plan from what was found, then call use_site again with the same attachment and "plan". Nothing is written before the person approves it, and only what they approve is built.',
+  'Make the plan from what was found, then call use_html_site again with the same attachment and "plan". Nothing is written before the person approves it, and only what they approve is built.',
   'Core first, then an add-on, then the app\'s own: a cart and checkout become an order (forms entry with "lines"); a coupon builds on the offers add-on (addOn "offers"); only what neither covers is the app\'s own table.',
   '"tables": each kind of repeated block worth editing in the dashboard: "table" (snake_case ref), "label", "columns" [{"column","label"}] (what one block shows, plus position and a published yes/no), "shownOn" (page names), "fromTemplate" (one sample row for each one the template shows, filler included: with a block id, or without one when its words are on a page, as the three reviews of a slider are), "filler", "madeUp" (only rows the template has no words for at all, which you would invent; the template\'s own testimonials, team or prices are never made up), "block" (the block id), "publicRead" (the columns the pages show), "addOn" when built on one. What is written once stays in the markup.',
   '"forms": each form that keeps something: "form" (its id), "label", "table" (its own table, e.g. messages, subscribers), "writable" (its fields\' columns), "perHour" (a stranger\'s limit). Leave out a field the app would not keep (a password for an account never made) and report it. A checkout: "table" the orders, "lines" the order lines table and "linesWritable" what a line sends (the product and the quantity, never a price). A search form is not a form here: report it.',
@@ -160,7 +160,7 @@ export async function askPlan(
   const parsed = planProposalSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues.slice(0, 12).map((issue) => `- ${issue.path.join('.') || 'plan'}: ${issue.message}`);
-    return { kind: 'refused', content: `The plan does not read:\n${issues.join('\n')}\nFix it and call use_site again with the whole plan.` };
+    return { kind: 'refused', content: `The plan does not read:\n${issues.join('\n')}\nFix it and call use_html_site again with the whole plan.` };
   }
   const plan = parsed.data;
   const facts = await factsOf(site, ctx.signal);
@@ -227,7 +227,7 @@ export async function askPlan(
     const outside = role.tables.filter((table) => !tableRefs.has(table) && !formTables.has(table));
     if (outside.length > 0) problems.push(`The role "${role.role}" names tables that are not in the plan (${outside.join(', ')}).`);
   }
-  if (problems.length > 0) return { kind: 'refused', content: `The plan does not match the template:\n${problems.slice(0, 20).map((line) => `- ${line}`).join('\n')}\nFix it and call use_site again with the whole plan.` };
+  if (problems.length > 0) return { kind: 'refused', content: `The plan does not match the template:\n${problems.slice(0, 20).map((line) => `- ${line}`).join('\n')}\nFix it and call use_html_site again with the whole plan.` };
 
   const tables: PlanTable[] = [];
   for (const table of plan.tables) {
@@ -237,7 +237,7 @@ export async function askPlan(
   const formsOnCard: PlanForm[] = plan.forms.map((form) => ({ ...form, tableLabel: plan.tables.find((table) => table.table === form.table)?.label ?? form.table.replace(/_/g, ' ').replace(/^./, (first) => first.toUpperCase()) }));
   const added = (await deps.previewNeeds?.(ctx.side, ctx.signal).catch(() => [])) ?? [];
   const card: HtmlPlanRequest = {
-    type: 'template-plan',
+    type: 'html-plan',
     site: { attachment: site.attachment, name: site.name, pages: site.pages.length, files: site.files },
     tables,
     forms: formsOnCard,
@@ -247,12 +247,12 @@ export async function askPlan(
     added,
   };
   const answer = (await ctx.ask(card)) as HtmlPlanAnswer | { type: string };
-  if (answer.type !== 'template-plan') return { kind: 'refused', content: 'The plan was not answered.' };
+  if (answer.type !== 'html-plan') return { kind: 'refused', content: 'The plan was not answered.' };
   const given = answer as HtmlPlanAnswer;
   if (given.changes !== undefined) {
     return {
       kind: 'changes',
-      content: `The person sent the plan back with changes, before anything was built. Their words: ${quoted(given.changes, 4000)}\nMake a new plan with them and call use_site again with it (they are asked again). Build nothing until a plan is approved.`,
+      content: `The person sent the plan back with changes, before anything was built. Their words: ${quoted(given.changes, 4000)}\nMake a new plan with them and call use_html_site again with it (they are asked again). Build nothing until a plan is approved.`,
     };
   }
   const { type: _type, ...kept } = card;

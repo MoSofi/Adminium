@@ -74,7 +74,7 @@ export const TOOL_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ToolReach>
   request_package: 'requestPackage',
   make_pictures: 'declarative',
   read_figma: 'reads',
-  use_site: 'declarative',
+  use_html_site: 'declarative',
   allow_picture_site: 'declarative',
 };
 

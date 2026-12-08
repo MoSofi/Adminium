@@ -496,7 +496,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
                 />
               );
             }
-            if (card.type === 'template-plan') {
+            if (card.type === 'html-plan') {
               return <TemplatePlanCard key={card.id} card={card} answered={answered} closed={!live} answer={given} busy={busy} onSend={(value) => answer.mutate({ cardId: card.id, value })} />;
             }
             if (card.type === 'keep-spot') {

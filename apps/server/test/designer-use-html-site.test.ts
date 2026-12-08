@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Building from a site template with `use_site`: the plan first, then the template into the side.
+ * Building from a site template with `use_html_site`: the plan first, then the template into the side.
  *
  * Nothing of the template is written before the person approves a plan on its card, and only for the very
  * template it was made for. Then the template's files come in under `src/site/`, its pages become screens,
@@ -127,8 +127,8 @@ const make = (): void => {
   );
 };
 const useSite = (input: Record<string, unknown>) => {
-  const found = tools.find((candidate) => candidate.name === 'use_site');
-  if (found === undefined) throw new Error('no use_site in this session');
+  const found = tools.find((candidate) => candidate.name === 'use_html_site');
+  if (found === undefined) throw new Error('no use_html_site in this session');
   return found.run(input, context());
 };
 const app = (path: string): string => join(root, 'apps', 'repairs', path);
@@ -169,8 +169,8 @@ const PLAN = {
   roles: [{ role: 'staff', tables: ['products', 'subscribers'] }],
 };
 const approve = (overrides: Partial<HtmlPlanAnswer> = {}) => (request: CardRequest): CardAnswer => {
-  const offered = request as Extract<CardRequest, { type: 'template-plan' }>;
-  return { type: 'template-plan', tables: offered.tables.map((table) => table.table), decisions: {}, links: { 'link-1': '' }, takeOutEmpty: true, added: offered.added.map((item) => item.id), ...overrides };
+  const offered = request as Extract<CardRequest, { type: 'html-plan' }>;
+  return { type: 'html-plan', tables: offered.tables.map((table) => table.table), decisions: {}, links: { 'link-1': '' }, takeOutEmpty: true, added: offered.added.map((item) => item.id), ...overrides };
 };
 
 describe('the first call, with the attachment alone', () => {
@@ -180,7 +180,7 @@ describe('the first call, with the attachment alone', () => {
     expect(done.content).toContain('DATA from the person\'s site template');
     expect(done.content).toMatch(/block-1/);
     expect(done.content).toMatch(/form-1/);
-    expect(done.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(done.content).toContain('call use_html_site again with the same attachment and "plan"');
     expect(asked).toEqual([]);
     expect(existsSync(side('site'))).toBe(false);
     expect(existsSync(app('template-plan.json'))).toBe(false);
@@ -228,7 +228,7 @@ describe('the plan', () => {
     expect(asked).toEqual([]);
     // Found: an id the server gave, words of a page (whatever their case or spacing), a placeholder in the markup.
     for (const seen of ['form-1', 'block-1', 'link-1', 'modern   INTERIOR', 'Your email', 'Learn more']) {
-      answers.push({ type: 'template-plan', tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' });
+      answers.push({ type: 'html-plan', tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' });
       const fine = await useSite({ attachment: site, plan: { report: [row(seen)] } });
       expect(fine.isError, `${seen}: ${fine.content}`).toBeUndefined();
     }
@@ -284,7 +284,7 @@ describe('the plan', () => {
     expect(asked).toEqual([]);
     // As the guide asks: the order, its lines, the product and the quantity. A form that is no basket's is left alone,
     // whatever the finder called it; so are names that only look like sums.
-    const later = { type: 'template-plan' as const, tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' };
+    const later = { type: 'html-plan' as const, tables: [], decisions: {}, links: {}, takeOutEmpty: true, added: [], changes: 'not yet' };
     answers.push(later);
     const sound = await useSite({
       attachment: shop,
@@ -316,8 +316,8 @@ describe('the plan', () => {
   it('is asked on one card with the server’s own counts and what the project needs added, and its changes approve nothing', async () => {
     answers.push((request) => ({ ...approve()(request), changes: 'Keep Categories as fixed text.' }) as CardAnswer);
     const done = await useSite({ attachment: site, plan: PLAN });
-    const shown = asked[0] as Extract<CardRequest, { type: 'template-plan' }>;
-    expect(shown.type).toBe('template-plan');
+    const shown = asked[0] as Extract<CardRequest, { type: 'html-plan' }>;
+    expect(shown.type).toBe('html-plan');
     expect(shown.site).toMatchObject({ attachment: site, name: 'furni', pages: 4 });
     expect(shown.forms[0]).toMatchObject({ table: 'subscribers', tableLabel: 'Subscribers' });
     // The template's Google font is offered with what the screens are built with: the app carries it.
@@ -334,7 +334,7 @@ describe('the plan', () => {
     answers.push(approve({ tables: ['products'], decisions: { payments: 'leave' }, links: { 'link-1': 'https://furni.example/about' } }));
     const done = await useSite({ attachment: site, plan: PLAN });
     expect(done.isError, done.content).toBeUndefined();
-    expect(asked.map((request) => request.type)).toEqual(['template-plan']);
+    expect(asked.map((request) => request.type)).toEqual(['html-plan']);
     const kept = readHtmlPlan(root, 'repairs');
     expect(kept?.site).toMatchObject({ attachment: site, name: 'furni', sha256: attachments.find(session.id, site)?.sha256 });
     expect(kept?.answer).toMatchObject({ tables: ['products'], decisions: { payments: 'leave' }, links: { 'link-1': 'https://furni.example/about' } });
@@ -387,10 +387,10 @@ describe('the plan', () => {
     const other = attachments.addSite(session.id, { label: 'corner-cafe', judged: await judgeHtmlSite('corner-cafe.zip', [at('index.html', `${HEAD('Cafe')}<body><h1>Cafe</h1></body></html>`)]) }).attachment.id;
     make();
     const first = await useSite({ attachment: other });
-    expect(first.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(first.content).toContain('call use_html_site again with the same attachment and "plan"');
     answers.push(approve());
     await useSite({ attachment: other, plan: { report: [] } });
-    expect(asked.at(-1)?.type).toBe('template-plan');
+    expect(asked.at(-1)?.type).toBe('html-plan');
     // An empty plan never takes the place of one with something on it: the app is still built by the first, and the
     // second is kept beside it, so it is not asked again (seen 2026-11-26: an empty plan replaced the approved one).
     const kept = readHtmlPlan(root, 'repairs');
@@ -766,7 +766,7 @@ describe('the plan before the app, in a session that holds a template', () => {
       // Every call of the reply gets the same answer: none of a batch is half written.
       expect(said.isError, `${name}: ${said.content}`).toBe(true);
       expect(said.content).toContain(NOT_YET);
-      expect(said.content).toContain('call use_site with the attachment');
+      expect(said.content).toContain('call use_html_site with the attachment');
     }
     expect(existsSync(app('manifest/tables/products.json'))).toBe(false);
     expect(readFileSync(app('manifest/tables/items.json'), 'utf8')).toBe(before);
@@ -788,16 +788,16 @@ describe('the plan before the app, in a session that holds a template', () => {
     expect(existsSync(app('manifest/tables/products.json'))).toBe(true);
   });
 
-  it('is not said once use_site was answered, with a plan kept, for an app that was applied, or with no template to plan', async () => {
+  it('is not said once use_html_site was answered, with a plan kept, for an app that was applied, or with no template to plan', async () => {
     const write = (as?: DesignerSession) => call('write_file', { path: 'apps/repairs/manifest/tables/products.json', content: TABLE }, as);
-    // use_site answered (the plan was proposed, sent back, or this model cannot build from a template): the model knows.
+    // use_html_site answered (the plan was proposed, sent back, or this model cannot build from a template): the model knows.
     transcript = [
-      { turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_site', input: {} }] } },
+      { turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_html_site', input: {} }] } },
       { turn: 1, message: { role: 'user', content: [{ type: 'tool_result', callId: 'u1', content: 'What the template holds…' }] } },
     ];
     expect((await write()).isError).toBeUndefined();
-    // A use_site call of this very reply, not answered yet, is no answer: the writes beside it are still held.
-    transcript = [{ turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_site', input: {} }] } }];
+    // A use_html_site call of this very reply, not answered yet, is no answer: the writes beside it are still held.
+    transcript = [{ turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_html_site', input: {} }] } }];
     expect((await write()).isError).toBe(true);
     transcript = [];
     // An app that was there before, or was applied: what it lets strangers do is asked by the card before it goes live.
@@ -836,7 +836,7 @@ describe('a page and its stylesheet, attached one by one', () => {
     answers.push(approve({ links: {} }));
     await useSite({ attachment: page, plan: { forms: [{ form: 'form-1', label: 'Newsletter', table: 'subscribers', writable: ['email'] }] } });
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatchObject({ type: 'template-plan', site: { name: 'index', pages: 1, files: 2 } });
+    expect(asked[0]).toMatchObject({ type: 'html-plan', site: { name: 'index', pages: 1, files: 2 } });
     // The stylesheet goes where the page names it, and comes in with the page.
     expect(readFileSync(side('site/css/style.css'), 'utf8')).toContain('.hero');
     expect(readFileSync(side('site/index.css'), 'utf8')).toContain('"./css/style.css"');
@@ -853,7 +853,7 @@ describe('a page and its stylesheet, attached one by one', () => {
   it('says in the message that they are one template, by counts and never by a name', () => {
     const note = attachmentNote(attachments, session.id, [page, sheet]);
     expect(note).toContain('The pages and stylesheets attached to this session are one template: that one call brings them all in, by one plan.');
-    expect(note).toContain('call use_site once, with the page, and this stylesheet comes in with it. Never call use_site with the stylesheet by itself.');
+    expect(note).toContain('call use_html_site once, with the page, and this stylesheet comes in with it. Never call use_html_site with the stylesheet by itself.');
     for (const word of ['style.css', 'index.html', 'Fernhill']) expect(note).not.toContain(word);
   });
 });
@@ -908,7 +908,7 @@ describe('the side a plan is for', () => {
     await useSite({ attachment: site, plan: PLAN });
     expect(readHtmlPlan(root, 'repairs')?.side).toBe('customer');
     const staff = await useSite({ attachment: site, side: 'staff' });
-    expect(staff.content).toContain('call use_site again with the same attachment and "plan"');
+    expect(staff.content).toContain('call use_html_site again with the same attachment and "plan"');
   });
 
   it('asks no style fonts for an app whose every side follows its template', async () => {

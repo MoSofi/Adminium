@@ -16,7 +16,7 @@
  * the message and writes the box's first words); the attach menu lists the project's templates in
  * place; why a folder was not copied in when the project was made is said once, until put away.
  *
- * A model that reads too little at once (Ollama's window) is told, from use_site, the sentence the
+ * A model that reads too little at once (Ollama's window) is told, from use_html_site, the sentence the
  * person reads, and nothing of the template is found or asked.
  *
  * A template built by the plan the person approved: the model reads what the server found, proposes
@@ -273,14 +273,14 @@ async function claudeMove(said: string, unnamed: boolean, calls: { id: string; n
   const last = calls.at(-1);
   const result = last === undefined ? '' : (results.get(last.id) ?? '');
   if (said.includes('Make an app from it.')) {
-    if (last === undefined) return unnamed ? { calls: [['name_app', { name: 'Harbor Shop' }]] } : { calls: [['use_site', { attachment }]] };
-    if (last.name === 'name_app' || last.name === 'add_side') return { calls: [['use_site', { attachment }]] };
-    if (last.name === 'use_site' && result.includes('found by the server')) return { calls: [['use_site', { attachment, plan: planOf(result) }]] };
-    if (last.name === 'use_site' && result.includes('call add_side')) {
+    if (last === undefined) return unnamed ? { calls: [['name_app', { name: 'Harbor Shop' }]] } : { calls: [['use_html_site', { attachment }]] };
+    if (last.name === 'name_app' || last.name === 'add_side') return { calls: [['use_html_site', { attachment }]] };
+    if (last.name === 'use_html_site' && result.includes('found by the server')) return { calls: [['use_html_site', { attachment, plan: planOf(result) }]] };
+    if (last.name === 'use_html_site' && result.includes('call add_side')) {
       await Promise.race([buildHeld, new Promise((resolve) => setTimeout(resolve, 90_000))]);
       return { calls: [['add_side', { side: 'customer' }]] };
     }
-    if (last.name === 'use_site' && result.startsWith('Brought')) return { say: 'Your template is in the app now, by the plan you approved.' };
+    if (last.name === 'use_html_site' && result.startsWith('Brought')) return { say: 'Your template is in the app now, by the plan you approved.' };
     return { say: `I stopped after ${last.name}: ${result.slice(0, 300)}` };
   }
   if (said.includes('Let visitors leave a review too.')) {
@@ -402,9 +402,9 @@ function templateModel(): Server {
       const said = turn.map((message) => String(message.content ?? '')).join('\n');
       const page = /a page of a site template \(attachment (att_[0-9a-f]{20})/.exec(said)?.[1];
       const site = /attached a site template \(attachment (att_[0-9a-f]{20})\)/.exec(said)?.[1];
-      // Asked to build from the template: use_site, then the sentence its answer gives for the person.
-      if (said.includes('Make an app from it.') && tools.includes('use_site')) {
-        if (read === undefined) line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'use_site', arguments: { attachment: site } } }] } });
+      // Asked to build from the template: use_html_site, then the sentence its answer gives for the person.
+      if (said.includes('Make an app from it.') && tools.includes('use_html_site')) {
+        if (read === undefined) line({ model: 'fake', done: false, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'use_html_site', arguments: { attachment: site } } }] } });
         else say(/in these words: "([^"]+)"/.exec(String(read.content ?? ''))?.[1] ?? 'I could not build from the template.');
         line(done);
         res.end();
@@ -630,7 +630,7 @@ test('a model that reads too little at once is told so before anything of the te
   // The person's sentence reaches the chat; nothing was found, and nothing is asked.
   // The model's reply (the step's own details quote the tool's answer too).
   await expect(page.getByRole('paragraph').filter({ hasText: SMALL_WINDOW })).toBeVisible({ timeout: 120_000 });
-  const told = asked.findLast((request) => request.tools.includes('use_site') && request.text.includes(SMALL_WINDOW));
+  const told = asked.findLast((request) => request.tools.includes('use_html_site') && request.text.includes(SMALL_WINDOW));
   expect(told?.text).toContain(`Tell the person, in these words: "${SMALL_WINDOW}"`);
   expect(told?.text).not.toContain('found by the server');
   expect(told?.text).not.toContain('block-1');
@@ -664,7 +664,7 @@ test('a template is built only after its plan is approved, and what goes beyond 
   const plan = page.getByRole('group', { name: 'Your template, as an app', exact: true });
   await expect(plan).toBeVisible({ timeout: 120_000 });
   await expect(plan).toContainText('From harbor-shop: 1 table, 1 form, 1 thing to decide, 1 link to fill.');
-  const facts = claudeResults.find((result) => result.tool === 'use_site' && result.input['plan'] === undefined);
+  const facts = claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] === undefined);
   expect(facts?.content).toContain("DATA from the person's site template");
   expect(found).toEqual({ block: expect.stringMatching(/^block-\d+$/) as unknown, form: expect.stringMatching(/^form-\d+$/) as unknown, link: expect.stringMatching(/^link-\d+$/) as unknown });
   // Nothing of the template is written before the answer.
@@ -712,8 +712,8 @@ test('a template is built only after its plan is approved, and what goes beyond 
     ],
     roles: [{ role: 'staff', tables: ['products', 'subscribers'] }],
   });
-  // The app has no customer side yet: the model is told to add one, and use_site again.
-  expect(claudeResults.find((result) => result.tool === 'use_site' && result.input['plan'] !== undefined)?.content).toContain('call add_side for the customer side');
+  // The app has no customer side yet: the model is told to add one, and use_html_site again.
+  expect(claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] !== undefined)?.content).toContain('call add_side for the customer side');
   expect(project.exists(`apps/${SHOP_KEY}/customer/src/site`)).toBe(false);
   releaseBuild();
 

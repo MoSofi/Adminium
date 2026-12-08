@@ -2,7 +2,7 @@
 /**
  * A side's copy of its site template (`src/site/`) is changed whole: the new copy is written beside
  * it (`src/.site-new/`), the old one moved aside (`src/.site-aside/`), the new one moved in, and the
- * old one taken away. A crash can stop that at any step, so every `use_site` and every side build
+ * old one taken away. A crash can stop that at any step, so every `use_html_site` and every side build
  * first puts the folder back in order: an aside copy alone is the last good one and goes back; an
  * aside copy beside a `site/` is the old one and goes; a new copy never moved in goes.
  */

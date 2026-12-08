@@ -983,6 +983,7 @@ export function convertPage(html: string, opts: ConvertOptions): ConvertedPage {
   const sideNames = [converter.usesLink ? 'Link' : null, converter.usesPicture ? 'Picture' : null].filter((name) => name !== null);
   const pageName = lit(opts.page.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ''));
   const tsx = [
+    // The tool's old name: `CONVERTED_MARK` knows a page by it, on pages written before and after.
     `// Made by Adminium Designer's use_site from the template's page ${pageName}: the markup and words are the template's.`,
     ...(sideNames.length > 0 ? [`import { ${sideNames.join(', ')} } from '@adminiumjs/adminium/side';`] : []),
     ...[...converter.imports].map(([path, name]) => `import ${name} from ${lit(opts.importOf(path))};`),

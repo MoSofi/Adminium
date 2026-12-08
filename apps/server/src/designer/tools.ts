@@ -472,11 +472,11 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
     let skill: DesignSkill | null = picked ?? styleNamed(all, said);
     let how = 'the person picked it';
     let words: string | undefined;
-    // A site template decides the look: its own stylesheets are brought in by use_site, and no style is asked or picked over them.
+    // A site template decides the look: its own stylesheets are brought in by use_html_site, and no style is asked or picked over them.
     const template = readHtmlPlan(deps.root, appKey) !== null || (deps.attachments?.list(ctx.session.id) ?? []).some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css');
     if (skill === null && template) {
       skill = all.find((entry) => entry.key === DEFAULT_LOOK.skill) ?? null;
-      how = 'a plain base and nothing more, because the person brought a site template: its own stylesheets are the look (use_site brings them in). Write none of this style’s own words about a look into the brief';
+      how = 'a plain base and nothing more, because the person brought a site template: its own stylesheets are the look (use_html_site brings them in). Write none of this style’s own words about a look into the brief';
     }
     // A picture of the page they want decides the look: no style is picked for the kind of business over it
     // (a real estate site drawn in black and white came out ivory, navy and serif, as "Classic hotel").
@@ -558,7 +558,7 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
    * write of the app's manifest or sample rows, and add_side, are not taken: the model is told to propose the plan.
    * Said in one reply, never a wall. Every such call of that reply gets the same answer (none of a batch is half
    * written); from the next reply on they are taken, because what the person asked for may have nothing to do with the
-   * template. "Said" is read from the transcript, so a server started again does not say it twice; a use_site call that
+   * template. "Said" is read from the transcript, so a server started again does not say it twice; a use_html_site call that
    * was answered counts as said too (the plan was proposed, sent back, or cannot be made with this model).
    */
   const planFirst = (ctx: ToolContext, path: string | null, label: string): ToolOutcome | null => {
@@ -578,12 +578,12 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
     const paged = attachments.list(ctx.session.id).some((entry) => entry.kind === 'site' && (attachments.siteFiles(ctx.session.id, entry.id)?.files ?? []).some((file) => file.kind === 'html'));
     if (!paged || hasOwnBuild(deps.root, appKey) || readHtmlPlan(deps.root, appKey) !== null) return null;
     const blocks = deps.designer().store.messages(ctx.session.id).flatMap((entry) => entry.message.content);
-    const siteCalls = new Set(blocks.flatMap((block) => (block.type === 'tool_call' && block.name === 'use_site' ? [block.id] : [])));
+    const siteCalls = new Set(blocks.flatMap((block) => (block.type === 'tool_call' && block.name === 'use_html_site' ? [block.id] : [])));
     const said = blocks.some((block) => block.type === 'tool_result' && (siteCalls.has(block.callId) || (typeof block.content === 'string' && block.content.startsWith(PLAN_FIRST))));
     if (said) return null;
     return refused(
       // The first line is what the page shows under the step: short, and whole.
-      `${PLAN_FIRST}, and its plan comes first.\nThe person has not approved a plan for it. Propose the plan first: call use_site with the attachment (it says what the template holds), then again with "plan". The app's tables, pages, access and sample rows are written after the person's answer, and add_side then asks them nothing more. Nothing of this reply's writes to the app was taken. If what the person asked for is not built from the template, make the same calls again in your next reply: they are taken.`,
+      `${PLAN_FIRST}, and its plan comes first.\nThe person has not approved a plan for it. Propose the plan first: call use_html_site with the attachment (it says what the template holds), then again with "plan". The app's tables, pages, access and sample rows are written after the person's answer, and add_side then asks them nothing more. Nothing of this reply's writes to the app was taken. If what the person asked for is not built from the template, make the same calls again in your next reply: they are taken.`,
       label,
     );
   };
@@ -898,7 +898,7 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
             const shownLines = cut.split('\n').length;
             body = `${cut}\n… cut here: the file goes on. Read from line ${String((from ?? 1) + shownLines - 1)} with "from".`;
           }
-          // A side's copy of a site template, and a page use_site made from one: the template's words, never the person's.
+          // A side's copy of a site template, and a page use_html_site made from one: the template's words, never the person's.
           const normal = jail.normalise(path);
           if (/\/src\/site\//.test(normal) || all.startsWith(CONVERTED_MARK)) {
             return text(

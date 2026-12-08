@@ -57,7 +57,7 @@ const money = (ref: string, rules?: Record<string, unknown>) => ({ ref, type: 'd
 const PICTURE_RULE = { file: { accept: ['png', 'jpeg', 'webp', 'gif'], maxBytes: 5242880 } };
 const table = (ref: string, label: string, plural: string, keyField: string, columns: unknown[]) => ({ ref, label: { 'en-US': label }, labelPlural: { 'en-US': plural }, keyField, columns });
 
-/** The template's pictures, as `use_site` copies them into the app's sample folder. */
+/** The template's pictures, as `use_html_site` copies them into the app's sample folder. */
 const PICTURES = {
   chair: png({ fill: 40, text: 'Shot on a phone, 14 Elm Row' }),
   aero: png({ fill: 90 }),

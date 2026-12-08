@@ -2,7 +2,7 @@
 /**
  * The plan for building an app from a site template: one shape, asked once.
  *
- * The model proposes it (`use_site` with `plan`), from what the server found in the template
+ * The model proposes it (`use_html_site` with `plan`), from what the server found in the template
  * (`find.ts`). The server checks it, adds what only the server knows (the template's counts, whether an
  * add-on is installed, what the project needs added), and asks the person on one card: what becomes a
  * table, what the forms do, what the template shows and how each missing thing is handled, the links that
@@ -144,7 +144,7 @@ export type PlanReportRow = Omit<PlanProposal['report'][number], 'seen'> & { see
 
 /** What the card shows: every word the model's (cleaned) or the server's own. */
 export type HtmlPlanRequest = {
-  type: 'template-plan';
+  type: 'html-plan';
   site: { attachment: string; name: string; pages: number; files: number };
   tables: PlanTable[];
   forms: PlanForm[];
@@ -160,7 +160,7 @@ export type PlanChoice = 'build' | 'replace' | 'leave';
 
 /** The person's answer: what to build, or the changes they want first. */
 export type HtmlPlanAnswer = {
-  type: 'template-plan';
+  type: 'html-plan';
   /** The tables ticked; an unticked one stays fixed text on its pages. */
   tables: string[];
   /** For each "not available" row. */
@@ -204,7 +204,7 @@ export function planAnswerFor(card: HtmlPlanRequest, value: unknown): HtmlPlanAn
   }
   const offeredNeeds = new Set(card.added.map((item) => item.id));
   const added = Array.isArray(given['added']) ? [...new Set(given['added'].filter((id): id is string => typeof id === 'string' && offeredNeeds.has(id)))] : [];
-  return { type: 'template-plan', tables, decisions, links, takeOutEmpty: given['takeOutEmpty'] !== false, added, ...(changes === '' ? {} : { changes }) };
+  return { type: 'html-plan', tables, decisions, links, takeOutEmpty: given['takeOutEmpty'] !== false, added, ...(changes === '' ? {} : { changes }) };
 }
 
 /** One public access entry the plan allows, in access.json's own shape (as much as the check compares). */

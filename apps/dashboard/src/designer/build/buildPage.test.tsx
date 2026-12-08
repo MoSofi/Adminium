@@ -819,7 +819,7 @@ describe('the build page', () => {
     stored = [
       ev(1, { kind: 'turn-started', text: 'Build it from my template.' }),
       ev(1, { kind: 'card', card: { ...BAKERY_PLAN, id: 't1' } }),
-      ev(1, { kind: 'card-answered', id: 't1', value: { type: 'template-plan', tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' }, links: {}, takeOutEmpty: true, added: [] } }),
+      ev(1, { kind: 'card-answered', id: 't1', value: { type: 'html-plan', tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' }, links: {}, takeOutEmpty: true, added: [] } }),
       ev(1, { kind: 'turn-finished', outcome: 'done' }),
     ];
     await open();

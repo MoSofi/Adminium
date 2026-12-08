@@ -193,7 +193,7 @@ function sideModulePlugin(root: string, file: string) {
 export const SIDE_STYLES = ['theme.css', 'fonts.css', 'app.css', 'tailwind', 'style.css', 'design.css'] as const;
 /**
  * A side that follows its site template: the colour variables, the template's stylesheets (as
- * use_site copied them), then the fixes of `design.css`, which still win. None of Adminium's own
+ * use_html_site copied them), then the fixes of `design.css`, which still win. None of Adminium's own
  * look, and no Tailwind, whose reset and its `collapse` and `container` change a template's page.
  */
 export const TEMPLATE_SIDE_STYLES = ['theme.css', 'site/index.css', 'design.css'] as const;

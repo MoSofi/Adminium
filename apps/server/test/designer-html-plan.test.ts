@@ -4,7 +4,7 @@
  * approved plan lets strangers and roles do, the short section the prompt carries, and the check before
  * going live narrowed to what the plan did not approve.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,10 +15,11 @@ import { outsideChanges, withApproved, type AppliedSnapshot } from '../src/desig
 import { approvedOf, planBrief, planFor, planForSide, planProposalSchema, presetChoice, readHtmlPlan, writeHtmlPlan, type HtmlPlanFile, type HtmlPlanRequest } from '../src/designer/html-import/plan.js';
 import { buildFromPlan } from '../src/designer/html-import/plan-step.js';
 import { googleFonts } from '../src/designer/html-import/use-html-site.js';
+import { createSessionStore, DESIGNER_DIR } from '../src/designer/session-store.js';
 
 const CARD: HtmlPlanRequest & { id: string } = {
   id: 'c1',
-  type: 'template-plan',
+  type: 'html-plan',
   site: { attachment: 'att_00000000000000000001', name: 'furni', pages: 9, files: 64 },
   tables: [
     { table: 'products', label: 'Products', columns: [{ column: 'name', label: 'name' }], shownOn: ['Home'], fromTemplate: 12, filler: 4, madeUp: 0, publicRead: ['id', 'name'] },
@@ -41,7 +42,7 @@ const CARD: HtmlPlanRequest & { id: string } = {
 describe('the person’s answer to the plan', () => {
   it('keeps only what the card offered, and starts each choice on Replace where there is one, else Leave out: never Build', () => {
     const answer = answerFor(CARD, { tables: ['products', 'payments', 'nope'], decisions: {}, links: {}, added: ['package:react', 'package:evil'] });
-    expect(answer).toEqual({ type: 'template-plan', tables: ['products'], decisions: { payments: 'replace', chat: 'leave' }, links: { 'link-1': '' }, takeOutEmpty: true, added: ['package:react'] });
+    expect(answer).toEqual({ type: 'html-plan', tables: ['products'], decisions: { payments: 'replace', chat: 'leave' }, links: { 'link-1': '' }, takeOutEmpty: true, added: ['package:react'] });
     expect(presetChoice({ replace: undefined })).toBe('leave');
   });
 
@@ -109,7 +110,7 @@ describe('what an approved plan allows', () => {
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'adminium-template-plan-'));
+  root = mkdtempSync(join(tmpdir(), 'adminium-html-plan-'));
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -242,5 +243,44 @@ describe('a template’s Google fonts', () => {
 
   it('take nothing that is not a family’s name', () => {
     expect(googleFonts(['https://fonts.googleapis.com/css2?family=../../etc&family=%3Cscript%3E', 'https://fonts.example.com/css2?family=Inter'])).toEqual([]);
+  });
+});
+
+describe('a session written before the HTML import was renamed', () => {
+  const ID = 'ds_0000000000aaaaaaaaaaaaaa';
+  const put = (file: string, lines: unknown[]): void => {
+    const dir = join(root, DESIGNER_DIR, 'sessions', ID);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, file), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  };
+
+  it('reads its card, the answer and the step by the names of now, and leaves the files as they were', () => {
+    put('events.jsonl', [
+      { seq: 1, turn: 1, at: 1, kind: 'step', id: '1.1.u1', tool: 'use_site', label: 'x', state: 'done' },
+      { seq: 2, turn: 1, at: 2, kind: 'card', card: { ...CARD, type: 'template-plan' } },
+      { seq: 3, turn: 1, at: 3, kind: 'card-answered', id: 'c1', value: { type: 'template-plan', tables: ['products'] } },
+      { seq: 4, turn: 1, at: 4, kind: 'step', id: '1.2.w1', tool: 'write_file', label: 'y', state: 'done' },
+    ]);
+    const { events } = createSessionStore(root).eventsSince(ID, 0, 10);
+    expect(events.map((event) => (event.kind === 'step' ? event.tool : event.kind === 'card' ? event.card.type : event.kind === 'card-answered' ? (event.value as { type: string }).type : null))).toEqual([
+      'use_html_site',
+      'html-plan',
+      'html-plan',
+      'write_file',
+    ]);
+    const card = events[1];
+    expect(card?.kind === 'card' && answerFor(card.card, { tables: ['products'] })).toMatchObject({ type: 'html-plan', tables: ['products'] });
+  });
+
+  it('reads a call of use_site in its transcript as one of use_html_site', () => {
+    put('transcript.jsonl', [
+      { turn: 1, message: { role: 'user', content: [{ type: 'text', text: 'Make an app from it.' }] } },
+      { turn: 1, message: { role: 'assistant', content: [{ type: 'tool_call', id: 'u1', name: 'use_site', input: {} }, { type: 'tool_call', id: 'u2', name: 'add_side', input: {} }] } },
+    ]);
+    const messages = createSessionStore(root).messages(ID);
+    expect(messages[1]?.message.content).toEqual([
+      { type: 'tool_call', id: 'u1', name: 'use_html_site', input: {} },
+      { type: 'tool_call', id: 'u2', name: 'add_side', input: {} },
+    ]);
   });
 });

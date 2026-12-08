@@ -127,6 +127,6 @@ export const DESIGNER_TOOL_NAMES = [
   'request_package',
   'make_pictures',
   'read_figma',
-  'use_site',
+  'use_html_site',
   'allow_picture_site',
 ] as const;

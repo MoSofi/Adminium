@@ -16,7 +16,7 @@ import { getI18nInstance, t } from '../../i18n/t.js';
 import type { DesignerCard, NeedItem, PlanChoice, TemplatePlanAnswer } from '../api.js';
 import { CardShell, knownNeed, listOf, NeedIcon, needLine } from './chat.js';
 
-type PlanCard = Extract<DesignerCard, { type: 'template-plan' }>;
+type PlanCard = Extract<DesignerCard, { type: 'html-plan' }>;
 type ReportRow = PlanCard['report'][number];
 
 /** The sheet's sections, in order. */

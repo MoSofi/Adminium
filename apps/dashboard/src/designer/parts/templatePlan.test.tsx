@@ -22,7 +22,7 @@ afterEach(() => cleanup());
 /** A small plan: one of each, and an unknown package that starts unticked. */
 const SMALL: PlanCardFixture = {
   id: 'plan-2',
-  type: 'template-plan',
+  type: 'html-plan',
   site: { attachment: 'att_00000000000000000002', name: 'corner-cafe', pages: 1, files: 1 },
   tables: [{ table: 'dishes', label: 'Dishes', columns: [{ column: 'name', label: 'name' }], shownOn: ['Home'], fromTemplate: 1, filler: 0, madeUp: 0, publicRead: [] }],
   forms: [{ form: 'contact', label: 'Contact', table: 'messages', tableLabel: 'Messages', writable: ['message'], perHour: 1 }],
@@ -419,7 +419,7 @@ describe('once it is sent', () => {
   });
 
   it('builds while the turn runs, then keeps one line of what was built, replaced and left out', () => {
-    const answer = { type: 'template-plan', ...START, tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'build', search: 'replace', 'chat-widget': 'leave' } };
+    const answer = { type: 'html-plan', ...START, tables: ['products', 'categories', 'orders', 'order_lines'], decisions: { 'card-payments': 'build', search: 'replace', 'chat-widget': 'leave' } };
     const { view } = draw({ answered: true, answer });
     expect(screen.getByRole('status').textContent).toBe('Building from the plan…');
     expect(screen.queryByRole('button')).toBeNull();

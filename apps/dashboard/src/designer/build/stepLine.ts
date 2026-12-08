@@ -92,7 +92,7 @@ export function stepLine(row: StepRow): string {
       return row.state === 'failed' || row.outcome === 'refused'
         ? t('designer:step.spotsRemoveFailed', 'No picture spots taken away')
         : t('designer:step.spotsRemoved', '{count, plural, one {# picture spot taken away} other {# picture spots taken away}}', { count: row.count ?? 0 });
-    case 'use_site':
+    case 'use_html_site':
       // One tool, several steps: it reads what the template holds, asks the plan, and only then builds. Said as each is,
       // where every one of them read "Built N screens" (seen 2026-11-27: "Built 5 screens" before anything was built).
       if (running) return t('designer:step.siteWorking', 'Working from the template {subject}', S);

@@ -12,7 +12,7 @@
  *     app, a public endpoint or form, mail to customers, a pay page, a site
  *     template, a picture spot (`build_sides`, the pipeline that `apply_app`
  *     and the end of the turn run; {@link reachRefusal});
- *   - `add_side` for customers or the phone, and `use_site`, are refused at
+ *   - `add_side` for customers or the phone, and `use_html_site`, are refused at
  *     their door, with the same words;
  *   - nothing the server runs is written (the declarative-only rule), as under
  *     trial mode;

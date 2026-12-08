@@ -13,8 +13,8 @@ import { BAKERY_PLAN } from './templatePlan.fixture.js';
 import { TemplatePlanCard } from './templatePlan.js';
 
 const noop = (): void => undefined;
-const ANSWER: TemplatePlanAnswer & { type: 'template-plan' } = {
-  type: 'template-plan',
+const ANSWER: TemplatePlanAnswer & { type: 'html-plan' } = {
+  type: 'html-plan',
   tables: ['products', 'orders', 'order_lines', 'subscribers'],
   decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' },
   links: {},

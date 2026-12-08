@@ -68,7 +68,7 @@ export const SCOPE_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ScopeReac
   request_package: 'code',
   make_pictures: 'door',
   read_figma: 'reads',
-  use_site: 'door',
+  use_html_site: 'door',
   allow_picture_site: 'door',
 };
 

@@ -234,7 +234,7 @@ export function answerFor(card: DesignerCard, value: unknown): CardAnswer | null
   }
   // The spots card is answered by an Apply of the picture dialog, never on the card.
   if (card.type === 'spots') return null;
-  if (card.type === 'template-plan') return planAnswerFor(card, value);
+  if (card.type === 'html-plan') return planAnswerFor(card, value);
   if (card.type === 'skins') {
     const pick = given['pick'] as { key?: unknown; action?: unknown } | null | undefined;
     if (pick === null || pick === undefined) return { type: 'skins', pick: null };
@@ -260,7 +260,7 @@ export function noAnswer(card: DesignerCard): CardAnswer | null {
       return { type: 'pictures', accept: [] };
     case 'spots':
       return null;
-    case 'template-plan':
+    case 'html-plan':
       return planAnswerFor(card, {});
     case 'skins':
       return { type: 'skins', pick: null };

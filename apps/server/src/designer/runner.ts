@@ -249,13 +249,13 @@ export const APP_OFFER_WAIT_MS = 10 * 60_000;
 /** The longest a hand save, a style change or going back may hold the folder before its work is told to stop. */
 export const HOLD_CAP_MS = 60_000;
 /** A tool an older session called by another name: a transcript that names it still runs. */
-export const TOOL_ALIASES: Readonly<Record<string, string>> = { set_look: 'set_style' };
+export const TOOL_ALIASES: Readonly<Record<string, string>> = { set_look: 'set_style', use_site: 'use_html_site' };
 /** The waits before a provider that failed in passing (a 5xx, a 429, a dropped line) is asked again. */
 export const RETRY_WAITS_MS: readonly number[] = [2000, 6000];
 /** How many more times a reply whose tool call the provider lost is asked for: at the 3 in 10 seen, 4 asks fail together about once in 120. */
 export const LOST_CALL_ASKS = 3;
 /** The tools that change, check or apply the app. */
-const ACTING: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'check_app', 'build_sides', 'apply_app', 'add_side', 'build_on_shape', 'post_to_ledger', 'set_style', 'add_ui_part', 'add_spots', 'remove_spots', 'fill_spot', 'use_pictures', 'use_site']);
+const ACTING: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'delete_file', 'check_app', 'build_sides', 'apply_app', 'add_side', 'build_on_shape', 'post_to_ledger', 'set_style', 'add_ui_part', 'add_spots', 'remove_spots', 'fill_spot', 'use_pictures', 'use_html_site']);
 const PASSING: ReadonlySet<string> = new Set(['server', 'rate_limit', 'network', 'timeout']);
 
 /** Wait, unless the turn is stopped first. */

@@ -398,7 +398,7 @@ export type NeedItem =
  * server: it is drawn as text, never as markup.
  */
 export interface TemplatePlanView {
-  type: 'template-plan';
+  type: 'html-plan';
   site: { attachment: string; name: string; pages: number; files: number };
   tables: {
     table: string;
