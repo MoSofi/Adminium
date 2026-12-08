@@ -1992,7 +1992,9 @@ export default {
       "decorative": "Decorative",
       "resetOne": "Reset to Desktop: {what}",
       "reset": "Reset to Desktop",
-      "swapPicture": "Swap the picture"
+      "swapPicture": "Swap the picture",
+      "playing": "Playing the motion once.",
+      "play": "Play"
     },
     "theme": {
       "system": "The visitor’s own",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "The site changed elsewhere. Reload it to go on."
     },
     "siteMissing": "This session’s site can’t be read. Ask the Designer to check it.",
-    "siteLoading": "Opening the site…"
+    "siteLoading": "Opening the site…",
+    "agent": {
+      "notDrawn": "A change of the Designer’s couldn’t be drawn: {reason}",
+      "on": "{element} on {page}",
+      "undone": "The Designer’s change is taken back.",
+      "talking": "Talking about: {what}",
+      "clear": "Clear “{what}”",
+      "undo": "Undo the Designer’s change"
+    }
   }
 } as const;

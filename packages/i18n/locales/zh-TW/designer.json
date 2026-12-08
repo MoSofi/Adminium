@@ -1982,7 +1982,9 @@
       "decorative": "裝飾性",
       "resetOne": "重設為桌面：{what}",
       "reset": "重設為桌面",
-      "swapPicture": "替換圖片"
+      "swapPicture": "替換圖片",
+      "playing": "動效播放一次。",
+      "play": "播放"
     },
     "theme": {
       "system": "訪客自己的字型",
@@ -2076,6 +2078,14 @@
       "conflict": "網站已在別處變更。請重新載入後繼續。"
     },
     "siteMissing": "無法讀取此工作階段的網站。請讓設計器檢查。",
-    "siteLoading": "正在開啟網站…"
+    "siteLoading": "正在開啟網站…",
+    "agent": {
+      "notDrawn": "無法繪製設計器的一項變更：{reason}",
+      "on": "{page}上的{element}",
+      "undone": "已撤回設計器的變更。",
+      "talking": "正在討論：{what}",
+      "clear": "清除「{what}」",
+      "undo": "復原設計器的變更"
+    }
   }
 }

@@ -1992,7 +1992,9 @@ export default {
       "decorative": "Dekorativní",
       "resetOne": "Vrátit podle zobrazení Počítač: {what}",
       "reset": "Vrátit podle zobrazení Počítač",
-      "swapPicture": "Vyměnit obrázek"
+      "swapPicture": "Vyměnit obrázek",
+      "playing": "Pohyb se jednou přehraje.",
+      "play": "Přehrát"
     },
     "theme": {
       "system": "Písmo návštěvníka",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "Web se změnil jinde. Načtěte ho znovu a pokračujte."
     },
     "siteMissing": "Web této relace nelze načíst. Požádejte Designer, ať ho zkontroluje.",
-    "siteLoading": "Otevírání webu…"
+    "siteLoading": "Otevírání webu…",
+    "agent": {
+      "notDrawn": "Změnu od Designeru nelze vykreslit: {reason}",
+      "on": "{element} na stránce {page}",
+      "undone": "Změna od Designeru je vrácena.",
+      "talking": "Mluvíme o: {what}",
+      "clear": "Zrušit „{what}“",
+      "undo": "Vrátit změnu od Designeru"
+    }
   }
 } as const;

@@ -1992,7 +1992,9 @@ export default {
       "decorative": "زخرفية",
       "resetOne": "أعد إلى سطح المكتب: {what}",
       "reset": "أعد إلى سطح المكتب",
-      "swapPicture": "استبدل الصورة"
+      "swapPicture": "استبدل الصورة",
+      "playing": "تشغيل الحركة مرة واحدة.",
+      "play": "شغّل"
     },
     "theme": {
       "system": "خط الزائر",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "تغيّر الموقع في مكان آخر. أعد تحميله لتتابع."
     },
     "siteMissing": "تعذّرت قراءة موقع هذه الجلسة. اطلب من المصمّم أن يتحقق منه.",
-    "siteLoading": "جارٍ فتح الموقع…"
+    "siteLoading": "جارٍ فتح الموقع…",
+    "agent": {
+      "notDrawn": "تعذّر رسم أحد تغييرات المصمّم: {reason}",
+      "on": "{element} في {page}",
+      "undone": "تم التراجع عن تغيير المصمّم.",
+      "talking": "الحديث عن: {what}",
+      "clear": "امسح «{what}»",
+      "undo": "تراجع عن تغيير المصمّم"
+    }
   }
 } as const;

@@ -1992,7 +1992,9 @@ export default {
       "decorative": "Dekorativ",
       "resetOne": "Nulstil til Computer: {what}",
       "reset": "Nulstil til Computer",
-      "swapPicture": "Skift billedet"
+      "swapPicture": "Skift billedet",
+      "playing": "Afspiller bevægelsen én gang.",
+      "play": "Afspil"
     },
     "theme": {
       "system": "Den besøgendes egen",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "Webstedet er ændret et andet sted. Genindlæs det for at fortsætte."
     },
     "siteMissing": "Denne sessions websted kan ikke læses. Bed Designeren om at tjekke det.",
-    "siteLoading": "Åbner webstedet…"
+    "siteLoading": "Åbner webstedet…",
+    "agent": {
+      "notDrawn": "En af Designerens ændringer kunne ikke tegnes: {reason}",
+      "on": "{element} på {page}",
+      "undone": "Designerens ændring er taget tilbage.",
+      "talking": "Det handler om: {what}",
+      "clear": "Ryd “{what}”",
+      "undo": "Fortryd Designerens ændring"
+    }
   }
 } as const;

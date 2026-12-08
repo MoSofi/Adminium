@@ -1992,7 +1992,9 @@ export default {
       "decorative": "装饰性",
       "resetOne": "重置为桌面：{what}",
       "reset": "重置为桌面",
-      "swapPicture": "替换图片"
+      "swapPicture": "替换图片",
+      "playing": "动效播放一次。",
+      "play": "播放"
     },
     "theme": {
       "system": "访客自己的字体",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "网站已在别处更改。请重新加载后继续。"
     },
     "siteMissing": "无法读取此会话的网站。请让设计器检查。",
-    "siteLoading": "正在打开网站…"
+    "siteLoading": "正在打开网站…",
+    "agent": {
+      "notDrawn": "无法绘制设计器的一项更改：{reason}",
+      "on": "{page}上的{element}",
+      "undone": "已撤回设计器的更改。",
+      "talking": "正在讨论：{what}",
+      "clear": "清除“{what}”",
+      "undo": "撤销设计器的更改"
+    }
   }
 } as const;

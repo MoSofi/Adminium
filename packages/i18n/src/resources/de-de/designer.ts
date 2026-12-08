@@ -1992,7 +1992,9 @@ export default {
       "decorative": "Dekorativ",
       "resetOne": "Auf Desktop zurücksetzen: {what}",
       "reset": "Auf Desktop zurücksetzen",
-      "swapPicture": "Bild austauschen"
+      "swapPicture": "Bild austauschen",
+      "playing": "Die Bewegung wird einmal abgespielt.",
+      "play": "Abspielen"
     },
     "theme": {
       "system": "Die der Besucher",
@@ -2086,6 +2088,14 @@ export default {
       "conflict": "Die Website wurde anderswo geändert. Lade sie neu, um weiterzumachen."
     },
     "siteMissing": "Die Website dieser Sitzung kann nicht gelesen werden. Bitte den Designer, sie zu prüfen.",
-    "siteLoading": "Website wird geöffnet…"
+    "siteLoading": "Website wird geöffnet…",
+    "agent": {
+      "notDrawn": "Eine Änderung des Designers konnte nicht gezeichnet werden: {reason}",
+      "on": "{element} auf {page}",
+      "undone": "Die Änderung des Designers ist zurückgenommen.",
+      "talking": "Es geht um: {what}",
+      "clear": "„{what}“ entfernen",
+      "undo": "Änderung des Designers rückgängig machen"
+    }
   }
 } as const;

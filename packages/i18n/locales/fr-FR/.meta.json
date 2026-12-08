@@ -12615,6 +12615,30 @@
     "status": "mt",
     "srcHash": "0e67beb64c53"
   },
+  "designer.canvas.agent.clear": {
+    "status": "mt",
+    "srcHash": "a15ae3665bc7"
+  },
+  "designer.canvas.agent.notDrawn": {
+    "status": "mt",
+    "srcHash": "c72f62fd6f2b"
+  },
+  "designer.canvas.agent.on": {
+    "status": "mt",
+    "srcHash": "f474c1b7c5ba"
+  },
+  "designer.canvas.agent.talking": {
+    "status": "mt",
+    "srcHash": "869357befa91"
+  },
+  "designer.canvas.agent.undo": {
+    "status": "mt",
+    "srcHash": "bc719c6eabca"
+  },
+  "designer.canvas.agent.undone": {
+    "status": "mt",
+    "srcHash": "c15ffac95ef7"
+  },
   "designer.canvas.aiCheck": {
     "status": "mt",
     "srcHash": "242dd96e748d"
@@ -13834,6 +13858,14 @@
   "designer.canvas.style.padding": {
     "status": "mt",
     "srcHash": "9c47ca559e67"
+  },
+  "designer.canvas.style.play": {
+    "status": "mt",
+    "srcHash": "5d12bd53552c"
+  },
+  "designer.canvas.style.playing": {
+    "status": "mt",
+    "srcHash": "7fd0df930714"
   },
   "designer.canvas.style.position": {
     "status": "src",
