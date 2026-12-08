@@ -695,6 +695,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               };
             }),
             ...(phoneOf(installed.document) ? { phone: true as const } : {}),
+            ...(surfaces.some((surface) => surface.site === true) ? { site: true as const } : {}),
             ...(publisherOf(installed.document) === null ? {} : { publisher: publisherOf(installed.document)! }),
             // No side served, unless the app declares none: that one is whole.
             // …while its package is still here: one whose files are gone is missing like any other.

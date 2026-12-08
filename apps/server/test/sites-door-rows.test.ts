@@ -27,6 +27,7 @@ import type { LooseTableIdModel } from '../src/installs/table-id.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { createSwitches } from '../src/public-api/switches.js';
 import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
+import { sitesStudioRoutes } from '../src/routes/sites-studio/index.js';
 import { useSites } from '../src/sites/document.js';
 import { createSiteReadCache, SITE_READ_MS } from '../src/sites/read-cache.js';
 import { createSiteScopes } from '../src/sites/scope.js';
@@ -194,6 +195,37 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     expect(names((await get(`products?where=${encodeURIComponent(JSON.stringify({ column: 'category', op: 'eq', value: 'cake' }))}`)).json())).toEqual(['Apple cake', 'Carrot cake']);
     expect(names((await get('products?order=price.desc&limit=3')).json())).toEqual(['Apple cake', 'Carrot cake', 'Rye loaf']);
     expect(names((await get('products?q=cake')).json())).toEqual(['Apple cake', 'Carrot cake']);
+  });
+
+  it.skipIf(!available)('tells Studio what anyone can see of a site, and nothing of an app that is not one', async () => {
+    await installed();
+    const surface = siteSide(`studio-${dialect}`, true);
+    const views = createPublicViews(h.meta);
+    const studio = Fastify();
+    studio.setValidatorCompiler(validatorCompiler);
+    studio.setSerializerCompiler(serializerCompiler);
+    studio.decorate('rbac', { require: () => async () => undefined } as never);
+    const scopes = createSiteScopes({
+      meta: h.meta,
+      modelOf: async (connectionId) => ((await snapshotsRepo(h.meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+      viewFor: views.viewFor,
+      tenantConfigOf: async (connectionId) => (await connectionTenantConfig(h.meta, connectionId)) ?? undefined,
+    });
+    await studio.register(sitesStudioRoutes({ surfaces: () => [surface], scopes }), { prefix: '/api/v1' });
+    try {
+      const told = await studio.inject({ method: 'GET', url: '/api/v1/sites/shop' });
+      expect(told.statusCode, told.body).toBe(200);
+      expect(told.json()).toEqual({ published: true, rev: 1, anyone: [{ table: 'products', columns: ['id', 'name', 'price', 'category'] }], formsInto: [] });
+      expect((await studio.inject({ method: 'GET', url: '/api/v1/sites/other' })).statusCode).toBe(404);
+      // Never published: said so, with what it would open.
+      rmSync(join(scratch, `studio-${dialect}`, 'site', '.published', 'site.json'));
+      expect((await studio.inject({ method: 'GET', url: '/api/v1/sites/shop' })).json()).toMatchObject({ published: false, rev: null });
+      // Sites off: no site app at all.
+      useSites(false);
+      expect((await studio.inject({ method: 'GET', url: '/api/v1/sites/shop' })).statusCode).toBe(404);
+    } finally {
+      await studio.close();
+    }
   });
 
   it.skipIf(!available)('refuses a question outside the entry\'s lists, naming nothing', async () => {

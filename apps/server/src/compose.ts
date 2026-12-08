@@ -184,6 +184,7 @@ import { createShopPages } from './landing/shop-pages.js';
 import { pagePictureOf } from './landing/pictures.js';
 import { pagesDoorRoutes } from './routes/pages-door/index.js';
 import { sitesDoorRoutes } from './routes/sites-door/index.js';
+import { sitesStudioRoutes } from './routes/sites-studio/index.js';
 import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
@@ -4691,6 +4692,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   );
   // THE SITE DOOR (`/x/sites/api/`): what a site's page reads, gated per request like the pages door (`routes/sites-door/`).
   const siteReads = createSiteReadCache();
+  // What each site app's site may read and write, compiled once for the door and Studio alike.
+  const siteScopes = createSiteScopes({
+    meta,
+    modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
+  });
   app.decorate('sitesDoor', {
     onRecordEvent(event: { connectionId: string; table: { id: string } }) {
       siteReads.forget(event.connectionId, event.table.id);
@@ -4704,12 +4712,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
-      scopes: createSiteScopes({
-        meta,
-        modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
-        viewFor: (connectionId) => publicViews.viewFor(connectionId),
-        tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
-      }),
+      scopes: siteScopes,
       viewFor: (connectionId) => publicViews.viewFor(connectionId),
       data: (connectionId) => manager.data(connectionId),
       switches: publicSwitches,
@@ -4745,6 +4748,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
         }),
       );
+      // What Studio says of a site app: what anyone can see of it and where its forms go (`routes/sites-studio`).
+      await api.register(sitesStudioRoutes({ surfaces: () => installedApps.current(), scopes: siteScopes }));
       // The legal texts the apps' customers read: per install, beside the server's own set (`routes/legal`).
       await api.register(legalRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
     },

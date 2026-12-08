@@ -31,6 +31,7 @@ import { solveProof } from '../src/public-api/proof.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { createSwitches } from '../src/public-api/switches.js';
 import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
+import { sitesStudioRoutes } from '../src/routes/sites-studio/index.js';
 import { useSites } from '../src/sites/document.js';
 import { createSiteScopes, siteFormUnfit } from '../src/sites/scope.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
@@ -227,6 +228,30 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     const elsewhere = await proofFor('nowhere');
     expect((await send('ask', { values: { name: 'Cy' } }, elsewhere)).statusCode).toBe(403);
     expect(await enquiries()).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('tells Studio where the site\'s forms go', async () => {
+    await installed();
+    const surface = siteSide(`studio-${dialect}`, true);
+    const views = createPublicViews(h.meta);
+    const studio = Fastify();
+    studio.setValidatorCompiler(validatorCompiler);
+    studio.setSerializerCompiler(serializerCompiler);
+    studio.decorate('rbac', { require: () => async () => undefined } as never);
+    const scopes = createSiteScopes({
+      meta: h.meta,
+      modelOf: async (connectionId) => ((await snapshotsRepo(h.meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+      viewFor: views.viewFor,
+      tenantConfigOf: async (connectionId) => (await connectionTenantConfig(h.meta, connectionId)) ?? undefined,
+    });
+    await studio.register(sitesStudioRoutes({ surfaces: () => [surface], scopes }), { prefix: '/api/v1' });
+    try {
+      const told = await studio.inject({ method: 'GET', url: '/api/v1/sites/shop' });
+      expect(told.statusCode, told.body).toBe(200);
+      expect(told.json()).toMatchObject({ published: true, formsInto: [{ table: 'enquiries' }] });
+    } finally {
+      await studio.close();
+    }
   });
 
   it.skipIf(!available)('refuses what the form does not take, and answers a filled trap as sent', async () => {
