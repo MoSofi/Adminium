@@ -178,6 +178,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/surfaces/*` | 13 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
 | `/api/v1/system/*` | 2 | Version and instance information |
 | `/api/v1/teams/*` | 6 | Teams and who leads them: a lead reaches the rows of the people in the team |
+| `/api/v1/templates` | 1 | The templates list on adminium.dev — what Adminium Designer reads of a template before it offers a remix |
 | `/api/v1/texts/*` | 10 | Customers’ texts and the answers to them: the conversations a person may read (every one with `texts.read` or `texts.reply`, one app’s with its role’s `texts:@:read` or `texts:@:reply`), one conversation, a reply through the send path, marking it read, each app’s replies switch (`sms.manage`), and a text to the number on a record the person reaches. Every read and reply is audited; an API key reaches none of them |
 | `/api/v1/users/*` | 11 | People on the server — invite, suspend, delete, assign roles |
 | `/api/v1/views` | 1 | How many times strangers saw a landing page or a form, per day (views, known bots left out; opened and sent for a form on a page), with when counting started. For whoever may read the table the counted rows are in. |
@@ -1392,6 +1393,12 @@ PATCH /api/v1/teams/{id}
 DELETE /api/v1/teams/{id}
 PUT /api/v1/teams/{id}/members/{userId}
 DELETE /api/v1/teams/{id}/members/{userId}
+```
+
+### `/templates`
+
+```http
+GET /api/v1/templates/catalog/{key}/{version}
 ```
 
 ### `/texts`

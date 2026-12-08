@@ -232,6 +232,13 @@ const menuLabelsSchema = z.strictObject({
   'update.error.title': menuLabelSchema.optional(),
   'update.error.detail': menuLabelSchema.optional(),
   'update.downloadFailed.title': menuLabelSchema.optional(),
+  // The question an `adminium://` template link asks. `{template}` / `{author}` are the shell's to fill.
+  'remix.title': menuLabelSchema.optional(),
+  'remix.detail': menuLabelSchema.optional(),
+  'remix.yes': menuLabelSchema.optional(),
+  'remix.no': menuLabelSchema.optional(),
+  'remix.failed': menuLabelSchema.optional(),
+  'remix.openProject': menuLabelSchema.optional(),
 });
 
 const stopWordSchema = z.string().min(1).max(300);

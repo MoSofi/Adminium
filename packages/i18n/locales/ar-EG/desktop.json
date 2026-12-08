@@ -259,7 +259,13 @@
     "updateRestart": "إعادة التشغيل الآن",
     "updateErrorTitle": "تعذّر البحث عن تحديثات",
     "updateErrorDetail": "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.",
-    "updateDownloadFailedTitle": "تعذّر تنزيل التحديث"
+    "updateDownloadFailedTitle": "تعذّر تنزيل التحديث",
+    "remixTitle": "إعادة مزج {template} من {author}؟",
+    "remixDetail": "نشره {author}، وراجعه Adminium ووافق عليه. إعادة المزج نسخة خاصة بك في هذا المشروع.",
+    "remixYes": "إعادة المزج",
+    "remixNo": "إلغاء",
+    "remixFailedTitle": "تعذّر فتح القالب",
+    "remixOpenProject": "افتح مشروعًا في Adminium Designer، ثم افتح الرابط مرة أخرى."
   },
   "export": {
     "pick": "فتح مشروع",

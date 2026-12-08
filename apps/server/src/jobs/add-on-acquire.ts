@@ -42,6 +42,7 @@ import {
 import { LOCAL_KEY_PREFIX, LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import { recordDeciderTrust } from '../add-ons/decider-trust.js';
 import { isSkinKey, SkinCatalogMiss, skinEntryFromCache } from '../skins/catalog.js';
+import { isTemplateKey, templateKeyMessage } from '../templates/keys.js';
 import type { AddOnStore } from '../add-ons/store.js';
 import { APP_VERSION } from '../version.js';
 import { JobCancelledError, type JobHandlerContext, type JobRegistry } from './registry.js';
@@ -143,6 +144,8 @@ export async function addOnEntryFromCache(
   key: string,
   version: string,
 ): Promise<CatalogEntry> {
+  // A template is resolved from the templates list only, whatever a kept add-on catalogue says.
+  if (isTemplateKey(key)) throw new AddOnCatalogError('UNKNOWN_ADD_ON', templateKeyMessage(key));
   const cached = await store.readCatalogCache();
   if (cached === null) {
     throw new AddOnCatalogError(

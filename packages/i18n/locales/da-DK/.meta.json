@@ -19719,6 +19719,30 @@
     "status": "src",
     "srcHash": "9ce3bd4224c8"
   },
+  "desktop.dialog.remixDetail": {
+    "status": "mt",
+    "srcHash": "838d4b7ee475"
+  },
+  "desktop.dialog.remixFailedTitle": {
+    "status": "mt",
+    "srcHash": "108247880271"
+  },
+  "desktop.dialog.remixNo": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "desktop.dialog.remixOpenProject": {
+    "status": "mt",
+    "srcHash": "50b369f180ce"
+  },
+  "desktop.dialog.remixTitle": {
+    "status": "mt",
+    "srcHash": "2d9774db8b6c"
+  },
+  "desktop.dialog.remixYes": {
+    "status": "src",
+    "srcHash": "eb322a59267d"
+  },
   "desktop.dialog.updateAvailableDetail": {
     "status": "mt",
     "srcHash": "f4665e314478"

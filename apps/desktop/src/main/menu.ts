@@ -109,6 +109,13 @@ export const EN_US_MENU_LABELS: Readonly<Record<MenuLabelKey, string>> = Object.
   'update.error.title': 'Couldn’t check for updates',
   'update.error.detail': 'Check your internet connection and try again.',
   'update.downloadFailed.title': 'The update couldn’t be downloaded',
+  // The question an `adminium://` template link asks (`template-link.ts`). `{template}` / `{author}` are filled in there.
+  'remix.title': 'Remix {template} by {author}?',
+  'remix.detail': 'Published by {author}, reviewed and approved by Adminium. The remix is a copy of your own in this project.',
+  'remix.yes': 'Remix',
+  'remix.no': 'Cancel',
+  'remix.failed': 'The template couldn’t be opened',
+  'remix.openProject': 'Open a project in Adminium Designer, then open the link again.',
 });
 
 const defaultTranslate: MenuTranslate = (key) => EN_US_MENU_LABELS[key];

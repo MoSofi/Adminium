@@ -259,7 +259,13 @@
     "updateRestart": "立即重新启动",
     "updateErrorTitle": "无法检查更新",
     "updateErrorDetail": "请检查网络连接后重试。",
-    "updateDownloadFailedTitle": "无法下载更新"
+    "updateDownloadFailedTitle": "无法下载更新",
+    "remixTitle": "要重混 {author} 的 {template} 吗？",
+    "remixDetail": "由 {author} 发布，经 Adminium 审核并批准。重混是你在此项目中的一份自己的副本。",
+    "remixYes": "重混",
+    "remixNo": "取消",
+    "remixFailedTitle": "无法打开该模板",
+    "remixOpenProject": "请在 Adminium Designer 中打开一个项目，然后再次打开该链接。"
   },
   "export": {
     "pick": "打开项目",

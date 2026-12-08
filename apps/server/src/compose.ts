@@ -211,6 +211,7 @@ import { createInstalledApps } from './apps/installed.js';
 import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
 import { createAppCatalogClient } from './apps/catalog.js';
+import { createTemplateCatalog } from './templates/catalog.js';
 import { createAppStore } from './apps/store.js';
 import { createAppsBuildReader, folderAppsOf } from './project/apps/build-apps.js';
 import { stopOwnBuilds } from './project/apps/own-build.js';
@@ -250,6 +251,7 @@ import { createStartPromptRetry, type StartPromptRetry } from './designer/start-
 import { designerLiveRoutes } from './routes/designer/live.js';
 import { pickLocalized } from './add-ons/catalog.js';
 import { designerRoutes } from './routes/designer/index.js';
+import { templatesRoutes } from './routes/templates/index.js';
 import { designSessionRoutes } from './routes/auth/design-session.js';
 import { hostRole } from './designer/design-mode.js';
 import { onPreviewHost } from './designer/live-preview.js';
@@ -1846,6 +1848,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     });
 
   const addOnStore = createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR });
+  /*
+   * The templates list (`templates/catalog.ts`): the one place a `template-`
+   * key resolves, read live at every remix. Constructing it makes no call:
+   * every method checks the sites switch, `ADMINIUM_NETWORK_FEATURES` and
+   * `templates.catalogEnabled` before a URL exists.
+   */
+  const templateCatalog = createTemplateCatalog({ meta, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, store: addOnStore });
   // What the assistant is told of add-ons: installed here, in this server's store, and in the
   // catalogue as it was last read (never the network, and nothing of the catalogue while its
   // switch is off). The same list the Designer reads, a line an add-on.
@@ -3565,6 +3574,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             }),
       };
       await api.register(appRoutes(appDeps));
+      // What a door asks of the live templates list before it offers a remix (the desktop's `adminium://` link).
+      await api.register(templatesRoutes({ templates: templateCatalog }));
       // Export everything (Studio): the archive's export variant, made here and downloaded once.
       // Whatever an earlier process left in its folder goes first.
       const everything = createExportEverything({

@@ -269,7 +269,13 @@ export default {
     "updateRestart": "Genstart nu",
     "updateErrorTitle": "Der kunne ikke søges efter opdateringer",
     "updateErrorDetail": "Tjek din internetforbindelse, og prøv igen.",
-    "updateDownloadFailedTitle": "Opdateringen kunne ikke hentes"
+    "updateDownloadFailedTitle": "Opdateringen kunne ikke hentes",
+    "remixTitle": "Remix {template} af {author}?",
+    "remixDetail": "Udgivet af {author}, gennemgået og godkendt af Adminium. Remixet er din egen kopi i dette projekt.",
+    "remixYes": "Remix",
+    "remixNo": "Annuller",
+    "remixFailedTitle": "Skabelonen kunne ikke åbnes",
+    "remixOpenProject": "Åbn et projekt i Adminium Designer, og åbn så linket igen."
   },
   "export": {
     "pick": "Åbn et projekt",

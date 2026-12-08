@@ -34,6 +34,7 @@ import {
 } from '../apps/catalog.js';
 import type { AppStore } from '../apps/store.js';
 import { APP_VERSION } from '../version.js';
+import { isTemplateKey, templateKeyMessage } from '../templates/keys.js';
 import { JobCancelledError, type JobHandlerContext, type JobRegistry } from './registry.js';
 
 export const APP_DOWNLOAD_KIND = 'app-download';
@@ -98,6 +99,8 @@ async function audit(
 
 /** One row of the last cached app catalog, or a refusal saying what to do. */
 export async function appEntryFromCache(store: AppStore, key: string, version: string): Promise<AppCatalogEntry> {
+  // A template is resolved from the templates list only, whatever a kept app catalogue says.
+  if (isTemplateKey(key)) throw new AddOnCatalogError('UNKNOWN_APP', templateKeyMessage(key));
   const cached = await store.readCatalogCache();
   if (cached === null || !isCurrentAppCatalogFormat(cached.document)) {
     throw new AddOnCatalogError(

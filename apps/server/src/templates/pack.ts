@@ -145,7 +145,7 @@ export function readTemplateTarball(tarball: Uint8Array): TemplateFiles {
 }
 
 /** Every plain file under `dir`, by its path under it, with `/`; hidden files and links left out, and said. */
-function plainFiles(dir: string, under: string, left: string[]): string[] {
+export function plainFiles(dir: string, under: string, left: string[]): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const path = `${under}/${entry.name}`;

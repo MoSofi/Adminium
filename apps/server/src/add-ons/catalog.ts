@@ -46,6 +46,7 @@
 
 import {
   MARKETPLACE_FORMAT,
+  TEMPLATE_KEY_PREFIX,
   addOnItemWireSchema,
   compareSemver,
   parseShelf,
@@ -129,6 +130,9 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 /** Every request says what it is; bot protection judges a bare runtime harshly.
  * */
 export const USER_AGENT = `Adminium/${APP_VERSION}`;
+
+/** Why the app and add-on feeds skip a `template-` key: templates have a list of their own. */
+export const TEMPLATE_IN_MAIN_FEED = 'a template is offered by the templates list only';
 
 export class AddOnCatalogError extends Error {
   override readonly name = 'AddOnCatalogError';
@@ -337,7 +341,13 @@ export function displayFactsOf(item: {
 export function addOnCatalogFromShelf(shelf: ParsedShelf<AddOnItemWire>): Catalog {
   const addOns: CatalogEntry[] = [];
   const unavailable: UnavailableEntry[] = [];
+  const skipped = [...shelf.skipped];
   for (const item of shelf.items) {
+    // A template is offered by the templates list only (`templates/catalog.ts`), never here.
+    if (item.key.startsWith(TEMPLATE_KEY_PREFIX)) {
+      skipped.push({ key: item.key, reason: TEMPLATE_IN_MAIN_FEED });
+      continue;
+    }
     const display = displayFactsOf(item);
     const listed = { key: item.key, name: item.name, tagline: item.tagline, capabilities: item.capabilities, ...display };
     if (item.availability === 'coming-soon') {
@@ -371,7 +381,7 @@ export function addOnCatalogFromShelf(shelf: ParsedShelf<AddOnItemWire>): Catalo
       });
     }
   }
-  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, addOns, unavailable, skipped: shelf.skipped };
+  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, addOns, unavailable, skipped };
 }
 
 /**
