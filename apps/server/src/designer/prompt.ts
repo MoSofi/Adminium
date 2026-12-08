@@ -23,7 +23,7 @@ import { ASSISTANT_INPUT_TOKEN_LIMIT, estimateTokens, ProviderError, type Provid
 import { namedAddOns, type Posting, type PostingMapping, type PostingPoint } from '@adminium/manifest';
 
 import { legacyPictures } from './pictures-apply.js';
-import { OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
+import { APP_LINES_MAX, OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
 import { checkApp, accessInWords } from '../project/apps/check-app.js';
 import { builtInStylesDir, skillGuidance } from '../project/apps/design-skills.js';
 import { missingFonts, readLook, resolveLook, sidesWithScreens } from '../project/apps/look.js';
@@ -34,6 +34,9 @@ import { starterParts } from '../project/apps/scaffold-app.js';
 import type { DesignerSession } from './session-store.js';
 import { OFFER_SKIN, OFFER_SKIN_LINE } from './skin/offer.js';
 import { skinSystem } from './skin/prompt.js';
+import { plainWords } from './untrusted.js';
+import { siteSystem, templatesSection, TEMPLATE_LINES_MAX, type TemplateLine } from './site/prompt.js';
+import type { SiteRenderedReports } from './site/rendered.js';
 import type { Skills } from './skills.js';
 import { ownCodeAllows } from '../trial/own-code.js';
 
@@ -44,6 +47,29 @@ import { ownCodeAllows } from '../trial/own-code.js';
 export const DESIGNER_MAX_OUTPUT_TOKENS = 16_000;
 /** Room kept for what the estimate gets wrong. */
 const SLACK_TOKENS = 2000;
+/** The least a request must leave for the conversation itself; under it the window is too small to build with. */
+const CONVERSATION_FLOOR = 2000;
+
+/**
+ * The two offer lists (published apps, site templates) as they fit in `room` tokens: each at its cap and its words
+ * whole when there is room; else each entry's words shortened, down to 60 characters; else entries dropped from the
+ * end of whichever list is the fuller of its cap. Nothing when not even one line fits.
+ */
+export function fitOffers(apps: readonly AppLine[], templates: readonly TemplateLine[], room: number): { apps: string; templates: string } {
+  let words = 240;
+  let appsShown = Math.min(apps.length, APP_LINES_MAX);
+  let templatesShown = Math.min(templates.length, TEMPLATE_LINES_MAX);
+  for (;;) {
+    const name = Math.min(80, Math.floor(words / 3));
+    const clip = <T extends { name: string; line: string }>(one: T): T => ({ ...one, name: plainWords(one.name, name), line: plainWords(one.line, Math.max(0, words - Math.min(name, one.name.length))) });
+    const shown = { apps: readyMadeSection(apps.slice(0, appsShown).map(clip)), templates: templatesSection(templates.slice(0, templatesShown).map(clip)) };
+    if (estimateTokens(`\n\n${shown.apps}\n\n${shown.templates}`) <= room) return shown;
+    if (appsShown + templatesShown === 0) return { apps: '', templates: '' };
+    if (words > 60) words = Math.max(60, Math.floor(words * 0.75));
+    else if (templatesShown === 0 || (appsShown > 0 && appsShown / APP_LINES_MAX >= templatesShown / TEMPLATE_LINES_MAX)) appsShown -= 1;
+    else templatesShown -= 1;
+  }
+}
 /** How much of an old tool result is kept once it is cut. */
 const CUT_TO = 300;
 
@@ -126,6 +152,10 @@ export interface PromptDeps {
   listApps?: () => Promise<AppLine[]>;
   /** The skin contract an app's served customer build speaks (a skin session's), or null. */
   skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+  /** The site templates this server could start a site from: shown beside the published apps while a new app has no name. */
+  listTemplates?: () => Promise<TemplateLine[]>;
+  /** What a site's canvas last saw (`site/rendered.ts`); this server's own when left out. */
+  siteRendered?: SiteRenderedReports;
 }
 
 /** A skill file, or nothing. */
@@ -551,7 +581,7 @@ export interface PromptOpts {
 
 export function createPrompt(deps: PromptDeps) {
   /** The system text of an app session. */
-  const appSystem = async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts): Promise<string> => {
+  const appSystem = async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts, room: number): Promise<string> => {
     const stylesDir = deps.stylesDir === undefined ? builtInStylesDir() : deps.stylesDir;
     const app = appNow(deps.root, deps.version, session.appKey, stylesDir, deps.needsName?.(session) === true);
     const said = messages.flatMap((message) => (message.role === 'user' ? [firstText(message)] : [])).join(' ');
@@ -576,17 +606,29 @@ export function createPrompt(deps: PromptDeps) {
     const designDocs = designs && deps.attachments !== undefined ? designDocsLine(deps.attachments, session.id) : '';
     // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
     const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
-    const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
+    const offeredApps = offers && deps.listApps !== undefined ? await deps.listApps().catch(() => []) : [];
+    // The site templates, at the same moment: a person who asked only for a website is told one could start it.
+    const offeredTemplates = offers && deps.listTemplates !== undefined ? await deps.listTemplates().catch(() => []) : [];
     // A "Start with an app" copy is offered its source's skins before a new look is made.
     const skinOffer = (opts.tools ?? []).some((tool) => tool.name === OFFER_SKIN) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_SKIN)) ? `\n\n${OFFER_SKIN_LINE}` : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    return `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    const compose = (readyMade: string, templates: string): string => `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${templates === '' ? '' : `\n\n${templates}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    if (offeredApps.length === 0 && offeredTemplates.length === 0) return compose('', '');
+    // The offer lists take the room the rest leaves, never more: shortened, then fewer, on a small window.
+    const lists = fitOffers(offeredApps, offeredTemplates, room - estimateTokens(compose('', '')));
+    return compose(lists.apps, lists.templates);
   };
   return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
     const provider = await deps.providerOf(session);
     // A skin session is told its own words, and none of the app's: an app session pays nothing for skins.
-    const system = session.kind === 'skin' ? await skinSystem({ root: deps.root, skills: deps.skills, contractOf: deps.skinContractOf ?? (() => Promise.resolve(null)) }, session) : await appSystem(session, messages, opts);
+    // A site session is told the site's words and none of the app skills: it writes through typed tools alone.
+    const system =
+      session.kind === 'skin'
+        ? await skinSystem({ root: deps.root, skills: deps.skills, contractOf: deps.skinContractOf ?? (() => Promise.resolve(null)) }, session)
+        : session.kind === 'site'
+          ? siteSystem({ root: deps.root, version: deps.version, ...(deps.siteRendered === undefined ? {} : { rendered: deps.siteRendered }) }, session)
+          : await appSystem(session, messages, opts, ASSISTANT_INPUT_TOKEN_LIMIT[provider] - SLACK_TOKENS - CONVERSATION_FLOOR - toolTokens(opts.tools ?? []));
 
     // The limit is what a request may carry; the reply has its own room beyond it. The tools go with every request.
     const limit = ASSISTANT_INPUT_TOKEN_LIMIT[provider];

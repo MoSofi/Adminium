@@ -12,6 +12,7 @@
  *   use_font                                          a face into site/fonts/
  *   add_table, set_columns, add_setting, add_board,
  *   set_access_entry                                  the manifest
+ *   check_site                                        the verdict (`site/check.ts`)
  *
  * The manifest's tools write one part file each, and only what the check then
  * takes: a change that leaves the app with a new error is put back and said.
@@ -38,6 +39,8 @@ import { SITE_FOLDER } from '../../sites/document.js';
 import { isWoff2, type Attachments } from '../attachments.js';
 import { gateTools } from '../declarative.js';
 import type { DesignerTool, ToolContext, ToolOutcome } from '../tool-types.js';
+import { checkSite, verdictInWords } from './check.js';
+import { siteRenderedInWords, siteRenderedReports, type SiteRenderedReports } from './rendered.js';
 import { readWorkingSite, saveSite, siteOpsEvent } from './save.js';
 
 export interface SiteToolsDeps {
@@ -45,6 +48,8 @@ export interface SiteToolsDeps {
   version: string;
   /** What the person attached to the session's messages: a face comes from there. */
   attachments?: Attachments;
+  /** The canvas's render reports; this server's own when left out. */
+  rendered?: SiteRenderedReports;
 }
 
 /** The release that reads a `page-board`. */
@@ -715,6 +720,19 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         const errors = writeChecked({ 'access.json': { ...access.file, publicAccess: entries }, ...(app === null ? {} : { 'app.json': app }) });
         if (errors !== null) return notKept(errors, 'The site’s entry was not changed');
         return done(`The site may show ${select.join(', ')} of ${ref}: draw them with bind_rows ("entry": "${ref}"). ${MANIFEST_SAID}`, `The site shows ${ref}`, { facts: { outcome: 'added' } });
+      },
+    },
+    {
+      name: 'check_site',
+      description:
+        'The site\'s verdict, from its files as they are now: what must be fixed before it can be published (a word missing in a language the site lists, a table, column or setting the site names that the app does not have for it, a document the format refuses) and what is worth fixing (a picture described by a file name, colours that read too faintly, an empty section), with what the canvas last saw as it drew the site. Call it before you say the site is done.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      running: () => 'Checking the site',
+      run: async (_input, ctx) => {
+        const verdict = checkSite(deps.root, appKey, { version: deps.version });
+        const rendered = siteRenderedInWords((deps.rendered ?? siteRenderedReports).get(ctx.session.id), verdict.rev ?? -1);
+        const n = verdict.blocking.length;
+        return done(verdictInWords(verdict, rendered), n === 0 ? 'The site checks' : `${String(n)} thing${n === 1 ? '' : 's'} to fix on the site`, { facts: { count: n } });
       },
     },
   ];
