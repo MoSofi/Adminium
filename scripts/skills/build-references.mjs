@@ -276,7 +276,90 @@ function addOnCatalogue(repo) {
   return [{ name: 'add-ons.md', heading: 'Add-ons: the first-party set', text, part: 0 }];
 }
 
-const GENERATORS = { 'public-routes': publicRoutes, 'add-on-catalogue': addOnCatalogue };
+/** A prop's shape in one line: `text`, `image?`, `text h1`, `{ name: text, logo: image? }`, `[ … ]`, `enum(a|b)`. */
+function propShape(spec) {
+  const opt = spec.optional === true ? '?' : '';
+  if (spec.kind === 'object') return `{ ${Object.entries(spec.props ?? {}).map(([name, inner]) => `${name}: ${propShape(inner)}`).join(', ')} }${opt}`;
+  if (spec.kind === 'list') return `[${spec.of === undefined ? '' : ` ${propShape(spec.of)} `}]${opt}`;
+  if (spec.kind === 'enum') return `enum(${(spec.values ?? []).join('|')})${opt}`;
+  return `${spec.kind}${opt}${spec.heading === undefined ? '' : ` h${String(spec.heading)}`}`;
+}
+
+/**
+ * Each app's released skin contract, read from `scripts/skills/skin-contracts/<app>.json` (a copy of the newest file
+ * in that app's `skin-contracts/` folder at its release; refresh it when the app releases a new contract minor).
+ */
+function skinContracts(repo) {
+  const dir = join(repo, 'scripts/skills/skin-contracts');
+  const files = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    const c = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    const cell = (text) => String(text).replace(/\|/g, '\\|');
+    const list = (items) => (items === undefined || items.length === 0 ? 'none' : items.map((item) => `\`${item}\``).join(', '));
+    const heading = `${c.app}'s skin contract ${c.contract}`;
+    const head = [
+      `<!-- produced from scripts/skills/skin-contracts/${file} (the app's released contract); do not edit -->`,
+      '',
+      `# ${heading}`,
+      '',
+      `App key \`${c.app}\`, contract **${c.contract}** on kit **${c.kit}**. A skin says \`"of": { "app": "${c.app}", "contract": "${c.contract}" }\`; it fits this release and every later minor. \`adminium skin list --app ${c.app}\` names the skins that already fit; \`adminium skin new ${c.app} --from <look id>\` starts from a built-in look.`,
+      '',
+      '',
+    ].join('\n');
+    const facts = [
+      '## The app',
+      '',
+      `- **Built-in looks** (\`--from\`): ${(c.looks ?? []).map((l) => `\`${l.id}\` (${l.name})`).join(', ') || 'none'}`,
+      `- **Faces the app owns** (a skin may not declare them): ${list(c.reservedFaces)}`,
+      `- **Hosts** (the app's own controls a skin places, never draws): ${Object.entries(c.hosts ?? {}).map(([name, h]) => `\`${name}\`${h.mayBeOff === true ? ' (may be off)' : ''}`).join(', ') || 'none'}`,
+      `- **Routes** a link may name: ${list(c.routes)}`,
+      `- **Icons**: ${list(c.icons)}`,
+      `- **Rules screens** (checkout, legal; only ${list(c.rulesSlots)} drawn there): ${list(c.screens?.rules)}${c.screens?.bare?.length ? `; bare (no slots): ${list(c.screens.bare)}` : ''}`,
+      `- **Pages**: ${c.pages === undefined ? 'this app shows no skin pages' : `a skin may carry pages, served under \`${c.pages.prefix}\``}`,
+      ...(c.contractRadius === undefined ? [] : [`- **Contract button corner**: \`${c.contractRadius}\`, pinned by the app (no skin sets it)`]),
+      ...(c.derived === undefined ? [] : [`- **Derived tokens** the app mixes from a skin's colours: ${Object.keys(c.derived).map((n) => `\`${n}\``).join(', ')}; the pairs it draws on them must read (\`adminium skin check\` measures them)`]),
+      '',
+    ].join('\n');
+    const rows = Object.entries(c.slots).map(([id, slot]) => {
+      const props = Object.entries(slot.props ?? {}).map(([name, spec]) => `\`${name}\`: ${propShape(spec)}`).join('; ') || 'none';
+      const required = (slot.requiredHosts ?? []).map((g) => g.join(' or '));
+      const hosts = (slot.hosts ?? []).map((h) => (required.some((g) => g.split(' or ').includes(h)) ? `**${h}**` : h)).join(', ');
+      const notes = [slot.reusable === true ? 'reusable' : '', ...(slot.together ?? []).map((g) => `together: ${g.join(' + ')}`)].filter((n) => n !== '').join('; ');
+      return `| \`${cell(id)}\` | ${cell(props)} | ${cell((slot.words ?? []).join(', '))} | ${cell(hosts)} | ${cell(notes)} |`;
+    });
+    const tableHead = [
+      '## Slots',
+      '',
+      'Props: `?` may be empty (draw it under `when`), `h1`/`h2` is the page title (draw it alone as that heading).',
+      'Hosts in **bold** are required: a slot that is drawn places one of each such group.',
+      '',
+      '| Slot | Props | Words | Hosts | Notes |',
+      '|---|---|---|---|---|',
+    ].join('\n');
+    const stem = `contract--${c.app}`;
+    let chunk = [];
+    let part = 0;
+    const flush = (last) => {
+      if (chunk.length === 0 && !last) return;
+      part += 1;
+      const text = `${head}${part === 1 ? `${facts}\n` : ''}${tableHead}\n${chunk.join('\n')}\n`;
+      files.push({ name: `${stem}${part === 1 ? '' : `-${String(part)}`}.md`, heading, text, part });
+      chunk = [];
+    };
+    for (const row of rows) {
+      const would = `${head}${part === 0 ? `${facts}\n` : ''}${tableHead}\n${[...chunk, row].join('\n')}\n`;
+      if (bytes(would) > MAX_REFERENCE_BYTES - 256 && chunk.length > 0) flush(false);
+      chunk.push(row);
+    }
+    flush(true);
+    // One file only: no part number in the index.
+    const own = files.filter((f) => f.name.startsWith(stem));
+    if (own.length === 1) own[0].part = 0;
+  }
+  return files;
+}
+
+const GENERATORS = { 'public-routes': publicRoutes, 'add-on-catalogue': addOnCatalogue, 'skin-contracts': skinContracts };
 
 /** Everything one skill's folder should hold besides its hand-written files: path → text. */
 export function produceSkill(repo, skill, sources, entryCommands) {
