@@ -42,6 +42,10 @@
       "types": "./dist/forms/check.d.ts",
       "default": "./dist/forms/check.js"
     },
+    "./forms/visible": {
+      "types": "./dist/forms/visible.d.ts",
+      "default": "./dist/forms/visible.js"
+    },
     "./forms/websites": {
       "types": "./dist/forms/websites.d.ts",
       "default": "./dist/forms/websites.js"

@@ -23,7 +23,7 @@ import { useT } from '@adminium/i18n/react';
 import { EyeOff, LoaderCircle, Mail, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { FormDefinition, FormQuestion, FormQuestionOf, FormTickPurpose } from '@adminium/add-on-contracts/forms';
 
-import { answerValues, checkBeforeSend, formOf, hiddenQuery, shownQuestions, WHOLE_ANSWER, type Held } from './answers.js';
+import { answerValues, checkBeforeSend, formOf, hiddenQuery, loadCheck, shownQuestions, WHOLE_ANSWER, type Held } from './answers.js';
 import { fetchChallenge, postAnswer, type XBusiness, type XForm, type XInvitation } from './api.js';
 import type { FileRow } from './Files.js';
 import { controlId, Question, textOf } from './Questions.js';
@@ -156,12 +156,13 @@ export function FormBody(props: FormBodyProps): ReactNode {
     document.getElementById(target)?.focus();
   });
 
-  // ── Words for a refusal: loaded at the first Send, off the page's first load (`refusals.ts`) ─
+  // ── Words for a refusal, and the check itself: loaded at the first Send, off the page's first load (`refusals.ts`, `answers.ts`) ─
   const words = useRef<typeof RefusalWords | null>(null);
   const [, setWordsReady] = useState(false);
   async function loadWords(): Promise<void> {
     if (words.current !== null) return;
-    words.current = (await import('./refusals.js')).refusalWords;
+    const [{ refusalWords }] = await Promise.all([import('./refusals.js'), loadCheck()]);
+    words.current = refusalWords;
     setWordsReady(true);
   }
   const refusal = (question: FormQuestion | undefined, code: string): string => words.current?.(t, tag, question, code) ?? '';

@@ -26,9 +26,12 @@
  *
  * Pure: no I/O.
  */
-import type { FormQuestion, ShowIf } from './definition.js';
+import type { FormQuestion } from './definition.js';
 import type { Form } from './parse.js';
 import { FORM_FILES_MAX, keepsNames, SCALE_OF } from './scales.js';
+import { shown, visibleQuestions } from './visible.js';
+
+export { visibleQuestions };
 
 /** What an answer to one question is, once checked. */
 export type FormAnswerValue = string | string[] | number | true;
@@ -127,44 +130,6 @@ const lengthOf = (text: string): number => [...text].length;
 /** Whether a value is one no answer was given in: nothing, a text with nothing to keep in it, no picks. */
 const empty = (value: unknown): boolean =>
   value === undefined || value === null || (typeof value === 'string' && cleanText(value) === '') || (Array.isArray(value) && value.length === 0);
-
-/** Whether a "show if" holds for an answer given. */
-function holds(showIf: ShowIf, value: FormAnswerValue | undefined): boolean {
-  if (value === undefined) return false;
-  if (showIf.includes !== undefined) return Array.isArray(value) && value.includes(showIf.includes);
-  if (showIf.is !== undefined) return value === showIf.is;
-  if (typeof value !== 'number') return false;
-  if (showIf.atLeast !== undefined) return value >= showIf.atLeast;
-  if (showIf.atMost !== undefined) return value <= showIf.atMost;
-  return false;
-}
-
-/**
- * Whether a question is shown, given the answers so far and which earlier
- * questions are: one whose "show if" names a question not shown is not shown
- * either, so no chain ever runs through a hidden question.
- */
-function shown(question: FormQuestion, values: Readonly<Record<string, unknown>>, visible: ReadonlySet<string>): boolean {
-  if (question.kind === 'hidden') return false;
-  const showIf = question.showIf;
-  if (showIf === undefined) return true;
-  return visible.has(showIf.question) && holds(showIf, values[showIf.question] as FormAnswerValue | undefined);
-}
-
-/**
- * The questions a visitor is shown, in order, given the answers so far. A
- * hidden field is never among them.
- */
-export function visibleQuestions(form: Pick<Form, 'definition'>, values: Readonly<Record<string, unknown>>): FormQuestion[] {
-  const visible = new Set<string>();
-  const out: FormQuestion[] = [];
-  for (const question of form.definition.questions) {
-    if (!shown(question, values, visible)) continue;
-    visible.add(question.id);
-    out.push(question);
-  }
-  return out;
-}
 
 /** A number as an answer gives one: a finite number, or a short decimal written as text. */
 function numberOf(value: unknown): number | null {
