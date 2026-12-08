@@ -3062,6 +3062,11 @@ export default {
       "body": "Envoyez de courts SMS à vos clients depuis votre propre compte Twilio ou Telnyx.",
       "cta": "Ouvrir SMS",
       "heading": "SMS"
+    },
+    "templatesCard": {
+      "heading": "Modèles",
+      "body": "Des sites avec un peu de back-end, faits avec Adminium. Remixez-en un dans le Designer et faites-en le vôtre.",
+      "cta": "Ouvrir les modèles"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "Cette app avait déjà des textes publiés : vos textes précédents ont été ajoutés comme brouillons.",
       "failed": "La reprise de vos textes précédents a échoué : {error}. Elle sera retentée à la prochaine mise à jour."
     }
+  },
+  "templates": {
+    "title": "Modèles",
+    "note": "Les modèles viennent d’adminium.dev. Les remix sont des copies : ils ne reçoivent jamais de mises à jour.",
+    "needsDesigner": "Le remix nécessite Adminium Designer",
+    "runHere": "Sur ce serveur, lancez :",
+    "demo": "Démo en direct",
+    "newTab": "(s’ouvre dans un nouvel onglet)",
+    "remix": "Remixer",
+    "remixMissing": "Le remix n’est pas encore disponible sur ce serveur.",
+    "cantRead": "Les modèles n’ont pas pu être lus",
+    "loading": "Lecture des modèles…",
+    "off": "Le catalogue de modèles est désactivé sur ce serveur.",
+    "vetoed": "Ce serveur ne fait aucun appel à Internet : il ne peut donc pas lister les modèles d’adminium.dev.",
+    "turnOn": "L’activer",
+    "empty": "Aucun modèle sur adminium.dev pour l’instant",
+    "emptyBody": "Les modèles examinés et approuvés par Adminium apparaîtront ici.",
+    "listLabel": "Modèles",
+    "stale": "adminium.dev est injoignable : voici la liste conservée auparavant.",
+    "remixFailed": "Le remix n’a pas démarré",
+    "unreachable": "adminium.dev est injoignable, et aucune liste n’est encore conservée ici."
   }
 } as const;

@@ -3062,6 +3062,11 @@ export default {
       "body": "使用你自己的 Twilio 或 Telnyx 账户，向顾客发送简短短信。",
       "cta": "打开短信",
       "heading": "短信"
+    },
+    "templatesCard": {
+      "heading": "模板",
+      "body": "用 Adminium 制作、带一点后端的网站。在 Designer 中重混一个，把它变成你的。",
+      "cta": "打开模板"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "此应用已有已发布的文本，因此你之前的文本已添加为草稿。",
       "failed": "复制你之前的文本失败：{error}。下次更新时会再试。"
     }
+  },
+  "templates": {
+    "title": "模板",
+    "note": "模板来自 adminium.dev。重混是副本：永远不会收到更新。",
+    "needsDesigner": "重混需要 Adminium Designer",
+    "runHere": "在此服务器上运行：",
+    "demo": "在线演示",
+    "newTab": "（在新标签页中打开）",
+    "remix": "重混",
+    "remixMissing": "此服务器尚不支持重混。",
+    "cantRead": "无法读取模板",
+    "loading": "正在读取模板…",
+    "off": "此服务器已关闭模板目录。",
+    "vetoed": "此服务器不连接互联网，因此无法列出 adminium.dev 的模板。",
+    "turnOn": "开启",
+    "empty": "adminium.dev 上还没有模板",
+    "emptyBody": "经 Adminium 审核并批准的模板将显示在这里。",
+    "listLabel": "模板",
+    "stale": "无法连接 adminium.dev：这是之前保存的列表。",
+    "remixFailed": "重混未能开始",
+    "unreachable": "无法连接 adminium.dev，此处也还没有保存的列表。"
   }
 } as const;

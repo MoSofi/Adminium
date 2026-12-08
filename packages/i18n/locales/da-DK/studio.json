@@ -3052,6 +3052,11 @@
       "body": "Send korte sms’er til kunderne fra din egen Twilio- eller Telnyx-konto.",
       "cta": "Åbn Sms",
       "heading": "Sms"
+    },
+    "templatesCard": {
+      "heading": "Skabeloner",
+      "body": "Websteder med lidt backend, lavet med Adminium. Remix en i Designer, og gør den til din.",
+      "cta": "Åbn skabeloner"
     }
   },
   "source": {
@@ -8005,5 +8010,26 @@
       "drafts": "Appen havde allerede offentliggjorte tekster, så dine tidligere tekster blev tilføjet som kladder.",
       "failed": "Overførslen af dine tidligere tekster mislykkedes: {error}. Det prøves igen ved næste opdatering."
     }
+  },
+  "templates": {
+    "title": "Skabeloner",
+    "note": "Skabeloner kommer fra adminium.dev. Remixes er kopier: de får aldrig opdateringer.",
+    "needsDesigner": "Remix kræver Adminium Designer",
+    "runHere": "Kør på denne server:",
+    "demo": "Live-demo",
+    "newTab": "(åbner i en ny fane)",
+    "remix": "Remix",
+    "remixMissing": "Remix findes ikke på denne server endnu.",
+    "cantRead": "Skabelonerne kunne ikke læses",
+    "loading": "Læser skabelonerne…",
+    "off": "Skabelonkataloget er slået fra på denne server.",
+    "vetoed": "Denne server kalder ikke ud på internettet, så den kan ikke vise adminium.devs skabeloner.",
+    "turnOn": "Slå det til",
+    "empty": "Ingen skabeloner på adminium.dev endnu",
+    "emptyBody": "Skabeloner, som Adminium har gennemgået og godkendt, vises her.",
+    "listLabel": "Skabeloner",
+    "stale": "adminium.dev kunne ikke nås: dette er listen, der blev gemt tidligere.",
+    "remixFailed": "Remixet startede ikke",
+    "unreachable": "adminium.dev kunne ikke nås, og der er endnu ingen gemt liste her."
   }
 }

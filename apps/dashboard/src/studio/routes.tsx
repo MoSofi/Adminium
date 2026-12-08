@@ -78,6 +78,10 @@ const StudioSettingsPageLazy = lazy(async () => {
   return { default: mod.StudioSettingsPage };
 });
 
+const TemplatesPageLazy = lazy(async () => {
+  const mod = await import('./templates/TemplatesPage.js');
+  return { default: mod.TemplatesPage };
+});
 const AddOnsPageLazy = lazy(async () => {
   const mod = await import('./add-ons/AddOnsPage.js');
   return { default: mod.AddOnsPage };
@@ -339,6 +343,7 @@ function SettingsRouteComponent() {
           onOpenTexts={() => void navigate({ to: '/studio/texts' })}
           onOpenLists={() => void navigate({ to: '/studio/lists' })}
           onOpenAddOns={() => void navigate({ to: '/studio/add-ons' })}
+          onOpenTemplates={() => void navigate({ to: '/studio/templates' })}
           onOpenDocuments={() => void navigate({ to: '/studio/documents' })}
           onOpenPublicApi={() => void navigate({ to: '/studio/public-api' })}
           onOpenProject={() => void navigate({ to: '/studio/settings/project' })}
@@ -435,6 +440,17 @@ function AddOnsRouteComponent() {
     <StudioGuard requires="manifests.manage">
       <StudioBody>
         <AddOnsPageLazy />
+      </StudioBody>
+    </StudioGuard>
+  );
+}
+
+function TemplatesRouteComponent() {
+  // Who manages add-ons decides what this server lists from adminium.dev; the list's routes check the same key.
+  return (
+    <StudioGuard requires="manifests.manage">
+      <StudioBody>
+        <TemplatesPageLazy />
       </StudioBody>
     </StudioGuard>
   );
@@ -774,6 +790,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: AddOnsRouteComponent,
   });
 
+  const templatesRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/templates',
+    component: TemplatesRouteComponent,
+  });
+
   return [
     studioIndexRoute,
     connectRoute,
@@ -799,6 +821,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     shippingRoute,
     textsRoute,
     addOnsRoute,
+    templatesRoute,
     reviewRoute,
     remapRoute,
   ];

@@ -3062,6 +3062,11 @@ export default {
       "body": "Senden Sie Kunden kurze SMS über Ihr eigenes Twilio- oder Telnyx-Konto.",
       "cta": "SMS öffnen",
       "heading": "SMS"
+    },
+    "templatesCard": {
+      "heading": "Vorlagen",
+      "body": "Websites mit etwas Backend, gemacht mit Adminium. Remixe eine im Designer und mach sie zu deiner.",
+      "cta": "Vorlagen öffnen"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "Diese App hatte schon veröffentlichte Texte, daher wurden Ihre bisherigen Texte als Entwürfe angelegt.",
       "failed": "Ihre bisherigen Texte konnten nicht übernommen werden: {error}. Beim nächsten Update wird es erneut versucht."
     }
+  },
+  "templates": {
+    "title": "Vorlagen",
+    "note": "Vorlagen kommen von adminium.dev. Remixe sind Kopien: Sie bekommen nie Updates.",
+    "needsDesigner": "Remixen braucht Adminium Designer",
+    "runHere": "Auf diesem Server ausführen:",
+    "demo": "Live-Demo",
+    "newTab": "(öffnet sich in einem neuen Tab)",
+    "remix": "Remixen",
+    "remixMissing": "Remixen gibt es auf diesem Server noch nicht.",
+    "cantRead": "Die Vorlagen konnten nicht gelesen werden",
+    "loading": "Vorlagen werden gelesen…",
+    "off": "Der Vorlagenkatalog ist auf diesem Server ausgeschaltet.",
+    "vetoed": "Dieser Server ruft nichts im Internet auf und kann die Vorlagen von adminium.dev deshalb nicht auflisten.",
+    "turnOn": "Einschalten",
+    "empty": "Noch keine Vorlagen auf adminium.dev",
+    "emptyBody": "Von Adminium geprüfte und freigegebene Vorlagen erscheinen hier.",
+    "listLabel": "Vorlagen",
+    "stale": "adminium.dev war nicht erreichbar: Das ist die zuvor gespeicherte Liste.",
+    "remixFailed": "Der Remix wurde nicht gestartet",
+    "unreachable": "adminium.dev war nicht erreichbar, und hier ist noch keine Liste gespeichert."
   }
 } as const;

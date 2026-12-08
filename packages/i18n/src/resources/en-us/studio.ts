@@ -3062,6 +3062,11 @@ export default {
       "body": "Send customers short texts from your own Twilio or Telnyx account.",
       "cta": "Open texts",
       "heading": "Texts"
+    },
+    "templatesCard": {
+      "heading": "Templates",
+      "body": "Sites with a little back end, made with Adminium. Remix one in the Designer and make it yours.",
+      "cta": "Open templates"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "This app already had published texts, so your earlier texts were added as drafts.",
       "failed": "Copying your earlier texts failed: {error}. It is tried again on the next update."
     }
+  },
+  "templates": {
+    "title": "Templates",
+    "note": "Templates come from adminium.dev. Remixes are copies: they never get updates.",
+    "needsDesigner": "Remix needs Adminium Designer",
+    "runHere": "On this server, run:",
+    "demo": "Live demo",
+    "newTab": "(opens in a new tab)",
+    "remix": "Remix",
+    "remixMissing": "Remixing isn’t on this server yet.",
+    "cantRead": "The templates couldn’t be read",
+    "loading": "Reading the templates…",
+    "off": "The templates catalog is off on this server.",
+    "vetoed": "This server makes no calls to the internet, so it can’t list adminium.dev’s templates.",
+    "turnOn": "Turn it on",
+    "empty": "No templates on adminium.dev yet",
+    "emptyBody": "Templates reviewed and approved by Adminium will show here.",
+    "listLabel": "Templates",
+    "stale": "adminium.dev couldn’t be reached: this is the list kept from before.",
+    "remixFailed": "The remix didn’t start",
+    "unreachable": "adminium.dev couldn’t be reached, and no list is kept here yet."
   }
 } as const;

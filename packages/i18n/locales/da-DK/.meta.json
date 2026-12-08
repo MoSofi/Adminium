@@ -48979,6 +48979,18 @@
     "srcHash": "9a93b364a815",
     "status": "mt"
   },
+  "studio.settingsHub.templatesCard.body": {
+    "status": "mt",
+    "srcHash": "1e081f7b20da"
+  },
+  "studio.settingsHub.templatesCard.cta": {
+    "status": "mt",
+    "srcHash": "a0412b56fd3a"
+  },
+  "studio.settingsHub.templatesCard.heading": {
+    "status": "mt",
+    "srcHash": "f25b700ed9f0"
+  },
   "studio.settingsHub.textsCard.body": {
     "status": "mt",
     "srcHash": "83bbc82e2063"
@@ -50850,6 +50862,82 @@
   "studio.tables.title": {
     "srcHash": "ebf976e3314f",
     "status": "mt"
+  },
+  "studio.templates.cantRead": {
+    "status": "mt",
+    "srcHash": "a2c8e5b6c47c"
+  },
+  "studio.templates.demo": {
+    "status": "mt",
+    "srcHash": "502b7c738134"
+  },
+  "studio.templates.empty": {
+    "status": "mt",
+    "srcHash": "2e2c8a4e065b"
+  },
+  "studio.templates.emptyBody": {
+    "status": "mt",
+    "srcHash": "ded5935606df"
+  },
+  "studio.templates.listLabel": {
+    "status": "mt",
+    "srcHash": "f25b700ed9f0"
+  },
+  "studio.templates.loading": {
+    "status": "mt",
+    "srcHash": "894ae87e9a71"
+  },
+  "studio.templates.needsDesigner": {
+    "status": "mt",
+    "srcHash": "3d1c907a1fdb"
+  },
+  "studio.templates.newTab": {
+    "status": "mt",
+    "srcHash": "bf5b990386c7"
+  },
+  "studio.templates.note": {
+    "status": "mt",
+    "srcHash": "063e4767a0a4"
+  },
+  "studio.templates.off": {
+    "status": "mt",
+    "srcHash": "c199a79deea4"
+  },
+  "studio.templates.remix": {
+    "status": "src",
+    "srcHash": "eb322a59267d"
+  },
+  "studio.templates.remixFailed": {
+    "status": "mt",
+    "srcHash": "2ab82e1ab685"
+  },
+  "studio.templates.remixMissing": {
+    "status": "mt",
+    "srcHash": "139e4a76fc23"
+  },
+  "studio.templates.runHere": {
+    "status": "mt",
+    "srcHash": "2469ba63351f"
+  },
+  "studio.templates.stale": {
+    "status": "mt",
+    "srcHash": "c41b214f46b1"
+  },
+  "studio.templates.title": {
+    "status": "mt",
+    "srcHash": "f25b700ed9f0"
+  },
+  "studio.templates.turnOn": {
+    "status": "mt",
+    "srcHash": "cc4d3c366cb0"
+  },
+  "studio.templates.unreachable": {
+    "status": "mt",
+    "srcHash": "5b636ace0cac"
+  },
+  "studio.templates.vetoed": {
+    "status": "mt",
+    "srcHash": "4b808bc83c4e"
   },
   "studio.test.errorTitle": {
     "srcHash": "202caaa87055",

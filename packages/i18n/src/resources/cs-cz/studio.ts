@@ -3062,6 +3062,11 @@ export default {
       "body": "Posílejte zákazníkům krátké SMS z vlastního účtu Twilio nebo Telnyx.",
       "cta": "Otevřít SMS",
       "heading": "SMS"
+    },
+    "templatesCard": {
+      "heading": "Šablony",
+      "body": "Weby s trochou backendu, vytvořené v Adminiu. Remixujte jeden v Designeru a udělejte si ho po svém.",
+      "cta": "Otevřít šablony"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "Tato aplikace už měla zveřejněné texty, proto byly vaše dřívější texty přidány jako koncepty.",
       "failed": "Převzetí vašich dřívějších textů selhalo: {error}. Zkusí se znovu při příští aktualizaci."
     }
+  },
+  "templates": {
+    "title": "Šablony",
+    "note": "Šablony pocházejí z adminium.dev. Remixy jsou kopie: nikdy nedostávají aktualizace.",
+    "needsDesigner": "Remix vyžaduje Adminium Designer",
+    "runHere": "Na tomto serveru spusťte:",
+    "demo": "Živá ukázka",
+    "newTab": "(otevře se na nové kartě)",
+    "remix": "Remixovat",
+    "remixMissing": "Remixování na tomto serveru zatím není.",
+    "cantRead": "Šablony se nepodařilo načíst",
+    "loading": "Načítám šablony…",
+    "off": "Katalog šablon je na tomto serveru vypnutý.",
+    "vetoed": "Tento server nevolá do internetu, takže nemůže zobrazit šablony z adminium.dev.",
+    "turnOn": "Zapnout",
+    "empty": "Na adminium.dev zatím nejsou žádné šablony",
+    "emptyBody": "Zde se zobrazí šablony, které Adminium zkontroloval a schválil.",
+    "listLabel": "Šablony",
+    "stale": "adminium.dev není dostupný: toto je dříve uložený seznam.",
+    "remixFailed": "Remix se nespustil",
+    "unreachable": "adminium.dev není dostupný a zatím tu není uložený žádný seznam."
   }
 } as const;

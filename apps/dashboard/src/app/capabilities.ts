@@ -75,6 +75,8 @@ export interface SystemInfo {
    * and a hint is all anyone here is entitled to.
    */
   networkFeaturesAllowed: boolean;
+  /** This server has sites: Studio offers Templates. Absent from an older server. */
+  sites?: boolean;
   /**
    * The wizard's demo card: can this build seed the demo database?
    *

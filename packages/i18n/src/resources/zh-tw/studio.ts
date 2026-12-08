@@ -3062,6 +3062,11 @@ export default {
       "body": "用你自己的 Twilio 或 Telnyx 帳戶，傳送簡短的簡訊給顧客。",
       "cta": "開啟簡訊",
       "heading": "簡訊"
+    },
+    "templatesCard": {
+      "heading": "範本",
+      "body": "用 Adminium 製作、帶一點後端的網站。在 Designer 中重混一個，讓它成為你的。",
+      "cta": "開啟範本"
     }
   },
   "source": {
@@ -8015,5 +8020,26 @@ export default {
       "drafts": "此應用程式已有已發佈的文字，因此你先前的文字已新增為草稿。",
       "failed": "複製你先前的文字失敗：{error}。下次更新時會再試。"
     }
+  },
+  "templates": {
+    "title": "範本",
+    "note": "範本來自 adminium.dev。重混是副本：永遠不會收到更新。",
+    "needsDesigner": "重混需要 Adminium Designer",
+    "runHere": "在此伺服器上執行：",
+    "demo": "線上示範",
+    "newTab": "（在新分頁中開啟）",
+    "remix": "重混",
+    "remixMissing": "此伺服器尚不支援重混。",
+    "cantRead": "無法讀取範本",
+    "loading": "正在讀取範本…",
+    "off": "此伺服器已關閉範本目錄。",
+    "vetoed": "此伺服器不連線網際網路，因此無法列出 adminium.dev 的範本。",
+    "turnOn": "開啟",
+    "empty": "adminium.dev 上還沒有範本",
+    "emptyBody": "經 Adminium 審查並核准的範本將顯示在這裡。",
+    "listLabel": "範本",
+    "stale": "無法連線 adminium.dev：這是先前保存的清單。",
+    "remixFailed": "重混未能開始",
+    "unreachable": "無法連線 adminium.dev，這裡也還沒有保存的清單。"
   }
 } as const;

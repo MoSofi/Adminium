@@ -22,6 +22,7 @@
 import { useQuery, useQueryClient, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useActivityCount } from '../payments/activityApi.js';
+import { systemInfoQuery } from '../../app/capabilities.js';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote,
@@ -35,6 +36,7 @@ import {
   Globe2,
   HardDrive,
   Languages,
+  LayoutTemplate,
   ListChecks,
   Mail,
   MapPinned,
@@ -1680,6 +1682,8 @@ export interface StudioSettingsPageProps {
   onOpenLists: () => void;
   /** `/studio/add-ons`. */
   onOpenAddOns: () => void;
+  /** `/studio/templates`: the templates adminium.dev lists, on a server with sites. */
+  onOpenTemplates?: (() => void) | undefined;
   /** `/studio/payments`: payment services, ways to pay, the pay page. */
   onOpenPayments?: (() => void) | undefined;
   /** `/studio/shipping`: the carrier each app ships with, its key, label size and limits. */
@@ -1765,6 +1769,7 @@ function StudioSettingsHub({
   onOpenStorage,
   onOpenLists,
   onOpenAddOns,
+  onOpenTemplates,
   onOpenDocuments,
   onOpenPayments,
   onOpenShipping,
@@ -1780,6 +1785,8 @@ function StudioSettingsHub({
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const isSuperAdmin = bootstrap.roles.includes(SUPER_ADMIN_ROLE);
   const holds = (action: Parameters<typeof holdsSystemAction>[1]) => holdsSystemAction(bootstrap, action);
+  // Templates are a site's: the row shows only on a server with sites.
+  const sites = useQuery({ ...systemInfoQuery(), enabled: onOpenTemplates !== undefined }).data?.sites === true;
   // Only a server that runs a project folder answers; the row shows only then.
   const project = useQuery({ ...projectOverviewQuery(), enabled: isSuperAdmin && onOpenProject !== undefined });
   // Payments that still need a look: the same count as the Payments page's Activity tab.
@@ -1926,6 +1933,18 @@ function StudioSettingsHub({
             )}
             cta={t('studio:settingsHub.addOnsCard.cta', 'Open add-ons')}
             onOpen={onOpenAddOns}
+          />
+        ) : null}
+
+        {/* Templates (/studio/templates): adminium.dev's templates, to remix in the
+            Designer. Its routes check `system:manifests:manage`, as Add-ons'. */}
+        {holds('manifests.manage') && sites && onOpenTemplates !== undefined ? (
+          <LinkRow
+            icon={<LayoutTemplate />}
+            heading={t('studio:settingsHub.templatesCard.heading', 'Templates')}
+            body={t('studio:settingsHub.templatesCard.body', 'Sites with a little back end, made with Adminium. Remix one in the Designer and make it yours.')}
+            cta={t('studio:settingsHub.templatesCard.cta', 'Open templates')}
+            onOpen={onOpenTemplates}
           />
         ) : null}
 
