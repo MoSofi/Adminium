@@ -10,7 +10,8 @@
  * another project), and versions still work.
  *
  * Only what the Designer may write is recorded: the app's folder, `hooks/`
- * and `actions/`. Going back writes those files as they were and records
+ * and `actions/`. Never a site's published copy (`site/.published/`): only
+ * Publish changes what visitors get, so going back leaves it as it is. Going back writes those files as they were and records
  * that as a new version on top ("v5 · Back to v2"): the list only grows, and
  * data already in the database is kept.
  *
@@ -21,6 +22,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { DESIGNER_DIR, type DesignerSession } from './session-store.js';
+import { PUBLISHED_FOLDER, SITE_FOLDER } from '../sites/document.js';
 import { childEnvironment } from '../config/child-env.js';
 
 export interface Version {
@@ -124,6 +126,9 @@ export function createVersions(root: string, opts: { git?: string | null | (() =
   const indexFile = (sessionId: string): string => join(gitDir, `index-${sessionId}`);
   /** The folders a version holds, as they exist now. */
   const paths = (session: DesignerSession): string[] => [`apps/${session.appKey}`, 'hooks', 'actions'].filter((path) => existsSync(join(root, path)));
+  /** A site's published copy, which no version holds: what visitors get changes only with a Publish. */
+  const publishedOf = (session: DesignerSession): string => `apps/${session.appKey}/${SITE_FOLDER}/${PUBLISHED_FOLDER}`;
+  const isPublished = (session: DesignerSession, path: string): boolean => path === publishedOf(session) || path.startsWith(`${publishedOf(session)}/`);
 
   async function ensure(): Promise<void> {
     if (existsSync(join(gitDir, 'HEAD'))) return;
@@ -149,7 +154,7 @@ export function createVersions(root: string, opts: { git?: string | null | (() =
     const env = { GIT_INDEX_FILE: indexFile(session.id) };
     rmSync(indexFile(session.id), { force: true });
     const present = paths(session);
-    if (present.length > 0) await git(['add', '-A', '--', ...present], env);
+    if (present.length > 0) await git(['add', '-A', '--', ...present, `:(exclude)${publishedOf(session)}`], env);
     return (await git(['write-tree'], env)).trim();
   }
 
@@ -241,7 +246,11 @@ export function createVersions(root: string, opts: { git?: string | null | (() =
 
       // What the version holds, inside the jailed folders.
       const roots = [`apps/${session.appKey}`, 'hooks', 'actions'];
-      const listed = (await git(['ls-tree', '-r', '--name-only', target, '--', ...roots])).trim().split('\n').filter((line) => line !== '');
+      // A version recorded before the published copy was left out may hold one: it is never written back.
+      const listed = (await git(['ls-tree', '-r', '--name-only', target, '--', ...roots]))
+        .trim()
+        .split('\n')
+        .filter((line) => line !== '' && !isPublished(session, line));
       const keep = new Set(listed);
       for (const file of filesNow(session)) {
         if (!keep.has(file)) rmSync(join(root, file), { force: true });
@@ -253,7 +262,14 @@ export function createVersions(root: string, opts: { git?: string | null | (() =
         await git(['checkout-index', '--force', '--', ...listed], env);
         rmSync(env.GIT_INDEX_FILE, { force: true });
       } else if (n === 0 && session.createdApp) {
-        rmSync(join(root, 'apps', session.appKey), { recursive: true, force: true });
+        // The app as it was before the session: none. A published copy stays where it is, as visitors get it.
+        const app = join(root, 'apps', session.appKey);
+        if (existsSync(join(root, publishedOf(session)))) {
+          for (const entry of readdirSync(app)) if (entry !== SITE_FOLDER) rmSync(join(app, entry), { recursive: true, force: true });
+          for (const entry of readdirSync(join(app, SITE_FOLDER))) if (entry !== PUBLISHED_FOLDER) rmSync(join(app, SITE_FOLDER, entry), { recursive: true, force: true });
+        } else {
+          rmSync(app, { recursive: true, force: true });
+        }
       }
       if (!opts.record) return null;
       return record(session, (next) => `v${String(next)} · Back to v${String(n)}`);
@@ -266,7 +282,7 @@ export function createVersions(root: string, opts: { git?: string | null | (() =
       const names = (await git(['diff-tree', '-r', '--name-only', '--no-renames', '-z', `${last}^{tree}`, tree])).split('\0').filter((name) => name !== '');
       // What an app's own build wrote beside its source is no change of anyone's.
       const built = new RegExp(`^apps/${session.appKey}/dist(-|/|$)`, 'i');
-      return names.filter((name) => !built.test(name));
+      return names.filter((name) => !built.test(name) && !isPublished(session, name));
     },
   };
 }
