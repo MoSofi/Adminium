@@ -1,5 +1,9 @@
 # @adminium/tokens
 
+## 0.3.94
+
+No changes in this release.
+
 ## 0.3.93
 
 ## 0.3.93-rc.1

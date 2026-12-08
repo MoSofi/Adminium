@@ -1,5 +1,9 @@
 # @adminium/meta
 
+## 0.3.94
+
+No changes in this release.
+
 ## 0.3.93
 
 ### Patch Changes
