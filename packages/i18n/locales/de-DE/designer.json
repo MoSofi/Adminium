@@ -1649,7 +1649,12 @@
       "showPart": "{page} zeigen: {part}",
       "show": "Zeigen",
       "looked": "Ich habe sie mir angesehen",
-      "clears": "Das Veröffentlichen entfernt diese Markierungen."
+      "clears": "Das Veröffentlichen entfernt diese Markierungen.",
+      "done": "Veröffentlicht: Besucher sehen es jetzt.",
+      "missing": "Veröffentlichen gibt es auf diesem Server noch nicht.",
+      "stale": "Die Website hat sich beim Veröffentlichen geändert. Sieh sie dir noch einmal an und veröffentliche dann.",
+      "failed": "Konnte nicht veröffentlichen: {reason}",
+      "previewSoon": "Die veröffentlichte Fassung kann hier noch nicht gezeigt werden. Besucher sehen sie unter der Adresse der Website."
     },
     "preview": "Als Besucher ansehen",
     "cancel": "Abbrechen",

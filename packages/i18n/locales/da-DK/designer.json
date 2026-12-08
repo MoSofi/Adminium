@@ -1649,7 +1649,12 @@
       "showPart": "Vis {page}: {part}",
       "show": "Vis",
       "looked": "Jeg har set dem igennem",
-      "clears": "Udgivelsen fjerner disse mærker."
+      "clears": "Udgivelsen fjerner disse mærker.",
+      "done": "Udgivet: besøgende ser det nu.",
+      "missing": "Udgivelse findes ikke på denne server endnu.",
+      "stale": "Sitet ændrede sig under udgivelsen. Se det igen, og udgiv derefter.",
+      "failed": "Kunne ikke udgive: {reason}",
+      "previewSoon": "Den udgivne version kan ikke vises her endnu. Besøgende ser den på sitets adresse."
     },
     "preview": "Se som besøgende",
     "cancel": "Annuller",

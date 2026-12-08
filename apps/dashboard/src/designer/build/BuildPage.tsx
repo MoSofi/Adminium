@@ -83,6 +83,7 @@ import { useSessionEvents } from './useSessionEvents.js';
 import { VIEW_IDS, ViewSwitch, type BuildView } from './ViewSwitch.js';
 import { WorkArea } from './WorkArea.js';
 import { SkinWorkArea, skinWrites } from '../skin/SkinWorkArea.js';
+import { sitePublishedOf } from '../canvas/site/sitePublish.js';
 import { siteOpsOf } from './siteEvents.js';
 
 export { CHAT_WIDTH } from './barLevel.js';
@@ -132,6 +133,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
   const { events, loaded } = useSessionEvents(sessionId);
   const turns = useMemo(() => foldTurns(events), [events]);
   const siteOps = useMemo(() => siteOpsOf(events), [events]);
+  const sitePublished = useMemo(() => sitePublishedOf(events), [events]);
   const working = isWorking(turns);
   /** The folder taken by something done from a page (this one or another): a style change, going back, a hand save. */
   const held = useMemo(() => heldBy(events), [events]);
@@ -859,6 +861,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
               onStop={() => stop.mutate()}
               aiOps={siteOps}
               onSelected={setSelected}
+              {...(sitePublished !== undefined ? { publishedRev: sitePublished } : {})}
               {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}
             />
             </Suspense>

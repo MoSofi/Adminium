@@ -96,7 +96,11 @@ export function useSiteSave(store: SiteStore | null, delay = SITE_SAVE_DELAY_MS)
     timer.current = null;
     const document = waiting.current;
     const ops = waitingOps.current;
-    if (document === null || store === null) return;
+    if (document === null || store === null) {
+      // Nothing waits, but a write may still run: a Publish reads the rev after it.
+      await running.current;
+      return;
+    }
     waiting.current = null;
     waitingOps.current = [];
     setState('saving');

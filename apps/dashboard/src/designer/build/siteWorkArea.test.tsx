@@ -12,6 +12,10 @@
  *     the Agent tab talks about the selected element.
  *  5. The operations store sends a burst's operations with the rev it is based on, moves past the Designer's
  *     changes, keeps a failed write's operations for the next one, and calls a stale rev a conflict.
+ *  7. Publishing: "Not online yet" until the first Publish; the dialog lists the AI's marks and asks for "I've looked at
+ *     these", says what anyone can see and where forms go; its Publish clears the marks, waits for the save and
+ *     publishes that rev, then "Published · live to visitors" until the next change. A server without the route says
+ *     so; a refusal lists the site check's reasons; the latest `site-published` event counts as published.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
@@ -20,6 +24,7 @@ import { findNode, type SiteDocument } from '@adminium/site';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../app/api.js';
+import { AppToastProvider } from '../../pages/toasts.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import type { DesignerSession } from '../api.js';
 import type { AiChange } from '../canvas/site/SiteEditor.js';
@@ -36,6 +41,30 @@ let refuse = false;
 let sent: { baseRev: number; ops: readonly unknown[]; undo?: boolean }[] = [];
 /** The site route's answer; null: this server has no route yet (404). */
 let route: { document: SiteDocument; rev: number } | null = null;
+/** The publish route: what it answers; null: this server has none (404). */
+let publishReply: { rev: number } | ApiError | null = null;
+let published: { rev: number }[] = [];
+
+vi.mock('../../app/api.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../app/api.js')>();
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      get: async (path: string) => {
+        if (path === '/api/v1/sites/pizza') return { published: false, rev: null, anyone: [{ table: 'Menu items', columns: ['name', 'price'] }], formsInto: [{ table: 'Messages' }] };
+        return real.api.get(path);
+      },
+      post: async (path: string, body: unknown) => {
+        if (path !== '/api/v1/designer/sessions/s1/site/publish') return real.api.post(path, body);
+        if (publishReply === null) throw new real.ApiError(404, 'NOT_FOUND', 'Not found', null);
+        if (publishReply instanceof Error) throw publishReply;
+        published.push(body as { rev: number });
+        return { published: publishReply };
+      },
+    },
+  };
+});
 
 vi.mock('../api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api.js')>();
@@ -69,6 +98,7 @@ vi.mock('../api.js', async (importOriginal) => {
 
 const { readSite, SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
 const { useSiteSave } = await import('../canvas/site/siteSave.js');
+const { sitePublishedOf } = await import('../canvas/site/sitePublish.js');
 
 beforeAll(() => installTestI18n());
 beforeEach(() => {
@@ -77,17 +107,28 @@ beforeEach(() => {
   sent = [];
   refuse = false;
   route = null;
+  publishReply = null;
+  published = [];
 });
 
-const session = { id: 's1', kind: 'site' } as DesignerSession;
+const session = { id: 's1', kind: 'site', site: { appKey: 'pizza' } } as DesignerSession;
 
-function renderArea(more: { aiOps?: AiChange[]; agent?: boolean } = {}) {
+function renderArea(more: { aiOps?: AiChange[]; agent?: boolean; publishedRev?: number } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const draw = (aiOps: AiChange[] | undefined) => (
     <QueryClientProvider client={client}>
-      <div className="h-[800px]">
-        <SiteWorkArea session={session} working={false} turnsDone={0} {...(aiOps === undefined ? {} : { aiOps })} {...(more.agent === true ? { agent: <p>The chat</p> } : {})} />
-      </div>
+      <AppToastProvider>
+        <div className="h-[800px]">
+          <SiteWorkArea
+            session={session}
+            working={false}
+            turnsDone={0}
+            {...(aiOps === undefined ? {} : { aiOps })}
+            {...(more.agent === true ? { agent: <p>The chat</p> } : {})}
+            {...(more.publishedRev === undefined ? {} : { publishedRev: more.publishedRev })}
+          />
+        </div>
+      </AppToastProvider>
     </QueryClientProvider>
   );
   const view = render(draw(more.aiOps));
@@ -270,5 +311,94 @@ describe('the site route', () => {
     expect(sent[0]!.baseRev).toBe(7);
     expect(sent[0]!.ops).toEqual([{ op: 'set', target: { node: 'hero' }, key: 'ai' }]);
     expect(saves).toHaveLength(0);
+  });
+});
+
+describe('publishing', () => {
+  const bar = () => screen.getByRole('group', { name: 'Publishing' });
+  const publishIn = (where: HTMLElement) => within(where).getByRole('button', { name: 'Publish' });
+
+  it('clears the AI’s marks, waits for the save, and publishes that rev', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    publishReply = { rev: 5 };
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    expect(within(bar()).getByText('Not online yet')).toBeTruthy();
+    await user.click(publishIn(bar()));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('This site isn’t online yet. Publishing opens it to anyone who has the address.')).toBeTruthy();
+    expect(within(dialog).getByText('The AI changed 1 part since you last published')).toBeTruthy();
+    expect(await within(dialog).findByText('Anyone can see: Menu items: name, price')).toBeTruthy();
+    expect(within(dialog).getByText('Forms go into: Messages')).toBeTruthy();
+    expect((publishIn(dialog) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    await waitFor(() => expect(published).toEqual([{ rev: 5 }]));
+    // The marks were cleared as the person's change, saved before the publish.
+    expect(sent).toEqual([{ baseRev: 4, ops: [{ op: 'set', target: { node: 'hero' }, key: 'ai' }], undo: true }]);
+    expect(await screen.findByText('Published: visitors see it now.')).toBeTruthy();
+    await waitFor(() => expect(within(bar()).getByText('Published · live to visitors')).toBeTruthy());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows a marked part from the dialog', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(publishIn(bar()));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Show Home: / }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Selected: its mark's card is open.
+    expect(screen.getByRole('button', { name: 'Looks right' })).toBeTruthy();
+  });
+
+  it('says so where the server has no publish route yet', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(publishIn(bar()));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    expect(await screen.findByText('Publishing isn’t on this server yet.')).toBeTruthy();
+    expect(within(bar()).getByText('Not online yet')).toBeTruthy();
+  });
+
+  it('lists the site check’s reasons when the server refuses', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    publishReply = new ApiError(422, 'SITE_CHECK', 'The site has problems', null, { problems: [{ message: 'The Menu page has no title.' }] });
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(publishIn(bar()));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    expect(await screen.findByText('The Menu page has no title.')).toBeTruthy();
+    expect(screen.getByText('Not published. Fix these first:')).toBeTruthy();
+  });
+
+  it('reads the latest published rev from the session’s events', () => {
+    expect(sitePublishedOf([{ kind: 'text' }])).toBeUndefined();
+    expect(sitePublishedOf([{ kind: 'site-published', rev: 3 }, { kind: 'site-ops' }, { kind: 'site-published', rev: 6 }, { kind: 'site-published', rev: 'x' }])).toBe(6);
+  });
+
+  it('counts the latest site-published event, and a change after it is unpublished', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    const user = userEvent.setup();
+    renderArea({ publishedRev: 4 });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    expect(within(bar()).getByText('Published · live to visitors')).toBeTruthy();
+    // Its copy is not read here yet: Preview says where visitors see it, not that nothing is published.
+    await user.click(within(bar()).getByRole('button', { name: 'Preview as visitor' }));
+    expect(await screen.findByText('The published copy can’t be shown here yet. Visitors see it at the site’s address.')).toBeTruthy();
+    fireEvent.click(nodeIn('hero'));
+    await user.click(screen.getByRole('button', { name: 'Looks right' }));
+    expect(within(bar()).getByText('Unpublished changes')).toBeTruthy();
+    await waitFor(() => expect(sent).toHaveLength(1), { timeout: 3000 });
+    expect(within(bar()).getByText('Unpublished changes')).toBeTruthy();
   });
 });

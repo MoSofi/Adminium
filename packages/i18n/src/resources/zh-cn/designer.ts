@@ -1659,7 +1659,12 @@ export default {
       "showPart": "显示 {page}：{part}",
       "show": "显示",
       "looked": "我已查看过这些内容",
-      "clears": "发布会清除这些标记。"
+      "clears": "发布会清除这些标记。",
+      "done": "已发布：访客现在可以看到。",
+      "missing": "此服务器暂不支持发布。",
+      "stale": "发布时网站有了变化。请再看一遍，然后发布。",
+      "failed": "无法发布：{reason}",
+      "previewSoon": "这里暂时无法显示已发布的版本。访客可在网站地址看到它。"
     },
     "preview": "以访客身份预览",
     "cancel": "取消",

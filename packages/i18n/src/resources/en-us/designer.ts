@@ -1659,7 +1659,12 @@ export default {
       "showPart": "Show {page}: {part}",
       "show": "Show",
       "looked": "I’ve looked at these",
-      "clears": "Publishing clears these marks."
+      "clears": "Publishing clears these marks.",
+      "done": "Published: visitors see it now.",
+      "missing": "Publishing isn’t on this server yet.",
+      "stale": "The site changed while publishing. Look again, then publish.",
+      "failed": "Couldn’t publish: {reason}",
+      "previewSoon": "The published copy can’t be shown here yet. Visitors see it at the site’s address."
     },
     "preview": "Preview as visitor",
     "cancel": "Cancel",

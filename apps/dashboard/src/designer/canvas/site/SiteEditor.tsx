@@ -19,7 +19,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, Crosshair, Eye, Sparkles, Undo2, X } from 'lucide-react';
 import { SiteView, type SiteSlots } from '@adminium/site/render';
-import { findNode, wordText, type SiteDocument, type SiteNode, type SiteOp, type SitePicture, type SitePrimitive } from '@adminium/site';
+import { findNode, nodesOf, wordText, type SiteDocument, type SiteNode, type SiteOp, type SitePicture, type SitePrimitive } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import { nodeChip } from '../Frames.js';
@@ -35,12 +35,31 @@ import { useCanvasRows, type ReadRows } from './canvasRows.js';
 import { InsertSection } from './InsertSection.js';
 import { builtInSections, insertSectionOps, sectionEntry, type LibrarySection } from './sectionLibrary.js';
 
+/** An AI mark the Publish dialog lists: what it is, and Show, which goes to it. */
+export interface MarkedPart {
+  id: string;
+  label: string;
+  onShow: () => void;
+}
+
+export interface SiteTopBarActions {
+  onPreview: () => void;
+  previewing: boolean;
+  marks: readonly { page: string; parts: readonly MarkedPart[] }[];
+  clearMarks: () => boolean;
+}
+
 export interface SiteEditorProps {
   document: SiteDocument;
   language: string;
   scheme?: 'light' | 'dark';
-  /** Bar 1 and the publish toolbar; `onPreview` opens Preview as visitor. */
-  topBar: (actions: { onPreview: () => void; previewing: boolean }) => ReactNode;
+  /**
+   * Bar 1 and the publish toolbar; `onPreview` opens Preview as visitor. The
+   * AI's marks, by page, are what the Publish dialog asks the person to look
+   * at; `clearMarks` takes every one off as the person's change (Publishing
+   * clears these marks).
+   */
+  topBar: (actions: SiteTopBarActions) => ReactNode;
   status: ReactNode;
   /** A Designer turn runs. */
   locked?: boolean;
@@ -226,6 +245,37 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
     );
   };
 
+  // The AI's marks by where they sit: each page by its title, then the header and footer.
+  const marks: { page: string; parts: MarkedPart[] }[] = [];
+  for (const place of nodesOf(document)) {
+    if (place.node.ai !== true) continue;
+    const home = place.home;
+    const where =
+      'chrome' in home
+        ? home.chrome === 'header'
+          ? t('designer:canvas.layers.header', 'Header')
+          : t('designer:canvas.layers.footer', 'Footer')
+        : (() => {
+            const title = document.pages.find((one) => one.id === home.page)?.title;
+            return title === undefined ? home.page : wordText(document, title, props.language);
+          })();
+    const part: MarkedPart = {
+      id: place.node.id,
+      label: nodeChip(place.node),
+      onShow: () => {
+        if ('page' in home) setPage(home.page);
+        view.select(place.node.id);
+      },
+    };
+    const group = marks.find((one) => one.page === where);
+    if (group === undefined) marks.push({ page: where, parts: [part] });
+    else group.parts.push(part);
+  }
+  const clearMarks = (): boolean => {
+    const ops: SiteOp[] = marks.flatMap((group) => group.parts.map((part): SiteOp => ({ op: 'set', target: { node: part.id }, key: 'ai' })));
+    return ops.length === 0 || doc.apply(ops).ok;
+  };
+
   const published = props.published ?? null;
   const previewArea =
     preview && published !== null
@@ -273,6 +323,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           else setPreview((now) => !now);
         },
         previewing: previewArea !== null,
+        marks,
+        clearMarks,
       })}
       status={props.status}
       readOnly={props.readOnly === true}

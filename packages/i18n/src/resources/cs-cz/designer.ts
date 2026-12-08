@@ -1659,7 +1659,12 @@ export default {
       "showPart": "Ukázat {page}: {part}",
       "show": "Ukázat",
       "looked": "Prohlédl(a) jsem si je",
-      "clears": "Zveřejnění tyto značky odstraní."
+      "clears": "Zveřejnění tyto značky odstraní.",
+      "done": "Zveřejněno: návštěvníci to teď vidí.",
+      "missing": "Zveřejňování na tomto serveru zatím není.",
+      "stale": "Web se během zveřejňování změnil. Podívejte se znovu a pak zveřejněte.",
+      "failed": "Nepodařilo se zveřejnit: {reason}",
+      "previewSoon": "Zveřejněnou verzi tu zatím nelze ukázat. Návštěvníci ji vidí na adrese webu."
     },
     "preview": "Zobrazit jako návštěvník",
     "cancel": "Zrušit",

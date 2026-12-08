@@ -13431,6 +13431,14 @@
     "status": "mt",
     "srcHash": "fa6fe04a9985"
   },
+  "designer.canvas.publish.done": {
+    "status": "mt",
+    "srcHash": "1185132afd3f"
+  },
+  "designer.canvas.publish.failed": {
+    "status": "mt",
+    "srcHash": "f73ed2efc2ab"
+  },
   "designer.canvas.publish.firstDesc": {
     "status": "mt",
     "srcHash": "378f6a8dbb23"
@@ -13447,9 +13455,17 @@
     "status": "mt",
     "srcHash": "77291fa8bdd2"
   },
+  "designer.canvas.publish.missing": {
+    "status": "mt",
+    "srcHash": "146cb3fc6985"
+  },
   "designer.canvas.publish.never": {
     "status": "mt",
     "srcHash": "a89053094dd1"
+  },
+  "designer.canvas.publish.previewSoon": {
+    "status": "mt",
+    "srcHash": "f492f436d5b9"
   },
   "designer.canvas.publish.publish": {
     "status": "mt",
@@ -13478,6 +13494,10 @@
   "designer.canvas.publish.showPart": {
     "status": "mt",
     "srcHash": "64335e508ce6"
+  },
+  "designer.canvas.publish.stale": {
+    "status": "mt",
+    "srcHash": "d926338b54a1"
   },
   "designer.canvas.publish.title": {
     "status": "mt",

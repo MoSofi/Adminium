@@ -1659,7 +1659,12 @@ export default {
       "showPart": "Afficher {page} : {part}",
       "show": "Afficher",
       "looked": "Je les ai regardées",
-      "clears": "La publication efface ces marques."
+      "clears": "La publication efface ces marques.",
+      "done": "Publié : les visiteurs le voient maintenant.",
+      "missing": "La publication n’est pas encore disponible sur ce serveur.",
+      "stale": "Le site a changé pendant la publication. Regardez à nouveau, puis publiez.",
+      "failed": "Impossible de publier : {reason}",
+      "previewSoon": "La version publiée ne peut pas encore être affichée ici. Les visiteurs la voient à l’adresse du site."
     },
     "preview": "Voir comme un visiteur",
     "cancel": "Annuler",
