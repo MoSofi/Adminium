@@ -459,6 +459,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'column.name',
   // A self-made app's icon: stored with its manifest and drawn on its page (apps/save, studio/apps).
   'app.icon',
+  // A remix's credit: stored with its manifest, read by Studio's update lookup (routes/apps) and the Designer.
+  'app.remix',
   'table.exclude',
   'table.switchedOff',
   'relation.label',
