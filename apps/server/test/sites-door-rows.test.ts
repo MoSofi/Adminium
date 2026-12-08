@@ -207,6 +207,48 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     }
   });
 
+  it.skipIf(!available)('reads one row by its id, within the entry\'s filters', async () => {
+    await installed();
+    await serve(siteSide(`r-${dialect}`, true));
+    const listed = (await get('products?limit=3')).json().rows as { id: number; name: string }[];
+    const apple = listed.find((row) => row.name === 'Apple cake')!;
+    const one = await door.inject({ method: 'GET', url: `/x/sites/api/shop/row/products/${String(apple.id)}` });
+    expect(one.statusCode, one.body).toBe(200);
+    expect(one.json()).toEqual({ state: 'live', row: apple });
+    // The hidden product, an id that does not parse and one that is not there: one "not available".
+    const hidden = Number((await h.rows("SELECT id FROM shop_products WHERE name = 'Staff lunch'"))[0]!['id']);
+    for (const id of [String(hidden), 'abc', '999999']) {
+      const answer = await door.inject({ method: 'GET', url: `/x/sites/api/shop/row/products/${id}` });
+      expect(answer.statusCode, id).toBe(404);
+      expect(answer.json(), id).toMatchObject({ state: 'unavailable' });
+    }
+  });
+
+  it.skipIf(!available)('groups the rows by a column it shows, and draws a board by an enum\'s values', async () => {
+    await installed();
+    await serve(siteSide(`g-${dialect}`, true));
+    const ask = (kind: string, query: string) => door.inject({ method: 'GET', url: `/x/sites/api/shop/${kind}/products?${query}` });
+    const grouped = (body: { groups: { value: string | null; rows: { name: string }[] }[] }) => body.groups.map((group) => [group.value, group.rows.map((row) => row.name)]);
+    // One page of the rows (the entry's longest, three), grouped: nothing beyond the rows shown.
+    expect(grouped((await ask('groups', 'by=category')).json())).toEqual([
+      ['bread', ['Brioche', 'Rye loaf']],
+      ['cake', ['Apple cake']],
+    ]);
+    // A board keeps every stage, an empty one too, in the app's order.
+    await h.rows("UPDATE shop_products SET category = 'bread' WHERE name LIKE '%cake'");
+    expect(grouped((await ask('board', 'by=category')).json())).toEqual([
+      ['bread', ['Apple cake', 'Brioche', 'Carrot cake']],
+      ['cake', []],
+    ]);
+    expect(grouped((await ask('groups', `by=category&q=cake`)).json())).toEqual([['bread', ['Apple cake', 'Carrot cake']]]);
+    // Only by a column it shows; a board only by an enum.
+    for (const [kind, query] of [['groups', 'by=shown'], ['board', 'by=name'], ['groups', `by=category&where=${encodeURIComponent(JSON.stringify({ column: 'shown', op: 'eq', value: false }))}`]] as const) {
+      const answer = await ask(kind, query);
+      expect(answer.statusCode, `${kind} ${query}`).toBe(400);
+      expect(answer.json()).toEqual({ state: 'refused' });
+    }
+  });
+
   it.skipIf(!available)('says "not available" for an entry not opened to the site, an unpublished site and sites off', async () => {
     await installed();
     await serve(siteSide(`c-${dialect}`, true));

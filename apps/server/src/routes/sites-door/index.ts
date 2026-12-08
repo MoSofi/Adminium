@@ -34,11 +34,15 @@ import { z } from 'zod';
 
 import type { HostedSurface } from '../../cli/surfaces-root.js';
 import { collectFilterColumns, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
-import type { SnapshotView } from '../../crud/identifiers.js';
+import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { wallTimesAsInstants } from '../../crud/instants.js';
-import { runList } from '../../crud/list.js';
+import { runList, type ListParams } from '../../crud/list.js';
+import { parseRecordId } from '../../crud/records.js';
+import type { Row } from '../../crud/mask.js';
+import { combinePredicates } from '../../public-api/claim.js';
 import { ValidationFailedError } from '../../errors.js';
 import { mandatoryAt } from '../../public-api/relative-filters.js';
+import type { CompiledResource } from '../../public-api/scope.js';
 import { shopperAsks } from '../../public-api/shopper.js';
 import type { Switches } from '../../public-api/switches.js';
 import type { SiteScopes } from '../../sites/scope.js';
@@ -116,91 +120,175 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
       },
     );
 
-    app.get(
-      `${SITES_API}/:app/rows/:entry`,
-      {
-        config: { rateLimitBucket: 'pages-door' },
-        schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), entry: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/) }), querystring: rowsQuery },
-      },
-      async (request, reply) => {
-        if (!(await open(request))) return unavailable(reply);
-        // Only a published site's own app reads: an app with no published site has no door.
-        const dir = siteAppDir(request.params.app);
-        if (dir === null || (await publishedSite(dir)) === null) return unavailable(reply);
-        const scope = await deps.scopes.scopeFor(request.params.app).catch(() => null);
-        const opened = scope?.tables.get(request.params.entry);
-        if (scope === null || scope === undefined || opened === undefined) return unavailable(reply);
-        const { resource } = opened;
-        const view = await deps.viewFor(scope.connectionId);
-        let table;
-        try {
-          table = view?.table(opened.tableId);
-        } catch {
-          table = undefined;
-        }
-        if (view === null || table === undefined) return unavailable(reply);
-        for (const setting of resource.requireSetting) {
-          if (!(await deps.switches.isOn(scope.connectionId, setting.table, setting.column, setting.in))) return unavailable(reply);
-        }
+    /** The entry's table and what it shows, for a published site's own app; a reply when it answers nothing. */
+    async function entryOf(request: FastifyRequest, reply: FastifyReply, appKey: string, entry: string) {
+      if (!(await open(request))) return unavailable(reply);
+      // Only a published site's own app reads: an app with no published site has no door.
+      const dir = siteAppDir(appKey);
+      if (dir === null || (await publishedSite(dir)) === null) return unavailable(reply);
+      const scope = await deps.scopes.scopeFor(appKey).catch(() => null);
+      const opened = scope?.tables.get(entry);
+      if (scope === null || scope === undefined || opened === undefined) return unavailable(reply);
+      const view = await deps.viewFor(scope.connectionId);
+      let table: ResolvedTable | undefined;
+      try {
+        table = view?.table(opened.tableId);
+      } catch {
+        table = undefined;
+      }
+      if (view === null || table === undefined) return unavailable(reply);
+      for (const setting of opened.resource.requireSetting) {
+        if (!(await deps.switches.isOn(scope.connectionId, setting.table, setting.column, setting.in))) return unavailable(reply);
+      }
+      let handle;
+      try {
+        handle = await deps.data(scope.connectionId);
+      } catch {
+        return unavailable(reply);
+      }
+      return { scope, resource: opened.resource, enums: opened.enums, view, table, handle };
+    }
+    type Opened = Exclude<Awaited<ReturnType<typeof entryOf>>, FastifyReply>;
 
-        const q = request.query;
-        const shopper = resource.shopper ?? null;
-        let where: string | undefined;
-        if (q.where !== undefined) {
-          let parsed: RecordFilter;
-          try {
-            parsed = parseWhereParam(q.where);
-          } catch {
-            return reply.status(400).send(REFUSED);
-          }
-          if (collectFilterColumns(parsed).some((column) => !resource.filterable.has(column)) || (shopper !== null && !shopperAsks(parsed, shopper.ops))) return reply.status(400).send(REFUSED);
-          where = q.where;
-        }
-        if (q.q !== undefined && q.q.length > 0 && (resource.searchable.length === 0 || [...q.q.trim()].length < SHOPPER_SEARCH_MIN)) return reply.status(400).send(REFUSED);
-        if (q.order !== undefined) {
-          const named = q.order.split(',').map((part) => (part.split('.')[0] ?? '').trim());
-          if (named.some((column) => column === '' || !resource.orderable.has(column))) return reply.status(400).send(REFUSED);
-        }
-        if (q.offset !== undefined && q.offset > SHOPPER_OFFSET_MOST) return reply.status(400).send(REFUSED);
-
-        let handle;
+    /** A visitor's question within the entry's own lists, or null for one it does not take. */
+    function asked(resource: CompiledResource, q: z.infer<typeof rowsQuery>): { where?: string; q?: string } | null {
+      const shopper = resource.shopper ?? null;
+      const out: { where?: string; q?: string } = {};
+      if (q.where !== undefined) {
+        let parsed: RecordFilter;
         try {
-          handle = await deps.data(scope.connectionId);
+          parsed = parseWhereParam(q.where);
         } catch {
-          return unavailable(reply);
+          return null;
         }
-        const mandatory = mandatoryAt(resource.where, table, scope.timezone);
-        if (q.offset !== undefined && q.cursor !== undefined) return reply.status(400).send(REFUSED);
-        let result;
-        try {
-          result = await runList({
+        if (collectFilterColumns(parsed).some((column) => !resource.filterable.has(column)) || (shopper !== null && !shopperAsks(parsed, shopper.ops))) return null;
+        out.where = q.where;
+      }
+      if (q.q !== undefined && q.q.length > 0) {
+        if (resource.searchable.length === 0 || [...q.q.trim()].length < SHOPPER_SEARCH_MIN) return null;
+        out.q = q.q;
+      }
+      return out;
+    }
+
+    /** The rows read through the entry, with one more mandatory condition when asked; null when the reader refuses the question. */
+    async function read(found: Opened, params: ListParams, more: RecordFilter | null = null): Promise<{ rows: Row[]; next: string | null } | null> {
+      const { resource, view, table, handle, scope } = found;
+      const fixed = mandatoryAt(resource.where, table, scope.timezone);
+      const mandatory = combinePredicates(fixed, more) ?? more;
+      try {
+        const result = await runList({
           db: handle.db,
           view,
           table,
-          params: {
-            ...(where === undefined ? {} : { where }),
-            ...(q.q === undefined || q.q.length === 0 ? {} : { q: q.q }),
-            ...(q.order !== undefined ? { order: q.order } : resource.defaultOrder === null ? {} : { order: resource.defaultOrder }),
-            limit: Math.min(q.limit ?? resource.defaultLimit, resource.limit),
-            // Paged by cursor (the first page an empty one) unless an offset is asked.
-            ...(q.offset === undefined ? { cursor: q.cursor ?? '' } : { offset: q.offset }),
-            count: 'none',
-          },
+          params: { ...params, count: 'none' },
           // A stranger never reads a masked column: the entry's columns are the boundary, masking the second line.
           canReadPii: false,
           dialect: handle.dialect,
           ...(mandatory === null ? {} : { mandatory }),
           exposeColumns: resource.expose,
           searchColumns: resource.searchable,
-          });
-        } catch (error) {
-          // A cursor the server did not write, a page it cannot page by: refused, as any other question outside the lists.
-          if (error instanceof ValidationFailedError) return reply.status(400).send(REFUSED);
-          throw error;
+        });
+        return { rows: result.data.map((row) => wallTimesAsInstants(row, table.columns, handle.dialect)), next: result.cursor?.next ?? null };
+      } catch (error) {
+        // A cursor the server did not write, a page it cannot page by: refused, as any other question outside the lists.
+        if (error instanceof ValidationFailedError) return null;
+        throw error;
+      }
+    }
+
+    const entryParams = z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), entry: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/) });
+
+    app.get(
+      `${SITES_API}/:app/rows/:entry`,
+      { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams, querystring: rowsQuery } },
+      async (request, reply) => {
+        const found = await entryOf(request, reply, request.params.app, request.params.entry);
+        if ('statusCode' in found) return found;
+        const q = request.query;
+        const { resource } = found;
+        const question = asked(resource, q);
+        if (question === null) return reply.status(400).send(REFUSED);
+        if (q.order !== undefined) {
+          const named = q.order.split(',').map((part) => (part.split('.')[0] ?? '').trim());
+          if (named.some((column) => column === '' || !resource.orderable.has(column))) return reply.status(400).send(REFUSED);
         }
-        const rows = result.data.map((row) => wallTimesAsInstants(row, table.columns, handle.dialect));
-        return reply.send({ state: 'live', rows, next: result.cursor?.next ?? null });
+        if ((q.offset !== undefined && q.offset > SHOPPER_OFFSET_MOST) || (q.offset !== undefined && q.cursor !== undefined)) return reply.status(400).send(REFUSED);
+        const page = await read(found, {
+          ...question,
+          ...(q.order !== undefined ? { order: q.order } : resource.defaultOrder === null ? {} : { order: resource.defaultOrder }),
+          limit: Math.min(q.limit ?? resource.defaultLimit, resource.limit),
+          // Paged by cursor (the first page an empty one) unless an offset is asked.
+          ...(q.offset === undefined ? { cursor: q.cursor ?? '' } : { offset: q.offset }),
+        });
+        if (page === null) return reply.status(400).send(REFUSED);
+        return reply.send({ state: 'live', rows: page.rows, next: page.next });
       },
     );
+
+    /*
+     * ONE ROW, by the id at the end of a page's address: the list with the key
+     * as one more mandatory condition and a page of one, as the public API's
+     * one-row read is built on its list. A row outside the entry's filters, an
+     * id that does not parse and no such row are one "not available".
+     */
+    app.get(
+      `${SITES_API}/:app/row/:entry/:id`,
+      { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams.extend({ id: z.string().min(1).max(200) }) } },
+      async (request, reply) => {
+        const found = await entryOf(request, reply, request.params.app, request.params.entry);
+        if ('statusCode' in found) return found;
+        let pk: Row;
+        try {
+          pk = parseRecordId(found.table, request.params.id);
+        } catch {
+          return unavailable(reply);
+        }
+        // A number key asked by words is no row: never sent to a database that would refuse it.
+        const numbers = found.table.primaryKey.filter((column) => ['integer', 'bigint'].includes(found.table.columns.get(column)?.logicalType ?? ''));
+        if (numbers.some((column) => typeof pk[column] !== 'number' || !Number.isSafeInteger(pk[column]))) return unavailable(reply);
+        const byKey = Object.entries(pk).map(([column, value]) => ({ column, op: 'eq', value }) as RecordFilter);
+        const page = await read(found, { limit: 1 }, byKey.length === 1 ? (byKey[0] as RecordFilter) : { and: byKey });
+        const row = page?.rows[0];
+        if (row === undefined) return unavailable(reply);
+        return reply.send({ state: 'live', row });
+      },
+    );
+
+    /*
+     * ROWS GROUPED, or IN COLUMNS (a board, read-only): by one column the
+     * entry shows, over one page of the rows its filters reach (the entry's
+     * own longest), in the entry's order within each group. Nothing is counted
+     * beyond the rows shown. A board's columns are its enum's values in their
+     * own order, the empty ones too; groups are the values found, in order.
+     */
+    const groupedQuery = rowsQuery.pick({ where: true, q: true }).extend({ by: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/) });
+    for (const kind of ['groups', 'board'] as const) {
+      app.get(
+        `${SITES_API}/:app/${kind}/:entry`,
+        { config: { rateLimitBucket: 'pages-door' }, schema: { hide: true, params: entryParams, querystring: groupedQuery } },
+        async (request, reply) => {
+          const found = await entryOf(request, reply, request.params.app, request.params.entry);
+          if ('statusCode' in found) return found;
+          const { resource, enums } = found;
+          const by = request.query.by;
+          const values = enums.get(by) ?? null;
+          if (!resource.expose.includes(by) || (kind === 'board' && values === null)) return reply.status(400).send(REFUSED);
+          const question = asked(resource, request.query);
+          if (question === null) return reply.status(400).send(REFUSED);
+          const order = [`${by}.asc`, ...(resource.defaultOrder === null ? [] : [resource.defaultOrder])].join(',');
+          const page = await read(found, { ...question, order, limit: resource.limit });
+          if (page === null) return reply.status(400).send(REFUSED);
+          const grouped = new Map<string, Row[]>();
+          if (kind === 'board') for (const value of values ?? []) grouped.set(value, []);
+          for (const row of page.rows) {
+            const key = row[by] === null || row[by] === undefined ? '' : String(row[by]);
+            if (!grouped.has(key)) grouped.set(key, []);
+            grouped.get(key)!.push(row);
+          }
+          return reply.send({ state: 'live', by, groups: [...grouped].map(([value, rows]) => ({ value: value === '' ? null : value, rows })) });
+        },
+      );
+    }
   };
 }

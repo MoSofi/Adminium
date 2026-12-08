@@ -28,6 +28,8 @@ export interface SiteTable {
   entry: string;
   tableId: string;
   resource: CompiledResource;
+  /** The values of each enum column of the table, in the order the app declares them (a board's columns). */
+  enums: ReadonlyMap<string, readonly string[]>;
 }
 
 /** What one installed site app's site may read. */
@@ -89,7 +91,7 @@ export function createSiteScopes(deps: SiteScopesDeps) {
     if (model === null || view === null) return scope;
     const snapshot = tableIdModelOf(model);
     const names = await appTablesRepo(deps.meta).realNames(connectionId, appKey);
-    const found: { entry: string; tableId: string; ref: string }[] = [];
+    const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
     const resources = [];
     for (const entry of entries as readonly PublicAccessEntry[]) {
       const real = names[entry.table];
@@ -104,7 +106,9 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       const ref = refOf(entry.table);
       const definition = siteEntryDefinition(manifest, entry, ref, table.id, resolved.primaryKey);
       resources.push(definitionToResource(ref, definition, ['GET'], resolved));
-      found.push({ entry: entry.table, tableId: table.id, ref });
+      const declared = manifest.requiredSchema?.tables.find((one) => one.ref === entry.table)?.columns ?? [];
+      const enums = new Map(declared.flatMap((column) => (column.type === 'enum' && Array.isArray(column.enum) ? [[column.ref, [...column.enum]] as const] : [])));
+      found.push({ entry: entry.table, tableId: table.id, ref, enums });
     }
     if (resources.length === 0) return scope;
     // A connection with no zone reads on UTC, as the pages do, rather than the site going dark.
@@ -118,7 +122,7 @@ export function createSiteScopes(deps: SiteScopesDeps) {
     }, inherited);
     for (const one of found) {
       const resource = compiled.byRef.get(one.ref);
-      if (resource !== undefined) tables.set(one.entry, { entry: one.entry, tableId: one.tableId, resource });
+      if (resource !== undefined) tables.set(one.entry, { entry: one.entry, tableId: one.tableId, resource, enums: one.enums });
     }
     return { ...scope, timezone: compiled.timezone };
   }
