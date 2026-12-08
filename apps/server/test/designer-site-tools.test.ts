@@ -136,12 +136,61 @@ describe('set_element', () => {
     sitesOn();
     const { call } = harness(root);
     const before = siteBytes();
-    await refuses(call('set_element', { element: { id: 'x', kind: 'divider' }, into: 'nowhere' }), '"nowhere" is no section or container of the site', before);
+    await refuses(call('set_element', { element: { id: 'x', kind: 'divider' }, into: 'nowhere' }), 'There is no "nowhere" on the site: give "into" as the id of a section or container it has.', before);
+    await refuses(call('set_element', { element: { id: 'x', kind: 'divider' }, into: 'hero-title' }), '"hero-title" is a text, which holds no elements: give "into" as the id of a section or another container.', before);
+    await refuses(call('set_element', { element: { id: 'x', kind: 'divider' } }), 'Give "into": the id of the section or container the element goes in.', before);
+    // An element to add with an element to change, as a model once called it: both named, and which to give.
+    await refuses(
+      call('set_element', { page: 'home', id: 'hero', element: { id: 'about', kind: 'text', as: 'paragraph', text: 'about.lead' }, at: 1 }),
+      '"id" ("hero") names an element to change with "set", and "element" ("about") is one to add: give one of them. To add it, give "into" (the id of the section or container it goes in) and no "id"; to change "hero", give "set" and no "element".',
+      before,
+    );
+    // A section is add_section's.
+    await refuses(call('set_element', { element: { id: 'about', kind: 'section', children: [] }, into: 'hero' }), '"about" is a section: add_section puts a section on a page (or makes it the header or footer).', before);
     await refuses(call('set_element', { element: { id: 'x' }, into: 'contact' }), 'Give the "element" an "id" and a "kind"', before);
     await refuses(call('set_element', {}), 'Give "id" and "set" to change an element', before);
     await refuses(call('set_element', { id: 'hero-title', set: { level: 9 } }), 'Not changed', before);
     await refuses(call('set_element', { id: 'gone', set: { level: 2 } }), 'Not changed', before);
     await refuses(call('set_element', { words: { 'hero.title': 'Hallo' }, language: 'de' }), 'not one of the site\'s languages', before);
+  });
+});
+
+describe('add_section', () => {
+  it('names what the site does not know, a part short of its settings, and a look that is not one', async () => {
+    sitesOn();
+    const { call } = harness(root);
+    const before = siteBytes();
+    // A menu with "links", as a model once wrote it: the key is named, with the menu's own.
+    await refuses(
+      call('add_section', { place: 'header', section: { id: 'site-header', kind: 'section', children: [{ id: 'main-nav', kind: 'nav', links: [{ label: 'nav.home', link: { kind: 'page', page: 'home' } }] }] } }),
+      '- header.children.0.links: a nav has no "links"; its own keys are pages, beside id, kind, name, ai, origin, motion, style, tablet, phone',
+      before,
+    );
+    await refuses(
+      call('add_section', { page: 'home', section: { id: 'visit', kind: 'section', children: [{ id: 'visit-hours', kind: 'part', part: 'opening-hours' }] } }),
+      '- pages.0.sections.2.children.0.settings: a part needs "settings": { key: value }. opening-hours takes hours (a site setting\'s key, needed)',
+      before,
+    );
+    await refuses(
+      call('add_section', { place: 'header', section: { id: 'site-header', kind: 'section', children: [{ id: 'nav-home', kind: 'button', label: 'hero.action', link: { kind: 'page', page: 'home' }, look: 'quiet' }] } }),
+      'look is one of primary, secondary, plain',
+      before,
+    );
+    // With what it was told, each lands.
+    expect((await call('add_section', { place: 'header', section: { id: 'site-header', kind: 'section', children: [{ id: 'main-nav', kind: 'nav', pages: ['home'] }] } })).isError).toBeUndefined();
+    const placed = await call('add_section', { page: 'home', section: { id: 'visit', kind: 'section', children: [{ id: 'visit-hours', kind: 'part', part: 'opening-hours', settings: { hours: 'opening_hours' } }] } });
+    expect(placed.isError, placed.content).toBeUndefined();
+  });
+
+  it('tells in its description, and place_part in its, what a part takes and what a button looks like', () => {
+    const tools = createSiteTools({ root, version: SITE_KEY_FLOOR }, KEY);
+    const described = (name: string) => tools.find((tool) => tool.name === name)!.description;
+    expect(described('add_section')).toContain('a button\'s look: primary, secondary, plain');
+    expect(described('add_section')).toContain('A part in it is {"id", "kind": "part", "part", "settings"}, settings as place_part lists');
+    expect(described('place_part')).toContain(
+      "The parts and their settings (* needed): opening-hours: hours* (site setting's key); title, note (word key); layout (list|table). price-list: entry* (entry's name); name*, price*, group, description (column); currency (currency code); title, note (word key). where-we-are: address* (site setting's key); title, note (word key); mapLink (true|false). booking-request: entry* (entry's name); date*, time*, name*, contact*, people, note (column); title, submit*, done* (word key).",
+    );
+    expect(described('set_element')).toContain('(a section itself: add_section)');
   });
 });
 
@@ -189,7 +238,7 @@ describe('place_part', () => {
     const { call } = harness(root);
     const before = siteBytes();
     await refuses(call('place_part', { id: 'map', part: 'map', settings: {}, into: 'contact' }), 'Give "part": one of opening-hours', before);
-    await refuses(call('place_part', { id: 'hours', part: 'opening-hours', settings: {}, into: 'contact' }), 'opening-hours needs the settings hours', before);
+    await refuses(call('place_part', { id: 'hours', part: 'opening-hours', settings: {}, into: 'contact' }), "opening-hours needs the settings hours. It takes hours (a site setting's key, needed), title (a word key), note (a word key), layout (list or table).", before);
     await refuses(call('place_part', { id: 'hours', part: 'opening-hours', settings: { hours: 'opening_hours' }, into: 'nowhere' }), 'Give "into"', before);
     await refuses(call('place_part', { id: 'hero-title', settings: { hours: 'opening_hours' } }), '"hero-title" is a text, not a part', before);
     await refuses(call('place_part', { id: 'hours', part: 'opening-hours', settings: { hours: 'opening_hours', layout: 'grid' }, into: 'contact' }), 'Not changed', before);

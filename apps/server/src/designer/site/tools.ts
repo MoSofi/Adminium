@@ -30,7 +30,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 
 import { compareSemver, SITE_KEY, SITE_KEY_FLOOR } from '@adminium/manifest';
-import { findNode, PART_SPECS, SITE_CAPS, SITE_PART_NAMES, type SiteDocument, type SiteOp, type SitePartName, type SiteTheme, type Word } from '@adminium/site';
+import { findNode, PART_SPECS, partSettingsInWords, SITE_BUTTON_LOOKS, SITE_CAPS, SITE_PART_NAMES, type SiteDocument, type SiteOp, type SitePartName, type SiteTheme, type Word } from '@adminium/site';
 
 import { checkApp } from '../../project/apps/check-app.js';
 import { appDir } from '../../project/apps/read-app.js';
@@ -51,6 +51,9 @@ export interface SiteToolsDeps {
   /** The canvas's render reports; this server's own when left out. */
   rendered?: SiteRenderedReports;
 }
+
+/** What a part's setting holds, in brief. */
+const PART_SETTING_BRIEF: Record<string, string> = { setting: "site setting's key", entry: "entry's name", column: 'column', word: 'word key', currency: 'currency code', switch: 'true|false' };
 
 /** The release that reads a `page-board`. */
 const BOARD_FLOOR = '0.3.28';
@@ -197,7 +200,17 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
 
   // ── the tools ──────────────────────────────────────────────────────────────
 
-  const NODE = 'A node of the site\'s document as the format writes it, with an "id" of your own (letters, digits, - and _), its "kind" and its keys; its words are word keys, given in "words".';
+  const NODE = 'An element as the format writes it: an "id" of your own, its "kind" and its keys; its words as word keys, given in "words".';
+  /** Each part with its settings in brief, for place_part: what each holds, a needed one marked "*". */
+  const PARTS = SITE_PART_NAMES.map((part) => {
+    const spec = PART_SPECS[part];
+    const groups = new Map<string, string[]>();
+    for (const [key, setting] of Object.entries(spec.settings)) {
+      const what = setting.kind === 'choice' ? setting.values.join('|') : PART_SETTING_BRIEF[setting.kind];
+      groups.set(what, [...(groups.get(what) ?? []), `${key}${spec.required.includes(key) ? '*' : ''}`]);
+    }
+    return `${part}: ${[...groups].map(([what, keys]) => `${keys.join(', ')} (${what})`).join('; ')}`;
+  }).join('. ');
   const WORDS = { type: 'object', description: 'Word key → text, in the site\'s language (or "language"): {"hero.title": "Fresh bread every morning"}. null takes a word away.', additionalProperties: true };
 
   const tools: DesignerTool[] = [
@@ -226,7 +239,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     },
     {
       name: 'add_section',
-      description: `Add a section to a page ("page": its id; "at": its place, else the end), or make it the site's "place": "header" or "footer" (it replaces the one there). "section": ${NODE} Its kind is "section", with "children".`,
+      description: `Add a section to a page ("page": its id; "at": its place, else the end), or make it the site's "place": "header" or "footer" (it replaces the one there). "section": ${NODE} Its kind is "section", with "children". A part in it is {"id", "kind": "part", "part", "settings"}, settings as place_part lists; a button's look: ${SITE_BUTTON_LOOKS.join(', ')}.`,
       inputSchema: {
         type: 'object',
         properties: { page: { type: 'string' }, place: { type: 'string', enum: ['header', 'footer'] }, at: { type: 'integer', minimum: 0 }, section: { type: 'object' }, words: WORDS, language: { type: 'string' } },
@@ -251,7 +264,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     },
     {
       name: 'set_element',
-      description: `Change an element, or add one. To change: "id" (a node's id; or "page" for a page's own keys) and "set": key → value, null takes the key away (style, look, level, link, picture…; never "id", "kind" or "children"). To add: "element" (${NODE}) into "into" (the id of a section or another container), at "at". "words" for its words.`,
+      description: `Change an element's keys, or add an element inside a section or container (a section itself: add_section). To change: "id" (an element's id; or "page" for a page's own keys) and "set": key → value, null takes the key away (style, look, level, link, picture…; never "id", "kind" or "children"). To add: "element" (${NODE}) and "into" (its section or container's id), at "at"; no "id". "words" for its words.`,
       inputSchema: {
         type: 'object',
         properties: { id: { type: 'string' }, page: { type: 'string' }, set: { type: 'object' }, element: { type: 'object' }, into: { type: 'string' }, at: { type: 'integer', minimum: 0 }, words: WORDS, language: { type: 'string' } },
@@ -266,10 +279,22 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         if ('problem' in words) return refused(words.problem, 'The site was not changed');
         const element = input['element'];
         if (isRecord(element)) {
-          const into = str(input, 'into') ?? '';
-          const count = childrenCount(document, into);
-          if (count === null) return refused(`"${into.slice(0, 40)}" is no section or container of the site: give "into" as one's id.`, 'Nothing added');
           if (typeof element['id'] !== 'string' || typeof element['kind'] !== 'string') return refused('Give the "element" an "id" and a "kind".', 'Nothing added');
+          if (element['kind'] === 'section') return refused(`"${element['id'].slice(0, 40)}" is a section: add_section puts a section on a page (or makes it the header or footer). set_element adds only elements inside a section or another container.`, 'Nothing added');
+          const into = str(input, 'into');
+          if (into === null) {
+            const id = str(input, 'id');
+            return refused(
+              id === null
+                ? 'Give "into": the id of the section or container the element goes in.'
+                : `"id" ("${id.slice(0, 40)}") names an element to change with "set", and "element" ("${element['id'].slice(0, 40)}") is one to add: give one of them. To add it, give "into" (the id of the section or container it goes in) and no "id"; to change "${id.slice(0, 40)}", give "set" and no "element".`,
+              'Nothing added',
+            );
+          }
+          const found = findNode(document, into);
+          if (found === null) return refused(`There is no "${into.slice(0, 40)}" on the site: give "into" as the id of a section or container it has.`, 'Nothing added');
+          const count = childrenCount(document, into);
+          if (count === null) return refused(`"${into.slice(0, 40)}" is a ${found.node.kind}, which holds no elements: give "into" as the id of a section or another container.`, 'Nothing added');
           return change(ctx, document, [...words.ops, { op: 'insert', into: { node: into }, index: indexIn(input, count), item: element as never }], `Added ${element['id']}`, `Added the ${element['kind']} "${element['id']}" to "${into}".`);
         }
         const set = isRecord(input['set']) ? input['set'] : {};
@@ -394,7 +419,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     },
     {
       name: 'place_part',
-      description: `Place one of Adminium's own parts ("part": ${SITE_PART_NAMES.join(', ')}) with its "settings", as an element "id" into "into" at "at"; or change the settings of one already there ("id"). Its word settings name word keys given in "words".`,
+      description: `Place one of Adminium's own parts ("part") with its "settings", as an element "id" into "into" (a section or container) at "at"; or change the settings of one already there ("id"). Word keys given in "words". The parts and their settings (* needed): ${PARTS}.`,
       inputSchema: {
         type: 'object',
         properties: { id: { type: 'string' }, part: { type: 'string', enum: [...SITE_PART_NAMES] }, settings: { type: 'object' }, into: { type: 'string' }, at: { type: 'integer', minimum: 0 }, words: WORDS, language: { type: 'string' } },
@@ -421,7 +446,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         const count = childrenCount(document, into);
         if (count === null) return refused('Give "into": the id of the section or container the part goes in.', 'No part placed');
         const missing = PART_SPECS[part as SitePartName].required.filter((key) => settings[key] === undefined);
-        if (missing.length > 0) return refused(`${part} needs the settings ${missing.join(', ')}.`, 'No part placed');
+        if (missing.length > 0) return refused(`${part} needs the settings ${missing.join(', ')}. It takes ${partSettingsInWords(part as SitePartName)}.`, 'No part placed');
         return change(ctx, document, [...words.ops, { op: 'insert', into: { node: into }, index: indexIn(input, count), item: { id, kind: 'part', part, settings } as never }], `Placed ${part}`, `Placed ${part} as "${id}".`);
       },
     },
