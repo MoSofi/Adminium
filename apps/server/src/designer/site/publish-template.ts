@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * "PUBLISH AS TEMPLATE" IN A SITE SESSION (plan 88 T2(a)).
+ * "PUBLISH AS TEMPLATE" IN A SITE SESSION.
  *
  * A site app's folder becomes a template package: check, describe, pack.
  *

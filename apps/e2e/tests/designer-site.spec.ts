@@ -337,7 +337,7 @@ test('Publish as template checks the site, saves its package, and the next one i
 });
 
 test('a landing page on the canvas: an editor changes and keeps it, a reader only reads it', () => {
-  test.fixme(true, 'waits for the Pages add-on to mount host.app.LandingCanvas (add-on repo, outside stage 1)');
+  test.fixme(true, 'waits for the Pages add-on to mount host.app.LandingCanvas (in the add-ons repo)');
   // Once it mounts: an editor opens a landing page in the Pages add-on, changes its heading on the
   // canvas and sees "Saved"; a reader opens the same page, finds the canvas read-only (no Publish,
   // no editing frame) with the editor's heading; both swept by axe, light and dark.
