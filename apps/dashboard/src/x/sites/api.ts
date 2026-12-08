@@ -18,3 +18,67 @@ export async function fetchSite(app: string): Promise<XSite> {
   const body = (await response.json()) as XSite;
   return response.status === 404 ? { state: 'unavailable', business: (body as { business: XBusiness }).business, accent: (body as { accent: string }).accent } : body;
 }
+
+/** A row as the door sends it: the columns its entry selects. */
+export type DoorRow = Record<string, unknown>;
+
+/** What a data read answers: the rows, or null when the door has none to give (closed, refused, or busy). */
+async function read<T>(path: string): Promise<T | null> {
+  const response = await fetch(path, { credentials: 'omit', headers: { accept: 'application/json' } });
+  if (response.status === 404 || response.status === 400 || response.status === 429) return null;
+  if (!response.ok) throw new XApiError(response.status);
+  return (await response.json()) as T;
+}
+
+const at = (app: string): string => `/x/sites/api/${encodeURIComponent(app)}`;
+
+/** A site entry's rows, a page of them (`/rows/<entry>`). */
+export async function fetchRows(app: string, entry: string, limit?: number): Promise<DoorRow[] | null> {
+  const body = await read<{ rows: DoorRow[] }>(`${at(app)}/rows/${encodeURIComponent(entry)}${limit === undefined ? '' : `?limit=${String(limit)}`}`);
+  return body?.rows ?? null;
+}
+
+/** A site entry's rows by a column, in that column's order (`/groups` or, by an enum's stages, `/board`). */
+export async function fetchGrouped(app: string, kind: 'groups' | 'board', entry: string, by: string): Promise<DoorRow[] | null> {
+  const body = await read<{ groups: { rows: DoorRow[] }[] }>(`${at(app)}/${kind}/${encodeURIComponent(entry)}?by=${encodeURIComponent(by)}`);
+  return body === null ? null : body.groups.flatMap((group) => group.rows);
+}
+
+/** One row of a site entry, by its id (`/row/<entry>/<id>`). */
+export async function fetchRow(app: string, entry: string, id: string): Promise<DoorRow | null> {
+  const body = await read<{ row: DoorRow }>(`${at(app)}/row/${encodeURIComponent(entry)}/${encodeURIComponent(id)}`);
+  return body?.row ?? null;
+}
+
+/** What a site form's fields offer: each choice's values (`/forms/<element>`). */
+export async function fetchSiteForm(app: string, element: string): Promise<{ choices: Record<string, readonly (string | number | boolean)[]> } | null> {
+  return read(`${at(app)}/forms/${encodeURIComponent(element)}`);
+}
+
+/** The human check for a site form, solved when Send is pressed. */
+export async function fetchSiteFormChallenge(app: string, element: string): Promise<{ id: string; salt: string; difficulty: number }> {
+  const response = await fetch(`${at(app)}/forms/${encodeURIComponent(element)}/challenge`, { credentials: 'omit', headers: { accept: 'application/json' } });
+  if (!response.ok) throw new XApiError(response.status);
+  return (await response.json()) as { id: string; salt: string; difficulty: number };
+}
+
+export type SiteFormReply =
+  | { state: 'sent' }
+  | { state: 'refused'; errors: Record<string, string> }
+  | { state: 'too-many' }
+  | { state: 'busy' }
+  | { state: 'proof' }
+  | { state: 'unavailable' };
+
+/** A visitor's form, with the solved check (`POST /forms/<element>`). */
+export async function postSiteForm(app: string, element: string, payload: { values: Record<string, string | number | boolean | null>; website: string }, proof: string): Promise<SiteFormReply> {
+  const response = await fetch(`${at(app)}/forms/${encodeURIComponent(element)}`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { accept: 'application/json', 'content-type': 'application/json', 'x-adminium-proof': proof },
+    body: JSON.stringify(payload),
+  });
+  if (response.status === 404) return { state: 'unavailable' };
+  if (response.status >= 500) throw new XApiError(response.status);
+  return (await response.json()) as SiteFormReply;
+}

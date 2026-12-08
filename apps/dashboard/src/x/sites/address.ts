@@ -3,13 +3,15 @@
  * A site's addresses: which site this page is and where its addresses start
  * (the two metas the server writes in its head, `sites/serve.ts`), the
  * address after that base, the page an address shows (the home page at the
- * site's root and at its own address; the "not found" page, or none, for any
- * other), and the path of a page (after the base, each part encoded).
+ * site's root and at its own address; a page holding one row, at its own
+ * address and the row's id after it; the "not found" page, or none, for any
+ * other), and the path of a page or of a row's page (after the base, each
+ * part encoded).
  *
  * The `/x/` entry only notices the first meta (`../route.ts`): all of this is
  * the site's chunk, so a form's page carries none of it.
  */
-import type { SiteDocument } from '@adminium/site';
+import { nodesOf, type SiteDocument } from '@adminium/site';
 
 /** What the server wrote in a site page's head: which site, and where its addresses start. */
 export interface SiteHead {
@@ -34,10 +36,30 @@ export function addressOf(head: SiteHead, path: string): string | null {
   }
 }
 
+/** Whether a page draws one row, by the id at the end of its address. */
+function holdsRow(document: SiteDocument, page: string): boolean {
+  for (const place of nodesOf(document)) if ('page' in place.home && place.home.page === page && place.node.kind === 'row') return true;
+  return false;
+}
+
+/**
+ * The page this address shows, and the row's id when it is a row's page
+ * (`<page>/<id>`); null when no page and no "not found" page answers it.
+ */
+export function placeAt(document: SiteDocument, address: string): { page: string; row: string | null } | null {
+  const home = document.home ?? document.pages[0]?.id ?? null;
+  if (address === '') return home === null ? null : { page: home, row: null };
+  const exact = document.pages.find((page) => page.address === address);
+  if (exact !== undefined) return { page: exact.id, row: null };
+  const cut = address.lastIndexOf('/');
+  const owner = cut <= 0 ? undefined : document.pages.find((page) => page.address === address.slice(0, cut) && holdsRow(document, page.id));
+  if (owner !== undefined && cut < address.length - 1) return { page: owner.id, row: address.slice(cut + 1) };
+  return document.notFound === undefined ? null : { page: document.notFound, row: null };
+}
+
 /** The id of the page this address shows, or null when no page and no "not found" page answers it. */
 export function pageAt(document: SiteDocument, address: string): string | null {
-  if (address === '') return document.home ?? document.pages[0]?.id ?? null;
-  return document.pages.find((page) => page.address === address)?.id ?? document.notFound ?? null;
+  return placeAt(document, address)?.page ?? null;
 }
 
 /** The path of a page of the site, by its id; null for an id the site has not. */
@@ -46,4 +68,11 @@ export function pagePath(document: SiteDocument, base: string, id: string): stri
   const page = document.pages.find((one) => one.id === id);
   if (page === undefined) return null;
   return `${base}/${page.address.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** The path of a row's page: the page's own, then the row's id. */
+export function rowPath(document: SiteDocument, base: string, id: string, row: string): string | null {
+  const page = document.pages.find((one) => one.id === id);
+  if (page === undefined) return null;
+  return `${base}/${page.address.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(row)}`;
 }

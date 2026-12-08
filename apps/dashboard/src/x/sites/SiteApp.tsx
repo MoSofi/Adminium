@@ -14,9 +14,14 @@
  * between pages are plain addresses on this site: each opens as a page load,
  * which the server answers with the same bundle.
  *
- * Not yet here, each with its own task: pictures (the site door's pictures),
- * rows, a form, and the visitor banner (which waits for the door to say "Per
- * visitor" applies, as the pages door does).
+ * ITS DATA: once the document is in, every data element the page draws
+ * reads its rows from the door (`./data.ts`); a row's page is its page's own
+ * address with the row's id after it. ITS FORMS are drawn as real controls
+ * and sent through the door (`./SiteForm.tsx`).
+ *
+ * Not yet here, each with its own task: pictures (the site door's pictures)
+ * and the visitor banner (which waits for the door to say "Per visitor"
+ * applies, as the pages door does).
  *
  * A site that is not there, not published, or closed, and an address that no
  * page and no "not found" page answers: "This page isn't available.", in the
@@ -26,6 +31,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
 import { pageHead, pickLanguage, type SiteDocument } from '@adminium/site';
+import type { SiteRow } from '@adminium/site/render';
 import { pageToDraw, SiteView } from '@adminium/site/render';
 import '@adminium/site/site.css';
 
@@ -34,7 +40,9 @@ import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { fetchSite, type XSite } from './api.js';
-import { addressOf, pageAt, pagePath, siteHeadOf, type SiteHead } from './address.js';
+import { addressOf, pagePath, placeAt, rowPath, siteHeadOf, type SiteHead } from './address.js';
+import { needsOf, priceListKey, readNeeds, type SiteData } from './data.js';
+import { SiteForm } from './SiteForm.js';
 
 const NOBODY: XBusiness = { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
 
@@ -43,13 +51,13 @@ function wanted(route: Extract<XRoute, { kind: 'site' }>): string[] {
   return [route.lang, ...(navigator.languages ?? [navigator.language])].filter((one): one is string => typeof one === 'string' && one !== '');
 }
 
-/** The page to draw and its language, or null when the address shows nothing. */
-export function siteShown(document: SiteDocument, address: string, languages: readonly string[]): { page: string; language: string } | null {
-  const id = pageAt(document, address);
-  if (id === null) return null;
-  const page = pageToDraw(document, id);
+/** The page to draw, the row it shows (on a row's page) and its language, or null when the address shows nothing. */
+export function siteShown(document: SiteDocument, address: string, languages: readonly string[]): { page: string; row: string | null; language: string } | null {
+  const place = placeAt(document, address);
+  if (place === null) return null;
+  const page = pageToDraw(document, place.page);
   if (page === null) return null;
-  return { page: page.id, language: pickLanguage(document, languages) };
+  return { page: page.id, row: page.id === place.page ? place.row : null, language: pickLanguage(document, languages) };
 }
 
 /** Which site, and the address on it; null when the head names none or the path is not on it. */
@@ -64,6 +72,7 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
   const [place] = useState(() => placeOf(route.path));
   const [data, setData] = useState<XSite | null>(place === null ? { state: 'unavailable', business: NOBODY, accent: '' } : null);
   const [failed, setFailed] = useState(false);
+  const [rows, setRows] = useState<SiteData>(new Map());
 
   async function load(): Promise<void> {
     if (place === null) return;
@@ -77,6 +86,8 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
           const head = pageHead(next.document, page, shown.language);
           document.title = head.title;
           document.documentElement.lang = head.language;
+          // The page's data, read beside the drawing: each element is drawn as its rows come.
+          void readNeeds(place.head.app, needsOf(next.document, shown.page), shown.row).then(setRows);
         }
       } else if (next.business.name !== '') {
         document.title = next.business.name;
@@ -101,7 +112,19 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
         language={shown.language}
         mode="visitor"
         scheme="light"
-        slots={{ pageHref: (id) => pagePath(site, place.head.base, id) }}
+        slots={{
+          pageHref: (id) => pagePath(site, place.head.base, id),
+          rowHref: (id, row: SiteRow) => (row.id.startsWith('#') ? null : rowPath(site, place.head.base, id, row.id)),
+          rows: (element) => {
+            const held = rows.get('id' in element ? element.id : priceListKey(element.entry));
+            return Array.isArray(held) ? held : null;
+          },
+          row: (element) => {
+            const held = rows.get(element.id);
+            return held === undefined || held === null || Array.isArray(held) ? null : held;
+          },
+          form: (element, words) => ('entry' in element ? <SiteForm app={place.head.app} element={element} words={words} language={shown.language} /> : null),
+        }}
       />
     );
   }
