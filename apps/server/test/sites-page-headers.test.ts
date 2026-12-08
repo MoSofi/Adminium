@@ -103,7 +103,7 @@ describe('a site\'s page through the whole server', () => {
 
   /** The `/x/` headers, for the host the page was asked on. */
   function strangers(res: { headers: Record<string, unknown> }, host: string): void {
-    expect(res.headers['content-security-policy']).toBe(xContentPolicy(`http://${host}`));
+    expect(res.headers['content-security-policy']).toBe(xContentPolicy(`http://${host}`, [], { siteFonts: true }));
     expect(res.headers['cross-origin-opener-policy']).toBe('same-origin');
     expect(res.headers['referrer-policy']).toBe('no-referrer');
     expect(res.headers['x-content-type-options']).toBe('nosniff');

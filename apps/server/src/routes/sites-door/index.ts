@@ -60,6 +60,7 @@ import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import type { HostedSurface } from '../../cli/surfaces-root.js';
+import type { FileStore } from '../../files/store.js';
 import type { RecordWriteService, WriteTarget } from '../../crud/write-service.js';
 import { privacyNoticeReady } from '../../privacy/business.js';
 import { capKey } from '../../public-api/anonymous-caps.js';
@@ -90,6 +91,7 @@ import { normalizeHost } from '../../security/csrf.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { X_PREFIX } from '../x-door/prefix.js';
 import { letGo, strangerDoor } from '../x-door/stranger.js';
+import { registerSiteMedia } from './media.js';
 
 export interface SitesDoorDeps {
   meta: MetaDb;
@@ -117,6 +119,8 @@ export interface SitesDoorDeps {
   cache?: SiteReadCache | undefined;
   /** Tests: a lower ceiling than {@link SITE_READS_A_MINUTE}. */
   readsAMinute?: number;
+  /** Where files are kept: a row's picture is read from it; absent, no row shows one. */
+  storage?: FileStore | undefined;
   /** The server's secret: a form's human check and its limits are keyed under it. */
   secret: string;
   /** The writes a site's form makes, as every stranger's row is made. */
@@ -227,7 +231,9 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     });
     /** The requests answered with a working copy: framed by this host alone, never kept. */
     const previewing = new WeakSet<FastifyRequest>();
-    xDoorHeaders(app, { framed: framedPageOf([]), websites: async () => [], previewing: (request) => previewing.has(request) });
+    /** The answers that are a picture or a face: they keep their own policy and cache time. */
+    const files = new WeakSet<FastifyRequest>();
+    xDoorHeaders(app, { framed: framedPageOf([]), websites: async () => [], previewing: (request) => previewing.has(request), ownHeaders: (request) => files.has(request) });
 
     async function unavailable(reply: FastifyReply): Promise<FastifyReply> {
       return reply.status(404).send({ state: 'unavailable', ...(await strangerBusiness(deps.meta)) });
@@ -591,5 +597,8 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         }
       },
     );
+
+    // Its pictures and fonts: only what the published copy names, or a row's picture through its entry (`media.ts`).
+    registerSiteMedia(app, { meta: deps.meta, storage: deps.storage, api: SITES_API, open, siteAppDir, unavailable, entryOf, files });
   };
 }

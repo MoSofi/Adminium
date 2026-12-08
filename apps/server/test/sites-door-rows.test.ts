@@ -197,6 +197,17 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
     expect(names((await get('products?q=cake')).json())).toEqual(['Apple cake', 'Carrot cake']);
   });
 
+  it.skipIf(!available)('shows a row\'s picture only through a column its entry shows as one', async () => {
+    await installed();
+    await serve(siteSide(`pic-${dialect}`, true));
+    // `name` is shown, but not as a picture; `nothing` is no column; a row of no entry is none.
+    for (const url of ['products/1/name/file_01ARZ3NDEKTSV4RRFFQ69G5FAV', 'products/1/nothing/file_01ARZ3NDEKTSV4RRFFQ69G5FAV', 'staff/1/name/file_01ARZ3NDEKTSV4RRFFQ69G5FAV']) {
+      const got = await door.inject({ method: 'GET', url: `/x/sites/api/shop/pictures/${url}` });
+      expect(got.statusCode, url).toBe(404);
+      expect(got.json(), url).toMatchObject({ state: 'unavailable' });
+    }
+  });
+
   it.skipIf(!available)('tells Studio what anyone can see of a site, and nothing of an app that is not one', async () => {
     await installed();
     const surface = siteSide(`studio-${dialect}`, true);

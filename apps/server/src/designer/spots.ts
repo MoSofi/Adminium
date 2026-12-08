@@ -172,7 +172,12 @@ export function parseSpots(text: string): { spots: SpotEntry[]; problems: string
 
 /** An app's spots, in order; none when it has no `spots.json` or the file does not read. */
 export function readSpots(root: string, key: string): SpotEntry[] {
-  const file = join(appDir(root, key), ...SPOTS_FILE.split('/'));
+  return readSpotsIn(appDir(root, key));
+}
+
+/** The spots of the app whose folder this is (a project's app, or an installed one), as {@link readSpots}. */
+export function readSpotsIn(folder: string): SpotEntry[] {
+  const file = join(folder, ...SPOTS_FILE.split('/'));
   if (!existsSync(file)) return [];
   try {
     return parseSpots(readFileSync(file, 'utf8')).spots;
@@ -265,9 +270,14 @@ export function writeCredits(root: string, key: string, credits: readonly Pictur
  * bytes are a PNG, JPEG, WebP or GIF. Null for anything else.
  */
 export function readPictureFile(root: string, key: string, path: unknown, under: string = PICTURES_DIR): { path: string; absolute: string; bytes: Buffer; mime: string } | null {
+  return readPictureIn(appDir(root, key), path, under);
+}
+
+/** A picture file of the app whose folder this is, read by the rules of {@link readPictureFile}. */
+export function readPictureIn(appFolder: string, path: unknown, under: string = PICTURES_DIR): { path: string; absolute: string; bytes: Buffer; mime: string } | null {
   const clean = cleanPicturePath(path);
   if (clean === null) return null;
-  const folder = join(appDir(root, key), ...under.split('/'));
+  const folder = join(appFolder, ...under.split('/'));
   const target = join(folder, ...clean.split('/'));
   try {
     if (!existsSync(target) || lstatSync(target).isSymbolicLink()) return null;

@@ -4,7 +4,8 @@
  *
  * The package is what `routes/apps` unpacks: `manifest.json` at its root (the
  * manifest as ONE document, whichever form the folder writes it in), each
- * built side as `staff/` and `customer/`, and `seeds/` for the sample data.
+ * built side as `staff/` and `customer/`, `seeds/` for the sample data, and
+ * a site app's published site with its faces and pictures (`site-files.ts`).
  * It is written by the same tar writer that repacks an installed app, so it is
  * the one archive shape the server's reader accepts.
  *
@@ -27,6 +28,7 @@ import { CliError } from '../../cli/exit.js';
 import type { AppCheck } from './check-app.js';
 import { SOURCE_DIR, readAppSource } from './pack-source.js';
 import { appPath } from './read-app.js';
+import { copySiteFiles } from './site-files.js';
 import type { BuiltSide } from './side-build.js';
 
 /** The most the upload route takes; a package over it is refused here, where it can be said why. */
@@ -104,6 +106,9 @@ export async function packApp(check: AppCheck, sides: readonly BuiltSide[], opts
       mkdirSync(join(staging, 'seeds'));
       cpSync(seeds, join(staging, 'seeds'), { recursive: true });
     }
+
+    // A site app's site as visitors get it: the published copy (never the working one), its faces and its pictures.
+    copySiteFiles(check.folder.dir, staging, { working: false });
 
     // The app's own folder, without what runs: what another server copies in to keep editing it.
     const source = readAppSource(check.folder.dir);
