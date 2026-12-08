@@ -440,7 +440,7 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
     try {
       mkdirSync(join(dir, 'apps', 'repairs'), { recursive: true });
       const jail = createJail(dir, 'repairs');
-      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css'];
+      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css', 'apps/repairs/site/site.json', 'apps/repairs/site/pictures/spots.json'];
       const scope = enterScope(dir, 'repairs');
       for (const path of paths) expect(() => jail.write(path, 'x'), path).toThrow(JailError);
       expect(scope.tripped()).toBe(true);
@@ -470,6 +470,8 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
         ['emails.json', { outbox: { table: 'mail' } }],
         ['emails.json', { textTemplates: [{ key: 'repairs-ready', name: 'Ready', locales: { 'en-US': { body: 'Your repair is ready.' } } }] }],
         ['saved.json', { payments: { links: [] } }],
+        // A rule's text goes to a number the row holds: never staff.
+        ['automations.json', [{ key: 'ready', graph: { nodes: [{ id: 'a', kind: 'action', action: { kind: 'text', templateKey: 'repairs-ready', to: { kind: 'field', column: 'phone' } } }] } }]],
       ];
       for (const [file, content] of grows) {
         writeFileSync(join(parts, file), JSON.stringify(content));
@@ -483,6 +485,32 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
       expect(reachRefusal(dir, 'repairs')).not.toBeNull();
       scope.end();
       expect(reachRefusal(dir, 'repairs')).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a site is public reach: its working copy and its published one, each its own mark', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'adminium-scope-'));
+    try {
+      const app = join(dir, 'apps', 'repairs');
+      mkdirSync(join(app, 'manifest'), { recursive: true });
+      writeFileSync(join(app, 'manifest', 'app.json'), JSON.stringify({ kind: 'app', key: 'repairs', frontends: [{ side: 'staff', kind: 'none' }] }));
+      // An empty site folder draws nothing.
+      mkdirSync(join(app, 'site', '.published'), { recursive: true });
+      expect([...publicReach(dir, 'repairs')].filter((mark) => mark.startsWith('site:'))).toEqual([]);
+      const scope = enterScope(dir, 'repairs');
+      writeFileSync(join(app, 'site', 'site.json'), '{}');
+      expect(publicReach(dir, 'repairs').has('site:document')).toBe(true);
+      expect(reachRefusal(dir, 'repairs')).toContain('site:document');
+      scope.end();
+      // The person's own start of it is kept, as an apply is: what is published next is new again.
+      recordApplied(dir, 'repairs');
+      const next = enterScope(dir, 'repairs');
+      expect(reachRefusal(dir, 'repairs')).toBeNull();
+      writeFileSync(join(app, 'site', '.published', 'site.json'), '{}');
+      expect(reachRefusal(dir, 'repairs')).toContain('site:published');
+      next.end();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
