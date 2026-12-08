@@ -858,6 +858,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/setup/state': noRows('First-run setup.'),
   'POST /api/v1/setup/super-admin': noRows('First-run setup.'),
   'POST /api/v1/setup/token': noRows('First-run setup.'),
+  // --- /sites
+  'GET /api/v1/sites/:app': noRows('What a site\'s published copy opens to anyone: its tables and columns by name, never a row.'),
   // --- /storage
   'GET /api/v1/storage/destinations': noRows('Where files are kept.'),
   'POST /api/v1/storage/destinations': noRows('Where files are kept.'),
@@ -904,6 +906,10 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/workspaces/:id/save': rows('system', 'A save reads the rows the person chose, as the system, only once their own read, export and whole-table reach on each table are checked.'),
   'GET /api/v1/workspaces/save/:id/file': noRows('A saved workspace file packed again from the apps\' kept files: no source row is read.'),
   'PUT /api/v1/teams/:id/members/:userId': noRows('Teams and who leads them: people, not rows.'),
+  // --- /templates
+  'GET /api/v1/templates/catalog': noRows('The site templates list kept from the catalog, and its switch: no source row.'),
+  'PUT /api/v1/templates/catalog': noRows('One server setting turning the site templates list on or off: no source row.'),
+  'GET /api/v1/templates/catalog/:key/:version': noRows('One listed site template, read from the catalog: no source row.'),
   // --- /users
   'GET /api/v1/users': noRows('Staff accounts and their roles.'),
   'POST /api/v1/users': noRows('Staff accounts and their roles.'),
