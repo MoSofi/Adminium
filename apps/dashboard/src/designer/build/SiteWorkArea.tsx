@@ -7,26 +7,53 @@
  * Designer's changes come as `site-ops` events they are drawn as they arrive
  * (and kept on the Designer's own Undo), so the file is not read again.
  * The chat sits in the canvas's Agent tab.
+ *
+ * The site is read from the session's site route (`{document, rev}`) and
+ * kept through its operations route; a server without them yet gives the
+ * file, kept as a file. Data elements read their rows through the session's
+ * rows route; a read that fails draws sample rows.
  */
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { parseSite, type SiteOp } from '@adminium/site';
 
 import { t } from '../../i18n/t.js';
-import { designerApi, designerKeys, type DesignerSession } from '../api.js';
+import { designerApi, type DesignerSession } from '../api.js';
 import { BTN_SEC } from '../canvas/PublishBar.js';
 import { SiteEditor, type AiChange } from '../canvas/site/SiteEditor.js';
-import { fileStore, useSiteSave, type SiteSaveState } from '../canvas/site/siteSave.js';
+import type { ReadRows } from '../canvas/site/canvasRows.js';
+import { fileStore, opsStore, useSiteSave, type SiteSaveState, type SiteStore } from '../canvas/site/siteSave.js';
 
 /** Where a site session keeps its site, in the app's folder. */
 export const SITE_PATH = /(^|\/)site\/site\.json$/;
 
+/** The most rows the session's rows read gives. */
+export const SITE_ROWS_MAX = 50;
+
+/** The site as read: from the site session's route (with its rev), or from its file where the server has no route yet. */
+export type SiteRead = { from: 'route'; document: unknown; rev: number; tag: string } | { from: 'file'; document: string; path: string; hash: string; tag: string };
+
+export async function readSite(id: string): Promise<SiteRead> {
+  try {
+    const site = await designerApi.site(id);
+    return { from: 'route', document: site.document, rev: site.rev, tag: `rev-${String(site.rev)}` };
+  } catch (error) {
+    if (!(typeof error === 'object' && error !== null && 'status' in error && (error as { status: number }).status === 404)) throw error;
+  }
+  const files = await designerApi.files(id);
+  const path = files.groups.flatMap((group) => group.files).find((file) => SITE_PATH.test(file.path))?.path;
+  if (path === undefined) throw new Error('no site file');
+  const file = await designerApi.fileContent(id, path);
+  return { from: 'file', document: file.content, path, hash: file.hash, tag: file.hash };
+}
+
 /** The Designer's changes among the session's events: `site-ops`, in order. */
 export function siteOpsOf(events: readonly { seq: number; kind: string }[]): AiChange[] {
   return events.flatMap((event) => {
-    const body = event as { seq: number; kind: string; ops?: unknown };
-    return body.kind === 'site-ops' && Array.isArray(body.ops) ? [{ id: String(body.seq), ops: body.ops as SiteOp[] }] : [];
+    const body = event as { seq: number; kind: string; ops?: unknown; rev?: unknown };
+    if (body.kind !== 'site-ops' || !Array.isArray(body.ops)) return [];
+    return [{ id: String(body.seq), ops: body.ops as SiteOp[], ...(typeof body.rev === 'number' ? { rev: body.rev } : {}) }];
   });
 }
 
@@ -59,8 +86,6 @@ const NO_OPS: readonly AiChange[] = [];
 export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const id = props.session.id;
   const aiOps = props.aiOps ?? NO_OPS;
-  const files = useQuery({ queryKey: designerKeys.files(id), queryFn: () => designerApi.files(id), retry: false });
-  const path = files.data?.groups.flatMap((group) => group.files).find((file) => SITE_PATH.test(file.path))?.path;
   // Read again after each turn (the Designer may have changed it), until its changes come as events.
   const liveSince = useRef<number | null>(null);
   if (aiOps.length > 0 && liveSince.current === null) liveSince.current = props.turnsDone;
@@ -69,28 +94,33 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const opsNow = useRef(aiOps);
   opsNow.current = aiOps;
   const heldByRead = useRef(0);
-  const content = useQuery({
-    queryKey: ['designer', 'site', id, path, readAt],
+  const read = useQuery({
+    queryKey: ['designer', 'site', id, readAt],
     queryFn: () => {
       heldByRead.current = opsNow.current.length;
-      return designerApi.fileContent(id, path ?? '');
+      return readSite(id);
     },
-    enabled: path !== undefined,
     retry: false,
   });
-  const newOps = useMemo(() => aiOps.slice(heldByRead.current), [aiOps, content.data]);
-  const parsed = useMemo(() => (content.data === undefined ? null : parseSite(content.data.content, { profile: 'site', mode: 'read' })), [content.data]);
-  const store = useMemo(() => (content.data === undefined || path === undefined ? null : fileStore(id, path, content.data.hash)), [content.data, id, path]);
+  const newOps = useMemo(() => aiOps.slice(heldByRead.current), [aiOps, read.data]);
+  const parsed = useMemo(() => (read.data === undefined ? null : parseSite(read.data.document, { profile: 'site', mode: 'read' })), [read.data]);
+  const store = useMemo<(SiteStore & { seen?: (rev: number) => void }) | null>(() => (read.data === undefined ? null : read.data.from === 'route' ? opsStore(id, read.data.rev) : fileStore(id, read.data.path, read.data.hash)), [read.data, id]);
+  // The Designer's changes move the rev the next write is based on.
+  useEffect(() => {
+    if (store?.seen === undefined) return;
+    for (const change of newOps) if (change.rev !== undefined) store.seen(change.rev);
+  }, [newOps, store]);
+  const readRows = useMemo<ReadRows>(() => async (entry, limit) => (await designerApi.siteRows(id, entry, Math.min(limit, SITE_ROWS_MAX))).rows, [id]);
   const save = useSiteSave(store);
 
-  if (files.isError || content.isError || (files.data !== undefined && path === undefined) || (parsed !== null && !parsed.ok)) {
+  if (read.isError || (parsed !== null && !parsed.ok)) {
     return (
       <div role="alert" className="m-6 rounded-xl border border-border bg-surface p-4 text-[13px]">
         {t('designer:canvas.siteMissing', 'This session’s site can’t be read. Ask the Designer to check it.')}
       </div>
     );
   }
-  if (parsed === null || content.data === undefined) {
+  if (parsed === null || read.data === undefined) {
     return (
       <div role="status" className="m-6 flex items-center gap-2 text-[13px] text-fg-muted">
         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
@@ -100,7 +130,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   }
   return (
     <SiteEditor
-      key={`${content.data.hash}-${String(readAt)}`}
+      key={`${read.data.tag}-${String(readAt)}`}
       document={parsed.document}
       language={parsed.document.defaultLanguage}
       locked={props.working}
@@ -111,6 +141,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
         if (kind !== 'received') save.schedule(document, applied);
       }}
       published={null}
+      readRows={readRows}
       aiOps={newOps}
       {...(props.agent !== undefined ? { agent: props.agent } : {})}
       topBar={({ onPreview, previewing }) => (

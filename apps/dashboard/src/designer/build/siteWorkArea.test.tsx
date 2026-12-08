@@ -6,6 +6,8 @@
  *  2. A change is written once, a moment after the last one, with the hash it read; the next write names the new hash.
  *  3. A file changed elsewhere is a conflict, and the line says so.
  *  4. A session without a readable site says so.
+ *  4b. With the site route the site is read with its rev and kept through the operations route, based on the rev the
+ *      Designer's last change made; without it, the file.
  *  6. The Designer's changes (`site-ops` events) are drawn once each, carry the AI mark, and its own Undo takes them back;
  *     the Agent tab talks about the selected element.
  *  5. The operations store sends a burst's operations with the rev it is based on, moves past the Designer's
@@ -32,6 +34,8 @@ let files: { path: string; content: string }[] = [];
 let saves: Saved[] = [];
 let refuse = false;
 let sent: { baseRev: number; ops: readonly unknown[] }[] = [];
+/** The site route's answer; null: this server has no route yet (404). */
+let route: { document: SiteDocument; rev: number } | null = null;
 
 vi.mock('../api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api.js')>();
@@ -44,6 +48,10 @@ vi.mock('../api.js', async (importOriginal) => {
         const file = files.find((one) => one.path === path);
         if (file === undefined) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
         return { path, content: file.content, hash: 'h0' };
+      },
+      site: async () => {
+        if (route === null) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
+        return { ...route, published: null };
       },
       siteOps: async (_id: string, save: { baseRev: number; ops: readonly unknown[] }) => {
         if (refuse) throw new ApiError(409, 'SITE_REV', 'the site is at rev 9', null);
@@ -59,7 +67,7 @@ vi.mock('../api.js', async (importOriginal) => {
   };
 });
 
-const { SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
+const { readSite, SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
 const { useSiteSave } = await import('../canvas/site/siteSave.js');
 
 beforeAll(() => installTestI18n());
@@ -68,6 +76,7 @@ beforeEach(() => {
   saves = [];
   sent = [];
   refuse = false;
+  route = null;
 });
 
 const session = { id: 's1', kind: 'site' } as DesignerSession;
@@ -195,7 +204,7 @@ describe('the Designer’s changes and the Agent tab', () => {
       { seq: 4, kind: 'site-ops', ops: named('x').ops, rev: 5 },
       { seq: 5, kind: 'site-ops', ops: 'not a list' },
     ];
-    expect(siteOpsOf(events)).toEqual([{ id: '4', ops: named('x').ops }]);
+    expect(siteOpsOf(events)).toEqual([{ id: '4', ops: named('x').ops, rev: 5 }]);
   });
 
   it('draws each once with its mark, and takes the latest back from the Agent tab', async () => {
@@ -227,5 +236,27 @@ describe('the Designer’s changes and the Agent tab', () => {
     expect(within(panel).getByText('Talking about: Heading · H1 on Home')).toBeTruthy();
     await user.click(within(panel).getByRole('button', { name: 'Clear “Heading · H1 on Home”' }));
     expect(within(panel).queryByText('Talking about: Heading · H1 on Home')).toBeNull();
+  });
+});
+
+describe('the site route', () => {
+  it('reads the site with its rev, or the file where there is no route', async () => {
+    expect((await readSite('s1')).from).toBe('file');
+    route = { document: sampleSite(), rev: 4 };
+    expect(await readSite('s1')).toMatchObject({ from: 'route', rev: 4, tag: 'rev-4' });
+  });
+
+  it('keeps a change through the operations route, based on the Designer’s last rev', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    const user = userEvent.setup();
+    const { again } = renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    again([{ id: '9', ops: [{ op: 'set', target: { node: 'about-p' }, key: 'name', value: 'Designer’s' }], rev: 7 }]);
+    fireEvent.click(nodeIn('hero'));
+    await user.click(screen.getByRole('button', { name: 'Looks right' }));
+    await waitFor(() => expect(sent).toHaveLength(1), { timeout: 3000 });
+    expect(sent[0]!.baseRev).toBe(7);
+    expect(sent[0]!.ops).toEqual([{ op: 'set', target: { node: 'hero' }, key: 'ai' }]);
+    expect(saves).toHaveLength(0);
   });
 });

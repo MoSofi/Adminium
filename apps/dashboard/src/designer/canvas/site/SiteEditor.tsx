@@ -72,6 +72,8 @@ export interface SiteEditorProps {
 export interface AiChange {
   id: string;
   ops: SiteOp[];
+  /** The site's rev once it was kept. */
+  rev?: number;
 }
 
 /** The element the next message is about. */
