@@ -72,7 +72,7 @@ async function door(over: Partial<SitesDoorDeps> = {}) {
   app.addHook('onResponse', async (request) => {
     seen = request.user;
   });
-  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, ...over }));
+  await app.register(sitesDoorRoutes({ meta: handle.meta, surfaces: () => SURFACES, open: true, networkFeatures: true, desktop: false, trustProxy: false, scopes: { scopeFor: async () => null }, viewFor: async () => null, data: async () => Promise.reject(new Error('no data here')), switches: { isOn: async () => true }, ...over }));
   await app.ready();
   return { app, seen: () => seen };
 }

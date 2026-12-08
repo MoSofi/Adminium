@@ -79,7 +79,7 @@ import { ruledBlocksOf } from '../../files/column-blocks.js';
 import type { FileReconciler } from '../../files/reconcile.js';
 import { registerAssets } from './assets.js';
 import { cardInputs, CODE_HEADER, GuessesSpent, guessRung, treeRung, writeRung, type WriteRung, rungOf, treeTypesCode, typedCodeOf, typesCode, unlockedByRow, unlockedKeys } from './code-guesses.js';
-import { compileFilter, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
+import { collectFilterColumns, compileFilter, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
 import { shopperAsks, throughCondition } from '../../public-api/shopper.js';
 import { hostReviewOf } from '../../reviews/host.js';
 import { forgetReviews } from '../../reviews/erase.js';
@@ -901,18 +901,6 @@ export function publicApiRegistrationBlocked(env: Env): string | null {
     );
   }
   return null;
-}
-
-/** Every column a parsed filter names, including nested and/or branches. */
-function collectFilterColumns(filter: unknown, out: string[] = []): string[] {
-  if (filter === null || typeof filter !== 'object') return out;
-  const node = filter as Record<string, unknown>;
-  if (typeof node['column'] === 'string') out.push(node['column']);
-  for (const branch of ['and', 'or']) {
-    const arr = node[branch];
-    if (Array.isArray(arr)) for (const child of arr) collectFilterColumns(child, out);
-  }
-  return out;
 }
 
 /** `days` after a `YYYY-MM-DD` day. */

@@ -482,6 +482,15 @@ function definitionOf(
   } as PublicEndpointDefinition;
 }
 
+/**
+ * The endpoint a `site` entry becomes against its real table: the same
+ * mapping the public API's endpoints are made by, so the site door reads
+ * through the very definition a key would (`sites/scope.ts`).
+ */
+export function siteEntryDefinition(manifest: Manifest, entry: PublicAccessEntry, ref: string, tableId: string, primaryKey: readonly string[]): PublicEndpointDefinition {
+  return definitionOf(manifest, entry, ref, tableId, primaryKey);
+}
+
 /** Through a row's own link, the `stopped` column of the other own link its new link makes again, if that link has one. */
 function resentStopped(manifest: Manifest, entry: PublicAccessEntry): string | undefined {
   if (entry.newLink === undefined || entry.claim === undefined || !('by' in entry.claim) || entry.claim.own !== true) return undefined;

@@ -567,6 +567,7 @@ import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
 import { useSites } from './sites/document.js';
+import { createSiteScopes } from './sites/scope.js';
 
 /**
  * Daily, at 04:00 UTC, with an hour of jitter (below). Telemetry is the least
@@ -4696,6 +4697,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
+      scopes: createSiteScopes({
+        meta,
+        modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+        viewFor: (connectionId) => publicViews.viewFor(connectionId),
+        tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
+      }),
+      viewFor: (connectionId) => publicViews.viewFor(connectionId),
+      data: (connectionId) => manager.data(connectionId),
+      switches: publicSwitches,
     }),
   );
   // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).

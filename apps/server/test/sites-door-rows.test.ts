@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A SITE'S ROWS (`GET /x/sites/api/<app>/rows/<entry>`), on SQLite, Postgres
+ * and MySQL: an installed shop opens its products to its site through an
+ * entry under the key `site`, and the door reads them through that entry as
+ * the public API compiles it:
+ *  - only the rows its filters reach (a hidden product never), only its
+ *    columns, a page of its own length at most, in its order;
+ *  - a visitor filters, searches and sorts only within the entry's lists,
+ *    and anything else is one "refused" naming nothing;
+ *  - an entry the app does not open, an unpublished site, and an app that is
+ *    not a site all answer one "not available".
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { SITE_KEY_FLOOR } from '@adminium/manifest';
+import { connectionTenantConfig, settingsRepo, snapshotsRepo } from '@adminium/meta';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+
+import type { HostedSurface } from '../src/cli/surfaces-root.js';
+import type { LooseTableIdModel } from '../src/installs/table-id.js';
+import { createPublicViews } from '../src/public-api/runtime.js';
+import { createSwitches } from '../src/public-api/switches.js';
+import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
+import { useSites } from '../src/sites/document.js';
+import { createSiteScopes } from '../src/sites/scope.js';
+import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { shopManifest } from './fixtures/cards-kit/index.js';
+import { LEGS } from './invoicing-install.helpers.js';
+
+const scratch = mkdtempSync(join(tmpdir(), 'sites-door-rows-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const pk = { ref: 'id', type: 'int', role: 'pk' };
+
+/** The shop, its products shown by its site: shown ones only, a short page by name. */
+function shopWithSite(): Record<string, unknown> {
+  const base = shopManifest();
+  const schema = base['requiredSchema'] as { prefixed: true; tables: { ref: string }[] };
+  return {
+    ...base,
+    compatibility: { minAdminiumVersion: SITE_KEY_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },
+    requiredSchema: {
+      ...schema,
+      tables: schema.tables.map((table) =>
+        table.ref === 'products'
+          ? {
+              ref: 'products',
+              columns: [
+                pk,
+                { ref: 'name', type: 'text', maxLength: 80, rules: { personal: false } },
+                { ref: 'price', type: 'decimal', scale: 2, default: 0 },
+                { ref: 'category', type: 'enum', enum: ['bread', 'cake'], default: 'bread' },
+                { ref: 'shown', type: 'bool', default: true },
+              ],
+            }
+          : table,
+      ),
+    },
+    publicAccess: [
+      {
+        table: 'products',
+        key: 'site',
+        methods: ['GET'],
+        select: ['id', 'name', 'price', 'category'],
+        filters: [{ column: 'shown', op: 'eq', value: true }],
+        orderable: ['name', 'price'],
+        filterable: ['category'],
+        searchable: ['name'],
+        pagination: { defaultLimit: 2, maxLimit: 3, order: 'name.asc' },
+      },
+    ],
+  };
+}
+
+const SITE = {
+  v: 2,
+  rev: 1,
+  name: 'n',
+  defaultLanguage: 'en',
+  languages: ['en'],
+  home: 'home',
+  pages: [{ id: 'home', address: 'home', title: 't', description: 'd', sections: [{ id: 's', kind: 'section', children: [{ id: 'h', kind: 'text', as: 'heading', level: 1, text: 'n' }] }] }],
+  theme: {
+    colors: { light: { bg: '#ffffff', surface: '#f7f5f2', 'surface-2': '#efebe6', fg: '#1d1b18', 'fg-muted': '#5c5750', border: '#d9d3cb', accent: '#b3261e', 'accent-fg': '#ffffff', 'accent-2': '#1f4e3d', 'accent-2-fg': '#ffffff' } },
+    fonts: { faces: [], heading: 'system-sans', body: 'system-sans' },
+    radius: 'm',
+    shadow: 'soft',
+    density: 'm',
+    scale: 'm',
+  },
+  words: { en: { n: 'Shop', t: 'Title', d: 'Description' } },
+};
+
+/** The shop's customer side as a site, published or not. */
+function siteSide(name: string, published: boolean): HostedSurface {
+  const dir = join(scratch, name);
+  mkdirSync(join(dir, 'site', '.published'), { recursive: true });
+  writeFileSync(join(dir, 'site', 'site.json'), JSON.stringify(SITE));
+  if (published) writeFileSync(join(dir, 'site', '.published', 'site.json'), JSON.stringify(SITE));
+  return { appKey: 'shop', side: 'customer', root: join(dir, 'site'), prefix: '/shop', manifest: null, site: true };
+}
+
+describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
+  let h: Harness;
+  let door: FastifyInstance;
+  afterEach(async () => {
+    useSites(false);
+    if (available) {
+      await door.close();
+      await h.close();
+    }
+  });
+
+  async function serve(surface: HostedSurface): Promise<void> {
+    const views = createPublicViews(h.meta);
+    door = Fastify();
+    door.setValidatorCompiler(validatorCompiler);
+    door.setSerializerCompiler(serializerCompiler);
+    for (const name of ['user', 'session', 'apiKey', 'apiKeyPrincipal', 'rbacResolution']) door.decorateRequest(name, null);
+    await door.register(
+      sitesDoorRoutes({
+        meta: h.meta,
+        surfaces: () => [surface],
+        open: true,
+        networkFeatures: true,
+        desktop: false,
+        trustProxy: false,
+        scopes: createSiteScopes({
+          meta: h.meta,
+          modelOf: async (connectionId) => ((await snapshotsRepo(h.meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+          viewFor: views.viewFor,
+          tenantConfigOf: async (connectionId) => (await connectionTenantConfig(h.meta, connectionId)) ?? undefined,
+        }),
+        viewFor: views.viewFor,
+        data: (connectionId) => h.manager.data(connectionId),
+        switches: createSwitches(async (connectionId) => (await h.manager.data(connectionId)).db),
+      }),
+    );
+    await door.ready();
+  }
+
+  async function installed(): Promise<void> {
+    h = await addOnHarness(dialect);
+    await h.stageApp(shopWithSite());
+    const done = await h.install('shop', '1.0.0');
+    expect(done.statusCode, done.body).toBe(200);
+    await settingsRepo(h.meta).set('system.publicOrigin', 'https://shop.example.com');
+    const rows: [string, number, string, boolean][] = [
+      ['Rye loaf', 4.5, 'bread', true],
+      ['Apple cake', 12, 'cake', true],
+      ['Brioche', 3.2, 'bread', true],
+      ['Carrot cake', 11, 'cake', true],
+      ['Staff lunch', 0, 'bread', false],
+    ];
+    for (const [name, price, category, shown] of rows) {
+      const flag = dialect === 'postgres' ? String(shown) : shown ? '1' : '0';
+      await h.rows(`INSERT INTO shop_products (name, price, category, shown) VALUES ('${name}', ${String(price)}, '${category}', ${flag})`);
+    }
+    useSites(true);
+  }
+
+  const get = (path: string) => door.inject({ method: 'GET', url: `/x/sites/api/shop/rows/${path}` });
+  const names = (body: { rows: { name: string }[] }) => body.rows.map((row) => row.name);
+
+  it.skipIf(!available)('reads the rows its entry reaches, its columns, its page and order', async () => {
+    await installed();
+    await serve(siteSide(`a-${dialect}`, true));
+    const first = await get('products');
+    expect(first.statusCode, first.body).toBe(200);
+    const body = first.json();
+    expect(names(body)).toEqual(['Apple cake', 'Brioche']);
+    expect(Object.keys(body.rows[0]).sort()).toEqual(['category', 'id', 'name', 'price']);
+    expect(body.next).not.toBeNull();
+    // A page is the entry's at most, whatever is asked; the hidden product is never there.
+    const all = (await get('products?limit=50')).json();
+    expect(names(all)).toEqual(['Apple cake', 'Brioche', 'Carrot cake']);
+    const rest = (await get(`products?limit=3&cursor=${encodeURIComponent(all.next)}`)).json();
+    expect(names(rest)).toEqual(['Rye loaf']);
+    // Within the entry's own lists.
+    expect(names((await get(`products?where=${encodeURIComponent(JSON.stringify({ column: 'category', op: 'eq', value: 'cake' }))}`)).json())).toEqual(['Apple cake', 'Carrot cake']);
+    expect(names((await get('products?order=price.desc&limit=3')).json())).toEqual(['Apple cake', 'Carrot cake', 'Rye loaf']);
+    expect(names((await get('products?q=cake')).json())).toEqual(['Apple cake', 'Carrot cake']);
+  });
+
+  it.skipIf(!available)('refuses a question outside the entry\'s lists, naming nothing', async () => {
+    await installed();
+    await serve(siteSide(`b-${dialect}`, true));
+    for (const path of [
+      `products?where=${encodeURIComponent(JSON.stringify({ column: 'shown', op: 'eq', value: false }))}`,
+      `products?where=${encodeURIComponent(JSON.stringify({ column: 'price', op: 'gte', value: 0 }))}`,
+      `products?where=${encodeURIComponent(JSON.stringify({ column: 'category', op: 'like', value: '%' }))}`,
+      'products?where=nonsense',
+      'products?order=shown.asc',
+      'products?q=c',
+      'products?offset=100000',
+      'products?cursor=not-a-cursor',
+      'products?offset=1&cursor=x',
+    ]) {
+      const answer = await get(path);
+      expect(answer.statusCode, path).toBe(400);
+      expect(answer.json(), path).toEqual({ state: 'refused' });
+    }
+  });
+
+  it.skipIf(!available)('says "not available" for an entry not opened to the site, an unpublished site and sites off', async () => {
+    await installed();
+    await serve(siteSide(`c-${dialect}`, true));
+    expect((await get('hours')).statusCode).toBe(404);
+    expect((await get('nowhere')).json()).toMatchObject({ state: 'unavailable' });
+    useSites(false);
+    expect((await get('products')).statusCode).toBe(404);
+    await door.close();
+    useSites(true);
+    await serve(siteSide(`d-${dialect}`, false));
+    expect((await get('products')).statusCode).toBe(404);
+  });
+});
