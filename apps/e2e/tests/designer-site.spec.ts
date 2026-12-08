@@ -238,7 +238,6 @@ test('the Designer builds a Menu page from a table, drawn on the canvas in three
 });
 
 test('Publish puts the site online, and a stranger reads the menu from the table', async ({ browser }, testInfo) => {
-  test.fixme(true, 'the site door 400s the rows of an entry that does not select id (cursor paging; lane A, reported 12-08)');
   testInfo.setTimeout(180_000);
   expect(sessionUrl, 'the first test made the site').not.toBe('');
 
