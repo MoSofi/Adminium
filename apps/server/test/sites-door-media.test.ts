@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site's pictures and faces through its door (SEC-5, SEC-8):
+ * A site's pictures and faces through its door:
  *
  *  - a picture only when the published copy names its spot, read from the
  *    spot's file inside `assets/pictures/`, cleaned (its text chunk gone),

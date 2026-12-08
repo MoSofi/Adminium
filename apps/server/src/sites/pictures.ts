@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SITE'S OWN PICTURES AND FONTS, as visitors get them (SEC-5, SEC-8).
+ * A SITE'S OWN PICTURES AND FONTS, as visitors get them.
  *
  * Pictures: a published document names a picture by its spot (`src`); the
  * spot is looked up by name in the app's `assets/pictures/spots.json`, and

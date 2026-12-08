@@ -108,7 +108,9 @@ describe('every Designer tool is listed with what it may do', () => {
     // `use_font` is the app's tool by name, taken over by the site's own version.
     expect([...site].sort()).toEqual([...SITE_OWN_TOOL_NAMES, 'use_font'].sort());
     for (const name of SITE_OWN_TOOL_NAMES) expect(Object.keys(TOOL_REACH), name).not.toContain(name);
-    expect(Object.values(SITE_TOOL_REACH).every((reach) => reach === 'declarative')).toBe(true);
+    // Each writes a document or a manifest part, or only reads (the verdict): none builds, runs code or writes a file.
+    expect(Object.values(SITE_TOOL_REACH).every((reach) => reach === 'declarative' || reach === 'reads')).toBe(true);
+    expect(SITE_TOOL_REACH.check_site).toBe('reads');
   });
 
   it('a site tool runs under trial mode: each is a declarative row, never refused at the door', async () => {

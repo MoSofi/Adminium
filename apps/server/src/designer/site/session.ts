@@ -15,7 +15,9 @@
  *     (`templateManifestIssues`, in the app check).
  *
  * Everything else is the app's: the check, build and apply, its versions
- * (`apps/<key>` covers `site/`), its folder and its own actions.
+ * (`apps/<key>` covers `site/`, but never the published copy in
+ * `site/.published/`: only Publish changes what visitors get), its folder and
+ * its own actions.
  */
 import type { RunnerDeps } from '../runner.js';
 import type { DesignerSession } from '../session-store.js';

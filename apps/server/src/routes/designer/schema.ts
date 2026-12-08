@@ -11,6 +11,7 @@ import { SITE_OPS_MAX } from '@adminium/site';
 import { z } from 'zod';
 
 import { LICENCE_CODES } from '../../designer/licences.js';
+import { SITE_RENDERED_CODES, SITE_RENDERED_FRAMES, SITE_RENDERED_KEPT } from '../../designer/site/rendered.js';
 import { PICTURE_PAGES_MAX, PICTURE_SHAPES, SOURCE_NAMES } from '../../designer/pictures.js';
 import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/html-import/judge.js';
 
@@ -574,6 +575,54 @@ export const designerSiteOpsReply = z.object({
  * while the site was never published.
  */
 export const designerSiteReply = z.object({ rev: z.number().int(), document: z.record(z.string(), z.unknown()), published: z.object({ rev: z.number().int() }).nullable() });
+/**
+ * What a site's canvas saw as it drew the working copy: `PUT /designer/sessions/:id/site/rendered` → 204. Kept in this
+ * server's memory, the newest per session (`designer/site/rendered.ts`), and told to the next turn and `check_site` as
+ * data; it never blocks a Publish.
+ *
+ *   rev        the working copy's revision the canvas drew
+ *   page       the page drawn, by its id
+ *   frame      the width it was drawn at: desktop, tablet or phone
+ *   theme      light or dark; lang: the language drawn ('' for the site's default)
+ *   findings   up to 60: {level: must-fix | should-fix | note, code: overflow | contrast | empty-section,
+ *              node?: the element's id, words: what a person would read}
+ *
+ * 404 `SITES_OFF`; 409 `NOT_A_SITE`.
+ */
+const siteRenderedFinding = z
+  .object({
+    level: z.enum(['must-fix', 'should-fix', 'note']),
+    code: z.enum(SITE_RENDERED_CODES),
+    node: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/).optional(),
+    words: z.string().max(400),
+  })
+  .strict();
+export const designerSiteRenderedBody = z
+  .object({
+    rev: z.number().int().min(0),
+    page: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
+    frame: z.enum(SITE_RENDERED_FRAMES),
+    theme: z.enum(['light', 'dark']),
+    lang: z.string().max(35),
+    findings: z.array(siteRenderedFinding).max(SITE_RENDERED_KEPT),
+  })
+  .strict();
+/**
+ * Publish a site: `POST /designer/sessions/:id/site/publish` with `{rev}` → 200 `{published: {rev}}`. The working copy
+ * at `rev` becomes what visitors get (`site/.published/site.json`), and the session's pages are told with a
+ * `site-published` event. 409 `CONFLICT` `SITE_REV` (`rev`: the revision now) when `rev` is not the working copy's,
+ * or `TURN_RUNNING`/`DESIGNER_BUSY` (one writer at a time); 422 `SITE_CHECK` with `blocking` and `advice` (each
+ * `{code, where, words}`) while `check_site` finds something that stops it, and nothing is written; 404 `SITES_OFF`;
+ * 409 `NOT_A_SITE`.
+ */
+export const designerSitePublishBody = z.object({ rev: z.number().int().min(0) }).strict();
+export const designerSitePublishReply = z.object({ published: z.object({ rev: z.number().int() }) });
+/**
+ * What visitors get, for the canvas's "Preview as visitor": `GET /designer/sessions/:id/site/published` →
+ * `{rev, document, at}`, the published copy where the site door reads it, and `at` the ISO time it was published (kept
+ * beside it by Publish; null for a copy published before that was kept). 404 `SITE_UNPUBLISHED` when there is none.
+ */
+export const designerSitePublishedReply = z.object({ rev: z.number().int(), document: z.record(z.string(), z.unknown()), at: z.string().nullable() });
 /**
  * A site entry's rows as the canvas draws them: `GET /designer/sessions/:id/site/rows?entry=<table>&limit=<n>` →
  * `{rows: [{id, values}]}`, read by staff through the app's own tables: the entry's columns only, under its filters,

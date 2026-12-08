@@ -19,8 +19,8 @@
  * undo stack (`undo`), which applies primitives as they are given.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { SITE_KEY } from '@adminium/manifest';
 import { applySiteSave, findNode, parseSite, picturesOf, type SiteDocument, type SiteNode, type SiteOpCode, type SitePrimitive, type SiteProblem } from '@adminium/site';
@@ -108,6 +108,42 @@ export function writeWorkingSite(root: string, appKey: string, document: SiteDoc
   writeFileSync(next, `${JSON.stringify(document, null, 2)}\n`);
   renameSync(next, file);
   mirrorSiteFiles(root, appKey);
+}
+
+/** Beside the published copy: when it was published, and at which revision (`publishedStamp`). Never served. */
+export const PUBLISHED_STAMP = 'published.json';
+
+/**
+ * Make the working copy the published one, byte for byte: written whole through a file beside it, then brought to
+ * where the app is served from, so the site door reads it at once. When it was published is written beside it, whole
+ * too, with its revision: a copy or a restore moves a file's time, never this. Only Publish calls this.
+ */
+export function publishWorkingSite(root: string, appKey: string, stamp: { rev: number; at: Date }): void {
+  const dir = appDir(root, appKey);
+  const file = publishedFile(dir);
+  mkdirSync(dirname(file), { recursive: true });
+  const next = `${file}.saving`;
+  writeFileSync(next, readFileSync(workingFile(dir)));
+  renameSync(next, file);
+  const stampFile = join(dirname(file), PUBLISHED_STAMP);
+  writeFileSync(`${stampFile}.saving`, `${JSON.stringify({ rev: stamp.rev, at: stamp.at.toISOString() })}\n`);
+  renameSync(`${stampFile}.saving`, stampFile);
+  mirrorSiteFiles(root, appKey);
+}
+
+/**
+ * When the published copy at `rev` was published, as Publish wrote it; null for a copy published before the time
+ * was kept, or when the stamp names another revision (a copy put there by hand, or a Publish cut short).
+ */
+export function publishedStamp(root: string, appKey: string, rev: number): string | null {
+  try {
+    const raw = JSON.parse(readFileSync(join(dirname(publishedFile(appDir(root, appKey))), PUBLISHED_STAMP), 'utf8')) as unknown;
+    if (typeof raw !== 'object' || raw === null) return null;
+    const { rev: stamped, at } = raw as { rev?: unknown; at?: unknown };
+    return stamped === rev && typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The site's files beside the app's build, where a build left them: a preview reads the working copy there. */

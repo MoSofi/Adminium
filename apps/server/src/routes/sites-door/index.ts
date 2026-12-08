@@ -37,8 +37,9 @@
  * and its limits, counted with every form of the app (`forms:<app>`). It is
  * opened by the site being published (no forms add-on holds it), only while
  * the privacy notice is set, and only through an entry fit for a site
- * (`sites/scope.ts` `siteFormUnfit`). A site form draws no agreement box,
- * so nothing is written to the consent log.
+ * (`sites/scope.ts` `siteFormUnfit`). A reply address is taken only as one
+ * plain address (`siteFormAddress`), and nothing here mails it. A site form
+ * draws no agreement box, so nothing is written to the consent log.
  *
  * A stranger's door: a signed-in person's session or key is let go, and the
  * `/x/` headers are the last word on every answer. A preview keeps the
@@ -80,7 +81,7 @@ import type { CompiledResource } from '../../public-api/scope.js';
 import { shopperAsks } from '../../public-api/shopper.js';
 import type { Switches } from '../../public-api/switches.js';
 import type { SiteReadCache } from '../../sites/read-cache.js';
-import type { SiteScopes } from '../../sites/scope.js';
+import { siteFormAddress, type SiteScopes } from '../../sites/scope.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -153,7 +154,7 @@ function siteReads(now: () => number, most: number) {
 /**
  * Whether an install's customer side answers a stranger on this host: the
  * install is installed with its customer side on; a mapped host is mapped to
- * this very side (SEC-19); the surface the host serves is on, open to anyone
+ * this very side; the surface the host serves is on, open to anyone
  * and live. Coming soon is told apart, as only the owner's preview opens it.
  */
 export function siteSideOn(settings: SurfaceSettings, address: string, host: string | undefined): { state: 'off' } | { state: 'on' | 'soon'; surface: string } {
@@ -225,7 +226,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
   return async (app) => {
     tagRoutes(app, 'public');
     strangerDoor(app);
-    // Only the document keeps a preview's session: rows are read as a stranger's, `?preview=1` or not (SEC-21).
+    // Only the document keeps a preview's session: rows are read as a stranger's, `?preview=1` or not.
     app.addHook('onRequest', async (request) => {
       if (request.routeOptions.url !== `${SITES_API}/:app/site`) letGo(request);
     });
@@ -543,6 +544,13 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           if (value !== null && !(typeof value === 'string' && value.trim() === '')) raw[column] = value;
         }
         for (const field of form.fields) if (field.required === true && raw[field.column] === undefined) errors[field.column] = 'required';
+        // A reply address: one plain address and nothing else, kept as the consent log keeps one. Nothing mails it.
+        for (const column of opened.emails) {
+          if (raw[column] === undefined) continue;
+          const address = siteFormAddress(raw[column]);
+          if (address === null) errors[column] = 'email';
+          else raw[column] = address;
+        }
         if (Object.keys(errors).length > 0) return reply.status(400).send({ state: 'refused', errors });
 
         const view = await deps.viewFor(scope.connectionId);

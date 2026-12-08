@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site's pictures and fonts, through its door (SEC-5, SEC-8), and nothing
+ * A site's pictures and fonts, through its door, and nothing
  * else:
  *
  *  - `GET /x/sites/api/<app>/pictures/<spot>`: a picture the published copy

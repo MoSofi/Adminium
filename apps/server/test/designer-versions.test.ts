@@ -101,6 +101,42 @@ describe.skipIf(!hasGit)('the Designer’s versions', () => {
     expect(files).toEqual(['apps/repairs/manifest/app.json']);
   });
 
+  it('never hold a site’s published copy: going back, even to before the app, leaves what visitors get as it is', async () => {
+    const published = 'apps/repairs/site/.published/site.json';
+    // Before the session: no app.
+    rmSync(join(root, 'apps', 'repairs'), { recursive: true, force: true });
+    await versions.snapshot(session);
+    put('apps/repairs/site/site.json', '{"rev":1}');
+    put(published, '{"rev":1}');
+    await versions.commit(session);
+    const files = execFileSync('git', ['--git-dir', join(root, '.adminium/designer/versions.git'), 'ls-tree', '-r', '--name-only', session.id], { encoding: 'utf8' }).trim().split('\n');
+    expect(files).toEqual(['apps/repairs/site/site.json']);
+    // Published again, the working copy changed: a Publish is no change of a version's.
+    put(published, '{"rev":2}');
+    expect(await versions.changed(session)).toEqual([]);
+    put('apps/repairs/site/site.json', '{"rev":2}');
+    await versions.commit(session);
+    expect(await versions.restore(session, 1, { record: true })).toEqual({ n: 3, name: 'v3 · Back to v1' });
+    expect(read('apps/repairs/site/site.json')).toBe('{"rev":1}');
+    expect(read(published)).toBe('{"rev":2}');
+    // A version an older engine recorded with the published copy in it never writes it back.
+    const gitDir = join(root, '.adminium/designer/versions.git');
+    const env = { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: root, GIT_INDEX_FILE: join(gitDir, 'index-old'), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'x', GIT_AUTHOR_EMAIL: 'x@example.test', GIT_COMMITTER_NAME: 'x', GIT_COMMITTER_EMAIL: 'x@example.test' };
+    put(published, '{"rev":0}');
+    execFileSync('git', ['add', '-A', '--', 'apps/repairs'], { cwd: root, env });
+    const tree = execFileSync('git', ['write-tree'], { cwd: root, env, encoding: 'utf8' }).trim();
+    const head = execFileSync('git', ['rev-parse', session.id], { cwd: root, env, encoding: 'utf8' }).trim();
+    const commit = execFileSync('git', ['commit-tree', tree, '-p', head, '-m', 'v4'], { cwd: root, env, encoding: 'utf8' }).trim();
+    execFileSync('git', ['update-ref', `refs/heads/${session.id}`, commit], { cwd: root, env });
+    put(published, '{"rev":2}');
+    await versions.restore(session, 4, { record: false });
+    expect(read(published)).toBe('{"rev":2}');
+    // Back to before the session, for an app it made: the app's files go, the published copy stays.
+    await versions.restore(session, 0, { record: false });
+    expect(read('apps/repairs/site/site.json')).toBeNull();
+    expect(read(published)).toBe('{"rev":2}');
+  });
+
   it('go back as a new version on top, deleting only what the version did not have, inside the app', async () => {
     put('apps/repairs/manifest/app.json', '{"v":1}');
     await versions.commit(session);

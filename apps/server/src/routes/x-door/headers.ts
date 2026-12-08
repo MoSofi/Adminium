@@ -46,7 +46,7 @@ export function xContentPolicy(origin: string, framers: readonly string[] = [], 
     "default-src 'none'",
     `script-src ${assets}`,
     `style-src ${assets}`,
-    // A site's page also loads the faces its published copy lists, from its door's one fonts path (SEC-7, SEC-8).
+    // A site's page also loads the faces its published copy lists, from its door's one fonts path.
     opts.siteFonts === true ? `font-src ${assets} ${origin}${X_PREFIX}/sites/fonts/` : `font-src ${assets}`,
     // Pictures from this host only: no bundle draws a `data:` picture, and a page's own pictures are served under `/x/`.
     "img-src 'self'",
