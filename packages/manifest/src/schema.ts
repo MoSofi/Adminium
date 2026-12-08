@@ -65,6 +65,7 @@ import {
 } from './refs.js';
 import { compareSemver, parseSemverRange } from './semver.js';
 import { appIconSchema, pageEnvelopeFieldSchema, pageViewsSchema, provenanceSchema, savedAppIssues } from './saved-apps.js';
+import { remixSchema } from './remix.js';
 import { appsBlockSchema, requiredAppIssues } from './app-requires.js';
 import { instanceIssues, instanceSchema } from './instance.js';
 import { assistantIssues, type AssistantTableShape } from './assistant.js';
@@ -4271,6 +4272,8 @@ export const appManifestSchema = z
     recordClasses: recordClassesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
+    /** The site template a remix was copied from: its credit, kept in its files (see `remix.ts`). */
+    remix: remixSchema.optional(),
     /** A self-made app's icon, a lucide name (see `saved-apps.ts`). */
     icon: appIconSchema.optional(),
     /** The other apps a self-made app needs on its database (see `app-requires.ts`). */

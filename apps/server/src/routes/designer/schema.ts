@@ -43,12 +43,15 @@ export const designerSession = z.object({
       from: z.object({ kind: z.enum(['blank', 'built-in', 'installed', 'catalog', 'own']) }).passthrough(),
     })
     .optional(),
-  /** A site session's site: the app whose `site/` it edits. */
-  site: z.object({ appKey: z.string() }).optional(),
+  /**
+   * A site session's site: the app whose `site/` it edits. `remix`: the session began as a remix of a catalog template,
+   * `asking` while its Remix card waits for the person's answer (nothing of the site is written yet), `done` after.
+   */
+  site: z.object({ appKey: z.string(), remix: z.object({ state: z.enum(['asking', 'done']), key: z.string(), version: z.string() }).optional() }).optional(),
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
-export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins', 'site-reach']) }).passthrough();
+export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'template', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins', 'site-reach']) }).passthrough();
 
 /** An event as the page reads it. Its fields depend on its kind. */
 export const designerEvent = z.object({ seq: z.number().int(), turn: z.number().int(), at: z.number(), kind: z.string() }).passthrough();
@@ -168,6 +171,56 @@ export const designerStylesReply = z.object({
 });
 
 export const designerSessionCreateReply = z.object({ session: designerSession, turn: z.number().int().nullable() });
+
+/**
+ * A remix of a site template the catalog lists: `POST /designer/remix` with `{template: {key, version}}` → 201
+ * `{session: {id}, appKey}`, and nothing more (the desktop app reads this shape). The session waits on its Remix card,
+ * read at `GET /designer/sessions/:id/remix`; nothing is written until the person answers it at
+ * `POST /designer/sessions/:id/remix`.
+ */
+export const designerRemixBody = z
+  .object({
+    template: z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict(),
+    /** The model the site session runs on; the server's own when left out. */
+    connectionId: z.string().max(64).optional(),
+    model: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+const remixTable = z.object({ table: z.string(), columns: z.array(z.string()) });
+/** What the person is shown before anything is written: the template, what its site shows and takes, the mail its rules send, the add-ons it needs. */
+export const designerRemixCard = z.object({
+  template: z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), reviewed: z.boolean(), file: z.string().optional() }),
+  name: z.string(),
+  appKey: z.string(),
+  shows: z.array(remixTable),
+  takes: z.array(remixTable),
+  sends: z.array(z.object({ rule: z.string(), table: z.string().nullable() })),
+  addOns: z.array(z.object({ key: z.string(), name: z.string(), publisher: z.string().nullable() })),
+  sampleRows: z.number().int(),
+});
+export const designerRemixReply = z.object({ session: z.object({ id: z.string() }).strict(), appKey: z.string() }).strict();
+export const designerRemixCardReply = z.object({ card: designerRemixCard });
+/** `GET /designer/templates`: whether this server makes sites, and the templates the list publishes now, in the server's words. */
+export const designerTemplatesReply = z.object({
+  sites: z.boolean(),
+  templates: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), line: z.string() })),
+});
+/** The answer to the Remix card: no, or yes with the name and key (the card's when left out) and the add-ons to install. */
+export const designerRemixAnswerBody = z.discriminatedUnion('accept', [
+  z.object({ accept: z.literal(false) }).strict(),
+  z
+    .object({
+      accept: z.literal(true),
+      name: z.string().min(1).max(80).optional(),
+      appKey: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional(),
+      addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(20).optional(),
+    })
+    .strict(),
+]);
+export const designerRemixAnswerReply = z.union([
+  z.object({ declined: z.literal(true) }),
+  z.object({ session: designerSession, appKey: z.string(), applied: z.boolean(), problems: z.array(z.string()) }),
+]);
 
 export const designerSessionPatchBody = z.object({
   title: z.string().min(1).max(80).optional(),

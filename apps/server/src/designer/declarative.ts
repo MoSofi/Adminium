@@ -55,6 +55,8 @@ export const TOOL_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ToolReach>
   get_add_on: 'catalogue',
   // It asks; the app is installed from the catalogue by the person, on the Apps page.
   offer_app: 'reads',
+  // It asks; a yes leaves the session for a remix, whose own card asks before anything is written.
+  offer_template: 'reads',
   name_app: 'declarative',
   add_side: (input) => (input['side'] === 'mobile' ? 'ownBuilds' : null),
   add_ui_part: 'declarative',

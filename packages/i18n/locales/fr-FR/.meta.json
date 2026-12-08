@@ -12843,6 +12843,22 @@
     "status": "mt",
     "srcHash": "fca2f62c7400"
   },
+  "designer.card.template": {
+    "status": "mt",
+    "srcHash": "5926a07e14d8"
+  },
+  "designer.card.templateRemix": {
+    "status": "mt",
+    "srcHash": "d04b1bc1463f"
+  },
+  "designer.card.templateSends": {
+    "status": "mt",
+    "srcHash": "6d2b69f52bf3"
+  },
+  "designer.card.templateYes": {
+    "status": "mt",
+    "srcHash": "e57997493894"
+  },
   "designer.card.typeBelow": {
     "status": "mt",
     "srcHash": "b7ca289abac9"
@@ -14347,6 +14363,10 @@
     "status": "mt",
     "srcHash": "b7871841f7f2"
   },
+  "designer.pictureDialog.badge.remixed": {
+    "status": "mt",
+    "srcHash": "e2c2bdc928d6"
+  },
   "designer.pictureDialog.badge.template": {
     "status": "mt",
     "srcHash": "25b7db2a411e"
@@ -14870,6 +14890,10 @@
   "designer.pictureDialog.sentence.noCredit": {
     "status": "mt",
     "srcHash": "177a06eae127"
+  },
+  "designer.pictureDialog.sentence.remixed": {
+    "status": "mt",
+    "srcHash": "5cc32f838347"
   },
   "designer.pictureDialog.sentence.template": {
     "status": "mt",
@@ -15667,6 +15691,118 @@
     "status": "mt",
     "srcHash": "65e430cc3082"
   },
+  "designer.remix.by": {
+    "status": "mt",
+    "srcHash": "d057cb70c0f2"
+  },
+  "designer.remix.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "designer.remix.cannot": {
+    "status": "mt",
+    "srcHash": "043173dbb500"
+  },
+  "designer.remix.changeKey": {
+    "status": "mt",
+    "srcHash": "64fbd995d3b6"
+  },
+  "designer.remix.fromFile": {
+    "status": "mt",
+    "srcHash": "e91bc6b00ebf"
+  },
+  "designer.remix.install": {
+    "status": "mt",
+    "srcHash": "6aaaca865577"
+  },
+  "designer.remix.installHelp": {
+    "status": "mt",
+    "srcHash": "c8968e44725a"
+  },
+  "designer.remix.key": {
+    "status": "mt",
+    "srcHash": "c67dd20ee842"
+  },
+  "designer.remix.keyRule": {
+    "status": "mt",
+    "srcHash": "ce9d556c8937"
+  },
+  "designer.remix.name": {
+    "status": "mt",
+    "srcHash": "709a23220f2c"
+  },
+  "designer.remix.needs": {
+    "status": "mt",
+    "srcHash": "d2581be053ca"
+  },
+  "designer.remix.needsDesigner": {
+    "status": "mt",
+    "srcHash": "3d1c907a1fdb"
+  },
+  "designer.remix.needsDesignerLine": {
+    "status": "mt",
+    "srcHash": "6d3be7fab75a"
+  },
+  "designer.remix.notApplied": {
+    "status": "mt",
+    "srcHash": "9790f3635c8a"
+  },
+  "designer.remix.notInstalled": {
+    "status": "mt",
+    "srcHash": "1aab9f182430"
+  },
+  "designer.remix.notReviewed": {
+    "status": "mt",
+    "srcHash": "bca7bfa24c4d"
+  },
+  "designer.remix.openInDesigner": {
+    "status": "mt",
+    "srcHash": "9bccc05a0b32"
+  },
+  "designer.remix.remix": {
+    "status": "mt",
+    "srcHash": "eb322a59267d"
+  },
+  "designer.remix.remixInstall": {
+    "status": "mt",
+    "srcHash": "e09975c80327"
+  },
+  "designer.remix.remixWithout": {
+    "status": "mt",
+    "srcHash": "a290c244048c"
+  },
+  "designer.remix.sample": {
+    "status": "mt",
+    "srcHash": "04e36ec91658"
+  },
+  "designer.remix.sampleRows": {
+    "status": "mt",
+    "srcHash": "b3cbbfb564d5"
+  },
+  "designer.remix.sends": {
+    "status": "mt",
+    "srcHash": "57e23b83242b"
+  },
+  "designer.remix.shows": {
+    "status": "mt",
+    "srcHash": "a6c496d2f164"
+  },
+  "designer.remix.taken": {
+    "status": "mt",
+    "srcHash": "a57296257a44"
+  },
+  "designer.remix.takes": {
+    "status": "mt",
+    "srcHash": "a71652f2a651"
+  },
+  "designer.remix.title": {
+    "status": "mt",
+    "srcHash": "31c0895e5c70"
+  },
+  "designer.remix.unpublished": {
+    "status": "mt",
+    "srcHash": "9e8cc90667f7"
+  },
   "designer.share.again": {
     "status": "mt",
     "srcHash": "e2fefcf49a07"
@@ -15846,6 +15982,46 @@
   "designer.shot.hint": {
     "status": "mt",
     "srcHash": "8513500cbe0b"
+  },
+  "designer.site.blank": {
+    "status": "mt",
+    "srcHash": "064c239c09e4"
+  },
+  "designer.site.blankLine": {
+    "status": "mt",
+    "srcHash": "50b7b8d75f2c"
+  },
+  "designer.site.fromTemplate": {
+    "status": "mt",
+    "srcHash": "61762f376452"
+  },
+  "designer.site.namePlaceholder": {
+    "status": "mt",
+    "srcHash": "4c13162515fe"
+  },
+  "designer.site.noMatch": {
+    "status": "mt",
+    "srcHash": "f5dfaad60d3a"
+  },
+  "designer.site.search": {
+    "status": "mt",
+    "srcHash": "08b9a69c3148"
+  },
+  "designer.site.startBlank": {
+    "status": "mt",
+    "srcHash": "952f375412e8"
+  },
+  "designer.site.templatesLine": {
+    "status": "mt",
+    "srcHash": "b80c9f93c9fd"
+  },
+  "designer.site.templatesTitle": {
+    "status": "mt",
+    "srcHash": "61762f376452"
+  },
+  "designer.site.title": {
+    "status": "mt",
+    "srcHash": "c25e91886cc2"
   },
   "designer.siteReach.dont": {
     "status": "mt",

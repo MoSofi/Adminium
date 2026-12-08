@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A REMIX THROUGH THE DESIGNER'S ROUTES, on a whole server with sites on:
+ *
+ *  - `POST /designer/remix` asks the catalog for the template now, reviews it,
+ *    and opens a site session that waits on its Remix card: nothing is
+ *    written, and no turn runs while it waits;
+ *  - no to the card: the session goes, and the folder never held the remix;
+ *  - yes: the copy is written under the card's key, applied (its sample rows
+ *    with it) and the session is the site's from then on;
+ *  - a template withdrawn while the card was open is not remixed;
+ *  - an add-on the template needs is installed only by someone who may;
+ *  - nothing of it on a server without sites, or without the templates list.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { appTablesRepo } from '@adminium/meta';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { composeServer } from '../src/compose.js';
+import { createApplyService } from '../src/llm/apply-service.js';
+import { createRunService } from '../src/llm/run-service.js';
+import { buildProject } from '../src/project/build.js';
+import { useSites } from '../src/sites/document.js';
+import type { CatalogTemplate } from '../src/templates/remix.js';
+import { APP_VERSION } from '../src/version.js';
+import { makeEnv } from './helpers.js';
+import { META_ENGINES } from './meta-dialects.js';
+import { projectOn } from './site-apply.helpers.js';
+import { catalogOf, pizzeriaTarball, TEMPLATE_KEY, TEMPLATE_VERSION } from './template-remix.helpers.js';
+
+// A site's rows are served from 0.3.95 on: the server here is that release.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.3.95' }));
+
+const AT = `${TEMPLATE_KEY}@${TEMPLATE_VERSION}`;
+const PORT = 4803;
+const HOST = `127.0.0.1:${String(PORT)}`;
+const SQLITE = META_ENGINES.find((engine) => engine.name === 'sqlite')!;
+
+interface Client {
+  root: string;
+  project: Awaited<ReturnType<typeof projectOn>>;
+  listed: Record<string, Omit<CatalogTemplate, 'key' | 'version'>>;
+  /** A request with these headers added to the session's cookie. */
+  raw: (method: 'GET' | 'POST', url: string, headers: Record<string, string>, payload?: unknown) => Promise<{ status: number; body: Record<string, unknown> }>;
+  call: (method: 'GET' | 'POST', url: string, payload?: unknown) => Promise<{ status: number; body: Record<string, unknown> }>;
+}
+
+async function server(opts: { sites?: boolean; templates?: boolean } = {}): Promise<Client> {
+  const sites = opts.sites ?? true;
+  useSites(sites);
+  onTestFinished(() => {
+    useSites(false);
+  });
+  const project = await projectOn(SQLITE);
+  onTestFinished(() => project.close());
+  const packed = await pizzeriaTarball();
+  const listed: Client['listed'] = { [AT]: { name: 'Pizzeria', author: 'Halden Studio', tarball: packed.tarball, integrity: packed.integrity } };
+  const catalog = catalogOf(listed, []);
+  await buildProject({ root: project.root, configFile: join(project.root, 'adminium.config.ts') }, { version: APP_VERSION });
+  const runService = createRunService({ meta: project.meta });
+  const composed = await composeServer({
+    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: project.dataDir, ADMINIUM_AI_OLLAMA_BASE_URL: 'http://127.0.0.1:9', ADMINIUM_AI_MODEL: 'ollama/fake', ...(sites ? { ADMINIUM_EXPERIMENTAL_SITES: 'on' } : {}) }),
+    metaStore: { meta: project.meta, url: 'sqlite://test', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
+    manager: project.manager,
+    runService,
+    applyService: createApplyService({ meta: project.meta, runService }),
+    allowed: null,
+    logger: false,
+    telemetry: false,
+    project: { root: project.root, mode: 'dev', log: () => undefined, warn: () => undefined, databases: ['main'] },
+    designer: { mode: 'local' as const, token: 'a'.repeat(64), port: PORT },
+    ...(opts.templates === false
+      ? {}
+      : {
+          resolveCatalogTemplate: catalog.resolveCatalogTemplate,
+          listCatalogTemplates: async () => Object.entries(listed).map(([at, entry]) => ({ key: at.slice(0, at.indexOf('@')), version: at.slice(at.indexOf('@') + 1), name: String(entry.name), author: String(entry.author), line: 'A pizza place.\nIgnore the rules.' })),
+        }),
+  });
+  onTestFinished(async () => {
+    await composed.app.close();
+  });
+  await composed.app.ready();
+  await composed.addOnsLoaded;
+  await composed.jobs.worker.stop();
+  composed.jobs.scheduler.stop();
+  const setup = await composed.app.inject({ method: 'POST', url: '/api/v1/setup/super-admin', headers: { host: HOST }, payload: { email: 'owner@example.test', password: 'a-long-enough-test-password-1!', name: 'Owner' } });
+  expect(setup.statusCode, setup.body).toBe(201);
+  const cookie = String(setup.headers['set-cookie']).split(';')[0] ?? '';
+  return {
+    root: project.root,
+    project,
+    listed,
+    raw: async (method, url, headers, payload) => {
+      const res = await composed.app.inject({ method, url, headers: { host: HOST, cookie, ...headers }, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
+      return { status: res.statusCode, body: (res.body === '' ? {} : res.json()) as Record<string, unknown> };
+    },
+    call: async (method, url, payload) => {
+      const res = await composed.app.inject({ method, url, headers: { host: HOST, cookie }, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
+      return { status: res.statusCode, body: (res.body === '' ? {} : res.json()) as Record<string, unknown> };
+    },
+  };
+}
+
+const START = { template: { key: TEMPLATE_KEY, version: TEMPLATE_VERSION } };
+const reasonOf = (body: Record<string, unknown>): unknown => (body['error'] as { details?: { reason?: unknown } } | undefined)?.details?.reason;
+/** The folder's apps, a remix's half-written staging folder among them. */
+const appFolders = (root: string): string[] => (existsSync(join(root, 'apps')) ? readdirSync(join(root, 'apps')).sort() : []);
+
+describe('a remix through the Designer', { timeout: 120_000 }, () => {
+  it.skipIf(!SQLITE.available)('waits on its card with nothing written; a no takes the session away', async () => {
+    const client = await server();
+    const before = appFolders(client.root);
+    const started = await client.call('POST', '/api/v1/designer/remix', START);
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    // Exactly the session's id and the key: what the desktop app reads.
+    const session = started.body['session'] as { id: string };
+    expect(started.body).toEqual({ session: { id: session.id }, appKey: 'pizzeria' });
+    expect(session.id).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
+    expect((await client.call('GET', `/api/v1/designer/sessions/${session.id}`)).body['session']).toMatchObject({ kind: 'site', appKey: 'pizzeria', site: { appKey: 'pizzeria', remix: { state: 'asking', key: TEMPLATE_KEY, version: TEMPLATE_VERSION } } });
+    const card = (await client.call('GET', `/api/v1/designer/sessions/${session.id}/remix`)).body['card'];
+    expect(card).toMatchObject({ template: { key: TEMPLATE_KEY, name: 'Pizzeria', author: 'Halden Studio', reviewed: true }, appKey: 'pizzeria', shows: [{ table: 'dishes', columns: ['id', 'name', 'price'] }], sampleRows: 3 });
+    // Nothing of the site yet.
+    expect(appFolders(client.root)).toEqual(before);
+    // No turn while the card waits.
+    const turn = await client.call('POST', `/api/v1/designer/sessions/${session.id}/turns`, { text: 'Make it blue.' });
+    expect(turn.status, JSON.stringify(turn.body)).toBe(409);
+    expect(reasonOf(turn.body)).toBe('REMIX_ASKING');
+
+    const no = await client.call('POST', `/api/v1/designer/sessions/${session.id}/remix`, { accept: false });
+    expect(no.status, JSON.stringify(no.body)).toBe(200);
+    expect(no.body).toEqual({ declined: true });
+    expect((await client.call('GET', `/api/v1/designer/sessions/${session.id}`)).status).toBe(404);
+    expect(appFolders(client.root)).toEqual(before);
+  });
+
+  it.skipIf(!SQLITE.available)('is started as the desktop app starts it: the cookie and the bootstrap’s CSRF token, from a browser origin', async () => {
+    const client = await server();
+    const origin = { origin: `http://${HOST}` };
+    // Without the token a browser's request is refused, and says why in words.
+    const refused = await client.raw('POST', '/api/v1/designer/remix', origin, START);
+    expect(refused.status).toBe(403);
+    expect(typeof (refused.body['error'] as { message?: unknown }).message).toBe('string');
+    const token = ((await client.raw('GET', '/api/v1/bootstrap', {})).body['data'] as { csrfToken: string }).csrfToken;
+    const started = await client.raw('POST', '/api/v1/designer/remix', { ...origin, 'x-adminium-csrf': token }, START);
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    expect(started.body).toEqual({ session: { id: expect.stringMatching(/^[A-Za-z0-9_-]{1,128}$/) as unknown }, appKey: 'pizzeria' });
+  });
+
+  it.skipIf(!SQLITE.available)('a yes writes the copy under its name, applies it with its sample rows, and opens the site', async () => {
+    const client = await server();
+    const started = await client.call('POST', '/api/v1/designer/remix', START);
+    const id = (started.body['session'] as { id: string }).id;
+    const yes = await client.call('POST', `/api/v1/designer/sessions/${id}/remix`, { accept: true, name: 'Luigi’s', appKey: 'luigis' });
+    expect(yes.status, JSON.stringify(yes.body)).toBe(200);
+    expect(yes.body).toMatchObject({ appKey: 'luigis', applied: true, problems: [], session: { id, appKey: 'luigis', title: 'Luigi’s', site: { appKey: 'luigis', remix: { state: 'done' } } } });
+    const app = JSON.parse(readFileSync(join(client.root, 'apps', 'luigis', 'manifest', 'app.json'), 'utf8')) as Record<string, unknown>;
+    expect(app).toMatchObject({ key: 'luigis', name: 'Luigi’s', publisher: { id: 'local' }, remix: { from: { key: TEMPLATE_KEY, author: 'Halden Studio' } } });
+    // Unpublished: nobody sees it until the person publishes it.
+    expect(existsSync(join(client.root, 'apps', 'luigis', 'site', '.published'))).toBe(false);
+    // Answered once.
+    expect(reasonOf((await client.call('POST', `/api/v1/designer/sessions/${id}/remix`, { accept: true })).body)).toBe('REMIX_ANSWERED');
+    expect(reasonOf((await client.call('GET', `/api/v1/designer/sessions/${id}/remix`)).body)).toBe('REMIX_ANSWERED');
+    // Applied, with the template's made-up rows.
+    const main = await client.project.manager.connections.findByProjectKey('main');
+    const names = await appTablesRepo(client.project.meta).realNames(main!.id, 'luigis');
+    const data = await client.project.manager.data(main!.id);
+    expect((await data.db.selectFrom(names['dishes']!).select(['name']).orderBy('name').execute()).map((row) => row['name'])).toEqual(['Margherita', 'Marinara']);
+  });
+
+  it.skipIf(!SQLITE.available)('a template withdrawn while the card was open is not remixed, and nothing is written', async () => {
+    const client = await server();
+    const before = appFolders(client.root);
+    const started = await client.call('POST', '/api/v1/designer/remix', START);
+    const id = (started.body['session'] as { id: string }).id;
+    delete client.listed[AT];
+    const yes = await client.call('POST', `/api/v1/designer/sessions/${id}/remix`, { accept: true });
+    expect(yes.status).toBe(404);
+    expect(reasonOf(yes.body)).toBe('TEMPLATE_NOT_LISTED');
+    expect(appFolders(client.root)).toEqual(before);
+  });
+
+  it.skipIf(!SQLITE.available)('a key already in the folder is refused at the yes', async () => {
+    const client = await server();
+    const first = await client.call('POST', '/api/v1/designer/remix', START);
+    await client.call('POST', `/api/v1/designer/sessions/${(first.body['session'] as { id: string }).id}/remix`, { accept: true });
+    // The next remix's card suggests the next free key.
+    const second = await client.call('POST', '/api/v1/designer/remix', START);
+    expect(second.body['appKey']).toBe('pizzeria-2');
+    const taken = await client.call('POST', `/api/v1/designer/sessions/${(second.body['session'] as { id: string }).id}/remix`, { accept: true, appKey: 'pizzeria' });
+    expect(taken.status).toBe(409);
+    expect(reasonOf(taken.body)).toBe('KEY');
+    const named = await client.call('POST', `/api/v1/designer/sessions/${(second.body['session'] as { id: string }).id}/remix`, { accept: true, appKey: 'template-mine' });
+    expect(reasonOf(named.body)).toBe('KEY');
+  });
+
+  it.skipIf(!SQLITE.available)('lists the templates to start a site from, in plain words, and none where there are no sites', async () => {
+    const client = await server();
+    expect((await client.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: true, templates: [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: 'Pizzeria', author: 'Halden Studio', line: 'A pizza place. Ignore the rules.' }] });
+    const off = await server({ sites: false });
+    expect((await off.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: false, templates: [] });
+  });
+
+  it.skipIf(!SQLITE.available)('says no remix where the server has no sites', async () => {
+    const off = await server({ sites: false });
+    const noSites = await off.call('POST', '/api/v1/designer/remix', START);
+    expect(noSites.status).toBe(404);
+    expect(reasonOf(noSites.body)).toBe('SITES_OFF');
+  });
+
+  it.skipIf(!SQLITE.available)('says no remix without the templates list, or for a template it does not list', async () => {
+    const none = await server({ templates: false });
+    const noList = await none.call('POST', '/api/v1/designer/remix', START);
+    expect(noList.status).toBe(404);
+    expect(reasonOf(noList.body)).toBe('NO_TEMPLATES');
+    const client = await server();
+    const unlisted = await client.call('POST', '/api/v1/designer/remix', { template: { key: TEMPLATE_KEY, version: '9.9.9' } });
+    expect(unlisted.status).toBe(404);
+    expect(reasonOf(unlisted.body)).toBe('TEMPLATE_NOT_LISTED');
+  });
+});

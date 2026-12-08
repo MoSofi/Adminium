@@ -55,6 +55,7 @@ import { defaultDataDir } from './data-dir.js';
 import { readKeptSecret } from './kept-secret.js';
 import { resolveStaticRoot } from './static-root.js';
 import { discoverSurfaces, resolveSurfacesDir } from './surfaces-root.js';
+import type { ResolveCatalogTemplate } from '../templates/remix.js';
 
 // ─── Env ─────────────────────────────────────────────────────────────────────
 
@@ -679,6 +680,11 @@ export interface CliDeps {
   remixTemplate?: RemixTemplate;
   /** The templates catalog's listing (`template list`); `catalogNotHere` when omitted. */
   fetchTemplates?: FetchTemplates;
+  /**
+   * Where `new --from <key@version>` reads a template the templates list publishes (`templates/remix.ts`). Absent, only
+   * a template file is taken.
+   */
+  resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
 }
 
 /** Runs `adminium <args>` as a child process with this folder and environment. */

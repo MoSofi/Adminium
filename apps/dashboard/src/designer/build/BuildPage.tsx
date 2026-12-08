@@ -22,6 +22,7 @@ import { ApiError } from '../../app/api.js';
 import { useOwnCodeOff } from '../../app/ownCode.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
+import { PendingRemix } from '../remix/PendingRemix.js';
 import { AttachTray, SentFiles, useAttach, useReadsImages } from '../parts/attach.js';
 import { PickedTray, SentPicked } from '../parts/picked.js';
 import { designerApi, designerKeys, sessionQuery, versionsQuery, yourAppsQuery, type DesignerCard, type DesignerEffort, type DesignerPicked, type DesignerVersion, type PicturesApplied, type PicturesMode } from '../api.js';
@@ -41,6 +42,7 @@ import {
   NotAppliedNote,
   AddOnCard,
   AppOfferCard,
+  TemplateOfferCard,
   appsPagePath,
   SkinsOfferCard,
   SKINS_PAGE,
@@ -560,6 +562,34 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
                 />
               );
             }
+            if (card.type === 'template') {
+              return (
+                <TemplateOfferCard
+                  key={card.id}
+                  card={card}
+                  answered={answered}
+                  closed={!live}
+                  accepted={yes}
+                  busy={busy}
+                  // The yes is kept first, so the turn ends on it; then a remix of the template opens, on its own card.
+                  onRemix={() =>
+                    answer.mutate(
+                      { cardId: card.id, value: { accept: true } },
+                      {
+                        onSuccess: () => {
+                          if (data === undefined) return;
+                          void designerApi
+                            .startRemix({ template: { key: card.key, version: card.version }, connectionId: data.session.connectionId, model: data.session.model })
+                            .then((started) => navigate({ to: '/design/$sessionId', params: { sessionId: started.session.id } }))
+                            .catch((error: unknown) => toasts.push({ variant: 'error', title: t('designer:remix.cannot', 'This template can’t be remixed now.'), description: error instanceof Error ? error.message : String(error) }));
+                        },
+                      },
+                    )
+                  }
+                  onSkip={() => answer.mutate({ cardId: card.id, value: { accept: false } })}
+                />
+              );
+            }
             if (card.type === 'skins') {
               const pick = (given as { pick?: { key: string; action: 'use' | 'start' } | null } | undefined)?.pick;
               return (
@@ -681,6 +711,8 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
   return (
     <div className="flex h-dvh flex-col bg-bg text-fg">
       {desktopVersions === null ? null : <VersionsOfferDialog versions={desktopVersions} open={offeringVersions} onOpenChange={setOfferingVersions} />}
+      {/* A remix waits on its card before anything of the site is written. */}
+      {data === undefined ? null : <PendingRemix session={data.session} />}
       {data === undefined ? null : (
         <PictureDialog
           sessionId={sessionId}

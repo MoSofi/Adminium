@@ -44,6 +44,7 @@ import { createSampleDatabase } from '../../project/sample.js';
 import { scaffoldProject } from '../../project/scaffold.js';
 import { APP_VERSION } from '../../version.js';
 import { boolFlag, parseFlags, stringFlag } from '../args.js';
+import { askRemix, sitesOnIn, templateFrom, writeAskedRemix } from './new-from-template.js';
 import type { Command } from '../command.js';
 import { tildify } from '../data-dir.js';
 import { CliError, CliUsageError, EXIT_ERROR, EXIT_OK } from '../exit.js';
@@ -225,7 +226,12 @@ export const newCommand: Command = {
       describe: "When this folder holds an HTML site (a page at its top), copy it into the project's site-templates/ (the folder itself is not changed)",
     },
     'site-template': { type: 'string', placeholder: '<folder>', describe: 'The old name of --from-html', hidden: true },
-    from: { type: 'string', placeholder: '<template>', describe: 'A template by its name, never a folder', hidden: true },
+    from: {
+      type: 'string',
+      placeholder: '<template>',
+      describe: 'Start from a site template: one the templates list publishes (key@version), or a template file (.tgz). Never a folder',
+      hidden: true,
+    },
   },
 
   async run({ io, deps, argv }) {
@@ -285,11 +291,17 @@ export const newCommand: Command = {
     const specFlag = stringFlag(values.adminium);
     const spec = specFlag === undefined ? APP_VERSION : adminiumSpec(specFlag, cwd);
 
-    // --from names a template, never a folder: a folder of HTML is --from-html's.
+    // --from names a template, never a folder: a folder of HTML is --from-html's. Templates are sites: only where
+    // sites are on. Read and asked about now, before anything of the project is written.
     const fromFlag = stringFlag(values.from);
+    let remix: Awaited<ReturnType<typeof askRemix>> | null = null;
     if (fromFlag !== undefined) {
-      if (looksLikePath(fromFlag, cwd)) throw new CliUsageError(`--from takes a template's name, not a folder. For a folder that holds an HTML site, use --from-html ${fromFlag}`, newCommand.name);
-      throw new CliUsageError(`There is no template named ${fromFlag}.`, newCommand.name);
+      if (!sitesOnIn(deps.env)) {
+        if (looksLikePath(fromFlag, cwd) && !/\.(tgz|tar\.gz)$/i.test(fromFlag)) throw new CliUsageError(`--from takes a template's name, not a folder. For a folder that holds an HTML site, use --from-html ${fromFlag}`, newCommand.name);
+        throw new CliUsageError(`There is no template named ${fromFlag}.`, newCommand.name);
+      }
+      if (stringFlag(values['from-html']) !== undefined || stringFlag(values['site-template']) !== undefined) throw new CliUsageError('--from and --from-html both choose what the project starts from; pass one.', newCommand.name);
+      remix = await askRemix(templateFrom(fromFlag, cwd, newCommand.name), { root, io, yes, resolveCatalogTemplate: deps.resolveCatalogTemplate });
     }
 
     // An HTML site the project is made in: its entries are read now, before the project's own folder exists
@@ -472,6 +484,7 @@ export const newCommand: Command = {
         await writeHtmlSiteNote(root, { name: template.label, why: copied.why });
       }
     }
+    if (remix !== null) io.out(await writeAskedRemix(remix));
     io.out('');
     io.out('Next:');
     if (!here) io.out(`  cd ${nameArg}`);

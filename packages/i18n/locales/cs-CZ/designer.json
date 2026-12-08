@@ -298,7 +298,11 @@
     "skinStart": "Začít od tohoto",
     "skinsNew": "Místo toho se vytváří nový vzhled.",
     "skinsOpen": "Otevřít Studio › Add-ons › Vzhledy",
-    "skinsMake": "Vytvořit nový"
+    "skinsMake": "Vytvořit nový",
+    "template": "Na tohle existuje šablona webu: {name}",
+    "templateSends": "Remixujte ji a udělejte z ní vlastní web: uvidíte, co ukazuje a přijímá, dřív než se cokoli vytvoří, a na stavbu se nespotřebuje žádná AI.",
+    "templateYes": "Rozhodli jste se remixovat {name}.",
+    "templateRemix": "Remixovat {name}"
   },
   "step": {
     "addOns": "Prohlíží doplňky",
@@ -1074,7 +1078,8 @@
       "creditSame": "Uvést autora + stejná licence",
       "own": "Váš obrázek",
       "template": "Přišel s vaším HTML webem",
-      "made": "Vytvořeno pomocí AI"
+      "made": "Vytvořeno pomocí AI",
+      "remixed": "Ze šablony"
     },
     "sentence": {
       "noCredit": "Používejte a upravujte ho, jak chcete. Uvádět autora není nutné.",
@@ -1082,7 +1087,8 @@
       "credit": "Uveďte autora. Adminium zobrazí uvedení autora v patičce stránky v části „Picture credits“.",
       "creditSame": "Uveďte autora. Pokud upravíte samotný soubor obrázku, sdílejte upravený soubor pod stejnou licencí.",
       "template": "Jeho licence je licence HTML webu. Zkontrolujte licenční soubor HTML webu.",
-      "made": "Vytvořeno pomocí AI ze slov. Než ho prodáte tak, jak je, zkontrolujte podmínky služby."
+      "made": "Vytvořeno pomocí AI ze slov. Než ho prodáte tak, jak je, zkontrolujte podmínky služby.",
+      "remixed": "Přišel se šablonou, kterou jste remixovali, a její autor je uveden v Autorech obrázků."
     },
     "shape": {
       "wide": "široký",
@@ -1637,5 +1643,47 @@
     "show": "Ukázat",
     "shown": "Ukázáno.",
     "notShown": "Neukázáno."
+  },
+  "remix": {
+    "remix": "Remixovat",
+    "remixInstall": "Remixovat a nainstalovat",
+    "remixWithout": "Remixovat bez {names}",
+    "title": "Remixovat {name}?",
+    "by": "od {author}",
+    "cancel": "Zrušit",
+    "fromFile": "Ze souboru",
+    "notReviewed": "Adminium ji nezkontrolovalo. Remixujte ji, jen pokud důvěřujete {author}.",
+    "shows": "Ukazuje všem",
+    "takes": "Přijímá od kohokoli",
+    "sends": "Posílá e-maily vašim lidem",
+    "needs": "Potřebuje {name}",
+    "notInstalled": "Nenainstalováno",
+    "install": "Nainstalovat {name}",
+    "installHelp": "Běží na tomto serveru s webem šablony. Nainstalujte ho, jen pokud důvěřujete {author}.",
+    "sample": "Ukázkové řádky",
+    "sampleRows": "{count} vymyšlených řádků na vyzkoušení. Ve Studiu je můžete odebrat.",
+    "unpublished": "Stane se vaším vlastním webem, nezveřejněným: nikdo ho neuvidí, dokud ho nezveřejníte. Autor šablony je uveden.",
+    "name": "Název",
+    "key": "Klíč",
+    "changeKey": "Změnit",
+    "taken": "{key} je na tomto serveru už obsazený.",
+    "keyRule": "Malá písmena, číslice a pomlčky, na začátku písmeno. Nesmí začínat template-.",
+    "cannot": "Tuto šablonu teď nelze remixovat.",
+    "notApplied": "Remix je vytvořený, ale zatím nepoužitý",
+    "needsDesigner": "Remix potřebuje Adminium Designer",
+    "needsDesignerLine": "Remix udělá z {name} váš vlastní web, který měníte v Adminium Designeru. Tento server ho nespouští: začněte ho v projektu na svém počítači.",
+    "openInDesigner": "Otevřít v Adminium Designeru"
+  },
+  "site": {
+    "templatesTitle": "Začít ze šablony",
+    "templatesLine": "Celý web, který si přizpůsobíte: uvidíte, co dělá, dřív než se cokoli vytvoří.",
+    "search": "Hledat šablony",
+    "noMatch": "Tomu žádná šablona neodpovídá.",
+    "title": "Vytvořit web",
+    "blank": "Začít s prázdným",
+    "namePlaceholder": "Název vašeho webu",
+    "blankLine": "Jedna stránka, motiv a tabulka Zprávy, do které zapisuje váš kontaktní formulář.",
+    "startBlank": "Začít",
+    "fromTemplate": "Začít ze šablony"
   }
 }

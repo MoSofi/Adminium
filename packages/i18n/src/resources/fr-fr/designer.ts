@@ -308,7 +308,11 @@ export default {
     "skinStart": "Partir de celui-ci",
     "skinsNew": "Une nouvelle apparence est créée à la place.",
     "skinsOpen": "Ouvrir Studio › Modules › Habillages",
-    "skinsMake": "En créer un nouveau"
+    "skinsMake": "En créer un nouveau",
+    "template": "Il existe un modèle de site pour cela : {name}",
+    "templateSends": "Remixez-le pour en faire votre propre site : vous voyez ce qu’il montre et reçoit avant que quoi que ce soit soit créé, et votre IA n’est pas dépensée pour le construire.",
+    "templateYes": "Vous avez choisi de remixer {name}.",
+    "templateRemix": "Remixer {name}"
   },
   "step": {
     "addOns": "Examine les extensions",
@@ -1084,7 +1088,8 @@ export default {
       "creditSame": "Crédit + même licence",
       "own": "Votre image",
       "template": "Venue avec votre site HTML",
-      "made": "Créée par IA"
+      "made": "Créée par IA",
+      "remixed": "Du modèle"
     },
     "sentence": {
       "noCredit": "Utilisez-la et modifiez-la librement. Aucun crédit n’est requis.",
@@ -1092,7 +1097,8 @@ export default {
       "credit": "Créditez l’auteur. Adminium affiche le crédit en bas de la page, sous Crédits des images.",
       "creditSame": "Créditez l’auteur. Si vous modifiez le fichier de l’image lui-même, partagez votre fichier modifié sous la même licence.",
       "template": "Sa licence est celle du site HTML. Consultez le fichier de licence du site HTML.",
-      "made": "Créée par IA à partir de mots. Consultez les conditions du service avant de la vendre telle quelle."
+      "made": "Créée par IA à partir de mots. Consultez les conditions du service avant de la vendre telle quelle.",
+      "remixed": "Elle est venue avec le modèle que vous avez remixé, et son auteur est crédité dans les crédits des images."
     },
     "shape": {
       "wide": "paysage",
@@ -1647,5 +1653,47 @@ export default {
     "show": "L’afficher",
     "shown": "Affiché.",
     "notShown": "Non affiché."
+  },
+  "remix": {
+    "remix": "Remixer",
+    "remixInstall": "Remixer et installer",
+    "remixWithout": "Remixer sans {names}",
+    "title": "Remixer {name} ?",
+    "by": "par {author}",
+    "cancel": "Annuler",
+    "fromFile": "Depuis un fichier",
+    "notReviewed": "Non vérifié par Adminium. Ne le remixez que si vous faites confiance à {author}.",
+    "shows": "Montre à tout le monde",
+    "takes": "Reçoit de tout le monde",
+    "sends": "Envoie des e-mails à votre équipe",
+    "needs": "A besoin de {name}",
+    "notInstalled": "Non installé",
+    "install": "Installer {name}",
+    "installHelp": "Il s’exécute sur ce serveur avec le site du modèle. Ne l’installez que si vous faites confiance à {author}.",
+    "sample": "Lignes d’exemple",
+    "sampleRows": "{count} lignes inventées pour l’essayer. Vous pouvez les retirer dans Studio.",
+    "unpublished": "Il devient votre propre site, non publié : personne ne le voit avant que vous le publiiez. L’auteur du modèle est crédité.",
+    "name": "Nom",
+    "key": "Clé",
+    "changeKey": "Modifier",
+    "taken": "{key} est déjà pris sur ce serveur.",
+    "keyRule": "Lettres minuscules, chiffres et tirets, en commençant par une lettre. Ne peut pas commencer par template-.",
+    "cannot": "Ce modèle ne peut pas être remixé pour le moment.",
+    "notApplied": "Le remix a été créé, mais pas encore appliqué",
+    "needsDesigner": "Le remix demande Adminium Designer",
+    "needsDesignerLine": "Un remix fait de {name} votre propre site, à modifier dans Adminium Designer. Ce serveur ne le fait pas tourner : commencez-en un depuis un projet sur votre ordinateur.",
+    "openInDesigner": "Ouvrir dans Adminium Designer"
+  },
+  "site": {
+    "templatesTitle": "Partir d’un modèle",
+    "templatesLine": "Un site entier à faire vôtre : vous voyez ce qu’il fait avant que quoi que ce soit soit créé.",
+    "search": "Chercher des modèles",
+    "noMatch": "Aucun modèle ne correspond.",
+    "title": "Créer un site",
+    "blank": "Partir de zéro",
+    "namePlaceholder": "Le nom de votre site",
+    "blankLine": "Une page, un thème et une table Messages où écrit votre formulaire de contact.",
+    "startBlank": "Commencer",
+    "fromTemplate": "Partir d’un modèle"
   }
 } as const;

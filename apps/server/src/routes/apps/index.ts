@@ -777,6 +777,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           userPrefsRepo(deps.meta).resolve(request.user?.id ?? null),
         ]);
         const installedByKey = new Map(rows.map((m) => [m.row.manifestKey, m.row.version]));
+        // A remix of a template is the person's own copy: a catalog app published later under its key is no update of it.
+        const remixes = new Set(rows.filter((m) => (m.document as { remix?: unknown } | null)?.remix !== undefined).map((m) => m.row.manifestKey));
         const locale = prefs.locale;
         /*
          * OFF MEANS NOTHING IS OFFERED FROM THE CACHE. A cache written while
@@ -814,6 +816,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const listed = feed.get(key);
           if (
             !online ||
+            remixes.has(key) ||
             listed === undefined ||
             compareSemver(listed.version, installedVersion) <= 0
           ) {

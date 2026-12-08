@@ -87,6 +87,7 @@ const APP_FIELDS = [
   'maps',
   'widgets',
   'provenance',
+  'remix',
   'icon',
   'apps',
   'prefixed',
