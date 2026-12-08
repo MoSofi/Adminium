@@ -15,7 +15,9 @@ import { composeManifest, validateManifest, type ManifestPartFile } from '@admin
 import { nodesOf, parseSite } from '@adminium/site';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { AddOnCatalogError } from '../src/add-ons/catalog.js';
 import { packStagedTree } from '../src/add-ons/pack.js';
+import { AddOnStoreError } from '../src/add-ons/store.js';
 import { readRemix, remixCardParts, remixKey, remixKeyProblem, RemixRefused, writeRemix, type RemixDeps } from '../src/templates/remix.js';
 import { catalogOf, edit, json, pizzeria, pizzeriaTarball, TEMPLATE_KEY, TEMPLATE_MANIFEST, TEMPLATE_VERSION, type Doc } from './template-remix.helpers.js';
 
@@ -121,6 +123,29 @@ describe('the Remix card', () => {
     expect((await refusal(readRemix(CATALOG, { root, ...catalogOf({ [AT]: { name: 'Pizzeria', author: 'H', tarball: packed.tarball, integrity: other.integrity } }) }))).reason).toBe('INTEGRITY');
     expect((await refusal(readRemix(CATALOG, { root, ...catalogOf({ [AT]: { name: 'Pizzeria', author: 'H', tarball: other.tarball } }) }))).reason).toBe('MISMATCH');
     expect((await refusal(readRemix(CATALOG, { root, ...catalogOf({ [AT]: { name: 'Pizzeria', author: 'H', tarball: new TextEncoder().encode('not a tarball') } }) }))).reason).toBe('NOT_A_TEMPLATE');
+  });
+
+  it('takes the catalog entry as the templates list gives it, and says each of its refusals in plain words', async () => {
+    const root = project();
+    const packed = await pizzeriaTarball();
+    const entry = { key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: { en: 'Pizzeria', de: 'Pizzeria' }, author: { name: 'Halden Studio', url: 'https://halden.example' }, tagline: { en: 'A pizza place.' }, integrity: packed.integrity, tarball: packed.tarball };
+    const prepared = await readRemix(CATALOG, { root, listedKeys: () => Promise.resolve([]), resolveCatalogTemplate: () => Promise.resolve(entry) });
+    expect(prepared.from).toMatchObject({ name: 'Pizzeria', author: 'Halden Studio', reviewed: true });
+    const throwing = (error: Error): RemixDeps => ({ root, listedKeys: () => Promise.resolve([]), resolveCatalogTemplate: () => Promise.reject(error) });
+    const cases: [Error, string][] = [
+      [new AddOnCatalogError('CATALOG_DISABLED', 'off'), 'CATALOG_OFF'],
+      [new AddOnCatalogError('NETWORK_FEATURES_OFF', 'off'), 'CATALOG_OFF'],
+      [new AddOnCatalogError('CATALOG_UNREACHABLE', 'down'), 'UNREACHABLE'],
+      [new AddOnCatalogError('REQUIRES_NEWER_ADMINIUM', 'new'), 'NEWER'],
+      [new AddOnCatalogError('TARBALL_NOT_FOUND', 'gone'), 'NOT_LISTED'],
+      [new AddOnStoreError('INTEGRITY_MISMATCH', 'bad'), 'INTEGRITY'],
+    ];
+    for (const [error, reason] of cases) {
+      const refused = await refusal(readRemix(CATALOG, throwing(error)));
+      expect(refused.reason, error.message).toBe(reason);
+      // The person reads the words: never the catalog client's own.
+      expect(refused.message).not.toBe(error.message);
+    }
   });
 
   it('reviews every package itself: a listed one that carries code is refused, and the findings say why', async () => {

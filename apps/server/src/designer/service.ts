@@ -19,7 +19,7 @@ import type { MetaDb } from '@adminium/meta';
 import type { SiteDocument, SitePrimitive } from '@adminium/site';
 
 import type { AppInstallService, InstallActor, InstallHost } from '../apps/install-service.js';
-import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { AiConnections, ConnectionId } from '../llm/connections.js';
 import { rebuildApps } from '../project/build.js';
 import { appBuildDir } from '../project/apps/build-apps.js';
@@ -683,6 +683,12 @@ export function createDesigner(host: DesignerHost): Designer {
         return new NotFoundError(error.message, { reason: 'NO_TEMPLATES' });
       case 'NOT_LISTED':
         return new NotFoundError(error.message, { reason: 'TEMPLATE_NOT_LISTED' });
+      case 'CATALOG_OFF':
+        return new NotFoundError(error.message, { reason: 'TEMPLATES_OFF' });
+      case 'NEWER':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'REQUIRES_NEWER_ADMINIUM' });
+      case 'UNREACHABLE':
+        return new AppError(502, 'CATALOG_UNREACHABLE', error.message, { reason: 'CATALOG_UNREACHABLE' });
       case 'REVIEW':
         return new ValidationFailedError(error.message, { reason: 'TEMPLATE_REVIEW', findings: error.findings.map((finding) => ({ code: finding.code, where: finding.where, words: finding.words })) });
       case 'KEY':

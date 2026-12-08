@@ -41,7 +41,8 @@ import { LOCAL_PUBLISHER_ID, FORMS_KEY, SITE_KEY, WORD_FLOORS, compareSemver, pl
 import { nodesOf, parseSite, type SiteDocument } from '@adminium/site';
 
 import { AddOnArchiveError } from '../add-ons/archive.js';
-import { sha512Integrity } from '../add-ons/store.js';
+import { AddOnCatalogError, pickLocalized } from '../add-ons/catalog.js';
+import { AddOnStoreError, sha512Integrity } from '../add-ons/store.js';
 import { creditsFromJson } from '../designer/spots.js';
 import type { PictureCredit } from '../designer/pictures.js';
 import { plainWords } from '../designer/untrusted.js';
@@ -52,13 +53,16 @@ import { PUBLISHED_FOLDER, SITE_FILE, SITE_FOLDER } from '../sites/document.js';
 import { readTemplateTarball } from './pack.js';
 import { reviewTemplate, TEMPLATE_APP, TEMPLATE_PICTURES, TEMPLATE_SEEDS, TEMPLATE_SITE, type TemplateFiles, type TemplateFinding } from './review.js';
 
-/** A template the catalog lists, as the templates client gives it: read from the live feed, at remix time. */
+/**
+ * A template the catalog lists, as the templates client gives it (its feed entry and the package): read from the live
+ * feed, at remix time. Only what a remix reads is named here; the entry's other fields pass by.
+ */
 export interface CatalogTemplate {
   key: string;
   version: string;
-  /** Its name and its author, the catalogue's words. */
-  name: string;
-  author: string;
+  /** Its name, by language (`{en: …}`), and its author: the catalogue's words. A plain string is taken too. */
+  name: string | Readonly<Record<string, string>>;
+  author: string | { readonly name: string };
   /** The package, as downloaded. */
   tarball: Uint8Array;
   /** `sha512-<base64>`, as the catalogue lists it: the package must be this one. */
@@ -69,7 +73,7 @@ export interface CatalogTemplate {
  * A catalog template by key and version, or null when the catalog does not list it now: never listed, hidden, or
  * withdrawn. It reads the live feed (a cached copy only while it is young), so a withdrawal stops new remixes at once.
  */
-export type ResolveCatalogTemplate = (key: string, version: string) => Promise<CatalogTemplate | null>;
+export type ResolveCatalogTemplate = (key: string, version: string, signal?: AbortSignal) => Promise<CatalogTemplate | null>;
 
 /** What a remix is made from: a template the catalog lists, or a file a person has. */
 export type RemixSource = { kind: 'catalog'; key: string; version: string } | { kind: 'file'; bytes: Uint8Array; label: string };
@@ -87,7 +91,22 @@ export interface RemixDeps {
   addOnInfo?: ((key: string) => Promise<{ name: string; publisher: string } | null>) | undefined;
 }
 
-export type RemixRefusalReason = 'NO_CATALOG' | 'NOT_LISTED' | 'INTEGRITY' | 'NOT_A_TEMPLATE' | 'MISMATCH' | 'REVIEW' | 'KEY' | 'NAME' | 'WRITE';
+export type RemixRefusalReason =
+  | 'NO_CATALOG'
+  /** The templates list is off on this server (its switch, or network features). */
+  | 'CATALOG_OFF'
+  /** adminium.dev could not be reached, or answered with something that does not read: try again later. */
+  | 'UNREACHABLE'
+  /** The template needs a newer Adminium than this server. */
+  | 'NEWER'
+  | 'NOT_LISTED'
+  | 'INTEGRITY'
+  | 'NOT_A_TEMPLATE'
+  | 'MISMATCH'
+  | 'REVIEW'
+  | 'KEY'
+  | 'NAME'
+  | 'WRITE';
 
 /** Why a remix was not made. Nothing was written. */
 export class RemixRefused extends Error {
@@ -209,7 +228,9 @@ export async function remixKey(name: string, deps: Pick<RemixDeps, 'root' | 'lis
 async function readSource(source: RemixSource, deps: RemixDeps): Promise<{ from: Remix['from']; file?: string; pkg: TemplateFiles }> {
   if (source.kind === 'catalog') {
     if (deps.resolveCatalogTemplate === undefined) throw new RemixRefused('NO_CATALOG', 'This server reads no templates catalog, so a template can only be remixed from a file here.');
-    const listed = await deps.resolveCatalogTemplate(source.key, source.version);
+    const listed = await deps.resolveCatalogTemplate(source.key, source.version).catch((error: unknown) => {
+      throw catalogRefusal(error, source);
+    });
     if (listed === null) throw new RemixRefused('NOT_LISTED', `adminium.dev doesn't list the template "${source.key}" at version ${source.version} now: it may have been withdrawn. It can't be remixed. Remixes already made keep working.`);
     if (listed.key !== source.key || listed.version !== source.version) throw new RemixRefused('MISMATCH', `The catalog gave another template than "${source.key}" ${source.version}: nothing was remixed.`);
     if (listed.integrity !== undefined && !integrityMatches(sha512Integrity(listed.tarball), listed.integrity)) {
@@ -220,7 +241,9 @@ async function readSource(source: RemixSource, deps: RemixDeps): Promise<{ from:
     if (manifest['key'] !== source.key || manifest['version'] !== source.version) {
       throw new RemixRefused('MISMATCH', `The package says it is "${String(manifest['key'])}" ${String(manifest['version'])}, not "${source.key}" ${source.version}: nothing was remixed.`);
     }
-    return { from: { key: source.key, version: source.version, name: creditWords(listed.name, source.key), author: creditWords(listed.author, 'its author'), reviewed: true }, pkg };
+    const name = typeof listed.name === 'string' ? listed.name : (pickLocalized({ ...listed.name }, 'en-US') ?? undefined);
+    const author = typeof listed.author === 'string' ? listed.author : listed.author.name;
+    return { from: { key: source.key, version: source.version, name: creditWords(name, source.key), author: creditWords(author, 'its author'), reviewed: true }, pkg };
   }
   const pkg = readPackage(source.bytes);
   const manifest = isRecord(pkg.manifest) ? pkg.manifest : {};
@@ -234,6 +257,28 @@ async function readSource(source: RemixSource, deps: RemixDeps): Promise<{ from:
     file: plainWords(source.label, 120) || 'template.tgz',
     pkg,
   };
+}
+
+/** What the templates list threw, in plain words: off, out of reach, too new, or gone. */
+function catalogRefusal(error: unknown, source: { key: string; version: string }): unknown {
+  const reason = error instanceof AddOnCatalogError || error instanceof AddOnStoreError ? error.reason : null;
+  switch (reason) {
+    case 'CATALOG_DISABLED':
+    case 'NETWORK_FEATURES_OFF':
+      return new RemixRefused('CATALOG_OFF', 'The templates list is off on this server, so a template from it can’t be remixed here.');
+    case 'REQUIRES_NEWER_ADMINIUM':
+      return new RemixRefused('NEWER', `"${source.key}" ${source.version} needs a newer Adminium than this server. Update Adminium to remix it.`);
+    case 'TARBALL_NOT_FOUND':
+    case 'UNKNOWN_ADD_ON':
+    case 'NOT_RELEASED':
+      return new RemixRefused('NOT_LISTED', `adminium.dev doesn't offer the template "${source.key}" at version ${source.version} now: it may have been withdrawn. It can't be remixed. Remixes already made keep working.`);
+    case 'INTEGRITY_MISMATCH':
+      return new RemixRefused('INTEGRITY', 'The template that was downloaded is not the one the catalog lists: nothing was remixed. Try again later.');
+    case null:
+      return error;
+    default:
+      return new RemixRefused('UNREACHABLE', 'adminium.dev could not be reached, or did not answer as it should: nothing was remixed. Try again in a moment.');
+  }
 }
 
 function readPackage(tarball: Uint8Array): TemplateFiles {

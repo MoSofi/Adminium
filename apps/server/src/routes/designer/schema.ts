@@ -174,8 +174,9 @@ export const designerSessionCreateReply = z.object({ session: designerSession, t
 
 /**
  * A remix of a site template the catalog lists: `POST /designer/remix` with `{template: {key, version}}` → 201
- * `{session, appKey, card}`. The session waits on its Remix card (`card`); nothing is written until the person answers
- * it at `POST /designer/sessions/:id/remix`.
+ * `{session: {id}, appKey}`, and nothing more (the desktop app reads this shape). The session waits on its Remix card,
+ * read at `GET /designer/sessions/:id/remix`; nothing is written until the person answers it at
+ * `POST /designer/sessions/:id/remix`.
  */
 export const designerRemixBody = z
   .object({
@@ -197,7 +198,7 @@ export const designerRemixCard = z.object({
   addOns: z.array(z.object({ key: z.string(), name: z.string(), publisher: z.string().nullable() })),
   sampleRows: z.number().int(),
 });
-export const designerRemixReply = z.object({ session: designerSession, appKey: z.string(), card: designerRemixCard });
+export const designerRemixReply = z.object({ session: z.object({ id: z.string() }).strict(), appKey: z.string() }).strict();
 export const designerRemixCardReply = z.object({ card: designerRemixCard });
 /** `GET /designer/templates`: whether this server makes sites, and the templates the list publishes now, in the server's words. */
 export const designerTemplatesReply = z.object({

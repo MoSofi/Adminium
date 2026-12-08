@@ -518,7 +518,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       },
       async (request, reply) => {
         const session = await designer.startRemix(request.body, actorOf(request));
-        return reply.code(201).send({ session, appKey: session.appKey, card: await designer.remixCard(session.id) });
+        return reply.code(201).send({ session: { id: session.id }, appKey: session.appKey });
       },
     );
     app.get(
