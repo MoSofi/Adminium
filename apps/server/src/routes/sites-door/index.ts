@@ -7,6 +7,7 @@
  *   GET /x/sites/api/<app>/site?preview=1      the working copy, to a signed-in person who may edit sites
  *   GET /x/sites/api/<app>/rows/<entry>        the rows a `site` entry reaches, a page at a time
  *       ?where= &q= &order= &limit= &offset= &cursor=   asked only within the entry's own lists
+ *   GET  /x/sites/api/<app>/forms/<element>             what a form's fields offer: each choice's values
  *   GET  /x/sites/api/<app>/forms/<element>/challenge   the human check, bound to the install and the form
  *   POST /x/sites/api/<app>/forms/<element>             a visitor's form: one new row through the app's `forms` entry
  *
@@ -475,6 +476,19 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     }
 
     const elementParams = z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), element: z.string().min(1).max(64) });
+
+    app.get(`${SITES_API}/:app/forms/:element`, { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: elementParams } }, async (request, reply) => {
+      if (!(await open(request, request.params.app))) return unavailable(reply);
+      const found = await formOf(request.params.app, request.params.element);
+      if (found === null) return unavailable(reply);
+      // The values each choice field may take, and nothing else of the entry.
+      const choices: Record<string, readonly (string | number | boolean)[]> = {};
+      for (const field of found.form.fields) {
+        const listed = found.opened.choices.get(field.column);
+        if (field.kind === 'choice' && listed !== undefined) choices[field.column] = listed;
+      }
+      return { state: 'live', choices };
+    });
 
     app.get(`${SITES_API}/:app/forms/:element/challenge`, { config: { rateLimitBucket: 'sites-door' }, schema: { hide: true, params: elementParams } }, async (request, reply) => {
       if (!(await open(request, request.params.app))) return unavailable(reply);

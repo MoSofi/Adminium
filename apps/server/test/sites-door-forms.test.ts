@@ -210,6 +210,10 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
   it.skipIf(!available)('writes one row through the entry, its defaults with it, spending its check once', async () => {
     await installed();
     await serve(siteSide(`a-${dialect}`, true));
+    // What the form's fields offer: the topic's values, nothing else of the entry.
+    const offered = await door.inject({ method: 'GET', url: '/x/sites/api/shop/forms/ask' });
+    expect(offered.json()).toEqual({ state: 'live', choices: { topic: ['order', 'other'] } });
+    expect((await door.inject({ method: 'GET', url: '/x/sites/api/shop/forms/sly' })).statusCode).toBe(404);
     const proof = await proofFor('ask');
     const sent = await send('ask', { values: { name: 'Ada', message: 'Do you bake rye on Sundays?', topic: 'order' } }, proof);
     expect(sent.statusCode, sent.body).toBe(200);

@@ -49,6 +49,8 @@ export interface SiteFormTable {
   forms: FormsEntry;
   /** The entry compiled as the forms door compiles it: a create, and nothing else. */
   resource: CompiledResource;
+  /** The values a choice may take, by column: the entry's own list, else the column's declared values. */
+  choices: ReadonlyMap<string, readonly (string | number | boolean)[]>;
 }
 
 /**
@@ -135,7 +137,13 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       if (table === undefined) continue;
       const text = new Set(declaredOf(entry.table).flatMap((column) => (column.type === 'text' ? [column.ref] : [])));
       if (siteFormUnfit(entry, text) !== null) continue;
-      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`) });
+      const choices = new Map<string, readonly (string | number | boolean)[]>();
+      for (const column of declaredOf(entry.table)) {
+        if (!entry.writable.includes(column.ref)) continue;
+        const listed = entry.writableValues[column.ref] ?? (column.type === 'enum' && Array.isArray(column.enum) ? column.enum : undefined);
+        if (listed !== undefined) choices.set(column.ref, [...listed]);
+      }
+      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices });
     }
     const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
     const resources = [];
