@@ -212,6 +212,7 @@ import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
 import { createAppCatalogClient, isCurrentAppCatalogFormat } from './apps/catalog.js';
 import { createTemplateCatalog } from './templates/catalog.js';
+import { createTemplateListing } from './templates/listing.js';
 import { createAppStore } from './apps/store.js';
 import { createAppsBuildReader, folderAppsOf } from './project/apps/build-apps.js';
 import { stopOwnBuilds } from './project/apps/own-build.js';
@@ -798,12 +799,14 @@ export interface ComposeServerOptions {
   designerHoldCapMs?: number | undefined;
   /**
    * Where a remix reads a site template the catalog lists (`templates/remix.ts`): the templates catalog, asked at that
-   * moment, by key and version; null when it no longer lists it. Absent, the Designer remixes no catalog template.
+   * moment, by key and version; null when it no longer lists it. Absent, the server's own templates list
+   * (`templates/catalog.ts`): tests hand in a fake.
    */
   resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
   /**
    * The site templates the templates catalog publishes now, each with its version and author: offered to a new app's
-   * session before it is built (`designer/offer-template.ts`). Absent, none is offered.
+   * session before it is built (`designer/offer-template.ts`). Absent, the server's own templates list in its
+   * language (`templates/listing.ts`): tests hand in a fake.
    */
   listCatalogTemplates?: (() => Promise<OfferedTemplate[]>) | undefined;
   /**
@@ -1867,6 +1870,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * `templates.catalogEnabled` before a URL exists.
    */
   const templateCatalog = createTemplateCatalog({ meta, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, store: addOnStore });
+  // Where a remix reads a catalog template (always the live list), and the templates a site can start from in the
+  // server's language (the kept list while young): a test hands in its own of either.
+  const resolveCatalogTemplate = opts.resolveCatalogTemplate ?? templateCatalog.resolveCatalogTemplate;
+  const listCatalogTemplates =
+    opts.listCatalogTemplates ?? createTemplateListing({ catalog: templateCatalog, locale: async () => (await settingsRepo(meta).get('locale.default')) ?? null });
   // What the assistant is told of add-ons: installed here, in this server's store, and in the
   // catalogue as it was last read (never the network, and nothing of the catalogue while its
   // switch is off). The same list the Designer reads, a line an add-on.
@@ -4106,7 +4114,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           ...(pictureSites === undefined ? {} : { pictureSites }),
           remix: {
-            ...(opts.resolveCatalogTemplate === undefined ? {} : { resolveCatalogTemplate: opts.resolveCatalogTemplate }),
+            resolveCatalogTemplate,
             // A remix's key is refused when the app list names it (a template's key starts `template-`, refused anyway):
             // what the list said when it was last fetched, never a call out for it.
             listedKeys: async () => {
@@ -4175,7 +4183,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             readsImages: (session) => aiConnections.readsImages(session.connectionId as Parameters<typeof aiConnections.readsImages>[0], session.model).catch(() => null),
             needsName: (session) => designer?.needsName(session) === true,
             listApps: designerApps,
-            ...(opts.listCatalogTemplates === undefined ? {} : { listTemplates: opts.listCatalogTemplates }),
+            listTemplates: listCatalogTemplates,
             skinContractOf,
           }),
           attachments: designerAttachments,
@@ -4214,7 +4222,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 mode: designerOpts.mode,
                 listApps: designerApps,
-                ...(opts.listCatalogTemplates === undefined ? {} : { listTemplates: opts.listCatalogTemplates }),
+                listTemplates: listCatalogTemplates,
                 addOnGetter: designerAddOns,
                 attachments: designerAttachments,
                 rowLoader: designerRows,
@@ -4305,7 +4313,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 }
               : {}),
-            ...(opts.listCatalogTemplates === undefined ? {} : { templates: opts.listCatalogTemplates }),
+            templates: listCatalogTemplates,
             starter: createStarter({
               root,
               log: (message, error) => app.log.warn({ err: error }, message),

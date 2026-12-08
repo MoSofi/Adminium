@@ -106,3 +106,50 @@ export function catalogOf(listed: Record<string, Omit<CatalogTemplate, 'key' | '
     listedKeys: () => Promise.resolve([...apps, ...Object.keys(listed).map((at) => at.slice(0, at.indexOf('@')))]),
   };
 }
+
+/** A template as adminium.dev's templates list carries it, with its package. */
+export interface SiteTemplate {
+  key: string;
+  version: string;
+  name: Record<string, string>;
+  tagline?: Record<string, string> | undefined;
+  author: string;
+  tarball: Uint8Array;
+  integrity: string;
+  minAdminiumVersion?: string;
+}
+
+/**
+ * adminium.dev as the templates list's client reaches it: the list (`adminium-templates/1`) and each package from the
+ * download host. Anything else is a 404. `calls` records every address asked, in order.
+ */
+export function templatesSite(templates: () => readonly SiteTemplate[], withdrawn: () => readonly string[] = () => []): { fetch: typeof globalThis.fetch; calls: string[] } {
+  const calls: string[] = [];
+  const fetch = (async (input: unknown) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    calls.push(`${url.host}${url.pathname}`);
+    if (url.host === 'adminium.dev' && url.pathname === '/api/v1/marketplace/templates') {
+      const document = {
+        format: 'adminium-templates/1',
+        generatedAt: '2026-12-08T00:00:00Z',
+        templates: templates().map((one) => ({
+          key: one.key,
+          status: 'published',
+          name: one.name,
+          tagline: one.tagline ?? {},
+          author: { name: one.author },
+          publisher: 'adminium',
+          license: 'MIT',
+          release: { version: one.version, integrity: one.integrity, minAdminiumVersion: one.minAdminiumVersion ?? '0.3.95' },
+          file: { size: one.tarball.byteLength },
+        })),
+        withdrawn: withdrawn().map((key) => ({ key, at: '2026-12-08T00:00:00Z', reason: 'Taken back' })),
+      };
+      return new Response(JSON.stringify(document), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    const listed = templates().find((one) => url.host === 'downloads.adminium.dev' && url.pathname === `/add-ons/${one.key}/${one.key}-${one.version}.tgz`);
+    if (listed !== undefined) return new Response(new Uint8Array(listed.tarball), { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+    return new Response('not found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, calls };
+}

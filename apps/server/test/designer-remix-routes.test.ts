@@ -10,12 +10,14 @@
  *    with it) and the session is the site's from then on;
  *  - a template withdrawn while the card was open is not remixed;
  *  - an add-on the template needs is installed only by someone who may;
- *  - nothing of it on a server without sites, or without the templates list.
+ *  - nothing of it on a server without sites, or while the templates list is off;
+ *  - without fakes, the routes reach the server's own templates list: the
+ *    list in the server's language, the remix from the live list.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { appTablesRepo } from '@adminium/meta';
+import { appTablesRepo, settingsRepo } from '@adminium/meta';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { composeServer } from '../src/compose.js';
@@ -28,7 +30,7 @@ import { APP_VERSION } from '../src/version.js';
 import { makeEnv } from './helpers.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { projectOn } from './site-apply.helpers.js';
-import { catalogOf, pizzeriaTarball, TEMPLATE_KEY, TEMPLATE_VERSION } from './template-remix.helpers.js';
+import { catalogOf, pizzeriaTarball, TEMPLATE_KEY, TEMPLATE_VERSION, templatesSite, type SiteTemplate } from './template-remix.helpers.js';
 
 // A site's rows are served from 0.3.95 on: the server here is that release.
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.3.95' }));
@@ -47,7 +49,11 @@ interface Client {
   call: (method: 'GET' | 'POST', url: string, payload?: unknown) => Promise<{ status: number; body: Record<string, unknown> }>;
 }
 
-async function server(opts: { sites?: boolean; templates?: boolean } = {}): Promise<Client> {
+/**
+ * `templates`: the fakes handed in (the default), none (the server's own templates list, with network features off),
+ * or `site`: the server's own list, reaching this fake adminium.dev.
+ */
+async function server(opts: { sites?: boolean; templates?: boolean; site?: ReturnType<typeof templatesSite> } = {}): Promise<Client> {
   const sites = opts.sites ?? true;
   useSites(sites);
   onTestFinished(() => {
@@ -58,10 +64,24 @@ async function server(opts: { sites?: boolean; templates?: boolean } = {}): Prom
   const packed = await pizzeriaTarball();
   const listed: Client['listed'] = { [AT]: { name: 'Pizzeria', author: 'Halden Studio', tarball: packed.tarball, integrity: packed.integrity } };
   const catalog = catalogOf(listed, []);
+  if (opts.site !== undefined) {
+    vi.stubGlobal('fetch', opts.site.fetch);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+  }
   await buildProject({ root: project.root, configFile: join(project.root, 'adminium.config.ts') }, { version: APP_VERSION });
   const runService = createRunService({ meta: project.meta });
   const composed = await composeServer({
-    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: project.dataDir, ADMINIUM_AI_OLLAMA_BASE_URL: 'http://127.0.0.1:9', ADMINIUM_AI_MODEL: 'ollama/fake', ...(sites ? { ADMINIUM_EXPERIMENTAL_SITES: 'on' } : {}) }),
+    env: makeEnv({
+      HOST: '127.0.0.1',
+      ADMINIUM_DATA_DIR: project.dataDir,
+      ADMINIUM_AI_OLLAMA_BASE_URL: 'http://127.0.0.1:9',
+      ADMINIUM_AI_MODEL: 'ollama/fake',
+      ...(sites ? { ADMINIUM_EXPERIMENTAL_SITES: 'on' } : {}),
+      // Without fakes, the server's own list: never adminium.dev from a test.
+      ...(opts.templates === false && opts.site === undefined ? { ADMINIUM_NETWORK_FEATURES: 'off' } : {}),
+    }),
     metaStore: { meta: project.meta, url: 'sqlite://test', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
     manager: project.manager,
     runService,
@@ -71,7 +91,7 @@ async function server(opts: { sites?: boolean; templates?: boolean } = {}): Prom
     telemetry: false,
     project: { root: project.root, mode: 'dev', log: () => undefined, warn: () => undefined, databases: ['main'] },
     designer: { mode: 'local' as const, token: 'a'.repeat(64), port: PORT },
-    ...(opts.templates === false
+    ...(opts.templates === false || opts.site !== undefined
       ? {}
       : {
           resolveCatalogTemplate: catalog.resolveCatalogTemplate,
@@ -209,14 +229,36 @@ describe('a remix through the Designer', { timeout: 120_000 }, () => {
     expect(reasonOf(noSites.body)).toBe('SITES_OFF');
   });
 
-  it.skipIf(!SQLITE.available)('says no remix without the templates list, or for a template it does not list', async () => {
-    const none = await server({ templates: false });
-    const noList = await none.call('POST', '/api/v1/designer/remix', START);
+  it.skipIf(!SQLITE.available)('says no remix while the templates list is off, or for a template it does not list', async () => {
+    const off = await server({ templates: false });
+    const noList = await off.call('POST', '/api/v1/designer/remix', START);
     expect(noList.status).toBe(404);
-    expect(reasonOf(noList.body)).toBe('NO_TEMPLATES');
+    expect(reasonOf(noList.body)).toBe('TEMPLATES_OFF');
+    expect((await off.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: true, templates: [] });
     const client = await server();
     const unlisted = await client.call('POST', '/api/v1/designer/remix', { template: { key: TEMPLATE_KEY, version: '9.9.9' } });
     expect(unlisted.status).toBe(404);
     expect(reasonOf(unlisted.body)).toBe('TEMPLATE_NOT_LISTED');
+  });
+  it.skipIf(!SQLITE.available)('reaches the server’s own templates list: listed in its language, remixed from the live list', async () => {
+    const packed = await pizzeriaTarball();
+    const templates: SiteTemplate[] = [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: { en: 'Pizzeria', de: 'Pizzeria Luigi' }, tagline: { en: 'A pizza place.' }, author: 'Halden Studio', tarball: packed.tarball, integrity: packed.integrity }];
+    const withdrawn: string[] = [];
+    const site = templatesSite(() => templates, () => withdrawn);
+    const client = await server({ site });
+    await settingsRepo(client.project.meta).set('locale.default', 'de_DE', { updatedBy: null });
+    expect((await client.call('GET', '/api/v1/designer/templates')).body).toEqual({ sites: true, templates: [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: 'Pizzeria Luigi', author: 'Halden Studio', line: 'A pizza place.' }] });
+    const download = `downloads.adminium.dev/add-ons/${TEMPLATE_KEY}/${TEMPLATE_KEY}-${TEMPLATE_VERSION}.tgz`;
+    expect(site.calls).not.toContain(download);
+    const started = await client.call('POST', '/api/v1/designer/remix', START);
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const id = (started.body['session'] as { id: string }).id;
+    expect((await client.call('GET', `/api/v1/designer/sessions/${id}/remix`)).body['card']).toMatchObject({ template: { key: TEMPLATE_KEY, author: 'Halden Studio', reviewed: true }, appKey: 'pizzeria' });
+    expect(site.calls).toContain(download);
+    // Withdrawn while the card was open: the yes reads the live list again, and nothing is written.
+    withdrawn.push(TEMPLATE_KEY);
+    const yes = await client.call('POST', `/api/v1/designer/sessions/${id}/remix`, { accept: true });
+    expect(reasonOf(yes.body)).toBe('TEMPLATE_NOT_LISTED');
+    expect(existsSync(join(client.root, 'apps', 'pizzeria'))).toBe(false);
   });
 });
