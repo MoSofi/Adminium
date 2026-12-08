@@ -51,6 +51,7 @@ import type { FigmaReader } from '../../designer/figma/service.js';
 import { readPictureFile } from '../../designer/spots.js';
 import { plainWords } from '../../designer/untrusted.js';
 import { figmaFailure, importNames } from './figma.js';
+import { siteTemplateRoutes } from './site-template.js';
 import { addDesignSkill, removeDesignSkill, SKILL_UPLOAD_MAX_BYTES, SkillUploadError } from '../../designer/skill-upload.js';
 import {
   designerAnswerBody,
@@ -1243,6 +1244,8 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         return reply.code(204).send();
       },
     );
+    // "Publish as template": check, describe, pack (`designer/site/publish-template.ts`).
+    siteTemplateRoutes(app, { designer, root: deps.root, guard });
     // Publish: the working copy becomes what visitors get, once nothing stops it (`designer/site/check.ts`).
     app.post(
       '/designer/sessions/:id/site/publish',
