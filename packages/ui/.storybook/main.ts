@@ -31,6 +31,8 @@ const config: StorybookConfig = {
     '../../../apps/dashboard/src/email/editor/inspector/panels/*.stories.tsx',
     // Installing an app file (the review's cards, the upload's choice) and saving one (Save as app's steps drawn from notes), fed by props.
     '../../../apps/dashboard/src/studio/apps/**/*.stories.tsx',
+    // Studio › Templates: the template cards, where the Designer runs (Remix) and where it does not.
+    '../../../apps/dashboard/src/studio/templates/**/*.stories.tsx',
     // "Shown in": where an email template or a layout is listed, by workspace.
     '../../../apps/dashboard/src/shown-in/**/*.stories.tsx',
   ],
