@@ -39,6 +39,16 @@ export function createOldPageReaders(now: () => number = Date.now, cap = 500): O
   };
 }
 
+/** Reading what is installed never touches a credential. */
+const NO_SECRETS = {
+  encrypt: (): string => {
+    throw new Error('reading what is installed never stores a credential');
+  },
+  decrypt: (): string => {
+    throw new Error('reading what is installed never reads a credential');
+  },
+};
+
 export interface PageFormatNotes {
   addOns: { key: string; name: string; installId: string; version: string; connectionId: string | null }[];
   apps: {
@@ -65,7 +75,7 @@ export async function pageFormatNotes(deps: {
   pagesOf: (appKey: string) => Promise<{ format?: number | undefined } | null>;
   readers: OldPageReaders;
 }): Promise<PageFormatNotes> {
-  const repo = manifestsRepo(deps.meta);
+  const repo = manifestsRepo(deps.meta, NO_SECRETS);
   const addOns: PageFormatNotes['addOns'] = [];
   for (const one of await repo.list('add-on')) {
     const manifest = one.document as AddOnManifest;

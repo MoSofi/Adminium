@@ -357,7 +357,7 @@ describe.each(LEGS)('the pages door on the real server — %s', (dialect, availa
     expect(body.forms.forms.frm_showroom).toMatchObject({ slug: 'showroom-visit' });
     expect(Object.keys(body.pictures)).toContain(files['hero']!);
     expect(body.links).toEqual({ [String(keys['thanks'])]: '/x/pages/thanks', [String(keys['spring-draft'])]: null });
-    const page = await get('/x/pages/open-day', { host: PAGES });
+    const page = await get('/x/pages/open-day', PAGES);
     expect(page.body).toContain('<title>Open day at our Leeds showroom</title>');
     const read = await as('rae', 'GET', '/x/pages/api/spring-draft?preview=1');
     expect(read.statusCode, read.body).toBe(200);
