@@ -84,6 +84,7 @@ file. Every file is 8 KB or less.
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |
 | `references/cli/owner.md` | `owner` | 645 |
+| `references/cli/pages.md` | `pages` | 663 |
 | `references/cli/install.md` | `install` | 1170 |
 | `references/cli/folder-facts.md` | `folder-facts` | 595 |
 | `references/cli/build.md` | `build` | 1221 |

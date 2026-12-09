@@ -11,4 +11,4 @@ file. Every file is 8 KB or less.
 | guides | 208 | `references/guides/INDEX.md` |
 | install | 20 | `references/install/INDEX.md` |
 | manifest | 172 | `references/manifest/INDEX.md` |
-| cli | 30 | `references/cli/INDEX.md` |
+| cli | 31 | `references/cli/INDEX.md` |
