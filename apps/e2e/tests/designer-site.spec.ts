@@ -211,6 +211,9 @@ test('the Designer builds a Menu page from a table, drawn on the canvas in three
   await card.getByRole('button', { name: 'Show it' }).click();
   await expect(page.getByText(DONE)).toBeVisible({ timeout: 120_000 });
   expect(told.map((one) => one.tool)).toEqual(['add_table', 'set_access_entry', 'add_page', 'bind_rows']);
+  // The reply comes before the turn ends: the engine still builds the app (its new table) and the canvas
+  // stays locked, a click selecting nothing, until it does. On Postgres and MySQL that build takes longer.
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0, { timeout: 120_000 });
 
   // The Designer's page came as its changes: drawn with the AI mark.
   await page.getByRole('tab', { name: 'Pages' }).click();
