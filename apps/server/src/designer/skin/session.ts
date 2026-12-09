@@ -18,7 +18,7 @@ import { reviewSkin } from '@adminium/skin-kit/testing';
 import { ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { SOURCES_HEADER, writeBlankSkin } from '../../project/skins/blank-skin.js';
 import { skinBlockOf } from '../../skins/state.js';
-import { localSkinManifest, packSkinFolder, readSkinFolder, type SkinFolder } from '../../project/skins/skin-folder.js';
+import { localSkinManifest, packSkinFolder, readSkinFolder, skinWithSitePages, type SkinFolder } from '../../project/skins/skin-folder.js';
 import type { PipelineResult, RunnerDeps } from '../runner.js';
 import type { DesignerSession, SkinSessionTarget } from '../session-store.js';
 import type { TurnHandle } from '../tool-types.js';
@@ -134,9 +134,9 @@ async function copySkin(root: string, start: SkinStart & { from: { kind: 'instal
     mkdirSync(join(dir, ...target.split('/').slice(0, -1)), { recursive: true });
     writeFileSync(join(dir, ...target.split('/')), bytes);
   }
-  // The skin's own name is the one given now.
+  // The skin's own name is the one given now; its pages move to the site format for an app that reads it.
   const skinPath = join(dir, 'skin.json');
-  const skin = JSON.parse(readFileSync(skinPath, 'utf8')) as Record<string, unknown>;
+  const skin = skinWithSitePages(JSON.parse(readFileSync(skinPath, 'utf8')) as unknown, contract) as Record<string, unknown>;
   writeFileSync(skinPath, `${JSON.stringify({ ...skin, name }, null, 2)}\n`);
   if (start.from.kind === 'own') {
     writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify({ ...(pkg.document as Record<string, unknown>), name }, null, 2)}\n`);

@@ -12,7 +12,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { contractProblems, type SkinContract } from '@adminium/skin-kit';
+import { siteFromV1 } from '@adminium/site';
+import { contractProblems, fitProblem, KIT_1_3, validatePage, type SkinContract } from '@adminium/skin-kit';
 import type { SkinFiles as ReviewPackage } from '@adminium/skin-kit/testing';
 
 import { readAddOnTarball } from '../../add-ons/archive.js';
@@ -95,6 +96,27 @@ export function localSkinManifest(folder: SkinFolder): Record<string, unknown> {
   };
 }
 
+/**
+ * A `skin.json` whose pages are written in the site format, for an app whose
+ * contract reads kit 1.3: each version 1 page converted (its address kept as
+ * its key, its language its own or the skin's) and the skin's `kit` moved up
+ * to 1.3. The same object when there is nothing to move: no pages, none of
+ * version 1, a page that isn't a valid version 1 page (the review says why),
+ * or an app still on an older kit, which couldn't wear a kit 1.3 skin.
+ */
+export function skinWithSitePages(skin: unknown, contract: SkinContract): unknown {
+  if (typeof skin !== 'object' || skin === null || Array.isArray(skin)) return skin;
+  const doc = skin as Record<string, unknown>;
+  const pages = doc['pages'];
+  if (typeof pages !== 'object' || pages === null || Array.isArray(pages) || fitProblem('the app\'s kit', contract.kit, KIT_1_3) !== null) return skin;
+  const entries = Object.entries(pages as Record<string, unknown>);
+  const v1 = entries.filter(([, page]) => typeof page === 'object' && page !== null && (page as { v?: unknown }).v === 1);
+  if (v1.length === 0 || v1.some(([, page]) => !validatePage(page, { kind: 'skin' }).ok)) return skin;
+  const language = typeof doc['defaultLanguage'] === 'string' ? doc['defaultLanguage'] : 'en';
+  const moved = Object.fromEntries(entries.map(([address, page]) => [address, (page as { v?: unknown }).v === 1 ? siteFromV1(page as never, { profile: 'skin', language }) : page]));
+  return { ...doc, kit: KIT_1_3, pages: moved };
+}
+
 export interface PackedSkin {
   fileName: string;
   tarball: Uint8Array;
@@ -106,12 +128,14 @@ export interface PackedSkin {
 /**
  * Pack a folder: a shop's own package (`manifest.json` kept or made, its
  * assets the folder's files), or a catalog submission (no manifest: the
- * catalog writes its own on publishing).
+ * catalog writes its own on publishing). `skinJson`, when given, is packed in
+ * place of the folder's own `skin.json` (its pages moved to the site format).
  */
-export async function packSkinFolder(folder: SkinFolder, kind: 'private' | 'catalog'): Promise<PackedSkin> {
+export async function packSkinFolder(folder: SkinFolder, kind: 'private' | 'catalog', skinJson?: unknown): Promise<PackedSkin> {
   const staging = mkdtempSync(join(tmpdir(), 'adminium-skin-pack-'));
   try {
-    cpSync(join(folder.folder, 'skin.json'), join(staging, 'skin.json'));
+    if (skinJson === undefined) cpSync(join(folder.folder, 'skin.json'), join(staging, 'skin.json'));
+    else writeFileSync(join(staging, 'skin.json'), `${JSON.stringify(skinJson, null, 2)}\n`);
     for (const path of folder.files.keys()) cpSync(join(folder.folder, ...path.split('/')), join(staging, ...path.split('/')), { recursive: true });
     let key: string;
     let version: string;

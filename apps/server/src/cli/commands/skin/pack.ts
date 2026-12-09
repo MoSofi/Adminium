@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 
 import { reviewSkin } from '@adminium/skin-kit/testing';
 
-import { packSkinFolder } from '../../../project/skins/skin-folder.js';
+import { packSkinFolder, skinWithSitePages } from '../../../project/skins/skin-folder.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command } from '../../command.js';
 import { EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
@@ -39,13 +39,16 @@ export const skinPackCommand: Command = {
     const { values, positionals } = parseFlags(argv, flags, 'skin pack');
     const { folder, contract } = await folderAndContract(deps.cwd, positionals[0], values, 'skin pack');
     const catalog = values['catalog'] === true;
-    const review = await reviewSkin(contract, folder, { profile: catalog ? 'catalog' : 'private' });
+    // Written after the switch, a skin's pages go in the site format, for an app that reads it.
+    const skin = skinWithSitePages(folder.skin, contract);
+    const review = await reviewSkin(contract, skin === folder.skin ? folder : { ...folder, skin }, { profile: catalog ? 'catalog' : 'private' });
     if (review.verdict !== 'pass') {
       printReview(io, review);
       io.err('Not packed: fix what must be fixed first (adminium skin check --fix repairs some of it).');
       return EXIT_VALIDATION_FAILED;
     }
-    const packed = await packSkinFolder(folder, catalog ? 'catalog' : 'private');
+    const packed = await packSkinFolder(folder, catalog ? 'catalog' : 'private', skin === folder.skin ? undefined : skin);
+    if (skin !== folder.skin) io.out('The skin’s pages are packed in the site format (kit 1.3); the folder is left as it is.');
     const out = resolve(deps.cwd, typeof values['out'] === 'string' ? values['out'] : join(folder.folder, '..'));
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, packed.fileName), packed.tarball);

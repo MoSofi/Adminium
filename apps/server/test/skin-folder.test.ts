@@ -13,7 +13,9 @@ import { validateManifest } from '@adminium/manifest';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { readAddOnTarball } from '../src/add-ons/archive.js';
-import { localSkinManifest, packSkinFolder, readSkinFolder } from '../src/project/skins/skin-folder.js';
+import type { SkinContract } from '@adminium/skin-kit';
+
+import { localSkinManifest, packSkinFolder, readSkinFolder, skinWithSitePages } from '../src/project/skins/skin-folder.js';
 
 let dirs: string[] = [];
 afterEach(async () => {
@@ -59,5 +61,25 @@ describe('a skin folder', () => {
     const packed = await packSkinFolder(readSkinFolder(await folder()), 'catalog');
     expect(readAddOnTarball(packed.tarball).map((e) => e.path)).not.toContain('manifest.json');
     expect(packed.fileName).toBe('submission-maker-glaze-studio-0.0.0.tgz');
+  });
+
+  it('moves a skin\'s version 1 pages to the site format only for an app on kit 1.3, and packs that', async () => {
+    const story = { v: 1, title: 'Our story', description: 'How it began.', blocks: [{ id: 'h', kind: 'heading', text: 'Our story' }, { id: 'go', kind: 'button', label: 'Shop', link: { kind: 'route', to: 'shop' } }] };
+    const skin = { kit: '1.1', of: { app: 'maker', contract: '1.1' }, defaultLanguage: 'de', name: 'Glaze Studio', tokens: { light: {}, dark: {} }, slots: {}, pages: { 'our-story': story } };
+    const contract = (kit: string) => ({ kit }) as SkinContract;
+    expect(skinWithSitePages(skin, contract('1.2'))).toBe(skin);
+    expect(skinWithSitePages({ ...skin, pages: undefined }, contract('1.3'))).toMatchObject({ kit: '1.1' });
+    expect(skinWithSitePages({ ...skin, pages: { 'our-story': { ...story, blocks: 'no' } } }, contract('1.3'))).toMatchObject({ kit: '1.1' });
+    for (const odd of [null, 'x', [1]]) expect(skinWithSitePages(odd, contract('1.3'))).toBe(odd);
+    const moved = skinWithSitePages(skin, contract('1.3')) as { kit: string; pages: Record<string, { v: number; defaultLanguage: string; words: Record<string, Record<string, string>> }> };
+    expect(moved.kit).toBe('1.3');
+    expect(moved.pages['our-story']).toMatchObject({ v: 2, defaultLanguage: 'de' });
+    expect(Object.values(moved.pages['our-story']!.words['de']!)).toContain('Our story');
+    // Already moved: nothing more to do.
+    expect(skinWithSitePages(moved, contract('1.3'))).toBe(moved);
+    const read = readSkinFolder(await folder());
+    const packed = await packSkinFolder(read, 'private', moved);
+    const packedSkin = readAddOnTarball(packed.tarball).find((e) => e.path === 'skin.json')!;
+    expect(JSON.parse(Buffer.from(packedSkin.bytes).toString('utf8'))).toMatchObject({ kit: '1.3', pages: { 'our-story': { v: 2 } } });
   });
 });
