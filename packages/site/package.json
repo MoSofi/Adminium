@@ -23,6 +23,10 @@
       "types": "./dist/render/index.d.ts",
       "default": "./dist/render/index.js"
     },
+    "./v1": {
+      "types": "./dist/v1-check.d.ts",
+      "default": "./dist/v1-check.js"
+    },
     "./site.css": "./dist/site.css"
   },
   "scripts": {

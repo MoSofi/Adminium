@@ -8,7 +8,7 @@ import { parseSite } from '../src/parse.js';
 import { SiteView } from '../src/render/index.js';
 import { findNode, nodesOf } from '../src/walk.js';
 import { paragraphsOf } from '../src/words.js';
-import { pageProblems } from '../../skin-kit/src/page.js';
+import { pageProblems } from '../src/v1-check.js';
 import { SERVED_STORY, SKIN_STORY, SKIN_VISITING, STORY_FILES } from '../../skin-kit/test/fixtures/our-story.js';
 import { v1Generator } from './v1-generator.js';
 
