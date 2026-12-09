@@ -22,7 +22,7 @@ import { Readable } from 'node:stream';
 import BetterSqlite3 from 'better-sqlite3';
 import { sql } from 'kysely';
 import { AdapterRegistry, type AdapterProvider } from '@adminium/engine/adapter';
-import { connectionTenantConfig, createSqliteMetaDb, firstRun, manifestsRepo, rolesRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
+import { connectionTenantConfig, createSqliteMetaDb, firstRun, manifestsRepo, rolesRepo, snapshotsRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
 
 import type { CatalogClient } from '../src/add-ons/catalog.js';
 import type { AddOnRuntimeState } from '../src/add-ons/runtime.js';
@@ -50,6 +50,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { RenderDeps } from '../src/documents/render.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { memoryStorage } from './memory-storage.helpers.js';
+import { keepAddOnInstalls } from '../src/apps/table-ref.js';
+import { moveLandingPages } from '../src/landing/move-pages.js';
 import { TEST_SECRET } from './helpers.js';
 
 export type Dialect = 'sqlite' | 'postgres' | 'mysql';
@@ -277,6 +279,9 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     },
     // The app install service, once the routes below have their deps: what installs an add-on "like an app".
     core: (): InstallCore | null => installCore,
+    // A landing pages add-on's stored pages, moved when its new version writes the site format (only with sites on).
+    movePages: (install: Parameters<typeof moveLandingPages>[1], actor: Parameters<typeof moveLandingPages>[2]) =>
+      moveLandingPages({ meta, installs: () => keepAddOnInstalls(meta, async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as { tables: { id: string; name: string }[] } | undefined) ?? null).fresh(), data: (id) => manager.data(id) as never }, install, actor),
     ...(opts.unbuiltWords === undefined ? {} : { unbuiltWords: opts.unbuiltWords }),
   };
   let installCore: InstallCore | null = null;

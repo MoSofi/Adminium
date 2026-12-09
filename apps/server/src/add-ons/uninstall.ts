@@ -25,6 +25,7 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFaile
 import { deciderGate } from './decide.js';
 import { addOnInUse } from './in-use.js';
 import { DASHBOARD_HOST, type Actor, type AddOnInstallerDeps } from './install.js';
+import { forgetLandingV1 } from '../landing/move-pages.js';
 import { pagesAreGated } from './page-gate.js';
 
 export interface UninstallAddOnInput {
@@ -185,6 +186,8 @@ export async function uninstallAddOn(deps: AddOnInstallerDeps, input: UninstallA
     // Every grant naming this install goes with it: its address may be taken by another install later.
     await permissionsRepo(deps.meta).revokeAllForResource('app', addOnSettingsRef(grantKeyOf(installed.row)));
     await manifests.uninstall(installed.row.id);
+    // A landing pages install's kept version 1 copies go with it.
+    await forgetLandingV1(deps.meta, installed.row.id);
     // After the row: bytes left behind are untidy; an installed add-on whose code is gone would be broken.
     // The key's files go with its LAST install: another database's copy still runs them.
     if ((await manifests.listByKey(key)).length > 0) result.packageRemoved = false;

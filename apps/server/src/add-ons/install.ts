@@ -93,6 +93,12 @@ export interface AddOnInstallerDeps {
   core?: (() => InstallCore | null) | undefined;
   /** A reviews add-on's totals, worked out again from its published reviews once it is installed or updated (`reviews/recount.ts`). */
   recountReviews?: ((connectionId: string, addOnKey: string) => Promise<void>) | undefined;
+  /**
+   * A landing pages add-on's stored pages, moved to the format the version
+   * writes (`landing/move-pages.ts`): the `data` stage of an update and of an
+   * install over kept tables. Absent, nothing moves.
+   */
+  movePages?: ((install: { id: string; key: string; connectionId: string; manifest: AddOnManifest }, actor: { id: string | null; label: string; kind?: 'user' | 'system' | undefined }) => Promise<unknown>) | undefined;
 }
 
 /** Who did it, for the audit rows. */
@@ -784,7 +790,7 @@ async function installLikeAnApp(
   await refuseUnlessMayOpen(input.actor, input.publicAccess, key);
 
   const records = appTablesRepo(deps.meta);
-  let stage: 'tables' | 'writers' | 'seeds' | 'finish' = 'tables';
+  let stage: 'tables' | 'writers' | 'seeds' | 'data' | 'finish' = 'tables';
   const created: string[] = [];
   let reused: string[] = [];
   let written: Readonly<Record<string, unknown>> = {};
@@ -866,6 +872,9 @@ async function installLikeAnApp(
       });
       written = { ...written, seeds: seeded.written, seedsKept: seeded.kept };
     }
+    // Pages kept from before (an install over kept tables) move to the format this version writes.
+    stage = 'data';
+    await deps.movePages?.({ id: row.row.id, key, connectionId, manifest }, { id: input.actor.id, label: input.actor.label, kind: input.actor.kind });
     stage = 'finish';
     await manifests.setStatus(row.row.id, 'installed');
     // Loaded before any save is let back in: the next one runs this version's code.
@@ -1284,7 +1293,7 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
     can: input.actor.can ?? (() => Promise.resolve(true)),
   };
   const where: InstallHost = input.host ?? { log: { info: () => undefined, warn: () => undefined } };
-  let stage: 'tables' | 'writers' | 'seeds' | 'finish' = 'tables';
+  let stage: 'tables' | 'writers' | 'seeds' | 'data' | 'finish' = 'tables';
   const created: string[] = [];
   let reused: string[] = [];
   let written: Readonly<Record<string, unknown>> = {};
@@ -1346,6 +1355,9 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
       });
       written = { ...written, seeds: seeded.written, seedsKept: seeded.kept };
     }
+    // Its stored pages move to the format this version writes, before the version does: a stop is taken up again.
+    stage = 'data';
+    await deps.movePages?.({ id: installed.row.id, key, connectionId, manifest }, { id: input.actor.id, label: input.actor.label, kind: input.actor.kind });
     // The version moves last: everything it needs is there, and until now a stop could be taken up from the top.
     stage = 'finish';
     await manifests.setVersion(installed.row.id, { version: to, document: manifest });

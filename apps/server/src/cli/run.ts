@@ -29,6 +29,7 @@ import { initCommand } from './commands/init.js';
 import { introspectCommand } from './commands/introspect.js';
 import { migrateCommand } from './commands/migrate.js';
 import { newCommand } from './commands/new.js';
+import { pagesCommand } from './commands/pages.js';
 import { pullCommand } from './commands/pull.js';
 import { skinCommand } from './commands/skin.js';
 import { startCommand } from './commands/start.js';
@@ -53,6 +54,7 @@ export const COMMANDS: readonly Command[] = [
   templateCommand,
   workspaceCommand,
   ownerCommand,
+  pagesCommand,
   pullCommand,
   ejectCommand,
   initCommand,

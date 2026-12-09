@@ -170,6 +170,7 @@ describe('command registry', () => {
       'template',
       'workspace',
       'owner',
+      'pages',
       'pull',
       'eject',
       'try',

@@ -128,6 +128,7 @@ import {
   updateAddOn,
   upgradeAddOn,
   type Actor,
+  type AddOnInstallerDeps,
   DASHBOARD_HOST,
 } from '../../add-ons/install.js';
 import { DECIDER_CONTRACTS, deciderTrusted } from '../../add-ons/decide.js';
@@ -281,6 +282,8 @@ export interface AddOnRoutesDeps {
   core?: (() => InstallCore | null) | undefined;
   /** Tests only: the words this server refuses a manifest for (`AddOnInstallerDeps.unbuiltWords`). */
   unbuiltWords?: Readonly<Record<string, string>> | undefined;
+  /** A landing pages add-on's stored pages, moved to the format its new version writes (`AddOnInstallerDeps.movePages`). */
+  movePages?: AddOnInstallerDeps['movePages'];
   /**
    * The add-on runtime as it stands, read AFTER a rebuild: connecting an add-on
    * to an installed app makes the app's documents that add-on draws, and only
@@ -903,6 +906,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     packageReviews: reviews,
     core: deps.core,
     unbuiltWords: deps.unbuiltWords,
+    movePages: deps.movePages,
   };
 
   /** The connect block of an oauth2 manifest, narrowed. */

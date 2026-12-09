@@ -311,6 +311,7 @@ import { createAccountRoleWatch, reconcileEach } from './people-accounts/reconci
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
+import { moveLandingPages } from './landing/move-pages.js';
 import { createOldPageReaders } from './landing/format-notes.js';
 import { registerDigestSendHandler } from './automations/digest.js';
 import { automationsRoutes } from './routes/automations/index.js';
@@ -3433,7 +3434,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           secret: env.ADMINIUM_SECRET,
           // The status read's reach answer is the forms door's own, as the Privacy page's card reads it.
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-          oldPageReaders,
         }),
       );
       // The marketing mail settings: each sender's DKIM key and DNS checks, the reply address, the bounce card's notice addresses.
@@ -3525,6 +3525,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
         // A reviews add-on's totals, worked out again once it is installed or updated.
         recountReviews: (connectionId: string, addOnKey: string) => recountReviewsOf({ meta, manager, installs: () => addOnInstalls.fresh() }, connectionId, addOnKey),
+        // A landing pages add-on's stored pages, moved to the site format when its new version writes it.
+        movePages: (install: Parameters<typeof moveLandingPages>[1], actor: Parameters<typeof moveLandingPages>[2]) =>
+          moveLandingPages({ meta, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId) as never, changed: () => landingCatalog.forget() }, install, actor),
         // Where an add-on's tables are planned against and created.
         schemaTarget: createAddOnSchemaTarget({
           meta,
@@ -4427,6 +4430,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
           schemaTarget: addOnInstaller.schemaTarget,
+          movePages: addOnInstaller.movePages,
           catalog: addOnCatalog,
         }),
       );
@@ -4822,6 +4826,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reachesRecord: fileRecordCheck(meta, manager),
           privateFile: privateFileCheck(meta, manager),
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          oldPageReaders,
         }),
       );
       // What Studio says of a site app: what anyone can see of it and where its forms go (`routes/sites-studio`).
