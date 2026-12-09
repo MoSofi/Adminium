@@ -85,25 +85,29 @@ describe('Layers', () => {
   it('is a tree whose rows say their name, where they show and the AI mark', () => {
     render(<Harness />);
     const tree = screen.getByRole('tree', { name: 'Layers' });
-    const hero = within(tree).getByRole('treeitem', { name: /^Section\. Shown on Desktop, Tablet, Phone\. AI · check$/ });
+    const hero = within(tree).getByRole('treeitem', { name: /^Section\. AI · check\. Shown on Desktop, Tablet, Phone$/ });
     expect(hero.getAttribute('aria-level')).toBe('1');
     expect(hero.getAttribute('aria-expanded')).toBe('true');
     expect(within(tree).getByRole('treeitem', { name: 'Text “Slow dough, hot oven.”. Shown on Desktop, Tablet; hidden on Phone' }).getAttribute('aria-level')).toBe('2');
     expect(within(tree).getAllByRole('treeitem').filter((item) => item.tabIndex === 0)).toHaveLength(1);
+    // Label in name: each row's own text, word for word, starts its name (the frame letters are drawn by CSS).
+    const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+    for (const item of within(tree).getAllByRole('treeitem')) expect(`${words(item.getAttribute('aria-label')!)} `.startsWith(`${words(item.textContent!)} `)).toBe(true);
+    expect(words(hero.textContent!)).toBe('section ai check');
   });
 
   it('moves with Alt+Down, renames with F2 and hides on a frame from its menu; Undo takes each back', async () => {
     const user = userEvent.setup();
     render(<Harness />);
     const tree = screen.getByRole('tree', { name: 'Layers' });
-    const hero = within(tree).getByRole('treeitem', { name: /^Section\. Shown on Desktop, Tablet, Phone\. AI/ });
+    const hero = within(tree).getByRole('treeitem', { name: /^Section\. AI · check\. Shown on Desktop, Tablet, Phone$/ });
     hero.focus();
     fireEvent.keyDown(hero, { key: 'ArrowDown', altKey: true });
     expect(doc().pages[0]!.sections.map((section) => section.id)).toEqual(['about', 'hero']);
     act(() => latest!.doc.undo());
     expect(doc().pages[0]!.sections.map((section) => section.id)).toEqual(['hero', 'about']);
 
-    fireEvent.keyDown(within(tree).getByRole('treeitem', { name: /^Section\. Shown on Desktop, Tablet, Phone\. AI/ }), { key: 'F2' });
+    fireEvent.keyDown(within(tree).getByRole('treeitem', { name: /^Section\. AI · check\. Shown on Desktop, Tablet, Phone$/ }), { key: 'F2' });
     const field = screen.getByRole('textbox', { name: 'Layer name' });
     await user.clear(field);
     await user.type(field, 'Welcome{Enter}');
@@ -113,7 +117,7 @@ describe('Layers', () => {
     const menu = screen.getByRole('menu', { name: 'More for Welcome' });
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Shown on Phone' }));
     expect(hiddenOn(findNode(doc(), 'hero')!.node)).toEqual(['phone']);
-    expect(within(tree).getByRole('treeitem', { name: /^Welcome\. Shown on Desktop, Tablet; hidden on Phone/ })).toBeTruthy();
+    expect(within(tree).getByRole('treeitem', { name: /^Welcome\. AI · check\. Shown on Desktop, Tablet; hidden on Phone$/ })).toBeTruthy();
   });
 
   it('shows a landing page with the server’s header and footer locked', () => {

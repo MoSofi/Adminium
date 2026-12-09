@@ -11,8 +11,8 @@
  * Rename and where it is shown (Desktop, Tablet, Phone). A pointer drags a
  * row onto another row's place, in that row's list.
  *
- * Every row says its name, where it is shown, and the AI's mark while nobody
- * has looked at it. A landing page has no site header or footer of its own:
+ * Every row says its name, the AI's mark while nobody has looked at it, and
+ * where it is shown. A landing page has no site header or footer of its own:
  * the host's are shown as locked rows instead.
  */
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -264,7 +264,8 @@ function Layer(props: {
   const { row } = props;
   const sortable = useSortable({ id: row.node.id, disabled: !props.editable || row.chrome !== null || props.renaming });
   const hidden = hiddenOn(row.node);
-  const label = [props.name, shownText(row.node), props.ai].filter((part) => part !== null).join('. ');
+  // The name, then the AI mark, then where it shows: the words a voice user reads off the row start its name.
+  const label = [props.name, props.ai, shownText(row.node)].filter((part) => part !== null).join('. ');
   const y = sortable.transform?.y ?? 0;
   return (
     <div className="relative">
@@ -313,6 +314,8 @@ function Layer(props: {
         )}
         <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
           {props.renaming ? null : <span className={`truncate text-[12.5px] text-fg ${props.selected || row.level === 1 ? 'font-bold' : 'font-semibold'}`}>{props.name}</span>}
+          {/* Keeps the name and the mark apart in the row's text (a column draws no space). */}
+          {' '}
           {props.ai !== null ? (
             <span className="my-0.5 inline-flex items-center gap-1 self-start rounded-full bg-info-soft px-1.5 text-[10.5px] font-bold text-info">
               <Sparkles className="size-3" />
@@ -322,10 +325,14 @@ function Layer(props: {
         </span>
         <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 text-fg-muted">
           <Eye className="size-3" />
+          {/* The frames' first letters are a picture of where the row shows (its name says it in words), drawn
+              by CSS so they are not text glued to the row's name. */}
           {FRAMES.map((frame) => (
-            <span key={frame} className={`font-mono text-[9.5px] font-bold ${hidden.includes(frame) ? 'text-danger line-through decoration-[1.5px]' : ''}`}>
-              {frameName(frame).slice(0, 1)}
-            </span>
+            <span
+              key={frame}
+              data-letter={frameName(frame).slice(0, 1)}
+              className={`font-mono text-[9.5px] font-bold before:content-[attr(data-letter)] ${hidden.includes(frame) ? 'text-danger line-through decoration-[1.5px]' : ''}`}
+            />
           ))}
         </span>
       </div>
