@@ -123,12 +123,17 @@ export interface SiteTemplate {
  * adminium.dev as the templates list's client reaches it: the list (`adminium-templates/1`) and each package from the
  * download host. Anything else is a 404. `calls` records every address asked, in order.
  */
-export function templatesSite(templates: () => readonly SiteTemplate[], withdrawn: () => readonly string[] = () => []): { fetch: typeof globalThis.fetch; calls: string[] } {
+export function templatesSite(
+  templates: () => readonly SiteTemplate[],
+  withdrawn: () => readonly string[] = () => [],
+  /** Where it answers: adminium.dev's list and downloads unless a test moves them (a staging or local catalog). */
+  hosts: { list: string; downloads: string } = { list: 'adminium.dev', downloads: 'downloads.adminium.dev' },
+): { fetch: typeof globalThis.fetch; calls: string[] } {
   const calls: string[] = [];
   const fetch = (async (input: unknown) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     calls.push(`${url.host}${url.pathname}`);
-    if (url.host === 'adminium.dev' && url.pathname === '/api/v1/marketplace/templates') {
+    if (url.host === hosts.list && url.pathname === '/api/v1/marketplace/templates') {
       const document = {
         format: 'adminium-templates/1',
         generatedAt: '2026-12-08T00:00:00Z',
@@ -147,7 +152,7 @@ export function templatesSite(templates: () => readonly SiteTemplate[], withdraw
       };
       return new Response(JSON.stringify(document), { status: 200, headers: { 'content-type': 'application/json' } });
     }
-    const listed = templates().find((one) => url.host === 'downloads.adminium.dev' && url.pathname === `/add-ons/${one.key}/${one.key}-${one.version}.tgz`);
+    const listed = templates().find((one) => url.host === hosts.downloads && url.pathname === `/add-ons/${one.key}/${one.key}-${one.version}.tgz`);
     if (listed !== undefined) return new Response(new Uint8Array(listed.tarball), { status: 200, headers: { 'content-type': 'application/octet-stream' } });
     return new Response('not found', { status: 404 });
   }) as typeof globalThis.fetch;

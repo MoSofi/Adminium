@@ -67,6 +67,8 @@ export interface CatalogTemplate {
   tarball: Uint8Array;
   /** `sha512-<base64>`, as the catalogue lists it: the package must be this one. */
   integrity?: string | undefined;
+  /** False when the list is not adminium.dev's (the operator moved it): the remix's credit then says not reviewed. */
+  reviewed?: boolean | undefined;
 }
 
 /**
@@ -243,7 +245,7 @@ async function readSource(source: RemixSource, deps: RemixDeps): Promise<{ from:
     }
     const name = typeof listed.name === 'string' ? listed.name : (pickLocalized({ ...listed.name }, 'en-US') ?? undefined);
     const author = typeof listed.author === 'string' ? listed.author : listed.author.name;
-    return { from: { key: source.key, version: source.version, name: creditWords(name, source.key), author: creditWords(author, 'its author'), reviewed: true }, pkg };
+    return { from: { key: source.key, version: source.version, name: creditWords(name, source.key), author: creditWords(author, 'its author'), reviewed: listed.reviewed !== false }, pkg };
   }
   const pkg = readPackage(source.bytes);
   const manifest = isRecord(pkg.manifest) ? pkg.manifest : {};

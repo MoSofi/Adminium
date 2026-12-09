@@ -1872,7 +1872,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * every method checks the sites switch, `ADMINIUM_NETWORK_FEATURES` and
    * `templates.catalogEnabled` before a URL exists.
    */
-  const templateCatalog = createTemplateCatalog({ meta, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, store: addOnStore });
+  const templateCatalog = createTemplateCatalog({
+    meta,
+    networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+    store: addOnStore,
+    // A staging or local catalog where the operator moved it: what it lists is not credited as reviewed by Adminium.
+    endpoint: env.ADMINIUM_TEMPLATES_CATALOG_URL,
+    downloadBase: env.ADMINIUM_TEMPLATES_DOWNLOAD_URL?.replace(/\/$/, ''),
+    reviewedList: env.ADMINIUM_TEMPLATES_CATALOG_URL === undefined,
+  });
   // Where a remix reads a catalog template (always the live list), and the templates a site can start from in the
   // server's language (the kept list while young): a test hands in its own of either.
   const resolveCatalogTemplate = opts.resolveCatalogTemplate ?? templateCatalog.resolveCatalogTemplate;

@@ -222,6 +222,8 @@ export function findTemplate(catalog: TemplatesCatalog, key: string, version: st
 export type ResolvedCatalogTemplate = TemplateEntry & {
   /** The release's `.tgz`, its sha512 equal to `integrity`. Read it with `readTemplateTarball` (`./pack.ts`). */
   tarball: Uint8Array;
+  /** Listed by adminium.dev, which reviews what it lists; false for a list the operator moved elsewhere. */
+  reviewed: boolean;
 };
 
 /**
@@ -254,10 +256,15 @@ export type TemplateCatalogDeps = TemplateCatalogSwitch & {
   networkFeatures: boolean;
   /** Where the last list is kept; without one nothing is kept. */
   store?: TemplatesCacheStore | undefined;
-  /** Tests only; production always reads {@link TEMPLATES_ENDPOINT}. */
+  /** Where the list is read: {@link TEMPLATES_ENDPOINT} unless the operator moved it (`ADMINIUM_TEMPLATES_CATALOG_URL`). */
   endpoint?: string | undefined;
-  /** Tests only; production always downloads from {@link DOWNLOAD_HOST}. */
+  /** Where the packages are downloaded: {@link DOWNLOAD_HOST} unless moved (`ADMINIUM_TEMPLATES_DOWNLOAD_URL`). */
   downloadBase?: string | undefined;
+  /**
+   * Whether the list is adminium.dev's, which reviews what it lists: a remix from it is credited as reviewed. False
+   * for a list the operator moved (a staging or a local catalog). Default true.
+   */
+  reviewedList?: boolean | undefined;
   fetchImpl?: typeof globalThis.fetch | undefined;
   /** Tests only. */
   serverVersion?: string | undefined;
@@ -350,7 +357,7 @@ export function createTemplateCatalog(deps: TemplateCatalogDeps): TemplateCatalo
       if (!sameIntegrity(actual, entry.integrity)) {
         throw new AddOnStoreError('INTEGRITY_MISMATCH', `the file for ${entry.key}@${entry.version} is not the one the templates list names`);
       }
-      return { ...entry, tarball: bytes };
+      return { ...entry, tarball: bytes, reviewed: deps.reviewedList !== false };
     },
   };
 }

@@ -13,7 +13,7 @@
  * is listed as not open.
  */
 
-import { envSchema } from '../../../config/env.js';
+import { envSchema, templatesAddressProblems } from '../../../config/env.js';
 import { createTemplateCatalog, type TemplateCatalog } from '../../../templates/catalog.js';
 import { templateListing } from '../../../templates/listing.js';
 import { readRemix, writeRemix, type RemixDeps, type ResolveCatalogTemplate } from '../../../templates/remix.js';
@@ -97,6 +97,7 @@ export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 
     try {
       list = await catalog.fetchTemplates();
     } catch (error) {
+      if (error instanceof CliError) throw error;
       throw new CliError(`adminium.dev did not answer: ${error instanceof Error ? error.message : String(error)}`);
     }
     const withdrawn = new Set(list.withdrawn.map((one) => one.key));
@@ -116,12 +117,31 @@ export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 
  */
 export function cliTemplateCatalog(env: Record<string, string | undefined>, over: { fetchImpl?: typeof globalThis.fetch } = {}): TemplateCatalog {
   const network = envSchema.shape.ADMINIUM_NETWORK_FEATURES.safeParse(env['ADMINIUM_NETWORK_FEATURES']);
-  return createTemplateCatalog({
+  // A list moved elsewhere (a staging or a local catalog), as the server reads it. One that doesn't hold is said when
+  // the list is asked for, never at the CLI's start: a command that reads no templates runs as ever.
+  let problem: string | null = null;
+  const address = (name: 'ADMINIUM_TEMPLATES_CATALOG_URL' | 'ADMINIUM_TEMPLATES_DOWNLOAD_URL'): string | undefined => {
+    const parsed = envSchema.shape[name].safeParse(env[name]);
+    if (parsed.success) return parsed.data;
+    problem ??= `${name} ${parsed.error.issues[0]?.message ?? 'is not an address'}.`;
+    return undefined;
+  };
+  const endpoint = address('ADMINIUM_TEMPLATES_CATALOG_URL');
+  const downloads = address('ADMINIUM_TEMPLATES_DOWNLOAD_URL');
+  const moved = templatesAddressProblems(env)[0];
+  if (moved !== undefined) problem ??= `${moved.variable} ${moved.problem}`;
+  const catalog = createTemplateCatalog({
+    endpoint,
+    downloadBase: downloads?.replace(/\/$/, ''),
+    reviewedList: (env['ADMINIUM_TEMPLATES_CATALOG_URL'] ?? '').trim() === '',
     networkFeatures: network.success && network.data,
     sitesOn: () => sitesOnIn(env),
     catalogEnabled: async () => Promise.resolve(true),
     ...(over.fetchImpl === undefined ? {} : { fetchImpl: over.fetchImpl }),
   });
+  if (problem === null) return catalog;
+  const refuse = (): Promise<never> => Promise.reject(new CliError(problem!));
+  return { ...catalog, fetchTemplates: refuse, lookupCatalogTemplate: refuse, resolveCatalogTemplate: refuse };
 }
 
 /** The three template seams of `CliDeps`, real, over one templates list. */

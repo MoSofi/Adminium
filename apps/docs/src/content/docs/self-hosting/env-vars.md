@@ -79,11 +79,14 @@ half-configured and fail later.
 | `ADMINIUM_PRESENCE` | No | `off` | `on`: while a dashboard tab is visible and its person moved, typed or scrolled in the last 5 minutes, it sends `GET /api/v1/presence` once a minute (an empty `204`). For your proxy, when it puts idle instances to sleep and counts any request as use. A hidden tab sends nothing. See [Waking it](/self-hosting/for-other-people/#waking-it). |
 | `ADMINIUM_EXPERIMENTAL_SITES` | No | `off` | `on`: sites (an app whose customer side is a page document the server draws), their canvas and templates, while they are being built. Off, nothing of theirs shows. |
 | `ADMINIUM_SITES` | No | `on` | `off`: no site answers a visitor, whatever an app or a project says. |
+| `ADMINIUM_TEMPLATES_CATALOG_URL` | No | `https://adminium.dev/api/v1/marketplace/templates` | Where the site templates' list is read: a staging or a local catalog. `https://`, or `http://127.0.0.1` on a test or development server only (`NODE_ENV=development` or `test`). A template from a list moved here is credited as not reviewed by Adminium. Never read from a project's `.env`. |
+| `ADMINIUM_TEMPLATES_DOWNLOAD_URL` | No | `https://downloads.adminium.dev` | Where site template packages are downloaded from, under the same rules. Each is checked against the fingerprint its list gives. |
 | `ADMINIUM_AI_OPERATOR_ONLY` | No | `off` | `on`: AI runs on your connection unless the user adds their own key to Anthropic, OpenAI or Google. |
 | `ADMINIUM_AI_OPERATOR_SCOPE` | No | *(unset)* | `dashboard`: AI on your connection builds dashboards only. |
 | `ADMINIUM_AI_OPERATOR_BUDGET_TOKENS` | No | *(unset)* | Tokens AI on your connection may spend over the instance's life. |
 | `ADMINIUM_DESIGNER_START_PROMPT_B64` | No | *(unset)* | The Designer's first prompt after setup, as base64; at most 2,000 characters decoded. |
 | `ADMINIUM_DESIGNER_START_PROMPT_FILE` | No | *(unset)* | The same prompt from a read-only file: an absolute path. Not both. |
+| `ADMINIUM_DESIGNER_START_TEMPLATE` | No | *(unset)* | A catalog template the owner is offered to remix at the end of setup: `template-<name>`, or `template-<name>@x.y.z` for one version (otherwise the one the list offers). Its Remix card opens in the Designer, and nothing is written before the owner's yes. Once per instance. Needs `ADMINIUM_EXPERIMENTAL_SITES=on`; when a start prompt is set too, the template is offered instead of the prompt's build. |
 | `ADMINIUM_DESIGNER` | No | `off` | `live` lets a Super Admin switch [Adminium Designer](/projects/designer/#on-a-server-people-reach) on for this server, in Settings → AI. Anything else, and its routes do not exist. `adminium design` needs no variable. |
 | `ADMINIUM_AI_ANTHROPIC_API_KEY` | No | — | An Anthropic key: a model connection the server has without anything saved in Settings → AI. See [the `ADMINIUM_AI_*` block](#the-adminium_ai_-block). |
 | `ADMINIUM_AI_OPENAI_API_KEY` | No | — | An OpenAI key, the same way. |

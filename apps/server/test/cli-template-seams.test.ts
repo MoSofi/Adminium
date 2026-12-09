@@ -70,6 +70,31 @@ describe('the template seams', () => {
     await expect(down()).rejects.toThrow(/adminium\.dev did not answer/);
   });
 
+  it('read a list the operator moved, from its own addresses, and credit what it lists as not reviewed', async () => {
+    const one = await listed();
+    const hosts = { list: 'staging.example.com', downloads: 'files.staging.example.com' };
+    const site = templatesSite(() => [one], () => [], hosts);
+    const env = { ...SITES, ADMINIUM_TEMPLATES_CATALOG_URL: 'https://staging.example.com/api/v1/marketplace/templates', ADMINIUM_TEMPLATES_DOWNLOAD_URL: 'https://files.staging.example.com/' };
+    const catalog = cliTemplateCatalog(env, { fetchImpl: site.fetch });
+    expect((await fetchTemplatesFrom(catalog)()).templates.map((t) => t.key)).toEqual([TEMPLATE_KEY]);
+    const prepared = await remixWith(catalog.resolveCatalogTemplate)({ kind: 'catalog', key: TEMPLATE_KEY, version: TEMPLATE_VERSION }, dir);
+    expect(prepared.card.template.reviewed).toBe(false);
+    expect(site.calls.every((call) => call.includes('staging.example.com'))).toBe(true);
+  });
+
+  it('refuse a plain-http list off a test or development server, when the list is asked for and not before', async () => {
+    const one = await listed();
+    const site = templatesSite(() => [one], () => [], { list: '127.0.0.1:4799', downloads: '127.0.0.1:4799' });
+    const local = { ...SITES, ADMINIUM_TEMPLATES_CATALOG_URL: 'http://127.0.0.1:4799/api/v1/marketplace/templates' };
+    const refused = cliTemplateCatalog({ ...local, NODE_ENV: 'production' }, { fetchImpl: site.fetch });
+    await expect(fetchTemplatesFrom(refused)()).rejects.toThrow(/ADMINIUM_TEMPLATES_CATALOG_URL is plain http/);
+    expect(site.calls).toEqual([]);
+    const dev = cliTemplateCatalog({ ...local, NODE_ENV: 'development' }, { fetchImpl: site.fetch });
+    expect((await fetchTemplatesFrom(dev)()).templates.map((t) => t.key)).toEqual([TEMPLATE_KEY]);
+    const nowhere = cliTemplateCatalog({ ...SITES, ADMINIUM_TEMPLATES_CATALOG_URL: 'http://staging.example.com/list', NODE_ENV: 'development' }, { fetchImpl: site.fetch });
+    await expect(fetchTemplatesFrom(nowhere)()).rejects.toThrow(/ADMINIUM_TEMPLATES_CATALOG_URL must be one https/);
+  });
+
   it('remix a listed template: read and carded first, written only by the write', async () => {
     const one = await listed();
     const catalog = catalogOf({ [AT]: { name: one.name, author: one.author, tarball: one.tarball, integrity: one.integrity } }, []);

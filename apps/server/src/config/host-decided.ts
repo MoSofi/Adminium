@@ -50,6 +50,9 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   // Whether sites exist on this server at all, and whether their doors answer: the host's to say.
   'ADMINIUM_EXPERIMENTAL_SITES',
   'ADMINIUM_SITES',
+  // Where site templates come from: a catalog's list is offered as reviewed, so never a folder's to choose.
+  'ADMINIUM_TEMPLATES_CATALOG_URL',
+  'ADMINIUM_TEMPLATES_DOWNLOAD_URL',
   'NODE_OPTIONS',
   'PATH',
   'ELECTRON_RUN_AS_NODE',
