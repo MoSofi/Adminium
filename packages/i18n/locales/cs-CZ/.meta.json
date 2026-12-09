@@ -13459,9 +13459,21 @@
     "status": "mt",
     "srcHash": "378f6a8dbb23"
   },
+  "designer.canvas.publish.fixFailed": {
+    "status": "mt",
+    "srcHash": "642e3e445b00"
+  },
+  "designer.canvas.publish.formWrites": {
+    "status": "mt",
+    "srcHash": "d7a03e9c21db"
+  },
   "designer.canvas.publish.formsInto": {
     "status": "mt",
     "srcHash": "3aabc08b0334"
+  },
+  "designer.canvas.publish.letWrite": {
+    "status": "mt",
+    "srcHash": "5adbfa3032ee"
   },
   "designer.canvas.publish.live": {
     "status": "mt",
@@ -13626,6 +13638,10 @@
   "designer.canvas.site.edit": {
     "status": "mt",
     "srcHash": "b65af60b6141"
+  },
+  "designer.canvas.site.editIn": {
+    "status": "mt",
+    "srcHash": "0492429b16dc"
   },
   "designer.canvas.site.editShort": {
     "status": "mt",

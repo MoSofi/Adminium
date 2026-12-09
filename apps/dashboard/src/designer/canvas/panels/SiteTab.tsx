@@ -58,6 +58,8 @@ export interface SiteTabProps {
   doc: CanvasDoc;
   view: CanvasView;
   language: string;
+  /** Pressing a language's chip edits in that language: the canvas draws it, and its text fields write it. */
+  onLanguage?: (language: string) => void;
   readOnly?: boolean;
   /** "Change" on the icon or the logo: the host opens Assets to choose one. */
   onChoosePicture?: (spot: 'icon' | 'logo') => void;
@@ -119,11 +121,28 @@ export function SiteTab(props: SiteTabProps): ReactNode {
       <div className={BOX}>
         <h3 className={LABEL}>{t('designer:canvas.site.languages', 'Languages')}</h3>
         <div className="relative flex flex-wrap items-center gap-[5px]">
-          {document.languages.map((language) => (
-            <span key={language} lang={language} className="inline-flex h-[26px] items-center whitespace-nowrap rounded-full bg-surface-3 px-2.5 text-[12px] font-bold text-fg">
-              <bdi>{language === document.defaultLanguage ? t('designer:canvas.site.firstLanguage', '{language} (first)', { language: nativeName(language) }) : nativeName(language)}</bdi>
-            </span>
-          ))}
+          {document.languages.map((language) => {
+            const named = <bdi>{language === document.defaultLanguage ? t('designer:canvas.site.firstLanguage', '{language} (first)', { language: nativeName(language) }) : nativeName(language)}</bdi>;
+            const chip = 'inline-flex h-[26px] items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold';
+            // With more than one language, each chip is the way to edit in it: the one being edited is pressed.
+            return props.onLanguage === undefined || document.languages.length < 2 ? (
+              <span key={language} lang={language} className={`${chip} bg-surface-3 text-fg`}>
+                {named}
+              </span>
+            ) : (
+              <button
+                key={language}
+                type="button"
+                lang={language}
+                aria-pressed={language === props.language}
+                aria-label={t('designer:canvas.site.editIn', 'Edit in {language}', { language: nativeName(language) })}
+                onClick={() => props.onLanguage?.(language)}
+                className={`${chip} ${language === props.language ? 'bg-accent-soft text-fg shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'bg-surface-3 text-fg hover:bg-surface-2'}`}
+              >
+                {named}
+              </button>
+            );
+          })}
           {editable ? (
             <button ref={addButton} type="button" aria-haspopup="menu" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-7 items-center gap-1 rounded-lg px-1.5 text-[12.5px] font-bold text-accent hover:bg-surface-2">
               <Plus aria-hidden="true" className="size-3.5" />

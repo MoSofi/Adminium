@@ -32,6 +32,7 @@ import { BTN_PRI, BTN_SEC } from '../PublishBar.js';
 import { SiteCanvas } from '../SiteCanvas.js';
 import { useCanvasView } from '../useCanvasView.js';
 import { useCanvasRows, type ReadRows } from './canvasRows.js';
+import { siteIcon, siteMoney } from '../../../x/sites/icons.js';
 import { InsertSection } from './InsertSection.js';
 import { measureFrame, type RenderedDraw } from './renderReport.js';
 import { builtInSections, insertSectionOps, sectionEntry, type LibrarySection } from './sectionLibrary.js';
@@ -114,6 +115,9 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const doc = useCanvasDoc(props.document, { profile: 'site', ...(props.onChange !== undefined ? { onChange: props.onChange } : {}) });
   const view = useCanvasView();
   const document = doc.document;
+  // The language being edited: the one the host gives, until a language chip on the Site tab picks another the site lists.
+  const [picked, setPicked] = useState<string | null>(null);
+  const language = picked !== null && document.languages.includes(picked) ? picked : props.language;
   const [page, setPage] = useState(document.home ?? document.pages[0]?.id ?? '');
   const [inspect, setInspect] = useState<'theme' | null>(null);
   const [chooseFor, setChooseFor] = useState<ChooseFor | null>(null);
@@ -121,8 +125,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const [agentAsks, setAgentAsks] = useState(0);
   const rows = useCanvasRows(props.readRows);
   // The render report: measured once the edited frame has stayed as drawn for a moment, on what it draws then.
-  const drawnNow = useRef({ document, page, language: props.language, scheme: props.scheme ?? 'light', onRendered: props.onRendered });
-  drawnNow.current = { document, page, language: props.language, scheme: props.scheme ?? 'light', onRendered: props.onRendered };
+  const drawnNow = useRef({ document, page, language: language, scheme: props.scheme ?? 'light', onRendered: props.onRendered });
+  drawnNow.current = { document, page, language: language, scheme: props.scheme ?? 'light', onRendered: props.onRendered };
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -147,7 +151,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
     [reports],
   );
   const readOnly = props.readOnly === true || props.locked === true;
-  const slots: SiteSlots = { ...props.slots, ...rows };
+  // Icons and prices drawn as a visitor sees them (money in the edited language, by the part's own currency).
+  const slots: SiteSlots = { icon: siteIcon, money: siteMoney(language, null), ...props.slots, ...rows };
   const drawPicture =
     props.slots?.picture === undefined
       ? undefined
@@ -206,7 +211,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
   const talking: Talking | null =
     selectedNode === null || view.selected === null
       ? null
-      : { page, node: view.selected, label: t('designer:canvas.agent.on', '{element} on {page}', { element: nodeChip(selectedNode.node), page: pageTitle === undefined ? page : wordText(document, pageTitle, props.language) }) };
+      : { page, node: view.selected, label: t('designer:canvas.agent.on', '{element} on {page}', { element: nodeChip(selectedNode.node), page: pageTitle === undefined ? page : wordText(document, pageTitle, language) }) };
   const talkingKey = talking === null ? '' : `${talking.page}/${talking.node}/${talking.label}`;
   const onTalking = useRef(props.onTalking);
   onTalking.current = props.onTalking;
@@ -291,7 +296,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           : t('designer:canvas.layers.footer', 'Footer')
         : (() => {
             const title = document.pages.find((one) => one.id === home.page)?.title;
-            return title === undefined ? home.page : wordText(document, title, props.language);
+            return title === undefined ? home.page : wordText(document, title, language);
           })();
     const part: MarkedPart = {
       id: place.node.id,
@@ -341,7 +346,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
                 <SiteView
                   document={published.document}
                   page={published.document.pages.some((one) => one.id === page) ? page : (published.document.home ?? published.document.pages[0]?.id ?? '')}
-                  language={props.language}
+                  language={language}
                   mode="visitor"
                   scheme={props.scheme ?? 'light'}
                   idPrefix="preview-"
@@ -358,7 +363,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
       doc={doc}
       view={view}
       page={page}
-      language={props.language}
+      language={language}
       scheme={props.scheme ?? 'light'}
       slots={slots}
       topBar={props.topBar({
@@ -396,7 +401,8 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           doc={doc}
           view={view}
           page={page}
-          language={props.language}
+          language={language}
+          onLanguage={(one) => setPicked(one === document.defaultLanguage ? null : one)}
           readOnly={readOnly}
           onPage={(id) => {
             setPage(id);
@@ -418,7 +424,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           doc={doc}
           view={view}
           page={page}
-          language={props.language}
+          language={language}
           profile="site"
           readOnly={props.readOnly === true}
           locked={props.locked === true}

@@ -34,13 +34,15 @@ function Harness(props: { initial?: LeftTab; start?: SiteDocument }) {
   const doc = useCanvasDoc(props.start ?? sampleSite(), { profile: 'site' });
   const view = useCanvasView();
   const [page, setPage] = useState('home');
+  const [language, setLanguage] = useState('en');
   latest = { doc, view, page };
   return (
     <LeftPanel
       doc={doc}
       view={view}
       page={page}
-      language="en"
+      language={language}
+      onLanguage={setLanguage}
       onPage={setPage}
       initial={props.initial ?? 'layers'}
       pictures={[{ id: 'oven', label: 'Pizza in the oven · Unsplash', licence: 'Unsplash Licence', picture: { src: 'oven', decorative: true } }]}
@@ -167,6 +169,8 @@ describe('Site', () => {
     expect((within(menu).getByRole('menuitemcheckbox', { name: 'English' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'français' }));
     expect(doc().languages).toEqual(['en', 'de', 'fr']);
+    // A language added gets its own words, empty until they are written.
+    expect(doc().words['fr']).toEqual({});
     await user.keyboard('{Escape}');
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Home page' }), 'contact');
@@ -175,6 +179,14 @@ describe('Site', () => {
     const name = screen.getByRole('textbox', { name: 'Name' });
     await user.clear(name);
     await user.type(name, 'Pepperwell');
+    expect(doc().words['en']!['site.name']).toBe('Pepperwell');
+
+    // A language's chip edits in it: the name field writes that language's words.
+    expect(screen.getByRole('button', { name: 'Edit in English' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Edit in français' }));
+    expect(screen.getByRole('button', { name: 'Edit in français' }).getAttribute('aria-pressed')).toBe('true');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Pepperwell FR');
+    expect(doc().words['fr']!['site.name']).toBe('Pepperwell FR');
     expect(doc().words['en']!['site.name']).toBe('Pepperwell');
   });
 

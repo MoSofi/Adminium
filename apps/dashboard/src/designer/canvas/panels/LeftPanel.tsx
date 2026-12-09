@@ -49,6 +49,8 @@ export interface LeftPanelProps {
   view: CanvasView;
   page: string;
   language: string;
+  /** A language chip pressed on the Site tab: the canvas draws, and its text fields write, that language. */
+  onLanguage?: (language: string) => void;
   readOnly?: boolean;
   onPage: (id: string) => void;
   pictures?: readonly AssetPicture[];
@@ -129,6 +131,7 @@ export function LeftPanel(props: LeftPanelProps): ReactNode {
             doc={props.doc}
             view={props.view}
             language={props.language}
+            {...(props.onLanguage !== undefined ? { onLanguage: props.onLanguage } : {})}
             readOnly={props.readOnly === true}
             onChoosePicture={(spot) => {
               setChoosing(spot);
