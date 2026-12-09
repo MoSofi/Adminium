@@ -193,9 +193,14 @@ describe('the AI mark and the preview', () => {
     const user = userEvent.setup();
     const published = sampleSite();
     renderEditor({ document: published, when: 'today at 10:42' });
+    // The frames draw the page's box, never a landmark of their own.
+    expect(document.querySelectorAll('.site-main').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('main.site-main')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Preview as visitor' }));
     expect(screen.getByText('Preview as visitor: what visitors see now · published today at 10:42')).toBeTruthy();
     expect(screen.getByRole('main', { name: 'Preview as visitor' })).toBeTruthy();
+    // The preview is the one main: the page it shows adds none inside it.
+    expect(document.querySelectorAll('main')).toHaveLength(1);
   });
 });
 

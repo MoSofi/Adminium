@@ -37,6 +37,10 @@ describe('SiteView for a visitor', () => {
     expect(html).toMatch(/^<div class="site-root site-mode-visitor" lang="en" dir="ltr" data-scheme="light" style="--site-bg:#ffffff;/);
     expect(html).toContain('<header class="site-section s-padding-s s-sticky-on">');
     expect(html).toContain('<main class="site-main">');
+    // A host with its own main round the page draws the same box, no second landmark.
+    const inside = draw({ landmark: false });
+    expect(inside).not.toContain('<main');
+    expect(inside).toContain('<div class="site-main">');
     expect(html).toContain('<footer class="site-section">');
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('<p class="site-paragraph">Open <strong>every evening</strong>.<br/>Book a table below.</p>');

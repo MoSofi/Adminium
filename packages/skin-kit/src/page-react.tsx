@@ -113,7 +113,7 @@ function Page({ props }: { props: PageViewProps }): ReactNode {
   return (
     <article className="kit-page kit-page-site" data-kit-page={props.kind} data-format={read.format} dir={dir} {...lang}>
       {main ? null : <h1 className="kit-page-hidden">{read.title}</h1>}
-      <SiteView document={read.document} page={read.page.id} language={read.language} dir={dir} mode="visitor" inlineTheme={false} className="kit-page-sheet" slots={slotsOf(props)} />
+      <SiteView document={read.document} page={read.page.id} language={read.language} dir={dir} mode="visitor" inlineTheme={false} landmark={false} className="kit-page-sheet" slots={slotsOf(props)} />
     </article>
   );
 }

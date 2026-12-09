@@ -94,6 +94,13 @@ export interface SiteViewProps {
    * visitor's page is unchanged.
    */
   idPrefix?: string;
+  /**
+   * Draw the page's sections in a `<main>` landmark (default true). A host
+   * that has its own `main` round the page (an app's page, a skin's, the
+   * canvas's frames) passes false: the same `site-main` box, as a `div`, so a
+   * page never has two.
+   */
+  landmark?: boolean;
 }
 
 /** What every part of the tree reads. */

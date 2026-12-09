@@ -133,7 +133,7 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
           style={{ '--adm-fw': `${width * view.zoom}px` }}
         >
           <div className={`w-[var(--adm-w)] overflow-hidden rounded-md [zoom:var(--adm-zoom)] ${view.playing ? '' : STILL}`} style={{ '--adm-zoom': String(view.zoom), '--adm-w': `${width}px`, '--site-motion-play': 'running' }}>
-            <SiteView document={props.document} page={props.page} language={props.language} mode="canvas" scheme={props.scheme} idPrefix={`${frame}-`} {...(props.slots !== undefined ? { slots: props.slots } : {})} />
+            <SiteView document={props.document} page={props.page} language={props.language} mode="canvas" scheme={props.scheme} idPrefix={`${frame}-`} landmark={false} {...(props.slots !== undefined ? { slots: props.slots } : {})} />
           </div>
         </div>
         {edited ? <Marks {...props} box={box} /> : null}

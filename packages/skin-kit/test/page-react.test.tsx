@@ -148,6 +148,18 @@ function runtime(over: Partial<SkinRuntime> = {}, skin: Doc = { ...(clone(FERNLI
   };
 }
 
+describe('PageView inside an app\'s main', () => {
+  it('leaves the app\'s main the only one, for a served page and a skin\'s own', () => {
+    const inMain = (node: ReactNode) => draw(<main id="main">{node}</main>);
+    for (const el of [inMain(served()), inMain(<SkinProvider runtime={runtime()} viewKey="page:our-story"><SkinPage address="our-story" fallback={<p />} /></SkinProvider>)]) {
+      expect(el.querySelectorAll('main')).toHaveLength(1);
+      expect(el.querySelector('main')?.id).toBe('main');
+      // The page's sections keep their box and its styles.
+      expect(el.querySelector('div.site-main')).not.toBeNull();
+    }
+  });
+});
+
 describe('SkinPage', () => {
   const fallback = <p data-fallback="">This page isn’t available.</p>;
   it('draws a skin\'s own page through the same renderer: pictures from its folder, its routes and pages', () => {

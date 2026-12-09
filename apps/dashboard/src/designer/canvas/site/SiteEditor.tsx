@@ -350,6 +350,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
                   mode="visitor"
                   scheme={props.scheme ?? 'light'}
                   idPrefix="preview-"
+                  landmark={false}
                   {...(props.slots !== undefined ? { slots: props.slots } : {})}
                 />
               </div>
