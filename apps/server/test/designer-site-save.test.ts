@@ -200,6 +200,10 @@ describe('a site session’s own tools', () => {
 
   it('ask before a table is opened to anyone, and write nothing on a no', async () => {
     sitesOn();
+    // An app made for the release before the site's key, so opening a table to the site has a floor to raise.
+    const appFile = join(root, 'apps', KEY, 'manifest', 'app.json');
+    const made = JSON.parse(readFileSync(appFile, 'utf8')) as { compatibility: { minAdminiumVersion: string } };
+    writeFileSync(appFile, `${JSON.stringify({ ...made, compatibility: { ...made.compatibility, minAdminiumVersion: '0.3.94' } }, null, 2)}\n`);
     const no = harness();
     expect((await no.call('add_table', DISHES)).isError).toBeUndefined();
     const before = accessFile();
