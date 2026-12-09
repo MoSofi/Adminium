@@ -311,6 +311,10 @@ describe.each(LEGS)('a site\'s rows — %s', (dialect, available) => {
       ['cake', []],
     ]);
     expect(grouped((await ask('groups', `by=category&q=cake`)).json())).toEqual([['bread', ['Apple cake', 'Carrot cake']]]);
+    // Within each group by a column the entry lets a visitor order by, as a price list asks.
+    expect(grouped((await ask('groups', 'by=category&order=name.desc')).json())).toEqual([['bread', ['Rye loaf', 'Carrot cake', 'Brioche']]]);
+    expect((await ask('groups', 'by=category&order=shown')).statusCode).toBe(400);
+    expect((await ask('groups', 'by=category&order=name;drop')).statusCode).toBe(400);
     // Only by a column it shows; a board only by an enum.
     for (const [kind, query] of [['groups', 'by=shown'], ['board', 'by=name'], ['groups', `by=category&where=${encodeURIComponent(JSON.stringify({ column: 'shown', op: 'eq', value: false }))}`]] as const) {
       const answer = await ask(kind, query);

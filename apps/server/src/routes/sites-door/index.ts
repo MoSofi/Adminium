@@ -3,10 +3,12 @@
  * THE SITE DOOR (`/x/sites/api/<app>/…`): what a site's page reads, and
  * nothing it writes:
  *
- *   GET /x/sites/api/<app>/site                the published copy, as Publish wrote it
+ *   GET /x/sites/api/<app>/site                the published copy, as Publish wrote it, with the
+ *                                              settings it reads and the install's currency
  *   GET /x/sites/api/<app>/site?preview=1      the working copy, to a signed-in person who may edit sites
  *   GET /x/sites/api/<app>/rows/<entry>        the rows a `site` entry reaches, a page at a time
  *       ?where= &q= &order= &limit= &offset= &cursor=   asked only within the entry's own lists
+ *   GET /x/sites/api/<app>/groups/<entry>?by= &order=   the same, grouped by a column (`board`: by an enum's stages)
  *   GET  /x/sites/api/<app>/forms/<element>             what a form's fields offer: each choice's values
  *   GET  /x/sites/api/<app>/forms/<element>/challenge   the human check, bound to the install and the form
  *   POST /x/sites/api/<app>/forms/<element>             a visitor's form: one new row through the app's `forms` entry
@@ -38,7 +40,8 @@
  * opened by the site being published (no forms add-on holds it), only while
  * the privacy notice is set, and only through an entry fit for a site
  * (`sites/scope.ts` `siteFormUnfit`). A reply address is taken only as one
- * plain address (`siteFormAddress`), and nothing here mails it. A site form
+ * plain address (`siteFormAddress`), a phone number only as one number
+ * (`siteFormPhone`), and nothing here mails or texts either. A site form
  * draws no agreement box, so nothing is written to the consent log.
  *
  * A stranger's door: a signed-in person's session or key is let go, and the
@@ -49,16 +52,17 @@
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 
-import { findNode, type FormElement, type SiteDocument } from '@adminium/site';
+import { findNode, settingsNamed, type FormElement, type SiteDocument } from '@adminium/site';
 
 import { SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN } from '@adminium/manifest';
 
 import type { Dialect } from '@adminium/engine';
-import { formMarksRepo, publicProofsRepo, type MetaDb } from '@adminium/meta';
+import { addOnSettingsRepo, formMarksRepo, publicProofsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
+import { settingValuesWithDefaults } from '../../apps/settings-values.js';
 import { auditExempt } from '../../audit/coverage.js';
 import type { HostedSurface } from '../../cli/surfaces-root.js';
 import type { FileStore } from '../../files/store.js';
@@ -81,7 +85,7 @@ import type { CompiledResource } from '../../public-api/scope.js';
 import { shopperAsks } from '../../public-api/shopper.js';
 import type { Switches } from '../../public-api/switches.js';
 import type { SiteReadCache } from '../../sites/read-cache.js';
-import { siteFormAddress, type SiteScopes } from '../../sites/scope.js';
+import { siteFormAddress, siteFormPhone, type SiteScopes } from '../../sites/scope.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { formsReach } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -267,15 +271,32 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           const document = allowed ? await workingSite(dir) : null;
           if (document === null) return unavailable(reply);
           previewing.add(request);
-          return reply.header('cache-control', 'no-store').send({ state: 'preview', document });
+          return reply.header('cache-control', 'no-store').send({ state: 'preview', document, ...(await shownWith(request.params.app, document)) });
         }
         if (!(await open(request, request.params.app))) return unavailable(reply);
         const dir = siteAppDir(request.params.app);
         const document = dir === null ? null : await publishedSite(dir);
         if (document === null) return unavailable(reply);
-        return reply.send({ state: 'live', document });
+        return reply.send({ state: 'live', document, ...(await shownWith(request.params.app, document)) });
       },
     );
+
+    /**
+     * What a page shows beside its document: the app's settings the document
+     * reads (its parts' and its links' — `settingsNamed`), each as text, and
+     * nothing else of them; and the currency the install's money is in. A
+     * secret setting is never one: the scope holds none.
+     */
+    async function shownWith(appKey: string, document: SiteDocument): Promise<{ settings: Record<string, string>; currency: string | null }> {
+      const scope = await deps.scopes.scopeFor(appKey).catch(() => null);
+      if (scope === null) return { settings: {}, currency: null };
+      const named = new Set(settingsNamed(document));
+      const declared = scope.settings.filter((setting) => named.has(setting.key));
+      const values = declared.length === 0 ? {} : settingValuesWithDefaults(declared, await addOnSettingsRepo(deps.meta).valuesForInstall(scope.installId));
+      const settings: Record<string, string> = {};
+      for (const [key, value] of Object.entries(values)) if (typeof value === 'string' || typeof value === 'number') settings[key] = String(value);
+      return { settings, currency: scope.currency };
+    }
 
     /** The entry's table and what it shows, for a published site's own app; a reply when it answers nothing. */
     async function entryOf(request: FastifyRequest, reply: FastifyReply, appKey: string, entry: string) {
@@ -441,11 +462,16 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
     /*
      * ROWS GROUPED, or IN COLUMNS (a board, read-only): by one column the
      * entry shows, over one page of the rows its filters reach (the entry's
-     * own longest), in the entry's order within each group. Nothing is counted
-     * beyond the rows shown. A board's columns are its enum's values in their
-     * own order, the empty ones too; groups are the values found, in order.
+     * own longest), within each group in the entry's order, or by one column
+     * it lets a visitor order by (`order`: a price list's own order). Nothing
+     * is counted beyond the rows shown. A board's columns are its enum's
+     * values in their own order, the empty ones too; groups are the values
+     * found, in the enum's own order when the column is one (a menu's
+     * sections as the app lists them), else in the column's.
      */
-    const groupedQuery = rowsQuery.pick({ where: true, q: true }).extend({ by: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/) });
+    const groupedQuery = rowsQuery
+      .pick({ where: true, q: true })
+      .extend({ by: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), order: z.string().regex(/^[a-z][a-z0-9_]{0,63}(\.(asc|desc))?$/).optional() });
     for (const kind of ['groups', 'board'] as const) {
       app.get(
         `${SITES_API}/:app/${kind}/:entry`,
@@ -459,17 +485,22 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           if (!resource.expose.includes(by) || (kind === 'board' && values === null)) return reply.status(400).send(REFUSED);
           const question = asked(resource, request.query);
           if (question === null) return reply.status(400).send(REFUSED);
-          const order = [`${by}.asc`, ...(resource.defaultOrder === null ? [] : [resource.defaultOrder])].join(',');
+          const within = request.query.order;
+          if (within !== undefined && !resource.orderable.has(within.split('.')[0]!)) return reply.status(400).send(REFUSED);
+          const then = within ?? resource.defaultOrder;
+          const order = [`${by}.asc`, ...(then === null ? [] : [then])].join(',');
           const page = await read(found, { ...question, order, limit: resource.limit });
           if (page === null) return reply.status(400).send(REFUSED);
           const grouped = new Map<string, Row[]>();
-          if (kind === 'board') for (const value of values ?? []) grouped.set(value, []);
+          // An enum's values in the app's own order: every one on a board, the ones found in groups.
+          for (const value of values ?? []) grouped.set(value, []);
           for (const row of page.rows) {
             const key = row[by] === null || row[by] === undefined ? '' : String(row[by]);
             if (!grouped.has(key)) grouped.set(key, []);
             grouped.get(key)!.push(row);
           }
-          return reply.send({ state: 'live', by, groups: [...grouped].map(([value, rows]) => ({ value: value === '' ? null : value, rows })) });
+          const drawn = [...grouped].filter(([, rows]) => kind === 'board' || rows.length > 0);
+          return reply.send({ state: 'live', by, groups: drawn.map(([value, rows]) => ({ value: value === '' ? null : value, rows })) });
         },
       );
     }
@@ -566,6 +597,13 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
           const address = siteFormAddress(raw[column]);
           if (address === null) errors[column] = 'email';
           else raw[column] = address;
+        }
+        // A way to call back: one number and nothing else. Nothing texts it.
+        for (const column of opened.phones) {
+          if (raw[column] === undefined) continue;
+          const number = siteFormPhone(raw[column]);
+          if (number === null) errors[column] = 'phone';
+          else raw[column] = number;
         }
         if (Object.keys(errors).length > 0) return reply.status(400).send({ state: 'refused', errors });
 

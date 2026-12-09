@@ -79,6 +79,8 @@ export function SiteForm({ app, element, words, language }: { app: string; eleme
         return t('x:error.choice', 'Pick one of the choices.');
       case 'email':
         return t('x:error.email', 'Enter an e-mail address like name@company.com');
+      case 'phone':
+        return t('x:error.phone', 'Enter a phone number with 6 to 15 digits.');
       default:
         return t('x:error.answer', 'Something in the answers was not taken. Check them and send again.');
     }

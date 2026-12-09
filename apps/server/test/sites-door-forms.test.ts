@@ -10,6 +10,9 @@
  *  - a filled trap is answered as sent, with nothing written;
  *  - a reply address is taken as one plain address, kept in lower case; a
  *    wrong one, a list or a name with it is refused, and nothing is mailed;
+ *  - a phone number is taken as one number (6 to 15 digits, the marks
+ *    numbers are written with), counted per value, and nothing texts it;
+ *    a number in a plain-text field is still refused;
  *  - the entry's own limits hold (so many a day per value);
  *  - no form is taken while the privacy notice is unset, from an unpublished
  *    site, through an element that is not a site form, or one that names a
@@ -21,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { SITE_KEY_FLOOR, type FormsEntry } from '@adminium/manifest';
-import { connectionTenantConfig, settingsRepo, snapshotsRepo } from '@adminium/meta';
+import { addOnSettingsRepo, connectionTenantConfig, settingsRepo, snapshotsRepo } from '@adminium/meta';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -35,7 +38,7 @@ import { createSwitches } from '../src/public-api/switches.js';
 import { sitesDoorRoutes } from '../src/routes/sites-door/index.js';
 import { sitesStudioRoutes } from '../src/routes/sites-studio/index.js';
 import { useSites } from '../src/sites/document.js';
-import { createSiteScopes, siteFormAddress, siteFormColumnsOf, siteFormUnfit } from '../src/sites/scope.js';
+import { createSiteScopes, siteFormAddress, siteFormColumnsOf, siteFormPhone, siteFormUnfit } from '../src/sites/scope.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { TEST_SECRET } from './cli-helpers.js';
 import { shopManifest } from './fixtures/cards-kit/index.js';
@@ -53,6 +56,13 @@ function shopWithForm(): Record<string, unknown> {
   return {
     ...base,
     compatibility: { minAdminiumVersion: SITE_KEY_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },
+    settings: [
+      { key: 'shop_hours', type: 'string', default: 'Mon–Fri 9:00–17:00\nSat 9:00–13:00' },
+      { key: 'shop_address', type: 'string' },
+      { key: 'shop_phone', type: 'string', default: '+39 06 555 0100' },
+      { key: 'shop_token', type: 'string', secret: true },
+      { key: 'unread', type: 'string', default: 'never sent' },
+    ],
     requiredSchema: {
       ...schema,
       tables: [
@@ -66,6 +76,7 @@ function shopWithForm(): Record<string, unknown> {
             { ref: 'topic', type: 'enum', enum: ['order', 'other'], default: 'other' },
             { ref: 'came_from', type: 'text', maxLength: 20, nullable: true, rules: { personal: false } },
             { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { validation: { format: 'email' } } },
+            { ref: 'phone', type: 'text', maxLength: 32, nullable: true, rules: { validation: { format: 'phone' } } },
           ],
         },
       ],
@@ -75,10 +86,10 @@ function shopWithForm(): Record<string, unknown> {
         table: 'enquiries',
         key: 'forms',
         methods: ['POST'],
-        writable: ['name', 'email', 'message', 'topic'],
+        writable: ['name', 'email', 'phone', 'message', 'topic'],
         defaults: { came_from: 'site' },
         requires: ['name'],
-        anonymous: { perIpHour: 30, perValue: { columns: ['name', 'email'], n: 2 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
+        anonymous: { perIpHour: 30, perValue: { columns: ['name', 'email', 'phone'], n: 2 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
       },
     ],
   };
@@ -120,6 +131,7 @@ const SITE = {
               fields: [
                 { column: 'name', label: 'fn', kind: 'text', required: true },
                 { column: 'email', label: 'fe', kind: 'email' },
+                { column: 'phone', label: 'fp', kind: 'tel' },
                 { column: 'message', label: 'fm', kind: 'long' },
                 { column: 'topic', label: 'ft', kind: 'choice' },
               ],
@@ -127,13 +139,17 @@ const SITE = {
               done: 'fd',
             },
             { id: 'sly', kind: 'form', entry: 'enquiries', fields: [{ column: 'came_from', label: 'fn', kind: 'text' }], submit: 'fs', done: 'fd' },
+            { id: 'hours', kind: 'part', part: 'opening-hours', settings: { hours: 'shop_hours' } },
+            { id: 'where', kind: 'part', part: 'where-we-are', settings: { address: 'shop_address' } },
+            { id: 'call', kind: 'button', label: 'fn', link: { kind: 'tel', setting: 'shop_phone' } },
+            { id: 'leak', kind: 'button', label: 'fn', link: { kind: 'tel', setting: 'shop_token' } },
           ],
         },
       ],
     },
   ],
   theme: THEME,
-  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fe: 'E-mail', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks' } },
+  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fe: 'E-mail', fp: 'Phone', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks' } },
 };
 
 /** The shop's customer side as a site, published or not. */
@@ -298,6 +314,37 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     expect(await h.meta.db.selectFrom('adminium_email_runs').selectAll().execute()).toEqual([]);
   });
 
+  it.skipIf(!available)('takes one phone number, refuses anything else, and texts nobody', async () => {
+    await installed();
+    await serve(siteSide(`p-${dialect}`, true));
+    const sent = await send('ask', { values: { name: 'Ada', phone: '  +39 (06)   555-0100 ' } });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await h.rows('SELECT name, phone FROM shop_enquiries ORDER BY id')).toEqual([{ name: 'Ada', phone: '+39 (06) 555-0100' }]);
+    for (const phone of ['call me', '12345', '+39 06 555 0100 or 0101', '0612345678x9', '++39 06 5550100', '1234567890123456', '+39 06 555 0100; drop', 'tel:+390655501000', '06 555 0100\r\n06 555 0101']) {
+      const answer = await send('ask', { values: { name: 'Bea', phone } });
+      expect(answer.statusCode, phone).toBe(400);
+      expect(answer.json(), phone).toEqual({ state: 'refused', errors: { phone: 'phone' } });
+    }
+    // A number written into the message is still more digits than plain text takes.
+    expect((await send('ask', { values: { name: 'Cy', message: 'call 06 555 0100' } })).statusCode).toBe(400);
+    // A number is counted per value, as a name is: two a day.
+    expect((await send('ask', { values: { name: 'Dee', phone: '+39 (06) 555-0100' } })).statusCode).toBe(200);
+    expect((await send('ask', { values: { name: 'Eve', phone: '+39 (06) 555-0100' } })).statusCode).toBe(429);
+    expect((await h.rows('SELECT name FROM shop_enquiries ORDER BY id')).map((row) => row['name'])).toEqual(['Ada', 'Dee']);
+    expect(await h.meta.db.selectFrom('adminium_jobs').select('kind').execute()).toEqual([]);
+  });
+
+  it.skipIf(!available)('gives a page the settings its document reads, as they are now, and its currency, and nothing else', async () => {
+    await installed();
+    await serve(siteSide(`s-${dialect}`, true));
+    const install = (await h.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'shop').where('kind', '=', 'app').executeTakeFirstOrThrow()).id;
+    await addOnSettingsRepo(h.meta).patch({ manifestId: install, addOnKey: 'shop' }, { shop_address: 'Via Roma 1\n00100 Roma' }, shopWithForm()['settings'] as never);
+    const page = (await door.inject({ method: 'GET', url: '/x/sites/api/shop/site' })).json() as { settings: Record<string, string>; currency: string | null };
+    // The secret one the document names is never there, nor one it does not name.
+    expect(page.settings).toEqual({ shop_hours: 'Mon–Fri 9:00–17:00\nSat 9:00–13:00', shop_address: 'Via Roma 1\n00100 Roma', shop_phone: '+39 06 555 0100' });
+    expect(page.currency === null || /^[A-Z]{3}$/.test(page.currency)).toBe(true);
+  });
+
   it.skipIf(!available)('holds the entry\'s own limits', async () => {
     await installed();
     await serve(siteSide(`c-${dialect}`, true));
@@ -378,7 +425,7 @@ describe('which forms entries a site form writes through', () => {
     anonymous: { perIpHour: 10, perValue: { columns: ['name'], n: 2 } },
     textConsent: [],
   } as unknown as FormsEntry;
-  const text = { text: new Set(['name', 'message']), email: new Set<string>() };
+  const text = { text: new Set(['name', 'message']), email: new Set<string>(), phone: new Set<string>() };
 
   it('takes one with its own limits and every writable text held to plain text', () => {
     expect(siteFormUnfit(fit, text)).toBeNull();
@@ -405,6 +452,27 @@ describe('which forms entries a site form writes through', () => {
     expect(siteFormUnfit({ ...withEmail, anonymous: { perIpHour: 10, perValue: { columns: ['name'], n: 2 } } }, columns)).toContain('"email" is not counted per value');
     // A column that does not check for an address is plain text or nothing.
     for (const other of ['owner', 'site']) expect(siteFormUnfit({ ...withEmail, writable: [...fit.writable, other] }, columns)).toContain(`"${other}" is not held to plain text`);
+  });
+
+  it('takes a phone column counted per value, never one that is not, nor a staff one', () => {
+    const columns = siteFormColumnsOf([
+      { ref: 'name', type: 'text' },
+      { ref: 'message', type: 'text' },
+      { ref: 'phone', type: 'text', rules: { validation: { format: 'phone' } } },
+      { ref: 'office', type: 'text', rules: { validation: { format: 'phone' }, staff: true } },
+    ]);
+    expect([...columns.phone]).toEqual(['phone']);
+    const withPhone = { ...fit, writable: [...fit.writable, 'phone'], anonymous: { perIpHour: 10, perValue: { columns: ['name', 'phone'], n: 2 } } };
+    expect(siteFormUnfit(withPhone, columns)).toBeNull();
+    expect(siteFormUnfit({ ...withPhone, anonymous: { perIpHour: 10, perValue: { columns: ['name'], n: 2 } } }, columns)).toContain('phone column "phone" is not counted per value');
+    expect(siteFormUnfit({ ...withPhone, writable: [...fit.writable, 'office'] }, columns)).toContain('"office" is not held to plain text');
+  });
+
+  it('takes one phone number as people write one, and nothing else', () => {
+    expect(siteFormPhone(' +44 20 7946 0958 ')).toBe('+44 20 7946 0958');
+    expect(siteFormPhone('(06) 555-0100')).toBe('(06) 555-0100');
+    expect(siteFormPhone('604.555.0100')).toBe('604.555.0100');
+    for (const wrong of [null, 612345678, '', '12345', '1234567890123456', 'six one two', '+', '-0612345678', '06 12 34 56 78 ext 9', '06123456789+', `+${'1 '.repeat(16)}`]) expect(siteFormPhone(wrong), String(wrong)).toBeNull();
   });
 
   it('takes one plain address, in lower case, and nothing else', () => {

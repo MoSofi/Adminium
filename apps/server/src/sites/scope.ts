@@ -17,11 +17,17 @@
  * own limits: `anonymous.perIpHour` and `anonymous.perValue`, every writable
  * text column held to plain text, and no box for texts (a site form draws
  * none). An entry short of that opens no site form ({@link siteFormUnfit}).
- * The one text a site form may take that is not plain text is a reply
- * address: a column that checks for one (`validation.format: "email"`),
- * counted per value as the rest are, and taken only as one plain address
- * ({@link siteFormAddress}). Nothing mails it: a site's rules write only to
- * staff (`templateManifestIssues`).
+ * The texts a site form may take that are not plain text are a way back to
+ * the visitor: a reply address, a column that checks for one
+ * (`validation.format: "email"`), taken only as one plain address
+ * ({@link siteFormAddress}); and a phone number, a column that checks for one
+ * (`validation.format: "phone"`), taken only as one number written with the
+ * marks numbers are written with ({@link siteFormPhone}). Each is counted per
+ * value, as a name is, so one address or number sends so many a day. The
+ * plain-text rule (a few digits, no links) holds every other text, so a
+ * number can't be slipped into a note. Nothing mails or texts either: a
+ * site's rules write only to staff (`templateManifestIssues`), and a site
+ * form draws no box for texts.
  *
  * Kept until something installed moves (the installs stamp), as the forms
  * door's scopes are; a read that failed is not kept.
@@ -61,13 +67,17 @@ export interface SiteFormTable {
   choices: ReadonlyMap<string, readonly (string | number | boolean)[]>;
   /** The writable columns that take one e-mail address, and nothing else ({@link siteFormAddress}). */
   emails: ReadonlySet<string>;
+  /** The writable columns that take one phone number, and nothing else ({@link siteFormPhone}). */
+  phones: ReadonlySet<string>;
 }
 
-/** What a site form's columns are, as the app declares them: its text columns, and those of them that hold an address. */
+/** What a site form's columns are, as the app declares them: its text columns, and those of them that hold an address or a number. */
 export interface SiteFormColumns {
   text: ReadonlySet<string>;
   /** Text columns that check for an e-mail address (`validation.format: "email"`), never a staff column. */
   email: ReadonlySet<string>;
+  /** Text columns that check for a phone number (`validation.format: "phone"`), never a staff column. */
+  phone: ReadonlySet<string>;
 }
 
 interface DeclaredColumn {
@@ -80,12 +90,36 @@ interface DeclaredColumn {
 export function siteFormColumnsOf(columns: readonly DeclaredColumn[]): SiteFormColumns {
   const text = new Set<string>();
   const email = new Set<string>();
+  const phone = new Set<string>();
   for (const column of columns) {
     if (column.type !== 'text') continue;
     text.add(column.ref);
-    if (column.rules?.validation?.format === 'email' && column.rules.staff !== true) email.add(column.ref);
+    if (column.rules?.staff === true) continue;
+    if (column.rules?.validation?.format === 'email') email.add(column.ref);
+    if (column.rules?.validation?.format === 'phone') phone.add(column.ref);
   }
-  return { text, email };
+  return { text, email, phone };
+}
+
+/** The most digits a phone number has (E.164), and the fewest a site form takes as one. */
+const PHONE_DIGITS = { min: 6, max: 15 } as const;
+/** A phone number as people write one: an optional `+`, then digits, spaces and `( ) . -`. */
+const PHONE_WRITTEN = /^\+?[0-9(][0-9 ().-]*$/;
+/** The longest a written phone number is taken. */
+export const SITE_FORM_PHONE_MAX = 32;
+
+/**
+ * A phone number a visitor typed into a site form, as it is kept (trimmed,
+ * its spaces made one), or null when it is not ONE number: 6 to 15 digits,
+ * an optional leading `+`, and only the marks numbers are written with. No
+ * letters, no second number, no words around it.
+ */
+export function siteFormPhone(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const number = value.trim().replace(/\s+/g, ' ');
+  if (number.length > SITE_FORM_PHONE_MAX || !PHONE_WRITTEN.test(number)) return null;
+  const digits = number.replace(/\D/g, '').length;
+  return digits >= PHONE_DIGITS.min && digits <= PHONE_DIGITS.max ? number : null;
 }
 
 /** The longest address a site form takes (RFC 5321's path). */
@@ -112,12 +146,15 @@ export function siteFormUnfit(entry: FormsEntry, columns: SiteFormColumns): stri
   if (entry.textConsent.length > 0) return 'a box for texts, which a site form never draws';
   const plain = new Set(entry.plainText.map((one) => one.column));
   const counted = new Set(entry.anonymous.perValue.columns);
-  // An address is counted per value, as a name is: one mailbox, so many a day.
-  const uncounted = entry.writable.find((column) => columns.email.has(column) && !plain.has(column) && !counted.has(column));
-  if (uncounted !== undefined) return `the address column "${uncounted}" is not counted per value (anonymous.perValue)`;
-  const loose = entry.writable.find((column) => columns.text.has(column) && !columns.email.has(column) && !plain.has(column));
+  // An address or a number is counted per value, as a name is: one mailbox or phone, so many a day.
+  const uncounted = entry.writable.find((column) => (columns.email.has(column) || columns.phone.has(column)) && !plain.has(column) && !counted.has(column));
+  if (uncounted !== undefined) return `the ${columns.phone.has(uncounted) ? 'phone' : 'address'} column "${uncounted}" is not counted per value (anonymous.perValue)`;
+  const loose = entry.writable.find((column) => columns.text.has(column) && !columns.email.has(column) && !columns.phone.has(column) && !plain.has(column));
   return loose === undefined ? null : `the text column "${loose}" is not held to plain text`;
 }
+
+/** One of an app's own settings, as its manifest declares it. */
+export type SiteSetting = NonNullable<Manifest['settings']>[number];
 
 /** What one installed site app's site may read. */
 export interface SiteScope {
@@ -126,6 +163,10 @@ export interface SiteScope {
   connectionId: string;
   /** The install's zone: a relative filter (`today`) is worked out on it. */
   timezone: string;
+  /** The currency the install's money is in (the connection's), when it has one: a price with none of its own is shown in it. */
+  currency: string | null;
+  /** The app's own settings a site may show (`settingValuesWithDefaults`): every one it declares but a secret one. */
+  settings: readonly SiteSetting[];
   tables: ReadonlyMap<string, SiteTable>;
   /** The tables its forms may write, of the app's forms entries fit for a site. */
   forms: ReadonlyMap<string, SiteFormTable>;
@@ -173,7 +214,8 @@ export function createSiteScopes(deps: SiteScopesDeps) {
     const timezone = inherited?.timezone ?? 'UTC';
     const tables = new Map<string, SiteTable>();
     const forms = new Map<string, SiteFormTable>();
-    const scope: SiteScope = { appKey, installId: row.row.id, connectionId, timezone, tables, forms };
+    const settings = (manifest.settings ?? []).filter((setting) => setting.secret !== true);
+    const scope: SiteScope = { appKey, installId: row.row.id, connectionId, timezone, currency: inherited?.currency ?? null, settings, tables, forms };
     const entries = siteKeyReserved(manifest) ? (manifest.publicAccess ?? []).filter((entry) => entry.key === SITE_KEY) : [];
     // Only an app that reserves `site` has site forms: under an older floor nothing of its site is read.
     const formsEntries = siteKeyReserved(manifest) ? formsEntriesOf(manifest) : [];
@@ -196,10 +238,11 @@ export function createSiteScopes(deps: SiteScopesDeps) {
         const listed = entry.writableValues[column.ref] ?? (column.type === 'enum' && Array.isArray(column.enum) ? column.enum : undefined);
         if (listed !== undefined) choices.set(column.ref, [...listed]);
       }
-      // An address column held to plain text too would refuse every address: only the plain-text rule is kept for it.
+      // An address or number column held to plain text too would refuse every one: only the plain-text rule is kept for it.
       const plain = new Set(entry.plainText.map((one) => one.column));
       const emails = new Set(entry.writable.filter((column) => columns.email.has(column) && !plain.has(column)));
-      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices, emails });
+      const phones = new Set(entry.writable.filter((column) => columns.phone.has(column) && !plain.has(column)));
+      forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices, emails, phones });
     }
     const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
     const resources = [];
