@@ -19,6 +19,7 @@
     "@adminium/manifest",
     "@adminium/meta",
     "@adminium/schema-import",
+    "@adminium/site",
     "@adminium/skin-kit",
     "@adminium/widgets"
   ],
@@ -51,6 +52,7 @@
     "@adminium/manifest",
     "@adminium/meta",
     "@adminium/schema-import",
+    "@adminium/site",
     "@adminium/skin-kit",
     "@adminium/skin-kit/testing",
     "@adminium/widgets/generate",
