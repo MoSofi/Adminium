@@ -527,6 +527,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'instance',
   // An add-on's landing pages: drawn for strangers by the pages door (routes/pages-door), their publish sealed (landing/seal.ts).
   'addOn.landing',
+  // The format its pages are written in: 1 read as before, 2 read as site documents and moved over on update
+  // (landing/format.ts, landing/move-pages.ts).
+  'addOn.landing.format',
   // An add-on's sources and the contract they answer by: each source's key, switch and caps, and one call to one
   // source with its own key and hosts (lead-sources/, routes/add-ons/sources.ts).
   'addOn.sources',
