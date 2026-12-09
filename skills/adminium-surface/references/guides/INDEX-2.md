@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-assets--sizes.md` | Sizes | 709 |
+| `references/guides/public-assets--headers.md` | Headers | 1079 |
 | `references/guides/public-assets--cleaned-svg.md` | Cleaned SVG | 2573 |
 | `references/guides/guest-uploads--overview.md` | Guests' uploads | 564 |
 | `references/guides/guest-uploads--declaring-it.md` | Declaring it | 1710 |

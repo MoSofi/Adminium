@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDesignerTools } from '../src/designer/tools.js';
 import { APP_LINES_MAX, offerAppTool } from '../src/designer/offer-app.js';
 import { TEMPLATE_LINES_MAX } from '../src/designer/site/prompt.js';
-import { ADDRESSES, appNow, asksOnlyForPhoneApp, createPrompt, fitOffers, toolTokens, MENTIONS_ADD_ON, MENTIONS_OWN_ROW, MENTIONS_PHONE_APP, MENTIONS_SCREENS, OWN_ROW_GUIDE, skillsFor, taskGuides, trimTranscript, WANTS_NO_SAMPLE_ROWS, WANTS_OWN_PICTURES } from '../src/designer/prompt.js';
+import { ADDRESSES, appNow, asksOnlyForPhoneApp, createPrompt, fitOffers, toolTokens, MENTIONS_ADD_ON, MENTIONS_OWN_ROW, MENTIONS_PAGE_FORMAT, MENTIONS_PHONE_APP, MENTIONS_SCREENS, OWN_ROW_GUIDE, PAGE_FORMAT_GUIDE, skillsFor, taskGuides, trimTranscript, WANTS_NO_SAMPLE_ROWS, WANTS_OWN_PICTURES } from '../src/designer/prompt.js';
 import { scaffoldApp } from '../src/project/apps/scaffold-app.js';
 import { emptyFirstPreview, placeholderScreens, unopenedTables, unreadPersonalColumns } from '../src/designer/service.js';
 import type { DesignerSession } from '../src/designer/session-store.js';
@@ -82,6 +82,16 @@ describe('what the Designer’s model is told', () => {
     // Mid-turn, the server sends a line back ("Before you finish…"): the recipe stays, because the runner says what the person wrote.
     const nudged = [say('user', 'Add a page where a customer can track their order.'), say('assistant', ''), say('user', 'Before you finish:\n- The table "orders" has no dashboard page: nobody can open it.')];
     expect((await prompt(session({ target: 'web' }), nudged, { said: 'Add a page where a customer can track their order.' })).system).toContain(`===== ${OWN_ROW_GUIDE} =====`);
+  });
+
+  it('puts the recipe for moving a copy to the site page format in front of the model when asked, and only then', async () => {
+    for (const asked of ['Move this copy to the new page format', 'move my copy please', 'Show my landing pages in the site format']) expect(MENTIONS_PAGE_FORMAT.test(asked), asked).toBe(true);
+    for (const asked of ['Make the page darker.', 'Add a landing page about our open day', 'copy this button']) expect(MENTIONS_PAGE_FORMAT.test(asked), asked).toBe(false);
+    const prompt = createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => 'openai-compatible' });
+    const about = await prompt(session({ target: 'web' }), [say('user', 'Move this copy to the new page format')]);
+    expect(about.system).toContain(`===== ${PAGE_FORMAT_GUIDE} =====`);
+    expect(about.system).toContain('readShopPage');
+    expect((await prompt(session({ target: 'web' }), [say('user', 'Make the buttons bigger.')])).system).not.toContain(PAGE_FORMAT_GUIDE.concat(' ====='));
   });
 
   it('fits the smallest window with every skill a request can pull in, and leaves room to talk', async () => {

@@ -203,6 +203,11 @@ export const MENTIONS_OWN_ROW =
 /** The tested recipe for it, put in front of the model whole: left to find it, a model guessed, and published every order. */
 export const OWN_ROW_GUIDE = 'adminium-app/references/guides/manifest-by-task--let-a-customer-find-their-own-row.md';
 
+/** Words that ask to move a copy of an app onto the site page format: Studio's note gives the first. */
+export const MENTIONS_PAGE_FORMAT = /\b(?:new|site) page format\b|\bmove (?:this|the|my) copy\b|\b(?:landing )?pages? (?:in|to|into) the site format\b/i;
+/** The recipe for it, put in front of the model whole, only where the app's own code may be changed. */
+export const PAGE_FORMAT_GUIDE = 'adminium-surface/references/guides/building-a-side--moving-a-copy-to-the-site-page-format.md';
+
 /** The skills a request needs: always the entry and the app skill; screens and add-ons when they are in play. */
 export function skillsFor(session: DesignerSession, opts: { hasSides: boolean; mentionsAddOn: boolean; mentionsScreens?: boolean; namesAddOn?: boolean; hasPhone?: boolean; mentionsPhoneApp?: boolean }): string[] {
   const names = ['adminium/SKILL.md', 'adminium-app/SKILL.md', 'adminium-app/references/INDEX.md'];
@@ -599,6 +604,9 @@ export function createPrompt(deps: PromptDeps) {
     // The runner says what the person wrote for this turn: a line the server sent back mid-turn ("Before you finish…") is not theirs, and the recipe must not leave the prompt because of one.
     const lastSaid = [...messages].reverse().find((message) => message.role === 'user' && message.content.some((block) => block.type === 'text') && !message.content.some((block) => block.type === 'tool_result'));
     const ownRow = MENTIONS_OWN_ROW.test(opts.said ?? firstText(lastSaid)) ? skill(deps.skills, OWN_ROW_GUIDE) : '';
+    // Moving a copy to the site page format changes its own code: only where that is allowed.
+    const ownCode = ownCodeAllows('designerCode').allowed && opts.operatorScope !== true;
+    const pageFormat = ownCode && MENTIONS_PAGE_FORMAT.test(opts.said ?? firstText(lastSaid)) ? skill(deps.skills, PAGE_FORMAT_GUIDE) : '';
     // Design is for an app with screens of its own, or one about to have them; a dashboard-only app is told none of it.
     // A phone app has no theme file and no made parts: the design checklist is for the web sides.
     const designs = session.target !== 'dashboard' && (app.hasSides || session.target === 'web' || (session.target !== 'mobile' && !asksOnlyForPhoneApp(said) && MENTIONS_SCREENS.test(said)));
@@ -616,7 +624,7 @@ export function createPrompt(deps: PromptDeps) {
     const skinOffer = (opts.tools ?? []).some((tool) => tool.name === OFFER_SKIN) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_SKIN)) ? `\n\n${OFFER_SKIN_LINE}` : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    const compose = (readyMade: string, templates: string): string => `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${templates === '' ? '' : `\n\n${templates}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    const compose = (readyMade: string, templates: string): string => `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}${pageFormat === '' ? '' : `\n\nThis request is to move this copy's pages to the site page format. Do every step this page lists, in the app's own code:${pageFormat}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${templates === '' ? '' : `\n\n${templates}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
     if (offeredApps.length === 0 && offeredTemplates.length === 0) return compose('', '');
     // The offer lists take the room the rest leaves, never more: shortened, then fewer, on a small window.
     const lists = fitOffers(offeredApps, offeredTemplates, room - estimateTokens(compose('', '')), offering(OFFER_TEMPLATE) ? OFFER_TEMPLATE_LINE : undefined);

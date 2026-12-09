@@ -18,6 +18,7 @@
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
 | `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 5704 |
+| `references/guides/building-a-side--moving-a-copy-to-the-site-page-format.md` | Moving a copy to the site page format | 2051 |
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
 | `references/guides/building-a-side--looking-at-a-side-without-adminium.md` | Looking at a side without Adminium | 1224 |
 | `references/guides/building-a-side--what-a-served-screen-may-not-load.md` | What a served screen may not load | 783 |
@@ -81,7 +82,5 @@
 | `references/guides/public-assets--declaring-them.md` | Declaring them | 2058 |
 | `references/guides/public-assets--what-a-page-loads.md` | What a page loads | 1371 |
 | `references/guides/public-assets--when-an-asset-is-served.md` | When an asset is served | 790 |
-| `references/guides/public-assets--sizes.md` | Sizes | 709 |
-| `references/guides/public-assets--headers.md` | Headers | 1079 |
 
 More: `references/guides/INDEX-2.md`
