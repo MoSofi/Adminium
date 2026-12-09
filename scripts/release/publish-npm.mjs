@@ -18,10 +18,16 @@
  * `@<scope>/adminium` — the unscoped name `adminium` is also taken.
  *
  * ONE PACKAGE FOR THE CLI
- * Only four workspaces publish: the flagship, and the three packages other
- * repos install on their own (public-client, manifest, add-on-contracts).
- * Everything else is `private`. The flagship carries the internal packages it
- * loads inside its own tarball, as `node_modules/@adminium/<name>/`:
+ * The workspaces that publish are every one that is not `private`: the
+ * flagship, and the packages other repos install on their own (public-client,
+ * manifest, add-on-contracts, i18n, tokens, ui, legal-kit, skin-kit, and site,
+ * which skin-kit and add-on-contracts depend on). A package that publishes
+ * depends only on packages that publish. A name that has never been on the
+ * registry is published once by hand before its first tagged release (the
+ * npm job in .github/workflows/release.yml says how).
+ *
+ * The flagship carries the internal packages it loads inside its own
+ * tarball, as `node_modules/@adminium/<name>/`:
  *   - they are listed in `bundleDependencies`, and each is also a dependency,
  *     spelled as the same alias as before. npm only packs a bundled package
  *     that a dependency points at, and never fetches one from the registry. A

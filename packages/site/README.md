@@ -1,4 +1,4 @@
-# @adminium/site
+# @adminiumjs/site
 
 A site as data, the format Adminium's site apps, templates, Landing pages and in-shop pages share. MIT, so the
 AGPL engine and the MIT skin kit read one format. Pure: no I/O and no dependencies; the renderer is its own entry,
@@ -6,7 +6,10 @@ so a reader of the format never loads React.
 
 | Import | What |
 |---|---|
-| `@adminium/site` | the document (`v: 2`) and its four profiles, the parser, the theme by tokens, the style keys, the code parts' settings, walks over a document |
+| `@adminiumjs/site` | the document (`v: 2`) and its four profiles, the parser, the theme by tokens, the style keys, the code parts' settings, walks over a document |
+| `@adminiumjs/site/render` | `SiteView`: a page drawn with React (an optional peer), its slots, the theme as a stylesheet, the map link |
+| `@adminiumjs/site/v1` | the version 1 page checker, for pages stored before the site format |
+| `@adminiumjs/site/site.css` | the base look `SiteView` draws with |
 
 ## The document
 
