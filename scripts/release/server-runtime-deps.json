@@ -53,6 +53,7 @@
     "@adminium/meta",
     "@adminium/schema-import",
     "@adminium/site",
+    "@adminium/site/v1",
     "@adminium/skin-kit",
     "@adminium/skin-kit/testing",
     "@adminium/widgets/generate",

@@ -57,6 +57,12 @@ const LOADED_BY_NAME = [
     why: "Playwright, the caller's own (a skin check that asks for a browser); the CLI does not depend on it",
   },
   {
+    site: 'packages/skin-kit/dist/browser-filter.js',
+    arg: '`${name}/package.json`',
+    loads: [],
+    why: "that Playwright's own package.json, read for its version to name in the install line; the CLI does not depend on it",
+  },
+  {
     site: 'packages/skin-kit/dist/review-rendered.js',
     arg: 'AXE_SCRIPT',
     loads: [],
