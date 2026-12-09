@@ -18,6 +18,8 @@ import starlightLinksValidator from 'starlight-links-validator';
 
 export default defineConfig({
   site: 'https://docs.adminium.dev',
+  // A page that moved keeps its old address.
+  redirects: { '/guides/apps/from-a-template/': '/guides/apps/from-an-html-site/' },
   integrations: [
     starlight({
       title: 'Adminium',
