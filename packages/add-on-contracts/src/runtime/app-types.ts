@@ -355,6 +355,12 @@ export interface AddOnLandingCanvasProps {
   onBack: () => void;
   /** Where visitors open the page, by its address. */
   addressOf: (slug: string) => string;
+  /**
+   * Open with Milo's panel showing, as "Draft with Milo" does (a page made
+   * to be drafted). Only for someone who may change the page and draft
+   * (`canEdit` and `canDraft`); otherwise the page opens as always. From 0.3.96.
+   */
+  openMilo?: boolean | undefined;
   className?: string | undefined;
 }
 

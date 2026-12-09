@@ -114,7 +114,7 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
     doc.replace(fresh.document);
   };
 
-  const [rtab, setRtab] = useState<RightTab>('style');
+  const [rtab, setRtab] = useState<RightTab>(() => (props.openMilo === true && props.canEdit && props.canDraft ? 'milo' : 'style'));
   const [pop, setPop] = useState<Pop>(null);
   const [problems, setProblems] = useState<PublishProblem[]>([]);
   const [preview, setPreview] = useState(false);

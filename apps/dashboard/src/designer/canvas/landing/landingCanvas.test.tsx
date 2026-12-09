@@ -213,3 +213,15 @@ describe('the apps still reading pages the old way', () => {
     expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).not.toContain('/api/v1/landing/page-format');
   });
 });
+
+describe('opening with Milo', () => {
+  it('shows Milo’s panel at once when asked, for someone who may draft, and the page as always otherwise', () => {
+    setup({ openMilo: true }, row({ draft: sampleLanding() }));
+    expect(screen.getByRole('textbox', { name: 'What is the page for?' })).toBeTruthy();
+  });
+
+  it('opens as always for someone who may not draft', () => {
+    setup({ openMilo: true, canDraft: false }, row({ draft: sampleLanding() }));
+    expect(screen.queryByRole('textbox', { name: 'What is the page for?' })).toBeNull();
+  });
+});
