@@ -349,6 +349,8 @@ export async function prepareFills(
 ): Promise<{ ready: Prepared[]; gone: FillResult[] }> {
   const ready: Prepared[] = [];
   const gone: FillResult[] = [];
+  /** The app's credit lines, read once when a file already in it is copied for a row. */
+  let credits: PictureCredit[] | undefined;
   for (const fill of fills) {
     const target = targetOf(fill);
     const alt = plainWords(fill.alt, ALT_MAX);
@@ -384,7 +386,8 @@ export async function prepareFills(
         gone.push({ target, state: 'gone' });
         continue;
       }
-      ready.push({ fill, target, bytes: { data: bytes as Buffer, ext: picture, sha256: sha(bytes as Buffer) }, alt, decorative });
+      // The person's own picture: its credit line says so, as every picture the app shows has one.
+      ready.push({ fill, target, bytes: { data: bytes as Buffer, ext: picture, sha256: sha(bytes as Buffer) }, credit: ownCredit(alt || plainWords(entry?.label ?? '', ALT_MAX)), alt, decorative });
       continue;
     }
     const found = readPictureFile(ctx.root, ctx.key, fill.from.file);
@@ -392,11 +395,22 @@ export async function prepareFills(
       gone.push({ target, state: 'gone' });
       continue;
     }
-    // A row keeps a file of its own: a file already in the app is copied for it. A spot names the file as it is.
-    if (fill.row !== undefined) ready.push({ fill, target, bytes: { data: found.bytes, ext: EXT_OF[found.mime] ?? 'jpg', sha256: sha(found.bytes) }, alt, decorative });
-    else ready.push({ fill, target, file: found.path, alt, decorative });
+    // A row keeps a file of its own: a file already in the app is copied for it, with the credit line the file has. A spot names the file as it is.
+    if (fill.row !== undefined) {
+      const line = (credits ??= readCredits(ctx.root, ctx.key)).find((one) => one.file === `${PICTURES_DIR}/${found.path}`);
+      const { file: _file, ...credit } = line ?? { file: '', ...ownCredit(alt) };
+      ready.push({ fill, target, bytes: { data: found.bytes, ext: EXT_OF[found.mime] ?? 'jpg', sha256: sha(found.bytes) }, credit, alt, decorative });
+    } else ready.push({ fill, target, file: found.path, alt, decorative });
   }
   return { ready, gone };
+}
+
+/** The licence words of a picture the person put in themselves. */
+export const OWN_LICENCE_NAME = 'Your own picture';
+
+/** The credit line of a picture the person uploaded: theirs, under no licence but their own. */
+export function ownCredit(title: string): Omit<PictureCredit, 'file'> {
+  return { title, creator: '', creatorUrl: '', licence: OWN_LICENCE_NAME, licenceUrl: '', source: 'Uploaded', page: '', licenceCode: 'own' };
 }
 
 /** A picture's file ending, by its kind. */
