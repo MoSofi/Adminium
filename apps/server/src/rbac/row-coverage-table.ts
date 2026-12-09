@@ -514,6 +514,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/landing/:addOn/draft': rows('all', 'Sends the model no row. It is told the live forms the person may read every row of, by name and key, and a link to a page is kept only for a person who reads every page; a person held to some rows is told of none.'),
   'GET /api/v1/landing/:addOn/forms': rows('all', 'Lists the live forms of each forms table the person reads every row of; a table they are held to some rows of is left out.'),
   'GET /api/v1/landing/:addOn/funnels/:key/rule': rows('all', 'Reads one funnel row as the system, refused to a person held to some funnels; the rule is meta, not a source row.'),
+  'GET /api/v1/landing/page-format': noRows('Which landing pages add-ons write version 1 and which apps read pages the old way, from the installed manifests, the served contracts and a count of reads kept in memory: no source row.'),
   'GET /api/v1/landing/live-pages': rows('all', 'Lists the live pages of each pages table the person reads every row of; a table they are held to some rows of is left out.'),
   // --- /leads
   'POST /api/v1/leads/:key/search': rows(['system', 'visible'], 'Whether a found company is already here is decided as the install (by number, then domain, then name and town, each asked over at most 100 rows), so nobody adds a colleague\'s company twice; what the reader is shown of a match is asked as them, and one they cannot open is "kept by a colleague", with no key and no values.'),
