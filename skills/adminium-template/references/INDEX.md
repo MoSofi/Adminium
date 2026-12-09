@@ -13,8 +13,8 @@ file. Every file is 8 KB or less.
 | `references/guides/site-templates--the-loop.md` | The loop | 1712 |
 | `references/guides/site-templates--the-folder.md` | The folder | 952 |
 | `references/guides/site-templates--the-site-document.md` | The site document | 1611 |
-| `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2461 |
-| `references/guides/site-templates--the-catalog.md` | The catalog | 878 |
+| `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2744 |
+| `references/guides/site-templates--the-catalog.md` | The catalog | 1671 |
 | `references/guides/site-templates--a-remix.md` | A remix | 528 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
@@ -59,7 +59,7 @@ file. Every file is 8 KB or less.
 | `references/cli/check.md` | `check` | 1558 |
 | `references/cli/app.md` | `app` | 7528 |
 | `references/cli/skin.md` | `skin` | 5673 |
-| `references/cli/template.md` | `template` | 3234 |
+| `references/cli/template.md` | `template` | 3882 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |

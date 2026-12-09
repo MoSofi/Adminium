@@ -677,7 +677,9 @@ is reviewed once. The key defaults to `template-<app>`, the version to
 `--from` starts from another template (a catalog key, `key@x.y.z` for one
 version, or a template file): it is remixed into a new site app first, named
 `<app>` or after the template, once you say yes to what its site will show,
-take in and send (`--yes` says it for you).
+take in and send (`--yes` says it for you). `--author` names who makes it
+(the publisher's name); `--author Adminium` is Adminium's own publisher, and
+any other name that reads as Adminium's is refused.
 
 ### `template list`
 
@@ -687,12 +689,13 @@ adminium template list [--json]
 
 Lists the project's template folders (key, version, name, and the app each
 was made from), what the Designer published as templates, and the catalog's
-templates.
+templates. Where the catalog can't be read, the templates that came with this
+Adminium (`ADMINIUM_BUNDLED_TEMPLATES`) are listed in its place, and said so.
 
 ### `template check`
 
 ```
-adminium template check [folder|name] [--catalog] [--json]
+adminium template check [folder|name] [--catalog [--confirm-own]] [--json]
 ```
 
 Reviews the folder as the package it would be, the review its pack, every
@@ -701,12 +704,14 @@ rows and pictures; no code, no keys; sample addresses and phone numbers only
 ones kept for examples; pictures credited under a licence a template takes,
 fonts under the OFL. Exits `2` when something must be fixed. `--catalog`
 holds it to the catalog's standards (fonts as their upstream files, pictures
-cleaned and described, words checked).
+cleaned and described, words checked), and flags each picture marked `own`
+until `--confirm-own` says you took or made each yourself, without AI, and may
+share it under the template's licence.
 
 ### `template pack`
 
 ```
-adminium template pack [folder|name] [--catalog] [--out <dir>]
+adminium template pack [folder|name] [--catalog [--confirm-own]] [--out <dir>]
 ```
 
 Cleans the pictures (what a camera wrote beside them, a place or a device, is
@@ -723,8 +728,10 @@ adminium template preview [folder|name] [--port <n>] [--add-ons <dir>]
 
 Reviews the folder, then starts a throwaway Adminium on `127.0.0.1` with an
 empty SQLite database and sites on, installs the template's app with its site
-published, and loads its sample rows. Nothing of yours is changed; Ctrl-C ends
-it. Run it again to see a change.
+published, and loads its sample rows. Its forms draw under a stand-in privacy
+notice, "Template preview (not a real business)", at an address that leads
+nowhere: only the throwaway server has it. Nothing of yours is changed; Ctrl-C
+ends it. Run it again to see a change.
 
 ## `workspace`
 

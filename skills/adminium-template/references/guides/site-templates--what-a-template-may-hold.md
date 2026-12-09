@@ -27,8 +27,11 @@ What it carries:
   in the United Kingdom).
 - **Pictures**: PNG, JPEG, WebP or GIF, each 5 MB or less and 16 MB in all; the whole package 20 MB
   or less. Each is credited in `CREDITS.json` under one of `cc0`, `pdm`, `by`, `by-sa`, `pexels`,
-  `unsplash`, `pixabay`, `own` or `made`, with its maker's name where the licence asks for it. An
-  HTML site's own pictures (`template`) are not one: their rights are unknown. Each picture says
+  `unsplash`, `pixabay`, `own` or `made`, with its maker's name where the licence asks for it.
+  `own` is a picture you took or made yourself, without AI (a photo, a drawing, a render you
+  made); a remix credits it to you, "From <template> by <you>", never to the person remixing.
+  `made` is a picture made with AI: its credit names the service and the model, never a person.
+  An HTML site's own pictures (`template`) are not one: their rights are unknown. Each picture says
   what it shows, or is marked decorative. Pack takes out what a camera wrote beside it.
 - **Fonts**: OFL only, each with its `OFL.txt` beside it and a line in `site/fonts/SOURCES.txt`
   naming its upstream file, `<file> <https address>`. A font is named
