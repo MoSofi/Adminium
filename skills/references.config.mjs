@@ -56,6 +56,11 @@ export default {
     { area: 'contracts', generator: 'skin-contracts' },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
+  'adminium-template': [
+    { area: 'guides', page: 'guides/apps/site-templates.md' },
+    { area: 'guides', page: 'guides/apps/public-access.md' },
+    { area: 'cli', page: 'reference/cli.md', flat: true },
+  ],
   'adminium-surface': [
     { area: 'guides', page: 'guides/apps/building-a-side.md' },
     { area: 'guides', page: 'guides/apps/from-an-html-site.md' },

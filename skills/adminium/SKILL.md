@@ -35,7 +35,7 @@ has passed.
 | 3 | Rung 2 plus public screens for customers | `adminium-app`, then `adminium-surface` |
 
 A plain website with no data to manage needs no Adminium. Say so plainly rather than building one
-here. An app always has at least one table and one dashboard page.
+here. A site to share as a template for others to remix: open `adminium-template`. An app always has at least one table and one dashboard page.
 
 ## Core, add-on, or the app's own: decide before writing anything
 

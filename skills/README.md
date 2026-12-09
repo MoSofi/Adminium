@@ -19,7 +19,7 @@ In the folder where you want to work, run:
 npx skills add Adminiumjs/skills
 ```
 
-It asks which skills to add and for which agent. Take all eight: they are small, and they hand work
+It asks which skills to add and for which agent. Take all nine: they are small, and they hand work
 to each other. To make them available in every folder on your computer, add `--global`.
 
 You need [Node.js](https://nodejs.org) 22.14 or later. You do not need a database to start: the
@@ -54,7 +54,7 @@ You can leave any of these out. The agent picks something sensible and says what
 The agent does not say "it works" on its own word. Adminium checks every change, and the agent
 shows you the result.
 
-## The eight skills
+## The nine skills
 
 ### `adminium` — the starting point
 
@@ -119,6 +119,18 @@ Try:
 - "Give my Maker Shop a warm, handmade look with a serif for headings."
 - "Make a dark, minimal skin for the Online Shop and get it ready for the catalog."
 
+### `adminium-template` — a site for others to start from
+
+Turns a site app into a template: its tables, staff pages, its site and made-up sample rows and
+pictures, as a folder of data that someone else remixes into an app of their own. It checks the
+template as a remix does, shows it on a throwaway Adminium with its sample rows, and packs it into
+one file. Sites are still being built: they need `ADMINIUM_EXPERIMENTAL_SITES=on`.
+
+Try:
+
+- "Make a template of my bakery site that others can start from."
+- "Check my template and tell me what must be fixed before I share it."
+
 ### `adminium-design` — making the screens look good
 
 Makes those screens look like they were made for your business, not like a template: a clear first
@@ -153,7 +165,7 @@ Try:
 For the cases where settings and pages are not enough: a dashboard page or card written in React, a
 rule that runs on the server when a record is saved, or a button that runs your own code. It also
 covers the project's settings, its databases and putting the project on a server. This is the most
-technical of the eight; most apps never need it.
+technical of the nine; most apps never need it.
 
 Try:
 
