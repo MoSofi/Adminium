@@ -235,6 +235,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.chat',
   // An add-on's landing pages: the tables that hold its pages and its funnels.
   'addOn.landing',
+  // The format a landing pages add-on writes its pages in: the site format's landing profile.
+  'addOn.landing.format',
   // An add-on step's person input and its fields, a record input named by a unique column and held to some rows, a
   // choice's help line, and the rule record's own table and key as tokens.
   'step.person',
@@ -896,6 +898,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.legalVersion': LEGAL_FLOOR,
   'outbox.dailyCap': LEGAL_FLOOR,
   'emailTemplates.mustCarry': LEGAL_FLOOR,
+  // A landing pages add-on's pages in the site format: the release that reads and serves it.
+  'addOn.landing.format': '0.3.96',
   // A table an app opens to its site: the release that reserved `site` (`SITE_KEY_FLOOR` in `public-access.ts`).
   'publicAccess.site': '0.3.95',
   // The credit of a remix of a site template: the same release as sites.
@@ -947,6 +951,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (block['forms'] !== undefined) out.push({ word: 'addOn.forms', path: 'addOn.forms' });
     if (block['chat'] !== undefined) out.push({ word: 'addOn.chat', path: 'addOn.chat' });
     if (block['landing'] !== undefined) out.push({ word: 'addOn.landing', path: 'addOn.landing' });
+    if (isDoc(block['landing']) && block['landing']['format'] !== undefined) out.push({ word: 'addOn.landing.format', path: 'addOn.landing.format' });
     if (block['reviews'] !== undefined) out.push({ word: 'addOn.reviews', path: 'addOn.reviews' });
     if (block['scope'] !== undefined) out.push({ word: 'addOn.scope', path: 'addOn.scope' });
     if (block['sources'] !== undefined) out.push({ word: 'addOn.sources', path: 'addOn.sources' });

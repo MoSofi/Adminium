@@ -635,6 +635,8 @@ export const addOnBlockSchema = z
       .looseObject({
         pages: z.string().regex(/^[a-z][a-z0-9_]*$/, 'a table ref'),
         funnels: z.string().regex(/^[a-z][a-z0-9_]*$/, 'a table ref'),
+        /** The format its pages are written in: 1 (the landing vocabulary, the default) or 2 (the site format). */
+        format: z.union([z.literal(1), z.literal(2)]).optional(),
       })
       .optional(),
     /**
