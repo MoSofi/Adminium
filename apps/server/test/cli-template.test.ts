@@ -108,6 +108,22 @@ describe('adminium template new', () => {
     expect(again.err).toContain('is not empty');
   });
 
+  it('makes Adminium’s own as Adminium publishes, and refuses a name that only looks like it, before writing', async () => {
+    siteApp();
+    const ours = await run(['new', 'pizza-place', 'ours', '--author', 'Adminium']);
+    expect(ours.code, ours.err).toBe(0);
+    expect(manifestOf('ours')['publisher']).toEqual({ id: 'adminium', name: 'Adminium' });
+    // The check agrees with what it wrote.
+    const checked = await run(['check', 'ours', '--catalog', '--json']);
+    expect((JSON.parse(checked.out) as { findings: { code: string }[] }).findings.map((one) => one.code)).not.toContain('text-adminium');
+    for (const name of ['Adminium Team', 'ADMINIUM']) {
+      const refused = await run(['new', 'pizza-place', `x-${name.length}`, '--author', name]);
+      expect(refused.code).toBe(1);
+      expect(refused.err).toContain("reads as Adminium's own name");
+      expect(existsSync(join(root, `x-${name.length}`))).toBe(false);
+    }
+  });
+
   it('takes a key, a name, a version and a folder of its own', async () => {
     siteApp();
     const made = await run(['new', 'pizza-place', 'elsewhere', '--key', 'template-oven', '--name', 'Oven', '--version', '2.1.0']);

@@ -21,7 +21,7 @@ import { basename, join, resolve } from 'node:path';
 import { MANIFEST_FILE, MANIFEST_PARTS_DIR, appDir, appPath } from '../../../project/apps/read-app.js';
 import { carries, FIRST_VERSION, templateManifest, TEMPLATES_DIR, writeTemplateDir } from '../../../project/templates/template-folder.js';
 import { readTemplateFolder } from '../../../templates/pack.js';
-import { reviewTemplate, TEMPLATE_PICTURES, TEMPLATE_SEEDS } from '../../../templates/review.js';
+import { reviewTemplate, TEMPLATE_PICTURES, TEMPLATE_SEEDS, templatePublisherFor } from '../../../templates/review.js';
 import { APP_VERSION } from '../../../version.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command, CommandContext } from '../../command.js';
@@ -34,7 +34,7 @@ const flags: FlagSpecs = {
   from: { type: 'string', placeholder: '<key|file>', describe: 'Start from another template: a catalog key (key@version for one version) or a template file' },
   key: { type: 'string', placeholder: '<key>', describe: "The template's key", defaultDescription: 'template-<app>' },
   name: { type: 'string', placeholder: '<text>', describe: "The template's name", defaultDescription: "the app's name" },
-  author: { type: 'string', placeholder: '<text>', describe: 'Who makes it' },
+  author: { type: 'string', placeholder: '<text>', describe: 'Who makes it ("Adminium" for Adminium\'s own templates)' },
   version: { type: 'string', placeholder: '<x.y.z>', describe: "The template's version", defaultDescription: FIRST_VERSION },
   yes: { type: 'boolean', describe: 'With --from: make the remix without asking' },
 };
@@ -45,6 +45,18 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
+
+/**
+ * The publisher a template by `author` carries, refused with the check's own words when the name only looks like
+ * Adminium's: "Adminium" exactly is Adminium's publisher, as the catalog's templates carry it.
+ */
+function authorPublisher(author: string, from: string): void {
+  try {
+    templatePublisherFor(author);
+  } catch (error) {
+    throw new CliUsageError(`${from}: ${error instanceof Error ? error.message : String(error)}. Choose another name.`, 'template new');
+  }
+}
 
 /** The card, in plain words: what the remix will show anyone, take in and send, before anything is written. */
 function printCard(io: CommandContext['io'], card: RemixCard): void {
@@ -105,6 +117,9 @@ export const templateNewCommand: Command = {
     if (app !== undefined && !empty(target(app))) throw new CliUsageError(`${shown(deps.cwd, target(app))} is not empty.`, 'template new');
     const version = typeof values['version'] === 'string' ? values['version'] : FIRST_VERSION;
     if (!SEMVER.test(version)) throw new CliUsageError(`--version takes x.y.z, not "${version}".`, 'template new');
+    // The check's own rule, before anything is written: only Adminium publishes as Adminium.
+    const authorFlag = text(values['author']);
+    if (authorFlag !== null) authorPublisher(authorFlag, '--author');
 
     if (from !== null) {
       const source = await sourceOf(ctx, from);
@@ -158,11 +173,13 @@ export const templateNewCommand: Command = {
     const compatibility = isRecord(appJson['compatibility']) ? text(appJson['compatibility']['minAdminiumVersion']) : null;
 
     const { pkg, left } = readTemplateFolder(dir, null);
+    const author = authorFlag ?? publisher ?? 'You';
+    authorPublisher(author, `${appPath(app)}'s publisher`);
     const manifest = templateManifest({
       key,
       name,
       version,
-      author: text(values['author']) ?? publisher ?? 'You',
+      author,
       description: description ?? `${name}: a site to start from.`,
       minAdminiumVersion: compatibility ?? APP_VERSION,
       seeds: carries(pkg, TEMPLATE_SEEDS),

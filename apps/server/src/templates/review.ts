@@ -147,6 +147,32 @@ export const TEMPLATE_MAX_BYTES = 20 * 1024 * 1024;
 /** The licences a template's pictures may be under: the author attests `own`; `template` (an HTML site's pictures) is not one. */
 export const TEMPLATE_LICENCES = ['cc0', 'pdm', 'by', 'by-sa', 'pexels', 'unsplash', 'pixabay', 'own', 'made'] as const satisfies readonly LicenceCode[];
 
+/** Adminium's own publisher, as its catalog templates carry it: the only one whose name may read as Adminium. */
+export const ADMINIUM_PUBLISHER = { id: 'adminium', name: 'Adminium' } as const;
+
+/**
+ * Why a template's publisher can't stand, or null: a name that reads as Adminium's own is Adminium's publisher alone
+ * (`adminium`). What `template new --author` writes is held to the same rule ({@link templatePublisherFor}).
+ */
+export function templatePublisherProblem(publisher: Readonly<Record<string, unknown>>): string | null {
+  const name = publisher['name'];
+  if (typeof name !== 'string' || publisher['id'] === ADMINIUM_PUBLISHER.id || !namesAdminium(name)) return null;
+  return `"${name}" reads as Adminium's own name: only Adminium publishes as Adminium`;
+}
+
+/**
+ * The publisher a template made here carries for its author: the author's own (`local`), and Adminium's when the
+ * author is exactly "Adminium", as its catalog templates are published. Throws for any other name that reads as
+ * Adminium's, with the review's words.
+ */
+export function templatePublisherFor(author: string): { id: string; name: string } {
+  if (author === ADMINIUM_PUBLISHER.name) return { ...ADMINIUM_PUBLISHER };
+  const publisher = { id: 'local', name: author };
+  const problem = templatePublisherProblem(publisher);
+  if (problem !== null) throw new TypeError(problem);
+  return publisher;
+}
+
 /** The package's folders, as the `template` block names them. */
 export const TEMPLATE_APP = 'app';
 export const TEMPLATE_SITE = 'site';
@@ -481,9 +507,8 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
     if (MARKS_RE.test(s.text)) add(strict, 'text-marks', s.where, 'holds an invisible character (a zero-width or direction mark) that can hide or reorder what a visitor reads');
     if (namesAdminium(s.text)) add(strict, 'text-adminium', s.where, `"${s.text}" reads as Adminium's own name: a template speaks for its site, never for Adminium`);
   }
-  if (typeof publisher['name'] === 'string' && publisher['id'] !== 'adminium' && namesAdminium(publisher['name'])) {
-    add('must-fix', 'text-adminium', 'manifest.json › publisher.name', `"${publisher['name']}" reads as Adminium's own name: only Adminium publishes as Adminium`);
-  }
+  const publisherProblem = templatePublisherProblem(publisher);
+  if (publisherProblem !== null) add('must-fix', 'text-adminium', 'manifest.json › publisher.name', publisherProblem);
 
   return {
     profile,

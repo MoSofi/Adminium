@@ -18,7 +18,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { dirname, join } from 'node:path';
 
 import { plainFiles } from '../../templates/pack.js';
-import { TEMPLATE_APP, TEMPLATE_PICTURES, TEMPLATE_SEEDS, TEMPLATE_SITE, type TemplateFiles } from '../../templates/review.js';
+import { TEMPLATE_APP, TEMPLATE_PICTURES, TEMPLATE_SEEDS, TEMPLATE_SITE, templatePublisherFor, type TemplateFiles } from '../../templates/review.js';
 
 /** Where a project keeps its template folders. */
 export const TEMPLATES_DIR = 'templates';
@@ -90,7 +90,10 @@ export interface TemplateManifestInput {
   pictures: boolean;
 }
 
-/** A template's own manifest: an add-on in the `template` category, the author's own (`local`), MIT. */
+/**
+ * A template's own manifest: an add-on in the `template` category, MIT, the author's own (`local`), or Adminium's
+ * when the author is Adminium (`templatePublisherFor`, which throws for a name that only looks like Adminium's).
+ */
 export function templateManifest(input: TemplateManifestInput): Json {
   return {
     kind: 'add-on',
@@ -98,7 +101,7 @@ export function templateManifest(input: TemplateManifestInput): Json {
     key: input.key,
     name: input.name,
     version: input.version,
-    publisher: { id: 'local', name: input.author },
+    publisher: templatePublisherFor(input.author),
     license: 'MIT',
     description: { key: 'description', fallback: input.description },
     categories: ['template'],

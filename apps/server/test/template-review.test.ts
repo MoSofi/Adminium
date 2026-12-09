@@ -25,6 +25,7 @@ import {
   reservedDomain,
   reviewTemplate,
   TEMPLATE_PICTURE_MAX_BYTES,
+  templatePublisherFor,
   type TemplateFiles,
   type TemplateFinding,
   type TemplateReviewOptions,
@@ -424,6 +425,17 @@ describe('the site', () => {
     // Adminium's own templates are published as Adminium.
     const ours = await reviewTemplate(blank((_files, manifest) => (manifest['publisher'] = { id: 'adminium', name: 'Adminium' })), { profile: 'catalog' });
     expect(codes(ours.findings)).not.toContain('text-adminium @ manifest.json › publisher.name');
+  });
+
+  it('gives a template made here the publisher the review accepts: Adminium’s only for "Adminium"', async () => {
+    expect(templatePublisherFor('Ana')).toEqual({ id: 'local', name: 'Ana' });
+    expect(templatePublisherFor('Adminium')).toEqual({ id: 'adminium', name: 'Adminium' });
+    for (const name of ['ADMINIUM', 'Adminium Team', 'Admіnium']) expect(() => templatePublisherFor(name), name).toThrow(/reads as Adminium's own name/);
+    // What it gives, the review takes.
+    for (const author of ['Ana', 'Adminium']) {
+      const pkg = blank((_files, manifest) => (manifest['publisher'] = templatePublisherFor(author)));
+      expect(codes((await reviewTemplate(pkg, { profile: 'catalog' })).findings)).not.toContain('text-adminium @ manifest.json › publisher.name');
+    }
   });
 });
 
