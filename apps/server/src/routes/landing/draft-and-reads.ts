@@ -58,6 +58,7 @@ import { landingInstallOf } from '../../landing/install-of.js';
 import { landingAddOnOn, landingAddOns, type LandingAddOn } from '../../landing/installed.js';
 import { registerInstallPages } from './install-pages.js';
 import { ruleChips } from '../../landing/rule.js';
+import { landingFormatOf, landingSiteOf } from '../../landing/format.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 
 export interface LandingDraftAndReadsDeps {
@@ -283,7 +284,9 @@ export function landingDraftAndReadsRoutes(deps: LandingDraftAndReadsDeps): Fast
           throw new ConflictError('No AI service can be used here.', 'CONFLICT', { reason: drafted.refused });
         }
         await audit('drafted');
-        return { data: { page: drafted.page as unknown as Record<string, unknown>, left: drafted.left, tokens: drafted.tokens } };
+        // Milo drafts in version 1 for every install; a format 2 install is answered the site format, its marks kept.
+        const page = landingFormatOf(landing.manifest) === 2 ? landingSiteOf(drafted.page, request.body.language) : drafted.page;
+        return { data: { page: page as unknown as Record<string, unknown>, left: drafted.left, tokens: drafted.tokens } };
       },
     );
 

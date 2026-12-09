@@ -69,11 +69,20 @@ export function openLanding(row: { name: string; slug: string; language: string;
  * second draft replaces the first section by section.
  */
 export function draftOps(document: SiteDocument, draft: unknown, language: string): SiteOp[] | null {
-  const parsed = parseLandingPage(jsonOf(draft));
-  if (!parsed.ok) return null;
   const page = document.pages[0];
   if (page === undefined) return null;
-  const next = siteFromV1(parsed.page as unknown as V1Page, { profile: 'landing', language, pageId: page.id });
+  // A format 2 install is answered the site format already (its marks on its sections); a format 1 install, version 1.
+  const value = jsonOf(draft);
+  let next: SiteDocument;
+  if ((value as { v?: unknown } | null)?.v === 2) {
+    const read = parseSite(value, { profile: 'landing', mode: 'read' });
+    if (!read.ok) return null;
+    next = read.document;
+  } else {
+    const parsed = parseLandingPage(value);
+    if (!parsed.ok) return null;
+    next = siteFromV1(parsed.page as unknown as V1Page, { profile: 'landing', language, pageId: page.id });
+  }
   const sections = next.pages[0]?.sections ?? [];
   const ops: SiteOp[] = page.sections.map((section) => ({ op: 'remove', target: { node: section.id } }));
   sections.forEach((section, index) => ops.push({ op: 'insert', into: { page: page.id }, index, item: section }));
