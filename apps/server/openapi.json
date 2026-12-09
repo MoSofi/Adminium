@@ -213187,6 +213187,116 @@
         }
       }
     },
+    "/api/v1/landing/page-format": {
+      "get": {
+        "summary": "What still reads or writes landing pages in version 1",
+        "tags": [
+          "landing"
+        ],
+        "description": "On a server with sites: each landing pages add-on whose installed version writes version 1, and each app whose customer side reads pages the old way (its skin contract, or a read since the server started), a copy of this server’s own named as one to rebuild. 404 on a server without sites.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "addOns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "installId": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              },
+                              "connectionId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name",
+                              "installId",
+                              "version",
+                              "connectionId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "apps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "installId": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string"
+                              },
+                              "copy": {
+                                "type": "boolean"
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "contract",
+                                  "asked"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name",
+                              "installId",
+                              "address",
+                              "copy",
+                              "why"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "addOns",
+                        "apps"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sites/{app}": {
       "get": {
         "parameters": [
