@@ -22,6 +22,7 @@ import { blankSiteParts } from '../src/designer/site/blank.js';
 import {
   addressesIn,
   fictionalPhone,
+  OWN_PICTURE_WORDS,
   reservedDomain,
   reviewTemplate,
   TEMPLATE_PICTURE_MAX_BYTES,
@@ -441,9 +442,19 @@ describe('the site', () => {
 
 describe('pictures', () => {
   it('a credited, described raster picture on a spot passes', async () => {
-    const result = await reviewTemplate(withPicture(), { profile: 'catalog' });
+    const result = await reviewTemplate(withPicture(), { profile: 'catalog', confirmedOwn: ['assets/pictures/hero.png'] });
     expect(codes(result.findings, 'must-fix')).toEqual([]);
     expect(result.pictures).toEqual([{ file: 'assets/pictures/hero.png', bytes: png().bytes.length, type: 'image/png', licence: 'own', metadata: false }]);
+  });
+
+  it('in the catalog, asks the author to confirm each picture marked own: every door the same words', async () => {
+    const own = (findings: readonly { code: string; where: string; words: string }[]) => findings.filter((one) => one.code === 'picture-own');
+    const asked = own((await reviewTemplate(withPicture(), { profile: 'catalog' })).findings);
+    expect(asked).toEqual([{ level: 'should-fix', code: 'picture-own', where: 'assets/pictures/hero.png', words: OWN_PICTURE_WORDS }]);
+    expect(OWN_PICTURE_WORDS).toMatch(/took or made it yourself, not with AI/);
+    expect(own((await reviewTemplate(withPicture(), { profile: 'catalog', confirmedOwn: ['assets/pictures/hero.png'] })).findings)).toEqual([]);
+    // The private review doesn't ask: the person keeps their own package.
+    expect(own((await reviewTemplate(withPicture(), { profile: 'private' })).findings)).toEqual([]);
   });
 
   it('is raster, what its name says, and not too large', async () => {

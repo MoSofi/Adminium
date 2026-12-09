@@ -15,9 +15,10 @@ import { packTemplate, TemplateRefused } from '../../../templates/pack.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command } from '../../command.js';
 import { EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
-import { printLeft, printReview, reviewOptions, shown, templateFolder } from './shared.js';
+import { CONFIRM_OWN_FLAG, printLeft, printReview, reviewOptions, shown, templateFolder } from './shared.js';
 
 const flags: FlagSpecs = {
+  'confirm-own': CONFIRM_OWN_FLAG,
   catalog: { type: 'boolean', describe: "A submission for the catalog: held to its standards first" },
   out: { type: 'string', placeholder: '<dir>', describe: 'Where to write the file', defaultDescription: 'the folder above the template' },
 };
@@ -25,7 +26,7 @@ const flags: FlagSpecs = {
 export const templatePackCommand: Command = {
   name: 'pack',
   summary: 'Pack a template folder into a file to keep, share or submit',
-  usage: 'adminium template pack [folder|name] [--catalog] [--out <dir>]',
+  usage: 'adminium template pack [folder|name] [--catalog [--confirm-own]] [--out <dir>]',
   describe:
     "Cleans the pictures (what a camera wrote beside them, a place or a device,\n" +
     'is taken out), reviews the folder as  adminium template check  does, and\n' +
@@ -43,7 +44,7 @@ export const templatePackCommand: Command = {
     printLeft(io, left);
     let packed: Awaited<ReturnType<typeof packTemplate>>;
     try {
-      packed = await packTemplate(pkg, reviewOptions(catalog));
+      packed = await packTemplate(pkg, reviewOptions(catalog, pkg, values['confirm-own'] === true));
     } catch (error) {
       if (!(error instanceof TemplateRefused)) throw error;
       printReview(io, error.review);

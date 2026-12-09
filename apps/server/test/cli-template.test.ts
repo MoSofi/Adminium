@@ -290,6 +290,19 @@ describe('adminium template check', () => {
   });
 });
 
+describe('adminium template check --catalog', () => {
+  it('asks for the word on each picture marked own, as the Designer does, until --confirm-own gives it', async () => {
+    siteApp();
+    await run(['new', 'pizza-place']);
+    const asked = await run(['check', 'pizza-place', '--catalog']);
+    expect(asked.out).toContain('! assets/pictures/hero.png: is marked Your own (you took or made it yourself, not with AI)');
+    const confirmed = await run(['check', 'pizza-place', '--catalog', '--confirm-own']);
+    expect(confirmed.out).not.toContain('is marked Your own');
+    // Should-fix only: it never blocks a pack.
+    expect((await run(['pack', 'pizza-place', '--catalog', '--out', 'dist'])).code).toBe(0);
+  });
+});
+
 describe('adminium template pack', () => {
   it('cleans the pictures and writes the file and its fingerprint, which read back as the folder', async () => {
     siteApp();

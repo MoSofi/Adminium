@@ -7,7 +7,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { upstreamFile } from '../../../designer/skin/fonts.js';
 import { findProject } from '../../../project/locate.js';
 import { isTemplateFolder, TEMPLATES_DIR } from '../../../project/templates/template-folder.js';
-import type { TemplateFinding, TemplateReview, TemplateReviewOptions } from '../../../templates/review.js';
+import { TEMPLATE_PICTURES, type TemplateFiles, type TemplateFinding, type TemplateReview, type TemplateReviewOptions } from '../../../templates/review.js';
 import type { CommandContext } from '../../command.js';
 import { CliUsageError } from '../../exit.js';
 
@@ -27,11 +27,23 @@ export function templateFolder(ctx: Pick<CommandContext, 'deps'>, named: string 
   throw new CliUsageError(`${direct} holds no template (no manifest.json).${hint}`, command);
 }
 
-/** The review's options for a profile: with `--catalog`, fonts are compared with their upstream files. */
-export function reviewOptions(catalog: boolean): TemplateReviewOptions {
-  return catalog
-    ? { profile: 'catalog', fetchUpstream: (url: string) => upstreamFile(url, async (one) => new Uint8Array(await (await fetch(one, { redirect: 'error' })).arrayBuffer())) }
-    : { profile: 'private' };
+/** The flag that confirms the pictures marked `own`, for the commands that review for the catalog. */
+export const CONFIRM_OWN_FLAG = {
+  type: 'boolean',
+  describe: 'With --catalog: you confirm every picture marked own is one you took or made yourself, not with AI, and may share under the template\'s licence',
+} as const;
+
+/**
+ * The review's options for a profile: with `--catalog`, fonts are compared with their upstream files, and a picture
+ * marked `own` is flagged until `confirmOwn` (the Designer's "I confirm", for every such picture at once).
+ */
+export function reviewOptions(catalog: boolean, pkg?: TemplateFiles, confirmOwn = false): TemplateReviewOptions {
+  if (!catalog) return { profile: 'private' };
+  return {
+    profile: 'catalog',
+    fetchUpstream: (url: string) => upstreamFile(url, async (one) => new Uint8Array(await (await fetch(one, { redirect: 'error' })).arrayBuffer())),
+    ...(confirmOwn && pkg !== undefined ? { confirmedOwn: [...pkg.files.keys()].filter((path) => path.startsWith(`${TEMPLATE_PICTURES}/`)) } : {}),
+  };
 }
 
 const MARK: Record<TemplateFinding['level'], string> = { 'must-fix': '✗', 'should-fix': '!', note: '·' };

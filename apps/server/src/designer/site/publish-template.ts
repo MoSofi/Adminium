@@ -203,18 +203,9 @@ export interface TemplateCheck {
 
 export async function checkAppTemplate(root: string, appKey: string, described: TemplateDescription, profile: TemplateProfile, engineVersion: string): Promise<TemplateCheck> {
   const { pkg, left } = packageOf(root, appKey, described, engineVersion);
-  const review = await reviewTemplate(pkg, { profile });
-  const findings = [...review.findings];
-  // The catalog's: a picture marked Your own waits on the person's word.
-  if (profile === 'catalog') {
-    const confirmed = readConfirmed(root, appKey);
-    for (const picture of review.pictures) {
-      if (picture.licence === 'own' && !confirmed.includes(picture.file)) {
-        findings.push({ level: 'should-fix', code: 'picture-own', where: picture.file, words: 'is marked Your own: confirm you may share it under the template\'s licence' });
-      }
-    }
-  }
-  return { verdict: review.verdict, findings, left };
+  // The catalog's review flags each picture marked Your own until the person confirms it (`template-confirmed.json`).
+  const review = await reviewTemplate(pkg, { profile, confirmedOwn: readConfirmed(root, appKey) });
+  return { verdict: review.verdict, findings: [...review.findings], left };
 }
 
 export interface PackedAppTemplate {

@@ -105,6 +105,11 @@ export interface TemplateReviewOptions {
    * asks it of every add-on the app requires; without it, that is left unchecked (and said).
    */
   addOnPublisher?: (key: string) => Promise<string | null> | string | null;
+  /**
+   * Pictures credited `own` that the author has confirmed they may share under the template's licence (file paths):
+   * the catalog profile flags every other `own` picture for that word.
+   */
+  confirmedOwn?: readonly string[];
 }
 
 /** One picture of the package, as the review read it. */
@@ -144,7 +149,15 @@ export const TEMPLATE_PICTURE_MAX_BYTES = SPOT_FILE_MAX_BYTES;
 export const TEMPLATE_PICTURES_MAX_BYTES = 16 * 1024 * 1024;
 /** The most bytes a template package carries, in all. */
 export const TEMPLATE_MAX_BYTES = 20 * 1024 * 1024;
-/** The licences a template's pictures may be under: the author attests `own`; `template` (an HTML site's pictures) is not one. */
+/** What the catalog says of a picture credited `own` until its author confirms it. */
+export const OWN_PICTURE_WORDS = 'is marked Your own (you took or made it yourself, not with AI): confirm you may share it under the template\'s licence';
+
+/**
+ * The licences a template's pictures may be under: `own` (the author took or made it themselves, and attests it),
+ * `made` (made with AI: its credit names the service and the model), the named open licences and the stock sites';
+ * `template` (an HTML site's pictures) is not one. A remix credits an `own` picture to the template's author
+ * (`remixed`), never to the person.
+ */
 export const TEMPLATE_LICENCES = ['cc0', 'pdm', 'by', 'by-sa', 'pexels', 'unsplash', 'pixabay', 'own', 'made'] as const satisfies readonly LicenceCode[];
 
 /** Adminium's own publisher, as its catalog templates carry it: the only one whose name may read as Adminium. */
@@ -480,6 +493,14 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
 
   // ── pictures ──
   const pictures = reviewPictures(pkg, site.document, pictureFiles, add, strict, catalog);
+  // The catalog's: a picture the author credits as their own (taken or made by them, never with AI: that is `made`)
+  // waits on their word that they may share it under the template's licence.
+  if (catalog) {
+    const confirmed = new Set(options.confirmedOwn ?? []);
+    for (const picture of pictures) {
+      if (picture.licence === 'own' && !confirmed.has(picture.file)) add('should-fix', 'picture-own', picture.file, OWN_PICTURE_WORDS);
+    }
+  }
 
   // ── secrets, everywhere ──
   for (const [path, bytes] of [['manifest.json', new TextEncoder().encode(manifest === undefined ? '' : JSON.stringify(manifest))] as const, ...pkg.files]) {
