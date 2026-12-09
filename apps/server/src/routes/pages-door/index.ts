@@ -68,7 +68,6 @@
  * held to whether the outside can reach the server, it may be framed by this
  * host alone, it is always `noindex`, and it writes and counts nothing.
  */
-import { formBlocksOf, pageLinks, pagePictures, parseLandingPage, type LandingPage } from '@adminium/add-on-contracts/landing';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -80,12 +79,14 @@ import type { FormsCatalog } from '../../forms/catalog.js';
 import { isNamedSurvey } from '../../forms/invitation.js';
 import { formsReach } from '../../forms/reach.js';
 import { businessToday, strangerBusiness, strangerForm, type StrangerForm } from '../../forms/view.js';
+import { factsOf, readStoredPage, siteOfStored, type ServedLanding } from '../../landing/format.js';
 import { pageLanguageOf, type LandingAddOn, type LandingCatalog, type LivePage, type PageRow } from '../../landing/catalog.js';
 import { canonicalAddress, pageAddresses, pagesHostsByName, type PageAddress } from '../../landing/hosts.js';
 import { pagePictureOf } from '../../landing/pictures.js';
 import { matchesTag, pictureHeaders, PICTURE_MAX_BYTES, PICTURE_PIPELINE, readCapped, type PictureMime } from '../../public-api/picture.js';
 import { normalizeHost } from '../../security/csrf.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { sitesEnabled } from '../../sites/document.js';
 import type { ViewCounter } from '../../views/counter.js';
 import type { VisitorDoor } from '../../views/visitor.js';
 import { jsonOf } from '../../forms/catalog.js';
@@ -147,7 +148,8 @@ export interface PageData {
   key: string;
   language: string;
   dir: 'ltr' | 'rtl';
-  page: LandingPage;
+  /** Version 1 on a server without sites; the site format (`v: 2`) on one with them. */
+  page: ServedLanding;
   /** By forms add-on, then by the form row's key: the form, or null when it is not live or has no version in the page's language. */
   forms: Record<string, Record<string, PageForm | null>>;
   /** Each picture the page names, by its file id: its address under this door. */
@@ -190,15 +192,18 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
    * `../x-door/preview-reader.ts`); null for everyone else, and for a draft
    * that does not parse.
    */
-  async function previewOf(request: FastifyRequest, slug: string, key: string | undefined): Promise<{ addOn: LandingAddOn; row: PageRow; page: LandingPage; language: string } | null> {
+  async function previewOf(request: FastifyRequest, slug: string, key: string | undefined): Promise<{ addOn: LandingAddOn; row: PageRow; page: ServedLanding; language: string } | null> {
     if (request.user === null || request.user === undefined || request.session === null || request.session === undefined) return null;
     const found = await catalog.draft(slug, key);
     if (found === null || !(await mayPreview(meta, request, found.addOn.connectionId, found.addOn.pagesTable))) return null;
-    const parsed = parseLandingPage(jsonOf(found.row.draft) ?? null);
+    const parsed = readStoredPage(jsonOf(found.row.draft) ?? null);
     const language = pageLanguageOf(found.row.language);
-    if (!parsed.ok || language === null) return null;
+    if (parsed === null || language === null) return null;
+    // Drawn as a visitor would see it once published: the site format on a server with sites.
+    const page = sitesEnabled() ? siteOfStored(parsed, language) : parsed.format === 1 ? parsed.page : null;
+    if (page === null) return null;
     previewing.add(request);
-    return { addOn: found.addOn, row: found.row, page: parsed.page, language };
+    return { addOn: found.addOn, row: found.row, page, language };
   }
 
   /** The address a live page is canonical on (`landing/hosts.ts`); null while there is none (no pages host, no public address). */
@@ -212,22 +217,23 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
     `/x/pages/api/${encodeURIComponent(slug)}/pictures/${encodeURIComponent(file)}${preview === null ? '' : `?preview=1&page=${encodeURIComponent(preview)}`}`;
 
   /** The head of a page: its words always, its sharing tags and canonical address only for a live one. */
-  async function headOf(request: FastifyRequest, page: LandingPage, language: string, live: { slug: string } | null): Promise<XHead> {
-    const head: XHead = { lang: language, dir: directionOf(language), title: page.title, description: page.description, indexable: false };
+  async function headOf(request: FastifyRequest, page: ServedLanding, language: string, live: { slug: string } | null): Promise<XHead> {
+    const facts = factsOf(page, language);
+    const head: XHead = { lang: language, dir: directionOf(language), title: facts.title, description: facts.description, indexable: false };
     if (live === null) return head;
     const canonical = await canonicalOf(live.slug);
     if (canonical === null) return head;
     const origin = new URL(canonical.url).origin;
-    const picture = page.picture?.file;
+    const picture = facts.picture;
     head.share = { url: canonical.url, locale: ogLocaleOf(language), ...(picture === undefined ? {} : { image: `${origin}${pictureAddress(live.slug, picture, null)}` }) };
     head.indexable = request.host !== undefined && normalizeHost(request.host) === canonical.host;
     return head;
   }
 
   /** The forms the page's Form blocks name, each as the forms door serves it, in the page's language (or null). */
-  async function formsOf(page: LandingPage, language: string): Promise<PageData['forms']> {
+  async function formsOf(page: ServedLanding, language: string): Promise<PageData['forms']> {
     const out: PageData['forms'] = {};
-    for (const block of formBlocksOf(page)) {
+    for (const block of factsOf(page, language).forms) {
       const byAddOn = (out[block.addOn] ??= {});
       if (block.form in byAddOn) continue;
       const found = await deps.forms.byKey(block.addOn, block.form);
@@ -242,8 +248,8 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
   }
 
   /** The addresses of the pages its links name: a live page of the same add-on, else null. Only the rows it names are read. */
-  async function linksOf(page: LandingPage, addOn: Pick<LandingAddOn, 'connectionId' | 'pagesTable' | 'pk'>): Promise<PageData['links']> {
-    const keys = [...new Set(pageLinks(page).flatMap(({ link }) => (link.kind === 'page' ? [link.key] : [])))];
+  async function linksOf(page: ServedLanding, language: string, addOn: Pick<LandingAddOn, 'connectionId' | 'pagesTable' | 'pk'>): Promise<PageData['links']> {
+    const keys = factsOf(page, language).pageKeys;
     if (keys.length === 0) return {};
     const live = new Map<string, string>();
     for (const one of await catalog.livePagesOf(addOn, keys)) if (!live.has(one.key)) live.set(one.key, one.slug);
@@ -251,7 +257,7 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
   }
 
   /** Everything the bundle draws a page from. */
-  async function dataOf(input: { slug: string; key: string; language: string; page: LandingPage; addOn: Pick<LandingAddOn, 'connectionId' | 'pagesTable' | 'pk'>; preview: boolean }): Promise<PageData> {
+  async function dataOf(input: { slug: string; key: string; language: string; page: ServedLanding; addOn: Pick<LandingAddOn, 'connectionId' | 'pagesTable' | 'pk'>; preview: boolean }): Promise<PageData> {
     const { slug, key, language, page } = input;
     return {
       state: 'live',
@@ -260,8 +266,8 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
       dir: directionOf(language),
       page,
       forms: await formsOf(page, language),
-      pictures: Object.fromEntries(pagePictures(page).map((file) => [file, pictureAddress(slug, file, input.preview ? key : null)])),
-      links: await linksOf(page, input.addOn),
+      pictures: Object.fromEntries(factsOf(page, language).pictures.map((file) => [file, pictureAddress(slug, file, input.preview ? key : null)])),
+      links: await linksOf(page, language, input.addOn),
       ...(input.preview ? { preview: true as const } : {}),
     };
   }
@@ -353,11 +359,11 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
       let owner: { connectionId: string; pagesTable: string; page: string; preview: boolean } | null = null;
       if (request.query.preview !== undefined) {
         const draft = request.query.preview === '1' ? await previewOf(request, slug, request.query.page) : null;
-        if (draft !== null && pagePictures(draft.page).includes(fileId)) owner = { connectionId: draft.addOn.connectionId, pagesTable: draft.addOn.pagesTable, page: draft.row.key, preview: true };
+        if (draft !== null && factsOf(draft.page, draft.language).pictures.includes(fileId)) owner = { connectionId: draft.addOn.connectionId, pagesTable: draft.addOn.pagesTable, page: draft.row.key, preview: true };
       } else {
         const live = await liveFor(request, slug);
         // Only a file the live page's published document names: never one because its id was asked.
-        if (live !== null && pagePictures(live.page).includes(fileId)) owner = { connectionId: live.connectionId, pagesTable: live.pagesTable, page: live.key, preview: false };
+        if (live !== null && factsOf(live.page, live.language).pictures.includes(fileId)) owner = { connectionId: live.connectionId, pagesTable: live.pagesTable, page: live.key, preview: false };
       }
       if (owner === null) return none();
       const file = await pagePictureOf(meta, owner, fileId);

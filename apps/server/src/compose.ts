@@ -311,6 +311,7 @@ import { createAccountRoleWatch, reconcileEach } from './people-accounts/reconci
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
+import { createOldPageReaders } from './landing/format-notes.js';
 import { registerDigestSendHandler } from './automations/digest.js';
 import { automationsRoutes } from './routes/automations/index.js';
 import { automationRunsRoutes } from './routes/automations/runs.js';
@@ -3432,6 +3433,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           secret: env.ADMINIUM_SECRET,
           // The status read's reach answer is the forms door's own, as the Privacy page's card reads it.
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          oldPageReaders,
         }),
       );
       // The marketing mail settings: each sender's DKIM key and DNS checks, the reply address, the bounce card's notice addresses.
@@ -4795,8 +4797,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       storage,
     }),
   );
+  // The customer sides that read pages the old way on a server with sites, for Studio to name (`landing/format-notes.ts`).
+  const oldPageReaders = createOldPageReaders();
   // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).
-  app.decorate('shopPages', createShopPages({ meta, catalog: landingCatalog, storage, views: counting.counter }));
+  app.decorate('shopPages', createShopPages({ meta, catalog: landingCatalog, storage, views: counting.counter, oldReaders: oldPageReaders }));
   // A write to a landing pages table or a forms table: what the pages door keeps of a page is read again (`crud/after-record-write.ts`).
   app.decorate('landingDoor', {
     onRecordEvent(event: { connectionId: string; table: { id: string } }) {

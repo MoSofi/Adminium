@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import { dirname, extname, join, relative, sep } from 'node:path';
 
-import { pageLinks, pagePictures, type LandingPage } from '@adminium/add-on-contracts/landing';
 import { linksOf, nodesOf, picturesOf, type SiteLink } from '@adminium/site';
 
 import type { HostedSurface } from '../cli/surfaces-root.js';
 import { publishedSite } from '../sites/document.js';
+import { factsOf, type ServedLanding } from '../landing/format.js';
 import { sitePictureHashes } from '../sites/pictures.js';
 
 /** File types whose text is sent along; every other file is listed with its size and hash. */
@@ -224,7 +224,7 @@ export async function packageFiles(paths: readonly string[], read: (path: string
 /** The live landing pages, as the pages door serves them (`landing/catalog.ts`). */
 export interface PublicPagesSource {
   liveSlugs(): Promise<{ addOn: string; slug: string; key: string }[]>;
-  find(slug: string): Promise<{ state: string; live?: { addOn: string; key: string; slug: string; connectionId: string; pagesTable: string; page: LandingPage } }>;
+  find(slug: string): Promise<{ state: string; live?: { addOn: string; key: string; slug: string; connectionId: string; pagesTable: string; language?: string; page: ServedLanding } }>;
   /** A picture's own copy, while the page owns it (`landing/pictures.ts` `pagePictureOf`). */
   picture(owner: { connectionId: string; pagesTable: string; page: string }, file: string): Promise<{ sha256: string; mime: string; sizeBytes: number } | null>;
   /** Drop what is kept of a page (all, without a slug), so it is read as it is now. */
@@ -253,12 +253,14 @@ export async function publicPageOf(source: PublicPagesSource, slug: string): Pro
   const found = await source.find(slug);
   const live = found.state === 'live' ? found.live : undefined;
   if (live === undefined) return null;
+  // Either format: the site format's on a server with sites (`landing/format.ts`).
+  const facts = factsOf(live.page, live.language ?? 'en');
   const pictures: PublicPagePicture[] = [];
-  for (const file of pagePictures(live.page)) {
+  for (const file of facts.pictures) {
     const stored = await source.picture({ connectionId: live.connectionId, pagesTable: live.pagesTable, page: live.key }, file).catch(() => null);
     if (stored !== null) pictures.push({ file, sha256: stored.sha256, mime: stored.mime, bytes: stored.sizeBytes });
   }
-  const links = [...new Set(pageLinks(live.page).map(({ link }) => (link.kind === 'url' ? link.href : link.kind === 'page' ? `page:${link.key}` : 'form')))];
+  const links = facts.links;
   return { addOn: live.addOn, key: live.key, slug: live.slug, page: live.page, pictures, links };
 }
 

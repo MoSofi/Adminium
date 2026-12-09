@@ -18,7 +18,8 @@
  *  - On a domain mapped to the shop, at the root; a write drops what is kept.
  */
 import { connectionsRepo, manifestsRepo, permissionsRepo, publicKeysRepo, publicScopesRepo, rolesRepo, settingsRepo, usersRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseSite } from '@adminium/site';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ import { join } from 'node:path';
 import { landingAddOn } from '../../../packages/manifest/test/landing-fixture.js';
 import { recordDeciderTrust } from '../src/add-ons/decider-trust.js';
 import { discoverSurfaces } from '../src/cli/surfaces-root.js';
+import { useSites } from '../src/sites/document.js';
 import { composeServer, type ComposedServer } from '../src/compose.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { PAGE_CACHE_MS } from '../src/landing/catalog.js';
@@ -297,6 +299,52 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
     await expectMissing(`${MOUNT}_pages`);
     // A root folder answers only on the shop's own domain.
     await expectMissing('/_pages/our-story');
+  });
+
+  it.skipIf(!available)('on a server with sites: serves the site format only to a side that asks, and Studio names one that did not', async () => {
+    // The switch is read once at start on a real server: the pages kept are read again as it moves here.
+    useSites(true);
+    touched();
+    onTestFinished(() => {
+      useSites(false);
+      touched();
+    });
+    // A side that doesn't ask: no pages in its config, and the one same 404 for the list and each page.
+    expect((await get(`${MOUNT}surface-config.json`)).json()).not.toHaveProperty('pages');
+    await expectMissing(`${BASE}index.json`);
+    await expectMissing(`${BASE}our-story`);
+    // Its pictures answer as before: a page it already has names them.
+    expect((await get(`${BASE}our-story/pictures/${files['nook']!}`)).statusCode).toBe(200);
+
+    expect((await get(`${MOUNT}surface-config.json?pages=2`)).json()).toMatchObject({ pages: { base: BASE, list: `${BASE}index.json?v=2` } });
+    expect(((await get(`${BASE}index.json?v=2`)).json() as Doc).pages.map((one: Doc) => one.address)).toEqual(['our-story', 'visiting', 'yawm']);
+    const res = await get(`${BASE}our-story?v=2`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json() as Doc;
+    expect(body).toMatchObject({ v: 2, defaultLanguage: 'en-GB' });
+    expect(parseSite(body, { profile: 'served', mode: 'write' }).ok).toBe(true);
+    const text = JSON.stringify(body);
+    // Pictures at their addresses here, the link to another page by its address, no form and no mark.
+    expect(text).toContain(`${BASE}our-story/pictures/${files['nook']!}`);
+    expect(text).not.toContain('frm_ask');
+    expect(text).not.toContain('"ai"');
+    await expectMissing(`${BASE}broken?v=2`);
+    await expectMissing(`${BASE}marked?v=2`);
+
+    // Studio: the Pages add-on still writes version 1, and the shop read the old way.
+    const boss = await usersRepo(h.meta).create({ email: 'boss@birchrow.example', name: 'Boss', passwordHash: await adminPasswordHash() });
+    await rolesRepo(h.meta).assignToUser(boss.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+    const login = await composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.9.0.2', payload: { email: 'boss@birchrow.example', password: ADMIN_PASSWORD } });
+    const notes = await composed.app.inject({ method: 'GET', url: '/api/v1/landing/page-format', headers: { host: 'localhost', cookie: sessionCookie(login.headers['set-cookie']) } });
+    expect(notes.statusCode, notes.body).toBe(200);
+    const data = (notes.json() as Doc).data;
+    expect(data.addOns.map((one: Doc) => one.key)).toContain('landing-pages');
+    expect(data.apps.find((one: Doc) => one.installId === shopInstall)).toMatchObject({ key: 'shop', copy: false });
+    // Not for someone who may not manage what is installed.
+    expect((await composed.app.inject({ method: 'GET', url: '/api/v1/landing/page-format', headers: { host: 'localhost', cookie } })).statusCode).toBe(403);
+    useSites(false);
+    expect((await composed.app.inject({ method: 'GET', url: '/api/v1/landing/page-format', headers: { host: 'localhost', cookie: sessionCookie(login.headers['set-cookie']) } })).statusCode).toBe(404);
   });
 
   it.skipIf(!available)('answers on a domain mapped to the shop, at the root', async () => {

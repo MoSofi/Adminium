@@ -122,6 +122,7 @@ import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.
 import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
+import { sitesEnabled } from '../sites/document.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
@@ -815,8 +816,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     const inSitePageHead = async (request: FastifyRequest, surface: HostedSurface): Promise<PageRewrite | null> => {
       if (surface.side !== 'customer' || opts.metaDb === undefined || !app.hasDecorator('shopPages') || app.surfaceSettings === null) return null;
       try {
-        const prefix = (await servedContract(surface.root))?.contract.pages?.prefix;
+        const pagesSpec = (await servedContract(surface.root))?.contract.pages;
+        const prefix = pagesSpec?.prefix;
         if (prefix === undefined) return null;
+        // On a server with sites, only an app whose contract takes its pages in the site format shows them, so only its head is drawn.
+        if (sitesEnabled() && pagesSpec?.format !== 2) return null;
         const settings = await app.surfaceSettings.read();
         const path = pathOf(request.url);
         let slug: string | null;
@@ -1206,12 +1210,15 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * session, so a stranger would read the page list before the site hears
        * the gate. Its `_pages/` folder answers nothing either.
        */
+      // On a server with sites, named only to an app that asks for pages in the site format (`?pages=2`).
+      const asksSitePages = (request.query as { pages?: unknown } | undefined)?.pages === '2';
       const pages =
         install !== null &&
+        (!sitesEnabled() || asksSitePages) &&
         showsPagesToAnyone(surface) &&
         request.server.hasDecorator('shopPages') &&
         (await request.server.shopPages.serving({ appKey, installId: install.id, connectionId: bound }))
-          ? { base: pagesBase, list: `${pagesBase}${SHOP_PAGES_LIST}` }
+          ? { base: pagesBase, list: `${pagesBase}${SHOP_PAGES_LIST}${asksSitePages && sitesEnabled() ? '?v=2' : ''}` }
           : null;
       return {
         baseUrl: '',

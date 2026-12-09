@@ -37,7 +37,7 @@
  * reads its row once every few seconds. A change by staff (published,
  * switched off) reaches strangers within that time.
  */
-import { formBlocksOf, hasMiloMarks, isLandingSlug, parseLandingPage, type LandingPage } from '@adminium/add-on-contracts/landing';
+import { isLandingSlug } from '@adminium/add-on-contracts/landing';
 import { landingOf, type AddOnLanding, type AddOnManifest } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -46,6 +46,8 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { DataHandle } from '../connections/manager.js';
 import { jsonOf } from '../forms/catalog.js';
 import { privacyNoticeReady } from '../privacy/business.js';
+import { sitesEnabled } from '../sites/document.js';
+import { factsOf, readStoredPage, siteOfStored, storedHasMarks, type ServedLanding } from './format.js';
 
 /** The longest a lookup is kept. */
 export const PAGE_CACHE_MS = 5_000;
@@ -73,7 +75,12 @@ export interface LivePage {
   pk: string;
   /** The one language the page is written in (a BCP 47 tag, as stored). */
   language: string;
-  page: LandingPage;
+  /**
+   * The page as strangers are served it: version 1 on a server without sites;
+   * on one with them, always the site format (a version 1 row converted by
+   * rule), so a visitor is never sent version 1 there.
+   */
+  page: ServedLanding;
 }
 
 export type PageLookup = { state: 'live'; live: LivePage } | { state: 'unavailable' };
@@ -218,9 +225,11 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
     const language = pageLanguageOf(row.language);
     if (language === null) return null;
     // Read whole at every draw: a copy written past the seal (by hand, by an older engine) that does not parse draws nothing.
-    const parsed = parseLandingPage(jsonOf(row.published) ?? null);
-    if (!parsed.ok || hasMiloMarks(parsed.page)) return null;
-    return { key: row.key, slug, addOn: addOn.addOn, installId: addOn.installId, connectionId: addOn.connectionId, pagesTable: addOn.pagesTable, pk: addOn.pk, language, page: parsed.page };
+    const stored = readStoredPage(jsonOf(row.published) ?? null);
+    if (stored === null || storedHasMarks(stored)) return null;
+    const page = sitesEnabled() ? siteOfStored(stored, language) : stored.format === 1 ? stored.page : null;
+    if (page === null) return null;
+    return { key: row.key, slug, addOn: addOn.addOn, installId: addOn.installId, connectionId: addOn.connectionId, pagesTable: addOn.pagesTable, pk: addOn.pk, language, page };
   }
 
   /** The installs that serve pages now: switched on and vouched for, oldest first. */
@@ -287,7 +296,7 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
    */
   async function formBlockOn(on: string, slug: string, formSlugOf: (addOn: string, key: string) => Promise<string | null>): Promise<{ addOn: string; form: string; page: LivePage } | null> {
     for (const page of await liveByKey(on)) {
-      for (const block of formBlocksOf(page.page)) {
+      for (const block of factsOf(page.page, page.language).forms) {
         if ((await formSlugOf(block.addOn, block.form)) === slug) return { addOn: block.addOn, form: block.form, page };
       }
     }

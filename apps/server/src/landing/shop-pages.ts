@@ -52,7 +52,8 @@
  * gone on the next read. A page read counts one view, as the door's data read
  * does.
  */
-import { pageLinks, pagePictures, type LandingBlock, type LandingLink, type LandingPage, type PictureRef } from '@adminium/add-on-contracts/landing';
+import { type LandingBlock, type LandingLink, type LandingPage, type PictureRef } from '@adminium/add-on-contracts/landing';
+import { parseSite, type SiteDocument } from '@adminium/site';
 import { pageProblems, type PageBlock, type PageDocument, type PagePicture } from '@adminium/skin-kit';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -62,7 +63,10 @@ import type { FileStore } from '../files/store.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { matchesTag, pictureHeaders, PICTURE_MAX_BYTES, PICTURE_PIPELINE, readCapped, type PictureMime } from '../public-api/picture.js';
 import type { ViewCounter } from '../views/counter.js';
+import { sitesEnabled } from '../sites/document.js';
 import { PAGE_CACHE_MS, type LandingAddOn, type LandingCatalog, type LivePage } from './catalog.js';
+import { factsOf, isSitePage, servedSiteOf, type ServedLanding } from './format.js';
+import type { OldPageReaders } from './format-notes.js';
 import { pagePictureOf } from './pictures.js';
 
 /** The folder a customer mount reads its pages from. */
@@ -140,6 +144,8 @@ export interface ShopPagesDeps {
   storage: Pick<FileStore, 'read'>;
   /** A page read is counted as the door's is; absent, nothing is counted. */
   views?: Pick<ViewCounter, 'count'> | undefined;
+  /** Told of a side that read pages the old way on a server with sites, for Studio to name it (`format-notes.ts`). */
+  oldReaders?: Pick<OldPageReaders, 'saw'> | undefined;
   now?: () => number;
 }
 
@@ -168,8 +174,8 @@ export function shopPageOf(page: LandingPage): LandingPage {
 interface Found {
   live: LivePage;
   addOn: LandingAddOn;
-  /** The page as the shop draws it. */
-  page: LandingPage;
+  /** The page as the shop draws it: version 1 without its form, or the site format (its form left out when served). */
+  page: ServedLanding;
   links: Record<string, string | null>;
 }
 
@@ -224,8 +230,8 @@ export function createShopPages(deps: ShopPagesDeps) {
       for (const addOn of await addOnsOf(install)) {
         const live = await catalog.liveOf(addOn, address);
         if (live === null) continue;
-        const page = shopPageOf(live.page);
-        const keys = [...new Set(pageLinks(page).flatMap(({ link }) => (link.kind === 'page' ? [link.key] : [])))];
+        const page = isSitePage(live.page) ? live.page : shopPageOf(live.page);
+        const keys = factsOf(page, live.language).pageKeys;
         const linked = new Map<string, string>();
         if (keys.length > 0) for (const one of await catalog.livePagesOf(addOn, keys)) if (!linked.has(one.key)) linked.set(one.key, one.slug);
         return { live, addOn, page, links: Object.fromEntries(keys.map((key) => [key, linked.get(key) ?? null])) };
@@ -248,7 +254,7 @@ export function createShopPages(deps: ShopPagesDeps) {
         for (const slug of slugs) {
           if (out.has(slug)) continue;
           const live = await catalog.liveOf(addOn, slug);
-          if (live !== null) out.set(slug, { address: slug, title: live.page.title, language: live.language });
+          if (live !== null) out.set(slug, { address: slug, title: factsOf(live.page, live.language).title, language: live.language });
         }
       }
       return [...out.values()].sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
@@ -260,13 +266,20 @@ export function createShopPages(deps: ShopPagesDeps) {
    * addresses under `base` (the mount's `_pages/`). Null when there is none,
    * or (never by the seal's rules) when the kit would refuse it.
    */
-  async function page(install: ShopInstall, address: string, base: string): Promise<{ document: PageDocument; live: LivePage } | null> {
+  async function page(install: ShopInstall, address: string, base: string): Promise<{ document: PageDocument | SiteDocument; live: LivePage; title: string; description: string } | null> {
     const found = await find(install, address);
     if (found === null) return null;
     const { live, page: shown } = found;
     const pictureOf = (file: string) => `${base}${encodeURIComponent(address)}/pictures/${encodeURIComponent(file)}`;
-    const document = servedDocumentOf(shown, live.language, pictureOf, (key) => found.links[key] ?? null);
-    return pageProblems(document, { kind: 'served' }).length === 0 ? { live, document } : null;
+    const addressOf = (key: string) => found.links[key] ?? null;
+    const { title, description } = factsOf(shown, live.language);
+    if (isSitePage(shown)) {
+      // The site format's served profile, checked as the kit's reader takes it (strictly: the engine wrote it).
+      const document = servedSiteOf(shown, pictureOf, addressOf);
+      return parseSite(document, { profile: 'served', mode: 'write' }).ok ? { live, document, title, description } : null;
+    }
+    const document = servedDocumentOf(shown, live.language, pictureOf, addressOf);
+    return pageProblems(document, { kind: 'served' }).length === 0 ? { live, document, title, description } : null;
   }
 
   /**
@@ -278,18 +291,18 @@ export function createShopPages(deps: ShopPagesDeps) {
   async function head(install: ShopInstall, address: string): Promise<{ title: string; description: string; door: boolean } | null> {
     const found = await page(install, address, '');
     if (found === null) return null;
-    const { live, document } = found;
+    const { live, title, description } = found;
     // The door answers the first install holding a slug: another business's page there is never this one's address.
     const atDoor = catalog.find === undefined ? null : await catalog.find(address).catch(() => null);
     const door = atDoor?.state === 'live' && atDoor.live.installId === live.installId && atDoor.live.connectionId === live.connectionId && atDoor.live.key === live.key;
-    return { title: document.title, description: document.description, door };
+    return { title, description, door };
   }
 
   /** Where a picture of a page shown here is kept: only a file the shown page names, and only its own copy. */
   async function pictureOwner(install: ShopInstall, address: string, file: string) {
     if (!FILE_ID.test(file)) return null;
     const found = await find(install, address);
-    if (found === null || !pagePictures(found.page).includes(file)) return null;
+    if (found === null || !factsOf(found.page, found.live.language).pictures.includes(file)) return null;
     return { connectionId: found.live.connectionId, pagesTable: found.live.pagesTable, page: found.live.key };
   }
 
@@ -306,6 +319,18 @@ export function createShopPages(deps: ShopPagesDeps) {
         .send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
     const data = (body: unknown) => reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('content-type', 'application/json; charset=utf-8').send(body);
     if (install === null) return missing();
+    /*
+     * On a server with sites a page is the site format, sent only to a reader
+     * that asks for it (`?v=2`): an app not yet updated reads version 1, so
+     * it gets the one same 404 and shows no pages (its skin's own still show).
+     * Its pictures are answered to anyone the page names them for.
+     */
+    const asked = (request.query as { v?: unknown } | undefined)?.v === '2';
+    const pictureAsked = /^[^/]{1,80}\/pictures\/[^/]{1,64}$/.test(rest);
+    if (sitesEnabled() && !asked && !pictureAsked) {
+      deps.oldReaders?.saw(install);
+      return missing();
+    }
     if (rest === SHOP_PAGES_LIST) return data({ pages: await list(install) });
     const pictured = /^([^/]{1,80})\/pictures\/([^/]{1,64})$/.exec(rest);
     if (pictured !== null) {

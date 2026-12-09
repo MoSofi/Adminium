@@ -23,7 +23,7 @@
  * ending is broken. A lookup is kept a few seconds, as a form's is: a flood of
  * answers reads the page's row once every few seconds, not once a request.
  */
-import { hasMiloMarks, isLandingSlug, parseLandingPage } from '@adminium/add-on-contracts/landing';
+import { isLandingSlug } from '@adminium/add-on-contracts/landing';
 import type { FormDefinition, FormEnding } from '@adminium/add-on-contracts/forms';
 import type { AddOnManifest } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
@@ -33,6 +33,7 @@ import type { DataHandle } from '../connections/manager.js';
 import { installsOf } from '../installs/resolve.js';
 import { FORM_CACHE_MS, jsonOf } from '../forms/catalog.js';
 import { pagePath } from './hosts.js';
+import { readStoredPage, storedHasMarks } from './format.js';
 import { landingAddOnOn } from './installed.js';
 
 /** Where a landing ending leads now: a live page's slug, or nowhere. */
@@ -51,8 +52,9 @@ const CACHE_MAX = 500;
  */
 export function livePageSlug(row: Readonly<Record<string, unknown>>): string | null {
   if (row['state'] !== 'live' || !isLandingSlug(row['slug'])) return null;
-  const parsed = parseLandingPage(jsonOf(row['published']));
-  return parsed.ok && !hasMiloMarks(parsed.page) ? (row['slug'] as string) : null;
+  // Either format: a format 2 install's copy is the site format's (`format.ts`).
+  const parsed = readStoredPage(jsonOf(row['published']));
+  return parsed !== null && !storedHasMarks(parsed) ? (row['slug'] as string) : null;
 }
 
 /**

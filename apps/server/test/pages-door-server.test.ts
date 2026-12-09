@@ -25,7 +25,8 @@
  *    page, however many rows or installs hold it.
  */
 import { filesRepo, permissionsRepo, rolesRepo, settingsRepo, usersRepo, viewDaysRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseSite } from '@adminium/site';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,6 +40,7 @@ import { PICTURE_REFUSED_WORDS } from '../src/landing/pictures.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
+import { useSites } from '../src/sites/document.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../src/routes/payments/ways.js';
 import { paymentSettingsRepo } from '@adminium/meta';
@@ -338,6 +340,29 @@ describe.each(LEGS)('the pages door on the real server — %s', (dialect, availa
     expect(yawm).toMatchObject({ language: 'ar-EG', dir: 'rtl' });
     expect(yawm.forms.forms.frm_showroom.form).toMatchObject({ language: 'ar-EG' });
     expect(yawm.forms.forms.frm_fitout).toBeNull();
+  });
+
+  it.skipIf(!available)('on a server with sites: answers the page in the site format, its forms, pictures and links as before; the preview too, marks and all', async () => {
+    useSites(true);
+    composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } } as never);
+    onTestFinished(() => {
+      useSites(false);
+      composed.app.landingDoor.onRecordEvent({ connectionId: h.connectionId, table: { id: pagesId } } as never);
+    });
+    const res = await get('/x/pages/api/open-day');
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as Doc;
+    expect(body).toMatchObject({ state: 'live', language: 'en-US', page: { v: 2, defaultLanguage: 'en-US' } });
+    expect(parseSite(body.page, { profile: 'landing', mode: 'read' }).ok).toBe(true);
+    expect(body.forms.forms.frm_showroom).toMatchObject({ slug: 'showroom-visit' });
+    expect(Object.keys(body.pictures)).toContain(files['hero']!);
+    expect(body.links).toEqual({ [String(keys['thanks'])]: '/x/pages/thanks', [String(keys['spring-draft'])]: null });
+    const page = await get('/x/pages/open-day', { host: PAGES });
+    expect(page.body).toContain('<title>Open day at our Leeds showroom</title>');
+    const read = await as('rae', 'GET', '/x/pages/api/spring-draft?preview=1');
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.json()).toMatchObject({ preview: true, page: { v: 2 } });
+    expect(JSON.stringify((read.json() as Doc).page)).toContain('"ai":true');
   });
 
   it.skipIf(!available)('answers one same "not available" for a draft, a page switched off, an unknown or reserved slug, a copy that does not parse or carries a mark', async () => {

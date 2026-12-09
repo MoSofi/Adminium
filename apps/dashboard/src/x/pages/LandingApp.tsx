@@ -37,6 +37,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { switchLocale } from '@adminium/i18n/page';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
+import type { LandingPage } from '@adminium/add-on-contracts/landing';
 import { LandingPageView } from '@adminium/add-on-contracts/landing/render';
 import '@adminium/add-on-contracts/landing/landing.css';
 
@@ -46,21 +47,23 @@ import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { xLocaleFor } from '../words.js';
 import { ACCENTS } from '../XApp.js';
-import { fetchLandingPage, type XLandingPage } from './api.js';
+import { fetchLandingPage, isSiteFormat, type XLandingPage } from './api.js';
 import { FormBlock } from './FormBlock.js';
 import { featureIcon } from './icons.js';
 import { PagePicture } from './Picture.js';
 import './pages.css';
 
 const VisitorBanner = lazy(() => import('../banner/VisitorBanner.js'));
+// A page in the site format (a format 2 install's, or any page on a server with sites) draws with the site renderer.
+const LandingSite = lazy(() => import('./LandingSite.js'));
 
 const NOBODY: XBusiness = { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
 
 type Live = Extract<XLandingPage, { state: 'live' }>;
 
 /** The page as a stranger is shown it: every Form block whose form is left out goes too. */
-function shownPage(data: Live): Live['page'] {
-  return { ...data.page, blocks: data.page.blocks.filter((block) => block.kind !== 'form' || (data.forms[block.addOn]?.[block.form] ?? null) !== null) };
+function shownPage(page: LandingPage, forms: Live['forms']): LandingPage {
+  return { ...page, blocks: page.blocks.filter((block) => block.kind !== 'form' || (forms[block.addOn]?.[block.form] ?? null) !== null) };
 }
 
 export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }> }): ReactNode {
@@ -82,7 +85,8 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
         await switchLocale(i18n, xLocaleFor(next.language, []));
         document.documentElement.lang = next.language;
         document.documentElement.dir = next.dir;
-        document.title = next.page.title;
+        // A site-format page's title is its words', set where it is drawn.
+        if (!isSiteFormat(next.page)) document.title = next.page.title;
       } else if (next.business.name !== '') {
         document.title = next.business.name;
       }
@@ -103,11 +107,20 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
   const visitor = page !== null && page.preview !== true ? page.visitor : undefined;
 
   let body: ReactNode;
-  if (page !== null) {
+  if (page !== null && isSiteFormat(page.page)) {
+    body = (
+      <main className="xp-main">
+        <Suspense fallback={null}>
+          <LandingSite data={page} document={page.page} business={business} query={route.query} say={setLive} />
+        </Suspense>
+      </main>
+    );
+  } else if (page !== null && !isSiteFormat(page.page)) {
+    const v1 = page.page;
     body = (
       <main className="xp-main">
         <LandingPageView
-          page={shownPage(page)}
+          page={shownPage(v1, page.forms)}
           language={page.language}
           dir={page.dir}
           mode="stranger"

@@ -14,6 +14,7 @@
  * the business alone: "not available".
  */
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
+import type { SiteDocument } from '@adminium/site';
 
 import { XApiError, type XBusiness, type XForm, type XVisitor } from '../api.js';
 
@@ -33,7 +34,8 @@ export type XLandingPage =
       key: string;
       language: string;
       dir: 'ltr' | 'rtl';
-      page: LandingPage;
+      /** Version 1, or the site format (`v: 2`) on a server with sites. */
+      page: LandingPage | SiteDocument;
       /** By forms add-on, then by the form's row key: the form, or null when it is left out of the page. */
       forms: Record<string, Record<string, PageForm | null>>;
       /** Each picture's address, by its file id. */
@@ -56,4 +58,9 @@ export async function fetchLandingPage(slug: string, preview?: { page: string | 
   if (!response.ok && response.status !== 404) throw new XApiError(response.status);
   const body = (await response.json()) as XLandingPage;
   return response.status === 404 ? { state: 'unavailable', business: body.business, accent: body.accent } : body;
+}
+
+/** Whether a page's document is in the site format. */
+export function isSiteFormat(page: LandingPage | SiteDocument): page is SiteDocument {
+  return (page as { v?: unknown }).v === 2;
 }
