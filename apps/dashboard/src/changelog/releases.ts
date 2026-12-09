@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.96',
+    date: '2026-12-10',
+    title: 'Sites in more languages, and Landing pages in the site format',
+    summary:
+      'Sites, still an experiment you switch on with ADMINIUM_EXPERIMENTAL_SITES=true, now speak more than one language, show visitors more of your app, and let their forms write. The launch templates come with Adminium, and skins can carry their pages in the site format.',
+    changes: [
+      { tag: 'New', text: 'With the switch on, a site can list more than one language, each with its own words, and the canvas edits it in each. Visitors see your opening hours, address and phone number, prices in their currency, and dark colours when their device asks for them.' },
+      { tag: 'New', text: 'With the switch on, when a site’s form has nowhere to write, the Designer adds the forms entry it needs, and a refused Publish offers the same fix on the canvas.' },
+      { tag: 'New', text: 'With the switch on, Adminium’s launch site templates come inside the Docker image and the desktop app, so they can be listed and remixed while adminium.dev can’t be reached, and `adminium template preview` shows a template’s forms.' },
+      { tag: 'New', text: 'With the switch on, a Landing pages add-on can keep its pages in the site format; its pages move when it updates, a copy of each is kept, and `adminium pages restore-v1` puts them back.' },
+      { tag: 'Improved', text: '`adminium skin check` reads a skin’s CSS in the browsers you have installed by default, and says which one to install when `--browsers` asks for one you don’t have.' },
+      { tag: 'Fixed', text: 'The chat’s language button is named by the language code it shows, and a page drawn inside another adds no second main region.' },
+    ],
+  },
+  {
     version: '0.3.95',
     date: '2026-12-09',
     title: 'Sites and templates, to try out',
