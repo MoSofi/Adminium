@@ -9,7 +9,7 @@ import { Fragment, type ReactNode } from 'react';
 import type { Run, Word } from '../document.js';
 import { paragraphsOf, resolveWord } from '../words.js';
 import type { Ctx } from './context.js';
-import { hrefOf, isExternal } from './href.js';
+import { hostLink, hrefOf, isExternal } from './href.js';
 
 /** A word's runs, drawn. */
 function Runs({ runs, ctx }: { runs: Run[]; ctx: Ctx }) {
@@ -20,6 +20,8 @@ function Runs({ runs, ctx }: { runs: Run[]; ctx: Ctx }) {
         if (run.em === true) out = <em>{out}</em>;
         if (run.strong === true) out = <strong>{out}</strong>;
         if (run.link !== undefined) {
+          const drawn = hostLink(run.link, ctx, undefined, out);
+          if (drawn !== undefined) return <Fragment key={i}>{drawn ?? out}</Fragment>;
           const href = hrefOf(run.link, ctx);
           if (href !== undefined || ctx.canvas) out = <a href={href} {...(isExternal(run.link) ? { rel: 'noopener noreferrer' } : {})}>{out}</a>;
         }

@@ -10,6 +10,8 @@
  *
  * Pure.
  */
+import type { ReactNode } from 'react';
+
 import type { SiteLink } from '../document.js';
 import { NODE_ID_RE, SAME_SITE_PATH_RE, isMailAddress, isPhoneNumber, isSiteHref } from '../links.js';
 import { formAnchor, type Ctx } from './context.js';
@@ -66,6 +68,15 @@ function firstForm(ctx: Ctx): string | null {
     return null;
   };
   return walk(page.sections);
+}
+
+/**
+ * A link the host draws itself (its `link` slot), or undefined when it
+ * doesn't: then the renderer draws its own `<a>` with `hrefOf`.
+ */
+export function hostLink(link: SiteLink, ctx: Ctx, className: string | undefined, children: ReactNode, current = false): ReactNode | null | undefined {
+  if (ctx.canvas) return undefined;
+  return ctx.props.slots?.link?.(link, { className, external: isExternal(link), children, ...(current ? { current } : {}) });
 }
 
 /** A link opens off the site when it goes to another host. */

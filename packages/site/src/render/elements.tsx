@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import type { FormElement, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
 import { styleClasses } from '../resolve.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
-import { hrefOf, isExternal } from './href.js';
+import { hostLink, hrefOf, isExternal } from './href.js';
 import { Part } from './parts.js';
 import { Paragraphs, Words } from './text.js';
 
@@ -30,6 +30,8 @@ function Picture({ picture, ctx, attrs }: { picture: SitePicture; ctx: Ctx; attr
   const decorative = 'decorative' in picture;
   const alt = decorative ? '' : ctx.text(picture.alt);
   const drawn = ctx.props.slots?.picture?.(picture, { alt, decorative });
+  // The host has no picture to show here: a visitor sees nothing, the canvas the description.
+  if (drawn === null && !ctx.canvas) return null;
   return (
     <figure {...attrs}>
       <div className="site-picture-frame">{drawn ?? <span className="site-picture-empty">{alt}</span>}</div>
@@ -176,17 +178,29 @@ function Nav({ node, ctx }: { node: SiteElementOf<'nav'>; ctx: Ctx }) {
   const items = ids
     .map((id) => ctx.doc.pages.find((page) => page.id === id))
     .filter((page) => page !== undefined)
-    .map((page) => ({ page, href: hrefOf({ kind: 'page', page: page.id }, ctx) }))
-    .filter((item) => item.href !== undefined || ctx.canvas);
+    .map((page) => {
+      const link = { kind: 'page' as const, page: page.id };
+      const current = page.id === ctx.props.page;
+      const title = ctx.text(page.title);
+      const drawn = hostLink(link, ctx, undefined, title, current);
+      if (drawn !== undefined) return { page, drawn };
+      const href = hrefOf(link, ctx);
+      return {
+        page,
+        drawn:
+          href === undefined && !ctx.canvas ? null : (
+            <a href={href} {...(current ? { 'aria-current': 'page' as const } : {})}>
+              {title}
+            </a>
+          ),
+      };
+    })
+    .filter((item) => item.drawn !== null);
   return (
     <nav {...nodeProps(node, ctx, 'site-nav')} aria-label={ctx.text(ctx.doc.name) || undefined}>
       <ul>
-        {items.map(({ page, href }) => (
-          <li key={page.id}>
-            <a href={href} {...(page.id === ctx.props.page ? { 'aria-current': 'page' as const } : {})}>
-              {ctx.text(page.title)}
-            </a>
-          </li>
+        {items.map(({ page, drawn }) => (
+          <li key={page.id}>{drawn}</li>
         ))}
       </ul>
     </nav>
@@ -244,13 +258,21 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
       return <Picture picture={node.picture} ctx={ctx} attrs={nodeProps(node, ctx, 'site-picture')} />;
     case 'button':
     case 'link': {
-      const href = hrefOf(node.link, ctx);
-      if (href === undefined && !ctx.canvas) return null;
       const base = node.kind === 'button' ? `site-button site-button-${node.look ?? 'primary'}` : 'site-link';
-      return (
-        <a {...nodeProps(node, ctx, base)} href={href} {...(isExternal(node.link) ? { rel: 'noopener noreferrer' } : {})}>
+      const attrs = nodeProps(node, ctx, base);
+      const inner = (
+        <>
           {node.kind === 'button' && node.icon !== undefined ? <span className="site-icon" aria-hidden="true">{ctx.props.slots?.icon?.(node.icon) ?? null}</span> : null}
           <Words id={node.label} ctx={ctx} />
+        </>
+      );
+      const drawn = hostLink(node.link, ctx, attrs.className, inner);
+      if (drawn !== undefined) return drawn;
+      const href = hrefOf(node.link, ctx);
+      if (href === undefined && !ctx.canvas) return null;
+      return (
+        <a {...attrs} href={href} {...(isExternal(node.link) ? { rel: 'noopener noreferrer' } : {})}>
+          {inner}
         </a>
       );
     }

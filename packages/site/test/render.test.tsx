@@ -112,6 +112,38 @@ describe('SiteView for a visitor', () => {
     expect(html).not.toContain('site-form');
   });
 
+  it('lets the host draw a link itself, or leave it out, and never on the canvas', () => {
+    const doc = site();
+    doc.words['en']!['home.hero.text'] = [{ text: 'See ' }, { text: 'the menu', link: { kind: 'page', page: 'home' } }, { text: '.' }];
+    const routed = draw({
+      document: doc,
+      slots: {
+        ...slots,
+        link: (link, props) => (link.kind === 'mail' ? null : link.kind === 'page' ? <b data-to={link.page} className={props.className} aria-current={props.current === true ? 'page' : undefined}>{props.children}</b> : undefined),
+      },
+    });
+    expect(routed).toContain('<b data-to="home">the menu</b>');
+    expect(routed).toContain('<li><b data-to="home" aria-current="page">Forno Nove</b></li>');
+    expect(routed).not.toContain('mailto:');
+    expect(routed).toContain('href="#site-form-contact"');
+    const left = draw({ document: doc, slots: { ...slots, link: () => null } });
+    expect(left).toContain('See the menu.');
+    expect(left).not.toContain('href="#site-form-contact"');
+    expect(left).not.toContain('<nav class="site-nav" aria-label="Forno Nove"><ul><li>');
+    const canvas = draw({ document: doc, mode: 'canvas', slots: { ...slots, link: () => <b>never</b> } });
+    expect(canvas).not.toContain('never');
+  });
+
+  it('leaves out a picture the host has none for', () => {
+    const html = draw({ slots: { ...slots, picture: () => null } });
+    expect(html).not.toContain('site-picture');
+    expect(draw({ mode: 'canvas', slots: { ...slots, picture: () => null } })).toContain('site-picture-empty');
+  });
+
+  it('takes the direction from the host when it gives one', () => {
+    expect(draw({ dir: 'rtl' })).toContain('lang="en" dir="rtl"');
+  });
+
   it('draws a one-language page in its own language, and right to left', () => {
     const doc = site();
     doc.words['ar'] = { ...doc.words['ar'], 'dish.title': 'طبق', 'dish.description': 'بيتزا' };

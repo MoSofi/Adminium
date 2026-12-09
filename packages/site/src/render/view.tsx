@@ -47,7 +47,7 @@ export function SiteView(props: SiteViewProps) {
   const style = props.inlineTheme !== false && document.theme !== undefined ? (themeVariables(document.theme, scheme) as CSSProperties) : undefined;
   const className = ['site-root', `site-mode-${mode}`, props.className].filter(Boolean).join(' ');
   return (
-    <div className={className} lang={language} dir={directionOf(language)} data-scheme={scheme} {...(style === undefined ? {} : { style })}>
+    <div className={className} lang={language} dir={props.dir ?? directionOf(language)} data-scheme={scheme} {...(style === undefined ? {} : { style })}>
       {document.header !== undefined && page.hideHeader !== true ? <Section section={document.header} ctx={ctx} as="header" /> : null}
       <main className="site-main">
         {page.sections.map((section) => (

@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 
-import type { FormElement, PartElement, SiteDocument, SiteElementOf, SiteIcon, SitePicture } from '../document.js';
+import type { FormElement, PartElement, SiteDocument, SiteElementOf, SiteIcon, SiteLink, SitePicture } from '../document.js';
 
 /** A row a data element shows: its id and the values its entry selects. */
 export interface SiteRow {
@@ -16,7 +16,7 @@ export interface SiteRow {
 
 /** What the host draws or reads for the renderer. Every one is optional: without it the part is left out. */
 export interface SiteSlots {
-  /** A picture by its `src`, inside the frame the renderer draws. Without it, the frame shows the description. */
+  /** A picture by its `src`, inside the frame the renderer draws. Without it, the frame shows the description; null leaves the picture out for a visitor. */
   picture?: (picture: SitePicture, opts: { alt: string; decorative: boolean }) => ReactNode;
   /** A row's picture column, read through the site door. */
   rowPicture?: (entry: string, row: SiteRow, column: string, alt: string) => ReactNode;
@@ -26,6 +26,14 @@ export interface SiteSlots {
   rowHref?: (page: string, row: SiteRow) => string | null;
   /** A route of the app (skin pages). A path on this site only. */
   routeHref?: (route: string) => string | null;
+  /**
+   * A link drawn by the host itself (an app's own router), given the link and
+   * what the renderer would put inside it. Null leaves the link out (a link
+   * inside a sentence keeps its words as text); undefined keeps the
+   * renderer's own `<a>`. `current`: a menu's link to the page drawn. Never
+   * asked on the canvas.
+   */
+  link?: (link: SiteLink, props: { className: string | undefined; external: boolean; children: ReactNode; current?: boolean }) => ReactNode | null | undefined;
   /** A site setting's value (a mail address, a phone number, opening hours, an address). */
   setting?: (key: string) => string | null;
   /** The rows a data element reaches; null while they load or when there are none to show. */
@@ -54,6 +62,8 @@ export interface SiteViewProps {
   language: string;
   /** For a visitor, on the canvas, or as a static demo. */
   mode: 'visitor' | 'canvas' | 'demo';
+  /** The page's direction, when the host knows better than its language (default: the language's). */
+  dir?: 'ltr' | 'rtl';
   /** Light or dark: the theme's colours for it. */
   scheme?: 'light' | 'dark';
   /**
