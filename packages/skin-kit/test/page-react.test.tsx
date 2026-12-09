@@ -150,8 +150,9 @@ function runtime(over: Partial<SkinRuntime> = {}, skin: Doc = { ...(clone(FERNLI
 
 describe('PageView inside an app\'s main', () => {
   it('leaves the app\'s main the only one, for a served page and a skin\'s own', () => {
-    const inMain = (node: ReactNode) => draw(<main id="main">{node}</main>);
-    for (const el of [inMain(served()), inMain(<SkinProvider runtime={runtime()} viewKey="page:our-story"><SkinPage address="our-story" fallback={<p />} /></SkinProvider>)]) {
+    // One drawing at a time: each is checked before the next takes it down.
+    for (const page of [served(), <SkinProvider key="skin" runtime={runtime()} viewKey="page:our-story"><SkinPage address="our-story" fallback={<p />} /></SkinProvider>]) {
+      const el = draw(<main id="main">{page}</main>);
       expect(el.querySelectorAll('main')).toHaveLength(1);
       expect(el.querySelector('main')?.id).toBe('main');
       // The page's sections keep their box and its styles.
