@@ -47,11 +47,14 @@
     "./contract.css": "./dist/contract.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/bundle-dom.mjs && node -e \"for (const f of ['page.css', 'contract.css']) require('node:fs').copyFileSync('src/' + f, 'dist/' + f)\" && node ../../scripts/stamp-dist-spdx.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/bundle-dom.mjs && node scripts/build-page-css.mjs && node -e \"require('node:fs').copyFileSync('src/contract.css', 'dist/contract.css')\" && node ../../scripts/stamp-dist-spdx.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --coverage",
     "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@adminium/site": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.2.0 || ^19.0.0",

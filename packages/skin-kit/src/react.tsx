@@ -28,6 +28,7 @@
 import { Component, createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { PropSpec, SkinContract } from './contract.js';
 import { PageView, type SkinLinkProps } from './page-react.js';
+import { shopPageHead } from './site-page.js';
 import type { RichRun } from './props.js';
 import { hostReadable, hostReadings, htmlState, moving, whenSettled } from './reads.js';
 import { linkShapeSafe } from './target.js';
@@ -509,10 +510,26 @@ function renderParts(runtime: SkinRuntime, scope: Scope, parts: readonly { text:
   });
 }
 
-/** The skin's own pages, for the app's nav and footer: by address, with each one's title. Empty with no skin, or an app that shows no pages. */
-export function skinPages(runtime: SkinRuntime | null): { address: string; title: string }[] {
+/**
+ * The skin's own pages, for the app's nav and footer: by address, with each
+ * one's title in the shopper's language (a site-format page's own language
+ * when it has one; kit 1.3). Empty with no skin, or an app that shows no pages.
+ */
+export function skinPages(runtime: SkinRuntime | null, language?: string): { address: string; title: string }[] {
   if (runtime === null || runtime.contract.pages === undefined) return [];
-  return Object.entries(runtime.skin.pages ?? {}).map(([address, page]) => ({ address, title: page.title }));
+  const lang = language ?? runtime.language;
+  return Object.entries(runtime.skin.pages ?? {}).flatMap(([address, page]) => {
+    const head = shopPageHead(page, lang);
+    return head === null ? [] : [{ address, title: head.title }];
+  });
+}
+
+/** The language a skin's page names: a version 1 page's `language`, a site-format page's only page's. */
+function languageOf(page: unknown): string | undefined {
+  if (typeof page !== 'object' || page === null) return undefined;
+  const record = page as { language?: unknown; pages?: { language?: unknown }[] };
+  const named = record.language ?? record.pages?.[0]?.language ?? (record as { defaultLanguage?: unknown }).defaultLanguage;
+  return typeof named === 'string' ? named : undefined;
 }
 
 /**
@@ -543,7 +560,7 @@ export function SkinPage({
     <PageView
       page={pages[address]}
       kind="skin"
-      language={language ?? pages[address]?.language ?? runtime.skin.defaultLanguage ?? runtime.language}
+      language={language ?? languageOf(pages[address]) ?? runtime.skin.defaultLanguage ?? runtime.language}
       {...(dir === undefined ? {} : { dir })}
       pictureUrl={(file) => `${runtime.base}${file}`}
       pageRoute={(key) => (Object.hasOwn(pages, key) ? `page:${key}` : null)}

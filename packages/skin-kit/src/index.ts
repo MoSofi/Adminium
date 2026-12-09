@@ -26,6 +26,7 @@ export * from './contract.js';
 export * from './validate.js';
 export * from './diff.js';
 export * from './page.js';
+export * from './site-page.js';
 export * from './hold.js';
 export * from './look.js';
 export * from './props.js';

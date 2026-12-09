@@ -83,6 +83,14 @@ module.exports = {
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/site/'] },
     },
     {
+      name: 'skin-kit-imports-only-site',
+      comment:
+        '@adminium/skin-kit is MIT, for apps and skin authors to build on: its shipped code imports no workspace package but the MIT site format.',
+      severity: 'error',
+      from: { path: '^packages/skin-kit/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/skin-kit/', '^packages/site/'] },
+    },
+    {
       name: 'i18n-no-ui-server',
       comment: '@adminium/i18n must never import ui or server.',
       severity: 'error',

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * A page drawn by the kit's PageView, with its stylesheet, in real browsers:
+ * A page drawn by the kit's PageView (the site format's renderer since kit
+ * 1.3, a version 1 page converted first), with its stylesheet, in real browsers:
  * at phone width and wide, left to right and right to left, it scrolls no
  * way but down, holds one `h1`, and carries no script, no handler, no inline
  * style and no address that isn't the app's. Built first: it loads `dist/`.
@@ -17,7 +18,7 @@ const browserOf = (info: { project: { metadata: Record<string, unknown> } }): Br
 const LAUNCH = { chromium, webkit, firefox } as const;
 
 const CSS = readFileSync(new URL('../../dist/page.css', import.meta.url), 'utf8');
-const TOKENS = `:root{--bg:#f6f2ea;--surface:#ffffff;--surface-3:#efe8dc;--border:#ddd3c4;--fg:#1d1a16;--fg-muted:#4f483f;--accent:#1f4b36;--accent-fg:#ffffff;--radius-card:14px;--radius-control:10px;--font-text:system-ui,sans-serif}body{margin:0;padding:0 16px;background:var(--bg)}`;
+const TOKENS = `:root{--bg:#f6f2ea;--surface:#ffffff;--surface-3:#efe8dc;--border:#ddd3c4;--fg:#1d1a16;--fg-muted:#4f483f;--accent:#1f4b36;--accent-fg:#ffffff;--radius-card:14px;--radius-control:10px;--font-text:system-ui,sans-serif;--font-heading:Georgia,serif}body{margin:0;padding:0 16px;background:var(--bg)}`;
 
 function html(dir: 'ltr' | 'rtl', long = false): string {
   const page = JSON.parse(JSON.stringify(SERVED_STORY)) as { language: string; blocks: Record<string, unknown>[] };
@@ -56,9 +57,10 @@ for (const dir of ['ltr', 'rtl'] as const) {
             styles: all.filter((el) => el.hasAttribute('style')).length,
             hrefs: [...article.querySelectorAll('a')].map((a) => a.getAttribute('href')),
             pictures: [...article.querySelectorAll('img')].map((img) => img.getAttribute('src')),
-            heroWords: getComputedStyle(article.querySelector('.kit-page-hero-words')!).color,
+            text: getComputedStyle(article.querySelector('.site-paragraph')!).color,
+            heading: getComputedStyle(article.querySelector('h1')!).fontFamily,
             button: getComputedStyle(article.querySelector('.kit-page-button')!).backgroundColor,
-            columns: new Set([...article.querySelectorAll('.kit-page-column')].map((one) => Math.round(one.getBoundingClientRect().top))).size,
+            columns: new Set([...article.querySelectorAll('h2')].filter((h) => h.textContent === 'Ada' || h.textContent === 'Nell').map((one) => Math.round(one.getBoundingClientRect().top))).size,
             dir: getComputedStyle(article).direction,
           };
         });
@@ -67,8 +69,9 @@ for (const dir of ['ltr', 'rtl'] as const) {
         expect(drawn.scripts + drawn.handlers + drawn.styles).toBe(0);
         expect(drawn.hrefs).toEqual(['/page:the-pieces', 'https://kilns.example/about']);
         expect(drawn.pictures).toEqual(SERVED_PICTURES);
-        // The Hero's words sit on the scrim over its picture; the button wears the accent.
-        expect(drawn.heroWords).toBe('rgb(255, 255, 255)');
+        // The page wears the app's tokens: its text colour, its face, the accent on the button.
+        expect(drawn.text).toBe('rgb(29, 26, 22)');
+        expect(drawn.heading).toContain('Georgia');
         expect(drawn.button).toBe('rgb(31, 75, 54)');
         // Two columns side by side when wide (one row), one under the other on a phone (two rows).
         expect(drawn.columns).toBe(width === 390 ? 2 : 1);

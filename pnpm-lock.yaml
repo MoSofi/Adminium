@@ -1014,6 +1014,10 @@ importers:
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(happy-dom@20.11.2)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)(yaml@2.9.1)
 
   packages/skin-kit:
+    dependencies:
+      '@adminium/site':
+        specifier: workspace:*
+        version: link:../site
     devDependencies:
       '@adminium/config':
         specifier: workspace:*

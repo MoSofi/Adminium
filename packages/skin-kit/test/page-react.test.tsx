@@ -65,14 +65,15 @@ describe('PageView', () => {
     expect([...el.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Our story']);
     expect([...el.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['It started with a house sign', 'Ada', 'Nell', 'How we work', 'Questions people ask']);
     expect(el.querySelectorAll('h3').length).toBe(3);
-    expect([...el.querySelectorAll('.kit-page-text p')].map((p) => p.textContent)).toHaveLength(2);
+    expect(article.getAttribute('data-format')).toBe('1');
+    expect([...el.querySelectorAll('.site-paragraphs p')].map((p) => p.textContent)).toHaveLength(2);
     expect([...el.querySelectorAll('img')].map((img) => [img.getAttribute('src'), img.getAttribute('alt')])).toEqual([
       [SERVED_PICTURES[0], 'A book nook from the studio, standing between linen-bound books'],
       [SERVED_PICTURES[1], 'A slate house sign, lettering filled white'],
     ]);
-    expect(links.map((l) => [l.to, l.external, l.className])).toEqual([
-      ['page:the-pieces', false, 'kit-page-button'],
-      ['https://kilns.example/about', true, 'kit-page-button'],
+    expect(links.map((l) => [l.to, l.external, l.className?.split(' ').includes('kit-page-button')])).toEqual([
+      ['page:the-pieces', false, true],
+      ['https://kilns.example/about', true, true],
     ]);
     expect(el.querySelectorAll('[data-icon]').length).toBe(3);
     expect(el.querySelectorAll('details summary').length).toBe(2);
@@ -87,16 +88,15 @@ describe('PageView', () => {
     expect(el.querySelector('script')).toBeNull();
     expect(el.querySelectorAll('img').length).toBe(2);
     expect(el.querySelector('h2')?.textContent).toBe('<img src=x onerror=alert(1)>');
-    expect(el.querySelector('.kit-page-text')?.textContent).toBe('<script>alert(1)</script>');
+    expect([...el.querySelectorAll('p')].map((p) => p.textContent)).toContain('<script>alert(1)</script>');
   });
 
   it('leaves out a button to a page that is not there, and a picture with no address on this site', () => {
     const el = draw(served({ pageRoute: () => null, pictureUrl: (file) => (file === SERVED_PICTURES[0] ? 'https://evil.example/x.png' : file === SERVED_PICTURES[1] ? '//evil.example/y.png' : null) }));
     expect(links.map((l) => l.to)).toEqual(['https://kilns.example/about']);
     expect(el.querySelector('img')).toBeNull();
-    expect(el.querySelector('figure.kit-page-figure')).toBeNull();
+    expect(el.querySelector('figure.site-picture')).toBeNull();
     // The Hero keeps its words.
-    expect(el.querySelector('.kit-page-hero')?.hasAttribute('data-pictured')).toBe(false);
     expect(el.querySelector('h1')?.textContent).toBe('Our story');
     // A route the app gives that is no page's leaves the link out too.
     draw(served({ pageRoute: () => 'checkout' }));
