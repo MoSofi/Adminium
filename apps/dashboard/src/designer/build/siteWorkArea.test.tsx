@@ -38,6 +38,7 @@ interface Saved {
 let files: { path: string; content: string }[] = [];
 let saves: Saved[] = [];
 let refuse = false;
+let formEntries: { table: string; writable: readonly string[]; requires: readonly string[] }[] = [];
 let sent: { baseRev: number; ops: readonly unknown[]; undo?: boolean }[] = [];
 /** The site route's answer; null: this server has no route yet (404). */
 let route: { document: SiteDocument; rev: number } | null = null;
@@ -107,6 +108,10 @@ vi.mock('../api.js', async (importOriginal) => {
         if (route === null) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
         return { ...route, published: null };
       },
+      siteFormEntry: async (_id: string, body: { table: string; writable: readonly string[]; requires: readonly string[] }) => {
+        formEntries.push(body);
+        return { applied: true, version: 2 };
+      },
       siteOps: async (_id: string, save: { baseRev: number; ops: readonly unknown[]; undo?: boolean }) => {
         if (refuse) throw new ApiError(409, 'SITE_REV', 'the site is at rev 9', null);
         sent.push(save);
@@ -137,6 +142,7 @@ beforeEach(() => {
   saves = [];
   sent = [];
   refuse = false;
+  formEntries = [];
   route = null;
   publishReply = null;
   published = [];
@@ -430,6 +436,34 @@ describe('publishing', () => {
     expect(screen.queryByRole('button', { name: 'Ask the Designer' })).toBeNull();
     await user.click(within(refused).getByRole('button', { name: 'Show me' }));
     expect(await screen.findByRole('button', { name: 'Ask the Designer' })).toBeTruthy();
+  });
+
+  it('offers a form\'s missing forms entry on the refusal, and takes it as the person', async () => {
+    route = { document: sampleSite(), rev: 4 };
+    publishReply = new ApiError(422, 'VALIDATION_FAILED', 'The site can’t be published yet', null, {
+      reason: 'SITE_CHECK',
+      rev: 4,
+      blocking: [
+        { code: 'data', where: 'hero', words: 'The form writes into bookings, which no forms entry lets it.', fix: { kind: 'form-entry', table: 'bookings', writable: ['name', 'day'], requires: ['name'] } },
+        { code: 'words', where: 'de-DE', words: '2 words missing in de-DE.', fix: { kind: 'something-else' } },
+      ],
+      advice: [],
+    });
+    const user = userEvent.setup();
+    renderArea({ agent: true });
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(publishIn(bar()));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
+    await user.click(publishIn(dialog));
+    const refused = await screen.findByRole('alertdialog', { name: 'Not published. Fix these first:' });
+    // Only the fix the canvas knows is offered.
+    expect(within(refused).getAllByRole('button', { name: 'Let the form write' })).toHaveLength(1);
+    await user.click(within(refused).getByRole('button', { name: 'Let the form write' }));
+    expect(formEntries).toEqual([{ table: 'bookings', writable: ['name', 'day'], requires: ['name'] }]);
+    expect(await screen.findByText('The form can write into bookings now. Publish again.')).toBeTruthy();
+    expect(screen.queryByText('The form writes into bookings, which no forms entry lets it.')).toBeNull();
+    expect(screen.getByText('2 words missing in de-DE.')).toBeTruthy();
   });
 
   it('says to publish again when something else is writing', async () => {

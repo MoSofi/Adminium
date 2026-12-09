@@ -54,7 +54,7 @@ import { megabytes, PublishTemplate } from '../canvas/PublishTemplate.js';
 import { SiteEditor, type AiChange, type SiteTopBarActions } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
 import { putRendered, type RenderedDraw } from '../canvas/site/renderReport.js';
-import { publishSite, readPublished, type PublishedCopy, type PublishReason } from '../canvas/site/sitePublish.js';
+import { publishSite, readPublished, type FormEntryFix, type PublishedCopy, type PublishReason } from '../canvas/site/sitePublish.js';
 import { fileStore, opsStore, useSiteSave, type SiteSaveState, type SiteStore } from '../canvas/site/siteSave.js';
 import { ExportDialog } from '../parts/DesktopExport.js';
 import { useDesktopProject } from '../parts/DesktopProject.js';
@@ -226,6 +226,24 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
     void putRendered(id, report);
   }, [drawn, routed, save.state, savedRev, id]);
 
+  // A refusal's fix, taken as the person: the form's table gets its forms entry, and that reason goes.
+  const [fixing, setFixing] = useState(false);
+  const takeFix = async (fix: FormEntryFix) => {
+    setFixing(true);
+    try {
+      await designerApi.siteFormEntry(id, { table: fix.table, writable: fix.writable, requires: fix.requires });
+      setPublishing((now) => {
+        const left = now.refused?.filter((reason) => reason.fix?.table !== fix.table) ?? null;
+        return { ...now, refused: left === null || left.length === 0 ? null : left };
+      });
+      toasts.push({ variant: 'success', title: t('designer:canvas.publish.formWrites', 'The form can write into {table} now. Publish again.', { table: fix.table }) });
+    } catch (error) {
+      toasts.push({ variant: 'error', title: t('designer:canvas.publish.fixFailed', 'Couldn’t change that: {reason}', { reason: error instanceof Error ? error.message : String(error) }) });
+    } finally {
+      setFixing(false);
+    }
+  };
+
   const publish = async () => {
     setPublishing((now) => ({ ...now, busy: true }));
     const cleared = bar.current?.clearMarks() ?? true;
@@ -281,7 +299,17 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
       topBar={(actions) => {
         bar.current = actions;
         // Show me goes to what a reason is about, where that is on the canvas.
-        const refusals: Refusal[] | null = publishing.refused === null ? null : publishing.refused.map((reason) => ({ text: reason.words, onShow: reason.where === null ? undefined : actions.showWhere(reason.where) }));
+        const refusals: Refusal[] | null =
+          publishing.refused === null
+            ? null
+            : publishing.refused.map((reason) => {
+                const fix = reason.fix;
+                return {
+                  text: reason.words,
+                  onShow: reason.where === null ? undefined : actions.showWhere(reason.where),
+                  fix: fix === undefined ? undefined : { label: t('designer:canvas.publish.letWrite', 'Let the form write'), run: () => void takeFix(fix), busy: fixing },
+                };
+              });
         return (
           <div className="flex min-h-11 shrink-0 items-center justify-end gap-2 border-b border-border bg-surface px-3.5">
             <PublishBar

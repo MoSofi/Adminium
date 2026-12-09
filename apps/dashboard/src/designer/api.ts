@@ -1142,6 +1142,9 @@ export const designerApi = {
   /** Rows a site entry shows, read as staff: its columns only, within its filter. 404 `SITE_ENTRY`, 409 `SITE_UNAPPLIED`. */
   siteRows: (id: string, entry: string, limit?: number) =>
     api.get<{ rows: SiteRow[] }>(`${BASE}/sessions/${id}/site/rows?${new URLSearchParams({ entry, ...(limit === undefined ? {} : { limit: String(limit) }) }).toString()}`),
+  /** Let the site's forms write new rows into an app table (its forms entry): 404 `SITE_TABLE`, 422 `SITE_FORM_ENTRY` or `SITE_CHECK`. */
+  siteFormEntry: (id: string, body: { table: string; writable: readonly string[]; requires: readonly string[] }) =>
+    api.post<{ applied: boolean; version: number }>(`${BASE}/sessions/${id}/site/form-entry`, body),
   /** The operator's start prompt, run once after the first-run account step: 404 without one, 409 once it ran. */
   startPrompt: () => api.post<{ sessionId: string; turn: number }>(`${BASE}/start-prompt`, {}),
 };

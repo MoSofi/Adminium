@@ -40,6 +40,8 @@ export interface ReachProblem {
 export interface Refusal {
   text: string;
   onShow?: (() => void) | undefined;
+  /** The step that fixes it, taken here: its button's words, and the step. */
+  fix?: { label: string; run: () => void; busy?: boolean } | undefined;
 }
 
 export interface PublishBarProps {
@@ -180,6 +182,11 @@ export function PublishBar(props: PublishBarProps): ReactNode {
             {props.refused?.map((one, i) => (
               <li key={i} className={`flex items-center gap-2.5 py-2 pe-2.5 ps-3 text-[12.5px] leading-normal ${i > 0 ? 'border-t border-border' : ''}`}>
                 <span className="flex-1">{one.text}</span>
+                {one.fix !== undefined ? (
+                  <button type="button" disabled={one.fix.busy === true} onClick={one.fix.run} className={`${BTN_PRI} h-[30px] shrink-0 px-2.5`}>
+                    {one.fix.label}
+                  </button>
+                ) : null}
                 {one.onShow !== undefined ? (
                   <button type="button" onClick={one.onShow} className={`${BTN_SEC} h-[30px] px-2.5`}>
                     {t('designer:canvas.publish.showMe', 'Show me')}

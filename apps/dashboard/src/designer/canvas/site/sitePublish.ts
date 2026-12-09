@@ -6,7 +6,9 @@
  * `POST …/designer/sessions/:id/site/publish {rev}` → `{published: {rev}}`;
  * 409 `SITE_REV` when the rev is not the working copy's, or `TURN_RUNNING` /
  * `DESIGNER_BUSY` while something else writes; 422 `SITE_CHECK` with the
- * site check's blocking findings (nothing is written). A server without the route
+ * site check's blocking findings (nothing is written); a finding about a form
+ * whose table has no forms entry carries its fix (`{kind: 'form-entry',
+ * table, writable, requires}`), which the canvas offers. A server without the route
  * answers 404: the site can't be published from here yet. Each publish comes
  * back as a `site-published` event, so a second tab sees it too.
  *
@@ -20,6 +22,26 @@ import { api, ApiError } from '../../../app/api.js';
 export interface PublishReason {
   words: string;
   where: string | null;
+  /** The step that fixes it, where the check names one: a forms entry for the form's table. */
+  fix?: FormEntryFix;
+}
+
+/** Let the site's forms write into `table`: the columns they fill, and those they must. */
+export interface FormEntryFix {
+  kind: 'form-entry';
+  table: string;
+  writable: string[];
+  requires: string[];
+}
+
+const strings = (value: unknown): string[] | null => (Array.isArray(value) && value.every((one) => typeof one === 'string') ? value : null);
+
+function fixOf(value: unknown): FormEntryFix | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { kind, table, writable, requires } = value as Record<string, unknown>;
+  const fills = strings(writable);
+  const must = strings(requires);
+  return kind === 'form-entry' && typeof table === 'string' && fills !== null && fills.length > 0 && must !== null ? { kind, table, writable: fills, requires: must } : null;
 }
 
 export type PublishOutcome =
@@ -36,8 +58,10 @@ function reasonsOf(details: unknown): PublishReason[] {
   if (!Array.isArray(list)) return [];
   return list.flatMap((one: unknown) => {
     if (typeof one !== 'object' || one === null) return [];
-    const { words, where } = one as { words?: unknown; where?: unknown };
-    return typeof words === 'string' ? [{ words, where: typeof where === 'string' ? where : null }] : [];
+    const { words, where, fix } = one as { words?: unknown; where?: unknown; fix?: unknown };
+    if (typeof words !== 'string') return [];
+    const fixes = fixOf(fix);
+    return [{ words, where: typeof where === 'string' ? where : null, ...(fixes === null ? {} : { fix: fixes }) }];
   });
 }
 
