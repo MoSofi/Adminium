@@ -314,6 +314,9 @@ try {
       // driven end to end. Registration serves nothing on its
       // own: `publicApi.enabled` still defaults to off.
       ADMINIUM_PUBLIC_API_ORIGINS: process.env.E2E_PUBLIC_API_ORIGINS ?? 'self',
+      // Sites stay off unless a run asks: an app's contract suite boots
+      // this server and sets E2E_EXPERIMENTAL_SITES for its "with sites" legs.
+      ADMINIUM_EXPERIMENTAL_SITES: process.env.E2E_EXPERIMENTAL_SITES ?? 'false',
     },
     { port: PORT, host: HOST, dataDir: tempDir },
   );
