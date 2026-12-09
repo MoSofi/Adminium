@@ -375,6 +375,8 @@ export interface CreateServerManagerOptions {
   demoSeedScript?: string | undefined;
   /** `resources/add-ons-bundle`, the pre-verified bundled add-on set. */
   bundledAddOnsDir?: string | undefined;
+  /** `resources/templates-bundle`, the launch site templates. */
+  bundledTemplatesDir?: string | undefined;
   /**
    * `<userData>/logs`. Given it, the manager writes the child's stdout and
    * stderr into a rotating `adminium-server.log`. Omitted (and with no explicit
@@ -712,6 +714,7 @@ class ServerManagerImpl implements ServerManager {
         ...(this.#opts.logLevel === undefined ? {} : { logLevel: this.#opts.logLevel }),
         ...(this.#opts.staticRoot === undefined ? {} : { staticRoot: this.#opts.staticRoot }),
         ...(this.#opts.bundledAddOnsDir === undefined ? {} : { bundledAddOnsDir: this.#opts.bundledAddOnsDir }),
+        ...(this.#opts.bundledTemplatesDir === undefined ? {} : { bundledTemplatesDir: this.#opts.bundledTemplatesDir }),
         ...(project.bundledAppsDir === undefined ? {} : { bundledAppsDir: project.bundledAppsDir }),
         ...(programs === undefined ? {} : { programs }),
         ...(this.#opts.inheritEnv === undefined ? {} : { inherit: this.#opts.inheritEnv }),
@@ -739,6 +742,7 @@ class ServerManagerImpl implements ServerManager {
       ...(this.#opts.bundledAddOnsDir === undefined
         ? {}
         : { bundledAddOnsDir: this.#opts.bundledAddOnsDir }),
+      ...(this.#opts.bundledTemplatesDir === undefined ? {} : { bundledTemplatesDir: this.#opts.bundledTemplatesDir }),
       ...(this.#opts.inheritEnv === undefined ? {} : { inherit: this.#opts.inheritEnv }),
     };
     return buildServerEnv(input);

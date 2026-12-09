@@ -121,6 +121,16 @@ RUN node scripts/check-dist-spdx.mjs /app
 # re-verifies every hash again on the way into the store, copy-if-absent.
 RUN node scripts/release/fetch-add-ons-bundle.mjs /app/add-ons-bundle
 
+# The launch site templates, so "Start from a template" is never empty offline:
+# each pinned package of scripts/release/templates-bundle.json from
+# downloads.adminium.dev, checked against its sha512 and its manifest, and the
+# folder's index (catalog.json). Parked at /app/templates-bundle, the server's
+# CWD-relative default `./templates-bundle` (compose.ts BUNDLED_TEMPLATES_DIR).
+# While the pins are of packages not published yet ("published": false) it
+# bundles none and says so; the release workflow refuses such pins. The server
+# checks each package against its compiled pins again before a remix reads it.
+RUN node scripts/release/fetch-templates-bundle.mjs /app/templates-bundle
+
 # esbuild for the Designer's app builds in an operator project (adminium.app trials). The server finds esbuild by
 # walking up from the project folder to `/node_modules` (`project/build.ts`, `projectBundlerManifest`), and an
 # operator project's folder is `/data/project`, so it goes to `/node_modules/esbuild`. Installed here, in the stage

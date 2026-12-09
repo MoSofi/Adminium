@@ -95,6 +95,32 @@ pointer, which is why publishing a desktop release must also claim it.
    Expect the tag you just published, then `200`. A `v*` tag here means
    `release.yml` reclaimed the pointer and desktop updates are broken again.
 
+## The bundled site templates
+
+The desktop app and the Docker image carry Adminium's launch site templates, so
+"Start from a template" is never empty offline. Which ones, at which version and
+fingerprint, is `scripts/release/templates-bundle.json`; the server compiles the
+same pins (`apps/server/src/templates/bundled-pins.ts`) and checks every package
+against them before a remix reads it. Both files are written by one command,
+never by hand:
+
+```bash
+# Once the templates are released (their RELEASES.json lists them):
+node scripts/release/update-templates-pins.mjs \
+  --releases <templates repo>/RELEASES.json --listings <folder of *.import.json>
+# Before then, from packages packed locally (marks the pins unpublished):
+node scripts/release/update-templates-pins.mjs --local <packed folder> --listings <folder>
+```
+
+Commit both files. While the pin file says `"published": false`, the nightly
+image bundles none (and says so), and a release refuses to go out: the release
+gate (which the image's publish waits on) and `desktop-release.yml` fetch with
+`--require-published`. To release with no templates, pin an empty folder.
+`pnpm bundled-templates-check` (run by `release.yml`) lists and remixes each
+pinned template offline on SQLite, Postgres and MySQL;
+`ADMINIUM_CHECK_BUNDLED_TEMPLATES_FROM=<packed folder>` runs it before they are
+published.
+
 ## Signing and notarization checklist
 
 Signing secrets live only in a protected GitHub Actions environment

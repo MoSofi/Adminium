@@ -1989,7 +1989,7 @@ describe('createDesktopApp opening a project folder', () => {
   it('a build with none of the optional folders and no updater still opens the project', async () => {
     const p = projectHarness();
     const bare: DesktopBootDeps = { ...p.deps, createUpdateManager: () => null };
-    for (const name of ['staticRoot', 'bundledAddOnsDir', 'bundledAppsDir', 'projectEnv', 'projectPrograms'] as const) Reflect.deleteProperty(bare, name);
+    for (const name of ['staticRoot', 'bundledAddOnsDir', 'bundledAppsDir', 'bundledTemplatesDir', 'projectEnv', 'projectPrograms'] as const) Reflect.deleteProperty(bare, name);
     await createDesktopApp(bare).start();
     expect(p.opts[0]).not.toHaveProperty('staticRoot');
     expect(p.opts[0]).not.toHaveProperty('inheritEnv');

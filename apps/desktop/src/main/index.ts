@@ -523,6 +523,13 @@ export interface DesktopBootDeps {
    */
   bundledAddOnsDir?: string | undefined;
   /**
+   * `resources/templates-bundle`, the launch site templates, listed and
+   * remixed while the templates list can't be read. Optional as
+   * {@link bundledAddOnsDir} is, and emitted to the server only when the
+   * directory exists ({@link bundledTemplatesBundleDir}).
+   */
+  bundledTemplatesDir?: string | undefined;
+  /**
    * Wire `ipcMain` handlers — called ONCE, before the first window.
    *
    * A port rather than a call to `registerIpcHandlers` inside `start()`, for the
@@ -1362,6 +1369,7 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
           logsDir: deps.logsDir,
           ...(deps.staticRoot === undefined ? {} : { staticRoot: deps.staticRoot }),
           ...(deps.bundledAddOnsDir === undefined ? {} : { bundledAddOnsDir: deps.bundledAddOnsDir }),
+          ...(deps.bundledTemplatesDir === undefined ? {} : { bundledTemplatesDir: deps.bundledTemplatesDir }),
           ...(deps.projectEnv === undefined ? {} : { inheritEnv: deps.projectEnv }),
           project: {
             root: project.root,
@@ -1759,6 +1767,8 @@ export function createDesktopApp(deps: DesktopBootDeps): DesktopApp {
           ...(deps.bundledAddOnsDir === undefined
             ? {}
             : { bundledAddOnsDir: deps.bundledAddOnsDir }),
+          // Where the launch site templates are. See DesktopBootDeps.bundledTemplatesDir.
+          ...(deps.bundledTemplatesDir === undefined ? {} : { bundledTemplatesDir: deps.bundledTemplatesDir }),
           // Loopback unless the user opted into LAN share. Omitting both is not
           // laziness — the manager defaults to 127.0.0.1 + port 0, so the shell
           // cannot bind every interface by forgetting something.
@@ -2169,6 +2179,11 @@ function bundledAddOnsBundleDir(): string {
     'resources',
     'add-ons-bundle',
   );
+}
+
+/** `out/main/` → `../../resources/templates-bundle`, fetched by desktop-release.yml beside the add-on set. */
+function bundledTemplatesBundleDir(): string {
+  return resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'resources', 'templates-bundle');
 }
 
 /**
@@ -2890,6 +2905,7 @@ export function electronBootDeps(): DesktopBootDeps {
     staticRoot: bundledStaticRoot(),
     demoSeedScript: bundledDemoSeedScript(),
     bundledAddOnsDir: bundledAddOnsBundleDir(),
+    bundledTemplatesDir: bundledTemplatesBundleDir(),
 
     // A project folder (plan 66). Until the app's own first screens exist, the
     // only way in is the test seam, which a packaged app does not read.
