@@ -883,6 +883,9 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operator’s AI', { time
     // A stale revision: a conflict naming the one there is now, and nothing published.
     expect(await client.call('POST', `${base}/site/publish`, { rev: rev - 1 })).toMatchObject({ status: 409, body: { error: { details: { reason: 'SITE_REV', rev } } } });
     // What stops it: here, a form on an app made for a release before the one that serves a site's forms.
+    const appJson = join(root!, 'apps', 'rosa-flowers', 'manifest', 'app.json');
+    const made = JSON.parse(readFileSync(appJson, 'utf8')) as { compatibility: { minAdminiumVersion: string } };
+    writeFileSync(appJson, `${JSON.stringify({ ...made, compatibility: { ...made.compatibility, minAdminiumVersion: '0.3.94' } }, null, 2)}\n`);
     const blocked = await client.call('POST', `${base}/site/publish`, { rev });
     expect(blocked.status, JSON.stringify(blocked.body)).toBe(422);
     expect(blocked.body).toMatchObject({ error: { details: { reason: 'SITE_CHECK', rev, blocking: [{ code: 'release', where: 'app.json' }] } } });
