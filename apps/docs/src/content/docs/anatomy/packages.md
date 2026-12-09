@@ -9,9 +9,10 @@ leaves upward, so each one only depends on things you have already read about.
 
 Every package is versioned together — changesets is configured with a single
 `fixed` group, so a patch to one moves all twenty-one workspaces. Source names are
-`@adminium/*`. Only four workspaces are published, as `@adminiumjs/*`: the CLI
-and the three packages other repos install (`public-client`, `manifest`,
-`add-on-contracts`). The CLI carries the other packages it loads inside its own
+`@adminium/*`. Ten workspaces are published, as `@adminiumjs/*`: the CLI and
+the packages other repos install (`public-client`, `manifest`,
+`add-on-contracts`, `i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit` and `site`).
+The CLI carries the other packages it loads inside its own
 tarball ([How Adminium works](/anatomy/#1-what-npx-adminiumjsadminium-actually-runs)).
 
 Sizes below count hand-written source under each package's `src/`, excluding

@@ -756,7 +756,7 @@ third-party dependencies are its own plus the ones in
 `scripts/release/server-runtime-deps.json`, a list traced from the built code
 that fails CI when it falls out of date.
 
-Every tarball is X-rayed before anything is published, and the four published
+Every tarball is X-rayed before anything is published, and the published
 packages go up in topological order. Authentication is npm trusted publishing
 over Actions OIDC; there is no long-lived token.
 

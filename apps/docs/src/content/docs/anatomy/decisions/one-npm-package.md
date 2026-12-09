@@ -19,7 +19,10 @@ those names is a supply-chain surface that has to be defended forever.
 
 **Four published packages**: the flagship `@adminiumjs/adminium`, plus
 `public-client`, `manifest` and `add-on-contracts`, which other repositories
-genuinely install.
+genuinely install. Later releases added the packages apps and add-ons install
+on their own (`i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit`) and `site`,
+which `skin-kit` and `add-on-contracts` depend on: ten in all. A published
+package depends only on published packages.
 
 **The internal packages travel inside the flagship tarball.** They are listed in
 `bundleDependencies`, so npm unpacks them from the tarball and never asks the
@@ -55,8 +58,16 @@ of a slightly larger package. That is the cheaper mistake.
   gate both exist to catch it.
 - **Do not publish a new workspace** without a reason that outlives the release.
   The default is internal and bundled.
-- **The published four need a `repository` field.** Trusted publishing on npm
-  rejects a package without one.
+- **Every published package needs a `repository` field.** Trusted publishing on
+  npm rejects a package without one.
+- **A new published name is published once by hand.** npm can only trust a
+  workflow for a package that already exists, so the release job cannot make
+  the first upload. Before the first tagged release that carries it, the owner
+  publishes the tarball `node scripts/release/publish-npm.mjs --dry-run` wrote
+  to `scripts/release/out/` (never a bare `npm publish` from the package's
+  folder, which would ship `workspace:` and `catalog:` ranges), then runs
+  `npm trust github <package> --repo MoSofi/Adminium --file release.yml --allow-publish`.
+  The tagged run then skips that version as already published.
 - **Never write `npx adminium`.** The unscoped name belongs to an unrelated
   package, and a docs gate fails on a line that names it without saying so. The
   scoped name is `@adminiumjs/adminium`; the binary it installs is still called
