@@ -64,3 +64,20 @@ page of that copy, on a surface open to everyone, your `index.html` is sent (`no
 Every value is escaped. A draft, a page switched off, an address with no live page, a surface that keeps
 visitors out, the side's other paths and a build whose contract names no `pages.prefix` get the file as it
 is. Keep a `<title>` in your build's `<head>`: it is the site's name here.
+
+### The site page format
+
+From Adminium 0.3.96, a server with sites switched on serves Landing pages in the site page format, and
+only to a side that asks for it. A side not yet moved gets no `pages` entry and the one same `404`, so it
+shows no Landing pages (its skin's own pages still show) until it is rebuilt:
+
+- read the config as `surface-config.json?pages=2`: its `pages` entry names the list as
+  `…/_pages/index.json?v=2`;
+- read each page as `{base}<address>?v=2`: it answers a site document (`"v": 2`) in its served profile,
+  read by `@adminiumjs/skin-kit` 1.3 (`readShopPage`, or `PageView` as above, which take both formats). Its
+  pictures' addresses and its links to other pages are filled in as before; no form is left in it;
+- say `"pages": { "prefix": "/p/", "format": 2 }` in the skin contract (kit `1.3`) to have the server send
+  the page's own head on such a server; a contract without `format: 2` gets the file as it is there.
+
+The list and the pictures answer as before. On a server without sites the `?pages=2` and `?v=2` are read
+as nothing new, and version 1 pages answer as above, so one build shows pages on both.
