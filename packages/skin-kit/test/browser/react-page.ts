@@ -7,6 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 const here = createRequire(import.meta.url);
 
@@ -54,7 +55,24 @@ export function reactModule(name: keyof typeof REACT_MODULES): string {
   return `const m = window.__kitRequire(${JSON.stringify(name)});\nexport default m;\nexport const { ${keys.join(', ')} } = m;\n`;
 }
 
+/** The site format the kit draws pages with (`@adminium/site`, kit 1.3), served from its own `dist/` under `/vendor/site/`. */
+export const SITE_MODULES = { '@adminium/site': '/vendor/site/index.js', '@adminium/site/render': '/vendor/site/render/index.js', '@adminium/site/v1': '/vendor/site/v1-check.js' } as const;
+
+const SITE_DIST = dirname(here.resolve('@adminium/site'));
+
+/** A file of the site format's `dist/` for a path under `/vendor/site/`; null for any other path, or one outside it. */
+export function siteModule(path: string): string | null {
+  if (!path.startsWith('/vendor/site/')) return null;
+  const file = join(SITE_DIST, path.slice('/vendor/site/'.length));
+  if (!file.startsWith(SITE_DIST)) return null;
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
 /** The import map that sends the kit's bare imports to those modules. */
 export function importMap(): string {
-  return `<script type="importmap">${JSON.stringify({ imports: REACT_MODULES })}</script>`;
+  return `<script type="importmap">${JSON.stringify({ imports: { ...REACT_MODULES, ...SITE_MODULES } })}</script>`;
 }

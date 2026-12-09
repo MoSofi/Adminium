@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, firefox, test, webkit, type Page } from '@playwright/test';
-import { importMap, REACT_MODULES, reactModule, reactScript } from './react-page.js';
+import { importMap, REACT_MODULES, reactModule, reactScript, siteModule } from './react-page.js';
 
 type BrowserName = 'chromium' | 'webkit' | 'firefox';
 const browserOf = (info: { project: { metadata: Record<string, unknown> } }): BrowserName => (info.project.metadata['browser'] as BrowserName | undefined) ?? 'chromium';
@@ -33,6 +33,8 @@ async function open(name: BrowserName): Promise<{ page: Page; close: () => Promi
     if (path === '/vendor/react.js') return route.fulfill({ contentType: 'text/javascript', body: REACT });
     const vendored = VENDOR.get(path);
     if (vendored !== undefined) return route.fulfill({ contentType: 'text/javascript', body: reactModule(vendored) });
+    const site = siteModule(path);
+    if (site !== null) return route.fulfill({ contentType: 'text/javascript', body: site });
     const file = join(DIST, path.replace(/^\//, ''));
     if (!file.startsWith(DIST)) return route.abort();
     try {

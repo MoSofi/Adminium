@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SITE_MODULES, siteModule } from './react-page.js';
 import { chromium, expect, firefox, test, webkit, type Page } from '@playwright/test';
 
 type BrowserName = 'chromium' | 'webkit' | 'firefox';
@@ -55,7 +56,10 @@ async function open(name: BrowserName): Promise<{ page: Page; close: () => Promi
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
   await page.route('http://kit.test/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>kit</title>' });
+    // The kit's loader checks a skin's pages with the site format (kit 1.3): its bare import is mapped to its `dist/`.
+    if (path === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>kit</title><script type="importmap">${JSON.stringify({ imports: SITE_MODULES })}</script>` });
+    const site = siteModule(path);
+    if (site !== null) return route.fulfill({ contentType: 'text/javascript', body: site });
     const file = join(DIST, path.replace(/^\//, ''));
     if (!file.startsWith(DIST)) return route.abort();
     try {
