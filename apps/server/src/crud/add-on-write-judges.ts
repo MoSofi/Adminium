@@ -15,12 +15,12 @@
 import type { AddOnInstallsKeeper } from '../apps/table-ref.js';
 import { chatOwnTable } from '../chat/transcripts.js';
 import { formsOwnTable } from '../forms/files.js';
-import { landingPagesTable } from '../landing/seal.js';
+import { landingPagesFormat, landingPagesTable } from '../landing/seal.js';
 import { leadsOwnTable } from '../leads/installs.js';
 import { reviewTableKind } from '../reviews/tables.js';
 import type { WriteServiceOptions } from './write-service.js';
 
-export function addOnWriteJudges(installs: Pick<AddOnInstallsKeeper, 'fresh' | 'current'> & Partial<Pick<AddOnInstallsKeeper, 'recent'>>): Required<Pick<WriteServiceOptions, 'ownRecords' | 'sealedRecords' | 'landingPages' | 'reviewTables' | 'oneRow'>> {
+export function addOnWriteJudges(installs: Pick<AddOnInstallsKeeper, 'fresh' | 'current'> & Partial<Pick<AddOnInstallsKeeper, 'recent'>>): Required<Pick<WriteServiceOptions, 'ownRecords' | 'sealedRecords' | 'landingPages' | 'landingFormat' | 'reviewTables' | 'oneRow'>> {
   return {
     // A forms add-on's answers and their files, a chat add-on's own tables, and an add-on's people found and its
     // fields' sources (the engine writes them as a person is kept, told and erased, `leads/`): written by Adminium alone.
@@ -37,6 +37,8 @@ export function addOnWriteJudges(installs: Pick<AddOnInstallsKeeper, 'fresh' | '
     },
     // A landing pages add-on's pages: what `ownRecords` read on this write is asked again, else what is installed is read now.
     landingPages: async (connectionId, tableId, askedJustNow) => landingPagesTable(askedJustNow === true ? installs.current() : await installs.fresh(), connectionId, tableId),
+    // The format its install writes in, asked of what the seal's own question read a moment before.
+    landingFormat: async (connectionId, tableId) => landingPagesFormat(installs.current(), connectionId, tableId),
     // A reviews add-on's tables: a person moderates a review, one at a time; the totals move with it.
     reviewTables: async (connectionId, tableId, askedJustNow) => reviewTableKind(askedJustNow === true ? installs.current() : await installs.fresh(), connectionId, tableId),
     // An app's or an add-on's settings table, and any table its settings are read from: one row, whoever writes.

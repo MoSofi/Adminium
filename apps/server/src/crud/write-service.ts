@@ -94,6 +94,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { columnGranted, refuseUngrantedColumns } from '../connections/privileges.js';
 import { getPrincipal } from '../rbac/principal.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
+import type { LandingFormat } from '../landing/format.js';
 import { landingSlugLockName, sealLandingWrite, slugTakenRefusal } from '../landing/seal.js';
 import { applyTotals, engineReviewValues, hiddenHasReason, recountTotals, refusePersonReviewWrite, staffReviewValues, type ReviewTables } from '../reviews/tables.js';
 import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
@@ -2070,6 +2071,12 @@ export interface WriteServiceOptions {
    */
   landingPages?: ((connectionId: string, tableId: string, askedJustNow?: boolean) => Promise<boolean>) | undefined;
   /**
+   * The format the install that owns a landing pages table writes its pages
+   * in (`landing/format.ts`): at 2 the seal converts a version 1 write and
+   * holds a publish to the site format. Without it, every table is format 1.
+   */
+  landingFormat?: ((connectionId: string, tableId: string) => Promise<LandingFormat>) | undefined;
+  /**
    * Whether a table is a reviews add-on's reviews or totals (`reviews/tables.ts`):
    * a person creates neither, changes a review's state, hide reason and reply
    * alone and one at a time, and every change of a review's state moves the
@@ -2515,6 +2522,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       values,
       stored,
       assistant: context.request?.assistantVia != null,
+      format: (await opts.landingFormat?.(target.connectionId, target.table.id)) ?? 1,
       now: () => (column === undefined ? new Date().toISOString() : renderNow(column, new Date())),
       slugTaken: async (slug, own) => {
         judged = { slug, own };
