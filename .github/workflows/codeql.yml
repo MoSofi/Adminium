@@ -13,7 +13,9 @@ on:
     - cron: '30 5 * * 1'
 
 concurrency:
-  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  # The event is in the group so a late scheduled run never cancels a push run
+  # on the same branch (GitHub can start a cron hours late).
+  group: codeql-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
