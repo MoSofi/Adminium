@@ -7,7 +7,7 @@
 | `references/manifest/overview.md` | Manifest spec | 1611 |
 | `references/manifest/a-small-app-manifest.md` | A small app manifest | 1478 |
 | `references/manifest/conventions.md` | Conventions | 1241 |
-| `references/manifest/identity.md` | Identity | 2105 |
+| `references/manifest/identity.md` | Identity | 2267 |
 | `references/manifest/compatibility.md` | Compatibility | 1783 |
 | `references/manifest/capabilities.md` | Capabilities | 928 |
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
