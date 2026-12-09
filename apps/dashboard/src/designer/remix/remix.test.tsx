@@ -154,7 +154,10 @@ describe('a remix where the Designer does not run', () => {
   it('says where a remix is made, with the command that makes one', () => {
     wrap(<RemixNeedsDesigner template={PIZZERIA} openInDesigner="adminium://remix" />);
     expect(screen.getByText('Remix needs Adminium Designer')).toBeTruthy();
-    expect(screen.getByText(remixCommand(PIZZERIA))).toBeTruthy();
+    const command = document.querySelector('code');
+    expect(command?.textContent).toBe(remixCommand(PIZZERIA));
+    // It wraps only between words: the template's name never breaks at its "-".
+    expect(Array.from(command?.querySelectorAll('span.whitespace-nowrap') ?? [], (word) => word.textContent)).toEqual(['adminium', 'new', 'my-site', '--from', 'template-pizzeria@1.2.0']);
     expect(remixCommand(PIZZERIA)).toBe('adminium new my-site --from template-pizzeria@1.2.0');
     expect(screen.getByRole('link', { name: 'Open in Adminium Designer' }).getAttribute('href')).toBe('adminium://remix');
   });

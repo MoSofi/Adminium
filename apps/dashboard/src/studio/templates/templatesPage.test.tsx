@@ -100,6 +100,7 @@ describe('Studio › Templates', () => {
     const cafe = screen.getByRole('article', { name: 'Corner Café' });
     expect(within(cafe).getByText('Published by Halden Studio, reviewed and approved by Adminium')).toBeTruthy();
     expect(within(cafe).queryByRole('link', { name: /Live demo/ })).toBeNull();
+    expect(within(cafe).getByRole('button', { name: 'Remix' })).toBeTruthy();
     expect(screen.queryByText('Remix needs Adminium Designer')).toBeNull();
   });
 
@@ -128,9 +129,14 @@ describe('Studio › Templates', () => {
     renderPage(opts);
     const pizza = await screen.findByRole('article', { name: 'Pizzeria' });
     expect(within(pizza).getByText('Remix needs Adminium Designer')).toBeTruthy();
-    expect(within(pizza).getByText('adminium new my-site --from template-pizzeria@1.0.0')).toBeTruthy();
+    expect(within(pizza).getByText((_, el) => el?.tagName === 'CODE' && el.textContent === 'adminium new my-site --from template-pizzeria@1.0.0')).toBeTruthy();
     expect(within(pizza).queryByRole('button', { name: 'Remix' })).toBeNull();
     expect(within(pizza).getByRole('link', { name: /Live demo/ })).toBeTruthy();
+    // No demo and no Remix: the card ends at its note, with no divider over an empty row.
+    const cafe = screen.getByRole('article', { name: 'Corner Café' });
+    expect(within(cafe).queryByRole('link')).toBeNull();
+    expect(cafe.querySelector('.border-t')).toBeNull();
+    expect(pizza.querySelector('.border-t')).not.toBeNull();
   });
 
   it('says the list is off, and turns it on', async () => {

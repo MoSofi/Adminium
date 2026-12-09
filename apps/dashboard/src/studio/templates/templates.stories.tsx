@@ -13,7 +13,8 @@ import { TemplateCard } from './TemplatesPage.js';
 import type { ListedTemplate } from './templatesApi.js';
 
 // Plain CSF objects: Storybook needs no types, and the dashboard does not depend on Storybook.
-const meta = { title: 'Studio/Templates' };
+// `TemplatesGrid` is the stories' helper, not a story of its own.
+const meta = { title: 'Studio/Templates', excludeStories: ['TemplatesGrid'] };
 export default meta;
 
 const SAMPLES: readonly ListedTemplate[] = [

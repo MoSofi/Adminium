@@ -5,7 +5,7 @@
  * that says where a remix is made, with the command that makes one in a new
  * project and, where the page is given one, the link that opens the Designer.
  */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CopyPlus, ExternalLink, LoaderCircle } from 'lucide-react';
@@ -25,8 +25,16 @@ export function RemixNeedsDesigner({ template, openInDesigner }: { template: Pic
     <div role="note" className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-4">
       <p className="m-0 text-[13.5px] font-bold text-fg">{t('designer:remix.needsDesigner', 'Remix needs Adminium Designer')}</p>
       <p className="m-0 text-[12.5px] leading-normal text-fg-muted">{t('designer:remix.needsDesignerLine', 'A remix makes {name} your own site, to change in Adminium Designer. This server doesn’t run it: start one from a project on your computer.', { name: template.name })}</p>
-      <code dir="ltr" className="adm-always-dark block whitespace-pre-wrap break-all rounded-[10px] bg-bg px-3 py-2.5 text-start font-mono text-[11.5px] leading-normal text-fg">
-        {remixCommand(template)}
+      {/* It wraps only between words: each word stays whole (a name broken at its "-" reads as two), and one too long to fit scrolls. */}
+      <code dir="ltr" className="adm-always-dark block overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-bg px-3 py-2.5 text-start font-mono text-[11.5px] leading-normal text-fg">
+        {remixCommand(template)
+          .split(' ')
+          .map((word, i) => (
+            <Fragment key={i}>
+              {i === 0 ? null : ' '}
+              <span className="whitespace-nowrap">{word}</span>
+            </Fragment>
+          ))}
       </code>
       {openInDesigner === undefined ? null : (
         <a href={openInDesigner} className={`${PRIMARY} self-start`}>

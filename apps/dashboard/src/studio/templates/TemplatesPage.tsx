@@ -76,16 +76,20 @@ export function TemplateCard({ template, canRemix }: TemplateCardProps): ReactNo
             <RemixNeedsDesigner template={siteTemplateOf(template)} />
           </div>
         )}
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          {template.demo === undefined ? null : (
-            <a href={template.demo} target="_blank" rel="noopener noreferrer" className={BTN_SEC}>
-              <ExternalLink aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-              {t('studio:templates.demo', 'Live demo')}
-              <span className="sr-only"> {t('studio:templates.newTab', '(opens in a new tab)')}</span>
-            </a>
-          )}
-          {canRemix ? <RemixTemplateAction template={siteTemplateOf(template)} /> : null}
-        </div>
+        {/* No demo and no Remix: no row (a divider over nothing). */}
+        {template.demo === undefined && !canRemix ? null : (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            {template.demo === undefined ? null : (
+              <a href={template.demo} target="_blank" rel="noopener noreferrer" className={BTN_SEC}>
+                {/* An "opens elsewhere" arrow points up and out in either direction: it never mirrors. */}
+                <ExternalLink aria-hidden="true" className="size-3.5" />
+                {t('studio:templates.demo', 'Live demo')}
+                <span className="sr-only"> {t('studio:templates.newTab', '(opens in a new tab)')}</span>
+              </a>
+            )}
+            {canRemix ? <RemixTemplateAction template={siteTemplateOf(template)} /> : null}
+          </div>
+        )}
       </div>
     </article>
   );
