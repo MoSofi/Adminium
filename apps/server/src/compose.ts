@@ -4263,6 +4263,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   () => createSiteTools({ root, version: APP_VERSION, attachments: designerAttachments }, session.appKey),
                 ),
         });
+        // A start template where sites are off is never offered: said once at boot, so the operator learns why.
+        if (env.ADMINIUM_DESIGNER_START_TEMPLATE !== undefined && !env.ADMINIUM_EXPERIMENTAL_SITES) {
+          app.log.warn('ADMINIUM_DESIGNER_START_TEMPLATE is set, but sites are off (ADMINIUM_EXPERIMENTAL_SITES): its Remix card is not offered.');
+        }
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
         if (startPromptText !== null) {
           const retry = createStartPromptRetry({ meta, designer, connections: aiConnections, prompt: startPromptText, log: (message, error) => app.log.warn({ err: error }, message) });
