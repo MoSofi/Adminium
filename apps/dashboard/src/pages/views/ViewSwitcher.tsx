@@ -26,6 +26,7 @@ import {
   ModalHeader,
 } from '@adminium/ui';
 
+import { useCommonWords } from '../../i18n/commonWords.js';
 import { t } from '../../i18n/t.js';
 import type { SavedView } from './viewsApi.js';
 
@@ -126,6 +127,8 @@ export function ViewSwitcher({
   onDelete,
   onSetDefault,
 }: ViewSwitcherProps): ReactNode {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   const [saveOpen, setSaveOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<SavedView | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedView | null>(null);

@@ -25,6 +25,14 @@
   },
   "history": [
     {
+      "when": "2026-12-09",
+      "by": "loading the `projectAction` and `views` groups of `common` (a page's project actions and saved views, read only by the page screens) with those screens, in `en-us/common-deferred`",
+      "from": 261005,
+      "measured": "259,743 bytes (253.7 KiB gz), down from 260,027 measured on the same tree without the move: 284 bytes gz out of the entry. The ratchet is NOT lowered (it stays 261,005): the margin is 1,262 bytes, and lowering it would put a local build under the 1,024 it keeps against CI's own measurement.",
+      "why": "The 2026-12-08 margin of 977 bytes, after the release's last commits, was under the 1,024 a local build keeps. Attributed through the entry's source map before and after: `en-us/common.js` 12,915 -> 12,024 raw; `namespaces.js` +24, `deferred-counts.js` +25; nothing else moved. The readers are PageCrudBinding, PageRecordBinding, ViewSwitcher and projectActions, each now waiting with `useCommonWords()`; the server reads neither group (`views.layout.items` in its page saver is a config path, not a key).",
+      "cost": "The words come in the chunk the other deferred groups of `common` already share, fetched once just after the first paint; no new request."
+    },
+    {
       "when": "2026-12-08",
       "by": "loading the `settings` group of `common` (the server defaults, the notification settings and the languages and translations screens, all lazy) with its screens, in `en-us/common-deferred`",
       "from": 261005,

@@ -373,38 +373,6 @@ export default {
     "done": "Change undone",
     "failed": "Could not undo this change"
   },
-  "projectAction": {
-    "done": "{label}: done",
-    "failed": "{label} did not finish",
-    "menu": "Actions",
-    "run": "Run",
-    "selected": "{count, plural, one {# record} other {# records}}"
-  },
-  "views": {
-    "baseView": "All records",
-    "menuLabel": "Saved views",
-    "saveAs": "Save current as view…",
-    "updateActive": "Update “{name}”",
-    "rename": "Rename…",
-    "setDefault": "Set as default",
-    "delete": "Delete…",
-    "saveTitle": "Save view",
-    "save": "Save view",
-    "renameTitle": "Rename view",
-    "saveName": "Save name",
-    "nameLabel": "View name",
-    "namePlaceholder": "e.g. Active this month",
-    "nameRequired": "Enter a name for this view.",
-    "saveFailed": "Could not save the view.",
-    "deleteTitle": "Delete view",
-    "deleteBody": "This removes the saved view. Your data is not affected.",
-    "deletePrompt": "Type the view name to confirm",
-    "deleteConfirm": "Delete view",
-    "savedToast": "View “{name}” saved.",
-    "updatedToast": "View “{name}” updated.",
-    "defaultToast": "“{name}” is now the default view.",
-    "deletedToast": "View “{name}” deleted."
-  },
   "theme": {
     "toLight": "Light mode",
     "toDark": "Dark mode"

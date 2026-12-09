@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -1901,5 +1901,37 @@ export default {
         "intlHelp": "Formatting rules decide how numbers, dates and plurals behave. Pick the closest language that already has them — it does not have to match your language code."
       }
     }
+  },
+  "projectAction": {
+    "done": "{label}: done",
+    "failed": "{label} did not finish",
+    "menu": "Actions",
+    "run": "Run",
+    "selected": "{count, plural, one {# record} other {# records}}"
+  },
+  "views": {
+    "baseView": "All records",
+    "menuLabel": "Saved views",
+    "saveAs": "Save current as view…",
+    "updateActive": "Update “{name}”",
+    "rename": "Rename…",
+    "setDefault": "Set as default",
+    "delete": "Delete…",
+    "saveTitle": "Save view",
+    "save": "Save view",
+    "renameTitle": "Rename view",
+    "saveName": "Save name",
+    "nameLabel": "View name",
+    "namePlaceholder": "e.g. Active this month",
+    "nameRequired": "Enter a name for this view.",
+    "saveFailed": "Could not save the view.",
+    "deleteTitle": "Delete view",
+    "deleteBody": "This removes the saved view. Your data is not affected.",
+    "deletePrompt": "Type the view name to confirm",
+    "deleteConfirm": "Delete view",
+    "savedToast": "View “{name}” saved.",
+    "updatedToast": "View “{name}” updated.",
+    "defaultToast": "“{name}” is now the default view.",
+    "deletedToast": "View “{name}” deleted."
   }
 } as const;

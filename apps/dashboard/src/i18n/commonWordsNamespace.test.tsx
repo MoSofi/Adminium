@@ -128,6 +128,11 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   // Two sign-in screens (`slipCode`, `confirmPerson`), each a lazy route of its own.
   'auth/SlipCodePage.tsx': [],
   'auth/ConfirmPersonPage.tsx': [],
+  // A page's saved views and project actions (`views`, `projectAction`): each binding, the switcher and the actions wait.
+  'pages/PageCrudBinding.tsx': [],
+  'pages/PageRecordBinding.tsx': [],
+  'pages/projectActions.tsx': [],
+  'pages/views/ViewSwitcher.tsx': [],
   'pages/dashboard-builder/DashboardBuilder.tsx': [
     'pages/dashboard-builder/BuilderGrid.tsx',
     'pages/dashboard-builder/ConfigInspector.tsx',
