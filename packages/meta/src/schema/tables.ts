@@ -89,6 +89,19 @@ export interface AdminiumHoldsTable {
   liftedAt: number | null;
 }
 
+/** A landing page's version 1 copy, kept when its install's pages moved to the site format (0162). */
+export interface AdminiumLandingV1Table {
+  id: string;
+  /** The landing pages add-on's install (`adminium_manifests.id`). */
+  installId: string;
+  /** The page row's key, as text. */
+  rowKey: string;
+  /** The draft and the published copy as they were stored, as JSON text; null where the row held none. */
+  draft: string | null;
+  published: string | null;
+  copiedAt: number;
+}
+
 /** A package's bytes as told to the server's operator, and the operator's verdict on them (0156). */
 export interface AdminiumPackageReviewsTable {
   id: string;
@@ -3200,6 +3213,7 @@ export interface MetaDB {
   adminium_read_log: AdminiumReadLogTable;
   adminium_holds: AdminiumHoldsTable;
   adminium_package_reviews: AdminiumPackageReviewsTable;
+  adminium_landing_v1: AdminiumLandingV1Table;
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
@@ -3490,4 +3504,5 @@ export const META_TABLE_NAMES = [
   'adminium_legal_texts',
   'adminium_legal_imports',
   'adminium_outbox_day_counts',
+  'adminium_landing_v1',
 ] as const satisfies readonly (keyof MetaDB)[];

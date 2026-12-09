@@ -228,6 +228,8 @@ export const ID_PREFIXES = {
   ccf: 'adminium_consent_confirmations',
   // wave 0161 — a published, locked set of an install's (or the server's) legal texts.
   lgv: 'adminium_legal_versions',
+  // wave 0162 — a landing page's version 1 copy, kept when its install's pages move to the site format.
+  lv1: 'adminium_landing_v1',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;
