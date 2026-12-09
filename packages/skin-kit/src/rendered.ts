@@ -102,6 +102,14 @@ export function renderedProblems(root: Document | Element, profile: ReviewProfil
   const strict: FindingLevel = profile === 'catalog' ? 'must-fix' : 'should-fix';
   const out: ReviewFinding[] = [];
   const scope = 'documentElement' in root ? root.documentElement : root;
+  // What the CSS filter left out of the skin this page wears: a rule the maker wrote that no shopper sees.
+  const leftOut = (scope.ownerDocument as unknown as Record<symbol, unknown>)[Symbol.for('adminium.skin.cssLeftOut')];
+  if (Array.isArray(leftOut)) {
+    for (const one of leftOut.slice(0, 30) as { slot?: unknown; where?: unknown; property?: unknown; reason?: unknown }[]) {
+      const where = `css › slot ${String(one.slot ?? '?')} › ${String(one.where ?? '')}${one.property === undefined ? '' : ` › ${String(one.property)}`}`;
+      out.push({ level: 'must-fix', code: 'css-left-out', where, words: `this browser leaves it out of the skin: ${String(one.reason ?? '')}. Rewrite it as the kit keeps it, or take it out` });
+    }
+  }
   for (const frame of Array.from(scope.querySelectorAll<HTMLElement>('[data-kit-slot]'))) {
     const slot = frame.getAttribute('data-kit-slot') ?? '?';
     const box = frame.getBoundingClientRect();

@@ -28,6 +28,27 @@ test('kit 1.2: a token-only pattern and a softened box are kept', async ({}, inf
   expect(sheetText).toMatch(/opacity: 0\.8/);
 });
 
+test('a container or media width in rem or em is kept, written in pixels', async ({}, info) => {
+  const css = '@container shop (max-width: 40rem){.bar{padding-block:8px}}@container shop (min-width: 64em) and (max-width: 90rem){.bar{gap:12px}}@media (max-width: 48rem){.bar{gap:4px}}.bar{scroll-margin-block-start:64px}';
+  const { dropped, sheetText } = await filterInBrowser({ header: css }, context, browserOf(info));
+  expect(dropped, JSON.stringify(dropped, null, 1)).toEqual([]);
+  expect(sheetText).toMatch(/@container shop \(max-width: 640px\)/);
+  expect(sheetText).toMatch(/@container shop \(min-width: 1024px\) and \(max-width: 1440px\)/);
+  expect(sheetText).toMatch(/@media \(max-width: 768px\)/);
+  expect(sheetText).toContain('scroll-margin-block-start');
+});
+
+test('what a skin may not write is left out, each with what to write instead', async ({}, info) => {
+  const css = '.a{box-shadow:0 0 0 3px var(--accent)}.b:visited{color:var(--fg)}.c:lang(ar){margin-inline-start:4px}.d{clip-path:circle(50%)}.e{background:linear-gradient(var(--accent),var(--bg));color:var(--fg)}';
+  const { dropped } = await filterInBrowser({ header: css }, context, browserOf(info));
+  const reasons = dropped.map((d) => d.reason).join('\n');
+  expect(reasons).toContain('a focus ring is the kit\'s own');
+  expect(reasons).toContain(':visited is never kept');
+  expect(reasons).toContain('write logical properties');
+  expect(reasons).toContain('clip-path is not kept');
+  expect(reasons).toContain('a gradient goes in background-image');
+});
+
 for (const attack of HOSTILE_CSS) {
   test(`T08b: ${attack.name}`, async ({}, info) => {
     const { sheetText } = await filterInBrowser({ header: attack.css }, context, browserOf(info));

@@ -177,6 +177,9 @@ function writeTokens(style: CSSStyleDeclaration, theme: Readonly<Record<string, 
   if (theme['--radius-block'] === undefined) style.setProperty('--radius-block', RADIUS_BLOCK_DERIVED);
 }
 
+/** Where a page keeps what the CSS filter left out of the skin it wears (a list of `Dropped`), on its document. */
+export const SKIN_LEFT_OUT = Symbol.for('adminium.skin.cssLeftOut');
+
 /**
  * Apply a loaded skin to the page: its tokens, its sheet, its faces. Returns a
  * function that takes it all off again (a skin that disappears from the
@@ -215,6 +218,8 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
 
   const root = doc.documentElement;
   root.setAttribute('data-kit-skin', loaded.config.key);
+  // What the filter left out of the skin's CSS, kept on the document for a look check run in this page (`renderedProblems`).
+  (doc as unknown as Record<symbol, unknown>)[SKIN_LEFT_OUT] = loaded.report.css.slice(0, 60);
   const before = doc.adoptedStyleSheets;
   doc.adoptedStyleSheets = [...before, tokenSheet, loaded.sheet];
 
@@ -236,6 +241,7 @@ export function applySkin(loaded: LoadedSkin, options: ApplyOptions = {}): () =>
   }
   return () => {
     root.removeAttribute('data-kit-skin');
+    delete (doc as unknown as Record<symbol, unknown>)[SKIN_LEFT_OUT];
     doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((sheet) => sheet !== tokenSheet && sheet !== loaded.sheet);
     for (const font of faces) doc.fonts.delete(font);
   };

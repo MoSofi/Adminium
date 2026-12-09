@@ -84,11 +84,33 @@ function splitSelectors(text: string): string[] {
   return out;
 }
 
+/** Why a selector the kit doesn't keep is left out, in words that say what to write instead. */
+export function selectorHint(selector: string): string {
+  if (/:visited\b/.test(selector)) return ':visited is never kept: it would tell which pages a shopper has seen';
+  if (/:(lang|dir)\(/.test(selector)) return ':lang() and :dir() are not kept: write logical properties (margin-inline-start…), which follow the page\'s direction by themselves';
+  return 'a selector reaches outside the skin\'s own classes';
+}
+
+/** Properties a maker reaches for that the kit never keeps, with why. */
+const PROPERTY_HINTS: Readonly<Record<string, string>> = {
+  'clip-path': 'clip-path is not kept: it could hide the shop\'s own parts (round corners with border-radius tokens)',
+  mask: 'a mask is not kept: it could hide the shop\'s own parts',
+  'mask-image': 'a mask is not kept: it could hide the shop\'s own parts',
+};
+
 // ── conditions ───────────────────────────────────────────────────────────────
 
-const FEATURE = '\\((?:(?:min|max)-width:\\s*\\d{1,4}px|prefers-reduced-motion:\\s*(?:reduce|no-preference))\\)';
+/** A width a condition may ask: whole pixels, or `rem`/`em` (read at 16px each, as the kit writes it back). */
+const WIDTH = '\\d{1,4}px|\\d{1,3}(?:\\.\\d{1,3})?r?em';
+const FEATURE = `\\((?:(?:min|max)-width:\\s*(?:${WIDTH})|prefers-reduced-motion:\\s*(?:reduce|no-preference))\\)`;
 const CONDITION_RE = new RegExp(`^${FEATURE}(?:\\s+and\\s+${FEATURE})*$`);
-const WIDTH_CONDITION_RE = /^\((?:min|max)-width:\s*\d{1,4}px\)(?:\s+and\s+\((?:min|max)-width:\s*\d{1,4}px\))*$/;
+const WIDTH_FEATURE = `\\((?:min|max)-width:\\s*(?:${WIDTH})\\)`;
+const WIDTH_CONDITION_RE = new RegExp(`^${WIDTH_FEATURE}(?:\\s+and\\s+${WIDTH_FEATURE})*$`);
+
+/** A condition with every `rem`/`em` width written in pixels, at 16px each: the sheet the kit builds speaks pixels only. */
+export function conditionInPixels(text: string): string {
+  return text.replace(/(\d{1,3}(?:\.\d{1,3})?)r?em\b/g, (_m, n: string) => `${String(Math.round(Number(n) * 16 * 1000) / 1000)}px`);
+}
 
 // ── properties and values ────────────────────────────────────────────────────
 
@@ -175,6 +197,12 @@ const PROPERTIES: Readonly<Record<string, Category>> = {
   'outline-style': 'plain',
   'outline-color': 'color',
   'outline-offset': 'length',
+  'scroll-margin-block': 'length',
+  'scroll-margin-block-start': 'length',
+  'scroll-margin-block-end': 'length',
+  'scroll-margin-inline': 'length',
+  'scroll-margin-inline-start': 'length',
+  'scroll-margin-inline-end': 'length',
   color: 'color',
   background: 'color',
   'background-color': 'color',
@@ -504,11 +532,11 @@ export function valueProblem(property: string, value: string, context: FilterCon
   }
   if (category === 'content') return v === '""' || v === 'none' || v === "''" ? (/::(before|after)$/.test(selector.trim()) ? null : 'content is only for ::before and ::after') : 'content is only ""';
   if (category === 'face') return /^var\(--font-(display|heading|text|mono)\)$/.test(v) ? null : 'font-family is var(--font-display|heading|text|mono)';
-  if (category === 'shadow') return v === 'none' || /^var\(--shadow(-md|-lg)?\)$/.test(v) ? null : `${property} is none or var(--shadow), var(--shadow-md), var(--shadow-lg)`;
+  if (category === 'shadow') return v === 'none' || /^var\(--shadow(-md|-lg)?\)$/.test(v) ? null : `${property} is none or var(--shadow), var(--shadow-md), var(--shadow-lg): a shadow of the skin's own is left out (a focus ring is the kit's own, an outline in var(--focus-ring))`;
   if (property === 'z-index') return v === 'auto' || (/^\d{1,2}$/.test(v) && Number(v) <= 10) ? null : 'z-index is 0 to 10';
   const forbidden = FORBIDDEN_VALUES[property];
   if (forbidden !== undefined && forbidden.has(v.toLowerCase())) return `${property}: ${v} isn't allowed`;
-  if (property === 'background' && !(/^var\(--[a-z0-9-]+\)$/.test(v) || v === 'transparent' || v === 'none')) return 'background is one colour token';
+  if (property === 'background' && !(/^var\(--[a-z0-9-]+\)$/.test(v) || v === 'transparent' || v === 'none')) return 'background is one colour token: a gradient goes in background-image, made of tokens, and text is never painted with one';
   if (category === 'grid' && property === 'grid-template-areas') {
     const strings = v.match(/"[^"]*"/g) ?? [];
     if (v !== 'none' && (strings.length === 0 || strings.join(' ') !== v.replace(/\s+/g, ' ') || strings.some((s) => !AREAS_STRING_RE.test(s)))) return 'grid-template-areas is rows of area names';
@@ -672,7 +700,7 @@ function readDeclarations(style: CSSStyleDeclaration, slot: string, where: strin
       continue;
     }
     if (PROPERTIES[property] === undefined) {
-      dropped.push({ slot, where, property, reason: /left|right|top|bottom|float|clear/.test(property) ? 'a physical side: use the logical property' : 'is not a property a skin may set' });
+      dropped.push({ slot, where, property, reason: /left|right|top|bottom|float|clear/.test(property) ? 'a physical side: use the logical property' : (PROPERTY_HINTS[property] ?? 'is not a property a skin may set') });
       continue;
     }
     const value = style.getPropertyValue(property);
@@ -719,7 +747,7 @@ export function filterSlotCss(slot: string, text: string, context: FilterContext
         }
         const selectors = splitSelectors(rule.selectorText).map((s) => rewriteSelector(slot, s));
         if (selectors.some((s) => s === null)) {
-          dropped.push({ slot, where, reason: 'a selector reaches outside the skin\'s own classes' });
+          dropped.push({ slot, where, reason: selectorHint(rule.selectorText) });
           continue;
         }
         const declarations = readDeclarations(rule.style, slot, where, context, dropped, rule.selectorText, motionWelcome);
@@ -732,7 +760,7 @@ export function filterSlotCss(slot: string, text: string, context: FilterContext
           dropped.push({ slot, where: `@media ${text}`, reason: 'a media query asks only for width or reduced motion' });
           continue;
         }
-        visit(rule.cssRules, { kind: 'media', text }, /prefers-reduced-motion:\s*no-preference/.test(text));
+        visit(rule.cssRules, { kind: 'media', text: conditionInPixels(text) }, /prefers-reduced-motion:\s*no-preference/.test(text));
         continue;
       }
       const container = globalThis.CSSContainerRule !== undefined && rule instanceof CSSContainerRule ? rule : null;
@@ -743,7 +771,7 @@ export function filterSlotCss(slot: string, text: string, context: FilterContext
           dropped.push({ slot, where: `@container ${container.conditionText}`, reason: `a container query asks ${context.container} for its width only` });
           continue;
         }
-        visit(container.cssRules, { kind: "container", text: `${name} ${query}` }, false);
+        visit(container.cssRules, { kind: "container", text: `${name} ${conditionInPixels(query)}` }, false);
         continue;
       }
       dropped.push({ slot, where: rule.cssText.slice(0, 60), reason: 'only style rules, @media and @container are kept' });

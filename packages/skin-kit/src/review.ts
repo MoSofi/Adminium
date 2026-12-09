@@ -403,7 +403,8 @@ export async function reviewSkin(contract: SkinContract, pkg: SkinFiles, options
     if (bytes !== undefined) sheets[slot] = new TextDecoder().decode(bytes);
   }
   if (Object.keys(sheets).length > 0) {
-    if ((options.browsers ?? []).length === 0) add('note', 'css-unchecked', 'css', 'the CSS wasn\'t read in a browser here; `adminium skin check --browsers` or the catalog\'s check does');
+    // Unread, a rule a shopper's browser leaves out (a whole phone layout, say) would go unsaid: said plainly, not as a note.
+    if ((options.browsers ?? []).length === 0) add('should-fix', 'css-unchecked', 'css', 'the CSS wasn\'t read in a browser here, so what a shopper\'s browser would leave out of it is not listed: install Playwright\'s Chromium and WebKit (npx playwright install chromium webkit) and check again');
     for (const browser of options.browsers ?? []) {
       const { dropped } = await filterInBrowser(sheets, { container: contract.container, appColors: Object.keys(contract.derived ?? {}) }, browser);
       cssCheckedIn.push(browser);
