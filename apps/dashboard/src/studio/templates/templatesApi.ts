@@ -28,6 +28,8 @@ export interface ListedTemplate {
   page: string;
   /** Its live demo, when it has one. */
   demo?: string;
+  /** It came with this Adminium: shown because adminium.dev's list can't be read here. */
+  bundled: boolean;
 }
 
 export interface TemplatesList {

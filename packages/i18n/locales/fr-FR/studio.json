@@ -8025,6 +8025,7 @@
     "emptyBody": "Les modèles examinés et approuvés par Adminium apparaîtront ici.",
     "listLabel": "Modèles",
     "stale": "adminium.dev est injoignable : voici la liste conservée auparavant.",
+    "bundled": "La liste d’adminium.dev ne peut pas être lue ici : voici les modèles fournis avec Adminium.",
     "unreachable": "adminium.dev est injoignable, et aucune liste n’est encore conservée ici.",
     "cantTurnOn": "La liste n’a pas pu être activée"
   },

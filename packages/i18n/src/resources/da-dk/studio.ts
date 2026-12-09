@@ -8035,6 +8035,7 @@ export default {
     "emptyBody": "Skabeloner, som Adminium har gennemgået og godkendt, vises her.",
     "listLabel": "Skabeloner",
     "stale": "adminium.dev kunne ikke nås: dette er listen, der blev gemt tidligere.",
+    "bundled": "Listen fra adminium.dev kan ikke læses her, så dette er de skabeloner, der fulgte med Adminium.",
     "unreachable": "adminium.dev kunne ikke nås, og der er endnu ingen gemt liste her.",
     "cantTurnOn": "Listen kunne ikke slås til"
   },

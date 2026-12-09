@@ -8025,6 +8025,7 @@
     "emptyBody": "经 Adminium 审核并批准的模板将显示在这里。",
     "listLabel": "模板",
     "stale": "无法连接 adminium.dev：这是之前保存的列表。",
+    "bundled": "此处无法读取 adminium.dev 的列表，以下是随 Adminium 附带的模板。",
     "unreachable": "无法连接 adminium.dev，此处也还没有保存的列表。",
     "cantTurnOn": "无法开启列表"
   },

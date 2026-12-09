@@ -18,9 +18,9 @@ const meta = { title: 'Studio/Templates', excludeStories: ['TemplatesGrid'] };
 export default meta;
 
 const SAMPLES: readonly ListedTemplate[] = [
-  { key: 'template-pizzeria', version: '1.0.0', name: { en: 'Pizzeria' }, tagline: { en: 'A menu from a table, opening hours and a booking request.' }, author: { name: 'Adminium' }, languages: ['en', 'de'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-pizzeria/', demo: 'https://demo.adminium.dev/template-pizzeria/' },
-  { key: 'template-salon', version: '1.2.0', name: { en: 'Salon' }, tagline: { en: 'Services with prices, a team page and appointment requests.' }, author: { name: 'Adminium' }, languages: ['en'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-salon/', demo: 'https://demo.adminium.dev/template-salon/' },
-  { key: 'template-corner-cafe', version: '1.0.0', name: { en: 'Corner Café' }, tagline: { en: 'Collect a stamp with every cup. The tenth one is on us.' }, author: { name: 'Halden Studio' }, languages: ['en'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-corner-cafe/' },
+  { key: 'template-pizzeria', version: '1.0.0', name: { en: 'Pizzeria' }, tagline: { en: 'A menu from a table, opening hours and a booking request.' }, author: { name: 'Adminium' }, languages: ['en', 'de'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-pizzeria/', demo: 'https://demo.adminium.dev/template-pizzeria/', bundled: false },
+  { key: 'template-salon', version: '1.2.0', name: { en: 'Salon' }, tagline: { en: 'Services with prices, a team page and appointment requests.' }, author: { name: 'Adminium' }, languages: ['en'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-salon/', demo: 'https://demo.adminium.dev/template-salon/', bundled: false },
+  { key: 'template-corner-cafe', version: '1.0.0', name: { en: 'Corner Café' }, tagline: { en: 'Collect a stamp with every cup. The tenth one is on us.' }, author: { name: 'Halden Studio' }, languages: ['en'], shots: [], page: 'https://adminium.dev/marketplace/templates/template-corner-cafe/', bundled: false },
 ];
 
 export function TemplatesGrid({ canRemix }: { canRemix: boolean }): ReactNode {

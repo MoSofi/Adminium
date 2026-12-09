@@ -51079,6 +51079,10 @@
     "srcHash": "ebf976e3314f",
     "status": "mt"
   },
+  "studio.templates.bundled": {
+    "status": "mt",
+    "srcHash": "43fd9021fd09"
+  },
   "studio.templates.cantRead": {
     "status": "mt",
     "srcHash": "a2c8e5b6c47c"

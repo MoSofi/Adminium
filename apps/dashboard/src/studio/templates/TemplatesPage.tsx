@@ -14,7 +14,9 @@
  * The list is read fresh when the page opens; the server keeps it for
  * showing, and a remix reads the live list again. With the list switched off
  * the page says so, and offers to turn it on unless the environment keeps
- * network features off (then nothing here could).
+ * network features off (then nothing here could). Where the list can't be
+ * read (network features off, adminium.dev out of reach), the templates that
+ * came with this Adminium are listed, and the page says that is what they are.
  *
  * Only on a server with sites (`/system/info`'s `sites`); the list answers 404
  * otherwise.
@@ -123,7 +125,7 @@ export function TemplatesPage(): ReactNode {
         {t('studio:templates.loading', 'Reading the templates…')}
       </p>
     );
-  } else if (!data.enabled) {
+  } else if (!data.enabled && data.templates.length === 0) {
     body = (
       <div role="status" className="flex flex-col items-center gap-3.5 rounded-2xl border border-border bg-surface px-5 py-14 text-center shadow-card">
         <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-3 text-fg-muted">
@@ -159,10 +161,17 @@ export function TemplatesPage(): ReactNode {
     );
   }
 
+  // The list couldn't be read, and the templates that came with this Adminium stand in for it.
+  const bundled = data !== undefined && data.templates.length > 0 && data.templates.every((template) => template.bundled);
+
   return (
     <PageSurface width="page" className="flex flex-col gap-5">
       <PageActions title={t('studio:templates.title', 'Templates')} subtitle={data?.enabled === false ? undefined : t('studio:templates.note', 'Templates come from adminium.dev. Remixes are copies: they never get updates.')} />
-      {data?.refusal === null || data?.refusal === undefined || data.templates.length === 0 ? null : (
+      {bundled ? (
+        <Alert tone="info" title={t('studio:templates.bundled', 'adminium.dev’s list can’t be read here, so these are the templates that came with Adminium.')}>
+          {data.refusal}
+        </Alert>
+      ) : data?.refusal === null || data?.refusal === undefined || data.templates.length === 0 ? null : (
         <Alert tone="warn" title={t('studio:templates.stale', 'adminium.dev couldn’t be reached: this is the list kept from before.')}>
           {data.refusal}
         </Alert>

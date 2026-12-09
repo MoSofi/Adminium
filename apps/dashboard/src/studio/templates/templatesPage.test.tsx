@@ -26,6 +26,7 @@ const PIZZA: ListedTemplate = {
   shots: [{ src: 'https://adminium.dev/t/pizzeria.png', thumb: 'https://adminium.dev/t/pizzeria-thumb.png' }],
   page: 'https://adminium.dev/marketplace/templates/template-pizzeria/',
   demo: 'https://demo.adminium.dev/template-pizzeria/',
+  bundled: false,
 };
 const CAFE: ListedTemplate = { ...PIZZA, key: 'template-corner-cafe', name: { en: 'Corner Café' }, author: { name: 'Halden Studio' }, shots: [], demo: undefined } as unknown as ListedTemplate;
 
@@ -161,5 +162,15 @@ describe('Studio › Templates', () => {
     renderPage();
     expect(await screen.findByText('adminium.dev couldn’t be reached: this is the list kept from before.')).toBeTruthy();
     expect(screen.getByRole('article', { name: 'Pizzeria' })).toBeTruthy();
+  });
+
+  it('shows the templates that came with Adminium where the list can’t be read, and says they are those', async () => {
+    const bundled = { ...PIZZA, bundled: true };
+    listReply = { enabled: false, vetoed: true, fetchedAt: null, refusal: null, templates: [bundled] };
+    renderPage();
+    expect(await screen.findByText('adminium.dev’s list can’t be read here, so these are the templates that came with Adminium.')).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'Pizzeria' })).toBeTruthy();
+    expect(screen.queryByText(/makes no calls to the internet/)).toBeNull();
+    expect(screen.queryByText('adminium.dev couldn’t be reached: this is the list kept from before.')).toBeNull();
   });
 });

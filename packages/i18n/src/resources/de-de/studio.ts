@@ -8035,6 +8035,7 @@ export default {
     "emptyBody": "Von Adminium geprüfte und freigegebene Vorlagen erscheinen hier.",
     "listLabel": "Vorlagen",
     "stale": "adminium.dev war nicht erreichbar: Das ist die zuvor gespeicherte Liste.",
+    "bundled": "Die Liste von adminium.dev kann hier nicht gelesen werden. Das sind die Vorlagen, die mit Adminium geliefert wurden.",
     "unreachable": "adminium.dev war nicht erreichbar, und hier ist noch keine Liste gespeichert.",
     "cantTurnOn": "Die Liste konnte nicht eingeschaltet werden"
   },

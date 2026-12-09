@@ -8035,6 +8035,7 @@ export default {
     "emptyBody": "ستظهر هنا القوالب التي راجعتها Adminium ووافقت عليها.",
     "listLabel": "القوالب",
     "stale": "تعذّر الوصول إلى adminium.dev: هذه هي القائمة المحفوظة من قبل.",
+    "bundled": "تتعذّر قراءة قائمة adminium.dev هنا، لذا هذه هي القوالب التي جاءت مع Adminium.",
     "unreachable": "تعذّر الوصول إلى adminium.dev، ولا توجد قائمة محفوظة هنا بعد.",
     "cantTurnOn": "تعذّر تشغيل القائمة"
   },

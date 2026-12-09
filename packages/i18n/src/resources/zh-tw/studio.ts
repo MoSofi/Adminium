@@ -8035,6 +8035,7 @@ export default {
     "emptyBody": "經 Adminium 審查並核准的範本將顯示在這裡。",
     "listLabel": "範本",
     "stale": "無法連線 adminium.dev：這是先前保存的清單。",
+    "bundled": "此處無法讀取 adminium.dev 的清單，以下是隨 Adminium 附帶的範本。",
     "unreachable": "無法連線 adminium.dev，這裡也還沒有保存的清單。",
     "cantTurnOn": "無法開啟清單"
   },

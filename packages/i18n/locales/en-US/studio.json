@@ -8025,6 +8025,7 @@
     "emptyBody": "Templates reviewed and approved by Adminium will show here.",
     "listLabel": "Templates",
     "stale": "adminium.dev couldn’t be reached: this is the list kept from before.",
+    "bundled": "adminium.dev’s list can’t be read here, so these are the templates that came with Adminium.",
     "unreachable": "adminium.dev couldn’t be reached, and no list is kept here yet.",
     "cantTurnOn": "The list couldn’t be turned on"
   },

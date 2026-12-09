@@ -8035,6 +8035,7 @@ export default {
     "emptyBody": "Zde se zobrazí šablony, které Adminium zkontroloval a schválil.",
     "listLabel": "Šablony",
     "stale": "adminium.dev není dostupný: toto je dříve uložený seznam.",
+    "bundled": "Seznam z adminium.dev tu nelze načíst, proto jsou zde šablony dodané s Adminiem.",
     "unreachable": "adminium.dev není dostupný a zatím tu není uložený žádný seznam.",
     "cantTurnOn": "Seznam se nepodařilo zapnout"
   },
