@@ -1,6 +1,6 @@
-<!-- produced from apps/docs/src/content/docs/guides/apps/from-a-template.md § Forms become limited public creates; do not edit -->
+<!-- produced from apps/docs/src/content/docs/guides/apps/from-an-html-site.md § Forms become limited public creates; do not edit -->
 
-# A website template as a working app: Forms become limited public creates
+# An HTML site as a working app: Forms become limited public creates
 
 Each form writes to a table of its own: the contact form to `messages`, the newsletter form to
 `subscribers`. Its entry in `access.json` is a `POST` with `requires`, `"humanCheck": true` and the
@@ -10,8 +10,8 @@ says, and `plainText` on the name columns.
 - Give every input the `name` of its column, and `required` where the table requires the column.
   `adminium app check` says which columns "will be required": a form that sends without one is
   refused.
-- Keep the template's labels and placeholders. Add an `aria-label` where an input has neither.
-- After sending, say what happens next under the button, in the template's own text styles. On
+- Keep the HTML site's labels and placeholders. Add an `aria-label` where an input has neither.
+- After sending, say what happens next under the button, in the HTML site's own text styles. On
   a refusal, say a sentence of your own for its `code`.
 - Keep the form itself before the first `await` (`const form = event.currentTarget`), and reset
   that. React clears `event.currentTarget` when the handler returns, so reading it after an

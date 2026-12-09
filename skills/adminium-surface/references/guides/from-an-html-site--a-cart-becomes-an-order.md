@@ -1,6 +1,6 @@
-<!-- produced from apps/docs/src/content/docs/guides/apps/from-a-template.md § A cart becomes an order; do not edit -->
+<!-- produced from apps/docs/src/content/docs/guides/apps/from-an-html-site.md § A cart becomes an order; do not edit -->
 
-# A website template as a working app: A cart becomes an order
+# An HTML site as a working app: A cart becomes an order
 
 The cart page and the checkout page become one order: an `orders` table with the checkout's fields,
 an `order_lines` table with the product and the quantity, and one public create with the lines as
@@ -10,7 +10,7 @@ its children, a quote first, a price check and a retry key, all as
 - The cart lives in the browser (`localStorage`) as product and quantity only. Prices are never
   kept or sent by the page: each line copies its price from the product, and the order adds them
   up.
-- The cart and checkout pages show the quote's figures in the template's markup: each line's
+- The cart and checkout pages show the quote's figures in the HTML site's markup: each line's
   amount, the subtotal, the total. A total is what the lines listed add up to. Delivery, tax or a
   discount is a figure of its own, named beside it, and a total that takes one in says so
   ("Total, with £6 delivery"): a total that is more than its lines, with nothing to say why, reads
@@ -23,7 +23,7 @@ its children, a quote first, a price check and a retry key, all as
   to the total the guest was shown and the cart's retry key, then empties the cart and opens the
   thank-you page with the order's number. `client.create` sends the order alone, and an entry that
   asks for at least one line refuses it.
-- The template's ways to pay are a choice column on the order. Only the ones the shop takes without
+- The HTML site's ways to pay are a choice column on the order. Only the ones the shop takes without
   a card (a bank transfer, a cheque, paying on delivery) are in the entry's `writableValues`.
 
 A coupon field works through the [Offers & gift cards](https://docs.adminium.dev/guides/add-ons/offers/) add-on: the order

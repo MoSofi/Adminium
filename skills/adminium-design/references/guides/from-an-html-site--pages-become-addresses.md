@@ -1,22 +1,22 @@
-<!-- produced from apps/docs/src/content/docs/guides/apps/from-a-template.md § Pages become addresses; do not edit -->
+<!-- produced from apps/docs/src/content/docs/guides/apps/from-an-html-site.md § Pages become addresses; do not edit -->
 
-# A website template as a working app: Pages become addresses
+# An HTML site as a working app: Pages become addresses
 
 Each `.html` page is a page of the side at an address of its own: `index.html` is `/`, `shop.html`
 is `/shop`. `App.tsx` reads the address with `usePath()` and draws that page, as
 [pages and their addresses](https://docs.adminium.dev/guides/apps/building-a-side/#pages-and-their-addresses) says, sets
 `document.title` from the page's own `<title>`, and draws a "this page does not exist" page in the
-template's markup for any other address.
+HTML site's markup for any other address.
 
 The header and the footer are written once, in `parts/`, and every page shows them. **Compare every
-page's copy of a shared block before making it one part.** Templates differ in small ways from
-page to page: in the furniture template the testimonial section has the class
+page's copy of a shared block before making it one part.** HTML sites differ in small ways from
+page to page: in the furniture HTML site the testimonial section has the class
 `before-footer-section` on three pages and not on the home page, which changes the space below
 it. Carry such a difference as a prop of the part.
 
 Turning the markup into JSX, element for element:
 
-| In the template | In the screen |
+| In the HTML site | In the screen |
 |---|---|
 | `class`, `for`, `tabindex`, `maxlength`, `colspan` | `className`, `htmlFor`, `tabIndex`, `maxLength`, `colSpan` |
 | `style="max-width: 120px"` | `style={{ maxWidth: '120px' }}` |
@@ -37,13 +37,13 @@ Three things a browser forgives and JSX does not:
   section, and drop the extra one where the browser would.
 - **Two pictures whose names differ only in a mark**, `person-1.png` and `person_1.jpg`. Give each
   import its own name, or one picture shows in the other's place.
-- **A misspelt attribute** (`clsas`, `hreff`). It does nothing in the template; keep it doing
-  nothing, so the look stays the same. Do not fix it into a class or a link the template never had.
+- **A misspelt attribute** (`clsas`, `hreff`). It does nothing in the HTML site; keep it doing
+  nothing, so the look stays the same. Do not fix it into a class or a link the HTML site never had.
 
-The template's words stay as it wrote them, in the markup: they are the person's text, placeholder
+The HTML site's words stay as it wrote them, in the markup: they are the person's text, placeholder
 or not, and the dashboard is where they are changed once they are rows. Wrap in `en('…')` only the
 sentences you add (loading, a refusal, what happens after sending).
 
-A link the template leaves empty (`href="#"`) stays as it is and goes into the
-[feature report](https://docs.adminium.dev/guides/apps/from-a-template/#the-feature-report-before-the-build): where it should lead is the person's to
+A link the HTML site leaves empty (`href="#"`) stays as it is and goes into the
+[feature report](https://docs.adminium.dev/guides/apps/from-an-html-site/#the-feature-report-before-the-build): where it should lead is the person's to
 say. A link whose target is plain (a "Shop now" button to the shop page) is linked.

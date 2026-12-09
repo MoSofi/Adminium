@@ -52,7 +52,7 @@ export default {
   ],
   'adminium-surface': [
     { area: 'guides', page: 'guides/apps/building-a-side.md' },
-    { area: 'guides', page: 'guides/apps/from-a-template.md' },
+    { area: 'guides', page: 'guides/apps/from-an-html-site.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
     { area: 'guides', page: 'guides/apps/identity-and-own-links.md' },
     { area: 'guides', page: 'guides/apps/public-pictures.md' },
@@ -68,7 +68,7 @@ export default {
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-design': [
-    { area: 'guides', page: 'guides/apps/from-a-template.md' },
+    { area: 'guides', page: 'guides/apps/from-an-html-site.md' },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-mobile': [

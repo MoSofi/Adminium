@@ -9,17 +9,17 @@ file. Every file is 8 KB or less.
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/guides/from-a-template--overview.md` | A website template as a working app | 1487 |
-| `references/guides/from-a-template--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1663 |
-| `references/guides/from-a-template--the-feature-report-before-the-build.md` | The feature report, before the build | 6128 |
-| `references/guides/from-a-template--the-side-s-folder.md` | The side's folder | 2628 |
-| `references/guides/from-a-template--pages-become-addresses.md` | Pages become addresses | 3285 |
-| `references/guides/from-a-template--the-stylesheets.md` | The stylesheets | 1760 |
-| `references/guides/from-a-template--scripts-become-react.md` | Scripts become React | 1871 |
-| `references/guides/from-a-template--repeated-content-becomes-tables.md` | Repeated content becomes tables | 2293 |
-| `references/guides/from-a-template--forms-become-limited-public-creates.md` | Forms become limited public creates | 1484 |
-| `references/guides/from-a-template--a-cart-becomes-an-order.md` | A cart becomes an order | 2735 |
-| `references/guides/from-a-template--before-you-say-it-works.md` | Before you say it works | 913 |
+| `references/guides/from-an-html-site--overview.md` | An HTML site as a working app | 1482 |
+| `references/guides/from-an-html-site--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1664 |
+| `references/guides/from-an-html-site--the-feature-report-before-the-build.md` | The feature report, before the build | 6158 |
+| `references/guides/from-an-html-site--the-side-s-folder.md` | The side's folder | 2645 |
+| `references/guides/from-an-html-site--pages-become-addresses.md` | Pages become addresses | 3291 |
+| `references/guides/from-an-html-site--the-stylesheets.md` | The stylesheets | 1761 |
+| `references/guides/from-an-html-site--scripts-become-react.md` | Scripts become React | 1872 |
+| `references/guides/from-an-html-site--repeated-content-becomes-tables.md` | Repeated content becomes tables | 2296 |
+| `references/guides/from-an-html-site--forms-become-limited-public-creates.md` | Forms become limited public creates | 1482 |
+| `references/guides/from-an-html-site--a-cart-becomes-an-order.md` | A cart becomes an order | 2733 |
+| `references/guides/from-an-html-site--before-you-say-it-works.md` | Before you say it works | 910 |
 
 ## cli
 
