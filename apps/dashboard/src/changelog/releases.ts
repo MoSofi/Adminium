@@ -68,7 +68,7 @@ export type Release = z.infer<typeof releaseSchema>;
 const RAW: unknown = [
   {
     version: '0.3.95',
-    date: '2026-12-08',
+    date: '2026-12-09',
     title: 'Sites and templates, to try out',
     summary:
       'A first look at sites: pages for your visitors, made and edited in the Designer on a canvas, published when you are ready, and shared as templates. It is an experiment and stays off unless the server starts with ADMINIUM_EXPERIMENTAL_SITES=true.',
