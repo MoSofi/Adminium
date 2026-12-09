@@ -3,7 +3,8 @@
  * THE CSS FILTER IN A REAL BROWSER, driven from Node through Playwright: a
  * package's sheets read the way a shopper's browser reads them.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Dropped, KeptRule } from './css.js';
@@ -22,19 +23,60 @@ export type BrowserName = 'chromium' | 'webkit' | 'firefox';
  * Filter CSS in a real browser and hand back what was kept and dropped, per
  * slot. Needs `@playwright/test` (or `playwright`) and the browser installed.
  */
-export async function filterInBrowser(slots: Readonly<Record<string, string>>, context: { container: string; appColors?: readonly string[] }, browserName: BrowserName = 'chromium'): Promise<{ kept: Record<string, KeptRule[]>; dropped: Dropped[]; sheetText: string }> {
-  // By name: Playwright is the caller's (a peer the kit never installs), loaded only when a check asks for a browser.
-  let playwright: typeof import('@playwright/test') | null = null;
+/** Playwright, by name (the caller's: a peer the kit never installs), with its version; null when there is none. */
+async function playwrightOf(): Promise<{ playwright: typeof import('@playwright/test'); version: string } | null> {
+  const require = createRequire(import.meta.url);
   for (const name of PLAYWRIGHT_NAMES) {
     try {
-      playwright = (await import(name)) as typeof import('@playwright/test');
-      break;
+      const playwright = (await import(name)) as typeof import('@playwright/test');
+      let version = '';
+      try {
+        version = String((require(`${name}/package.json`) as { version?: unknown }).version ?? '');
+      } catch {
+        // its version unread: the install line names none
+      }
+      return { playwright, version };
     } catch {
       // the next name
     }
   }
-  if (playwright === null) throw new Error('Reading CSS in a browser needs Playwright (@playwright/test or playwright).');
-  const browser = await playwright[browserName].launch();
+  return null;
+}
+
+const BROWSER_WORDS: Readonly<Record<BrowserName, string>> = { chromium: 'Chromium', webkit: 'WebKit', firefox: 'Firefox' };
+
+/**
+ * Why a browser can't read CSS here, in words that say exactly what to
+ * install (the build folder Playwright looks for, and its version); null
+ * when it can.
+ */
+export async function browserMissing(browserName: BrowserName): Promise<string | null> {
+  const found = await playwrightOf();
+  if (found === null) return 'Reading CSS in a browser needs Playwright: install it beside Adminium (npm install --no-save @playwright/test), then its browsers (npx playwright install chromium webkit).';
+  let path = '';
+  try {
+    path = found.playwright[browserName].executablePath();
+  } catch {
+    path = '';
+  }
+  if (path !== '' && existsSync(path)) return null;
+  const build = /((?:chromium|chromium_headless_shell|webkit|firefox)-\d+)/.exec(path)?.[1];
+  const at = found.version === '' ? '' : `@${found.version}`;
+  return `${BROWSER_WORDS[browserName]} is not installed for Playwright${found.version === '' ? '' : ` ${found.version}`}${build === undefined ? '' : ` (it looks for ${build})`}: run  npx playwright${at} install ${browserName}`;
+}
+
+/** The browsers among `names` that can read CSS here now. */
+export async function browsersAvailable(names: readonly BrowserName[]): Promise<BrowserName[]> {
+  const out: BrowserName[] = [];
+  for (const name of names) if ((await browserMissing(name)) === null) out.push(name);
+  return out;
+}
+
+export async function filterInBrowser(slots: Readonly<Record<string, string>>, context: { container: string; appColors?: readonly string[] }, browserName: BrowserName = 'chromium'): Promise<{ kept: Record<string, KeptRule[]>; dropped: Dropped[]; sheetText: string }> {
+  const found = await playwrightOf();
+  const missing = await browserMissing(browserName);
+  if (found === null || missing !== null) throw new Error(missing ?? 'Reading CSS in a browser needs Playwright.');
+  const browser = await found.playwright[browserName].launch();
   try {
     const page = await browser.newPage();
     const root = distDir();

@@ -31,7 +31,7 @@ import { validateSkin, type SkinProblem } from './validate.js';
 export { assertAdditive, diffContracts } from './diff.js';
 export { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems, type AppSurface } from './conformance.js';
 export { faceList, sameFace } from './face.js';
-export { filterInBrowser, type BrowserName } from './browser-filter.js';
+export { browserMissing, browsersAvailable, filterInBrowser, type BrowserName } from './browser-filter.js';
 
 /** The engine's and the browser's verdict on a package's data. */
 export function checkSkin(contract: SkinContract, skinJson: unknown, files: readonly string[]): { ok: boolean; problems: SkinProblem[] } {
