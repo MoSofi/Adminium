@@ -512,7 +512,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
     app.get('/designer/templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerTemplatesReply } } }, async () => {
       if (!sitesEnabled()) return { sites: false, templates: [] };
       const listed = deps.templates === undefined ? [] : await deps.templates().catch(() => []);
-      return { sites: true, templates: listed.map((one) => ({ key: one.key, version: one.version, name: plainWords(one.name, 80) || one.key, author: plainWords(one.author, 80), line: plainWords(one.line, 160) })) };
+      return { sites: true, templates: listed.map((one) => ({ key: one.key, version: one.version, name: plainWords(one.name, 80) || one.key, author: plainWords(one.author, 80), line: plainWords(one.line, 160), ...(one.bundled === true ? { bundled: true } : {}) })) };
     });
 
     // A remix of a site template the catalog lists: a site session that waits on its Remix card, nothing written yet.

@@ -32,7 +32,7 @@ export const templateListCommand: Command = {
     const project = findProject(deps.cwd, deps.env);
     const folders = project === null ? [] : projectTemplates(project.root);
     const designer = project === null ? [] : designerTemplates(project.root);
-    let catalog: { open: boolean; templates: readonly CatalogTemplateListing[]; error?: string };
+    let catalog: { open: boolean; templates: readonly CatalogTemplateListing[]; unread?: string; error?: string };
     try {
       catalog = await (deps.fetchTemplates ?? catalogNotHere)();
     } catch (error) {
@@ -57,7 +57,8 @@ export const templateListCommand: Command = {
     else if (!catalog.open) io.out('The templates catalog is not open on this server yet.');
     else if (catalog.templates.length === 0) io.out('The templates catalog lists none yet.');
     else {
-      io.out('In the catalog:');
+      // The catalog could not be read: the templates that came with this Adminium stand in for it.
+      io.out(catalog.unread === undefined ? 'In the catalog:' : `The templates catalog can't be read (${catalog.unread}). These came with this Adminium:`);
       for (const one of catalog.templates) io.out(`  ${one.key} ${one.version}  "${one.name}" by ${one.author}`);
       io.out('Start a site from one with  adminium template new --from <key>');
     }

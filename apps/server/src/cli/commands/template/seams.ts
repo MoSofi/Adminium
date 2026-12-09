@@ -11,10 +11,16 @@
  * `ADMINIUM_NETWORK_FEATURES` of the command's environment. Without them the
  * remix says plainly that it is not here and writes nothing, and the catalog
  * is listed as not open.
+ *
+ * Where the list can't be read (network features off, or adminium.dev out of
+ * reach), the templates that came with this build (`ADMINIUM_BUNDLED_TEMPLATES`,
+ * `templates/bundled.ts`) are listed and remixed in its place, as the server
+ * does.
  */
 
 import { envSchema, templatesAddressProblems } from '../../../config/env.js';
-import { createTemplateCatalog, type TemplateCatalog } from '../../../templates/catalog.js';
+import { bundledTemplatesDir, createBundledTemplates, type BundledTemplates } from '../../../templates/bundled.js';
+import { bundleStandsIn, createTemplateCatalog, type TemplateCatalog } from '../../../templates/catalog.js';
 import { templateListing } from '../../../templates/listing.js';
 import { readRemix, writeRemix, type RemixDeps, type ResolveCatalogTemplate } from '../../../templates/remix.js';
 import { CliError } from '../../exit.js';
@@ -67,10 +73,15 @@ export interface CatalogTemplateListing {
   /** Its name and its author, the catalog's words. */
   name: string;
   author: string;
+  /** It came with this build: the catalog could not be read. */
+  bundled?: true;
 }
 
-/** The catalog's templates now; `open: false` where this server reads no templates catalog, or it is off. */
-export type FetchTemplates = () => Promise<{ open: boolean; templates: readonly CatalogTemplateListing[] }>;
+/**
+ * The catalog's templates now; `open: false` where this server reads no templates catalog, or it is off. `unread`:
+ * why the catalog could not be read, when the templates that came with this build are listed in its place.
+ */
+export type FetchTemplates = () => Promise<{ open: boolean; templates: readonly CatalogTemplateListing[]; unread?: string }>;
 
 /** The templates catalog, until its client is on this server: not open. */
 export const catalogNotHere: FetchTemplates = () => Promise.resolve({ open: false, templates: [] });
@@ -89,25 +100,32 @@ export function remixWith(resolveCatalogTemplate: ResolveCatalogTemplate | undef
   };
 }
 
-/** The templates list's listing, over its client: not open while the list is off, its English names otherwise. */
-export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 'fetchTemplates'>): FetchTemplates {
+/**
+ * The templates list's listing, over its client, in English: not open while the list is off; while it can't be read,
+ * the templates that came with this build when there are any.
+ */
+export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 'fetchTemplates' | 'withBundled'>): FetchTemplates {
+  const lines = (entries: Awaited<ReturnType<TemplateCatalog['withBundled']>>): CatalogTemplateListing[] =>
+    entries.map((entry) => {
+      const { key, version, name, author, bundled } = templateListing(entry, 'en');
+      return { key, version, name, author, ...(bundled === true ? { bundled } : {}) };
+    });
   return async () => {
-    if (!(await catalog.isEnabled())) return { open: false, templates: [] };
+    if (!(await catalog.isEnabled())) {
+      const bundled = lines(await catalog.withBundled(null));
+      return bundled.length === 0 ? { open: false, templates: [] } : { open: true, templates: bundled, unread: 'this server makes no calls to the internet' };
+    }
     let list: Awaited<ReturnType<TemplateCatalog['fetchTemplates']>>;
     try {
       list = await catalog.fetchTemplates();
     } catch (error) {
       if (error instanceof CliError) throw error;
-      throw new CliError(`adminium.dev did not answer: ${error instanceof Error ? error.message : String(error)}`);
+      const why = `adminium.dev did not answer: ${error instanceof Error ? error.message : String(error)}`;
+      const bundled = bundleStandsIn(error) ? lines(await catalog.withBundled(null)) : [];
+      if (bundled.length === 0) throw new CliError(why);
+      return { open: true, templates: bundled, unread: why };
     }
-    const withdrawn = new Set(list.withdrawn.map((one) => one.key));
-    return {
-      open: true,
-      templates: list.templates.filter((entry) => !withdrawn.has(entry.key)).map((entry) => {
-        const { key, version, name, author } = templateListing(entry, 'en');
-        return { key, version, name, author };
-      }),
-    };
+    return { open: true, templates: lines(await catalog.withBundled(list)) };
   };
 }
 
@@ -115,7 +133,7 @@ export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 
  * The templates list as a command reads it: no meta store and no kept copy, so it is on wherever the environment has
  * sites (`ADMINIUM_EXPERIMENTAL_SITES`) and network features (`ADMINIUM_NETWORK_FEATURES`, on unless said off).
  */
-export function cliTemplateCatalog(env: Record<string, string | undefined>, over: { fetchImpl?: typeof globalThis.fetch } = {}): TemplateCatalog {
+export function cliTemplateCatalog(env: Record<string, string | undefined>, over: { fetchImpl?: typeof globalThis.fetch; bundled?: BundledTemplates } = {}): TemplateCatalog {
   const network = envSchema.shape.ADMINIUM_NETWORK_FEATURES.safeParse(env['ADMINIUM_NETWORK_FEATURES']);
   // A list moved elsewhere (a staging or a local catalog), as the server reads it. One that doesn't hold is said when
   // the list is asked for, never at the CLI's start: a command that reads no templates runs as ever.
@@ -137,6 +155,8 @@ export function cliTemplateCatalog(env: Record<string, string | undefined>, over
     networkFeatures: network.success && network.data,
     sitesOn: () => sitesOnIn(env),
     catalogEnabled: async () => Promise.resolve(true),
+    // The templates that came with this build (`ADMINIUM_BUNDLED_TEMPLATES`), held to the compiled pins; a test's own.
+    bundled: over.bundled ?? createBundledTemplates({ dir: bundledTemplatesDir(env) }),
     ...(over.fetchImpl === undefined ? {} : { fetchImpl: over.fetchImpl }),
   });
   if (problem === null) return catalog;

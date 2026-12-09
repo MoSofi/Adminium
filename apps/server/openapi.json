@@ -178552,6 +178552,9 @@
                               },
                               "demo": {
                                 "type": "string"
+                              },
+                              "bundled": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -178562,7 +178565,8 @@
                               "author",
                               "languages",
                               "shots",
-                              "page"
+                              "page",
+                              "bundled"
                             ],
                             "additionalProperties": false
                           }

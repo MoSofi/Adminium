@@ -211,6 +211,7 @@ import { createInstalledApps } from './apps/installed.js';
 import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
 import { createAppCatalogClient, isCurrentAppCatalogFormat } from './apps/catalog.js';
+import { bundledTemplatesDir, createBundledTemplates, type BundledTemplates } from './templates/bundled.js';
 import { createTemplateCatalog } from './templates/catalog.js';
 import { createTemplateListing } from './templates/listing.js';
 import { createAppStore } from './apps/store.js';
@@ -634,6 +635,13 @@ export const APP_CATALOG_REFRESH_CRON = '30 5 * * *';
  */
 export const BUNDLED_ADD_ONS_DIR = process.env['ADMINIUM_BUNDLED_ADD_ONS'] ?? './add-ons-bundle';
 /**
+ * Where the image and the desktop build park the launch site templates
+ * (`ADMINIUM_BUNDLED_TEMPLATES`, `./templates-bundle` from the process CWD as
+ * the add-ons'): listed and remixed while the templates list can't be read
+ * (`templates/bundled.ts`). Absent on a dev checkout, where none is bundled.
+ */
+export const BUNDLED_TEMPLATES_DIR = bundledTemplatesDir(process.env);
+/**
  * Apps shipped with the build.
  *
  * The same shape the add-on bundle takes — a directory of `<key>-<version>.tgz`
@@ -806,6 +814,11 @@ export interface ComposeServerOptions {
    * (`templates/catalog.ts`): tests hand in a fake.
    */
   resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
+  /**
+   * The site templates that came with this build: those in {@link BUNDLED_TEMPLATES_DIR}, held to the compiled pins,
+   * when omitted. Tests hand in their own folder and pins.
+   */
+  bundledTemplates?: BundledTemplates | undefined;
   /**
    * The site templates the templates catalog publishes now, each with its version and author: offered to a new app's
    * session before it is built (`designer/offer-template.ts`). Absent, the server's own templates list in its
@@ -1880,6 +1893,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     endpoint: env.ADMINIUM_TEMPLATES_CATALOG_URL,
     downloadBase: env.ADMINIUM_TEMPLATES_DOWNLOAD_URL?.replace(/\/$/, ''),
     reviewedList: env.ADMINIUM_TEMPLATES_CATALOG_URL === undefined,
+    // The launch templates that came with this build: they stand in for the list while it can't be read.
+    bundled: opts.bundledTemplates ?? createBundledTemplates({ dir: BUNDLED_TEMPLATES_DIR }),
   });
   // Where a remix reads a catalog template (always the live list), and the templates a site can start from in the
   // server's language (the kept list while young): a test hands in its own of either.

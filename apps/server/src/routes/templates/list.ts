@@ -11,6 +11,12 @@
  * (`refusal`) and keeps what was kept. The list is for showing; a remix reads
  * the live list again (`resolveCatalogTemplate`).
  *
+ * While no list could be read (the list off by the environment, or
+ * adminium.dev out of reach with nothing kept), the templates that came with
+ * this build are listed in its place, each `bundled: true`; a remix of one
+ * reads it from the bundle (`templates/catalog.ts`). With
+ * `templates.catalogEnabled` off, none is listed.
+ *
  * `vetoed`: the environment's network features are off, so no setting can
  * turn the list on; the page then offers no switch. The switch is the add-on
  * catalogue's twin (`PUT /add-ons/catalog`): `manifests.manage`, not
@@ -27,11 +33,11 @@ import { audited } from '../../audit/coverage.js';
 import { NotFoundError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { sitesEnabled } from '../../sites/document.js';
-import { TEMPLATES_CATALOG_ENABLED_SETTING, type TemplateCatalog, type TemplateEntry } from '../../templates/catalog.js';
+import { bundleStandsIn, TEMPLATES_CATALOG_ENABLED_SETTING, type ListedTemplateEntry, type TemplateCatalog } from '../../templates/catalog.js';
 
 export interface TemplatesListDeps {
   meta: MetaDb;
-  templates: Pick<TemplateCatalog, 'isEnabled' | 'networkFeaturesAllowed' | 'fetchTemplates' | 'cachedTemplates'>;
+  templates: Pick<TemplateCatalog, 'isEnabled' | 'networkFeaturesAllowed' | 'fetchTemplates' | 'cachedTemplates' | 'withBundled'>;
 }
 
 const localized = z.record(z.string(), z.string());
@@ -49,6 +55,8 @@ const listedTemplate = z.object({
   page: z.string(),
   /** Its live demo, when it has one. */
   demo: z.string().optional(),
+  /** It came with this build: shown because no list could be read. */
+  bundled: z.boolean(),
 });
 
 export const templatesListReply = z.object({
@@ -65,7 +73,7 @@ export const templatesListReply = z.object({
 
 const switchReply = z.object({ data: z.object({ enabled: z.boolean(), vetoed: z.boolean() }) });
 
-function listed(entry: TemplateEntry): z.infer<typeof listedTemplate> {
+function listed(entry: ListedTemplateEntry): z.infer<typeof listedTemplate> {
   return {
     key: entry.key,
     version: entry.version,
@@ -76,6 +84,7 @@ function listed(entry: TemplateEntry): z.infer<typeof listedTemplate> {
     shots: entry.shots,
     page: entry.page,
     ...(entry.demo === undefined ? {} : { demo: entry.demo }),
+    bundled: entry.bundled === true,
   };
 }
 
@@ -95,18 +104,25 @@ export function templatesListRoutes(deps: TemplatesListDeps): FastifyPluginAsync
         sitesOn();
         const vetoed = !deps.templates.networkFeaturesAllowed();
         const enabled = await deps.templates.isEnabled();
-        if (!enabled) return reply.header('cache-control', 'no-store').send({ data: { enabled, vetoed, fetchedAt: null, refusal: null, templates: [] } });
+        if (!enabled) {
+          const bundled = await deps.templates.withBundled(null);
+          return reply.header('cache-control', 'no-store').send({ data: { enabled, vetoed, fetchedAt: null, refusal: null, templates: bundled.map(listed) } });
+        }
         let list = await deps.templates.cachedTemplates();
         let refusal: string | null = null;
+        // Nothing stands in for a list that answered with something unreadable: only for one that didn't answer.
+        let standIn = true;
         if (request.query.refresh === 'true' || list === null) {
           try {
             list = await deps.templates.fetchTemplates();
           } catch (error) {
             refusal = error instanceof AddOnCatalogError || error instanceof Error ? error.message : String(error);
+            standIn = bundleStandsIn(error);
           }
         }
+        const templates = list === null && !standIn ? [] : await deps.templates.withBundled(list);
         return reply.header('cache-control', 'no-store').send({
-          data: { enabled, vetoed, fetchedAt: list?.fetchedAt ?? null, refusal, templates: (list?.templates ?? []).map(listed) },
+          data: { enabled, vetoed, fetchedAt: list?.fetchedAt ?? null, refusal, templates: templates.map(listed) },
         });
       },
     );

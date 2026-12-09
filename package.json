@@ -46,6 +46,7 @@
     "cross-package-tests-check": "node scripts/check-cross-package-tests.mjs --phase=source",
     "cross-package-dist-tests-check": "node scripts/check-cross-package-tests.mjs --phase=dist",
     "bundled-add-ons-check": "ADMINIUM_CHECK_BUNDLED_ADD_ONS=scripts/release/out/add-ons-bundle pnpm --filter @adminium/server exec vitest run test/bundled-add-ons-install.test.ts",
+    "bundled-templates-check": "ADMINIUM_CHECK_BUNDLED_TEMPLATES=scripts/release/out/templates-bundle pnpm --filter @adminium/server exec vitest run test/bundled-templates-remix.test.ts",
     "generate-notices": "node scripts/generate-notices.mjs",
     "changeset": "changeset",
     "dev-setup": "node scripts/dev-setup.mjs"

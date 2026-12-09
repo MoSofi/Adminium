@@ -44,6 +44,8 @@ describe('Studio’s templates list', () => {
   let kept: TemplatesCatalog | null = null;
   let fetched = 0;
   let fails: AddOnCatalogError | null = null;
+  /** The templates that came with this build, as the client gives them where no list was read. */
+  let bundled: TemplateEntry[] = [];
 
   beforeEach(async () => {
     useSites(true);
@@ -52,6 +54,7 @@ describe('Studio’s templates list', () => {
     kept = null;
     fetched = 0;
     fails = null;
+    bundled = [];
     meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
     await firstRun(meta);
     const roles = rolesRepo(meta);
@@ -88,6 +91,7 @@ describe('Studio’s templates list', () => {
                 kept = list(2000);
                 return kept;
               },
+              withBundled: async (read) => (read === null ? bundled.map((entry) => ({ ...entry, bundled: true as const })) : read.templates),
             },
           }),
         ),
@@ -112,7 +116,7 @@ describe('Studio’s templates list', () => {
         vetoed: false,
         fetchedAt: 2000,
         refusal: null,
-        templates: [{ key: 'template-pizza', version: '1.0.0', name: { en: 'Pizza place' }, tagline: { en: 'A menu and a booking request' }, author: { name: 'Mo Baker', page: 'https://adminium.dev/authors/mo-baker/' }, languages: ['en'], shots: [], page: ENTRY.page, demo: ENTRY.demo }],
+        templates: [{ key: 'template-pizza', version: '1.0.0', name: { en: 'Pizza place' }, tagline: { en: 'A menu and a booking request' }, author: { name: 'Mo Baker', page: 'https://adminium.dev/authors/mo-baker/' }, languages: ['en'], shots: [], page: ENTRY.page, demo: ENTRY.demo, bundled: false }],
       },
     });
     expect(fetched).toBe(1);
@@ -144,6 +148,29 @@ describe('Studio’s templates list', () => {
     network = false;
     expect((await get(owner)).json()).toMatchObject({ data: { enabled: false, vetoed: true } });
     expect((await put(owner, true)).json()).toEqual({ data: { enabled: false, vetoed: true } });
+  });
+
+  it('shows the templates that came with this build where no list could be read, and says they are those', async () => {
+    bundled = [{ ...ENTRY, key: 'template-bakery' }];
+    // The environment keeps the network off: the bundled ones, said as bundled.
+    network = false;
+    const vetoed = (await get(owner)).json() as { data: { enabled: boolean; vetoed: boolean; templates: { key: string; bundled: boolean }[] } };
+    expect(vetoed.data).toMatchObject({ enabled: false, vetoed: true });
+    expect(vetoed.data.templates.map((one) => [one.key, one.bundled])).toEqual([['template-bakery', true]]);
+    expect(fetched).toBe(0);
+    // adminium.dev out of reach, nothing kept: the bundled ones, with why.
+    network = true;
+    fails = new AddOnCatalogError('CATALOG_UNREACHABLE', 'adminium.dev did not answer');
+    const unreached = (await get(owner)).json() as { data: { refusal: string; templates: { key: string; bundled: boolean }[] } };
+    expect(unreached.data.refusal).toContain('did not answer');
+    expect(unreached.data.templates.map((one) => [one.key, one.bundled])).toEqual([['template-bakery', true]]);
+    // A list that answered with something unreadable is no reason to stand in.
+    fails = new AddOnCatalogError('CATALOG_MALFORMED', 'not a templates list');
+    expect(((await get(owner)).json() as { data: { templates: unknown[] } }).data.templates).toEqual([]);
+    // A list that was read is the only word.
+    fails = null;
+    const read = (await get(owner)).json() as { data: { templates: { key: string; bundled: boolean }[] } };
+    expect(read.data.templates.map((one) => [one.key, one.bundled])).toEqual([['template-pizza', false]]);
   });
 
   it('is for whoever manages add-ons, and absent without sites', async () => {

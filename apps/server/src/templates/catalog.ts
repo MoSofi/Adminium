@@ -30,6 +30,14 @@
  * a name that could pass for Adminium's own, or that hides marks a reader
  * cannot see, is not offered.
  *
+ * THE TEMPLATES THAT CAME WITH THIS BUILD (`bundled.ts`) stand in for the
+ * list only while it can't be read: adminium.dev did not answer, or the
+ * environment keeps network features off. They are shown then, minus any the
+ * kept copy says were withdrawn, and a remix of one reads its package from
+ * the bundle, checked against the pin compiled into this server. A list that
+ * answers is the only word: what it doesn't offer is not remixed, bundled or
+ * not. With `templates.catalogEnabled` off, none is shown or remixed.
+ *
  * Items are read one by one and leniently (a field this server does not know
  * is dropped, never a reason to refuse), so the site may add to an item
  * without breaking older servers; the envelope's format string is exact.
@@ -63,6 +71,19 @@ export const TEMPLATES_ENDPOINT = 'https://adminium.dev/api/v1/marketplace/templ
 export const TEMPLATES_CATALOG_ENABLED_SETTING = 'templates.catalogEnabled';
 /** How long the kept list is shown before it counts as none. A remix never reads it at all. */
 export const TEMPLATES_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the templates that came with this build follow the list's switch (`templates.catalogEnabled`): an admin
+ * who turned the list off sees none of them either. False shows them whatever the switch says.
+ */
+export const BUNDLED_FOLLOW_CATALOG_SWITCH = true;
+/** The list's refusals a bundled template stands in for: no answer, or no network at all. */
+const BUNDLE_STANDS_IN: ReadonlySet<string> = new Set(['CATALOG_UNREACHABLE', 'NETWORK_FEATURES_OFF']);
+
+/** Whether the templates that came with this build stand in for a list that threw this: it was not answered at all. */
+export function bundleStandsIn(error: unknown): boolean {
+  return error instanceof AddOnCatalogError && BUNDLE_STANDS_IN.has(error.reason);
+}
 
 /** A catalog template's key: `template-<slug>`, the manifest's key grammar. */
 const TEMPLATE_KEY_RE = new RegExp(`^${TEMPLATE_KEY_PREFIX}[a-z0-9][a-z0-9-]{0,69}$`);
@@ -204,6 +225,21 @@ export interface TemplatesCacheStore {
   writeTemplatesCache?(document: unknown): Promise<void>;
 }
 
+/** The templates that came with this build, as `bundled.ts` reads them from their folder. */
+export interface BundledTemplates {
+  /** The pinned templates the folder holds, as the templates list's entries; none when it holds none. */
+  entries(): Promise<TemplateEntry[]>;
+  /**
+   * One pinned template's package, its sha512 checked against the compiled pin; null when this build pins no such
+   * release or its file is gone. Throws `AddOnStoreError` `INTEGRITY_MISMATCH` for a package that is not the
+   * pinned one.
+   */
+  tarball(key: string, version: string): Promise<Uint8Array | null>;
+}
+
+/** A template as a list shows it: from the list, or one that came with this build, said so. */
+export type ListedTemplateEntry = TemplateEntry & { bundled?: true };
+
 /** The last list kept, or null: never fetched, kept by a server that read another shape, or older than `maxAgeMs`. */
 export async function readTemplatesCache(store: TemplatesCacheStore, now: number = Date.now(), maxAgeMs: number = TEMPLATES_CACHE_MAX_AGE_MS): Promise<TemplatesCatalog | null> {
   const parsed = templatesCatalogSchema.safeParse((await store.readTemplatesCache?.()) ?? null);
@@ -224,6 +260,8 @@ export type ResolvedCatalogTemplate = TemplateEntry & {
   tarball: Uint8Array;
   /** Listed by adminium.dev, which reviews what it lists; false for a list the operator moved elsewhere. */
   reviewed: boolean;
+  /** Read from the templates that came with this build, the list being out of reach. */
+  bundled?: true;
 };
 
 /**
@@ -266,6 +304,8 @@ export type TemplateCatalogDeps = TemplateCatalogSwitch & {
    */
   reviewedList?: boolean | undefined;
   fetchImpl?: typeof globalThis.fetch | undefined;
+  /** The templates that came with this build (`bundled.ts`); none when omitted. */
+  bundled?: BundledTemplates | undefined;
   /** Tests only. */
   serverVersion?: string | undefined;
   now?: (() => number) | undefined;
@@ -280,6 +320,14 @@ export interface TemplateCatalog {
   fetchTemplates(signal?: AbortSignal): Promise<TemplatesCatalog>;
   /** The kept list while it is young, or null. No network. For showing the list, never for a remix. */
   cachedTemplates(): Promise<TemplatesCatalog | null>;
+  /** The templates that came with this build and that this server can remix; none without sites or with the list switched off. No network. */
+  bundledTemplates(): Promise<TemplateEntry[]>;
+  /**
+   * The templates to show, from a list that was read (kept or live): those it offers, none withdrawn or too new. From
+   * none (the list off or out of reach): the ones that came with this build, minus any a kept list, however old,
+   * withdrew. No network.
+   */
+  withBundled(list: TemplatesCatalog | null): Promise<ListedTemplateEntry[]>;
   /** One template's entry from the LIVE list, or null when it does not offer it. No download. */
   lookupCatalogTemplate(key: string, version: string, signal?: AbortSignal): Promise<TemplateEntry | null>;
   /** See {@link ResolveCatalogTemplate}. */
@@ -332,14 +380,52 @@ export function createTemplateCatalog(deps: TemplateCatalogDeps): TemplateCatalo
     return parsed;
   }
 
-  async function lookupCatalogTemplate(key: string, version: string, signal?: AbortSignal): Promise<TemplateEntry | null> {
+  async function bundledTemplates(): Promise<TemplateEntry[]> {
+    if (deps.bundled === undefined || !sitesOn()) return [];
+    if (BUNDLED_FOLLOW_CATALOG_SWITCH && !(await catalogOn())) return [];
+    return (await deps.bundled.entries()).filter((entry) => meetsMinimum(entry.minAdminiumVersion, serverVersion));
+  }
+
+  /** The keys a kept list withdrew, however old it is: an old word that one was withdrawn still holds. */
+  async function keptWithdrawn(): Promise<Set<string>> {
+    const kept = deps.store === undefined ? null : await readTemplatesCache(deps.store, now(), Number.POSITIVE_INFINITY).catch(() => null);
+    return new Set(kept?.withdrawn.map((one) => one.key) ?? []);
+  }
+
+  async function withBundled(list: TemplatesCatalog | null): Promise<ListedTemplateEntry[]> {
+    if (list !== null) {
+      const withdrawn = new Set(list.withdrawn.map((one) => one.key));
+      return list.templates.filter((entry) => !withdrawn.has(entry.key) && meetsMinimum(entry.minAdminiumVersion, serverVersion));
+    }
+    const withdrawn = await keptWithdrawn();
+    return (await bundledTemplates()).filter((entry) => !withdrawn.has(entry.key)).map((entry) => ({ ...entry, bundled: true as const }));
+  }
+
+  /** One template's entry from the LIVE list; from the bundle only while the list can't be read. */
+  async function lookup(key: string, version: string, signal?: AbortSignal): Promise<{ entry: TemplateEntry; bundled: boolean } | null> {
     // A key or version no list could offer asks nothing of the network.
     if (!TEMPLATE_KEY_RE.test(key) || !VERSION_RE.test(version)) return null;
-    const entry = findTemplate(await fetchTemplates(signal), key, version);
-    if (entry !== null && !meetsMinimum(entry.minAdminiumVersion, serverVersion)) {
-      throw new AddOnCatalogError('REQUIRES_NEWER_ADMINIUM', `${key} ${version} needs Adminium ${entry.minAdminiumVersion} or later; this server is ${serverVersion}`);
+    let found: { entry: TemplateEntry; bundled: boolean } | null;
+    try {
+      const entry = findTemplate(await fetchTemplates(signal), key, version);
+      found = entry === null ? null : { entry, bundled: false };
+    } catch (error) {
+      if (!bundleStandsIn(error)) throw error;
+      const entry = (await bundledTemplates()).find((one) => one.key === key && one.version === version);
+      // Not one that came with this build: the list's own refusal stands.
+      if (entry === undefined) throw error;
+      // One a kept list withdrew is not offered, from the bundle either.
+      if ((await keptWithdrawn()).has(key)) return null;
+      found = { entry, bundled: true };
     }
-    return entry;
+    if (found !== null && !meetsMinimum(found.entry.minAdminiumVersion, serverVersion)) {
+      throw new AddOnCatalogError('REQUIRES_NEWER_ADMINIUM', `${key} ${version} needs Adminium ${found.entry.minAdminiumVersion} or later; this server is ${serverVersion}`);
+    }
+    return found;
+  }
+
+  async function lookupCatalogTemplate(key: string, version: string, signal?: AbortSignal): Promise<TemplateEntry | null> {
+    return (await lookup(key, version, signal))?.entry ?? null;
   }
 
   return {
@@ -347,10 +433,19 @@ export function createTemplateCatalog(deps: TemplateCatalogDeps): TemplateCatalo
     networkFeaturesAllowed: () => deps.networkFeatures,
     fetchTemplates,
     cachedTemplates: async () => (deps.store === undefined ? null : readTemplatesCache(deps.store, now())),
+    bundledTemplates,
+    withBundled,
     lookupCatalogTemplate,
     async resolveCatalogTemplate(key, version, signal) {
-      const entry = await lookupCatalogTemplate(key, version, signal);
-      if (entry === null) return null;
+      const found = await lookup(key, version, signal);
+      if (found === null) return null;
+      const entry = found.entry;
+      if (found.bundled) {
+        // Checked against the pin this server was built with; the index's own word is not enough.
+        const tarball = await deps.bundled!.tarball(entry.key, entry.version);
+        if (tarball === null) throw new AddOnCatalogError('TARBALL_NOT_FOUND', `the package of ${entry.key}@${entry.version} that came with this build is gone`);
+        return { ...entry, tarball, reviewed: true, bundled: true };
+      }
       const url = downloadUrlFor(entry.key, entry.version, downloadBase);
       const { bytes } = await boundedRequest(doFetch(), url, 'application/octet-stream', MAX_TARBALL_BYTES, 'TARBALL_UNREACHABLE', signal, 'TARBALL_NOT_FOUND');
       const actual = sha512Integrity(bytes);

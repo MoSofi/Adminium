@@ -27,6 +27,8 @@ import { plainWords } from './untrusted.js';
 export interface OfferedTemplate extends TemplateLine {
   version: string;
   author: string;
+  /** It came with this build: the templates list could not be read. */
+  bundled?: true;
 }
 
 export const OFFER_TEMPLATE = 'offer_template';

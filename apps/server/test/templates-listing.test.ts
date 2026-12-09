@@ -52,7 +52,7 @@ describe('the templates a site can start from', () => {
     const site = templatesSite(templates, opts.withdrawn);
     const clock = opts.clock ?? { now: 1_000_000 };
     const catalog = createTemplateCatalog({ meta, networkFeatures: opts.networkFeatures ?? true, store: opts.store, fetchImpl: site.fetch, serverVersion: '0.3.95', now: () => clock.now });
-    const list = createTemplateListing({ catalog, locale: async () => (await settingsRepo(meta).get('locale.default')) ?? null, serverVersion: '0.3.95', now: () => clock.now });
+    const list = createTemplateListing({ catalog, locale: async () => (await settingsRepo(meta).get('locale.default')) ?? null, now: () => clock.now });
     return { list, calls: site.calls, clock };
   }
 

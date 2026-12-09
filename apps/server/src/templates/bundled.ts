@@ -24,8 +24,9 @@ import { join, resolve } from 'node:path';
 
 import { AddOnStoreError, sha512Integrity } from '../add-ons/store.js';
 import { BUNDLED_TEMPLATE_PINS, type TemplatePin } from './bundled-pins.js';
-import { parseTemplatesDocument, type TemplateEntry } from './catalog.js';
+import { parseTemplatesDocument, type BundledTemplates, type TemplateEntry } from './catalog.js';
 
+export type { BundledTemplates } from './catalog.js';
 export type { TemplatePin } from './bundled-pins.js';
 
 /** The bundle folder's index, beside the packages. */
@@ -41,17 +42,6 @@ const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
 export function bundledTemplatesDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
   const named = env['ADMINIUM_BUNDLED_TEMPLATES'];
   return resolve(named === undefined || named.trim() === '' ? DEFAULT_BUNDLED_TEMPLATES_DIR : named);
-}
-
-export interface BundledTemplates {
-  /** The pinned templates the folder holds, as the templates list's entries; none when it holds none. */
-  entries(): Promise<TemplateEntry[]>;
-  /**
-   * One pinned template's package, its sha512 checked against the compiled pin; null when this build pins no such
-   * release or its file is gone. Throws {@link AddOnStoreError} `INTEGRITY_MISMATCH` for a package that is not the
-   * pinned one.
-   */
-  tarball(key: string, version: string): Promise<Uint8Array | null>;
 }
 
 function sameIntegrity(a: string, b: string): boolean {

@@ -333,6 +333,10 @@ describe('adminium template list', () => {
     expect(empty.out).toContain('lists none yet');
     const down = await run(['list'], { fetchTemplates: () => Promise.reject(new Error('offline')) });
     expect(down.out).toContain('The templates catalog did not answer: offline');
+    // Where the list can't be read, the ones that came with this Adminium, said so.
+    const bundled = await run(['list'], { fetchTemplates: () => Promise.resolve({ open: true, templates: [{ key: 'template-bakery', version: '1.0.0', name: 'Bakery', author: 'Adminium', bundled: true }], unread: 'this server makes no calls to the internet' }) });
+    expect(bundled.out).toContain("The templates catalog can't be read (this server makes no calls to the internet). These came with this Adminium:");
+    expect(bundled.out).toContain('template-bakery 1.0.0  "Bakery" by Adminium');
   });
 
   it('says how to make the first one', async () => {
