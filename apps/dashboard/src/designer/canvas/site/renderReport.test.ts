@@ -31,8 +31,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   HTMLCanvasElement.prototype.getContext = real;
-  document.body.innerHTML = '';
+  document.body.replaceChildren();
 });
+
+/** Puts fixture markup in the page: parsed, never written into the page as HTML. */
+function setBody(html: string): void {
+  document.body.replaceChildren(...new DOMParser().parseFromString(html, 'text/html').body.childNodes);
+}
 
 function tall(el: Element, height: number): void {
   el.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: height, width: 100, height, toJSON: () => null });
@@ -45,13 +50,13 @@ describe('the render report', () => {
   });
 
   it('finds faint words on a plain colour, an empty section, and says nothing over a picture', () => {
-    document.body.innerHTML = `
+    setBody(`
       <div id="root" style="background-color: rgb(255, 255, 255)">
         <section data-node-id="about"><p data-node-id="about-p" style="color: rgb(200, 200, 200)">Faint words</p></section>
         <section data-node-id="contact-s"></section>
         <div style="background-image: url(x.jpg)"><h1 data-node-id="hero-h" style="color: rgb(250, 250, 250)">Over a picture</h1></div>
         <p data-node-id="ftr-text" style="color: rgb(20, 20, 20)">Dark enough</p>
-      </div>`;
+      </div>`);
     const root = document.getElementById('root')!;
     tall(root, 400);
     tall(root.querySelector('[data-node-id="about"]')!, 40);
@@ -67,7 +72,7 @@ describe('the render report', () => {
 
   it('keeps at most 60 findings, one per node and kind', () => {
     const empties = Array.from({ length: 70 }, (_, i) => `<section data-node-id="${i % 2 === 0 ? 'about' : 'contact-s'}"></section>`).join('');
-    document.body.innerHTML = `<div id="root">${empties}</div>`;
+    setBody(`<div id="root">${empties}</div>`);
     expect(measureFrame(document.getElementById('root')!, sampleSite(), 'desktop')).toHaveLength(2);
   });
 });

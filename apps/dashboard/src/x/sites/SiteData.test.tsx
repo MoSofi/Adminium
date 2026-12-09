@@ -107,8 +107,20 @@ function stubFetch(): void {
   );
 }
 
+/** The head the server writes for a site: its two metas, as plain elements. */
+function setSiteHead(metas: Record<string, string>): void {
+  document.head.replaceChildren(
+    ...Object.entries(metas).map(([name, content]) => {
+      const meta = document.createElement('meta');
+      meta.name = name;
+      meta.content = content;
+      return meta;
+    }),
+  );
+}
+
 async function show(path: string): Promise<void> {
-  document.head.innerHTML = '<meta name="adminium-site" content="bakery"><meta name="adminium-site-base" content="/shop">';
+  setSiteHead({ 'adminium-site': 'bakery', 'adminium-site-base': '/shop' });
   const route = routeOf(path, '', true);
   if (route.kind !== 'site') throw new Error(`${path} is not a site page`);
   stubFetch();
@@ -125,7 +137,7 @@ async function show(path: string): Promise<void> {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  document.head.innerHTML = '';
+  document.head.replaceChildren();
   posts = [];
   replies = [];
 });

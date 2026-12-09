@@ -58,9 +58,21 @@ function stubFetch(): void {
   );
 }
 
+/** The head the server writes for a site: its two metas, as plain elements. */
+function setSiteHead(metas: Record<string, string>): void {
+  document.head.replaceChildren(
+    ...Object.entries(metas).map(([name, content]) => {
+      const meta = document.createElement('meta');
+      meta.name = name;
+      meta.content = content;
+      return meta;
+    }),
+  );
+}
+
 /** The page at this path, with the head the server writes for the bakery's site at `/shop`. */
 async function show(path: string, search = '', base = '/shop'): Promise<void> {
-  document.head.innerHTML = `<meta name="adminium-site" content="bakery"><meta name="adminium-site-base" content="${base}">`;
+  setSiteHead({ 'adminium-site': 'bakery', 'adminium-site-base': base });
   const route = routeOf(path, search, document.querySelector('meta[name="adminium-site"]') !== null);
   if (route.kind !== 'site') throw new Error(`${path} is not a site page`);
   stubFetch();
@@ -77,7 +89,7 @@ async function show(path: string, search = '', base = '/shop'): Promise<void> {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  document.head.innerHTML = '';
+  document.head.replaceChildren();
   reply = { status: 200, body: { state: 'live', document: SITE } };
 });
 
@@ -85,7 +97,7 @@ describe('a site\'s route', () => {
   it('is a site\'s when the page carries its meta; the two metas say which site and where it starts', () => {
     expect(routeOf('/shop/our-menu', '?lang=de', true)).toEqual({ kind: 'site', path: '/shop/our-menu', frame: false, lang: 'de' });
     expect(routeOf('/x/forms/visit', '')).toMatchObject({ kind: 'form' });
-    document.head.innerHTML = '<meta name="adminium-site" content="bakery"><meta name="adminium-site-base" content="/shop">';
+    setSiteHead({ 'adminium-site': 'bakery', 'adminium-site-base': '/shop' });
     const head = siteHeadOf(document)!;
     expect(head).toEqual({ app: 'bakery', base: '/shop' });
     expect(addressOf(head, '/shop')).toBe('');
@@ -96,11 +108,11 @@ describe('a site\'s route', () => {
     // A mapped host's site starts at the root.
     expect(addressOf({ app: 'bakery', base: '' }, '/our-menu')).toBe('our-menu');
     expect(addressOf({ app: 'bakery', base: '' }, '/')).toBe('');
-    document.head.innerHTML = '<meta name="adminium-site" content="Bakery!"><meta name="adminium-site-base" content="/shop">';
+    setSiteHead({ 'adminium-site': 'Bakery!', 'adminium-site-base': '/shop' });
     expect(siteHeadOf(document)).toBeNull();
-    document.head.innerHTML = '<meta name="adminium-site" content="bakery"><meta name="adminium-site-base" content="//evil.example">';
+    setSiteHead({ 'adminium-site': 'bakery', 'adminium-site-base': '//evil.example' });
     expect(siteHeadOf(document)).toBeNull();
-    document.head.innerHTML = '<meta name="adminium-site" content="bakery">';
+    setSiteHead({ 'adminium-site': 'bakery' });
     expect(siteHeadOf(document)).toBeNull();
   });
 
