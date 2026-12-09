@@ -97,6 +97,42 @@ describe('the primitives', () => {
   });
 });
 
+describe('languages', () => {
+  it('gives a language added words of its own, and an undo takes them away again', () => {
+    const doc = site();
+    const added = ok(doc, [{ op: 'set', target: { site: true }, key: 'languages', value: [...doc.languages, 'de'] }]);
+    expect(added.document.words['de']).toEqual({});
+    undoes(doc, added);
+    // Its words can be written at once, in the same save or the next.
+    const both = ok(doc, [
+      { op: 'set', target: { site: true }, key: 'languages', value: [...doc.languages, 'de'] },
+      { op: 'word', language: 'de', key: 'faq.a1', value: 'Ja, ab Mai.' },
+    ]);
+    expect(both.document.words['de']).toEqual({ 'faq.a1': 'Ja, ab Mai.' });
+    undoes(doc, both);
+  });
+
+  it('takes a language off with its words, each one brought back by the undo', () => {
+    const doc = site();
+    const had = Object.keys(doc.words['ar']!).length;
+    expect(had).toBeGreaterThan(0);
+    const off = ok(doc, [{ op: 'set', target: { site: true }, key: 'languages', value: doc.languages.filter((one) => one !== 'ar') }]);
+    expect(off.document.words['ar']).toBeUndefined();
+    expect(off.applied.filter((op) => op.op === 'word')).toHaveLength(had);
+    undoes(doc, off);
+    // Replayed as primitives, a language that still holds words is not taken off.
+    const replay = save(doc, [{ op: 'set', target: { site: true }, key: 'languages', value: ['en'] }], { undo: true });
+    expect(replay.ok ? 'ok' : replay.code).toBe('shape');
+  });
+
+  it('writes a listed language that never had words, as one added now would', () => {
+    const doc = site();
+    const bare = { ...doc, languages: [...doc.languages, 'fr'] };
+    const result = ok(bare, [{ op: 'word', language: 'fr', key: 'faq.a1', value: 'Oui, dès mai.' }]);
+    expect(result.document.words['fr']).toEqual({ 'faq.a1': 'Oui, dès mai.' });
+  });
+});
+
 describe('the save', () => {
   it('refuses a stale base, a bad shape, too many operations, a bad store', () => {
     const doc = site();

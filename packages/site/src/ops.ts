@@ -9,6 +9,8 @@
  * - `move` a page or a node to a list and an index (read after it is taken out);
  * - `set` one key of the site, a page or a node (no `value`: the key is taken away);
  * - `word` one word of one language (`null`: taken away).
+ * Setting the site's `languages` gives a language added words of its own
+ * (empty until written), and takes a language's words away with it.
  * Two more are made of them: `duplicate` (a copy beside the node, with new ids
  * the caller gives, and new word keys when it gives those too, so editing the
  * copy leaves the original's words alone) and `wrap` (siblings in a new stack
@@ -250,6 +252,7 @@ function applyPrimitive(doc: SiteDocument, op: SitePrimitive): SitePrimitive {
       const holder = ('site' in op.target ? doc : 'page' in op.target ? pageOf(doc, op.target.page) : nodeOf(doc, op.target.node)) as unknown as Record<string, unknown>;
       const had = Object.hasOwn(holder, op.key);
       const old = holder[op.key];
+      if ('site' in op.target && op.key === 'languages') wordsFollow(doc, old, op.value);
       if (op.value === undefined) delete holder[op.key];
       else holder[op.key] = clone(op.value);
       return had ? { op: 'set', target: op.target, key: op.key, value: clone(old) } : { op: 'set', target: op.target, key: op.key };
@@ -266,9 +269,37 @@ function applyPrimitive(doc: SiteDocument, op: SitePrimitive): SitePrimitive {
   }
 }
 
+const languageList = (value: unknown): string[] | null => (Array.isArray(value) && value.every((tag) => typeof tag === 'string') ? (value as string[]) : null);
+
+/**
+ * The words follow the site's languages: a language added gets its own words,
+ * empty until they are written; a language taken off takes its words with
+ * it, once they are gone (a save takes them away first, word by word, so an
+ * undo brings each one back).
+ */
+function wordsFollow(doc: SiteDocument, before: unknown, after: unknown): void {
+  const was = languageList(before) ?? [];
+  const now = languageList(after);
+  if (now === null) return;
+  for (const language of now) if (!was.includes(language) && LANGUAGE_RE.test(language) && !Object.hasOwn(doc.words, language)) doc.words[language] = {};
+  for (const language of was) {
+    if (now.includes(language) || !Object.hasOwn(doc.words, language)) continue;
+    if (Object.keys(doc.words[language]!).length > 0) refuse('shape', `"${language}" still has words: take them away before the language`);
+    delete doc.words[language];
+  }
+}
+
 // ── the composite operations ─────────────────────────────────────────────────
 
 function expand(doc: SiteDocument, op: SiteOp): SitePrimitive[] {
+  if (op.op === 'set' && 'site' in op.target && op.key === 'languages') {
+    // A language taken off: its words go first, one by one, so the undo brings each one back.
+    const now = languageList(op.value) ?? doc.languages;
+    const out: SitePrimitive[] = [];
+    for (const language of doc.languages)
+      if (!now.includes(language)) for (const key of Object.keys(doc.words[language] ?? {})) out.push({ op: 'word', language, key, value: null });
+    return [...out, op];
+  }
   if (op.op === 'duplicate') {
     const at = locate(doc, op.target);
     const copy = clone(at.item) as unknown as SiteNode;
@@ -381,6 +412,8 @@ export function applySiteSave(document: SiteDocument, save: unknown, options: Si
   if (!before.ok) return { ok: false, code: 'base', message: 'the stored document does not read', problems: before.problems };
 
   const doc = clone(document);
+  // Every language the site lists holds its words, if only none yet: a document written before that rule reads the same.
+  for (const language of doc.languages) if (LANGUAGE_RE.test(language) && !Object.hasOwn(doc.words, language)) doc.words[language] = {};
   const ai = options.writer === 'ai';
   const marks = PROFILE_RULES[options.profile].marks;
   const applied: SitePrimitive[] = [];
