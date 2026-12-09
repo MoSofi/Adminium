@@ -8037,5 +8037,11 @@ export default {
     "stale": "adminium.dev kunne ikke nås: dette er listen, der blev gemt tidligere.",
     "unreachable": "adminium.dev kunne ikke nås, og der er endnu ingen gemt liste her.",
     "cantTurnOn": "Listen kunne ikke slås til"
+  },
+  "pageFormat": {
+    "addOn": "{name} skriver stadig sine sider i det gamle format. Opdater den for at redigere dem på lærredet; besøgende ser dem uanset hvad.",
+    "app": "{name} viser ingen landingssider i sin butik, før den er opdateret.",
+    "copy": "{name} er din egen kopi: Den viser ingen landingssider i sin butik, før den er bygget om med det nye sideformat. Bed Designeren: „Move this copy to the new page format“.",
+    "title": "Landingssider i det nye format"
   }
 } as const;

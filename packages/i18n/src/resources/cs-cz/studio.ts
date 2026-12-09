@@ -8037,5 +8037,11 @@ export default {
     "stale": "adminium.dev není dostupný: toto je dříve uložený seznam.",
     "unreachable": "adminium.dev není dostupný a zatím tu není uložený žádný seznam.",
     "cantTurnOn": "Seznam se nepodařilo zapnout"
+  },
+  "pageFormat": {
+    "addOn": "{name} stále zapisuje své stránky ve starém formátu. Aktualizujte jej, abyste je mohli upravovat na plátně; návštěvníci je vidí tak či tak.",
+    "app": "{name} nezobrazuje ve svém obchodě žádné vstupní stránky, dokud nebude aktualizována.",
+    "copy": "{name} je vaše vlastní kopie: dokud nebude znovu sestavena s novým formátem stránek, nezobrazuje ve svém obchodě žádné vstupní stránky. Požádejte Designer: „Move this copy to the new page format“.",
+    "title": "Vstupní stránky v novém formátu"
   }
 } as const;

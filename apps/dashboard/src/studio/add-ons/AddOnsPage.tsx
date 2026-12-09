@@ -34,6 +34,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { PageFormatNote } from './PageFormatNote.js';
 import { SkinPackageState } from './SkinPackageState.js';
 import { SkinsView } from './SkinsView.js';
 import { ArrowRight, Blocks, Plug, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
@@ -1133,6 +1134,8 @@ export function AddOnsPage() {
           'Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.',
         )}
       />
+
+      <PageFormatNote />
 
       {error !== null && (
         <Alert tone="danger" title={t('studio:addOns.error', 'Something went wrong')}>

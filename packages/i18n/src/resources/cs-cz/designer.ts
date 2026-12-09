@@ -1818,7 +1818,9 @@ export default {
       "miloHint": "Milo použije adresu vaší firmy a vaše zveřejněné formuláře. Citáty zákazníků vynechá.",
       "drafting": "Připravuje se…",
       "draftIt": "Připravit koncept",
-      "miloLeft": "Milo vynechal citáty, odkazy na jiné weby a vše, co nedokázal jistě pojmenovat. Chcete-li je, přidejte je ručně."
+      "miloLeft": "Milo vynechal citáty, odkazy na jiné weby a vše, co nedokázal jistě pojmenovat. Chcete-li je, přidejte je ručně.",
+      "formatApp": "{name} nezobrazuje ve svém obchodě žádné vstupní stránky, dokud nebude aktualizována.",
+      "formatCopy": "{name} je vaše vlastní kopie: dokud nebude znovu sestavena s novým formátem stránek, nezobrazuje ve svém obchodě žádné vstupní stránky. Požádejte Designer: „Move this copy to the new page format“."
     },
     "layers": {
       "header": "Záhlaví",

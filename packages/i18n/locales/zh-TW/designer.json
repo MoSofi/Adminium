@@ -1808,7 +1808,9 @@
       "miloHint": "Milo 會使用你公司的地址和已上線的表單。它不會寫入客戶引言。",
       "drafting": "正在起草…",
       "draftIt": "起草",
-      "miloLeft": "Milo 省略了引言、連到其他網站的連結，以及它無法確定名稱的內容。如有需要，請自行新增。"
+      "miloLeft": "Milo 省略了引言、連到其他網站的連結，以及它無法確定名稱的內容。如有需要，請自行新增。",
+      "formatApp": "在更新之前，{name} 的商店不會顯示任何到達頁。",
+      "formatCopy": "{name} 是你自己的副本：在以新的頁面格式重新建置之前，它的商店不會顯示任何到達頁。請對設計器說：「Move this copy to the new page format」。"
     },
     "layers": {
       "header": "頁首",

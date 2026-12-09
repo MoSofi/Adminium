@@ -10,6 +10,7 @@
  *     add-on's own write; the seal's refusal is shown as its problem.
  *  4. The reader role reads: the band, no Publish, no Undo, no tool bar.
  *  5. Milo's draft goes in as operations, its sections marked "Milo · check" until "Looks right".
+ *  6. The apps whose shop still reads pages the old way are named, each to update or (a copy) to rebuild.
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -25,13 +26,14 @@ import { LandingCanvas } from './LandingCanvas.js';
 
 const posted: { path: string; body: unknown }[] = [];
 let draftReply: unknown = null;
+let formatReply: unknown = { data: { addOns: [], apps: [] } };
 vi.mock('../../../app/api.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../app/api.js')>();
   return {
     ...real,
     api: {
       ...real.api,
-      get: vi.fn(async () => ({ data: { forms: [] } })),
+      get: vi.fn(async (path: string) => (path === '/api/v1/landing/page-format' ? formatReply : { data: { forms: [] } })),
       post: vi.fn(async (path: string, body: unknown) => {
         posted.push({ path, body });
         return draftReply;
@@ -44,6 +46,7 @@ beforeAll(() => installTestI18n());
 beforeEach(() => {
   posted.length = 0;
   draftReply = null;
+  formatReply = { data: { addOns: [], apps: [] } };
 });
 
 function row(over: Partial<AddOnLandingPageRow> = {}): AddOnLandingPageRow {
@@ -189,5 +192,24 @@ describe('Milo', () => {
     await waitFor(() => expect(screen.getByText('Milo drafted the page. Check each section.')).toBeTruthy());
     expect(screen.getByText(/Milo left out quotes/)).toBeTruthy();
     expect(screen.getAllByRole('treeitem').filter((item) => item.getAttribute('aria-label')?.includes('. Milo · check. Shown on ')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the apps still reading pages the old way', () => {
+  it('names each, to update or to rebuild, until Got it', async () => {
+    const user = userEvent.setup();
+    formatReply = { data: { addOns: [], apps: [{ key: 'maker', name: 'Maker shop', installId: 'm1', address: 'maker', copy: false, why: 'contract' }, { key: 'mine', name: 'My shop', installId: 'm2', address: 'mine', copy: true, why: 'asked' }] } };
+    setup({}, row({ draft: sampleLanding() }));
+    const band = await screen.findByText(/Maker shop shows no landing pages in its shop until it is updated\. My shop is your own copy/);
+    expect(band.textContent).toContain('“Move this copy to the new page format”');
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByText(/Maker shop shows no landing pages/)).toBeNull();
+  });
+
+  it('is not asked for by the reader role', async () => {
+    const { api } = await import('../../../app/api.js');
+    vi.mocked(api.get).mockClear();
+    setup({ canEdit: false }, row({ draft: sampleLanding() }));
+    expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).not.toContain('/api/v1/landing/page-format');
   });
 });

@@ -1818,7 +1818,9 @@ export default {
       "miloHint": "Milo 会使用你公司的地址和已上线的表单。它不会写入客户引言。",
       "drafting": "正在起草…",
       "draftIt": "起草",
-      "miloLeft": "Milo 省略了引言、指向其他网站的链接，以及它无法确定名称的内容。如有需要，请手动添加。"
+      "miloLeft": "Milo 省略了引言、指向其他网站的链接，以及它无法确定名称的内容。如有需要，请手动添加。",
+      "formatApp": "在更新之前，{name} 的商店不会显示任何落地页。",
+      "formatCopy": "{name} 是你自己的副本：在用新的页面格式重新构建之前，它的商店不会显示任何落地页。请对设计器说：“Move this copy to the new page format”。"
     },
     "layers": {
       "header": "页眉",

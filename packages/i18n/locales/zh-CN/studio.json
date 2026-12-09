@@ -8027,5 +8027,11 @@
     "stale": "无法连接 adminium.dev：这是之前保存的列表。",
     "unreachable": "无法连接 adminium.dev，此处也还没有保存的列表。",
     "cantTurnOn": "无法开启列表"
+  },
+  "pageFormat": {
+    "addOn": "{name} 仍以旧格式写入页面。更新它即可在画布上编辑页面；访客无论如何都能看到这些页面。",
+    "app": "在更新之前，{name} 的商店不会显示任何落地页。",
+    "copy": "{name} 是你自己的副本：在用新的页面格式重新构建之前，它的商店不会显示任何落地页。请对设计器说：“Move this copy to the new page format”。",
+    "title": "新格式的落地页"
   }
 }

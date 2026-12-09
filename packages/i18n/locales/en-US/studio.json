@@ -8027,5 +8027,11 @@
     "stale": "adminium.dev couldn’t be reached: this is the list kept from before.",
     "unreachable": "adminium.dev couldn’t be reached, and no list is kept here yet.",
     "cantTurnOn": "The list couldn’t be turned on"
+  },
+  "pageFormat": {
+    "addOn": "{name} still writes its pages in the old format. Update it to edit them on the canvas; visitors see them either way.",
+    "app": "{name} shows no landing pages in its shop until it is updated.",
+    "copy": "{name} is your own copy: it shows no landing pages in its shop until it is rebuilt with the new page format. Ask the Designer: “Move this copy to the new page format”.",
+    "title": "Landing pages in the new format"
   }
 }

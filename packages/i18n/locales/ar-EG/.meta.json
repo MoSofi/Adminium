@@ -12939,6 +12939,14 @@
     "status": "mt",
     "srcHash": "80446347ede5"
   },
+  "designer.canvas.landing.formatApp": {
+    "status": "mt",
+    "srcHash": "d9d1e34e42de"
+  },
+  "designer.canvas.landing.formatCopy": {
+    "status": "mt",
+    "srcHash": "34fcb45d8538"
+  },
   "designer.canvas.landing.gotIt": {
     "status": "mt",
     "srcHash": "5b8027fa0e81"
@@ -38686,6 +38694,22 @@
   "studio.ownCode.appsOff": {
     "status": "mt",
     "srcHash": "55f68071f9b1"
+  },
+  "studio.pageFormat.addOn": {
+    "status": "mt",
+    "srcHash": "1ea48b6261cd"
+  },
+  "studio.pageFormat.app": {
+    "status": "mt",
+    "srcHash": "d9d1e34e42de"
+  },
+  "studio.pageFormat.copy": {
+    "status": "mt",
+    "srcHash": "34fcb45d8538"
+  },
+  "studio.pageFormat.title": {
+    "status": "mt",
+    "srcHash": "2a8a41ffe91a"
   },
   "studio.pages.action.delete": {
     "status": "mt",

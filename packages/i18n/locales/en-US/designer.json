@@ -1808,7 +1808,9 @@
       "miloHint": "Milo uses your business’s address and your live forms. It leaves out quotes from customers.",
       "drafting": "Drafting…",
       "draftIt": "Draft it",
-      "miloLeft": "Milo left out quotes, links to other sites and anything it could not name for sure. Add them by hand if you want them."
+      "miloLeft": "Milo left out quotes, links to other sites and anything it could not name for sure. Add them by hand if you want them.",
+      "formatApp": "{name} shows no landing pages in its shop until it is updated.",
+      "formatCopy": "{name} is your own copy: it shows no landing pages in its shop until it is rebuilt with the new page format. Ask the Designer: “Move this copy to the new page format”."
     },
     "layers": {
       "header": "Header",

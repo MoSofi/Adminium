@@ -8037,5 +8037,11 @@ export default {
     "stale": "adminium.dev est injoignable : voici la liste conservée auparavant.",
     "unreachable": "adminium.dev est injoignable, et aucune liste n’est encore conservée ici.",
     "cantTurnOn": "La liste n’a pas pu être activée"
+  },
+  "pageFormat": {
+    "addOn": "{name} écrit encore ses pages dans l’ancien format. Mettez-le à jour pour les modifier sur le canevas ; les visiteurs les voient dans les deux cas.",
+    "app": "{name} n’affiche aucune page d’atterrissage dans sa boutique tant qu’il n’est pas mis à jour.",
+    "copy": "{name} est votre propre copie : elle n’affiche aucune page d’atterrissage dans sa boutique tant qu’elle n’est pas reconstruite avec le nouveau format de page. Demandez au Designer : « Move this copy to the new page format ».",
+    "title": "Les pages d’atterrissage au nouveau format"
   }
 } as const;

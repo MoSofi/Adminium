@@ -8037,5 +8037,11 @@ export default {
     "stale": "無法連線 adminium.dev：這是先前保存的清單。",
     "unreachable": "無法連線 adminium.dev，這裡也還沒有保存的清單。",
     "cantTurnOn": "無法開啟清單"
+  },
+  "pageFormat": {
+    "addOn": "{name} 仍以舊格式寫入頁面。更新它即可在畫布上編輯頁面；訪客無論如何都能看到這些頁面。",
+    "app": "在更新之前，{name} 的商店不會顯示任何到達頁。",
+    "copy": "{name} 是你自己的副本：在以新的頁面格式重新建置之前，它的商店不會顯示任何到達頁。請對設計器說：「Move this copy to the new page format」。",
+    "title": "新格式的到達頁"
   }
 } as const;

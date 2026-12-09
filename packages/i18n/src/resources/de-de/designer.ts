@@ -1818,7 +1818,9 @@ export default {
       "miloHint": "Milo nutzt die Adresse Ihres Unternehmens und Ihre veröffentlichten Formulare. Kundenzitate lässt Milo weg.",
       "drafting": "Wird entworfen…",
       "draftIt": "Entwerfen",
-      "miloLeft": "Milo hat Zitate, Links zu anderen Websites und alles, was es nicht sicher benennen konnte, weggelassen. Fügen Sie sie bei Bedarf von Hand hinzu."
+      "miloLeft": "Milo hat Zitate, Links zu anderen Websites und alles, was es nicht sicher benennen konnte, weggelassen. Fügen Sie sie bei Bedarf von Hand hinzu.",
+      "formatApp": "{name} zeigt in seinem Shop keine Landingpages, bis es aktualisiert ist.",
+      "formatCopy": "{name} ist Ihre eigene Kopie: Sie zeigt in ihrem Shop keine Landingpages, bis sie mit dem neuen Seitenformat neu gebaut ist. Bitten Sie den Designer: „Move this copy to the new page format“."
     },
     "layers": {
       "header": "Kopfzeile",

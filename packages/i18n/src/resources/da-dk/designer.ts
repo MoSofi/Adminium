@@ -1818,7 +1818,9 @@ export default {
       "miloHint": "Milo bruger din virksomheds adresse og dine udgivne formularer. Citater fra kunder udelader Milo.",
       "drafting": "Laver udkast…",
       "draftIt": "Lav udkastet",
-      "miloLeft": "Milo har udeladt citater, links til andre websteder og alt, den ikke kunne navngive sikkert. Tilføj dem selv, hvis du vil have dem."
+      "miloLeft": "Milo har udeladt citater, links til andre websteder og alt, den ikke kunne navngive sikkert. Tilføj dem selv, hvis du vil have dem.",
+      "formatApp": "{name} viser ingen landingssider i sin butik, før den er opdateret.",
+      "formatCopy": "{name} er din egen kopi: Den viser ingen landingssider i sin butik, før den er bygget om med det nye sideformat. Bed Designeren: „Move this copy to the new page format“."
     },
     "layers": {
       "header": "Sidehoved",

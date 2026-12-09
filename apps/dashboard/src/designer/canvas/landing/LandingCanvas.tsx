@@ -35,6 +35,7 @@ import { useCanvasView } from '../useCanvasView.js';
 import { draftOps, openLanding, publishProblems, sealProblem, type PublishProblem } from './landingDoc.js';
 import { LayersTree } from '../panels/LayersTree.js';
 import { useLandingSave } from './useLandingSave.js';
+import type { PageFormatNotes } from '../../../studio/add-ons/PageFormatNote.js';
 
 type RightTab = 'milo' | 'style';
 type Pop = null | 'ready' | 'live' | 'refused';
@@ -80,9 +81,30 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
   // The copy the canvas opened with; later reads go through `replace`.
   const [opened] = useState(() => openLanding(props.page));
   const [older, setOlder] = useState(opened.from === 'v1');
+  // The apps whose shop still reads pages the old way (Studio's note), for someone who manages what is installed.
+  const [formatLines, setFormatLines] = useState<string[]>([]);
   const [unreadable, setUnreadable] = useState(opened.unreadable);
   const view = useCanvasView({ frames: 'desktop', edited: 'desktop' });
   const readOnly = !props.canEdit;
+  useEffect(() => {
+    if (readOnly) return;
+    let gone = false;
+    api.get<{ data: PageFormatNotes }>('/api/v1/landing/page-format').then(
+      (reply) =>
+        !gone &&
+        setFormatLines(
+          (Array.isArray(reply.data?.apps) ? reply.data.apps : []).map((app) =>
+            app.copy
+              ? t('designer:canvas.landing.formatCopy', '{name} is your own copy: it shows no landing pages in its shop until it is rebuilt with the new page format. Ask the Designer: “Move this copy to the new page format”.', { name: app.name })
+              : t('designer:canvas.landing.formatApp', '{name} shows no landing pages in its shop until it is updated.', { name: app.name }),
+          ),
+        ),
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [readOnly]);
   const replaceRef = useRef<(row: AddOnLandingPageRow) => void>(() => undefined);
   const save = useLandingSave(props, (row) => replaceRef.current(row));
   const doc = useCanvasDoc(opened.document, { profile: 'landing', onChange: (next) => save.schedule(next) });
@@ -195,6 +217,17 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
           text={t('designer:canvas.landing.older', 'This page was made in the older editor. It opens here as it was; visitors see no change until you publish.')}
           action={
             <button type="button" onClick={() => setOlder(false)} className={`${BTN_SEC} h-7 px-2.5`}>
+              {t('designer:canvas.landing.gotIt', 'Got it')}
+            </button>
+          }
+        />
+      ) : null}
+      {formatLines.length > 0 ? (
+        <Band
+          icon={<TriangleAlert aria-hidden="true" className="size-[15px] text-warn" />}
+          text={formatLines.join(' ')}
+          action={
+            <button type="button" onClick={() => setFormatLines([])} className={`${BTN_SEC} h-7 px-2.5`}>
               {t('designer:canvas.landing.gotIt', 'Got it')}
             </button>
           }

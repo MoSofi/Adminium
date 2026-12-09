@@ -1808,7 +1808,9 @@
       "miloHint": "Milo utilise l’adresse de votre entreprise et vos formulaires en ligne. Il laisse de côté les citations de clients.",
       "drafting": "Rédaction…",
       "draftIt": "Rédiger",
-      "miloLeft": "Milo a laissé de côté les citations, les liens vers d’autres sites et ce qu’il ne pouvait pas nommer avec certitude. Ajoutez-les à la main si vous le souhaitez."
+      "miloLeft": "Milo a laissé de côté les citations, les liens vers d’autres sites et ce qu’il ne pouvait pas nommer avec certitude. Ajoutez-les à la main si vous le souhaitez.",
+      "formatApp": "{name} n’affiche aucune page d’atterrissage dans sa boutique tant qu’il n’est pas mis à jour.",
+      "formatCopy": "{name} est votre propre copie : elle n’affiche aucune page d’atterrissage dans sa boutique tant qu’elle n’est pas reconstruite avec le nouveau format de page. Demandez au Designer : « Move this copy to the new page format »."
     },
     "layers": {
       "header": "En-tête",

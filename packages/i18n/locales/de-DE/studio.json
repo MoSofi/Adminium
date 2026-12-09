@@ -8027,5 +8027,11 @@
     "stale": "adminium.dev war nicht erreichbar: Das ist die zuvor gespeicherte Liste.",
     "unreachable": "adminium.dev war nicht erreichbar, und hier ist noch keine Liste gespeichert.",
     "cantTurnOn": "Die Liste konnte nicht eingeschaltet werden"
+  },
+  "pageFormat": {
+    "addOn": "{name} schreibt seine Seiten noch im alten Format. Aktualisieren Sie es, um sie auf der Leinwand zu bearbeiten; Besucher sehen sie so oder so.",
+    "app": "{name} zeigt in seinem Shop keine Landingpages, bis es aktualisiert ist.",
+    "copy": "{name} ist Ihre eigene Kopie: Sie zeigt in ihrem Shop keine Landingpages, bis sie mit dem neuen Seitenformat neu gebaut ist. Bitten Sie den Designer: „Move this copy to the new page format“.",
+    "title": "Landingpages im neuen Format"
   }
 }
