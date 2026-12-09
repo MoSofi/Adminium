@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { directionOf, isMailAddress, isPhoneNumber, isSiteAddress, isSiteHref } from '../src/links.js';
-import { partProblems, partWordSettings } from '../src/parts.js';
+import { bookingLabelKeys, partProblems, partWordSettings } from '../src/parts.js';
 import { styleOn, styleProblems, type StyleCheck } from '../src/style.js';
 import { contrast, familyStack, themeContrastMisses, themeFamilies, themeProblems, themeVariables } from '../src/theme.js';
-import { aiMarked, findNode, hasAiMarks, linksOf, nodesOf, picturesOf, sectionsOf } from '../src/walk.js';
+import { aiMarked, findNode, hasAiMarks, linksOf, nodesOf, picturesOf, sectionsOf, settingsNamed } from '../src/walk.js';
+import { missingWords } from '../src/words.js';
 import { site, theme } from './fixtures.js';
 
 describe('theme', () => {
@@ -115,5 +116,31 @@ describe('walk', () => {
     expect(hasAiMarks(doc)).toBe(false);
     expect(picturesOf(doc).map((p) => p.src)).toEqual(['hero']);
     expect(linksOf(doc).map((l) => l.node)).toEqual(['hero-b', 'menu-more', 'ftr-mail']);
+  });
+
+  it('names the settings a document reads: its parts\', its links\' and its words\' links\'', () => {
+    const doc = site();
+    doc.pages[0]!.sections[0]!.children.push(
+      { id: 'hrs', kind: 'part', part: 'opening-hours', settings: { hours: 'hours', title: 'faq.a1' } },
+      { id: 'adr', kind: 'part', part: 'where-we-are', settings: { address: 'shop_address' } },
+      { id: 'bk', kind: 'part', part: 'booking-request', settings: { entry: 'b', name: 'name', contact: 'c', date: 'd', time: 't', submit: 'faq.a1', done: 'faq.a1' } },
+    );
+    doc.words['en']!['call'] = [{ text: 'Call us', link: { kind: 'tel', setting: 'phone' } }, { text: ' or mail', link: { kind: 'mail', setting: 'mail' } }];
+    const named = settingsNamed(doc);
+    expect(named).toEqual(expect.arrayContaining(['hours', 'shop_address', 'phone']));
+    expect(named.filter((key) => key === 'mail')).toHaveLength(1);
+    expect(named).not.toContain('b');
+  });
+});
+
+describe('booking labels', () => {
+  it('are words the site uses, one for each field the part draws, in every language', () => {
+    const doc = site();
+    doc.pages[0]!.sections[0]!.children.push({ id: 'bk', kind: 'part', part: 'booking-request', settings: { entry: 'b', name: 'name', contact: 'c', date: 'd', time: 't', people: 'p', submit: 'faq.a1', done: 'faq.a1' } });
+    expect(bookingLabelKeys({ name: 'n', date: 'd', note: 'x' })).toEqual(['booking.name', 'booking.date', 'booking.note']);
+    expect(missingWords(doc, 'en')).toEqual(['booking.name', 'booking.contact', 'booking.date', 'booking.time', 'booking.people']);
+    Object.assign(doc.words['en']!, { 'booking.name': 'Name', 'booking.contact': 'E-mail', 'booking.date': 'Day', 'booking.time': 'Time', 'booking.people': 'People' });
+    expect(missingWords(doc, 'en')).toEqual([]);
+    expect(missingWords(doc, 'ar')).toEqual(expect.arrayContaining(['booking.name', 'booking.people']));
   });
 });

@@ -14,6 +14,18 @@ export interface SiteRow {
   values: Record<string, unknown>;
 }
 
+/**
+ * What a price list asks the host for: its entry's rows, grouped by `by` in
+ * the order that column's values are declared, and in each group by `order`
+ * (else in the order they were added). The host gives them in that order.
+ */
+export interface PriceListRows {
+  kind: 'price-list';
+  entry: string;
+  by?: string;
+  order?: string;
+}
+
 /** What the host draws or reads for the renderer. Every one is optional: without it the part is left out. */
 export interface SiteSlots {
   /** A picture by its `src`, inside the frame the renderer draws. Without it, the frame shows the description; null leaves the picture out for a visitor. */
@@ -37,7 +49,7 @@ export interface SiteSlots {
   /** A site setting's value (a mail address, a phone number, opening hours, an address). */
   setting?: (key: string) => string | null;
   /** The rows a data element reaches; null while they load or when there are none to show. */
-  rows?: (element: SiteElementOf<'rows'> | SiteElementOf<'groups'> | SiteElementOf<'board'> | { kind: 'price-list'; entry: string }) => SiteRow[] | null;
+  rows?: (element: SiteElementOf<'rows'> | SiteElementOf<'groups'> | SiteElementOf<'board'> | PriceListRows) => SiteRow[] | null;
   /** The one row a `row` element shows (by the id at the end of the address). */
   row?: (element: SiteElementOf<'row'>) => SiteRow | null;
   /** The form a form element shows: the real one for a visitor, a stand-in on the canvas, a dead one in a demo. */

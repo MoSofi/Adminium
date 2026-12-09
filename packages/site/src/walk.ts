@@ -6,6 +6,7 @@
  * Pure.
  */
 import type { SiteDocument, SiteElement, SiteLink, SiteNode, SitePicture, SiteSection } from './document.js';
+import { PART_SPECS } from './parts.js';
 
 /** Where a node sits: in a page's sections, or in the site's header or footer. */
 export type NodeHome = { page: string } | { chrome: 'header' | 'footer' };
@@ -83,5 +84,30 @@ export function picturesOf(document: SiteDocument): SitePicture[] {
 export function linksOf(document: SiteDocument): { node: string; link: SiteLink }[] {
   const out: { node: string; link: SiteLink }[] = [];
   for (const { node } of nodesOf(document)) if (node.kind === 'button' || node.kind === 'link') out.push({ node: node.id, link: node.link });
+  return out;
+}
+
+/**
+ * Every site setting a document reads, once each, in order: those its parts
+ * name (opening hours, an address) and those its links take a mail address
+ * or a phone number from, on its nodes and inside its words. What a visitor's
+ * page is given of the app's settings, and nothing else.
+ */
+export function settingsNamed(document: SiteDocument): string[] {
+  const out: string[] = [];
+  const add = (key: unknown) => {
+    if (typeof key === 'string' && key !== '' && !out.includes(key)) out.push(key);
+  };
+  const fromLink = (link: SiteLink | undefined) => {
+    if (link !== undefined && (link.kind === 'mail' || link.kind === 'tel')) add(link.setting);
+  };
+  for (const { node } of nodesOf(document)) {
+    if (node.kind === 'button' || node.kind === 'link') fromLink(node.link);
+    if (node.kind === 'part') {
+      const spec = (PART_SPECS as Record<string, { settings: Record<string, { kind: string }> } | undefined>)[node.part];
+      for (const [key, setting] of Object.entries(spec?.settings ?? {})) if (setting.kind === 'setting') add(node.settings[key]);
+    }
+  }
+  for (const set of Object.values(document.words)) for (const word of Object.values(set)) if (Array.isArray(word)) for (const run of word) fromLink(run.link);
   return out;
 }

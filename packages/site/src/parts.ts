@@ -8,11 +8,17 @@
  *
  * - `opening-hours`: the opening hours a site setting holds.
  * - `price-list`: rows of an entry grouped by a column, a price from a money
- *   column.
+ *   column. The groups come in the order the column's own values are
+ *   declared (a menu's sections as the app lists them), and the rows in each
+ *   in the order they were added, or by the column `order` names (a number
+ *   the person keeps on each row).
  * - `where-we-are`: the address a site setting holds, and a map link built
  *   from it (no map tiles are ever loaded).
  * - `booking-request`: a form with a date and a time, answered by the forms
- *   door like any site form; no availability logic.
+ *   door like any site form; no availability logic. Its fields' labels are
+ *   the words `booking.<field>` ({@link BOOKING_FIELDS}); `contactAs` says
+ *   whether the way to reach the visitor is an e-mail address or a phone
+ *   number, so a phone offers its number keys.
  *
  * A setting a newer engine adds to a part is listed, not refused, under the
  * lenient read, like an element kind.
@@ -43,6 +49,7 @@ export const PART_SPECS: Readonly<Record<SitePartName, PartSpec>> = {
       group: { kind: 'column' },
       description: { kind: 'column' },
       currency: { kind: 'currency' },
+      order: { kind: 'column' },
       title: { kind: 'word' },
       note: { kind: 'word' },
     },
@@ -61,6 +68,7 @@ export const PART_SPECS: Readonly<Record<SitePartName, PartSpec>> = {
       contact: { kind: 'column' },
       people: { kind: 'column' },
       note: { kind: 'column' },
+      contactAs: { kind: 'choice', values: ['email', 'tel'] },
       title: { kind: 'word' },
       submit: { kind: 'word' },
       done: { kind: 'word' },
@@ -68,6 +76,28 @@ export const PART_SPECS: Readonly<Record<SitePartName, PartSpec>> = {
     required: ['entry', 'date', 'time', 'name', 'contact', 'submit', 'done'],
   },
 };
+
+/**
+ * The fields a booking request asks for, in the order it draws them: the
+ * setting naming each one's column, what the field is, whether a visitor
+ * must fill it, and the word key of its label. A field is drawn when its
+ * setting names a column; every field drawn reads its label from that key,
+ * in every language the site has (a field with no label is one nobody
+ * using a screen reader can fill).
+ */
+export const BOOKING_FIELDS = [
+  { setting: 'name', kind: 'text', required: true, label: 'booking.name' },
+  { setting: 'contact', kind: 'text', required: true, label: 'booking.contact' },
+  { setting: 'date', kind: 'date', required: true, label: 'booking.date' },
+  { setting: 'time', kind: 'time', required: true, label: 'booking.time' },
+  { setting: 'people', kind: 'number', required: false, label: 'booking.people' },
+  { setting: 'note', kind: 'long', required: false, label: 'booking.note' },
+] as const;
+
+/** The label word keys a booking request's settings draw: one for each field whose setting names a column. */
+export function bookingLabelKeys(settings: Readonly<Record<string, unknown>>): string[] {
+  return BOOKING_FIELDS.filter((field) => typeof settings[field.setting] === 'string').map((field) => field.label);
+}
 
 const SETTING_WORDS: Record<Setting['kind'], string> = {
   setting: "a site setting's key",

@@ -8,7 +8,8 @@
 import type { ReactNode } from 'react';
 
 import type { FormElement, PartElement, SiteFormField } from '../document.js';
-import type { Ctx, SiteRow } from './context.js';
+import { BOOKING_FIELDS } from '../parts.js';
+import type { Ctx, PriceListRows, SiteRow } from './context.js';
 import { Words } from './text.js';
 
 type NodeAttrs = { className: string; 'data-node-id'?: string; 'data-ai'?: string; 'data-template'?: string };
@@ -40,12 +41,14 @@ function OpeningHours({ node, ctx }: { node: PartElement; ctx: Ctx }) {
 /** A price list: rows grouped by a column, each with its name, description and price. */
 function PriceList({ node, ctx }: { node: PartElement; ctx: Ctx }) {
   const entry = str(node.settings['entry']);
-  const rows = entry === undefined ? null : (ctx.props.slots?.rows?.({ kind: 'price-list', entry }) ?? null);
+  const group = str(node.settings['group']);
+  const order = str(node.settings['order']);
+  const asked: PriceListRows | null = entry === undefined ? null : { kind: 'price-list', entry, ...(group === undefined ? {} : { by: group }), ...(order === undefined ? {} : { order }) };
+  const rows = asked === null ? null : (ctx.props.slots?.rows?.(asked) ?? null);
   if (rows === null || rows.length === 0) return ctx.canvas ? <Title node={node} ctx={ctx} /> : null;
   const name = str(node.settings['name']) ?? 'name';
   const price = str(node.settings['price']) ?? 'price';
   const description = str(node.settings['description']);
-  const group = str(node.settings['group']);
   const currency = str(node.settings['currency']);
   const groups: { value: string; rows: SiteRow[] }[] = [];
   for (const row of rows) {
@@ -108,15 +111,13 @@ export function bookingForm(node: PartElement): FormElement | null {
   const done = str(s['done']);
   if (entry === undefined || submit === undefined || done === undefined) return null;
   const fields: SiteFormField[] = [];
-  const add = (column: unknown, kind: SiteFormField['kind'], label: string, required: boolean) => {
-    if (typeof column === 'string') fields.push({ column, kind, label, ...(required ? { required: true as const } : {}) });
-  };
-  add(s['name'], 'text', 'booking.name', true);
-  add(s['contact'], 'text', 'booking.contact', true);
-  add(s['date'], 'date', 'booking.date', true);
-  add(s['time'], 'time', 'booking.time', true);
-  add(s['people'], 'number', 'booking.people', false);
-  add(s['note'], 'long', 'booking.note', false);
+  for (const field of BOOKING_FIELDS) {
+    const column = s[field.setting];
+    if (typeof column !== 'string') continue;
+    // The way back to the visitor: an e-mail address or a phone number when the part says which.
+    const kind: SiteFormField['kind'] = field.setting === 'contact' && (s['contactAs'] === 'email' || s['contactAs'] === 'tel') ? s['contactAs'] : field.kind;
+    fields.push({ column, kind, label: field.label, ...(field.required ? { required: true as const } : {}) });
+  }
   return { id: node.id, kind: 'form', entry, fields, submit, done };
 }
 

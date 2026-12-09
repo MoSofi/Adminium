@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import type { SiteDocument, SiteElement } from '../src/document.js';
-import { SiteView, type SiteSlots, type SiteViewProps } from '../src/render/index.js';
+import { bookingForm, SiteView, type SiteSlots, type SiteViewProps } from '../src/render/index.js';
 import { site } from './fixtures.js';
 
 const ROWS = [
@@ -187,6 +187,30 @@ describe('the parts, edge cases', () => {
     expect(html).toContain('<address class="site-address">Via Roma 1<br/>Roma</address>');
     const hosted = draw(doc, { slots: { ...base, part: (node) => (node.part === 'price-list' ? <b>hosted</b> : undefined) } });
     expect(hosted).toContain('<b>hosted</b>');
+  });
+
+  it('asks the host for a price list by its groups and order, and draws the groups as the rows come', () => {
+    const asked: unknown[] = [];
+    const doc = holding([{ id: 'pl', kind: 'part', part: 'price-list', settings: { entry: 'menu', name: 'name', price: 'price', group: 'section', order: 'position', currency: 'EUR' } }]);
+    const rows = [
+      { id: '1', values: { name: 'Bruschetta', price: '6.5', section: 'Antipasti' } },
+      { id: '2', values: { name: 'Marinara', price: 9, section: 'Pizze rosse' } },
+    ];
+    const html = draw(doc, { slots: { ...base, rows: (element) => (asked.push(element), rows), money: (value, currency) => `${String(currency)} ${Number(value).toFixed(2)}` } });
+    expect(asked).toEqual([{ kind: 'price-list', entry: 'menu', by: 'section', order: 'position' }]);
+    expect(html.indexOf('Antipasti')).toBeLessThan(html.indexOf('Pizze rosse'));
+    expect(html).toContain('<dd class="site-price-value">EUR 6.50</dd>');
+  });
+
+  it('asks a booking request\'s way back by the kind the part says', () => {
+    const settings = { entry: 'bookings', name: 'name', contact: 'phone', date: 'day', time: 'at', submit: 'w.a', done: 'w.b' };
+    expect(bookingForm({ id: 'bk', kind: 'part', part: 'booking-request', settings: { ...settings, contactAs: 'tel' } })?.fields.map((field) => `${field.column}:${field.kind}:${field.label}`)).toEqual([
+      'name:text:booking.name',
+      'phone:tel:booking.contact',
+      'day:date:booking.date',
+      'at:time:booking.time',
+    ]);
+    expect(bookingForm({ id: 'bk', kind: 'part', part: 'booking-request', settings })?.fields[1]?.kind).toBe('text');
   });
 });
 

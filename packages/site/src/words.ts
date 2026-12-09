@@ -13,6 +13,7 @@
  * Pure.
  */
 import type { Run, SiteDocument, SitePage, Word, WordKey } from './document.js';
+import { bookingLabelKeys } from './parts.js';
 import { nodesOf } from './walk.js';
 
 /** A word read for a language, and the language it came from (another one when it fell back). */
@@ -137,6 +138,8 @@ export function nodeWordKeys(node: Record<string, unknown>): WordKey[] {
     for (const field of ['title', 'submit', 'done']) push(settings[field]);
     // `note` names a word in every part but the booking request, where it names a column.
     if (node['part'] !== 'booking-request') push(settings['note']);
+    // A booking request's labels are words of their own, one for each field it draws.
+    else keys.push(...bookingLabelKeys(settings));
   }
   return keys;
 }

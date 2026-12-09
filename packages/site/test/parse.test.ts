@@ -232,7 +232,7 @@ describe('parseSite: the tree', () => {
     expect(siteProblems(doc, SITE)).toEqual([
       { path: 'pages.0.sections.1.children.1.settings', code: 'settings', message: 'a part needs "settings": { key: value }. opening-hours takes hours (a site setting\'s key, needed), title (a word key), note (a word key), layout (list or table)' },
     ]);
-    expect(partSettingsInWords('booking-request')).toMatch(/^entry \(an entry's name, needed\), date \(a column, needed\), .*people \(a column\), note \(a column\), title \(a word key\)$/);
+    expect(partSettingsInWords('booking-request')).toMatch(/^entry \(an entry's name, needed\), date \(a column, needed\), .*people \(a column\), note \(a column\), contactAs \(email or tel\), title \(a word key\)$/);
     expect(partSettingsInWords('price-list')).toContain('currency (a currency code such as EUR)');
     expect(partSettingsInWords('where-we-are')).toBe("address (a site setting's key, needed), title (a word key), note (a word key), mapLink (true or false)");
   });

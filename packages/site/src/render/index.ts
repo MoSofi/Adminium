@@ -4,7 +4,7 @@
  * slots, the theme as a stylesheet for static builds, and the map link the
  * "where we are" part makes. Import `@adminium/site/site.css` beside it.
  */
-export type { SiteRow, SiteSlots, SiteViewProps } from './context.js';
+export type { PriceListRows, SiteRow, SiteSlots, SiteViewProps } from './context.js';
 export { formAnchor } from './context.js';
 export { hrefOf } from './href.js';
 export { bookingForm, mapLinkOf } from './parts.js';
