@@ -9,6 +9,12 @@
  *
  * Edit this file, then run  pnpm run skills-references.
  */
+
+/**
+ * Skills whose verbs are one sub-command's (`adminium skin …`, `adminium template …`): each keeps a
+ * `commands.md` of its own. Every other skill carries a copy of the first skill's.
+ */
+export const ownCommands = ['adminium-skin', 'adminium-template'];
 const PROJECT_PAGES = ['index', 'folder', 'page-files', 'pull-and-check', 'hooks-and-actions', 'pages-and-widgets', 'deploy'];
 
 export default {

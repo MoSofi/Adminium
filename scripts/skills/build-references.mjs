@@ -453,7 +453,10 @@ function onDisk(dir) {
 
 export async function run({ repo, check }) {
   const skillsDir = join(repo, 'skills');
-  const config = (await import(pathToFileURL(join(skillsDir, 'references.config.mjs')).href)).default;
+  const configModule = await import(pathToFileURL(join(skillsDir, 'references.config.mjs')).href);
+  const config = configModule.default;
+  // A skill whose verbs are a sub-command's of their own (skin, template) keeps its own commands.md.
+  const ownCommands = new Set(configModule.ownCommands ?? []);
   const entry = Object.keys(config)[0];
   const entryCommandsFile = join(skillsDir, entry, 'commands.md');
   const entryCommands = existsSync(entryCommandsFile) ? readFileSync(entryCommandsFile, 'utf8') : null;
@@ -461,8 +464,9 @@ export async function run({ repo, check }) {
   let written = 0;
 
   for (const [skill, sources] of Object.entries(config)) {
-    const produced = produceSkill(repo, skill, sources, skill === entry ? null : entryCommands);
+    const produced = produceSkill(repo, skill, sources, skill === entry || ownCommands.has(skill) ? null : entryCommands);
     problems.push(...ceilings(skillsDir, skill, produced));
+    if (ownCommands.has(skill) && !existsSync(join(skillsDir, skill, 'commands.md'))) problems.push(`skills/${skill}/commands.md is missing: the skill keeps verbs of its own`);
     const dir = join(skillsDir, skill);
     const existing = onDisk(dir);
     if (produced.has('commands.md') && existsSync(join(dir, 'commands.md'))) existing.set('commands.md', readFileSync(join(dir, 'commands.md'), 'utf8'));
@@ -505,7 +509,13 @@ async function selfTest() {
       join(docs, 'page.md'),
       `---\ntitle: A page\ndescription: About a page.\n---\n\nIntro with [a link](/guides/other/).\n\n## First\n\nShort.\n\n:::caution[Careful]\nMind this.\n:::\n\n\`\`\`md\n## not a heading\n\`\`\`\n\n## Long one\n\n### Part A\n\n${long}\n\n### Part B\n\nEnd.\n`,
     );
-    writeFileSync(join(dir, 'skills/references.config.mjs'), "export default { one: [{ area: 'guides', page: 'guides/page.md' }], two: [{ area: 'guides', page: 'guides/page.md' }] };\n");
+    writeFileSync(
+      join(dir, 'skills/references.config.mjs'),
+      "export const ownCommands = ['three'];\nexport default { one: [{ area: 'guides', page: 'guides/page.md' }], two: [{ area: 'guides', page: 'guides/page.md' }], three: [{ area: 'guides', page: 'guides/page.md' }] };\n",
+    );
+    mkdirSync(join(dir, 'skills/three'), { recursive: true });
+    writeFileSync(join(dir, 'skills/three/SKILL.md'), '# three\n');
+    writeFileSync(join(dir, 'skills/three/commands.md'), '# its own verbs\n');
     writeFileSync(join(dir, 'skills/one/SKILL.md'), '# one\n');
     writeFileSync(join(dir, 'skills/one/commands.md'), '# verbs\n');
     writeFileSync(join(dir, 'skills/two/SKILL.md'), '# two\n');
@@ -520,6 +530,7 @@ async function selfTest() {
     if (!firstFile.includes('> **Caution: Careful**') || !firstFile.includes('## not a heading')) fail('an aside or a fenced heading was mishandled');
     if (!readFileSync(join(dir, 'skills/one/references/guides/page--overview.md'), 'utf8').includes(`${DOCS_SITE}/guides/other/`)) fail('a site link was not made absolute');
     if (readFileSync(join(dir, 'skills/two/commands.md'), 'utf8') !== '# verbs\n') fail('the verbs were not copied to the second skill');
+    if (readFileSync(join(dir, 'skills/three/commands.md'), 'utf8') !== '# its own verbs\n') fail("a skill's own verbs were overwritten");
     if ((await run({ repo: dir, check: true })).problems.length > 0) fail('--check reported drift right after a write');
 
     writeFileSync(join(docs, 'page.md'), readFileSync(join(docs, 'page.md'), 'utf8').replace('Short.', 'Changed.'));
@@ -528,9 +539,12 @@ async function selfTest() {
     writeFileSync(join(dir, 'skills/one/references/guides/orphan.md'), 'x');
     if (!(await run({ repo: dir, check: true })).problems.some((p) => p.includes('orphan.md is produced by nothing'))) fail('--check missed an orphan');
     rmSync(join(dir, 'skills/one/references/guides/orphan.md'));
+    rmSync(join(dir, 'skills/three/commands.md'));
+    if (!(await run({ repo: dir, check: true })).problems.some((p) => p.includes('three/commands.md is missing'))) fail('--check missed a skill without its own verbs');
+    writeFileSync(join(dir, 'skills/three/commands.md'), '# its own verbs\n');
     writeFileSync(join(dir, 'skills/one/SKILL.md'), 'x'.repeat(MAX_SKILL_BYTES + 1));
     if (!(await run({ repo: dir, check: true })).problems.some((p) => p.includes('SKILL.md is'))) fail('--check missed an oversized SKILL.md');
-    console.log('self-test ok — a stale reference, an orphan and an oversized skill each fail the check');
+    console.log('self-test ok — a stale reference, an orphan, missing own verbs and an oversized skill each fail the check');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
