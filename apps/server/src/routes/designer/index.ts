@@ -26,6 +26,7 @@ import type { MetaDb } from '@adminium/meta';
 
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { runStartPrompt, type StartPromptRetry } from '../../designer/start-prompt.js';
+import { runStartTemplate, type StartTemplate } from '../../designer/start-template.js';
 import { LocalOwnerError } from '../../auth/local-owner.js';
 import type { Live } from '../../designer/live.js';
 import type { Versions } from '../../designer/versions.js';
@@ -169,6 +170,7 @@ import {
   designerPhoneOpenBody,
   designerPhoneReply,
   designerStartPromptReply,
+  designerStartTemplateReply,
 } from './schema.js';
 import { FILES_SAVE_BODY_BYTES } from '../../designer/files.js';
 import { SITE_OPS_BODY_BYTES } from '../../designer/site/save.js';
@@ -180,6 +182,8 @@ export interface DesignerRoutesDeps {
   siteRows?: SiteStaffRowsReader;
   /** The operator's start prompt, decoded, and the store that says whether it ran (`designer/start-prompt.ts`). Absent: none. */
   startPrompt?: { meta: MetaDb; prompt: string | null; retry?: StartPromptRetry | null | undefined } | undefined;
+  /** The catalog template a new instance offers to remix once, at the end of setup (`designer/start-template.ts`). */
+  startTemplate?: { meta: MetaDb; template: StartTemplate | null } | undefined;
   /** The phone side's service: only where an app is designed on this computer (`adminium design`, the desktop app). */
   phone?: PhoneService;
   versions: Versions | null;
@@ -556,6 +560,23 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         const start = deps.startPrompt;
         if (start === undefined) throw new NotFoundError('This server has no start prompt.', { reason: 'NO_START_PROMPT' });
         const started = await runStartPrompt({ meta: start.meta, prompt: start.prompt, designer, connections, ...(start.retry == null ? {} : { retry: start.retry }) }, actorOf(request));
+        return reply.code(201).send(started);
+      },
+    );
+
+    // The operator's start template: its Remix card, offered once at the end of setup, as a remix from the list is.
+    app.post(
+      '/designer/start-template',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the remix is audited by the Designer itself, asked and answered') },
+        schema: { response: { 201: designerStartTemplateReply } },
+      },
+      async (request, reply) => {
+        const start = deps.startTemplate;
+        if (start === undefined) throw new NotFoundError('This server has no start template.', { reason: 'NO_START_TEMPLATE' });
+        const listedVersion = async (key: string): Promise<string | null> => (await (deps.templates?.() ?? Promise.resolve([]))).find((one) => one.key === key)?.version ?? null;
+        const started = await runStartTemplate({ meta: start.meta, template: start.template, listedVersion }, designer, actorOf(request));
         return reply.code(201).send(started);
       },
     );

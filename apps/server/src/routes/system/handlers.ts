@@ -7,6 +7,7 @@ import type { Env } from '../../config/env.js';
 import { connectProviders } from '../../connect/providers.js';
 import { demoSeedAvailable } from '../../desktop/demo-seed.js';
 import { startPromptWaiting, startPromptWaitsUntil } from '../../designer/start-prompt.js';
+import { startTemplateWaiting } from '../../designer/start-template.js';
 import { lanShareActive } from '../../desktop/lan-share.js';
 import { sitesEnabled } from '../../sites/document.js';
 import type { YourDatabaseState } from '../../project/your-database-state.js';
@@ -121,7 +122,7 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
   const { env, meta } = deps;
   return {
     version: APP_VERSION,
-    designer: { mode: deps.designer ?? 'off', link: deps.designerLink === true, preview: deps.designerPreview === true, startPrompt: await startPromptOpen(env, meta, deps.designer ?? 'off', deps.hasDefaultModel), startPromptWaitsUntil: await waitsUntil(env, meta, deps.designer ?? 'off') },
+    designer: { mode: deps.designer ?? 'off', link: deps.designerLink === true, preview: deps.designerPreview === true, startPrompt: await startPromptOpen(env, meta, deps.designer ?? 'off', deps.hasDefaultModel), startPromptWaitsUntil: await waitsUntil(env, meta, deps.designer ?? 'off'), startTemplate: await startTemplateOpen(env, meta, deps.designer ?? 'off') },
     node: process.version,
     dialect: meta?.dialect ?? null,
     runtime: env.ADMINIUM_RUNTIME,
@@ -153,6 +154,16 @@ async function startPromptOpen(env: Env, meta: MetaDb | null, designer: 'local' 
   if (!(await startPromptWaiting({ meta, prompt: env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null }))) return false;
   if (designer === 'live' && (await settingsRepo(meta).get('designer.live').catch(() => false)) !== true) return false;
   return hasDefaultModel === undefined ? false : await hasDefaultModel().catch(() => false);
+}
+
+/**
+ * Whether the operator's start template waits to be offered, and can be: where the Designer runs, on a live server
+ * only while its switch is on, and only where sites are on. Its Remix card needs no model: nothing runs before the yes.
+ */
+async function startTemplateOpen(env: Env, meta: MetaDb | null, designer: 'local' | 'live' | 'off'): Promise<boolean> {
+  if (meta === null || designer === 'off') return false;
+  if (!(await startTemplateWaiting({ meta, template: env.ADMINIUM_DESIGNER_START_TEMPLATE ?? null }).catch(() => false))) return false;
+  return designer !== 'live' || (await settingsRepo(meta).get('designer.live').catch(() => false)) === true;
 }
 
 /** When a start prompt refused at the operator's cap starts again by itself (ms), or null. */

@@ -4284,6 +4284,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             connections: aiConnections,
             // The operator's first request, run once after the first-run account step (`designer/start-prompt.ts`).
             startPrompt: { meta, prompt: startPromptText, retry: startPromptRetry },
+            // The catalog template a new instance offers to remix once, at the end of setup (`designer/start-template.ts`).
+            startTemplate: { meta, template: env.ADMINIUM_DESIGNER_START_TEMPLATE ?? null },
             mode: designerOpts.mode,
             ignoredEnv: [...(opts.designer?.ignoredEnv ?? []), ...figmaIgnored],
             attachments: designerAttachments,

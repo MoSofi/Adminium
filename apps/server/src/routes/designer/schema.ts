@@ -72,6 +72,8 @@ export const designerStateReply = z.object({
 
 /** `POST /designer/start-prompt`: the session the operator's start prompt runs in, and its turn. */
 export const designerStartPromptReply = z.object({ sessionId: z.string(), turn: z.number().int() });
+/** The start template's Remix card, waiting in a site session of its own: open `/design/<sessionId>`. */
+export const designerStartTemplateReply = z.object({ sessionId: z.string(), appKey: z.string() });
 
 export const designerOwnerPasswordBody = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export const designerOwnerPasswordReply = z.object({ email: z.string() });

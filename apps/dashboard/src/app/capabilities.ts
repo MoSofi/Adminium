@@ -61,6 +61,8 @@ export interface SystemInfo {
     startPrompt?: boolean;
     /** The start prompt was refused at the operator's AI cap and starts again by itself then (ms); null or absent: nothing waits. */
     startPromptWaitsUntil?: number | null;
+    /** The operator's start template waits to be offered: the first-run wizard opens its Remix card. Absent from a server older than 0.3.96. */
+    startTemplate?: boolean;
   };
   node: string;
   dialect: 'postgres' | 'mysql' | 'sqlite' | null;

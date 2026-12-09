@@ -233,6 +233,9 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "startTemplate": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -240,7 +243,8 @@
                         "link",
                         "preview",
                         "startPrompt",
-                        "startPromptWaitsUntil"
+                        "startPromptWaitsUntil",
+                        "startTemplate"
                       ],
                       "additionalProperties": false
                     },

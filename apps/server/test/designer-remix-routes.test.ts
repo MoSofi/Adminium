@@ -53,7 +53,7 @@ interface Client {
  * `templates`: the fakes handed in (the default), none (the server's own templates list, with network features off),
  * or `site`: the server's own list, reaching this fake adminium.dev.
  */
-async function server(opts: { sites?: boolean; templates?: boolean; site?: ReturnType<typeof templatesSite> } = {}): Promise<Client> {
+async function server(opts: { sites?: boolean; templates?: boolean; site?: ReturnType<typeof templatesSite>; startTemplate?: string } = {}): Promise<Client> {
   const sites = opts.sites ?? true;
   useSites(sites);
   onTestFinished(() => {
@@ -79,6 +79,7 @@ async function server(opts: { sites?: boolean; templates?: boolean; site?: Retur
       ADMINIUM_AI_OLLAMA_BASE_URL: 'http://127.0.0.1:9',
       ADMINIUM_AI_MODEL: 'ollama/fake',
       ...(sites ? { ADMINIUM_EXPERIMENTAL_SITES: 'on' } : {}),
+      ...(opts.startTemplate === undefined ? {} : { ADMINIUM_DESIGNER_START_TEMPLATE: opts.startTemplate }),
       // Without fakes, the server's own list: never adminium.dev from a test.
       ...(opts.templates === false && opts.site === undefined ? { ADMINIUM_NETWORK_FEATURES: 'off' } : {}),
     }),
@@ -260,5 +261,55 @@ describe('a remix through the Designer', { timeout: 120_000 }, () => {
     const yes = await client.call('POST', `/api/v1/designer/sessions/${id}/remix`, { accept: true });
     expect(reasonOf(yes.body)).toBe('TEMPLATE_NOT_LISTED');
     expect(existsSync(join(client.root, 'apps', 'pizzeria'))).toBe(false);
+  });
+});
+
+describe("the operator's start template", { timeout: 120_000 }, () => {
+  const info = async (client: Client): Promise<unknown> => ((await client.call('GET', '/api/v1/system/info')).body['designer'] as { startTemplate?: unknown } | undefined)?.startTemplate;
+
+  it.skipIf(!SQLITE.available)('is offered once, as its Remix card in a site session, with nothing written', async () => {
+    const client = await server({ startTemplate: AT });
+    const before = appFolders(client.root);
+    expect(await info(client)).toBe(true);
+    const started = await client.call('POST', '/api/v1/designer/start-template');
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    expect(started.body).toEqual({ sessionId: expect.any(String) as unknown, appKey: 'pizzeria' });
+    const id = started.body['sessionId'] as string;
+    expect((await client.call('GET', `/api/v1/designer/sessions/${id}`)).body['session']).toMatchObject({ kind: 'site', site: { remix: { state: 'asking', key: TEMPLATE_KEY, version: TEMPLATE_VERSION } } });
+    expect((await client.call('GET', `/api/v1/designer/sessions/${id}/remix`)).body['card']).toMatchObject({ template: { key: TEMPLATE_KEY, reviewed: true } });
+    expect(appFolders(client.root)).toEqual(before);
+    // Once for the instance: not offered again, and the wizard is told so.
+    expect(await info(client)).toBe(false);
+    const again = await client.call('POST', '/api/v1/designer/start-template');
+    expect(again.status).toBe(409);
+    expect(reasonOf(again.body)).toBe('START_TEMPLATE_RAN');
+  });
+
+  it.skipIf(!SQLITE.available)('takes the version the list offers when none is named', async () => {
+    const client = await server({ startTemplate: TEMPLATE_KEY });
+    const started = await client.call('POST', '/api/v1/designer/start-template');
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    expect((await client.call('GET', `/api/v1/designer/sessions/${started.body['sessionId'] as string}`)).body['session']).toMatchObject({ site: { remix: { key: TEMPLATE_KEY, version: TEMPLATE_VERSION } } });
+  });
+
+  it.skipIf(!SQLITE.available)('gives the offer back when the list does not offer it, so a later try may', async () => {
+    const client = await server({ startTemplate: 'template-gone' });
+    const refused = await client.call('POST', '/api/v1/designer/start-template');
+    expect(refused.status).toBe(404);
+    expect(reasonOf(refused.body)).toBe('NOT_LISTED');
+    expect(await info(client)).toBe(true);
+    const named = await server({ startTemplate: `${TEMPLATE_KEY}@9.9.9` });
+    expect((await named.call('POST', '/api/v1/designer/start-template')).status).toBe(404);
+    expect(await info(named)).toBe(true);
+  });
+
+  it.skipIf(!SQLITE.available)('is neither said nor offered on a server without sites, nor without one', async () => {
+    const off = await server({ sites: false, startTemplate: AT });
+    expect(await info(off)).toBe(false);
+    const none = await server();
+    expect(await info(none)).toBe(false);
+    const refused = await none.call('POST', '/api/v1/designer/start-template');
+    expect(refused.status).toBe(404);
+    expect(reasonOf(refused.body)).toBe('NO_START_TEMPLATE');
   });
 });

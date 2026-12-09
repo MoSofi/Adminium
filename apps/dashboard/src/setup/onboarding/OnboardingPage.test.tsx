@@ -58,6 +58,8 @@ let startPromptSession: string | null = null;
 let startPromptRefusal: { status: number; code: string; message: string; details?: unknown } | null = null;
 /** `/system/info`'s `designer.startPromptWaitsUntil`: the run waits for the operator's AI cap. */
 let startPromptWaitsUntil: number | null = null;
+/** `/system/info`'s `designer.startTemplate`, and what `POST /designer/start-template` answers (a session, or a refusal). */
+let startTemplate: { sessionId: string } | 'refused' | null = null;
 /** `/system/info` says this is a trial. */
 let trialOn = false;
 beforeAll(() => {
@@ -74,7 +76,7 @@ beforeAll(() => {
     if (url.includes('/api/v1/system/info')) {
       return jsonResponse(200, {
         version: '0.3.57',
-        designer: { mode: 'live', link: false, startPrompt: startPromptSession !== null && startPromptWaitsUntil === null, startPromptWaitsUntil },
+        designer: { mode: 'live', link: false, startPrompt: startPromptSession !== null && startPromptWaitsUntil === null, startPromptWaitsUntil, startTemplate: startTemplate !== null },
         node: 'v22',
         dialect: 'sqlite',
         runtime: 'self-host',
@@ -85,6 +87,11 @@ beforeAll(() => {
         connect: offerSupabase ? [{ provider: 'supabase' }] : [],
         ...(trialOn ? { trial: { on: true, endsAt: '2026-12-03T00:00:00Z', daysLeft: 14, upgradeUrl: null } } : {}),
       });
+    }
+    const offered = startTemplate;
+    if (url.includes('/api/v1/designer/start-template') && offered !== null) {
+      if (offered === 'refused') return jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'The templates list does not offer it now.', requestId: 'req_x', details: { reason: 'NOT_LISTED' } } });
+      return jsonResponse(201, { sessionId: offered.sessionId, appKey: 'pizzeria' });
     }
     if (url.includes('/api/v1/designer/start-prompt') && startPromptRefusal !== null) {
       return jsonResponse(startPromptRefusal.status, { error: { code: startPromptRefusal.code, message: startPromptRefusal.message, requestId: 'req_x', details: startPromptRefusal.details } });
@@ -114,6 +121,7 @@ afterEach(() => {
   startPromptSession = null;
   startPromptRefusal = null;
   startPromptWaitsUntil = null;
+  startTemplate = null;
   trialOn = false;
   forgetWelcomeEmail();
 });
@@ -377,6 +385,26 @@ describe('finishing', () => {
     await userEvent.click(screen.getByRole('button', { name: /Go to dashboard/ }));
     await waitFor(() => expect(pushed).toContain('/design/ds_0123456789abcdef01234567'));
     expect(vi.mocked(globalThis.fetch).mock.calls.some(([input, init]) => String(input).includes('/api/v1/designer/start-prompt') && init?.method === 'POST')).toBe(true);
+  });
+
+  it('opens the start template’s Remix card in place of the start prompt, where the server has one', async () => {
+    startPromptSession = 'ds_0123456789abcdef01234567';
+    startTemplate = { sessionId: 'ds_remix0123456789abcdef0123' };
+    vi.mocked(globalThis.fetch).mockClear();
+    await walkToDone(null);
+    await userEvent.click(screen.getByRole('button', { name: /Go to dashboard/ }));
+    await waitFor(() => expect(pushed).toContain('/design/ds_remix0123456789abcdef0123'));
+    const posted = (path: string): boolean => vi.mocked(globalThis.fetch).mock.calls.some(([input, init]) => String(input).includes(path) && init?.method === 'POST');
+    expect(posted('/api/v1/designer/start-template')).toBe(true);
+    expect(posted('/api/v1/designer/start-prompt')).toBe(false);
+  });
+
+  it('goes on to the start prompt when the start template can’t be offered now', async () => {
+    startPromptSession = 'ds_0123456789abcdef01234567';
+    startTemplate = 'refused';
+    await walkToDone(null);
+    await userEvent.click(screen.getByRole('button', { name: /Go to dashboard/ }));
+    await waitFor(() => expect(pushed).toContain('/design/ds_0123456789abcdef01234567'));
   });
 
   it('a start prompt that cannot start says so, with Try again and Continue without it', async () => {

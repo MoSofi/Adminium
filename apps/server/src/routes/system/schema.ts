@@ -102,6 +102,11 @@ export const systemInfoReply = z.object({
      * epoch); null when nothing waits. The wizard says when, and starts nothing.
      */
     startPromptWaitsUntil: z.number().nullable(),
+    /**
+     * The operator's start template is set, sites are on, and it was not offered yet: the first-run wizard opens its
+     * Remix card (`POST /designer/start-template`). Absent from a server older than 0.3.96.
+     */
+    startTemplate: z.boolean(),
   }),
   node: z.string(),
   dialect: metaDialect.nullable(),
