@@ -102,7 +102,8 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'textSize':
       return `font-size:calc(${TEXT[v]!} * var(--site-scale, 1))`;
     case 'textAlign':
-      return `text-align:${v}`;
+      // A paragraph's measure goes with its words: centred words in a centred box (it inherits, as text-align does).
+      return `text-align:${v};--site-measure-start:${v === 'start' ? '0' : 'auto'};--site-measure-end:${v === 'center' ? 'auto' : '0'}`;
     case 'weight':
       return `font-weight:${v === 'bold' ? '700' : v === 'medium' ? '500' : '400'}`;
     case 'font':

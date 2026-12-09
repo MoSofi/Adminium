@@ -88,6 +88,10 @@ describe('resolve', () => {
     expect(css).toContain('.site-root .sp-columns-1{grid-template-columns:repeat(1,minmax(0,1fr))}');
     expect(css).toContain('.site-root .s-background-none{background-color:transparent}');
     expect(css).toContain('.site-root .s-hide-t{display:none}');
+    // Centred words keep their paragraph's measure centred too; a phone's own alignment takes it back.
+    expect(css).toContain('.site-root .s-textAlign-center{text-align:center;--site-measure-start:auto;--site-measure-end:auto}');
+    expect(css).toContain('.site-root .sp-textAlign-start{text-align:start;--site-measure-start:0;--site-measure-end:0}');
+    expect(css).toContain('.site-root .s-textAlign-end{text-align:end;--site-measure-start:auto;--site-measure-end:0}');
     // Phone's rules come after Tablet's, so Phone wins where both apply.
     expect(css.indexOf('.sp-padding-xl')).toBeGreaterThan(css.indexOf('.st-padding-xl'));
     expect(css).not.toMatch(/undefined|NaN/);
