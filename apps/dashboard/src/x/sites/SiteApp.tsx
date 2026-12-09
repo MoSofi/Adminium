@@ -10,14 +10,19 @@
  * header and footer, no `/x/` shell round it. Which page is the address after
  * the site's base, both read from the head (`./address.ts`); an address no page has shows the site's
  * "not found" page. Its language is the one asked (`?lang=`), else the
- * browser's, among the languages the site is complete in; light only. Links
+ * browser's, among the languages the site is complete in; its colours the
+ * visitor's light or dark, as their device asks (`prefers-color-scheme`),
+ * when the theme has dark ones. Links
  * between pages are plain addresses on this site: each opens as a page load,
  * which the server answers with the same bundle.
  *
  * ITS DATA: once the document is in, every data element the page draws
  * reads its rows from the door (`./data.ts`); a row's page is its page's own
  * address with the row's id after it. ITS FORMS are drawn as real controls
- * and sent through the door (`./SiteForm.tsx`).
+ * and sent through the door (`./SiteForm.tsx`). The app's settings the
+ * document reads (opening hours, an address, a phone number) come with it,
+ * as text; a price is money in the page's language and the part's currency,
+ * else the install's; an icon is drawn by its name (`./icons.tsx`).
  *
  * Not yet here, each with its own task: pictures (the site door's pictures)
  * and the visitor banner (which waits for the door to say "Per visitor"
@@ -42,6 +47,7 @@ import { XFooter, XHeader } from '../Shell.js';
 import { fetchSite, type XSite } from './api.js';
 import { addressOf, pagePath, placeAt, rowPath, siteHeadOf, type SiteHead } from './address.js';
 import { needsOf, priceListKey, readNeeds, type SiteData } from './data.js';
+import { siteIcon, siteMoney } from './icons.js';
 import { loadSiteFonts, rowPictureSrc, spotSrc } from './media.js';
 import { SiteForm } from './SiteForm.js';
 
@@ -61,6 +67,19 @@ export function siteShown(document: SiteDocument, address: string, languages: re
   return { page: page.id, row: page.id === place.page ? place.row : null, language: pickLanguage(document, languages) };
 }
 
+/** A date as the page's language writes it (a day, with its time when it has one); as it came when it is no date. */
+export function siteDate(value: unknown, language: string): string {
+  if (typeof value !== 'string' || value === '') return value === null || value === undefined ? '' : String(value);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const when = new Date(day ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(when.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(language, day ? { dateStyle: 'long', timeZone: 'UTC' } : { dateStyle: 'long', timeStyle: 'short' }).format(when);
+  } catch {
+    return value;
+  }
+}
+
 /** Which site, and the address on it; null when the head names none or the path is not on it. */
 function placeOf(path: string): { head: SiteHead; address: string } | null {
   const head = siteHeadOf(document);
@@ -68,8 +87,22 @@ function placeOf(path: string): { head: SiteHead; address: string } | null {
   return head === null || address === null ? null : { head, address };
 }
 
+/** The visitor's colours: dark while their device asks for dark, light otherwise; it follows a change. */
+function useScheme(): 'light' | 'dark' {
+  const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const [dark, setDark] = useState(query?.matches === true);
+  useEffect(() => {
+    if (query === null) return;
+    const follow = (event: MediaQueryListEvent) => setDark(event.matches);
+    query.addEventListener('change', follow);
+    return () => query.removeEventListener('change', follow);
+  }, []);
+  return dark ? 'dark' : 'light';
+}
+
 export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> }): ReactNode {
   const t = useT();
+  const scheme = useScheme();
   const [place] = useState(() => placeOf(route.path));
   const [data, setData] = useState<XSite | null>(place === null ? { state: 'unavailable', business: NOBODY, accent: '' } : null);
   const [failed, setFailed] = useState(false);
@@ -105,21 +138,28 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
     void load();
   }, []);
 
-  const site = data?.state === 'live' ? data.document : null;
+  const live = data?.state === 'live' ? data : null;
+  const site = live === null ? null : live.document;
   const shown = site === null || place === null ? null : siteShown(site, place.address, wanted(route));
-  if (site !== null && place !== null && shown !== null) {
+  if (live !== null && site !== null && place !== null && shown !== null) {
+    const settings = live.settings ?? {};
     return (
       <SiteView
         document={site}
         page={shown.page}
         language={shown.language}
         mode="visitor"
-        scheme="light"
+        // Dark only where the theme has dark colours: a theme of light ones alone stays as it was made.
+        scheme={site.theme?.colors.dark === undefined ? 'light' : scheme}
         slots={{
           pageHref: (id) => pagePath(site, place.head.base, id),
           rowHref: (id, row: SiteRow) => (row.id.startsWith('#') ? null : rowPath(site, place.head.base, id, row.id)),
+          setting: (key) => (Object.hasOwn(settings, key) ? (settings[key] ?? null) : null),
+          money: siteMoney(shown.language, live.currency ?? null),
+          date: (value) => siteDate(value, shown.language),
+          icon: siteIcon,
           rows: (element) => {
-            const held = rows.get('id' in element ? element.id : priceListKey(element.entry));
+            const held = rows.get('id' in element ? element.id : priceListKey(element));
             return Array.isArray(held) ? held : null;
           },
           row: (element) => {

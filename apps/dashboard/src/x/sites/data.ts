@@ -4,7 +4,9 @@
  * draws (its own, and its header's and footer's) asks the site door for its
  * rows once the document is in: a list (`rows`, and a price list's entry), a
  * column's groups or an enum's stages (`groups`, `board`, read in that
- * column's order and drawn grouped by the renderer), and one row by the id
+ * column's order and drawn grouped by the renderer; a price list with a
+ * group is read so too, its groups in the order the app lists them), and
+ * one row by the id
  * at the end of the address (`row`). What the door refuses or does not have
  * is drawn as nothing; one failed read never stops the others.
  *
@@ -17,12 +19,12 @@ import type { SiteRow } from '@adminium/site/render';
 import { fetchGrouped, fetchRow, fetchRows, type DoorRow } from './api.js';
 
 export type SiteNeed =
-  | { key: string; kind: 'rows'; entry: string; limit?: number }
-  | { key: string; kind: 'groups' | 'board'; entry: string; by: string }
+  | { key: string; kind: 'rows'; entry: string; limit?: number; order?: string }
+  | { key: string; kind: 'groups' | 'board'; entry: string; by: string; order?: string }
   | { key: string; kind: 'row'; entry: string };
 
-/** The key a price list's rows are kept under: the renderer asks for them by entry alone. */
-export const priceListKey = (entry: string): string => `price-list:${entry}`;
+/** The key a price list's rows are kept under: the renderer asks for them by entry, group and order. */
+export const priceListKey = (asked: { entry: string; by?: string | undefined; order?: string | undefined }): string => `price-list:${asked.entry}:${asked.by ?? ''}:${asked.order ?? ''}`;
 
 /** What one page of the site reads, each once. */
 export function needsOf(document: SiteDocument, page: string): SiteNeed[] {
@@ -41,8 +43,12 @@ export function needsOf(document: SiteDocument, page: string): SiteNeed[] {
         needs.set(node.id, { key: node.id, kind: 'row', entry: node.entry });
         break;
       case 'part': {
-        const entry = node.settings['entry'];
-        if (node.part === 'price-list' && typeof entry === 'string' && entry !== '') needs.set(priceListKey(entry), { key: priceListKey(entry), kind: 'rows', entry });
+        const { entry, group, order } = node.settings;
+        if (node.part !== 'price-list' || typeof entry !== 'string' || entry === '') break;
+        // Grouped, the groups come in the order the app lists the column's values; in each, by the part's own order.
+        const asked = { entry, ...(typeof group === 'string' ? { by: group } : {}), ...(typeof order === 'string' ? { order } : {}) };
+        const key = priceListKey(asked);
+        needs.set(key, asked.by === undefined ? { key, kind: 'rows', entry, ...(asked.order === undefined ? {} : { order: asked.order }) } : { key, kind: 'groups', entry, by: asked.by, ...(asked.order === undefined ? {} : { order: asked.order }) });
         break;
       }
       default:
@@ -68,7 +74,7 @@ export async function readNeeds(app: string, needs: readonly SiteNeed[], row: st
         const one = row === null ? null : await fetchRow(app, need.entry, row);
         return [need.key, one === null ? null : siteRowOf(one, 0)];
       }
-      const rows = need.kind === 'rows' ? await fetchRows(app, need.entry, need.limit) : await fetchGrouped(app, need.kind, need.entry, need.by);
+      const rows = need.kind === 'rows' ? await fetchRows(app, need.entry, need.limit, need.order) : await fetchGrouped(app, need.kind, need.entry, need.by, need.order);
       return [need.key, rows === null ? null : rows.map(siteRowOf)];
     } catch {
       return [need.key, null];

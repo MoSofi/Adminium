@@ -167,6 +167,26 @@ describe('a site\'s page', () => {
     expect(vi.mocked(fetch).mock.calls.length).toBe(0);
   });
 
+  it('draws the visitor\'s dark colours while their device asks for dark, where the theme has them', async () => {
+    const light = { bg: '#ffffff', surface: '#f7f5f2', 'surface-2': '#efebe6', fg: '#1d1b18', 'fg-muted': '#5c5750', border: '#d9d3cb', accent: '#b3261e', 'accent-fg': '#ffffff', 'accent-2': '#1f4e3d', 'accent-2-fg': '#ffffff' };
+    const dark = { ...light, bg: '#161412', fg: '#f4f1ec', 'fg-muted': '#bdb6ad', surface: '#201d1a', 'surface-2': '#2a2622', border: '#4a443d' };
+    const theme = { colors: { light }, fonts: { faces: [], heading: 'system-sans', body: 'system-sans' }, radius: 'm', shadow: 'soft', density: 'm', scale: 'm' };
+    const asks: string[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => {
+      asks.push(query);
+      return { matches: query === '(prefers-color-scheme: dark)', addEventListener: () => undefined, removeEventListener: () => undefined };
+    });
+    reply = { status: 200, body: { state: 'live', document: { ...SITE, theme } } };
+    await show('/shop');
+    // A theme of light colours alone stays light.
+    expect(document.querySelector('[data-scheme]')?.getAttribute('data-scheme')).toBe('light');
+    cleanup();
+    reply = { status: 200, body: { state: 'live', document: { ...SITE, theme: { ...theme, colors: { light, dark } } } } };
+    await show('/shop');
+    expect(asks).toContain('(prefers-color-scheme: dark)');
+    expect(document.querySelector('[data-scheme]')?.getAttribute('data-scheme')).toBe('dark');
+  });
+
   it('says a site that cannot be reached could not be, with "Try again"', async () => {
     reply = { status: 500, body: {} };
     await show('/shop');

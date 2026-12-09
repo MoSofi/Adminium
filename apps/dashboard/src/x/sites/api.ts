@@ -10,7 +10,8 @@ import type { SiteDocument } from '@adminium/site';
 
 import { XApiError, type XBusiness } from '../api.js';
 
-export type XSite = { state: 'live'; document: SiteDocument } | { state: 'unavailable'; business: XBusiness; accent: string };
+/** A live site: its document, the app's settings it reads (as text), and the currency the install's money is in. */
+export type XSite = { state: 'live'; document: SiteDocument; settings?: Record<string, string>; currency?: string | null } | { state: 'unavailable'; business: XBusiness; accent: string };
 
 export async function fetchSite(app: string): Promise<XSite> {
   const response = await fetch(`/x/sites/api/${encodeURIComponent(app)}/site`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
@@ -32,15 +33,21 @@ async function read<T>(path: string): Promise<T | null> {
 
 const at = (app: string): string => `/x/sites/api/${encodeURIComponent(app)}`;
 
-/** A site entry's rows, a page of them (`/rows/<entry>`). */
-export async function fetchRows(app: string, entry: string, limit?: number): Promise<DoorRow[] | null> {
-  const body = await read<{ rows: DoorRow[] }>(`${at(app)}/rows/${encodeURIComponent(entry)}${limit === undefined ? '' : `?limit=${String(limit)}`}`);
+/** A query string of the values given, or '' for none. */
+const query = (values: Record<string, string | number | undefined>): string => {
+  const given = Object.entries(values).filter((pair): pair is [string, string | number] => pair[1] !== undefined);
+  return given.length === 0 ? '' : `?${new URLSearchParams(given.map(([key, value]) => [key, String(value)])).toString()}`;
+};
+
+/** A site entry's rows, a page of them (`/rows/<entry>`), in the entry's order or by a column it lets a visitor order by. */
+export async function fetchRows(app: string, entry: string, limit?: number, order?: string): Promise<DoorRow[] | null> {
+  const body = await read<{ rows: DoorRow[] }>(`${at(app)}/rows/${encodeURIComponent(entry)}${query({ limit, order })}`);
   return body?.rows ?? null;
 }
 
-/** A site entry's rows by a column, in that column's order (`/groups` or, by an enum's stages, `/board`). */
-export async function fetchGrouped(app: string, kind: 'groups' | 'board', entry: string, by: string): Promise<DoorRow[] | null> {
-  const body = await read<{ groups: { rows: DoorRow[] }[] }>(`${at(app)}/${kind}/${encodeURIComponent(entry)}?by=${encodeURIComponent(by)}`);
+/** A site entry's rows by a column, in that column's order (`/groups` or, by an enum's stages, `/board`); in each group by `order`, else the entry's. */
+export async function fetchGrouped(app: string, kind: 'groups' | 'board', entry: string, by: string, order?: string): Promise<DoorRow[] | null> {
+  const body = await read<{ groups: { rows: DoorRow[] }[] }>(`${at(app)}/${kind}/${encodeURIComponent(entry)}${query({ by, order })}`);
   return body === null ? null : body.groups.flatMap((group) => group.rows);
 }
 

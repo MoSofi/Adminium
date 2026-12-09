@@ -3,7 +3,8 @@
  * A site's data and forms as a visitor sees them, against a pretend site
  * door: a list reads its entry's rows and links each to its own page
  * (`<page>/<id>`), a row's page reads that one row, groups read in their
- * column's order, a price list reads its entry; a form offers the values the
+ * column's order, a price list reads its entry (grouped, by its own order)
+ * and draws prices as money, with the settings and icons a page reads; a form offers the values the
  * door says a choice takes, checks a required field before anything is sent,
  * solves the human check at Send, says a refusal by its field, and gives way
  * to the site's "done" words once sent.
@@ -45,6 +46,25 @@ const SITE = {
         },
       ],
     },
+    {
+      id: 'menu',
+      address: 'menu',
+      title: 't',
+      description: 'd',
+      sections: [
+        {
+          id: 's4',
+          kind: 'section',
+          children: [
+            { id: 'prices', kind: 'part', part: 'price-list', settings: { entry: 'products', name: 'name', price: 'price', group: 'category', order: 'name.desc' } },
+            { id: 'euro', kind: 'part', part: 'price-list', settings: { entry: 'products', name: 'name', price: 'price', currency: 'EUR' } },
+            { id: 'hours', kind: 'part', part: 'opening-hours', settings: { hours: 'shop_hours' } },
+            { id: 'where', kind: 'part', part: 'where-we-are', settings: { address: 'shop_address' } },
+            { id: 'call', kind: 'button', label: 'more', icon: 'phone', link: { kind: 'tel', setting: 'shop_phone' } },
+          ],
+        },
+      ],
+    },
     { id: 'product', address: 'products', title: 't', description: 'd', sections: [{ id: 's2', kind: 'section', children: [{ id: 'one', kind: 'row', entry: 'products', children: [{ id: 'h', kind: 'text', as: 'heading', level: 1, text: 'shown' }, field('n3', 'name')] }] }] },
     {
       id: 'contact',
@@ -77,8 +97,8 @@ const SITE = {
 } as unknown as SiteDocument;
 
 const ROWS = [
-  { id: 1, name: 'Rye loaf', category: 'bread' },
-  { id: 2, name: 'Apple cake', category: 'cake' },
+  { id: 1, name: 'Rye loaf', category: 'bread', price: 4.5 },
+  { id: 2, name: 'Apple cake', category: 'cake', price: 12 },
 ];
 
 let posts: { body: unknown; proof: string | null }[] = [];
@@ -95,7 +115,9 @@ function stubFetch(): void {
         const next = replies.shift() ?? { status: 200, body: { state: 'sent' } };
         return json(next.body, next.status);
       }
-      if (url === '/x/sites/api/bakery/site') return json({ state: 'live', document: SITE });
+      if (url === '/x/sites/api/bakery/site') return json({ state: 'live', document: SITE, settings: { shop_hours: 'Mon–Fri 7:00–18:00\nSat 8:00–13:00', shop_address: '1 Mill Lane\nBrookfield', shop_phone: '+44 20 7946 0000' }, currency: 'GBP' });
+      // Grouped, its groups in the app's order and each by the part's own order.
+      if (url === '/x/sites/api/bakery/groups/products?by=category&order=name.desc') return json({ state: 'live', by: 'category', groups: [{ value: 'cake', rows: [ROWS[1]] }, { value: 'bread', rows: [ROWS[0]] }] });
       if (url === '/x/sites/api/bakery/rows/products') return json({ state: 'live', rows: ROWS, next: null });
       if (url === '/x/sites/api/bakery/groups/products?by=category') return json({ state: 'live', by: 'category', groups: [{ value: 'bread', rows: [ROWS[0]] }, { value: 'cake', rows: [ROWS[1]] }] });
       if (url === '/x/sites/api/bakery/row/products/2') return json({ state: 'live', row: ROWS[1] });
@@ -159,6 +181,11 @@ describe('a site\'s addresses for rows', () => {
     ]);
     expect(needsOf(SITE, 'product')).toEqual([{ key: 'one', kind: 'row', entry: 'products' }]);
     expect(needsOf(SITE, 'contact')).toEqual([]);
+    // A price list with a group is read grouped, by its own order; one without, as the entry's rows.
+    expect(needsOf(SITE, 'menu')).toEqual([
+      { key: 'price-list:products:category:name.desc', kind: 'groups', entry: 'products', by: 'category', order: 'name.desc' },
+      { key: 'price-list:products::', kind: 'rows', entry: 'products' },
+    ]);
   });
 });
 
@@ -169,6 +196,20 @@ describe('a site\'s data, for a visitor', () => {
     expect(within(list as HTMLElement).getAllByText(/Rye loaf|Apple cake/).map((one) => one.textContent)).toEqual(['Rye loaf', 'Apple cake']);
     expect(within(list as HTMLElement).getAllByRole('link', { name: 'More' }).map((one) => one.getAttribute('href'))).toEqual(['/shop/products/1', '/shop/products/2']);
     expect([...document.querySelectorAll('.site-group-title')].map((one) => one.textContent)).toEqual(['bread', 'cake']);
+  });
+
+  it('draws a price list in its groups\' order with prices as money, and the settings and icons the page reads', async () => {
+    await show('/shop/menu');
+    const [grouped, euro] = [...document.querySelectorAll<HTMLElement>('.site-part-price-list')];
+    expect([...grouped!.querySelectorAll('.site-group-title')].map((one) => one.textContent)).toEqual(['cake', 'bread']);
+    // The install's currency, in the page's language; a part's own currency wins.
+    expect([...grouped!.querySelectorAll('.site-price-value')].map((one) => one.textContent)).toEqual(['£12.00', '£4.50']);
+    expect([...euro!.querySelectorAll('.site-price-value')].map((one) => one.textContent)).toEqual(['€4.50', '€12.00']);
+    expect([...document.querySelectorAll('.site-hours li')].map((one) => one.textContent)).toEqual(['Mon–Fri 7:00–18:00', 'Sat 8:00–13:00']);
+    expect(document.querySelector('.site-address')?.textContent).toBe('1 Mill LaneBrookfield');
+    const call = screen.getByRole('link', { name: 'More' });
+    expect(call.getAttribute('href')).toBe('tel:+442079460000');
+    expect(call.querySelector('.site-icon svg')).not.toBeNull();
   });
 
   it('draws one row on its page, and nothing for a row the door does not have', async () => {
