@@ -12,7 +12,11 @@
  *            its entry to select `id`); the app itself not checking, so its
  *            data can't be read against the document; data or a form on an
  *            app that asks for a release before the one that reads a site's
- *            entries (`release`: said once, in place of each element)
+ *            entries (`release`: said once, in place of each element); a
+ *            form's field, or a booking request's, with no label in one of
+ *            the site's languages (`label`: nobody using a screen reader can
+ *            fill it); a phone number or an address asked into a column
+ *            that does not check for one (plain text takes four digits)
  *   advice   pictures whose words describe nothing (a file's name); colour
  *            pairs of the theme that read under 4.5:1; sections with nothing
  *            in them
@@ -23,22 +27,24 @@
 import { readFileSync } from 'node:fs';
 
 import { formsEntriesOf, siteKeyReserved, SITE_KEY, SITE_KEY_FLOOR, type AppManifest, type FormsEntry } from '@adminium/manifest';
-import { childrenOf, missingWords, PART_SPECS, siteProblems, themeContrastMisses, wordText, type SiteDocument, type SiteElement, type SiteLink, type SiteNode } from '@adminium/site';
+import { BOOKING_FIELDS, childrenOf, missingWords, PART_SPECS, plainText, siteProblems, themeContrastMisses, wordText, type SiteDocument, type SiteElement, type SiteLink, type SiteNode } from '@adminium/site';
 
 import { checkApp } from '../../project/apps/check-app.js';
 import { appDir } from '../../project/apps/read-app.js';
 import { workingFile } from '../../sites/document.js';
-import { siteFormColumnsOf, siteFormUnfit } from '../../sites/scope.js';
+import { siteFormColumnsOf, siteFormUnfit, type SiteFormColumns } from '../../sites/scope.js';
 import { plainWords } from '../untrusted.js';
 import { readWorkingSite } from './save.js';
 
-export type SiteCheckCode = 'document' | 'words' | 'data' | 'app' | 'release' | 'alt' | 'contrast' | 'empty-section';
+export type SiteCheckCode = 'document' | 'words' | 'label' | 'data' | 'app' | 'release' | 'alt' | 'contrast' | 'empty-section';
 
 export interface SiteCheckFinding {
   code: SiteCheckCode;
   /** Where: a node's id, a page's, a language, or the theme. */
   where: string;
   words: string;
+  /** What the canvas can do about it in one step: a form's entry, made for the table it writes (`form-entry.ts`). */
+  fix?: { kind: 'form-entry'; table: string; writable: string[]; requires: string[] };
 }
 
 export interface SiteVerdict {
@@ -66,22 +72,36 @@ function siteEntriesOf(manifest: AppManifest): Map<string, Set<string>> {
   return out;
 }
 
-/** The forms entries a site may write through, by table; the reason one may not, when it may not. */
-function siteFormsOf(manifest: AppManifest): Map<string, { entry: FormsEntry; unfit: string | null }> {
-  const out = new Map<string, { entry: FormsEntry; unfit: string | null }>();
+/** What each site entry lets a visitor order by, by table. */
+function siteOrderableOf(manifest: AppManifest): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const entry of manifest.publicAccess ?? []) if (entry.key === SITE_KEY) out.set(entry.table, new Set((entry as { orderable?: readonly string[] }).orderable ?? []));
+  return out;
+}
+
+/** The forms entries a site may write through, by table; the reason one may not, when it may not; its address and number columns. */
+function siteFormsOf(manifest: AppManifest): Map<string, { entry: FormsEntry; unfit: string | null; columns: SiteFormColumns }> {
+  const out = new Map<string, { entry: FormsEntry; unfit: string | null; columns: SiteFormColumns }>();
   if (!siteKeyReserved(manifest)) return out;
   for (const entry of formsEntriesOf(manifest)) {
-    const columns = manifest.requiredSchema?.tables.find((table) => table.ref === entry.table)?.columns ?? [];
-    out.set(entry.table, { entry, unfit: siteFormUnfit(entry, siteFormColumnsOf(columns)) });
+    const columns = siteFormColumnsOf(manifest.requiredSchema?.tables.find((table) => table.ref === entry.table)?.columns ?? []);
+    out.set(entry.table, { entry, unfit: siteFormUnfit(entry, columns), columns });
   }
   return out;
+}
+
+/** The label of each field a form element or a booking request draws: the field's column and its word key. */
+function fieldLabelsOf(node: SiteNode): { column: string; label: string }[] {
+  if (node.kind === 'form' && 'entry' in node) return node.fields.map((field) => ({ column: field.column, label: field.label }));
+  if (node.kind === 'part' && node.part === 'booking-request') return BOOKING_FIELDS.flatMap((field) => (typeof node.settings[field.setting] === 'string' ? [{ column: node.settings[field.setting] as string, label: field.label }] : []));
+  return [];
 }
 
 /** The verdict on a site app's working copy, as its files are now. */
 export function checkSite(root: string, appKey: string, opts: { version: string }): SiteVerdict {
   const blocking: SiteCheckFinding[] = [];
   const advice: SiteCheckFinding[] = [];
-  const block = (code: SiteCheckCode, where: string, words: string): void => void blocking.push({ code, where, words });
+  const block = (code: SiteCheckCode, where: string, words: string, more: Pick<SiteCheckFinding, 'fix'> = {}): void => void blocking.push({ code, where, words, ...more });
   const advise = (code: SiteCheckCode, where: string, words: string): void => void advice.push({ code, where, words });
 
   // The format's own word on the file, as a write would take it.
@@ -104,6 +124,18 @@ export function checkSite(root: string, appKey: string, opts: { version: string 
     const named = missing.slice(0, NAMED).join(', ');
     block('words', language, `${String(missing.length)} word${missing.length === 1 ? '' : 's'} missing in ${language}: ${named}${missing.length > NAMED ? ', …' : ''}. Give them with set_words in that language, or take the language off the site.`);
   }
+
+  // Every field a visitor fills says what it asks, in every language: a screen reader reads the label, not the box.
+  walk(document, (node) => {
+    for (const field of fieldLabelsOf(node)) {
+      // The language's own word, never another's it would fall back to.
+      const bare = document.languages.filter((language) => {
+        const word = document.words[language]?.[field.label];
+        return word === undefined || plainText(word).trim() === '';
+      });
+      if (bare.length > 0) block('label', node.id, `The field for "${field.column}" in "${node.id}" has no label in ${bare.join(', ')}: give the word "${field.label}" with set_words in ${bare.length === 1 ? 'that language' : 'each'}. Nobody using a screen reader can fill a field with no label.`);
+    }
+  });
 
   // The data the document names, against the app's manifest.
   const manifest = checkApp(root, appKey, { version: opts.version }).manifest;
@@ -176,22 +208,35 @@ function walk(document: SiteDocument, visit: (node: SiteNode, entry: { id: strin
 }
 
 /** What the document's data names that the app does not have for it. */
-function dataProblems(document: SiteDocument, manifest: AppManifest, block: (code: SiteCheckCode, where: string, words: string) => void): void {
+function dataProblems(document: SiteDocument, manifest: AppManifest, block: (code: SiteCheckCode, where: string, words: string, more?: Pick<SiteCheckFinding, 'fix'>) => void): void {
   const entries = siteEntriesOf(manifest);
+  const orderable = siteOrderableOf(manifest);
+  const tables = new Set((manifest.requiredSchema?.tables ?? []).map((table) => table.ref));
   const forms = siteFormsOf(manifest);
   const settings = new Set((manifest.settings ?? []).map((setting) => setting.key));
+  const secrets = new Set((manifest.settings ?? []).filter((setting) => setting.secret === true).map((setting) => setting.key));
   const opened = entries.size === 0 ? 'The app opens no table to the site yet' : `The tables the site may read: ${[...entries.keys()].join(', ')}`;
   const settingNamed = (where: string, key: string, what: string): void => {
     if (!settings.has(key)) block('data', where, `${what} reads the setting "${key}", which the app does not have: add it with add_setting.`);
+    else if (secrets.has(key)) block('data', where, `${what} reads the setting "${key}", which the app keeps secret: a page is never given a secret. Read another setting.`);
   };
-  const formOf = (where: string, table: string, what: string): FormsEntry | null => {
+  /** A phone number or an address asked into a column that does not check for one: plain text would refuse it. */
+  const kindFits = (where: string, table: string, column: string, kind: string): void => {
     const found = forms.get(table);
+    if (found === undefined || found.unfit !== null) return;
+    if (kind === 'tel' && !found.columns.phone.has(column)) block('data', where, `"${where}" asks for a phone number in "${column}", which does not check for one, so it is held to plain text (four digits at most) and no number can be sent. Make "${column}" check for a phone number (its rules' validation format "phone") and count it per value.`);
+    if (kind === 'email' && !found.columns.email.has(column)) block('data', where, `"${where}" asks for an e-mail address in "${column}", which does not check for one. Make "${column}" check for an e-mail address (its rules' validation format "email") and count it per value.`);
+  };
+  const formOf = (where: string, table: string, what: string, asks: { writable: string[]; requires: string[] }): FormsEntry | null => {
+    const found = forms.get(table);
+    // A table of the app's own: the canvas can make its entry, from what the form asks.
+    const fix = tables.has(table) ? { fix: { kind: 'form-entry' as const, table, ...asks } } : {};
     if (found === undefined) {
-      block('data', where, `${what} writes through "${table}", which is not one of the app’s forms entries.`);
+      block('data', where, `${what} writes through "${table}", which is not one of the app’s forms entries${tables.has(table) ? ': let the site’s forms write into it (set_form_entry)' : ''}.`, fix);
       return null;
     }
     if (found.unfit !== null) {
-      block('data', where, `${what} writes through "${table}", but that entry is not fit for a site: ${found.unfit}.`);
+      block('data', where, `${what} writes through "${table}", but that entry is not fit for a site: ${found.unfit}.`, fix);
       return null;
     }
     return found.entry;
@@ -235,10 +280,11 @@ function dataProblems(document: SiteDocument, manifest: AppManifest, block: (cod
       }
       case 'form': {
         if (!('entry' in element)) return;
-        const form = formOf(element.id, element.entry, `The form "${element.id}"`);
+        const form = formOf(element.id, element.entry, `The form "${element.id}"`, { writable: element.fields.map((field) => field.column), requires: element.fields.filter((field) => field.required === true).map((field) => field.column) });
         if (form === null) return;
         for (const field of element.fields) {
           if (!form.writable.includes(field.column)) block('data', element.id, `The form "${element.id}" asks for "${field.column}", which "${element.entry}" may not write (it writes ${form.writable.join(', ') || 'nothing'}).`);
+          else kindFits(element.id, element.entry, field.column, field.kind);
         }
         return;
       }
@@ -249,7 +295,8 @@ function dataProblems(document: SiteDocument, manifest: AppManifest, block: (cod
         const table = typeof element.settings['entry'] === 'string' && siteKeyReserved(manifest) ? element.settings['entry'] : null;
         // A booking request writes a row; a price list reads them.
         const writes = element.part === 'booking-request';
-        const form = table === null || !writes ? null : formOf(element.id, table, `The part "${element.id}"`);
+        const asked = BOOKING_FIELDS.filter((field) => typeof element.settings[field.setting] === 'string');
+        const form = table === null || !writes ? null : formOf(element.id, table, `The part "${element.id}"`, { writable: [...new Set(asked.map((field) => element.settings[field.setting] as string))], requires: [...new Set(asked.filter((field) => field.required).map((field) => element.settings[field.setting] as string))] });
         const select = table === null || writes ? undefined : entries.get(table);
         if (table !== null && !writes && select === undefined) block('data', element.id, `The part "${element.id}" reads "${table}", which the app does not open to the site. ${opened}.`);
         for (const [key, setting] of Object.entries(spec.settings)) {
@@ -259,6 +306,13 @@ function dataProblems(document: SiteDocument, manifest: AppManifest, block: (cod
           if (setting.kind === 'column' && form !== null && !form.writable.includes(value)) block('data', element.id, `The part "${element.id}" asks for "${value}", which "${table ?? ''}" may not write.`);
           if (setting.kind === 'column' && select !== undefined && !select.has(value)) block('data', element.id, `The part "${element.id}" shows "${value}", which "${table ?? ''}" does not select.`);
         }
+        // A price list's own order is one a visitor may ask for: the entry must let rows be ordered by it.
+        const order = element.settings['order'];
+        if (element.part === 'price-list' && table !== null && select !== undefined && typeof order === 'string' && !(orderable.get(table)?.has(order) ?? false)) {
+          block('data', element.id, `The part "${element.id}" orders its rows by "${order}", which "${table}" does not let a visitor order by: add it to the entry's orderable columns (set_access_entry).`);
+        }
+        const contact = element.settings['contact'];
+        if (form !== null && table !== null && typeof contact === 'string' && (element.settings['contactAs'] === 'tel' || element.settings['contactAs'] === 'email')) kindFits(element.id, table, contact, element.settings['contactAs']);
         return;
       }
       case 'button':

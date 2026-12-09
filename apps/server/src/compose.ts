@@ -4260,7 +4260,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
               session.appKey,
               session.id,
             ).concat(readOrigins(root)[session.appKey] === undefined ? [] : [skinOffer()]),
-                  () => createSiteTools({ root, version: APP_VERSION, attachments: designerAttachments }, session.appKey),
+                  () => createSiteTools({ root, version: APP_VERSION, attachments: designerAttachments, reseed: (key) => designer?.reseedAfterApply(key) }, session.appKey),
                 ),
         });
         // A start template where sites are off is never offered: said once at boot, so the operator learns why.

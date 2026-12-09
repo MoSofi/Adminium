@@ -64,6 +64,8 @@ import {
   designerSkinFrameBody,
   designerSkinFrameReply,
   designerSkinRenderedBody,
+  designerSiteFormEntryBody,
+  designerSiteFormEntryReply,
   designerSitePublishBody,
   designerSitePublishReply,
   designerSitePublishedReply,
@@ -1328,6 +1330,17 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         schema: { params: designerSessionParams, body: designerSitePublishBody, response: { 200: designerSitePublishReply } },
       },
       async (request) => designer.publishSite(request.params.id, request.body, actorOf(request)),
+    );
+
+    // "Let the form write here": the forms entry a site's form writes a new row through, as the person's own act.
+    app.post(
+      '/designer/sessions/:id/site/form-entry',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a form’s entry itself, as the person’s act, with the table and its columns') },
+        schema: { params: designerSessionParams, body: designerSiteFormEntryBody, response: { 200: designerSiteFormEntryReply } },
+      },
+      async (request) => designer.siteFormEntry(request.params.id, request.body, actorOf(request)),
     );
 
     // The preview's way in: a one-use ticket, spent on the preview's own name for a session that holds only the app's roles.

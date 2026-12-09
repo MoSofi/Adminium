@@ -672,6 +672,9 @@ export const designerSiteRenderedBody = z
  */
 export const designerSitePublishBody = z.object({ rev: z.number().int().min(0) }).strict();
 export const designerSitePublishReply = z.object({ published: z.object({ rev: z.number().int() }) });
+const columnRef = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
+export const designerSiteFormEntryBody = z.object({ table: columnRef, writable: z.array(columnRef).min(1).max(30), requires: z.array(columnRef).max(30).default([]) }).strict();
+export const designerSiteFormEntryReply = z.object({ applied: z.boolean(), version: z.object({ n: z.number().int(), name: z.string() }).nullable() });
 /**
  * What visitors get, for the canvas's "Preview as visitor": `GET /designer/sessions/:id/site/published` →
  * `{rev, document, at}`, the published copy where the site door reads it, and `at` the ISO time it was published (kept

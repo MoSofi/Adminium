@@ -103,6 +103,9 @@ export const SITE_TOOL_REACH = {
   add_board: 'declarative',
   // Opens a table to anyone: asked on a card first, in the server's words.
   set_access_entry: 'declarative',
+  // Lets the site's forms add rows: a create only, its own limits, text held to plain text.
+  set_form_entry: 'declarative',
+  set_sample_rows: 'declarative',
   check_site: 'reads',
 } as const satisfies Record<string, ToolReach>;
 

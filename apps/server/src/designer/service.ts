@@ -33,7 +33,7 @@ import type { ProjectApps } from '../project/apps/project-apps.js';
 import { sideCallIssues, sideCallLines } from '../project/apps/side-calls.js';
 import { outsidePictureLines, outsidePictures } from '../project/apps/side-pictures.js';
 import { appKeyProblem, DEFAULT_LOOK, nameFromKey, scaffoldApp } from '../project/apps/scaffold-app.js';
-import { APPS_DIR } from '../project/apps/read-app.js';
+import { appDir, APPS_DIR } from '../project/apps/read-app.js';
 import { findProject } from '../project/locate.js';
 import { personLog, type DesignerEvent, type DesignerEventBody, type EventLog } from './events.js';
 import { appJsonProblem, groupFiles, hashOf, isAppJson, isLookFile, isText, listEditable, saveLabel, searchText, withLineEnds, FILES_SAVED_MAX, SEARCH_FILE_HITS_MAX, SEARCH_HITS_MAX, type FileGroup, type SearchHit, type SearchOptions } from './files.js';
@@ -56,6 +56,7 @@ import { writeBlankSite } from './site/blank.js';
 import { readRemix, remixKey, remixKeyProblem, RemixRefused, writeRemix, type PreparedRemix, type RemixCard, type RemixDeps } from '../templates/remix.js';
 import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
 import { checkSite } from './site/check.js';
+import { siteFormEntry, siteTableFile, withFormEntry } from './site/form-entry.js';
 import { siteRenderedReports, type SiteRenderedReport } from './site/rendered.js';
 import { appFolderMark, mirrorSiteFiles, publishedRev, publishedStamp, publishWorkingSite, readWorkingSite, saveSite, selectedNote, siteEntryTables, siteOpsEvent, type SiteSaveRefusal } from './site/save.js';
 import { publishedSite, sitesEnabled, workingFile } from '../sites/document.js';
@@ -257,6 +258,12 @@ export interface Designer {
    * verdict while anything blocks it (`site/check.ts`), and nothing is written.
    */
   publishSite(sessionId: string, input: { rev: number }, by: Actor): Promise<{ published: { rev: number } }>;
+  /**
+   * The person's "Let the form write here": the forms entry a site's form writes through, for one table of the site's
+   * app (`site/form-entry.ts`), written and applied as the person's own act. 422 when the table's columns don't make
+   * one, or the app would not check with it (nothing is kept); 409 while anything else writes.
+   */
+  siteFormEntry(sessionId: string, input: { table: string; writable: readonly string[]; requires: readonly string[] }, by: Actor): Promise<{ applied: boolean; version: { n: number; name: string } | null }>;
   /**
    * What the site door serves for this session's site: the published copy where the app is served from (its build),
    * read as the door reads it, and when it was published (null for a copy published before that was kept). 404
@@ -1781,6 +1788,41 @@ export function createDesigner(host: DesignerHost): Designer {
         await host.audit('designer.site.published', by, { sessionId, appKey: session.appKey, rev });
         host.publicChanged?.();
         return { published: { rev } };
+      } finally {
+        hold.release();
+      }
+    },
+    async siteFormEntry(sessionId, input, by) {
+      const session = siteSession(sessionId);
+      const key = session.appKey;
+      const table = siteTableFile(host.root, key, input.table);
+      if (table === null) throw new NotFoundError('This site’s app has no such table.', { reason: 'SITE_TABLE', table: input.table });
+      const made = siteFormEntry(table, input.writable, input.requires);
+      if (!made.ok) throw new ValidationFailedError(made.problem, { reason: 'SITE_FORM_ENTRY' });
+      const hold = runner.hold('site', session.id);
+      try {
+        hold.announce();
+        const access = join(appDir(host.root, key), 'manifest', 'access.json');
+        const was = existsSync(access) ? readFileSync(access) : null;
+        const errorsOf = (): Set<string> => new Set(checkApp(host.root, key, { version: host.version }).findings.filter((finding) => finding.level === 'error').map((finding) => `${finding.file} · ${finding.path} · ${finding.message}`));
+        const before = errorsOf();
+        let current: unknown = null;
+        try {
+          current = was === null ? null : (JSON.parse(was.toString('utf8')) as unknown);
+        } catch {
+          throw new ConflictError('The app’s access file does not read: ask the Designer to check the app.', 'CONFLICT', { reason: 'SITE_ACCESS' });
+        }
+        writeFileSync(access, `${JSON.stringify(withFormEntry(current, made.entry), null, 2)}\n`);
+        const added = [...errorsOf()].filter((error) => !before.has(error));
+        if (added.length > 0) {
+          if (was === null) rmSync(access, { force: true });
+          else writeFileSync(access, was);
+          throw new ValidationFailedError('The app would not check with this form’s entry: nothing was changed.', { reason: 'SITE_FORM_ENTRY', errors: added.slice(0, 12) });
+        }
+        const handle = outsideATurn(store.read(session.id), by, hold.signal);
+        const verdict = await pipeline(store.read(session.id), handle, { askRemovals: false, label: `Form: writes into ${input.table}` });
+        await host.audit('designer.site.form-entry', by, { sessionId, appKey: key, table: input.table, writable: made.entry['writable'], applied: verdict.ok, version: verdict.version?.n ?? null });
+        return { applied: verdict.ok, version: verdict.version };
       } finally {
         hold.release();
       }

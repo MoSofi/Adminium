@@ -113,7 +113,9 @@ describe('check_site', () => {
       document.words['de'] = { 'site.name': 'Rosa', 'hero.title': 'Rosa' };
     });
     const { blocking } = verdict();
-    expect(blocking).toHaveLength(1);
+    // The contact form's three labels are among them, each said as a label too: a field nobody can name.
+    expect(blocking.map((finding) => finding.code)).toEqual(['words', 'label', 'label', 'label']);
+    expect(blocking.filter((finding) => finding.code === 'label').every((finding) => finding.where === 'contact-form' && finding.words.includes('has no label in de'))).toBe(true);
     expect(blocking[0]).toMatchObject({ code: 'words', where: 'de' });
     expect(blocking[0]!.words).toMatch(/^1\d words missing in de: home\.title, home\.description, /);
     expect(blocking[0]!.words).toContain('Give them with set_words in that language, or take the language off the site.');
@@ -156,6 +158,30 @@ describe('check_site', () => {
     expect(words('call-us')).toBe('The link "call-us" reads the setting "phone", which the app does not have: add it with add_setting.');
     // The tool says them all, and that they stop a Publish.
     expect(verdictInWords(verdict())).toMatch(/^7 things must be fixed before the site can be published:\n- contact-form: /);
+  });
+
+  it('stops a Publish for a field with no label in a language, and for a number asked into plain text', () => {
+    edit((document) => {
+      document.languages = ['en', 'de'];
+      document.words['de'] = Object.fromEntries(Object.keys(document.words['en']!).map((key) => [key, `de ${key}`]));
+      delete document.words['de']['contact.email'];
+      const form = (document.pages[0]!.sections[1]!['children'] as Record<string, unknown>[])[2]!;
+      (form['fields'] as Record<string, unknown>[])[2]!['kind'] = 'tel';
+      document.pages[0]!.sections[1]!['children'] = [
+        ...(document.pages[0]!.sections[1]!['children'] as unknown[]),
+        { id: 'book', kind: 'part', part: 'booking-request', settings: { entry: 'messages', name: 'name', contact: 'email', contactAs: 'tel', date: 'message', time: 'message', submit: 'contact.send', done: 'contact.done' } },
+      ];
+    });
+    const { blocking } = verdict();
+    const label = blocking.filter((finding) => finding.code === 'label');
+    expect(label.map((finding) => finding.where)).toEqual(['contact-form', 'book', 'book', 'book', 'book']);
+    expect(label[0]!.words).toBe('The field for "email" in "contact-form" has no label in de: give the word "contact.email" with set_words in that language. Nobody using a screen reader can fill a field with no label.');
+    expect(label[1]!.words).toContain('The field for "name" in "book" has no label in en, de: give the word "booking.name" with set_words in each.');
+    // Its words are missing too, and the phone numbers would meet plain text's four digits.
+    expect(blocking.filter((finding) => finding.code === 'words').map((finding) => finding.where)).toEqual(['en', 'de']);
+    const data = blocking.filter((finding) => finding.code === 'data');
+    expect(data.map((finding) => finding.where)).toEqual(['contact-form', 'book']);
+    expect(data[0]!.words).toContain('asks for a phone number in "message", which does not check for one, so it is held to plain text (four digits at most)');
   });
 
   it('under a release before the one that reads a site’s entries, says so once, in place of each element', () => {

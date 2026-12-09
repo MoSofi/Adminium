@@ -946,6 +946,37 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operator’s AI', { time
     expect(again.json()).toMatchObject({ state: 'live', document: { rev: rev + 1 } });
   });
 
+  it('a form writing into a table with no entry is refused with the step that fixes it, which the canvas takes as the person', async () => {
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'on' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    script = [() => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = (created.body['session'] as { id: string }).id;
+    const base = `/api/v1/designer/sessions/${id}`;
+    await finishedTurn(client, id);
+    const rev = (await client.call('GET', `${base}/site`)).body['rev'] as number;
+    const parts = join(root!, 'apps', 'rosa-flowers', 'manifest');
+    writeFileSync(join(parts, 'tables', 'bookings.json'), JSON.stringify({ ref: 'bookings', label: { 'en-US': 'Booking' }, columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'phone', type: 'text', maxLength: 32, rules: { validation: { format: 'phone' } } }, { ref: 'day', type: 'date' }] }));
+    const booking = { id: 'book', kind: 'form', entry: 'bookings', fields: [{ column: 'name', label: 'contact.name', kind: 'text', required: true }, { column: 'phone', label: 'contact.email', kind: 'tel', required: true }, { column: 'day', label: 'contact.message', kind: 'date' }], submit: 'contact.send', done: 'contact.done' };
+    expect((await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops: [{ op: 'insert', into: { node: 'contact' }, index: 0, item: booking }] })).status).toBe(200);
+    const unwritten = await client.call('POST', `${base}/site/publish`, { rev: rev + 1 });
+    expect(unwritten.status, JSON.stringify(unwritten.body)).toBe(422);
+    const fix = (unwritten.body['error'] as { details: { blocking: { where: string; fix?: unknown }[] } }).details.blocking.find((finding) => finding.where === 'book')?.fix;
+    expect(fix).toEqual({ kind: 'form-entry', table: 'bookings', writable: ['name', 'phone', 'day'], requires: ['name', 'phone'] });
+    expect((await client.call('POST', `${base}/site/form-entry`, { table: 'nowhere', writable: ['name'] })).status).toBe(404);
+    expect((await client.call('POST', `${base}/site/form-entry`, { table: 'bookings', writable: ['id'] })).status).toBe(422);
+    const { kind: _kind, ...asked } = fix as { kind: string };
+    const entered = await client.call('POST', `${base}/site/form-entry`, asked);
+    expect(entered.status, JSON.stringify(entered.body)).toBe(200);
+    expect(entered.body).toMatchObject({ applied: true });
+    expect((JSON.parse(readFileSync(join(parts, 'access.json'), 'utf8')) as { publicAccess: { table: string; key: string }[] }).publicAccess.map((entry) => `${entry.table}:${entry.key}`)).toContain('bookings:forms');
+    const done = await client.call('POST', `${base}/site/publish`, { rev: rev + 1 });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+  });
+
   it('a site session is refused plainly on a server without sites', async () => {
     const client = await server({});
     const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake' });

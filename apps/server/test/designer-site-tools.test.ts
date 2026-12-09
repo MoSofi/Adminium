@@ -188,7 +188,7 @@ describe('add_section', () => {
     expect(described('add_section')).toContain('a button\'s look: primary, secondary, plain');
     expect(described('add_section')).toContain('A part in it is {"id", "kind": "part", "part", "settings"}, settings as place_part lists');
     expect(described('place_part')).toContain(
-      "The parts and their settings (* needed): opening-hours: hours* (site setting's key); title, note (word key); layout (list|table). price-list: entry* (entry's name); name*, price*, group, description (column); currency (currency code); title, note (word key). where-we-are: address* (site setting's key); title, note (word key); mapLink (true|false). booking-request: entry* (entry's name); date*, time*, name*, contact*, people, note (column); title, submit*, done* (word key).",
+      "The parts and their settings (* needed): opening-hours: hours* (site setting's key); title, note (word key); layout (list|table). price-list: entry* (entry's name); name*, price*, group, description, order (column); currency (currency code); title, note (word key). where-we-are: address* (site setting's key); title, note (word key); mapLink (true|false). booking-request: entry* (entry's name); date*, time*, name*, contact*, people, note (column); contactAs (email|tel); title, submit*, done* (word key).",
     );
     expect(described('set_element')).toContain('(a section itself: add_section)');
   });
@@ -391,6 +391,99 @@ describe('add_board', () => {
   });
 });
 
+const BOOKINGS = {
+  ref: 'bookings',
+  label: 'Booking',
+  columns: [
+    { ref: 'name', type: 'text', maxLength: 80, label: { 'en-US': 'Name' } },
+    { ref: 'phone', type: 'text', maxLength: 32, label: { 'en-US': 'Phone' }, rules: { validation: { format: 'phone' } } },
+    { ref: 'day', type: 'date', label: { 'en-US': 'Day' } },
+    { ref: 'note', type: 'text', maxLength: 400, nullable: true, label: { 'en-US': 'Note' } },
+  ],
+};
+
+describe('set_form_entry', () => {
+  it('lets the site’s forms write into a new table: a create, its own limits, plain text but for the phone number', async () => {
+    sitesOn();
+    const { call } = harness(root);
+    expect((await call('add_table', BOOKINGS)).isError).toBeUndefined();
+    const made = await call('set_form_entry', { table: 'bookings', writable: ['name', 'phone', 'day', 'note'], requires: ['name', 'phone', 'day', 'elsewhere'] });
+    expect(made.isError, made.content).toBeUndefined();
+    const entries = (json('access.json') as { publicAccess: Record<string, unknown>[] }).publicAccess;
+    expect(entries.find((entry) => entry['table'] === 'bookings')).toEqual({
+      table: 'bookings',
+      key: 'forms',
+      methods: ['POST'],
+      writable: ['name', 'phone', 'day', 'note'],
+      requires: ['name', 'phone', 'day'],
+      anonymous: { perIpHour: 20, perValue: { columns: ['name', 'phone'], n: 3 }, plainText: ['name', { column: 'note', max: 200 }] },
+    });
+    // The contact form's entry is left as it was; a second call puts the entry in place of its own.
+    expect(entries.filter((entry) => entry['key'] === 'forms').map((entry) => entry['table'])).toEqual([MESSAGES_TABLE, 'bookings']);
+    expect((await call('set_form_entry', { table: 'bookings', writable: ['name', 'phone', 'day'] })).isError).toBeUndefined();
+    expect((json('access.json') as { publicAccess: Record<string, unknown>[] }).publicAccess.filter((entry) => entry['table'] === 'bookings')).toHaveLength(1);
+  });
+
+  it('refuses a table or a column that is not there, and the key', async () => {
+    sitesOn();
+    const { call } = harness(root);
+    await call('add_table', BOOKINGS);
+    const before = readFileSync(part('access.json'), 'utf8');
+    expect((await call('set_form_entry', { table: 'orders', writable: ['name'] })).content).toContain('There is no table "orders"');
+    expect((await call('set_form_entry', { table: 'bookings', writable: ['name', 'email'] })).content).toBe('"bookings" has no column "email".');
+    expect((await call('set_form_entry', { table: 'bookings', writable: ['id', 'name'] })).content).toContain('"id" is the table\'s key');
+    expect(readFileSync(part('access.json'), 'utf8')).toBe(before);
+  });
+});
+
+describe('set_sample_rows', () => {
+  it('writes a table’s sample rows in place of its own, and the file that points at them', async () => {
+    sitesOn();
+    const reseeded: string[] = [];
+    const tools = createSiteTools({ root, version: SITE_KEY_FLOOR, reseed: (key) => reseeded.push(key) }, KEY);
+    const { call: _call } = harness(root);
+    const call = (name: string, input: Record<string, unknown>) => (tools.find((tool) => tool.name === name) as DesignerTool).run(input, { session: { id: SESSION, kind: 'site', appKey: KEY } } as never);
+    await _call('add_table', BOOKINGS);
+    const first = await call('set_sample_rows', { table: 'bookings', rows: [{ name: 'Ada', phone: '+39 06 555 0100', day: '2026-12-24' }] });
+    expect(first.isError, first.content).toBeUndefined();
+    expect(json('sample.json')).toEqual({ sampleData: { file: 'seeds/sample.json' } });
+    const file = () => JSON.parse(readFileSync(join(root, 'apps', KEY, 'seeds', 'sample.json'), 'utf8')) as { format: string; app: string; tables: { ref: string; rows: unknown[] }[] };
+    expect(file()).toEqual({ format: 'adminium.sample/1', app: KEY, tables: [{ ref: 'bookings', rows: [{ name: 'Ada', phone: '+39 06 555 0100', day: '2026-12-24' }] }] });
+    await call('set_sample_rows', { table: MESSAGES_TABLE, rows: [{ name: 'Bea', email: 'bea@example.com', message: 'Hello' }] });
+    await call('set_sample_rows', { table: 'bookings', rows: [{ name: 'Cy', phone: '+39 06 555 0101', day: '2026-12-25' }, { name: 'Dee', phone: '+39 06 555 0102', day: '2026-12-26' }] });
+    expect(file().tables.map((table) => [table.ref, table.rows.length])).toEqual([['bookings', 2], [MESSAGES_TABLE, 1]]);
+    expect(reseeded).toEqual([KEY, KEY, KEY]);
+  });
+
+  it('refuses a column the table does not have, and rows the app would not check with, keeping what was there', async () => {
+    sitesOn();
+    const { call } = harness(root);
+    await call('add_table', BOOKINGS);
+    await call('set_sample_rows', { table: 'bookings', rows: [{ name: 'Ada', phone: '+39 06 555 0100', day: '2026-12-24' }] });
+    const before = readFileSync(join(root, 'apps', KEY, 'seeds', 'sample.json'), 'utf8');
+    expect((await call('set_sample_rows', { table: 'bookings', rows: [{ name: 'Ada', table: 4 }] })).content).toContain('"bookings" has no column table.');
+    expect((await call('set_sample_rows', { table: 'bookings', rows: Array.from({ length: 61 }, (_, n) => ({ name: `Guest ${String(n)}` })) })).content).toContain('At most 60 sample rows a table');
+    const refused = await call('set_sample_rows', { table: 'bookings', rows: [{ '@label': 'not a label!', name: 'Bea' }] });
+    expect(refused.isError, refused.content).toBe(true);
+    expect(refused.content).toContain('Not written: the app would not check');
+    expect(readFileSync(join(root, 'apps', KEY, 'seeds', 'sample.json'), 'utf8')).toBe(before);
+  });
+});
+
+describe('a booking request placed by the Designer', () => {
+  it('needs a label for each field it draws, given in the same call or there already', async () => {
+    sitesOn();
+    const { call } = harness(root);
+    const before = siteBytes();
+    const settings = { entry: MESSAGES_TABLE, name: 'name', contact: 'email', contactAs: 'email', date: 'message', time: 'message', submit: 'contact.send', done: 'contact.done' };
+    await refuses(call('place_part', { id: 'book', part: 'booking-request', settings, into: 'contact' }), 'give booking.name, booking.contact, booking.date, booking.time in "words"', before);
+    const placed = await call('place_part', { id: 'book', part: 'booking-request', settings, into: 'contact', words: { 'booking.name': 'Your name', 'booking.contact': 'Your e-mail', 'booking.date': 'Day', 'booking.time': 'Time' } });
+    expect(placed.isError, placed.content).toBeUndefined();
+    // A field added later needs its own.
+    await refuses(call('place_part', { id: 'book', settings: { ...settings, people: 'name' } }), 'give booking.people in "words"', siteBytes());
+  });
+});
+
 describe.each(META_ENGINES)('a setting, a column and a board applied, on $name', (engine) => {
   it.skipIf(!engine.available)('install with the site’s app: the column made, the board and the setting in its manifest', { timeout: 120_000 }, async () => {
     const project = await projectOn(engine);
@@ -403,6 +496,9 @@ describe.each(META_ENGINES)('a setting, a column and a board applied, on $name',
       ['add_setting', { key: 'opening_hours', type: 'string', label: 'Opening hours' }],
       ['set_columns', { table: MESSAGES_TABLE, columns: [STAGE] }],
       ['add_board', { table: MESSAGES_TABLE, column: 'stage', title: 'Messages by stage' }],
+      ['add_table', BOOKINGS],
+      ['set_form_entry', { table: 'bookings', writable: ['name', 'phone', 'day', 'note'], requires: ['name', 'phone', 'day'] }],
+      ['set_sample_rows', { table: 'bookings', rows: [{ name: 'Ada', phone: '+39 06 555 0100', day: '2026-12-24' }] }],
     ] as const) {
       const outcome = await call(name, input);
       expect(outcome.isError, `${name}: ${outcome.content}`).toBeUndefined();
@@ -417,10 +513,13 @@ describe.each(META_ENGINES)('a setting, a column and a board applied, on $name',
       ]),
     );
     expect(manifest.pages).toHaveLength(2);
+    expect((manifest as { publicAccess?: { table: string; key: string }[] }).publicAccess?.map((entry) => `${entry.table}:${entry.key}`)).toEqual([`${MESSAGES_TABLE}:forms`, 'bookings:forms']);
     expect(manifest.settings?.map((setting) => setting.key)).toEqual(['opening_hours']);
     const main = await project.manager.connections.findByProjectKey('main');
     const names = await appTablesRepo(project.meta).realNames(main!.id, KEY);
     const data = await project.manager.data(main!.id);
     expect(await data.db.selectFrom(names[MESSAGES_TABLE]!).select(['name', 'email', 'stage']).execute()).toEqual([]);
+    // The table the site's booking writes into is made, its phone column with it.
+    expect(await data.db.selectFrom(names['bookings']!).select(['name', 'phone']).execute()).toEqual(expect.any(Array));
   });
 });

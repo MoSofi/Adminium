@@ -11,7 +11,8 @@
  *   set_words, bind_rows, place_part, set_theme      the document
  *   use_font                                          a face into site/fonts/
  *   add_table, set_columns, add_setting, add_board,
- *   set_access_entry                                  the manifest
+ *   set_access_entry, set_form_entry                  the manifest
+ *   set_sample_rows                                   a table's sample rows (seeds/sample.json)
  *   check_site                                        the verdict (`site/check.ts`)
  *
  * The manifest's tools write one part file each, and only what the check then
@@ -30,7 +31,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 
 import { compareSemver, SITE_KEY, SITE_KEY_FLOOR } from '@adminium/manifest';
-import { findNode, PART_SPECS, partSettingsInWords, SITE_BUTTON_LOOKS, SITE_CAPS, SITE_PART_NAMES, type SiteDocument, type SiteOp, type SitePartName, type SiteTheme, type Word } from '@adminium/site';
+import { bookingLabelKeys, findNode, PART_SPECS, partSettingsInWords, plainText, SITE_BUTTON_LOOKS, SITE_CAPS, SITE_PART_NAMES, type SiteDocument, type SiteOp, type SitePartName, type SiteTheme, type Word } from '@adminium/site';
 
 import { checkApp } from '../../project/apps/check-app.js';
 import { appDir } from '../../project/apps/read-app.js';
@@ -39,7 +40,9 @@ import { SITE_FOLDER } from '../../sites/document.js';
 import { isWoff2, type Attachments } from '../attachments.js';
 import { gateTools } from '../declarative.js';
 import type { DesignerTool, ToolContext, ToolOutcome } from '../tool-types.js';
+import { keepSamplePictures } from '../tools.js';
 import { checkSite, verdictInWords } from './check.js';
+import { siteFormEntry, withFormEntry } from './form-entry.js';
 import { siteRenderedInWords, siteRenderedReports, type SiteRenderedReports } from './rendered.js';
 import { readWorkingSite, saveSite, siteOpsEvent } from './save.js';
 
@@ -50,6 +53,8 @@ export interface SiteToolsDeps {
   attachments?: Attachments;
   /** The canvas's render reports; this server's own when left out. */
   rendered?: SiteRenderedReports;
+  /** Sample rows written again: the installed ones nobody changed are taken out and added again once the app is applied. */
+  reseed?: (appKey: string) => void;
 }
 
 /** What a part's setting holds, in brief. */
@@ -76,6 +81,9 @@ function wordValue(value: unknown): Word | null | undefined {
   if (Array.isArray(value) && value.every((run) => isRecord(run) && typeof run['text'] === 'string')) return value as Word;
   return undefined;
 }
+
+/** The most sample rows one table is given at once: enough to show a layout, never a data load. */
+const SAMPLE_ROWS_MOST = 60;
 
 export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTool[] {
   const dir = appDir(deps.root, appKey);
@@ -211,7 +219,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     }
     return `${part}: ${[...groups].map(([what, keys]) => `${keys.join(', ')} (${what})`).join('; ')}`;
   }).join('. ');
-  const WORDS = { type: 'object', description: 'Word key → text, in the site\'s language (or "language"): {"hero.title": "Fresh bread every morning"}. null takes a word away.', additionalProperties: true };
+  const WORDS = { type: 'object', description: 'Word key → text in the site\'s language (or "language"); null takes it away.', additionalProperties: true };
 
   const tools: DesignerTool[] = [
     {
@@ -355,7 +363,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'bind_rows',
       description:
-        'Show a table\'s rows on the site through its site entry (set_access_entry makes one; "entry" is the table\'s ref). "kind": "rows" (a list), "row" (the row whose id ends the page\'s address), "groups" or "board" (by the column "by"). "children" draw each row: "field" elements ({"kind": "field", "column": …}) show its columns, which the entry must select. To change one already there, give its "id" and what changes. "empty": the words when there are none.',
+        'Show a table\'s rows through its site entry ("entry": the table\'s ref; set_access_entry makes one). "kind": rows (a list), row (the one whose id ends the page\'s address), groups or board (by the column "by"). "children" draw each row: {"kind": "field", "column"} shows a column the entry selects. To change one, give its "id" and what changes. "empty": the words when there are none.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -419,7 +427,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     },
     {
       name: 'place_part',
-      description: `Place one of Adminium's own parts ("part") with its "settings", as an element "id" into "into" (a section or container) at "at"; or change the settings of one already there ("id"). Word keys given in "words". The parts and their settings (* needed): ${PARTS}.`,
+      description: `Place one of Adminium's own parts ("part") with its "settings", as an element "id" into "into" (a section or container) at "at"; or change the settings of one already there ("id"). Word keys given in "words" (a booking request's labels: booking.<setting>). The parts and their settings (* needed): ${PARTS}.`,
       inputSchema: {
         type: 'object',
         properties: { id: { type: 'string' }, part: { type: 'string', enum: [...SITE_PART_NAMES] }, settings: { type: 'object' }, into: { type: 'string' }, at: { type: 'integer', minimum: 0 }, words: WORDS, language: { type: 'string' } },
@@ -436,11 +444,19 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
         const words = wordOps(document, input['words'], input['language']);
         if ('problem' in words) return refused(words.problem, 'No part placed');
         const found = findNode(document, id);
+        const part = found !== null && found.node.kind === 'part' ? found.node.part : (str(input, 'part') ?? '');
+        // A booking request's fields say what they ask: each one drawn has its label, given now when the site has none yet.
+        if (part === 'booking-request') {
+          const given = new Set(words.ops.flatMap((op) => (op.op === 'word' && op.value !== null ? [op.key] : [])));
+          const lang = typeof input['language'] === 'string' ? input['language'] : document.defaultLanguage;
+          const own = document.words[lang] ?? {};
+          const bare = bookingLabelKeys(settings).filter((key) => !given.has(key) && (own[key] === undefined || plainText(own[key]).trim() === ''));
+          if (bare.length > 0) return refused(`A booking request's fields each need a label a visitor reads (and a screen reader says): give ${bare.join(', ')} in "words", e.g. {"booking.name": "Your name"}. Nothing was placed.`, 'No part placed');
+        }
         if (found !== null) {
           if (found.node.kind !== 'part') return refused(`"${id}" is a ${found.node.kind}, not a part: give a new id.`, 'No part placed');
           return change(ctx, document, [...words.ops, { op: 'set', target: { node: id }, key: 'settings', value: settings }], `Changed the part ${id}`, `Changed the settings of "${id}".`);
         }
-        const part = str(input, 'part') ?? '';
         if (!(SITE_PART_NAMES as readonly string[]).includes(part)) return refused(`Give "part": one of ${SITE_PART_NAMES.join(', ')}.`, 'No part placed');
         const into = str(input, 'into') ?? '';
         const count = childrenCount(document, into);
@@ -453,7 +469,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'set_theme',
       description:
-        'Change the site\'s look, only what is given: "colors" ({"light": {token: "#rrggbb"}, "dark": {…}} with the tokens bg, surface, surface-2, fg, fg-muted, border, accent, accent-fg, accent-2, accent-2-fg), "fonts" ({"heading", "body"}: a face the theme carries, see use_font, or system-sans, system-serif, system-mono), "radius" (none, s, m, l, full), "shadow" (none, soft, lifted), "density" and "scale" (s, m, l).',
+        'Change the site\'s look, only what is given: "colors" ({"light": {token: "#rrggbb"}, "dark": {…}} by the theme\'s colour names), "fonts" ({"heading", "body"}: a face the theme carries, see use_font, or system-sans, system-serif, system-mono), "radius" (none, s, m, l, full), "shadow" (none, soft, lifted), "density" and "scale" (s, m, l).',
       inputSchema: {
         type: 'object',
         properties: { colors: { type: 'object' }, fonts: { type: 'object' }, radius: { type: 'string' }, shadow: { type: 'string' }, density: { type: 'string' }, scale: { type: 'string' } },
@@ -486,7 +502,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'use_font',
       description:
-        'Carry a font file the person attached (.woff2; its attachment id is in the message it came with) with the site: "family" (its name in plain words), "weight" (100 to 900, 400 when left out), "italic" for an italic file, and "use": "heading" or "body" to use it there now. Only a font the person may share: one under the SIL Open Font Licence, or their own.',
+        'Carry a .woff2 the person attached (its id is in their message) with the site: "family" (its name), "weight" (400 left out), "italic", and "use" (heading or body) to use it now. Only a font under the SIL Open Font Licence, or their own.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -548,7 +564,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'add_table',
       description:
-        'Add a table to the site\'s app: "ref" (small letters and _), "label" and "labelPlural" (in the person\'s words), "keyField" (the column that names a row) and "columns" as tables/*.json writes them ({"ref", "type", …}). An "id" primary key is added when none is given. A table is shown on the site only through set_access_entry.',
+        'Add a table to the site\'s app: "ref" (small letters and _), "label" and "labelPlural" (the person\'s words), "keyField" (the column naming a row), "columns" as tables/*.json writes them ({"ref", "type", …}); an "id" key is added. The site shows it only through set_access_entry.',
       inputSchema: {
         type: 'object',
         properties: { ref: { type: 'string' }, label: { type: 'string' }, labelPlural: { type: 'string' }, keyField: { type: 'string' }, columns: { type: 'array', minItems: 1, items: { type: 'object' } } },
@@ -604,7 +620,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'add_setting',
       description:
-        'Add a setting the person fills in Studio, or change the one with its "key" (snake_case): "type" (string, number, boolean, enum), "label" and "help" in the person\'s words, "default", and "enum" for a choice. A site\'s words and parts read it by its key (an address, opening hours, a phone number).',
+        'Add a setting the person fills in Studio, or change the one with its "key" (snake_case): "type", "label" and "help" in their words, "default", "enum" for a choice. Parts and links read it by key (an address, opening hours, a phone number).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -644,7 +660,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     },
     {
       name: 'add_board',
-      description: 'Add a staff page that shows a table\'s rows as a board, in columns by a choice column: "table", "column" (an enum of two to six steps, or a link to a table of stages) and "title" (the page\'s name in the person\'s words). For staff only: the site shows a board with bind_rows.',
+      description: 'Add a staff page showing a table\'s rows as a board, in columns by "column" (an enum of two to six steps, or a link to a table of stages): "table", "column", "title" (the page\'s name). Staff only: the site\'s board is bind_rows.',
       inputSchema: {
         type: 'object',
         properties: { table: { type: 'string' }, column: { type: 'string' }, title: { type: 'string' }, cardTitle: { type: 'string', description: 'The column a card is named by' } },
@@ -748,9 +764,91 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
       },
     },
     {
+      name: 'set_form_entry',
+      description:
+        'Let the site\'s forms add rows to "table": "writable" (what a visitor fills), "requires". Text stays plain (few digits, no links), but an e-mail or phone column (validation.format) takes one, so many a day.',
+      inputSchema: {
+        type: 'object',
+        properties: { table: { type: 'string' }, writable: { type: 'array', items: { type: 'string' } }, requires: { type: 'array', items: { type: 'string' } } },
+        required: ['table', 'writable'],
+        additionalProperties: false,
+      },
+      running: () => 'Letting the site’s form write',
+      subject: (input) => str(input, 'table') ?? undefined,
+      run: async (input) => {
+        const ref = str(input, 'table') ?? '';
+        const table = tableOf(ref);
+        if (table === null) return refused(`There is no table "${ref.slice(0, 40)}" in this site's app: add_table first.`, 'No form entry written');
+        const made = siteFormEntry({ ref, columns: columnsOf(table) }, strings(input['writable']), strings(input['requires']));
+        if (!made.ok) return refused(made.problem, 'No form entry written');
+        const app = withFloor(SITE_KEY_FLOOR);
+        const errors = writeChecked({ 'access.json': withFormEntry(readPart('access.json'), made.entry), ...(app === null ? {} : { 'app.json': app }) });
+        if (errors !== null) return notKept(errors, 'No form entry written');
+        return done(`The site's forms may add rows to ${ref}, filling ${strings(made.entry['writable']).join(', ')}: name "${ref}" as a form's or booking request's entry. ${MANIFEST_SAID}`, `The site’s forms write into ${ref}`);
+      },
+    },
+    {
+      name: 'set_sample_rows',
+      description:
+        '"rows" ([{column: value}]) become "table"\'s sample rows, shown until the business adds its own. Plain examples: nothing real made up.',
+      inputSchema: {
+        type: 'object',
+        properties: { table: { type: 'string' }, rows: { type: 'array', items: { type: 'object' } } },
+        required: ['table', 'rows'],
+        additionalProperties: false,
+      },
+      running: () => 'Writing sample rows',
+      subject: (input) => str(input, 'table') ?? undefined,
+      run: async (input) => {
+        const ref = str(input, 'table') ?? '';
+        const table = tableOf(ref);
+        if (table === null) return refused(`There is no table "${ref.slice(0, 40)}" in this site's app: add_table first.`, 'No sample rows written');
+        const known = new Set(columnsOf(table).map((column) => String(column['ref'])));
+        const rows = (Array.isArray(input['rows']) ? input['rows'] : []).filter(isRecord);
+        if (rows.length > SAMPLE_ROWS_MOST) return refused(`At most ${String(SAMPLE_ROWS_MOST)} sample rows a table: give fewer.`, 'No sample rows written');
+        const stray = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((column) => !known.has(column) && !column.startsWith('@'));
+        if (stray.length > 0) return refused(`"${ref}" has no column ${stray.slice(0, 6).join(', ')}. Its columns: ${[...known].join(', ')}.`, 'No sample rows written');
+        const file = join(dir, 'seeds', 'sample.json');
+        const beforeText = existsSync(file) ? readFileSync(file, 'utf8') : null;
+        let bundle: Record<string, unknown> = { format: 'adminium.sample/1', app: appKey, tables: [] };
+        if (beforeText !== null) {
+          try {
+            const read = JSON.parse(beforeText) as unknown;
+            if (isRecord(read) && Array.isArray(read['tables'])) bundle = read;
+          } catch {
+            return refused('seeds/sample.json does not read as JSON: tell the person; it is not written another way.', 'No sample rows written');
+          }
+        }
+        const tables = (bundle['tables'] as unknown[]).filter(isRecord);
+        const at = tables.findIndex((one) => one['ref'] === ref);
+        const next = { ...bundle, tables: at < 0 ? [...tables, { ref, rows }] : tables.map((one, i) => (i === at ? { ...one, rows } : one)) };
+        const text = json(next);
+        const kept = beforeText === null ? null : keepSamplePictures(beforeText, text);
+        const pointer = readPart('sample.json');
+        const points = isRecord(pointer) && isRecord(pointer['sampleData']) && pointer['sampleData']['file'] === 'seeds/sample.json';
+        // The app's own check reads the rows too: rows it does not take are put back, and the file that points at them.
+        const before = errorsNow();
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, kept?.text ?? text);
+        if (!points) writeFileSync(partFile('sample.json'), json({ sampleData: { file: 'seeds/sample.json' } }));
+        const added = [...errorsNow()].filter((error) => !before.has(error));
+        if (added.length === 0) {
+          deps.reseed?.(appKey);
+          return done(`${ref} has ${String(rows.length)} sample row(s) now.${kept === null ? '' : ` ${kept.said}`} The installed sample rows nobody changed are added again when the app is applied. ${MANIFEST_SAID}`, `Wrote ${String(rows.length)} sample rows of ${ref}`);
+        }
+        if (beforeText === null) rmSync(file, { force: true });
+        else writeFileSync(file, beforeText);
+        if (!points) {
+          if (pointer === null) rmSync(partFile('sample.json'), { force: true });
+          else writeFileSync(partFile('sample.json'), json(pointer));
+        }
+        return notKept(added.slice(0, PROBLEMS_SAID), 'No sample rows written');
+      },
+    },
+    {
       name: 'check_site',
       description:
-        'The site\'s verdict, from its files as they are now: what must be fixed before it can be published (a word missing in a language the site lists, a table, column or setting the site names that the app does not have for it, a document the format refuses) and what is worth fixing (a picture described by a file name, colours that read too faintly, an empty section), with what the canvas last saw as it drew the site. Call it before you say the site is done.',
+        'The site\'s verdict from its files now: what must be fixed before it can be published (missing words or labels, data the app lacks) and what is worth fixing (pictures, faint colours, empty sections), with what the canvas last saw. Call it before you say the site is done.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       running: () => 'Checking the site',
       run: async (_input, ctx) => {
