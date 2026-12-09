@@ -135,7 +135,8 @@ export function SiteTab(props: SiteTabProps): ReactNode {
                 type="button"
                 lang={language}
                 aria-pressed={language === props.language}
-                aria-label={t('designer:canvas.site.editIn', 'Edit in {language}', { language: nativeName(language) })}
+                // Named by what it shows (a name that holds the words seen); pressed while it is the one edited.
+                title={t('designer:canvas.site.editIn', 'Edit in {language}', { language: nativeName(language) })}
                 onClick={() => props.onLanguage?.(language)}
                 className={`${chip} ${language === props.language ? 'bg-accent-soft text-fg shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'bg-surface-3 text-fg hover:bg-surface-2'}`}
               >

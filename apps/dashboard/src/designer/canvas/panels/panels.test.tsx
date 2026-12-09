@@ -182,9 +182,11 @@ describe('Site', () => {
     expect(doc().words['en']!['site.name']).toBe('Pepperwell');
 
     // A language's chip edits in it: the name field writes that language's words.
-    expect(screen.getByRole('button', { name: 'Edit in English' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'Edit in français' }));
-    expect(screen.getByRole('button', { name: 'Edit in français' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'English (first)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'français' }).getAttribute('title')).toBe('Edit in français');
+    await user.click(screen.getByRole('button', { name: 'français' }));
+    expect(screen.getByRole('button', { name: 'français' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'English (first)' }).getAttribute('aria-pressed')).toBe('false');
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Pepperwell FR');
     expect(doc().words['fr']!['site.name']).toBe('Pepperwell FR');
     expect(doc().words['en']!['site.name']).toBe('Pepperwell');
