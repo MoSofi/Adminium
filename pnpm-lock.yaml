@@ -673,6 +673,9 @@ importers:
 
   packages/add-on-contracts:
     dependencies:
+      '@adminium/site':
+        specifier: workspace:*
+        version: link:../site
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -680,9 +683,6 @@ importers:
       '@adminium/config':
         specifier: workspace:*
         version: link:../config
-      '@adminium/site':
-        specifier: workspace:*
-        version: link:../site
       '@testing-library/react':
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

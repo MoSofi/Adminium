@@ -59,6 +59,10 @@
       "default": "./dist/landing/render.js"
     },
     "./landing/landing.css": "./dist/landing/landing.css",
+    "./site": {
+      "types": "./dist/site.d.ts",
+      "default": "./dist/site.js"
+    },
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
@@ -111,6 +115,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@adminium/site": "workspace:*",
     "zod": "catalog:"
   },
   "peerDependencies": {
@@ -127,7 +132,6 @@
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@adminium/site": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.18",
     "eslint": "catalog:",
