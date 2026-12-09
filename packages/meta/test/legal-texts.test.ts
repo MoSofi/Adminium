@@ -37,10 +37,10 @@ for (const dialect of TEST_DIALECTS) {
     const meta = useMetaDb(dialect, migrateOnly);
 
     it('upgrades a store from before the wave with the four tables, empty', async () => {
-      // `useMetaDb` applied every wave; the ledger names this one last and the tables are there with no rows.
+      // `useMetaDb` applied every wave; the ledger names this one and the tables are there with no rows.
       const tables = await listTables(meta());
       for (const name of ['adminium_legal_sources', 'adminium_legal_drafts', 'adminium_legal_versions', 'adminium_legal_texts']) expect(tables).toContain(name);
-      expect(ALL_MIGRATIONS.at(-1)!.name).toBe('0161_legal_texts');
+      expect(ALL_MIGRATIONS.map((m) => m.name)).toContain('0161_legal_texts');
       expect(await legalTextsRepo(meta()).sources()).toEqual([]);
     });
 
@@ -310,7 +310,9 @@ describe('the 0161 wave on a store from before it', () => {
       try {
         await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: pre });
         expect(await listTables(t.meta)).not.toContain('adminium_legal_sources');
-        const { applied } = await applyMigrations(t.meta.db, { dialect: t.meta.dialect });
+        // Up to this wave only: a later one is its own test's.
+        const upTo = ALL_MIGRATIONS.filter((m) => m.name <= '0161_legal_texts');
+        const { applied } = await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: upTo });
         expect(applied).toEqual(['0161_legal_texts']);
         expect(await listTables(t.meta)).toEqual(expect.arrayContaining(['adminium_legal_sources', 'adminium_legal_drafts', 'adminium_legal_versions', 'adminium_legal_texts', 'adminium_legal_imports', 'adminium_outbox_day_counts']));
       } finally {
