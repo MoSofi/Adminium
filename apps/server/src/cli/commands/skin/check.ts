@@ -8,18 +8,18 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { upstreamFile } from '../../../designer/skin/fonts.js';
-import { fixSkin, reviewSkin, type ReviewFinding, type SkinReview } from '@adminium/skin-kit/testing';
+import { browserMissing, browsersAvailable, fixSkin, reviewSkin, type BrowserName, type ReviewFinding, type SkinReview } from '@adminium/skin-kit/testing';
 
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command, CommandContext } from '../../command.js';
-import { EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
+import { CliError, EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
 import { folderAndContract, SOURCE_FLAGS } from './shared.js';
 
 const flags: FlagSpecs = {
   ...SOURCE_FLAGS,
   catalog: { type: 'boolean', describe: "Hold it to the catalog's standards: no pictures or pages, upstream fonts, every string listed" },
   fix: { type: 'boolean', describe: 'Make the repairs that need no judgement, write them to the folder, and check again' },
-  browsers: { type: 'boolean', describe: 'Read the CSS in Chromium and WebKit (Playwright must be installed)' },
+  browsers: { type: 'boolean', describe: 'Read the CSS in Chromium and WebKit, and stop if either is not installed (by default it is read in whichever of them is)' },
   json: { type: 'boolean', describe: 'Print the review as JSON' },
 };
 
@@ -31,6 +31,22 @@ export function printReview(io: CommandContext['io'], review: SkinReview): void 
   io.out('');
   io.out(`Languages: ${review.languages.length === 0 ? 'none complete' : review.languages.join(', ')}${review.incomplete.length === 0 ? '' : ` (incomplete: ${review.incomplete.map((i) => i.language).join(', ')})`}`);
   io.out(review.verdict === 'pass' ? `✓ Nothing must be fixed (${String(count('should-fix'))} should-fix, ${String(count('note'))} note(s)).` : `${String(count('must-fix'))} must-fix, ${String(count('should-fix'))} should-fix.`);
+}
+
+const CSS_BROWSERS: readonly BrowserName[] = ['chromium', 'webkit'];
+
+/**
+ * The browsers the CSS is read in: whichever of Chromium and WebKit are
+ * installed here, so what a shopper's browser leaves out is listed by
+ * default; with `required`, both, or a stop that says what to install.
+ */
+export async function cssBrowsers(required: boolean): Promise<BrowserName[]> {
+  if (!required) return browsersAvailable(CSS_BROWSERS);
+  for (const name of CSS_BROWSERS) {
+    const missing = await browserMissing(name);
+    if (missing !== null) throw new CliError(missing);
+  }
+  return [...CSS_BROWSERS];
 }
 
 export const skinCheckCommand: Command = {
@@ -49,9 +65,10 @@ export const skinCheckCommand: Command = {
   async run({ io, deps, argv }) {
     const { values, positionals } = parseFlags(argv, flags, 'skin check');
     const { folder, contract, from } = await folderAndContract(deps.cwd, positionals[0], values, 'skin check');
+    const browsers = await cssBrowsers(values['browsers'] === true);
     const options = {
       profile: values['catalog'] === true ? ('catalog' as const) : ('private' as const),
-      ...(values['browsers'] === true ? { browsers: ['chromium', 'webkit'] as const } : {}),
+      ...(browsers.length === 0 ? {} : { browsers }),
       ...(values['catalog'] === true ? { fetchUpstream: (url: string) => upstreamFile(url, async (one) => new Uint8Array(await (await fetch(one, { redirect: 'error' })).arrayBuffer())) } : {}),
     };
     let review: SkinReview;

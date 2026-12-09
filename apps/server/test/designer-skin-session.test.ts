@@ -350,6 +350,16 @@ describe('the skin tools', () => {
     expect(checked.content).not.toContain('css-unchecked');
     // Without a preview it is the kit's account alone, and nothing is waited for.
     expect((await run(session, 'check_skin', {})).content).toContain('css-unchecked');
+    // With no preview open the CSS is read in a browser installed here; with a preview, never (the preview reads it).
+    let asked = 0;
+    const cssBrowsers = () => {
+      asked += 1;
+      return Promise.resolve([]);
+    };
+    await run(session, 'check_skin', {}, { cssBrowsers });
+    expect(asked).toBe(1);
+    await run(session, 'check_skin', {}, { cssBrowsers, rendered, renderedWaitMs: 10 });
+    expect(asked).toBe(1);
   });
 
   it('sets words per language, never empty, and says what a language lacks', async () => {

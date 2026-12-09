@@ -11,7 +11,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { familyKey, type SkinContract } from '@adminium/skin-kit';
-import { faceList, readFontFile, reviewSkin, type ReviewFinding } from '@adminium/skin-kit/testing';
+import { faceList, readFontFile, reviewSkin, type BrowserName, type ReviewFinding } from '@adminium/skin-kit/testing';
 
 import { readSkinFolder } from '../../project/skins/skin-folder.js';
 import { JailError } from '../jail.js';
@@ -45,6 +45,11 @@ export interface SkinToolsDeps {
   rendered?: RenderedReports;
   /** How long `check_skin` waits for the preview to read the files as they are now ({@link RENDERED_WAIT_MS}). */
   renderedWaitMs?: number;
+  /**
+   * The browsers installed here that can read the skin's CSS (Playwright's), for a check with no preview open: what
+   * a shopper's browser leaves out is then listed. Absent, or none, the check says plainly the CSS was not read.
+   */
+  cssBrowsers?: () => Promise<BrowserName[]>;
 }
 
 const text = (content: string, label: string, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({ content, label, ...extra });
@@ -424,7 +429,9 @@ export function createSkinTools(deps: SkinToolsDeps, session: DesignerSession): 
         } catch (error) {
           return refused(error instanceof Error ? error.message : String(error), 'Could not check the skin');
         }
-        const review = await reviewSkin(contract, folder, { profile: input['catalog'] === true ? 'catalog' : 'private' });
+        // With no preview open, the CSS is read in a browser installed here, when there is one.
+        const browsers = deps.rendered?.get(session.id) == null ? ((await deps.cssBrowsers?.().catch(() => [])) ?? []) : [];
+        const review = await reviewSkin(contract, folder, { profile: input['catalog'] === true ? 'catalog' : 'private', ...(browsers.length === 0 ? {} : { browsers }) });
         // The browser's half: what the person's preview read on the page, once it has read the skin as it is now (the
         // page stages each change a moment after it is written, and the frame reloads).
         const mark = filesMark(stagedFiles(deps.root, target.folder).files);

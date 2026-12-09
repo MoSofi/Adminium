@@ -4202,6 +4202,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                     ...(designerOutside() ? { fetchFont: (url: string, fetchOpts: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }) => safeFetch(url, fetchOpts) } : {}),
                     offer: skinOffer(),
                     rendered: skinRenderedReports,
+                    // Chromium, where Playwright and its browser are installed beside the server (`adminium design`).
+                    cssBrowsers: async () => (await import('@adminium/skin-kit/testing')).browsersAvailable(['chromium']),
                   },
                   session,
                 )
