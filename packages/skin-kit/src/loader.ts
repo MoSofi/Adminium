@@ -126,7 +126,7 @@ export async function loadSkin(rawConfig: unknown, contract: SkinContract, optio
     } catch (error) {
       return { loaded: null, reason: `skin.json could not be read: ${(error as Error).message}` };
     }
-    const checked = validateSkin(skinJson, contract, { files: Object.keys(config.files) });
+    const checked = validateSkin(skinJson, contract, { files: Object.keys(config.files), lenient: true });
     if (!checked.ok || checked.skin === undefined || checked.tokens === undefined) return { loaded: null, reason: 'skin.json does not fit this shop', problems: checked.problems };
     const skin = checked.skin;
     const kept: KeptRule[] = [];

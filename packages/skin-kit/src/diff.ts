@@ -21,6 +21,9 @@ export interface ContractChange {
 }
 
 /**
+ * Moving a contract onto kit 1.3 changes no fit rule: a skin written for 1.1 or 1.2 fits it as it is (kit
+ * 1.3 reads and converts their version 1 pages), so the move itself is no change at all.
+ *
  * Kit 1.2's fit rules (a title's heading, `together` groups, per-theme derived shares) did not exist before it.
  * The release that moves a contract onto kit 1.2 may add them once as a minor: no skin could have been checked
  * against them. After that, adding one refuses skins that fitted, so it is breaking.
@@ -116,6 +119,10 @@ export function diffContracts(prev: SkinContract, next: SkinContract): ContractC
   if (prev.pages === undefined && next.pages !== undefined) out.push({ kind: 'additive', path: 'pages', what: `shows pages at ${next.pages.prefix}` });
   else if (prev.pages !== undefined && next.pages === undefined) out.push({ kind: 'breaking', path: 'pages', what: 'shows no pages' });
   else if (prev.pages !== undefined && next.pages !== undefined && prev.pages.prefix !== next.pages.prefix) out.push({ kind: 'breaking', path: 'pages.prefix', what: `${prev.pages.prefix} became ${next.pages.prefix}` });
+  // The format the app reads its served pages in is the app's own business: a skin's pages are drawn either way.
+  if (prev.pages !== undefined && next.pages !== undefined && prev.pages.format !== next.pages.format) {
+    out.push({ kind: 'additive', path: 'pages.format', what: next.pages.format === 2 ? 'takes its pages in the site format' : 'takes its pages in version 1' });
+  }
   return out;
 }
 

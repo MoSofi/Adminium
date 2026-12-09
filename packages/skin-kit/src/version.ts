@@ -15,8 +15,10 @@
  * contract, per-theme derived shares, the contract button's pinned corner,
  * hosts in a reusable slot, a page title's heading level and `together`
  * props; in the CSS, token-only patterns and caps on repeats and lengths.
+ * 1.3 draws pages with the site format: a skin's pages may be written in it,
+ * and an app's contract may say it takes its served pages in it.
  */
-export const KIT_VERSION = '1.2';
+export const KIT_VERSION = '1.3';
 
 const VERSION_RE = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 

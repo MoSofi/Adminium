@@ -74,7 +74,7 @@ describe('pages in a contract (kit 1.1)', () => {
     expect(contractProblems(SHOP_CONTRACT_PAGES)).toEqual([]);
     expect(contractProblems({ ...SHOP_CONTRACT_PAGES, kit: '1.0' })).toEqual([{ path: 'pages', message: 'pages need kit 1.1: the contract says kit 1.0' }]);
     for (const pages of [{ prefix: 'p/' }, { prefix: '/p' }, { prefix: '/P/' }, { prefix: '/a/b/' }, { prefix: '/p/', props: {} }, '/p/']) {
-      expect(contractProblems({ ...SHOP_CONTRACT_PAGES, pages }), JSON.stringify(pages)).toEqual([{ path: 'pages', message: 'must be { prefix: "/p/" }' }]);
+      expect(contractProblems({ ...SHOP_CONTRACT_PAGES, pages }), JSON.stringify(pages)).toEqual([{ path: 'pages', message: 'must be { prefix: "/p/", format?: 2 }' }]);
     }
   });
   it('lets a minor start showing pages, and breaks a skin when they go or move', () => {

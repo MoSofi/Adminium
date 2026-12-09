@@ -24,6 +24,12 @@ export const PAGES_KIT = '1.1';
  * `together` props.
  */
 export const KIT_1_2 = '1.2';
+/**
+ * The kit version that draws pages with the site format: a skin's pages may
+ * be site-format pages, and a contract's `pages.format: 2` says the app asks
+ * for its served pages in that format.
+ */
+export const KIT_1_3 = '1.3';
 
 /** What a prop holds, and so where a skin may put it. */
 export const PROP_KINDS = ['text', 'figure', 'bool', 'enum', 'image', 'route', 'target', 'anchor', 'icon', 'rich', 'object', 'list'] as const;
@@ -135,6 +141,12 @@ export const LOOK_ID_RE = /^[a-z][a-z0-9-]*$/;
 export interface PagesSpec {
   /** The path before a page's address, from the app's mount: `/p/`. */
   prefix: string;
+  /**
+   * Kit 1.3: the app reads its served pages in the site format (it asks
+   * `_pages/` for `?v=2`), so the engine draws the page's `<head>` from that
+   * format too. Absent: version 1.
+   */
+  format?: 2;
 }
 
 /** A page prefix: one lower-case word between slashes. */
@@ -297,7 +309,9 @@ export function contractProblems(input: unknown): ContractProblem[] {
   if (input['guards'] !== undefined && (!Array.isArray(input['guards']) || input['guards'].some((g) => typeof g !== 'string'))) out.push({ path: 'guards', message: 'must list selectors' });
   if (input['pages'] !== undefined) {
     const pages = input['pages'];
-    if (!isRecord(pages) || Object.keys(pages).some((k) => k !== 'prefix') || typeof pages['prefix'] !== 'string' || !PAGE_PREFIX_RE.test(pages['prefix'])) out.push({ path: 'pages', message: 'must be { prefix: "/p/" }' });
+    if (!isRecord(pages) || Object.keys(pages).some((k) => k !== 'prefix' && k !== 'format') || typeof pages['prefix'] !== 'string' || !PAGE_PREFIX_RE.test(pages['prefix'])) out.push({ path: 'pages', message: 'must be { prefix: "/p/", format?: 2 }' });
+    else if (pages['format'] !== undefined && pages['format'] !== 2) out.push({ path: 'pages.format', message: 'is 2 (the site format), or absent' });
+    else if (pages['format'] === 2 && kitProblem === null && fitProblem('pages.format', String(input['kit']), KIT_1_3) !== null) out.push({ path: 'pages.format', message: `the site format needs kit ${KIT_1_3}: the contract says kit ${String(input['kit'])}` });
     if (kitProblem === null && fitProblem('pages', String(input['kit']), PAGES_KIT) !== null) out.push({ path: 'pages', message: `pages need kit ${PAGES_KIT}: the contract says kit ${String(input['kit'])}` });
   }
   if (input['looks'] !== undefined) lookProblems(input['looks'], out);

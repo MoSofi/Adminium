@@ -25,7 +25,9 @@
  *
  * Pure.
  */
-import { contractProblems, PAGES_KIT, reservedFamilies, sameSpec, specDifference, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
+import { contractProblems, KIT_1_3, PAGES_KIT, reservedFamilies, sameSpec, specDifference, SLOT_ID_RE, type PropSpec, type SkinContract, type SlotSpec } from './contract.js';
+import { parseSite, type SiteDocument } from '@adminium/site';
+
 import { isPageAddress, pageProblems, PAGES_MAX, type PageDocument } from './page.js';
 import { aaFailures, COLOR_TOKENS, FAMILY_RE, familyKey, needsBothThemes, resolveTokens, SKIN_TOKENS, tokenValueProblem, type ResolvedTokens, type ThemeTokens } from './tokens.js';
 import { fitProblem, KIT_VERSION } from './version.js';
@@ -162,8 +164,8 @@ export interface SkinPackage {
   words?: Record<string, Record<string, string>>;
   slots: Record<string, Block>;
   styles?: Record<string, string>;
-  /** Kit 1.1: the skin's own pages, by address (shown at the contract's page prefix). */
-  pages?: Record<string, PageDocument>;
+  /** Kit 1.1: the skin's own pages, by address (shown at the contract's page prefix); kit 1.3: version 1 or site-format pages. */
+  pages?: Record<string, PageDocument | SiteDocument>;
 }
 
 export interface SkinProblem {
@@ -177,6 +179,12 @@ export interface ValidateOptions {
   files?: readonly string[];
   /** Skip the AA check (only the kit's own tests). */
   skipAa?: boolean;
+  /**
+   * A reader's check (the loader in a shopper's browser): a site-format page's
+   * element, part or style a newer kit wrote is kept and skipped when drawn,
+   * never a reason to drop the skin. A writer's check (pack, review) refuses it.
+   */
+  lenient?: boolean;
 }
 
 export interface ValidationResult {
@@ -653,7 +661,18 @@ export function validateSkin(input: unknown, contract: SkinContract, options: Va
           problem(at('pages', address), 'is not an address a page may have (lower-case words and dashes; never a route, a screen, a legal page or a sign-in)');
           continue;
         }
-        for (const issue of pageProblems(page, { kind: 'skin', routes: contract.routes, addresses, ...(files === null ? {} : { files }) })) {
+        const sitePage = isRecord(page) && page['v'] === 2;
+        if (sitePage && fitProblem('site-format pages', String(input['kit']), KIT_1_3) !== null) {
+          problem(at('pages', address), `a site-format page needs kit ${KIT_1_3}: say "kit": "${KIT_1_3}"`);
+          continue;
+        }
+        const issues = sitePage
+          ? (() => {
+              const parsed = parseSite(page, { profile: 'skin', mode: options.lenient === true ? 'read' : 'write', routes: contract.routes, addresses, ...(files === null ? {} : { files }) });
+              return parsed.ok ? [] : parsed.problems;
+            })()
+          : pageProblems(page, { kind: 'skin', routes: contract.routes, addresses, ...(files === null ? {} : { files }) });
+        for (const issue of issues) {
           problem(at('pages', address, ...(issue.path === '' ? [] : [issue.path])), issue.message);
         }
       }

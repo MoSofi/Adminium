@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { contractProblems, type SkinContract } from '../src/contract.js';
 import { deriveTheme } from '../src/tokens.js';
 import { validateSkin } from '../src/validate.js';
-import { KIT_VERSION } from '../src/version.js';
+import { fits, KIT_VERSION } from '../src/version.js';
 import { FERNLIGHT, FERNLIGHT_FILES } from './fixtures/fernlight.js';
 import { SHOP_CONTRACT } from './fixtures/shop-contract.js';
 
@@ -21,7 +21,7 @@ const problems = (c: Doc) => contractProblems(c).map((p) => `${p.path}: ${p.mess
 
 describe('kit 1.2', () => {
   it('is the kit this package speaks', () => {
-    expect(KIT_VERSION).toBe('1.2');
+    expect(fits(KIT_VERSION, '1.2')).toBe(true);
     expect(problems(contract12())).toEqual([]);
   });
 
