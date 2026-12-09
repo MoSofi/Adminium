@@ -1,0 +1,131 @@
+---
+title: Site templates
+description: Make a site to start from — a site app as data that anyone can remix into an app of their own — check it, preview it and pack it, and what a template may and may not hold.
+---
+
+A **site app** is an app whose customer side is a **site**: a page document the server draws, not
+screens of its own. A **site template** is such an app as data: its tables and staff pages, its
+site, made-up sample rows and pictures. Someone **remixes** it, and it becomes a new app of their
+own, under a key of their own, which they then change as they like.
+
+Nothing in a template runs. It carries no code, no screens and no roles, and it reaches no one but
+the remixer's staff, so a remix works on a server where an app's own code is off.
+
+Sites, their canvas and templates are still being built. They are off unless the server starts with
+`ADMINIUM_EXPERIMENTAL_SITES=on`, and the `template` commands are left out of `adminium --help`.
+Each command is described in [the CLI reference](/reference/cli/#template).
+
+## The loop
+
+1. **Start from a site app.** Make one in Adminium Designer, or remix a template into the project
+   first: `adminium template new <app> --from <template>` (a catalog key, `key@x.y.z`, or a
+   template file) remixes it into a new site app named `<app>`, once you say yes to what its site
+   shows, takes in and sends.
+2. **Make the folder.** `adminium template new <app>` copies the app into `templates/<app>/`: its
+   manifest parts, its site's working copy and fonts, its sample rows and its pictures. It prints
+   what it left out, and reviews the folder once. The key is `template-<app>` unless `--key` says
+   otherwise, and the first version is `1.0.0`.
+3. **Change the folder**, not the app: the folder is a copy, and a new `template new` takes the app
+   as it is then.
+4. **Check it** after each change: `adminium template check <name>`. It exits `2` when something
+   must be fixed, and says where.
+5. **Look at it**: `adminium template preview <name>` starts a throwaway Adminium on `127.0.0.1`
+   with an empty SQLite database and sites on, installs the template's app with its site published,
+   and loads its sample rows. Nothing of yours is changed. Run it again to see a change.
+6. **Pack it**: `adminium template pack <name>` cleans the pictures, reviews the folder and packs it
+   only when nothing must be fixed, into `<key>-<version>.tgz` with its fingerprint beside it.
+
+A name in place of a folder is one under the project's `templates/`. `adminium template list` lists
+those folders, what the Designer published as templates, and the catalog's templates.
+
+## The folder
+
+A template is an add-on package in the `template` category, MIT:
+
+| Path | Holds |
+|---|---|
+| `manifest.json` | The template's own manifest: an add-on with a `template` block, its key starting `template-` |
+| `app/` | The app's manifest as parts: `app.json`, `tables/`, `pages/`, `settings.json`, `option-lists.json`, `sample.json`, `access.json`, `add-ons.json`, `legal.json`, `automations.json`, `emails.json` |
+| `site/` | `site.json`, the site's working copy, and `fonts/` with the faces its theme lists |
+| `seeds/` | The sample rows a remix loads, and the pictures they add |
+| `assets/pictures/` | `spots.json` (the picture spots), `CREDITS.json` (each picture's maker and licence) and the pictures |
+
+A remix starts unpublished, so a template never carries the site's published copy
+(`site/.published/`).
+
+## The site document
+
+`site/site.json` is a site as data (`v: 2`): its name, its default language and the others, its home
+and not-found pages, a header and a footer, its pages (each with an address, a title, a
+description and its sections), its theme, and its words.
+
+- **A section is a tree of elements**: `stack`, `grid`, `disclosure`, `text` (a heading with its
+  level, a paragraph, a list), `picture`, `button`, `link`, `icon`, `divider`, `spacer`, `quote`,
+  `nav`; the data elements `rows`, `row`, `groups` and `board`, with `field` inside them; a `form`;
+  and a `part` (opening hours, a price list, where we are, a booking request).
+- **Every text is a word key**, its words under `words.<language>`. A language counts only when it
+  has every word; one that misses words is not offered.
+- **Every link is typed**, and every picture is a picture spot's id, never an address.
+- **Every node has an `id`**, and may carry a `name`, a `motion` and a `style` with `tablet` and
+  `phone` overrides, all from closed lists.
+- **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
+  closed lists, and faces from its own list. No value of it is CSS.
+
+A data element reads through one of the app's `site` entries, and a form writes through one of its
+`forms` entries (see [An app's public access](/guides/apps/public-access/)). An element that names
+an entry the app doesn't have shows nothing, and the check says so.
+
+## What a template may hold
+
+It is an allow-list. The app's manifest may say who the app is (`kind`, `key`, `name`, `version`,
+`publisher`, `license`, `description`, `categories`, `compatibility`, `icon`), its sidebar groups,
+its tables, its staff pages, settings, option lists, sample rows, the add-ons it needs, its legal
+texts' words and the mail its rules send staff. Beyond that:
+
+- **`frontends`**: only "no screens of its own": its customer side is the site.
+- **Public access**: only entries under `site` and `forms`, and no browser keys of its own.
+- **Automations**: only steps that tell staff (`notification`), make or change a row
+  (`record.create`, `record.update`) or mail staff.
+
+Refused whole: roles (a remix gets the default roles), code and screens (hooks, actions, a build of
+its own, built sides, modules, widgets, maps, links in the sidebar), other apps, and the
+deployment's own parts (the instance, staff accounts, people, shipping, saved reports, record
+classes, documents). So is every way to reach someone who is not staff: mail to a row's own
+address, text messages, webhooks, add-on steps, documents and digests.
+
+What it carries:
+
+- **No key or secret**: nothing shaped like one, anywhere.
+- **Sample addresses that reach no one**: e-mail addresses only on domains kept for examples
+  (`example.com`, `example.org`, `example.net`, `.test`, `.example`), phone numbers only in ranges
+  kept for fiction (such as `555-0100` to `555-0199` in North America, or Ofcom's drama numbers
+  in the United Kingdom).
+- **Pictures**: PNG, JPEG, WebP or GIF, each 5 MB or less and 16 MB in all; the whole package 20 MB
+  or less. Each is credited in `CREDITS.json` under one of `cc0`, `pdm`, `by`, `by-sa`, `pexels`,
+  `unsplash`, `pixabay`, `own` or `made`, with its maker's name where the licence asks for it. An
+  HTML site's own pictures (`template`) are not one: their rights are unknown. Each picture says
+  what it shows, or is marked decorative. Pack takes out what a camera wrote beside it.
+- **Fonts**: OFL only, each with its `OFL.txt` beside it and a line in `site/fonts/SOURCES.txt`
+  naming its upstream file, `<file> <https address>`. A font is named
+  `<family>-<weight>[-italic].woff2`, as the theme lists it.
+- **Words** that speak for the site, never for Adminium, with no invisible marks.
+
+## The catalog
+
+`template check --catalog` and `template pack --catalog` hold a template to the catalog's standard,
+which is stricter, because a catalog template speaks for more than its author: each font is its
+upstream file byte for byte, the pictures are already cleaned and every one is described, the words
+are checked for marks and for Adminium's name, and the add-ons it requires are published by
+Adminium. A catalog template is reviewed by Adminium before it is listed.
+
+A template file works without the catalog, where sites are on: `adminium new --from <file>` makes a
+project from it,
+and `adminium template new <app> --from <file>` remixes it into a project that already exists.
+Each remix reviews the file again, whatever it says of itself.
+
+## A remix
+
+A remix is a copy, written once: a new app of the remixer's, publisher `local`, which never takes an
+update (a later version of the template is another template to remix). It keeps one credit,
+[`remix`](/reference/manifest/#remix) in its manifest. Every node and word of its site is marked as
+the template's until the remixer changes it, and its site starts unpublished.
