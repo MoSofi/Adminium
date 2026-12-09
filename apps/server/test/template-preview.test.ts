@@ -20,9 +20,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runTrustedKeys } from '../src/add-ons/dev-trust.js';
 import { runCli } from '../src/cli/run.js';
 import { openRuntime } from '../src/cli/runtime.js';
-import { writeBlankSite } from '../src/designer/site/blank.js';
+import { CONTACT_FORM, writeBlankSite } from '../src/designer/site/blank.js';
 import { startSkinPreview } from '../src/project/skins/preview-skin.js';
-import { packagePathOf, templateAppPackage } from '../src/project/templates/preview-template.js';
+import { packagePathOf, PREVIEW_NOTICE, templateAppPackage } from '../src/project/templates/preview-template.js';
 import { readTemplateDir } from '../src/project/templates/template-folder.js';
 import { sitesEnabled } from '../src/sites/document.js';
 import { reviewTemplate } from '../src/templates/review.js';
@@ -82,6 +82,11 @@ describe('adminium template preview, on a throwaway Adminium', () => {
     const body = (await site.json()) as { state: string; document: { home: string } };
     expect(body.state).toBe('live');
     expect(body.document.home).toBe('home');
+    // Its forms draw: the preview has a stand-in privacy notice, named as a preview's and pointing nowhere.
+    const form = await fetch(`${origin}/x/sites/api/pizza-place/forms/${CONTACT_FORM}`);
+    expect(form.status, await form.clone().text()).toBe(200);
+    expect(((await form.json()) as { state: string }).state).toBe('live');
+    expect(PREVIEW_NOTICE).toEqual({ businessName: 'Template preview (not a real business)', noticeUrl: 'https://template-preview.invalid/privacy-notice' });
     // The site's own page, drawn by the dashboard build's x bundle.
     const page = await fetch(url!);
     expect(page.status).toBe(200);

@@ -10,6 +10,12 @@
  * composed into one manifest, the site's working copy as its published copy,
  * its faces, its sample rows and its pictures. The review has passed first
  * (the caller's), so nothing of it runs.
+ *
+ * A site's forms are served only once a privacy notice is set, and a
+ * throwaway server has none: the preview is given a stand-in
+ * ({@link PREVIEW_NOTICE}), named as a preview's and pointing nowhere
+ * (`.invalid`), so the booking and contact forms draw. It is written into the
+ * throwaway server's settings alone, and goes with its folder.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,6 +62,9 @@ export async function templateAppPackage(pkg: TemplateFiles, app: Record<string,
 /** The public address a template preview is told it has. */
 export const PREVIEW_ORIGIN = 'https://template-preview.invalid';
 
+/** The preview's stand-in privacy notice: a business named as a preview, its notice at an address that resolves nowhere. */
+export const PREVIEW_NOTICE = { businessName: 'Template preview (not a real business)', noticeUrl: `${PREVIEW_ORIGIN}/privacy-notice` } as const;
+
 export interface TemplatePreviewOptions {
   pkg: TemplateFiles;
   /** The manifest the template's app parts compose to (the review's `app`). */
@@ -84,6 +93,8 @@ export async function startTemplatePreview(opts: TemplatePreviewOptions): Promis
     // The site door serves only a server the outside can reach. This one listens on the loopback alone: it is told
     // a public address no one has (`.invalid` resolves nowhere), so its own visitor page draws the site.
     publicOrigin: PREVIEW_ORIGIN,
+    // Forms draw only under a privacy notice: the preview's stand-in, never a real one.
+    standInNotice: PREVIEW_NOTICE,
     port: opts.port,
     keep: opts.keep,
     staticRoot: opts.staticRoot,

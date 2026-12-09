@@ -46,6 +46,12 @@ export interface ThrowawayAppOptions {
   env?: Readonly<Record<string, string>>;
   /** The public address it is told it has (`system.publicOrigin`): none when omitted. */
   publicOrigin?: string | undefined;
+  /**
+   * A stand-in privacy notice (the business's name and the notice's address), so the forms a public page draws are
+   * served: a form is refused until one is set. Only a preview's: it is written into this throwaway server's own
+   * settings, which go with its folder.
+   */
+  standInNotice?: { businessName: string; noticeUrl: string } | undefined;
   /** The loopback port; 0 picks a free one. */
   port?: number | undefined;
   /** Keep the temp folder when closed. */
@@ -112,6 +118,10 @@ export async function startThrowawayApp(opts: ThrowawayAppOptions): Promise<Thro
     const settings = settingsRepo(meta);
     await settings.set('publicApi.enabled', true, { updatedBy: null, at: Date.now() });
     if (opts.publicOrigin !== undefined) await settings.set('system.publicOrigin', opts.publicOrigin, { updatedBy: null, at: Date.now() });
+    if (opts.standInNotice !== undefined) {
+      await settings.set('privacy.businessName', opts.standInNotice.businessName, { updatedBy: null, at: Date.now() });
+      await settings.set('privacy.noticeUrl', opts.standInNotice.noticeUrl, { updatedBy: null, at: Date.now() });
+    }
     // The dashboard build, found as `adminium start` finds it: a site's pages and a skin's shop are drawn by its `x` bundle,
     // and without it every page of a site answers 503.
     const staticRoot = resolveStaticRoot({ override: opts.staticRoot });
