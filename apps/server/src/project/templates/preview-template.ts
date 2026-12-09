@@ -64,6 +64,8 @@ export interface TemplatePreviewOptions {
   addOnsDir?: string | undefined;
   port?: number | undefined;
   keep?: boolean | undefined;
+  /** Where the dashboard build is, which draws the site; found as `adminium start` finds it when omitted. */
+  staticRoot?: string | undefined;
   openRuntime?: CliDeps['openRuntime'] | undefined;
   onStep?: ((text: string) => void) | undefined;
 }
@@ -84,6 +86,7 @@ export async function startTemplatePreview(opts: TemplatePreviewOptions): Promis
     publicOrigin: PREVIEW_ORIGIN,
     port: opts.port,
     keep: opts.keep,
+    staticRoot: opts.staticRoot,
     openRuntime: opts.openRuntime,
     onStep: opts.onStep,
     onClose: () => {

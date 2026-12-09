@@ -11,7 +11,7 @@
  *    wears for its run is undone when it closes, and when the app won't
  *    install.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -58,7 +58,13 @@ describe('adminium template preview, on a throwaway Adminium', () => {
   it('serves the published site on the loopback until stopped, then leaves nothing and sites as they were', async () => {
     const io = fakeIo({ interactive: false });
     const stop = new AbortController();
-    const running = runCli(['template', 'preview', folder()], { io, deps: { ...fakeDeps({ cwd: root, env: { ADMINIUM_EXPERIMENTAL_SITES: 'on' } }), openRuntime, signal: stop.signal } });
+    // A stand-in for the dashboard build, which draws a site's pages: without one every page answered 503.
+    const dashboard = join(root, 'dashboard-build');
+    mkdirSync(join(dashboard, 'x'), { recursive: true });
+    writeFileSync(join(dashboard, 'index.html'), '<!doctype html><title>dashboard</title>');
+    writeFileSync(join(dashboard, 'x', 'index.html'), '<!doctype html><html><head><title>x</title></head><body><div id="x-stand-in"></div></body></html>');
+    const env = { ADMINIUM_EXPERIMENTAL_SITES: 'on', ADMINIUM_STATIC_ROOT: dashboard };
+    const running = runCli(['template', 'preview', folder()], { io, deps: { ...fakeDeps({ cwd: root, env }), openRuntime, signal: stop.signal } });
     let url: string | null = null;
     for (let waited = 0; url === null && waited < 120_000; waited += 100) {
       url = /http:\/\/127\.0\.0\.1:\d+\/apps\/pizza-place\/customer\//.exec(io.stdout())?.[0] ?? null;
@@ -76,6 +82,10 @@ describe('adminium template preview, on a throwaway Adminium', () => {
     const body = (await site.json()) as { state: string; document: { home: string } };
     expect(body.state).toBe('live');
     expect(body.document.home).toBe('home');
+    // The site's own page, drawn by the dashboard build's x bundle.
+    const page = await fetch(url!);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('x-stand-in');
     stop.abort();
     expect(await running).toBe(0);
     expect(sitesEnabled()).toBe(false);

@@ -79,6 +79,8 @@ export const templatePreviewCommand: Command = {
         app: review.app,
         addOnsDir: typeof values['add-ons'] === 'string' ? resolve(deps.cwd, values['add-ons']) : undefined,
         port,
+        // The site is drawn by the dashboard build: the one this shell names, as `adminium start` takes it.
+        staticRoot: deps.env['ADMINIUM_STATIC_ROOT'],
         openRuntime: deps.openRuntime,
         onStep: (text) => io.out(`✓ ${text}`),
       });

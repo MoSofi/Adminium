@@ -24,6 +24,7 @@ import { createFirstSuperAdmin, firstRun, settingsRepo } from '@adminium/meta';
 
 import { hashPassword } from '../auth/passwords.js';
 import { loadCliEnv, openRuntime as defaultOpenRuntime, type CliDeps } from '../cli/runtime.js';
+import { resolveStaticRoot } from '../cli/static-root.js';
 import { composeServer } from '../compose.js';
 
 /** An app package: `<key>-<version>.tgz` and its fingerprint. */
@@ -49,6 +50,8 @@ export interface ThrowawayAppOptions {
   port?: number | undefined;
   /** Keep the temp folder when closed. */
   keep?: boolean | undefined;
+  /** Where the dashboard build is (`ADMINIUM_STATIC_ROOT`); found as `adminium start` finds it when omitted. */
+  staticRoot?: string | undefined;
   openRuntime?: CliDeps['openRuntime'] | undefined;
   onStep?: ((text: string) => void) | undefined;
   /** Runs first when it closes, and when it fails to start. */
@@ -109,7 +112,21 @@ export async function startThrowawayApp(opts: ThrowawayAppOptions): Promise<Thro
     const settings = settingsRepo(meta);
     await settings.set('publicApi.enabled', true, { updatedBy: null, at: Date.now() });
     if (opts.publicOrigin !== undefined) await settings.set('system.publicOrigin', opts.publicOrigin, { updatedBy: null, at: Date.now() });
-    const composed = await composeServer({ env, metaStore: runtime.metaStore, manager: runtime.manager, runService: runtime.runService, applyService: runtime.applyService, allowed: runtime.allowed, collectStats: runtime.collectStats, logger: false, telemetry: false });
+    // The dashboard build, found as `adminium start` finds it: a site's pages and a skin's shop are drawn by its `x` bundle,
+    // and without it every page of a site answers 503.
+    const staticRoot = resolveStaticRoot({ override: opts.staticRoot });
+    const composed = await composeServer({
+      env,
+      metaStore: runtime.metaStore,
+      manager: runtime.manager,
+      runService: runtime.runService,
+      applyService: runtime.applyService,
+      allowed: runtime.allowed,
+      collectStats: runtime.collectStats,
+      logger: false,
+      telemetry: false,
+      ...(staticRoot === undefined ? {} : { staticRoot }),
+    });
     app = composed.app;
     await app.ready();
     await composed.packagesSeeded;
