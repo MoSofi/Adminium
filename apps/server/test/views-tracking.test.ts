@@ -74,11 +74,11 @@ for (const engine of META_ENGINES) {
         { visitorId: 'b'.repeat(64), installId: 'mf', kind: 'page', thing: '7', at: Date.UTC(2026, 4, 17) },
         { visitorId: 'b'.repeat(64), installId: 'mf', kind: 'page', thing: '7', at: Date.UTC(2026, 4, 19) },
       ]);
-      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 1, visits: 2, visitors: 1 });
+      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 1, viewFacets: 0, visits: 2, visitors: 1 });
       expect(await visitors.find('b'.repeat(64))).not.toBeNull();
       // Kept for longer: nothing more goes.
       await changeKeeping(handle.meta, { views: 36 }, { by: null, at: NOW });
-      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, visits: 0, visitors: 0 });
+      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, viewFacets: 0, visits: 0, visitors: 0 });
     });
   });
 }

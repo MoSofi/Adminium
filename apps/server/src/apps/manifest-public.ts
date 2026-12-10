@@ -413,6 +413,8 @@ function definitionOf(
     ...(entry.assets === undefined ? {} : { assets: [...entry.assets] }),
     // Open on every customer surface, a closed one too (the legal pages, "Cancel a contract").
     ...(entry.everySurface === true ? { every_surface: true } : {}),
+    // A look at one row counted for the Visitors tab, under the entry's own name for its rows.
+    ...(entry.counted === undefined ? {} : { counted: entry.counted }),
     // An add-on's entry held to the app whose key serves it.
     ...(entry.appColumn === undefined ? {} : { app_column: entry.appColumn }),
     ...(entry.heldBy === undefined ? {} : { held_by: entry.heldBy.address, ...(entry.heldBy.from === undefined ? {} : { held_from: entry.heldBy.from }) }),

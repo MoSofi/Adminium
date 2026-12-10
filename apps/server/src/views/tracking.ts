@@ -33,6 +33,9 @@ import {
   presetOf,
   settingsRepo,
   viewDaysRepo,
+  viewFacetsRepo,
+  FACET_DIMS,
+  FACET_MEASURE,
   visitorsRepo,
   type AnalyticsTracking,
   type BannerWords,
@@ -219,19 +222,26 @@ export function monthsBefore(at: number, months: number): string {
 /** What the daily sweep deleted. */
 export interface CountingSwept {
   viewDays: number;
+  /** Rows of where visitors came from: each dimension's before its measure's months. */
+  viewFacets: number;
   visits: number;
   visitors: number;
 }
 
 /**
  * The daily sweep: view counts on days before `privacy.viewCountsMonths`,
+ * where visitors came from before its measure's months (`source`, `campaign`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
  * were not seen since.
  */
 export async function sweepCounting(meta: MetaDb, at: number): Promise<CountingSwept> {
   const { signals } = await settingsRepo(meta).get('analytics.tracking');
   const viewDays = await viewDaysRepo(meta).purgeBefore(monthsBefore(at, signals.views.months));
+  let viewFacets = 0;
+  for (const measure of ['source', 'campaign'] as const) {
+    viewFacets += await viewFacetsRepo(meta).purgeBefore(FACET_DIMS.filter((dim) => FACET_MEASURE[dim] === measure), monthsBefore(at, signals[measure].months));
+  }
   const cutoff = Date.parse(`${monthsBefore(at, signals.perVisitor.months)}T00:00:00Z`);
   const gone = await visitorsRepo(meta).sweep(cutoff);
-  return { viewDays, visits: gone.visits, visitors: gone.visitors };
+  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors };
 }

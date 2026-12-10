@@ -573,6 +573,8 @@ const resourceSchema = z
     assets: z.array(columnSchema).min(1).max(8).optional(),
     /** Open on every customer surface of the app, a closed one too: what a shop must keep reachable. */
     everySurface: z.literal(true).optional(),
+    /** A look at one row is counted for the Visitors tab, under this name (`publicAccess.counted`). */
+    counted: z.string().min(1).max(40).optional(),
   })
   .strict();
 
@@ -817,6 +819,8 @@ export interface CompiledResource {
   assets?: readonly string[] | undefined;
   /** Answers on every customer surface, whatever its audience, and on one switched off. */
   everySurface?: boolean | undefined;
+  /** A look at one row is counted, shown under this name (`publicAccess.counted`); null or absent: never. */
+  counted?: string | null | undefined;
 }
 
 export interface CompiledScope {
@@ -1663,6 +1667,7 @@ export function compileScope(
       pictures: [...(r.pictures ?? [])],
       assets: [...(r.assets ?? [])],
       everySurface: r.everySurface === true,
+      counted: r.counted ?? null,
     });
   }
 

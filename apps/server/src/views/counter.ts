@@ -63,19 +63,34 @@
  * at its place (a landing page and a form block on it: `pages`; a form on its
  * own page or in a frame, and a sent form: `forms`), and every visit
  * `decide('perVisitor', …)` with the visitor's cookie as their "yes".
+ *
+ * ─── WHERE VISITORS CAME FROM (V3) ─────────────────────────────────────────
+ * A counted view (never a send) where `decide('source' | 'campaign', …)`
+ * answers `count` takes its browser's arrival, noted at the page's HTML
+ * (`arrival.ts`), and adds one value per dimension of each measure that
+ * counts: `source`; `utm_source`, `utm_medium`, `utm_campaign`. They wait by
+ * install, kind, door, dimension, value and quarter hour, at most
+ * {@link FACETS_MAX}; a view whose values would pass it is dropped whole, so a
+ * dimension's values always sum to the views it was measured for. They are
+ * written in the same flush ({@link ViewCounterDeps.addFacets}).
  */
 import { createHmac, randomBytes } from 'node:crypto';
 
-import { trackingWith, type AnalyticsTracking, type DoorKey, type VisitInput } from '@adminium/meta';
+import { trackingWith, type AnalyticsTracking, type DoorKey, type FacetDim, type ViewFacetCount, type VisitInput } from '@adminium/meta';
 
 import { ipv6Network, rateAddress } from '../public-api/limiter.js';
+import type { Arrival } from './arrival.js';
 import { isPrefetch, isKnownBot } from './bots.js';
 import { TRACKING_LEVELS, type TrackingLevel } from './level.js';
 import { trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
 import type { Newcomer, VisitorProof } from './visitor.js';
 
-/** What is counted: a landing page, a form on its own page or in a frame, a form block opened on a page, a form sent. */
-export const VIEW_KINDS = ['page', 'form-page', 'form-opened', 'form-sent'] as const;
+/**
+ * What is counted: a landing page, a form on its own page or in a frame, a form block opened on a page, a form sent,
+ * a site's page (plan 89 V1: at the site's door, `site:<app>`, which the sites door names), and a look at one row of
+ * an app's entry marked `counted` (V2, `row-view`: at the app's door, `app:<app>`, with the row's table as its place).
+ */
+export const VIEW_KINDS = ['page', 'form-page', 'form-opened', 'form-sent', 'site-page', 'row-view'] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
 
 /** A repeat view of one thing from one address within this time is not counted again: thirty minutes. */
@@ -86,20 +101,36 @@ export const DEDUPE_MAX = 50_000;
 export const PENDING_MAX = 20_000;
 /** The most visits that wait for one flush. */
 export const VISITS_MAX = 20_000;
+/** The most facet values that wait for one flush; a view whose values would pass it is dropped whole. */
+export const FACETS_MAX = 40_000;
 /** How long the level held in memory is trusted before a view asks the settings again. */
 export const LEVEL_FRESH_MS = 5_000;
 /** The longest thing and place a count keeps (the table's widths). */
 const THING_MAX = 64;
 const INSTALL_MAX = 64;
 
-/** The public place a kind is counted at (plan 89's doors): a form block opened on a landing page is the page's. */
-export function doorOfKind(kind: ViewKind): DoorKey {
+/**
+ * The public place a kind is counted at (plan 89's doors): a form block opened on a landing page is the page's. A
+ * site's page is at its site's own door, which only the count names (`site:<app>`): null here.
+ */
+export function doorOfKind(kind: ViewKind): DoorKey | null {
+  if (kind === 'site-page' || kind === 'row-view') return null;
   return kind === 'page' || kind === 'form-opened' ? 'pages' : 'forms';
 }
 
-/** The kinds counted at a place: whose visits go when remembering visitors is turned off there. */
+/** The kinds counted at a place: whose visits go when remembering visitors is turned off there (a site keeps none yet). */
 export function kindsOfDoor(door: DoorKey): ViewKind[] {
   return VIEW_KINDS.filter((kind) => doorOfKind(kind) === door);
+}
+
+/** A site's own door, by its app's key: what a site's page is counted at. */
+export function siteDoor(appKey: string): DoorKey {
+  return `site:${appKey}`;
+}
+
+/** An app's customer side's door, by its app's key: what a look at a counted row is counted at. */
+export function appDoor(appKey: string): DoorKey {
+  return `app:${appKey}`;
 }
 
 /** What an old level counts, as a setting (a counter given a level rather than the setting: tests, and `setLevel`). */
@@ -133,6 +164,11 @@ export interface CountInput {
   request: CountedRequest;
   /** Drawn in a frame on another website: counted, but never a visitor's (no cookie is read). */
   framed?: boolean | undefined;
+  /**
+   * The public place it is counted at, when the kind alone does not say (a site's page: `site:<app>`); a kind
+   * that says its own place keeps it. A count with no place is not counted.
+   */
+  door?: DoorKey | undefined;
 }
 
 export interface ViewCounter {
@@ -152,8 +188,8 @@ export interface ViewCounter {
   refresh(): Promise<TrackingLevel>;
   /** The level, read again from the settings when what is held is older than {@link LEVEL_FRESH_MS}. */
   levelNow(): Promise<TrackingLevel>;
-  /** Counts and visits waiting for the next flush (a test seam). */
-  pending(): { counts: number; visits: number };
+  /** Counts, visits and facet values waiting for the next flush (a test seam). */
+  pending(): { counts: number; visits: number; facets: number };
 }
 
 export interface ViewCounterDeps {
@@ -169,6 +205,10 @@ export interface ViewCounterDeps {
   dropVisitors?: (() => Promise<unknown>) | undefined;
   /** Deletes one place's visits: the second pass after remembering visitors was turned off there alone. */
   dropDoorVisits?: ((door: DoorKey) => Promise<unknown>) | undefined;
+  /** Adds views by dimension (`viewFacetsRepo.add`): where visitors came from (V3). */
+  addFacets?: ((counts: readonly ViewFacetCount[]) => Promise<unknown>) | undefined;
+  /** The arrival noted at this request's browser's page, taken once (`arrival.ts`). */
+  takeArrival?: ((request: CountedRequest) => Arrival | null) | undefined;
   /** The business's time zone for an install's things: its database's zone, else UTC. */
   zoneOf: (installId: string) => Promise<string>;
   /** What is counted, read from the settings (`analytics.tracking`). */
@@ -179,6 +219,24 @@ export interface ViewCounterDeps {
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
   now?: () => number;
   onError?: (error: unknown) => void;
+}
+
+interface PendingFacet {
+  installId: string;
+  kind: ViewKind;
+  door: DoorKey;
+  dim: FacetDim;
+  value: string;
+  quarter: number;
+  views: number;
+}
+
+/** The dimensions of an arrival each measure writes. */
+function facetsOf(arrival: Arrival, source: boolean, campaign: boolean): [FacetDim, string][] {
+  const out: [FacetDim, string][] = [];
+  if (source) out.push(['source', arrival.source]);
+  if (campaign) out.push(['utm_source', arrival.utm.source], ['utm_medium', arrival.utm.medium], ['utm_campaign', arrival.utm.campaign]);
+  return out;
 }
 
 interface Pending {
@@ -224,6 +282,8 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   let counts = new Map<string, Pending>();
   let visits: VisitInput[] = [];
   let newcomers = new Map<string, Newcomer>();
+  let facets = new Map<string, PendingFacet>();
+  let facetsFull = false;
   const seen = new Map<string, number>();
   let full = false;
 
@@ -257,9 +317,12 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     const place = input.place ?? '';
     if (installId === undefined || installId === '' || installId.length > INSTALL_MAX) return;
     if (!KINDS.has(kind) || thing === '' || thing.length > THING_MAX || place.length > THING_MAX) return;
-    const door = doorOfKind(kind);
+    const door = doorOfKind(kind) ?? input.door;
+    if (door === undefined) return;
     // The visitor's cookie is their "yes" to being remembered, read only where remembering is on and never in a frame.
-    const remembers = kind !== 'form-sent' && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
+    // Only a page's and a form's views keep a visit: a site's and an app's visitors are asked nothing until the banner
+    // is on their doors (C3).
+    const remembers = kind !== 'form-sent' && doorOfKind(kind) !== null && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
     const proof = remembers ? deps.visitorOf!(input.request) : null;
     const asked: DecideRequest = { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
     if (snap.decide('views', door, asked) !== 'count') return;
@@ -271,11 +334,35 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     const quarter = Math.floor(at / QUARTER_MS) * QUARTER_MS;
     const id = JSON.stringify([installId, kind, thing, place, quarter]);
     const pending = counts.get(id);
+    let kept = true;
     if (pending !== undefined) pending.views += 1;
     else if (counts.size < PENDING_MAX) counts.set(id, { installId, kind, thing, place, quarter, views: 1 });
-    else if (!full) {
-      full = true;
-      report(new Error('The view counter is full until its next write: new counts this minute are dropped.'));
+    else {
+      kept = false;
+      if (!full) {
+        full = true;
+        report(new Error('The view counter is full until its next write: new counts this minute are dropped.'));
+      }
+    }
+    // Where the visitor came from: the first counted view of their browser takes what its page noted.
+    if (kept && kind !== 'form-sent' && deps.takeArrival !== undefined && deps.addFacets !== undefined) {
+      const source = snap.decide('source', door, asked) === 'count';
+      const campaign = snap.decide('campaign', door, asked) === 'count';
+      const arrival = source || campaign ? deps.takeArrival(input.request) : null;
+      if (arrival !== null) {
+        const ids = facetsOf(arrival, source, campaign).map(([dim, value]) => ({ id: JSON.stringify([installId, kind, door, dim, value, quarter]), dim, value }));
+        const fresh = ids.filter((one) => !facets.has(one.id)).length;
+        if (facets.size + fresh <= FACETS_MAX) {
+          for (const one of ids) {
+            const held = facets.get(one.id);
+            if (held !== undefined) held.views += 1;
+            else facets.set(one.id, { installId, kind, door, dim: one.dim, value: one.value, quarter, views: 1 });
+          }
+        } else if (!facetsFull) {
+          facetsFull = true;
+          report(new Error('The view counter\'s sources are full until its next write: new ones this minute are dropped.'));
+        }
+      }
     }
     // A visitor's visit: a view (never a send, which the answer's own join records), only at "Per visitor",
     // only on the install's own pages, only with their cookie.
@@ -335,6 +422,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
       const batch = counts;
       const visitBatch = visits;
       const newBatch = [...newcomers.values()];
+      const facetBatch = facets;
+      facets = new Map();
+      facetsFull = false;
       counts = new Map();
       visits = [];
       newcomers = new Map();
@@ -377,6 +467,22 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
             failed = true;
           }
         }
+        if (facetBatch.size > 0 && deps.addFacets !== undefined) {
+          const rows = new Map<string, ViewFacetCount>();
+          for (const one of facetBatch.values()) {
+            const day = dayIn(zones.get(one.installId) ?? (await deps.zoneOf(one.installId).catch(() => 'UTC')), one.quarter);
+            const id = JSON.stringify([one.installId, one.kind, one.door, day, one.dim, one.value]);
+            const sum = rows.get(id);
+            if (sum !== undefined) sum.views += one.views;
+            else rows.set(id, { installId: one.installId, kind: one.kind, door: one.door, day, dim: one.dim, value: one.value, views: one.views });
+          }
+          try {
+            await deps.addFacets([...rows.values()]);
+          } catch (error) {
+            if (!failed) report(error);
+            failed = true;
+          }
+        }
         if (level === 'visitor' && visitBatch.length > 0 && deps.addVisits !== undefined) await deps.addVisits(visitBatch, newBatch);
       } catch (error) {
         report(error);
@@ -396,6 +502,6 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     },
     refresh,
     levelNow: refreshStale,
-    pending: () => ({ counts: counts.size, visits: visits.length }),
+    pending: () => ({ counts: counts.size, visits: visits.length, facets: facets.size }),
   };
 }

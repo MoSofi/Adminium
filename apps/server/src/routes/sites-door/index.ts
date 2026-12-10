@@ -9,6 +9,7 @@
  *   GET /x/sites/api/<app>/rows/<entry>        the rows a `site` entry reaches, a page at a time
  *       ?where= &q= &order= &limit= &offset= &cursor=   asked only within the entry's own lists
  *   GET /x/sites/api/<app>/groups/<entry>?by= &order=   the same, grouped by a column (`board`: by an enum's stages)
+ *   POST /x/sites/api/<app>/seen                        a page shown again with no read (from the browser's back-forward cache)
  *   GET  /x/sites/api/<app>/forms/<element>             what a form's fields offer: each choice's values
  *   GET  /x/sites/api/<app>/forms/<element>/challenge   the human check, bound to the install and the form
  *   POST /x/sites/api/<app>/forms/<element>             a visitor's form: one new row through the app's `forms` entry
@@ -44,6 +45,20 @@
  * (`siteFormPhone`), and nothing here mails or texts either. A site form
  * draws no agreement box, so nothing is written to the consent log.
  *
+ * A SITE'S PAGE IS COUNTED (plan 89 V1, kind `site-page`, at the site's own
+ * door `site:<app>`) at the live document's read, the one call a page load
+ * makes: `?at=` names the address after the site's base, and only an address
+ * one of the published pages answers (its own, the home page's root, a row's
+ * page with the row's id after it) is counted, as that page's id. A HEAD, a
+ * preview, a read that is not answered with the live document, an address no
+ * page has: nothing. A page the browser shows again from its back-forward
+ * cache makes no read; it sends `seen` with the page's id (a beacon, the
+ * page's own origin only, its own bucket, at most 2 KiB), counted the same
+ * way, and an id the published document has not is answered 204 with
+ * nothing written. The counter decides the rest (`views/counter.ts`): what
+ * the setting counts at this site, bots, prefetches, a repeat within 30
+ * minutes. What is counted is a read a browser made, not proof of a person.
+ *
  * A stranger's door: a signed-in person's session or key is let go, and the
  * `/x/` headers are the last word on every answer. A preview keeps the
  * session for the working copy alone; the rows a preview shows are read as
@@ -52,7 +67,7 @@
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 
-import { findNode, settingsNamed, type FormElement, type SiteDocument } from '@adminium/site';
+import { findNode, nodesOf, settingsNamed, type FormElement, type SiteDocument } from '@adminium/site';
 
 import { SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN } from '@adminium/manifest';
 
@@ -97,6 +112,9 @@ import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { X_PREFIX } from '../x-door/prefix.js';
 import { letGo, strangerDoor } from '../x-door/stranger.js';
 import { registerSiteMedia } from './media.js';
+import { sameOriginOf } from '../x-consent/index.js';
+import { rateAddress } from '../../public-api/limiter.js';
+import { siteDoor, type ViewCounter } from '../../views/counter.js';
 
 export interface SitesDoorDeps {
   meta: MetaDb;
@@ -130,6 +148,35 @@ export interface SitesDoorDeps {
   secret: string;
   /** The writes a site's form makes, as every stranger's row is made. */
   writes: RecordWriteService;
+  /** A site's pages are counted (`views/counter.ts`); absent, nothing is counted. */
+  views?: ViewCounter | undefined;
+}
+
+/** The most a `seen` beacon may weigh. */
+export const SEEN_BODY_LIMIT = 2048;
+
+/** What a `seen` beacon says: the id of the page shown. Sent as text (a beacon's string) or as JSON. */
+const seenBody = z.object({ page: z.string().min(1).max(64) });
+
+/** A row's page: whether a page draws one row, by the id at the end of its address. */
+function holdsRow(document: SiteDocument, page: string): boolean {
+  for (const place of nodesOf(document)) if ('page' in place.home && place.home.page === page && place.node.kind === 'row') return true;
+  return false;
+}
+
+/**
+ * The id of the published page an address after the site's base shows, or null: the home page at the root, a page
+ * at its own address, a row's page with the row's id after it. The "not found" page is never one: an address no
+ * page has is not a page seen. The site's own drawing reads addresses the same way (`D/x/sites/address.ts`).
+ */
+export function sitePageAt(document: SiteDocument, address: string): string | null {
+  const trimmed = address.replace(/^\/+|\/+$/g, '');
+  if (trimmed === '') return document.home ?? document.pages[0]?.id ?? null;
+  const exact = document.pages.find((page) => page.address === trimmed);
+  if (exact !== undefined) return exact.id;
+  const cut = trimmed.lastIndexOf('/');
+  if (cut <= 0 || cut === trimmed.length - 1) return null;
+  return document.pages.find((page) => page.address === trimmed.slice(0, cut) && holdsRow(document, page.id))?.id ?? null;
 }
 
 /**
@@ -259,7 +306,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
       `${SITES_API}/:app/site`,
       {
         config: { rateLimitBucket: 'sites-door' },
-        schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }), querystring: z.object({ preview: z.literal('1').optional() }) },
+        schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }), querystring: z.object({ preview: z.literal('1').optional(), at: z.string().max(512).optional() }) },
       },
       async (request, reply) => {
         if (request.query.preview !== undefined) {
@@ -277,7 +324,58 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         const dir = siteAppDir(request.params.app);
         const document = dir === null ? null : await publishedSite(dir);
         if (document === null) return unavailable(reply);
-        return reply.send({ state: 'live', document, ...(await shownWith(request.params.app, document)) });
+        const shown = await shownWith(request.params.app, document);
+        // The page this load shows is counted: a GET answered with the live document, at an address a page has.
+        if (request.method === 'GET' && request.query.at !== undefined) await countPage(request, request.params.app, sitePageAt(document, request.query.at));
+        return reply.send({ state: 'live', document, ...shown });
+      },
+    );
+
+    /** One view of a site's page, by its id, at the site's own door; nothing for no page, or with no counter. */
+    async function countPage(request: FastifyRequest, appKey: string, page: string | null): Promise<void> {
+      if (page === null || deps.views === undefined) return;
+      const scope = await deps.scopes.scopeFor(appKey).catch(() => null);
+      if (scope === null) return;
+      deps.views.count({ installId: scope.installId, kind: 'site-page', thing: page, door: siteDoor(appKey), request });
+    }
+
+    app.post(
+      `${SITES_API}/:app/seen`,
+      {
+        bodyLimit: SEEN_BODY_LIMIT,
+        config: {
+          rateLimitBucket: 'sites-seen',
+          // Counted by network: an IPv6 address rotated within its /64 is one counter.
+          rateLimitSubject: async (request: FastifyRequest) => `net:${rateAddress(request.ip)}`,
+          csrf: 'origin',
+          audit: auditExempt('a stranger\'s page shown again: a count is the record; a stranger is not an actor the audit log names'),
+        },
+        schema: { hide: true, params: z.object({ app: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }) },
+      },
+      async (request, reply) => {
+        reply.header('cache-control', 'no-store');
+        // The site's own page alone: never another site's page, a frame elsewhere, or a script that names no origin.
+        if (request.headers['sec-fetch-site'] !== 'same-origin' || !sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });
+        const appKey = request.params.app;
+        if (!(await open(request, appKey))) return unavailable(reply);
+        if (!counted(appKey)) return reply.status(429).header('retry-after', '60').send({ state: 'busy' });
+        let raw: unknown = request.body;
+        if (typeof raw === 'string') {
+          try {
+            raw = JSON.parse(raw);
+          } catch {
+            raw = null;
+          }
+        }
+        const parsed = seenBody.safeParse(raw);
+        if (!parsed.success) return reply.status(400).send({ state: 'refused' });
+        const dir = siteAppDir(appKey);
+        const document = dir === null ? null : await publishedSite(dir);
+        if (document === null) return unavailable(reply);
+        // An id the published document has not: answered as any other, and nothing is written.
+        const page = document.pages.some((one) => one.id === parsed.data.page) ? parsed.data.page : null;
+        await countPage(request, appKey, page);
+        return reply.status(204).send();
       },
     );
 

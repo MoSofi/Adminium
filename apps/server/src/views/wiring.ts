@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Visitor counting as the server composes it: one counter and one visitor
- * door per process, the minute flush, the daily sweep, and when counting
+ * Visitor counting as the server composes it: one counter, one visitor door
+ * and one keeper of arrivals (where visitors came from, `arrival.ts`) per process, the minute flush, the daily sweep, and when counting
  * started. `compose.ts` calls {@link createCounting} once and hands the parts
- * to the doors (`counter`, `visitors`), the privacy routes (`counter`) and the
+ * to the doors (`counter`, `visitors`), the pages' HTML (`arrivals`), the privacy routes (`counter`) and the
  * scheduler ({@link registerCountingSchedules}).
  */
-import { connectionTenantConfig, settingsRepo, viewDaysRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
+import { createArrivals, type Arrivals } from './arrival.js';
 import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
 import { startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, type VisitorDoor } from './visitor.js';
@@ -40,6 +41,8 @@ export function zoneOfInstall(meta: MetaDb, now: () => number = Date.now): (inst
 export interface Counting {
   counter: ViewCounter;
   visitors: VisitorDoor;
+  /** Where visitors came from, noted at a public page's HTML and taken at its first counted read. */
+  arrivals: Arrivals;
 }
 
 export interface CountingLogger {
@@ -53,11 +56,15 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(meta);
   const views = viewDaysRepo(meta);
+  const facets = viewFacetsRepo(meta);
   const kept = visitorsRepo(meta);
   const ring = addressKeyRing(meta, deps.secret);
   let visitors: VisitorDoor | null = null;
+  let arrivals: Arrivals | null = null;
   const counter = createViewCounter({
     add: (count) => views.add(count),
+    addFacets: (counts) => facets.add(counts),
+    takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
     // The rows of the "yes"es whose first counted view this is, then the visits (a visit of nobody kept is dropped).
     addVisits: async (list, newcomers) => {
       if (visitors !== null) await visitors.admit(newcomers);
@@ -72,6 +79,7 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     now,
     onError: (error) => deps.log.warn({ err: error }, 'view counts could not be written; this minute is dropped'),
   });
+  arrivals = createArrivals({ snapshot: () => counter.snapshot(), now });
   visitors = createVisitorDoor({
     meta,
     secret: deps.secret,
@@ -83,7 +91,7 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   });
   await startCounting(meta, now()).catch((error: unknown) => deps.log.warn({ err: error }, 'when counting started could not be written'));
   await counter.refresh().catch(() => counter.level());
-  return { counter, visitors };
+  return { counter, visitors, arrivals };
 }
 
 /** What `registerCountingSchedules` registers on. */
@@ -96,6 +104,6 @@ export function registerCountingSchedules(scheduler: CountingScheduler, deps: { 
   scheduler.registerSchedule(VIEW_COUNTS_FLUSH_NAME, VIEW_COUNTS_FLUSH_CRON, () => deps.counting.counter.flush(), { jitterMs: 2_000 });
   scheduler.registerSchedule(VIEW_COUNTS_SWEEP_NAME, VIEW_COUNTS_SWEEP_CRON, async () => {
     const swept = await sweepCounting(deps.meta, Date.now());
-    if (swept.viewDays > 0 || swept.visits > 0 || swept.visitors > 0) deps.log.info({ ...swept }, 'view counts sweep');
+    if (swept.viewDays > 0 || swept.viewFacets > 0 || swept.visits > 0 || swept.visitors > 0) deps.log.info({ ...swept }, 'view counts sweep');
   });
 }

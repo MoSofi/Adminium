@@ -22,6 +22,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { HostedSurface } from '../cli/surfaces-root.js';
 import { escapeHtml } from '../routes/x-door/head.js';
 import { applyXHeaders } from '../routes/x-door/headers.js';
+import { noteArrivalOn } from '../views/arrival.js';
+import { siteDoor } from '../views/counter.js';
 import { publishedSite } from './document.js';
 
 /** The head names the bundle reads a site page by. */
@@ -62,6 +64,8 @@ export function sitePages(app: FastifyInstance) {
     const metas = `<meta name="${SITE_META.app}" content="${escapeHtml(surface.appKey)}"><meta name="${SITE_META.base}" content="${escapeHtml(siteBaseOf(path, surface))}">`;
     const page = html.replace(/<\/head>/i, () => `${metas}</head>`);
     const live = (await publishedSite(dirname(surface.root))) !== null;
+    // Where the visitor came from, for the site's first counted read (plan 89 V3).
+    if (live) noteArrivalOn(app, request, [siteDoor(surface.appKey)]);
     return reply
       .status(live ? 200 : 404)
       .type('text/html; charset=utf-8')
