@@ -10,9 +10,9 @@
  *   node and draws it into a canvas — the package's dependency list stays
  *   closed (.dependency-cruiser.cjs).
  * - `page-crud`'s bulk Export, whose format vocabulary is `csv`/`json` ONLY:
- * `xlsx` is in the vocabulary but the server rejects it with a 422
- *   (apps/server/src/routes/exports/index.ts — no spreadsheet dependency
- *   exists in this repo), so it is never offered. The selection bar itself
+ * `xlsx` is not written here: the server writes Excel (`POST /exports`,
+ *   streamed by its job, plan 89 R2), and a card's "Download › Excel" goes
+ *   there, not through this file, which serializes in the browser. The selection bar itself
  *   ships one button and hands `csv` (`PageCrud.BULK_EXPORT_FORMAT`); `json`
  *   stays reachable through `CrudApi.export` and the Data exports page.
  *

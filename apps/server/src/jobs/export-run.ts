@@ -13,8 +13,9 @@
  * Streaming: pages come out of `runList` keyset-style (offset loop for
  * PK-less tables) and go straight into an incremental `FileWriter` — the
  * whole table is never in memory. CSV per data-io/csv.ts (RFC 4180 + BOM);
- * `json` is JSON-lines (one object per line). `xlsx` is rejected at the
- * route; a row that reaches here anyway fails cleanly.
+ * `json` is JSON-lines (one object per line); `xlsx` an Excel workbook of one
+ * sheet, zipped as it is written (`export/xlsx.ts`), cut at the sheet's
+ * 1,048,575 rows (the audit row says so).
  */
 import { assertNotPrivate } from '../crud/row-limit.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
@@ -40,6 +41,7 @@ import { readViewForUser } from '../crud/read-view.js';
 import { assertNoPrivateProjection, limitProjections, rowLimitContextForUser, rowTestOf } from '../crud/row-limit-context.js';
 import { filtersToWhere, resolveExportDefinition, sanitizeFileName } from '../export/definition.js';
 import { createRowWriter, type WriterColumn } from '../export/writer.js';
+import { XLSX_MIME, XlsxSheet } from '../export/xlsx.js';
 import type { FileStore } from '../files/store.js';
 import { parseComputeParam } from '../crud/compute.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
@@ -144,9 +146,6 @@ async function runExport(
   const exports = exportsRepo(deps.meta);
   const files = filesRepo(deps.meta);
 
-  if (row.format === 'xlsx') {
-    throw new Error('xlsx exports are not available in this build — use csv or json.');
-  }
   // The ROUTE resolves every accepted kind down to a table before the row is
   // written — a `view` through its page's binding — so the only question left
   // here is which table, not which kind. Keying off the kind is what made this
@@ -236,28 +235,42 @@ async function runExport(
   // A looked-up value and a figure in the file: over the rows of its table the requester reaches.
   assertNoPrivateProjection(projection.lookups, projection.measures);
   limitProjections(reach, projection.lookups, projection.measures);
+  const xlsx = row.format === 'xlsx';
   const rowWriter = createRowWriter(row.format === 'csv' ? 'csv' : 'json', columns, {
     legacy: definition.legacy,
     headerRow: row.source.options?.headerRow,
   });
+  const extension = xlsx ? 'xlsx' : rowWriter.extension;
+  const mime = xlsx ? XLSX_MIME : rowWriter.mime;
 
   const fileId = newId('file');
   const safeTable = table.id.replaceAll(/[^\w.-]+/g, '_');
   const stem = sanitizeFileName(row.source.options?.fileName) ?? `${safeTable}-${row.id}`;
-  const filename = `${stem}.${rowWriter.extension}`;
+  const filename = `${stem}.${extension}`;
   const writer = await deps.storage.openWriter({
     id: fileId,
     kind: 'export',
     filename,
-    mime: rowWriter.mime,
+    mime,
   });
+  // A workbook is zipped as it is written: each zipped chunk goes straight to the file.
+  const sheet = xlsx
+    ? new XlsxSheet((chunk) => writer.write(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)), columns, {
+        name: table.name,
+        legacy: definition.legacy,
+        headerRow: row.source.options?.headerRow,
+      })
+    : null;
 
   let rowCount = 0;
   try {
-    const preamble = rowWriter.preamble();
-    if (preamble !== '') await writer.write(preamble);
-    const headerLine = rowWriter.headerLine();
-    if (headerLine !== null) await writer.write(headerLine);
+    if (sheet !== null) await sheet.start();
+    else {
+      const preamble = rowWriter.preamble();
+      if (preamble !== '') await writer.write(preamble);
+      const headerLine = rowWriter.headerLine();
+      if (headerLine !== null) await writer.write(headerLine);
+    }
 
     // Keyset paging encodes the PK tiebreaker into the cursor, which `runList`
     // refuses when that column is masked for the caller (a masked natural key
@@ -292,7 +305,11 @@ async function runExport(
         requiredColumns: projection.requiredColumns,
       });
 
-      for (const record of page.data) await writer.write(rowWriter.line(record));
+      if (sheet !== null) {
+        for (const record of page.data) await sheet.row(record);
+        // Past the sheet's limit nothing more is read: the rest would only be left out.
+        if (sheet.truncated) break;
+      } else for (const record of page.data) await writer.write(rowWriter.line(record));
       rowCount += page.data.length;
       ctx.progress(Math.min(95, 5 + Math.floor(rowCount / 100)), {
         step: 'exporting',
@@ -308,7 +325,12 @@ async function runExport(
         offset += LIST_LIMIT_MAX;
       }
     }
+    if (sheet !== null) {
+      await sheet.finish();
+      rowCount = sheet.rows;
+    }
   } catch (error) {
+    sheet?.abort();
     await writer.abort();
     throw error;
   }
@@ -319,7 +341,7 @@ async function runExport(
     {
       id: fileId,
       filename,
-      mime: rowWriter.mime,
+      mime,
       sizeBytes: written.sizeBytes,
       sha256: written.sha256,
       kind: 'export',
@@ -345,7 +367,7 @@ async function runExport(
       category: 'export',
       action: 'export.complete',
       connectionId: row.connectionId,
-      changes: { after: { exportId: row.id, table: table.id, format: row.format, rowCount } },
+      changes: { after: { exportId: row.id, table: table.id, format: row.format, rowCount, ...(sheet?.truncated === true ? { truncated: true } : {}) } },
     },
     at,
   );

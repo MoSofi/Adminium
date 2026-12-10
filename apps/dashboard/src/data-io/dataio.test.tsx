@@ -368,10 +368,9 @@ describe('DataExportsPage', () => {
     // stable copy, not the ICU-substituted number.
     expect(screen.getByText(/click to download/)).toBeTruthy();
     expect(screen.getByText(/Processing/)).toBeTruthy();
-    // xlsx is not offered (documented deviation) — csv/json only.
+    // CSV, JSON and an Excel workbook (plan 89 R2).
     const formatOptions = [...document.querySelectorAll('option')].map((option) => option.textContent);
-    expect(formatOptions).toContain('CSV');
-    expect(formatOptions).not.toContain('XLSX');
+    expect(formatOptions).toEqual(expect.arrayContaining(['CSV', 'JSON', 'Excel']));
   });
 });
 
