@@ -6,7 +6,7 @@
  * to the doors (`counter`, `visitors`), the pages' HTML (`arrivals`), the privacy routes (`counter`) and the
  * scheduler ({@link registerCountingSchedules}).
  */
-import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, customerActivityRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
 import { privacyNoticeReady } from '../privacy/business.js';
@@ -69,6 +69,7 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   const kept = visitorsRepo(meta);
   const salts = viewSaltsRepo(meta);
   const sketches = viewVisitorsRepo(meta);
+  const activity = customerActivityRepo(meta);
   const ring = addressKeyRing(meta, deps.secret);
   let visitors: VisitorDoor | null = null;
   let arrivals: Arrivals | null = null;
@@ -77,6 +78,8 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     add: (count) => views.add(count),
     addFacets: (counts) => facets.add(counts),
     takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
+    // A signed-in customer's looks, where they said yes (S6).
+    addActivity: (rows) => activity.add(rows),
     // A day's different visitors (V4): the day's salt, the door's sketch, and yesterday's salt let go of.
     visitors: {
       saltOf: (installId, day) => salts.saltOf(installId, day),

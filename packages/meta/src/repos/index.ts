@@ -92,6 +92,7 @@ export * from './view-days.js';
 export * from './view-facets.js';
 export * from './view-ledger.js';
 export * from './view-months.js';
+export * from './customer-activity.js';
 export * from './view-salts.js';
 export * from './view-visitors.js';
 export * from './visitors.js';

@@ -1013,13 +1013,31 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * door, with the row's table as its place and the row's key as the thing (one past 64 characters is not counted).
    * The counter decides the rest: what Tracking counts at the app, bots, prefetches, a repeat within 30 minutes.
    */
-  const countRowView = (request: FastifyRequest, id: string, resource: CompiledResource, tableId: string): void => {
+  const countRowView = (request: FastifyRequest, id: string, resource: CompiledResource, tableId: string, ok?: { key: ResolvedKey; session: PublicSessionContext | null }): void => {
     if (deps.counter === undefined || resource.counted === null || resource.counted === undefined) return;
     if (request.headers['sec-fetch-site'] !== 'same-origin') return;
     const onSurface = requestSurfaces.get(request);
     if (onSurface === undefined || onSurface.surface === null || onSurface.installId === null) return;
     const appKey = onSurface.address.split('~')[0] ?? onSurface.address;
-    deps.counter.count({ installId: onSurface.installId, kind: 'row-view', thing: id, place: tableId, door: appDoor(appKey), request });
+    // A customer signed in (S6): their own row is found at the flush, and only where the counter keeps the look.
+    const customer = ok?.session == null ? undefined : { entry: resource.ref, claimed: () => claimedKeyOf(ok) };
+    deps.counter.count({ installId: onSurface.installId, kind: 'row-view', thing: id, place: tableId, door: appDoor(appKey), request, customer });
+  };
+
+  /** The customer's own row (the one their session was claimed on): its table and its key as text, or null. */
+  const claimedKeyOf = async (ok: { key: ResolvedKey; session: PublicSessionContext | null }): Promise<{ table: string; row: string } | null> => {
+    const session = ok.session;
+    if (session === null) return null;
+    const identity = ok.key.scope.byRef.get(session.grant.ref);
+    if (identity === undefined) return null;
+    const view = await viewFor(ok.key.connectionId);
+    if (view === null) return null;
+    const table = view.table(identity.table);
+    const [keyColumn, ...rest] = table.primaryKey;
+    if (keyColumn === undefined || rest.length > 0) return null;
+    const row = await claimedRowOf(ok);
+    const key = row?.[keyColumn];
+    return key === undefined || key === null ? null : { table: table.id, row: String(key) };
   };
   /**
    * A request the gate let through a surface that keeps this visitor out of
@@ -2762,7 +2780,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
 
         await touchKey(ok.key.keyId);
-        countRowView(request, request.params.id, found.resource, found.table.id);
+        countRowView(request, request.params.id, found.resource, found.table.id, ok);
         await withheld.prepare(found.db, [row]);
         // An order whose price an add-on lowers says which reductions it took, as its save said: read off the rows kept for it.
         return reply.send({ data: wallTimesAsInstants(withheld.apply(row), found.table.columns, found.dialect), ...(await storedAs(request, found, pk)) });

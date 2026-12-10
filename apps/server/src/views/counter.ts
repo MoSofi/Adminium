@@ -87,10 +87,17 @@
  * adds the hash to the door's sketch of the day and merges it into the stored
  * one. Nothing of the visitor outlives the flush: neither address, agent nor
  * hash, only the registers.
+ *
+ * ─── A SIGNED-IN CUSTOMER'S ACTIVITY (S6, WD-1) ────────────────────────────
+ * A kept look at a row (`row-view`) by a customer signed in on the app's
+ * customer side, where `decide('customer', …)` counts (their "yes" to the
+ * `link` group; never below it), waits with its entry and a way to find the
+ * customer's own row; the flush finds that row and writes the look
+ * ({@link ViewCounterDeps.addActivity}).
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { addHash, emptySketch, trackingWith, type Sketch, type AnalyticsTracking, type DoorKey, type FacetDim, type ViewFacetCount, type VisitInput } from '@adminium/meta';
+import { addHash, emptySketch, trackingWith, type CustomerActivityInput, type Sketch, type AnalyticsTracking, type DoorKey, type FacetDim, type ViewFacetCount, type VisitInput } from '@adminium/meta';
 
 import { ipv6Network, rateAddress } from '../public-api/limiter.js';
 import type { Arrival } from './arrival.js';
@@ -121,6 +128,8 @@ export const VISITS_MAX = 20_000;
 export const FACETS_MAX = 40_000;
 /** The most views whose visitor waits for one flush (V4); past it a view is still counted, its visitor not. */
 export const VISITOR_MARKS_MAX = 20_000;
+/** The most signed-in customers' looks that wait for one flush (S6). */
+export const ACTIVITY_PENDING_MAX = 5_000;
 /** How long the level held in memory is trusted before a view asks the settings again. */
 export const LEVEL_FRESH_MS = 5_000;
 /** The longest thing and place a count keeps (the table's widths). */
@@ -189,6 +198,11 @@ export interface CountInput {
    * that says its own place keeps it. A count with no place is not counted.
    */
   door?: DoorKey | undefined;
+  /**
+   * A customer signed in on the app's customer side (S6): the entry read, and their own row, found only when the
+   * look is kept (at the flush, never before the decision).
+   */
+  customer?: { entry: string; claimed: () => Promise<{ table: string; row: string } | null> } | undefined;
 }
 
 export interface ViewCounter {
@@ -209,7 +223,7 @@ export interface ViewCounter {
   /** The level, read again from the settings when what is held is older than {@link LEVEL_FRESH_MS}. */
   levelNow(): Promise<TrackingLevel>;
   /** Counts, visits, facet values and visitor marks waiting for the next flush (a test seam). */
-  pending(): { counts: number; visits: number; facets: number; visitors: number };
+  pending(): { counts: number; visits: number; facets: number; visitors: number; activity: number };
 }
 
 export interface ViewCounterDeps {
@@ -239,6 +253,8 @@ export interface ViewCounterDeps {
         forget: (installId: string, today: string) => Promise<unknown>;
       }
     | undefined;
+  /** Adds a signed-in customer's looks (`customerActivityRepo.add`, S6). */
+  addActivity?: ((rows: readonly CustomerActivityInput[]) => Promise<unknown>) | undefined;
   /** The arrival noted at this request's browser's page, taken once (`arrival.ts`). */
   takeArrival?: ((request: CountedRequest) => Arrival | null) | undefined;
   /** The business's time zone for an install's things: its database's zone, else UTC. */
@@ -258,6 +274,15 @@ export interface ViewCounterDeps {
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
   now?: () => number;
   onError?: (error: unknown) => void;
+}
+
+/** A signed-in customer's look, until the flush finds their row (S6). */
+interface PendingActivity {
+  installId: string;
+  entry: string;
+  thing: string;
+  at: number;
+  claimed: () => Promise<{ table: string; row: string } | null>;
 }
 
 /** A counted view's visitor, until the flush hashes it under the day's salt. */
@@ -345,6 +370,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   let facets = new Map<string, PendingFacet>();
   let facetsFull = false;
   let marks: VisitorMark[] = [];
+  let activity: PendingActivity[] = [];
   let marksFull = false;
   /** Per install, the day its old salts were last let go of. */
   const forgotten = new Map<string, string>();
@@ -454,6 +480,10 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         report(new Error('The view counter\'s visitors are full until its next write: new visitors this minute are not counted.'));
       }
     }
+    // A signed-in customer's look (S6): only a kept look at a row, only where they said yes (never below a yes, O1 B).
+    if (kept && kind === 'row-view' && input.customer !== undefined && deps.addActivity !== undefined && activity.length < ACTIVITY_PENDING_MAX && snap.decide('customer', door, asked) === 'count') {
+      activity.push({ installId, entry: input.customer.entry, thing, at, claimed: input.customer.claimed });
+    }
     // A visitor's visit: a view (never a send, which the answer's own join records), only at "Per visitor",
     // only on the install's own pages, only with their cookie.
     if (proof !== null && visits.length < VISITS_MAX && snap.decide('perVisitor', door, asked) === 'count') {
@@ -558,6 +588,8 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
       facetsFull = false;
       const markBatch = marks;
       marks = [];
+      const activityBatch = activity;
+      activity = [];
       marksFull = false;
       counts = new Map();
       visits = [];
@@ -625,6 +657,19 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
             failed = true;
           }
         }
+        if (activityBatch.length > 0 && deps.addActivity !== undefined) {
+          try {
+            const rows: CustomerActivityInput[] = [];
+            for (const one of activityBatch) {
+              const claimed = await one.claimed().catch(() => null);
+              if (claimed !== null) rows.push({ installId: one.installId, entry: one.entry, claimedTable: claimed.table, claimedRow: claimed.row, thing: one.thing, at: one.at });
+            }
+            if (rows.length > 0) await deps.addActivity(rows);
+          } catch (error) {
+            if (!failed) report(error);
+            failed = true;
+          }
+        }
         if (level === 'visitor' && visitBatch.length > 0 && deps.addVisits !== undefined) await deps.addVisits(visitBatch, newBatch);
       } catch (error) {
         report(error);
@@ -644,6 +689,6 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     },
     refresh,
     levelNow: refreshStale,
-    pending: () => ({ counts: counts.size, visits: visits.length, facets: facets.size, visitors: marks.length }),
+    pending: () => ({ counts: counts.size, visits: visits.length, facets: facets.size, visitors: marks.length, activity: activity.length }),
   };
 }

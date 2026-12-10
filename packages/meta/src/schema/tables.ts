@@ -2985,6 +2985,20 @@ export interface AdminiumViewVisitorsTable {
   sketch: string;
 }
 
+/** Wave 0171 — one counted look of a signed-in customer at a row (plan 89 S6). */
+export interface AdminiumCustomerActivityTable {
+  id: string;
+  installId: string;
+  /** The entry's ref. */
+  entry: string;
+  /** The customer's own row: its table and key. */
+  claimedTable: string;
+  claimedRow: string;
+  /** The row looked at, its key as text. */
+  thing: string;
+  at: number;
+}
+
 /** Wave 0170 — monthly totals kept forever (plan 89 V6): a thing's views, a door's visitor-days, or one value of where visitors came from. */
 export interface AdminiumViewMonthsTable {
   installId: string;
@@ -3401,6 +3415,7 @@ export interface MetaDB {
   adminium_view_visitors: AdminiumViewVisitorsTable;
   adminium_view_months: AdminiumViewMonthsTable;
   adminium_view_rollup: AdminiumViewRollupTable;
+  adminium_customer_activity: AdminiumCustomerActivityTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3559,6 +3574,7 @@ export const META_TABLE_NAMES = [
   'adminium_view_visitors',
   'adminium_view_months',
   'adminium_view_rollup',
+  'adminium_customer_activity',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

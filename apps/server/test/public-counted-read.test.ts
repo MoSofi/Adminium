@@ -6,9 +6,10 @@
  * the row's table as its place; the Analytics read shows it to the Super Admin. A row not found, a list, an entry not
  * marked, a read from another site or from a host no surface answers, and Tracking with views off count nothing.
  */
-import { rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
+import { publicSessionsRepo, rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { generatePublicSessionToken } from '../src/public-api/keys.js';
 import { VIEW_COUNTS_FLUSH_NAME } from '../src/views/wiring.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -22,12 +23,14 @@ function shopManifest(): Record<string, unknown> {
     ...invoicingManifest([
       { ref: 'products', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+      { ref: 'customers', columns: [id, { ref: 'name', type: 'text', maxLength: 120 }, { ref: 'email', type: 'text', maxLength: 254, unique: true }] },
     ]),
     compatibility: { minAdminiumVersion: '0.3.97' },
     pages: [{ ref: 'studio-products', template: 'page-crud', title: { key: 't', fallback: 'Products' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'products' } }],
     publicAccess: [
       { table: 'products', methods: ['GET'], select: ['id', 'title'], counted: 'Products' },
       { table: 'notices', methods: ['GET'], select: ['id', 'title'] },
+      { table: 'customers', methods: ['GET'], select: ['name'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
     ],
     frontends: [
       { side: 'staff', kind: 'spa', entry: 'index.html' },
@@ -162,6 +165,60 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
       { dim: 'utm_campaign', views: 1, values: [] },
     ]);
     await h.meta.db.deleteFrom('adminium_view_facets').execute();
+  });
+
+  it.skipIf(!available)('keeps what a signed-in customer looked at only where they said yes, and shows it under the privacy grant (S6)', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'customer'], Date.now()));
+    await flush();
+    await h.rows(`insert into ${h.real('customers')} (name, email) values ('Ana', 'ana@shop.example')`);
+    const customerId = String((await h.rows(`select id from ${h.real('customers')} where email = 'ana@shop.example'`))[0]!['id']);
+    const minted = generatePublicSessionToken();
+    await publicSessionsRepo(h.meta).create({
+      keyId: (h.reply['publicAccess'] as { keyId: string }).keyId,
+      tokenHash: minted.tokenHash,
+      grants: JSON.stringify({ ref: `${h.real('customers')}_claimed`, column: 'id', value: Number(customerId) }),
+      expiresAt: Date.now() + 30 * 60_000,
+      level: 'verified',
+      kind: 'link',
+    });
+    // Their "yes" to linking what they look at to them, from the app's own page.
+    const said = await served.composed.app.inject({
+      method: 'POST',
+      url: '/x/choice',
+      remoteAddress: '10.11.0.1',
+      headers: { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME, 'content-type': 'application/json' },
+      payload: { door: 'app:studio', groups: { link: 'yes' } },
+    });
+    expect(said.statusCode, said.body).toBe(200);
+    const choice = ([] as string[]).concat(said.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    const look = (path: string, opts: { session?: string; choice?: string; address: string }) =>
+      served.composed.app.inject({
+        method: 'GET',
+        url: `/api/v1/public/records/${path}`,
+        remoteAddress: opts.address,
+        headers: served.headers(opts.session, { 'user-agent': CHROME, host: 'shop.example', 'sec-fetch-site': 'same-origin', ...(opts.choice === undefined ? {} : { cookie: opts.choice }) }),
+      });
+    expect((await look(`${h.real('products')}/1`, { session: minted.token, choice, address: '10.11.0.2' })).statusCode).toBe(200);
+    // No "yes" (asked, never answered), or no session: the view counts, the look is not kept.
+    expect((await look(`${h.real('products')}/2`, { session: minted.token, address: '10.11.0.3' })).statusCode).toBe(200);
+    expect((await look(`${h.real('products')}/2`, { choice, address: '10.11.0.4' })).statusCode).toBe(200);
+    await flush();
+    const rows = await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute();
+    expect(rows.map((row) => [row.entry, row.thing, row.claimedRow])).toEqual([[h.real('products'), '1', customerId]]);
+    expect((await counted()).reduce((sum, row) => sum + row.views, 0)).toBe(3);
+    // "Recently looked at": under the privacy grant (the Super Admin holds it); keyed by the customer's row.
+    const table = rows[0]!.claimedTable;
+    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { data: { thing: string; entry: string }[] }).data.map((one) => [one.entry, one.thing])).toEqual([[h.real('products'), '1']]);
+    const clerk = await usersRepo(h.meta).create({ email: 'clerk@studio.dev', name: 'Clerk', passwordHash: await adminPasswordHash() });
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'clerk@studio.dev', password: ADMIN_PASSWORD } });
+    expect(login.statusCode, login.body).toBe(200);
+    const refused = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie: sessionCookie(login.headers['set-cookie']) } });
+    expect(refused.statusCode).toBe(403);
+    expect(clerk.id).toEqual(expect.any(String));
+    await h.meta.db.deleteFrom('adminium_customer_activity').execute();
   });
 
   it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {

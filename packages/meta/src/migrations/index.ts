@@ -164,6 +164,7 @@ import { up as up0165 } from './0165_view_facets.js';
 import { up as up0168 } from './0168_view_ledger.js';
 import { up as up0169 } from './0169_view_visitors.js';
 import { up as up0170 } from './0170_view_months.js';
+import { up as up0171 } from './0171_customer_activity.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -315,4 +316,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0168_view_ledger', up: up0168 },
   { name: '0169_view_visitors', up: up0169 },
   { name: '0170_view_months', up: up0170 },
+  { name: '0171_customer_activity', up: up0171 },
 ];

@@ -149,6 +149,7 @@ import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
 import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
+import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import type { NoteArrival } from './views/arrival.js';
@@ -3503,6 +3504,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(analyticsVisitorsRoutes({ meta }));
       // What is counted, read and changed with a typed sentence per lowering (plan 89 C3).
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
+      await api.register(analyticsActivityRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));
       // Managing the public surface. Always registered, even when the public
