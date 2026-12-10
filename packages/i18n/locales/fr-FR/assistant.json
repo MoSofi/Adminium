@@ -519,5 +519,20 @@
   "leftOut": {
     "title": "Ce que j’ai laissé de côté, et pourquoi",
     "nothing": "Rien."
+  },
+  "board": {
+    "region": "Modification faite par Milo",
+    "changed": "Tableau modifié",
+    "made": "J’ai créé le tableau « {board} ».",
+    "did": "{change} sur {board}.",
+    "madeDetail": "Annuler supprime à nouveau le tableau.",
+    "addedDetail": "1 chiffre ajouté. Rien d’autre n’a bougé.",
+    "undo": "Annuler",
+    "lasts": "L’annulation reste possible 24 heures",
+    "undone": "Annulé",
+    "refused": "Impossible d’annuler : le tableau a changé depuis.",
+    "openHistory": "Ouvrir l’historique",
+    "failed": "L’annulation n’a pas abouti. Réessayez.",
+    "added": "J’ai ajouté « {title} » à {board}."
   }
 }

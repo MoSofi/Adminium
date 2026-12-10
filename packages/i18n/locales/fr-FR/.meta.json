@@ -515,6 +515,58 @@
     "status": "mt",
     "srcHash": "1e5aa19745d8"
   },
+  "assistant.board.added": {
+    "status": "mt",
+    "srcHash": "340a4ca4302d"
+  },
+  "assistant.board.addedDetail": {
+    "status": "mt",
+    "srcHash": "51567e0f22f7"
+  },
+  "assistant.board.changed": {
+    "status": "mt",
+    "srcHash": "99240dd8cfc5"
+  },
+  "assistant.board.did": {
+    "status": "mt",
+    "srcHash": "10a93c3adea9"
+  },
+  "assistant.board.failed": {
+    "status": "mt",
+    "srcHash": "b998b2acd17e"
+  },
+  "assistant.board.lasts": {
+    "status": "mt",
+    "srcHash": "f7844d650f9c"
+  },
+  "assistant.board.made": {
+    "status": "mt",
+    "srcHash": "d630462c327b"
+  },
+  "assistant.board.madeDetail": {
+    "status": "mt",
+    "srcHash": "65d4e4bd358b"
+  },
+  "assistant.board.openHistory": {
+    "status": "mt",
+    "srcHash": "1dabfe7d4d74"
+  },
+  "assistant.board.refused": {
+    "status": "mt",
+    "srcHash": "e81645a1ad75"
+  },
+  "assistant.board.region": {
+    "status": "mt",
+    "srcHash": "6694882880bc"
+  },
+  "assistant.board.undo": {
+    "status": "mt",
+    "srcHash": "39fc72124884"
+  },
+  "assistant.board.undone": {
+    "status": "mt",
+    "srcHash": "b528b0fe2e94"
+  },
   "assistant.budget.usedUp": {
     "status": "mt",
     "srcHash": "0df3780afc66"
@@ -2767,6 +2819,26 @@
     "status": "mt",
     "srcHash": "a16bc58219d6"
   },
+  "automations.modal.figure.board": {
+    "status": "mt",
+    "srcHash": "e879b0be0190"
+  },
+  "automations.modal.figure.card": {
+    "status": "mt",
+    "srcHash": "1f20e66b17a6"
+  },
+  "automations.modal.figure.none": {
+    "status": "mt",
+    "srcHash": "3dceff54ac8d"
+  },
+  "automations.modal.figure.pick": {
+    "status": "mt",
+    "srcHash": "1a2d464042c0"
+  },
+  "automations.modal.figure.pickBoard": {
+    "status": "mt",
+    "srcHash": "20058e3a2c95"
+  },
   "automations.modal.name": {
     "status": "mt",
     "srcHash": "9e84d721dc29"
@@ -2802,6 +2874,10 @@
   "automations.modal.title": {
     "status": "mt",
     "srcHash": "b9ac14b0c6a5"
+  },
+  "automations.modal.trigger.figure": {
+    "status": "mt",
+    "srcHash": "5d7ee686d1a4"
   },
   "automations.modal.trigger.recordCreated": {
     "status": "mt",
@@ -2886,6 +2962,10 @@
   "automations.node.trigger.daily": {
     "status": "mt",
     "srcHash": "0f0cf434db06"
+  },
+  "automations.node.trigger.figure": {
+    "status": "mt",
+    "srcHash": "63be1d224392"
   },
   "automations.node.trigger.interval": {
     "status": "mt",
@@ -4223,6 +4303,138 @@
     "srcHash": "fae11b81f599",
     "status": "mt"
   },
+  "common.analytics.addTo.add": {
+    "status": "mt",
+    "srcHash": "33896c0009c2"
+  },
+  "common.analytics.addTo.close": {
+    "status": "mt",
+    "srcHash": "e9b450d14bc2"
+  },
+  "common.analytics.addTo.done": {
+    "status": "mt",
+    "srcHash": "b14a7ce75f77"
+  },
+  "common.analytics.addTo.failed": {
+    "status": "mt",
+    "srcHash": "6d753e5ab5c0"
+  },
+  "common.analytics.addTo.new": {
+    "status": "mt",
+    "srcHash": "f0db6442a186"
+  },
+  "common.analytics.addTo.none": {
+    "status": "mt",
+    "srcHash": "76521204c999"
+  },
+  "common.analytics.addTo.open": {
+    "status": "mt",
+    "srcHash": "347255110fe8"
+  },
+  "common.analytics.addTo.title": {
+    "status": "mt",
+    "srcHash": "fb0d4817b659"
+  },
+  "common.analytics.addTo.which": {
+    "status": "mt",
+    "srcHash": "f429bbaad455"
+  },
+  "common.analytics.alert.above": {
+    "status": "mt",
+    "srcHash": "9fbb397449fa"
+  },
+  "common.analytics.alert.below": {
+    "status": "mt",
+    "srcHash": "489c7fc8339f"
+  },
+  "common.analytics.alert.by": {
+    "status": "mt",
+    "srcHash": "d063c7f94226"
+  },
+  "common.analytics.alert.change": {
+    "status": "mt",
+    "srcHash": "db8ac7a19dd4"
+  },
+  "common.analytics.alert.checked": {
+    "status": "mt",
+    "srcHash": "f14592a329c2"
+  },
+  "common.analytics.alert.direction": {
+    "status": "mt",
+    "srcHash": "fd8e45bac7d3"
+  },
+  "common.analytics.alert.email": {
+    "status": "mt",
+    "srcHash": "eae8aecc86f9"
+  },
+  "common.analytics.alert.every15": {
+    "status": "src",
+    "srcHash": "899761ff5425"
+  },
+  "common.analytics.alert.everyDay": {
+    "status": "mt",
+    "srcHash": "a2620cbc10f5"
+  },
+  "common.analytics.alert.everyHour": {
+    "status": "mt",
+    "srcHash": "52ab86a87214"
+  },
+  "common.analytics.alert.failed": {
+    "status": "mt",
+    "srcHash": "10f86ef5661c"
+  },
+  "common.analytics.alert.is": {
+    "status": "mt",
+    "srcHash": "b47f363e2b43"
+  },
+  "common.analytics.alert.line": {
+    "status": "mt",
+    "srcHash": "ea9676003762"
+  },
+  "common.analytics.alert.notice": {
+    "status": "mt",
+    "srcHash": "88629ede9dd6"
+  },
+  "common.analytics.alert.often": {
+    "status": "mt",
+    "srcHash": "bd8848972081"
+  },
+  "common.analytics.alert.onBoard": {
+    "status": "mt",
+    "srcHash": "e40ff5288d2e"
+  },
+  "common.analytics.alert.onOverview": {
+    "status": "mt",
+    "srcHash": "3fb131095c4f"
+  },
+  "common.analytics.alert.ruleAbove": {
+    "status": "mt",
+    "srcHash": "e3b6b1d375b5"
+  },
+  "common.analytics.alert.ruleBelow": {
+    "status": "mt",
+    "srcHash": "1e3ef653a6c1"
+  },
+  "common.analytics.alert.ruleChange": {
+    "status": "mt",
+    "srcHash": "cbdf4c0731c1"
+  },
+  "common.analytics.alert.save": {
+    "status": "mt",
+    "srcHash": "5b1cf4050beb"
+  },
+  "common.analytics.alert.title": {
+    "status": "mt",
+    "srcHash": "a5a888ee006b"
+  },
+  "common.analytics.alert.when": {
+    "status": "mt",
+    "srcHash": "5d15d0a47eae"
+  },
+  "common.analytics.alert.where": {
+    "status": "mt",
+    "srcHash": "4bd1eb557c66"
+  },
   "common.analytics.board.asPage": {
     "status": "mt",
     "srcHash": "6a278eecc197"
@@ -4234,6 +4446,14 @@
   "common.analytics.board.breadcrumb": {
     "status": "mt",
     "srcHash": "c766e665183d"
+  },
+  "common.analytics.board.copyName": {
+    "status": "mt",
+    "srcHash": "7e4c743b8f09"
+  },
+  "common.analytics.board.duplicate": {
+    "status": "mt",
+    "srcHash": "972d57379db3"
   },
   "common.analytics.board.edit": {
     "status": "mt",
@@ -4250,6 +4470,14 @@
   "common.analytics.board.menu": {
     "status": "mt",
     "srcHash": "4df687dd8262"
+  },
+  "common.analytics.board.share": {
+    "status": "mt",
+    "srcHash": "24897bc1ceb8"
+  },
+  "common.analytics.board.shareButton": {
+    "status": "mt",
+    "srcHash": "09ca55ca52d2"
   },
   "common.analytics.boards.all": {
     "status": "mt",
@@ -4419,6 +4647,118 @@
     "status": "mt",
     "srcHash": "ae79ea1e9c63"
   },
+  "common.analytics.email.add": {
+    "status": "mt",
+    "srcHash": "cdfcbc0a1dd9"
+  },
+  "common.analytics.email.addPlaceholder": {
+    "status": "mt",
+    "srcHash": "8629ea1b62ec"
+  },
+  "common.analytics.email.all": {
+    "status": "mt",
+    "srcHash": "891a992b0c19"
+  },
+  "common.analytics.email.at": {
+    "status": "mt",
+    "srcHash": "0855009c4672"
+  },
+  "common.analytics.email.every": {
+    "status": "mt",
+    "srcHash": "3560d90b708f"
+  },
+  "common.analytics.email.failed": {
+    "status": "mt",
+    "srcHash": "879598fc4326"
+  },
+  "common.analytics.email.from": {
+    "status": "mt",
+    "srcHash": "3025f540dd72"
+  },
+  "common.analytics.email.gone": {
+    "status": "mt",
+    "srcHash": "773ce9e67047"
+  },
+  "common.analytics.email.leftOut": {
+    "status": "mt",
+    "srcHash": "96185513036a"
+  },
+  "common.analytics.email.listed": {
+    "status": "mt",
+    "srcHash": "3ceee912320b"
+  },
+  "common.analytics.email.matches": {
+    "status": "mt",
+    "srcHash": "faf26f5612a3"
+  },
+  "common.analytics.email.mayNot": {
+    "status": "mt",
+    "srcHash": "bd1a8fda0364"
+  },
+  "common.analytics.email.noBoard": {
+    "status": "mt",
+    "srcHash": "ff198ace7538"
+  },
+  "common.analytics.email.none": {
+    "status": "mt",
+    "srcHash": "817609b2c8bd"
+  },
+  "common.analytics.email.note": {
+    "status": "mt",
+    "srcHash": "15d2d359fae6"
+  },
+  "common.analytics.email.openBoard": {
+    "status": "mt",
+    "srcHash": "34ad5ebd4423"
+  },
+  "common.analytics.email.period": {
+    "status": "mt",
+    "srcHash": "b28d9c705d38"
+  },
+  "common.analytics.email.preview": {
+    "status": "mt",
+    "srcHash": "f1fbb2b43dca"
+  },
+  "common.analytics.email.previewAs": {
+    "status": "mt",
+    "srcHash": "54afaec50545"
+  },
+  "common.analytics.email.recipients": {
+    "status": "mt",
+    "srcHash": "aae66203201e"
+  },
+  "common.analytics.email.remove": {
+    "status": "mt",
+    "srcHash": "df7193a589dc"
+  },
+  "common.analytics.email.reportName": {
+    "status": "mt",
+    "srcHash": "14967617658f"
+  },
+  "common.analytics.email.sevenDays": {
+    "status": "mt",
+    "srcHash": "af3010e1c703"
+  },
+  "common.analytics.email.shareWith": {
+    "status": "mt",
+    "srcHash": "3462abce4620"
+  },
+  "common.analytics.email.some": {
+    "status": "mt",
+    "srcHash": "f7413e003b61"
+  },
+  "common.analytics.email.start": {
+    "status": "mt",
+    "srcHash": "0a9592c2e3d4"
+  },
+  "common.analytics.email.theirFigures": {
+    "status": "mt",
+    "srcHash": "399fc188d5a9"
+  },
+  "common.analytics.email.title": {
+    "status": "mt",
+    "srcHash": "14b7b878e7c2"
+  },
   "common.analytics.history.added": {
     "status": "mt",
     "srcHash": "d4728096af52"
@@ -4455,9 +4795,17 @@
     "status": "mt",
     "srcHash": "93e49f413a62"
   },
+  "common.analytics.history.now": {
+    "status": "mt",
+    "srcHash": "e3b82040565b"
+  },
   "common.analytics.history.period": {
     "status": "mt",
     "srcHash": "b46507b5e528"
+  },
+  "common.analytics.history.preview": {
+    "status": "mt",
+    "srcHash": "3eb7dc0b548f"
   },
   "common.analytics.history.refused": {
     "status": "mt",
@@ -4474,6 +4822,10 @@
   "common.analytics.history.restored": {
     "status": "mt",
     "srcHash": "7f086b1dc0e1"
+  },
+  "common.analytics.history.restoredVersion": {
+    "status": "mt",
+    "srcHash": "bb09d883c4ac"
   },
   "common.analytics.history.someone": {
     "status": "mt",

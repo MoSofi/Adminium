@@ -9,7 +9,7 @@
  * - `POST /api/v1/analytics/boards/:pageId/figures` puts a figure's card on a board, kept in its history;
  * - `POST /api/v1/analytics/figures/xlsx` hands back a figure's table as an Excel workbook.
  */
-import { pagesRepo } from '@adminium/meta';
+import { auditRepo, pagesRepo } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -124,6 +124,24 @@ for (const engine of META_ENGINES) {
       const after = ((await s.get('owner', `/api/v1/pages/${board['pageId']}/board-changes`)).json() as Doc).data.changes as Doc[];
       expect(after[0]).toMatchObject({ tool: 'layout', summary: { fields: ['moved'], figures: [{ title: 'Orders' }] } });
 
+      // Each version can be looked at, and any of them put back as a new version, with an audit row.
+      const first = after[after.length - 1]!;
+      const shown = ((await s.get('owner', `/api/v1/pages/${board['pageId']}/board-changes/${String(first['id'])}/version`)).json() as Doc).data;
+      expect((shown.layout.items as Doc[]).length).toBe(1);
+      expect((await s.send('owner', 'POST', `/api/v1/pages/${board['pageId']}/board-changes/${String(after[0]!['id'])}/restore`)).statusCode).toBe(409);
+      const restored = await s.send('owner', 'POST', `/api/v1/pages/${board['pageId']}/board-changes/${String(first['id'])}/restore`);
+      expect(said(restored), restored.body).toBe('ok');
+      const now = (await pagesRepo(s.meta).findById(board['pageId']))!;
+      expect(((now.config as Doc)['config'].layout.items as Doc[]).length).toBe(1);
+      const latest = ((await s.get('owner', `/api/v1/pages/${board['pageId']}/board-changes`)).json() as Doc).data.changes as Doc[];
+      expect(latest[0]).toMatchObject({ tool: 'restore' });
+      const rows = await auditRepo(s.meta).list({ limit: 20 });
+      expect(rows.some((row) => row.action === 'page.layout.update' && JSON.stringify(row.changes).includes('"restored"'))).toBe(true);
+      // Undoing a person's own change, too, is theirs in the audit log.
+      const undone = await s.send('owner', 'POST', `/api/v1/pages/${board['pageId']}/board-changes/${String(latest[0]!['id'])}/undo`);
+      expect(said(undone), undone.body).toBe('ok');
+      expect((await auditRepo(s.meta).list({ limit: 20 })).some((row) => row.action === 'page.layout.update' && JSON.stringify(row.changes).includes('"undid"') && row.actorKind === 'user')).toBe(true);
+
       // What it reads has to read; a list page is no board.
       expect((await s.send('owner', 'POST', `/api/v1/analytics/boards/${board['pageId']}/figures`, { ...card, config: { binding: { shape: 'nothing' } } })).statusCode).toBe(422);
       const crud = (await pagesRepo(s.meta).listAll()).find((one) => one.type === 'page-crud')!;
@@ -154,6 +172,15 @@ for (const engine of META_ENGINES) {
       // A text that looks like a formula stays text.
       expect(sheet).not.toContain('<f>');
       expect((await s.send('manager', 'POST', '/api/v1/analytics/figures/xlsx', { title: 'x', columns: [], rows: [] })).statusCode).toBe(422);
+    });
+
+    it('duplicates a board, its cards with it, in the place', async () => {
+      const board = (((await s.get('owner', '/api/v1/analytics/boards')).json() as Doc).data.boards as Doc[]).find((one) => one['slug'] === 'weekly-sales')!;
+      const copy = await s.send('owner', 'POST', `/api/v1/analytics/boards/${String(board['pageId'])}/duplicate`, { title: 'Weekly sales (copy)' });
+      expect(said(copy), copy.body).toBe('ok');
+      const listed = (((await s.get('owner', '/api/v1/analytics/boards')).json() as Doc).data.boards as Doc[]).find((one) => one['slug'] === (copy.json() as Doc).data.slug)!;
+      expect(listed).toMatchObject({ title: 'Weekly sales (copy)', figures: board['figures'], place: 'analytics' });
+      expect((await s.send('manager', 'POST', `/api/v1/analytics/boards/${String(board['pageId'])}/duplicate`, { title: 'Mine' })).statusCode).toBe(403);
     });
 
     it('lets only who may make pages make or move a board', async () => {

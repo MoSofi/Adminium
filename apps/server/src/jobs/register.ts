@@ -163,6 +163,7 @@ export interface JobsAndRealtimeOptions {
         /** The add-ons this server has and could have: what `list_add_ons` answers and a suggestion is checked against. */
         addOns?: AssistantTurnDeps['addOns'];
         installs?: AssistantTurnDeps['installs'];
+        onBoardChanged?: AssistantTurnDeps['onBoardChanged'];
       }
     | undefined;
   /** Worker tuning knobs. */
@@ -259,6 +260,7 @@ export async function registerJobsAndRealtime(
       // suggestion would survive its check: a feature switched off by a missing argument.
       ...(opts.assistant.addOns === undefined ? {} : { addOns: opts.assistant.addOns }),
       ...(opts.assistant.installs === undefined ? {} : { installs: opts.assistant.installs }),
+      ...(opts.assistant.onBoardChanged === undefined ? {} : { onBoardChanged: opts.assistant.onBoardChanged }),
     });
   }
   if (opts.dataIo !== undefined) {

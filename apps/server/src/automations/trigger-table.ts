@@ -35,5 +35,9 @@ export function figureDescriptorOf(trigger: AutomationFigureTrigger): QueryDescr
   if (descriptor.shape !== 'single-metric' && descriptor.shape !== 'metric+delta') {
     throw new ValidationFailedError('A figure that crosses a line is one number: a "single-metric" (or the number of a "metric+delta").', { shape: descriptor.shape });
   }
+  if (trigger.crosses === 'change') {
+    if (descriptor.shape !== 'metric+delta') throw new ValidationFailedError('A figure that "changes by" a share is held against the period before: a "metric+delta".', { shape: descriptor.shape });
+    if (!(trigger.line > 0)) throw new ValidationFailedError('A change is a share above 0 %.', { line: trigger.line });
+  }
   return descriptor;
 }

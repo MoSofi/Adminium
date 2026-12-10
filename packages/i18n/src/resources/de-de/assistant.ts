@@ -529,5 +529,20 @@ export default {
   "leftOut": {
     "title": "Was ich ausgelassen habe und warum",
     "nothing": "Nichts."
+  },
+  "board": {
+    "region": "Änderung von Milo",
+    "changed": "Board geändert",
+    "made": "Ich habe das Board „{board}“ erstellt.",
+    "did": "{change} auf {board}.",
+    "madeDetail": "Rückgängig entfernt das Board wieder.",
+    "addedDetail": "1 Zahl hinzugefügt. Sonst hat sich nichts bewegt.",
+    "undo": "Rückgängig",
+    "lasts": "Rückgängig ist 24 Stunden möglich",
+    "undone": "Rückgängig gemacht",
+    "refused": "Rückgängig ist nicht möglich: Das Board wurde seitdem geändert.",
+    "openHistory": "Verlauf öffnen",
+    "failed": "Rückgängig hat nicht geklappt. Versuchen Sie es erneut.",
+    "added": "Ich habe „{title}“ zu {board} hinzugefügt."
   }
 } as const;

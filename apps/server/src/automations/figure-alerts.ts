@@ -172,11 +172,18 @@ export function registerFigureCheckHandler(registry: JobRegistry, deps: FigureCh
 /** The figure a rule watches, as its saver reads it now; null when it has none (the average of no rows). */
 export async function readFigureAs(meta: MetaDb, manager: ConnectionManager, rule: Automation, at: Date): Promise<number | null> {
   if (rule.trigger.kind !== 'figure') throw new Error('readFigureAs: not a figure rule');
-  const shaped = (await readDescriptorAs(meta, manager, { userId: rule.createdBy as string, connectionId: rule.trigger.connectionId, descriptor: figureDescriptorOf(rule.trigger), at })) as { value?: unknown };
+  const shaped = (await readDescriptorAs(meta, manager, { userId: rule.createdBy as string, connectionId: rule.trigger.connectionId, descriptor: figureDescriptorOf(rule.trigger), at })) as { value?: unknown; deltaPct?: unknown };
+  // A change by a share: how far it moved against the period before, in percent, up or down.
+  if (rule.trigger.crosses === 'change') return typeof shaped.deltaPct === 'number' && Number.isFinite(shaped.deltaPct) ? Math.abs(shaped.deltaPct) * 100 : null;
   return typeof shaped.value === 'number' && Number.isFinite(shaped.value) ? shaped.value : null;
 }
 
 /** Which side of its line a figure is on; on the line, or with no figure, it stays where it was (off the watched side at first). */
+/** The side a rule watches: a change by a share is watched as "above" its share. */
+export function watchedSide(crosses: 'above' | 'below' | 'change'): 'above' | 'below' {
+  return crosses === 'change' ? 'above' : crosses;
+}
+
 export function sideOf(value: number | null, line: number, crosses: 'above' | 'below', was: string): string {
   if (value !== null && value > line) return 'above';
   if (value !== null && value < line) return 'below';
@@ -240,8 +247,9 @@ async function checkFigure(payload: FigureCheckPayload, ctx: JobHandlerContext, 
   }
 
   const durationMs = Date.now() - started;
-  const side = sideOf(value, trigger.line, trigger.crosses, rule.figureSide);
-  const crossed = side === trigger.crosses && rule.figureSide !== trigger.crosses;
+  const watched = watchedSide(trigger.crosses);
+  const side = sideOf(value, trigger.line, watched, rule.figureSide);
+  const crossed = side === watched && rule.figureSide !== watched;
   const runs = crossed && firedToday < FIGURE_RUNS_A_DAY;
   const state: AutomationFigureState = { value, at: now, durationMs, failures: 0, error: null, day, fired: firedToday + (runs ? 1 : 0), paused: null };
   if (side === rule.figureSide) {

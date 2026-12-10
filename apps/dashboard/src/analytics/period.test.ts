@@ -28,6 +28,9 @@ describe('the period an address may carry', () => {
     expect(validateAnalyticsSearch({ tab: 'overview', period: '7d', compare: 'prior' })).toEqual({});
     expect(validateAnalyticsSearch({ tab: 'boards', period: '30d', compare: 'year', board: 'weekly-sales', connection: 'conn_1' })).toEqual({ tab: 'boards', period: '30d', compare: 'year', board: 'weekly-sales', connection: 'conn_1' });
     expect(validateAnalyticsSearch({ tab: 'elsewhere', board: '../x', connection: 'a b' })).toEqual({});
+    // A board's History opens over it; without a board there is none to open.
+    expect(validateAnalyticsSearch({ tab: 'boards', board: 'weekly-sales', history: '1' })).toEqual({ tab: 'boards', board: 'weekly-sales', history: '1' });
+    expect(validateAnalyticsSearch({ tab: 'boards', history: '1' })).toEqual({ tab: 'boards' });
     expect(tabOf({})).toBe('overview');
   });
 });

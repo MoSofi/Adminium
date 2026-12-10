@@ -4,33 +4,51 @@
  * figures that follow a period read them), Edit for who may change it, and its menu; then the board itself, drawn as
  * its own address draws it.
  */
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { ExternalLink, History, LayoutDashboard, MoreHorizontal, Pencil } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ChartColumn, Copy, ExternalLink, History, LayoutDashboard, Mail, MoreHorizontal, PanelLeft, Pencil, Share2 } from 'lucide-react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, Spinner } from '@adminium/ui';
 
 import { bootstrapQuery, findPageBySlug } from '../app/bootstrap.js';
 import { hrefForPage } from '../app/links.js';
 import { t } from '../i18n/t.js';
-import { boardsQuery } from './api.js';
+import { BOARDS_QUERY_KEY, boardsQuery, duplicateBoard, moveBoard } from './api.js';
 import { PlaceEmpty } from './PlaceEmpty.js';
 
 const PageBySlugLazy = lazy(async () => ({ default: (await import('../pages/PageRenderer.js')).PageBySlug }));
 const BoardHistoryLazy = lazy(() => import('./BoardHistory.js'));
+const EmailWeeklyLazy = lazy(() => import('./EmailWeekly.js'));
 
 export interface BoardViewProps {
   slug: string;
   /** The place's period control, drawn in the board's header. */
   period: ReactNode;
+  /** Open with its History showing. */
+  openHistory?: boolean;
 }
 
 const BUTTON = 'h-[34px] gap-[7px] rounded-[10px] px-3 text-[12.5px] font-bold';
 
-export default function BoardView({ slug, period }: BoardViewProps): ReactNode {
+export default function BoardView({ slug, period, openHistory = false }: BoardViewProps): ReactNode {
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const boards = useQuery(boardsQuery());
-  const [history, setHistory] = useState(false);
+  const [history, setHistory] = useState(openHistory);
+  const [sharing, setSharing] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: BOARDS_QUERY_KEY });
+    await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+  };
+  const move = useMutation({ mutationFn: (place: 'analytics' | null) => moveBoard(board?.pageId ?? '', place), onSettled: refresh });
+  const duplicate = useMutation({
+    mutationFn: (title: string) => duplicateBoard(board?.pageId ?? '', title),
+    onSuccess: async ({ slug: copy }) => {
+      await refresh();
+      void navigate({ to: '/analytics', search: { tab: 'boards', board: copy } as never });
+    },
+  });
   const item = findPageBySlug(bootstrap, slug);
   const board = boards.data?.boards.find((one) => one.slug === slug);
   if (item === null || item.board !== true) {
@@ -45,6 +63,8 @@ export default function BoardView({ slug, period }: BoardViewProps): ReactNode {
     );
   }
   const title = board?.title ?? t(item.labelKey, item.fallback);
+  // A copy is a new board: who may make boards may make one.
+  const canDuplicate = boards.data?.canCreate === true && board !== undefined;
   return (
     <div className="flex flex-col gap-3" data-testid="analytics-board" data-board={slug}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -61,6 +81,22 @@ export default function BoardView({ slug, period }: BoardViewProps): ReactNode {
         </nav>
         <span className="grow" />
         {period}
+        {board === undefined ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" className={BUTTON} data-part="board-share">
+                <Share2 aria-hidden="true" className="size-4" />
+                {t('analytics.board.shareButton', 'Share')}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-[220px]">
+              <DropdownMenuItem onSelect={() => setSharing(true)}>
+                <Mail aria-hidden="true" />
+                {t('analytics.email.title', 'Email this weekly')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {board?.canEdit === true ? (
           <Button asChild variant="secondary" className={BUTTON}>
             <Link to={hrefForPage(slug) as never} search={{ edit: 'board' } as never} data-part="board-edit">
@@ -76,18 +112,42 @@ export default function BoardView({ slug, period }: BoardViewProps): ReactNode {
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[220px]">
-            <DropdownMenuItem asChild>
-              <Link to={hrefForPage(slug) as never}>
-                <ExternalLink aria-hidden="true" />
-                {t('analytics.board.asPage', 'Open as a page')}
-              </Link>
-            </DropdownMenuItem>
+            {board?.canEdit === true ? (
+              <DropdownMenuItem onSelect={() => void navigate({ to: hrefForPage(slug) as never, search: { edit: 'board' } as never })}>
+                <Pencil aria-hidden="true" />
+                {t('analytics.board.edit', 'Edit')}
+              </DropdownMenuItem>
+            ) : null}
             {board === undefined ? null : (
               <DropdownMenuItem onSelect={() => setHistory(true)}>
                 <History aria-hidden="true" />
                 {t('analytics.boards.history', 'History')}
               </DropdownMenuItem>
             )}
+            {board === undefined ? null : (
+              <DropdownMenuItem onSelect={() => setSharing(true)}>
+                <Share2 aria-hidden="true" />
+                {t('analytics.board.share', 'Share…')}
+              </DropdownMenuItem>
+            )}
+            {board?.canMove === true ? (
+              <DropdownMenuItem onSelect={() => move.mutate(board.place === null ? 'analytics' : null)}>
+                {board.place === null ? <ChartColumn aria-hidden="true" /> : <PanelLeft aria-hidden="true" className="rtl:-scale-x-100" />}
+                {board.place === null ? t('analytics.boards.toAnalytics', 'Move to Analytics') : t('analytics.boards.toPages', 'Move to Pages')}
+              </DropdownMenuItem>
+            ) : null}
+            {canDuplicate ? (
+              <DropdownMenuItem onSelect={() => duplicate.mutate(t('analytics.board.copyName', '{name} (copy)', { name: title }).slice(0, 120))}>
+                <Copy aria-hidden="true" />
+                {t('analytics.board.duplicate', 'Duplicate')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem asChild>
+              <Link to={hrefForPage(slug) as never}>
+                <ExternalLink aria-hidden="true" />
+                {t('analytics.board.asPage', 'Open as a page')}
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -106,6 +166,11 @@ export default function BoardView({ slug, period }: BoardViewProps): ReactNode {
       {history && board !== undefined ? (
         <Suspense fallback={null}>
           <BoardHistoryLazy pageId={board.pageId} title={title} onClose={() => setHistory(false)} />
+        </Suspense>
+      ) : null}
+      {sharing && board !== undefined ? (
+        <Suspense fallback={null}>
+          <EmailWeeklyLazy board={{ pageId: board.pageId, title }} onClose={() => setSharing(false)} />
         </Suspense>
       ) : null}
     </div>

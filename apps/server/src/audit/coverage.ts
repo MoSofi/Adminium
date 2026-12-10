@@ -286,6 +286,19 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'POST /api/v1/api-keys': audited('rbac'), // api-key.create
   'DELETE /api/v1/api-keys/:id': audited('rbac'), // api-key.revoke
 
+  // ── Boards and the Analytics place.
+  'POST /api/v1/pages/:pageId/board-changes/:changeId/undo': audited('rbac'), // page.layout.update | page.delete
+  'POST /api/v1/pages/:pageId/board-changes/:changeId/restore': audited('rbac'), // page.layout.update
+  'POST /api/v1/scheduled-reports/board-preview': auditExempt('reads what a board email would carry to each person; saves and sends nothing'),
+  'POST /api/v1/analytics/overview': audited('rbac'), // page.create
+  'POST /api/v1/analytics/boards': audited('rbac'), // page.create
+  'POST /api/v1/analytics/boards/:pageId/duplicate': audited('rbac'), // page.create
+  'PUT /api/v1/analytics/boards/:pageId/place': audited('rbac'), // page.update
+  'POST /api/v1/analytics/boards/:pageId/figures': audited('rbac'), // page.layout.update
+  'POST /api/v1/analytics/figures/xlsx': auditExempt('writes the table the person already sees into a file for them; changes nothing'),
+  'POST /api/v1/analytics/alerts': audited('rbac'), // automation.create
+  'DELETE /api/v1/analytics/alerts/:id': audited('rbac'), // automation.delete
+
   // The public surface's management routes. Every
   // one of these changes what an anonymous caller can reach, so all of them are
   // audited via `app.rbac.audit` (hence the `rbac` WRITE PATH, not the `system`

@@ -262,7 +262,7 @@ export type Trigger =
       kind: 'figure';
       connectionId: string;
       descriptor: Record<string, unknown>;
-      crosses: 'above' | 'below';
+      crosses: 'above' | 'below' | 'change';
       line: number;
       schedule: Schedule;
       pageId?: string | undefined;

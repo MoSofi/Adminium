@@ -64,7 +64,7 @@ afterAll(() => {
 });
 
 describe('NewRuleModal — the trigger fields', () => {
-  it('offers four events and never names a table in them', () => {
+  it('offers the events, a schedule and a figure, and never names a table in them', () => {
     renderModal();
     expect([...trigger().options].map((option) => option.textContent)).toEqual([
       'When (trigger)',
@@ -72,6 +72,7 @@ describe('NewRuleModal — the trigger fields', () => {
       'A record is updated',
       'A record is deleted',
       'On a schedule',
+      'A figure crosses a line',
     ]);
   });
 

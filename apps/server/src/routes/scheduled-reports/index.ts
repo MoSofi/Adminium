@@ -223,7 +223,13 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
         if (kind === 'table' && request.body.schedule === undefined) throw new ValidationFailedError('A report needs a schedule.', { schedule: null });
         if (kind === 'board') await assertBoardEmail(request, page, recipients, boardOptions);
         else await requireExportGrantForPage(request, page);
-        const schedule = request.body.schedule ?? (await defaultBoardSchedule(meta));
+        // A board email goes out in the business's zone: a day and time picked without one take it.
+        const schedule =
+          request.body.schedule === undefined
+            ? await defaultBoardSchedule(meta)
+            : kind === 'board' && request.body.schedule.timezone === ''
+              ? { ...request.body.schedule, timezone: (await defaultBoardSchedule(meta)).timezone }
+              : request.body.schedule;
         const at = now();
         const row = await reports.create(
           {

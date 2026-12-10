@@ -179,7 +179,8 @@ export default {
       "daily": "Daily at {time}",
       "weekly": "Weekly on {day} at {time}",
       "monthly": "Monthly on day {day} at {time}",
-      "sub": "Trigger · {event}"
+      "sub": "Trigger · {event}",
+      "figure": "When {figure} crosses a line"
     },
     "document": {
       "summary": "Draws a document"
@@ -379,11 +380,19 @@ export default {
       "recordCreated": "A record is created",
       "recordUpdated": "A record is updated",
       "recordDeleted": "A record is deleted",
-      "schedule": "On a schedule"
+      "schedule": "On a schedule",
+      "figure": "A figure crosses a line"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "Search tables…",
-    "tableEmpty": "No matching table"
+    "tableEmpty": "No matching table",
+    "figure": {
+      "board": "Board",
+      "pickBoard": "Pick a board",
+      "card": "Figure",
+      "pick": "Pick a figure",
+      "none": "This board has no single numbers"
+    }
   },
   "logs": {
     "title": "Workflow logs",

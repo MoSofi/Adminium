@@ -48,8 +48,13 @@ function stub(): void {
     if (url === '/api/v1/analytics/boards' && (init?.method ?? 'GET') === 'GET') return ok({ data: { boards, canCreate } });
     if (url === '/api/v1/analytics/boards') return ok({ data: { pageId: 'page_n', slug: 'christmas' } });
     if (url.endsWith('/place')) return ok({ data: { pageId: 'page_w', place: null } });
+    if (url.endsWith('/c1/version')) return ok({ data: { layout: { version: 1, items: [{ i: 'a', widget: 'kpi', x: 0, y: 0, w: 6, h: 3, config: { title: 'Revenue' } }, { i: 'b', widget: 'kpi', x: 6, y: 0, w: 6, h: 3, config: { title: 'Orders' } }] } } });
+    if (url.endsWith('/c1/restore')) return ok({ data: { revision: 5, changeId: 'c3' } });
     if (url.endsWith('/board-changes')) {
-      const changes: BoardChangeView[] = [{ id: 'c1', tool: 'layout', summary: { figures: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], fields: ['moved'] }, userId: 'u', userName: 'Owen Reyes', createdAt: NOW - 12 * 60_000, undoneAt: 0, undo: 'available' }];
+      const changes: BoardChangeView[] = [
+        { id: 'c2', tool: 'add_to_board', summary: { figures: [{ id: 'c', title: 'Orders today' }], fields: ['figure'] }, userId: 'u', userName: 'Owen Reyes', createdAt: NOW - 2 * 60_000, undoneAt: 0, undo: 'available' },
+        { id: 'c1', tool: 'layout', summary: { figures: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], fields: ['moved'] }, userId: 'u', userName: 'Owen Reyes', createdAt: NOW - 12 * 60_000, undoneAt: 0, undo: 'available' },
+      ];
       return ok({ data: { revision: 4, changes } });
     }
     return Promise.resolve(jsonResponse(404, { error: { code: 'NOT_FOUND', message: `no route: ${url}` } }));
@@ -121,7 +126,12 @@ describe('the Boards', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /History/ }));
     const history = await screen.findByTestId('board-history');
     expect(await within(history).findByText('Moved 2 figures')).toBeTruthy();
-    expect(within(history).getByRole('button', { name: 'Restore' })).toBeTruthy();
+    // The newest is the board as it is; any older one can be looked at, then put back as a new version.
+    expect(within(history).getByText('Now')).toBeTruthy();
+    await userEvent.click(within(history).getByRole('button', { name: /Moved 2 figures/ }));
+    expect(await within(history).findByRole('img', { name: 'This version: Revenue, Orders' })).toBeTruthy();
+    await userEvent.click(within(history).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((call) => String(call[0]) === '/api/v1/pages/page_w/board-changes/c1/restore')).toBe(true));
   });
 
   it('says what to do when there are none, with the one button for who may', async () => {

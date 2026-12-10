@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4467 entries. */
+/** `namespace:key` — 4481 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -44,6 +44,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'assistant:automation.chip3',
   'assistant:automation.confirm.title',
   'assistant:automation.placeholder',
+  'assistant:board.region',
   'assistant:button',
   'assistant:buttonTitle',
   'assistant:chip.filtered',
@@ -226,6 +227,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'automations:modal.subtitle',
   'automations:modal.tablePlaceholder',
   'automations:modal.title',
+  'automations:node.trigger.figure',
   'automations:node.trigger.record',
   'automations:notif.body',
   'automations:notif.columnPick',
@@ -341,6 +343,10 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:account.saveFailed',
   'common:account.saved',
   'common:account.twoFactor',
+  'common:analytics.addTo.title',
+  'common:analytics.alert.onBoard',
+  'common:analytics.alert.onOverview',
+  'common:analytics.alert.title',
   'common:analytics.board.breadcrumb',
   'common:analytics.board.gone',
   'common:analytics.board.menu',
@@ -354,6 +360,14 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:analytics.boards.none',
   'common:analytics.boards.show',
   'common:analytics.custom.title',
+  'common:analytics.email.add',
+  'common:analytics.email.addPlaceholder',
+  'common:analytics.email.from',
+  'common:analytics.email.matches',
+  'common:analytics.email.previewAs',
+  'common:analytics.email.remove',
+  'common:analytics.email.title',
+  'common:analytics.history.preview',
   'common:analytics.history.title',
   'common:analytics.overview.none.title',
   'common:analytics.overview.nothing.title',

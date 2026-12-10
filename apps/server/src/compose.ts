@@ -151,6 +151,7 @@ import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
 import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
+import { analyticsAlertsRoutes } from './routes/analytics/alerts.js';
 import { analyticsBoardsRoutes } from './routes/analytics/boards.js';
 import { analyticsOverviewRoutes } from './routes/analytics/overview.js';
 import { analyticsPlaceRoutes } from './routes/analytics/place.js';
@@ -2080,6 +2081,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       : {
           assistant: {
             manager,
+            // A board Milo changed: open screens refetch it, as after a person's own edit.
+            onBoardChanged: (connectionId: string | null) => {
+              columnBlocks.clear();
+              if (!app.hasDecorator('realtime')) return;
+              void pagesRepo(meta)
+                .configVersion()
+                .then((configVersion) => app.realtime.publish('config-changed', 'config-changed', { connectionId, configVersion }))
+                .catch(() => undefined);
+            },
             // The saved connection, else the model the environment selects; the address is checked at the dial.
             // The same connection as a runner, for Anthropic's own tool calls (the job decides when).
             resolveRunner: async () => {
@@ -3538,6 +3548,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(analyticsOverviewRoutes({ meta, manager, onPageChanged: () => { columnBlocks.clear(); } }));
       // Its Boards: every board the person may open, a new empty one, and where each shows.
       await api.register(analyticsBoardsRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
+      // A person's own figure alerts ("Alert me"), apart from managing automations.
+      await api.register(analyticsAlertsRoutes({ meta, manager, onRulesChanged: () => automations.matcher.onRulesChanged() }));
       // The privacy-notice paragraph from the switches: awaiting the owner's legal read.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));

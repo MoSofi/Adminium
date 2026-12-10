@@ -179,7 +179,8 @@ export default {
       "daily": "Chaque jour à {time}",
       "weekly": "Chaque semaine le {day} à {time}",
       "monthly": "Chaque mois le {day} à {time}",
-      "sub": "Déclencheur · {event}"
+      "sub": "Déclencheur · {event}",
+      "figure": "Quand {figure} franchit un seuil"
     },
     "document": {
       "summary": "Génère un document"
@@ -379,11 +380,19 @@ export default {
       "recordCreated": "Un enregistrement est créé",
       "recordUpdated": "Un enregistrement est mis à jour",
       "recordDeleted": "Un enregistrement est supprimé",
-      "schedule": "Selon un calendrier"
+      "schedule": "Selon un calendrier",
+      "figure": "Un chiffre franchit un seuil"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "Rechercher une table…",
-    "tableEmpty": "Aucune table correspondante"
+    "tableEmpty": "Aucune table correspondante",
+    "figure": {
+      "board": "Tableau",
+      "pickBoard": "Choisir un tableau",
+      "card": "Chiffre",
+      "pick": "Choisir un chiffre",
+      "none": "Ce tableau n’a aucun chiffre unique"
+    }
   },
   "logs": {
     "title": "Journaux des flux",

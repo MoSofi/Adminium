@@ -27,7 +27,7 @@ import {
   buttonVariants,
   cn,
 } from '@adminium/ui';
-import { PageDashboard, type FigureFile, type WidgetDataState } from '@adminium/widgets';
+import { PageDashboard, type WidgetDataState } from '@adminium/widgets';
 import type { PageEnvelope } from '@adminium/engine/config';
 
 import { extractBindings } from '../api/pageDocument.js';
@@ -41,7 +41,7 @@ import { OVERVIEW_QUERY_ROOT, overviewQuery, placeQuery, saveOverview, type Anal
 import { appliesOf, figureWindowOf, layoutOf, withItems, withVisitorTiles, withoutVisitorFigures, type LayoutItem } from './overviewBoard.js';
 import { CONTROL } from './PeriodControl.js';
 import { todayIn, type Compare } from './period.js';
-import { downloadFigureExcel } from './figureFile.js';
+import { useFigureMenu } from './figureMenu.js';
 import { PlaceEmpty } from './PlaceEmpty.js';
 
 export interface OverviewProps {
@@ -194,16 +194,19 @@ function Board({ page, period, compare }: { page: PageEnvelope; period: string; 
     return record;
   }, [dashboard, requests, invalid, tooNew]);
   const layout = (page.config as { layout: Parameters<typeof PageDashboard>[0]['layout'] }).layout;
+  // Its figures' own ⋯ items: Alert me (on the automatic board, no board is named), and the Excel file.
+  const figureMenu = useFigureMenu(null);
   return (
+    <>
     <PageDashboard
       layout={layout}
       states={states}
       decorate={(item) => {
         const text = fixedChipText(item);
         const chip = text === null ? undefined : <FixedChip text={text} />;
-        if (item.widget !== 'visitor-tiles') return { ...(chip === undefined ? {} : { chip }), onExcel: excel };
+        if (item.widget !== 'visitor-tiles') return { ...(chip === undefined ? {} : { chip }), ...figureMenu.decorate(item) };
         return {
-          onExcel: excel,
+          ...figureMenu.decorate(item),
           chip: (
             <Link
               to="/analytics"
@@ -218,12 +221,9 @@ function Board({ page, period, compare }: { page: PageEnvelope; period: string; 
         };
       }}
     />
+    {figureMenu.dialog}
+    </>
   );
-}
-
-/** A figure's ⋯ › Download › Excel: written by the server. */
-function excel(file: FigureFile): void {
-  downloadFigureExcel(file).catch((error: unknown) => console.warn('[analytics] Excel download failed', error));
 }
 
 /** Counting began today, in the business's zone: the day nobody has come yet. */

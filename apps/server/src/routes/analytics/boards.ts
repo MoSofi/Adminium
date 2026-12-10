@@ -6,6 +6,7 @@
  *   POST /api/v1/analytics/boards                     { title, connectionId? }: a new, empty board, kept in the place
  *   PUT  /api/v1/analytics/boards/:pageId/place       { place: 'analytics' | null }: show it in the place, or in Pages
  *   POST /api/v1/analytics/boards/:pageId/figures     a figure's card ("Add to a board"), put at the bottom
+ *   POST /api/v1/analytics/boards/:pageId/duplicate  { title }: a new board with the same cards, in the place
  *   POST /api/v1/analytics/figures/xlsx                a figure's table as an Excel workbook (its ⋯ › Download)
  *
  * A board shows in one place in the rail: the Analytics place (`place: 'analytics'`, out of the menu groups) or
@@ -228,10 +229,32 @@ export function analyticsBoardsRoutes(deps: AnalyticsBoardsDeps): FastifyPluginA
         const item = { i: `f-${randomBytes(6).toString('hex')}`, widget, x: 0, y, w, h, config: { ...request.body.config, title, binding: binding.data } };
         const layout = { ...board.layout, items: [...board.layout.items, item] };
         // Kept in the board's history beside Milo's changes, under a tool name of its own: it shows there, and can be put back.
-        const saved = await saveBoardChange(meta, { board, layout, userId, tool: 'add_to_board', summary: { figures: [{ id: item.i, title }], fields: ['figure'] }, at: app.rbac.now() });
+        const saved = await saveBoardChange(meta, { board, layout, userId, tool: 'add_to_board', summary: { figures: [{ id: item.i, title }], fields: ['figure'] }, at: app.rbac.now(), audit: false });
         if (!saved.ok) throw saved.code === 'BOARD_GONE' ? new NotFoundError(saved.message, { pageId: page.id }) : new ConflictError(saved.message, 'PAGE_CHANGED', { pageId: page.id });
+        await app.rbac.audit(request, {
+          category: 'data',
+          action: 'page.layout.update',
+          ...(page.connectionId === null ? {} : { connectionId: page.connectionId }),
+          changes: { after: { pageId: page.id, tool: 'add_to_board', changeId: saved.change.id } },
+        });
         await configChanged(app, deps, page.connectionId);
         return { data: { pageId: page.id, slug: page.slug, instanceId: item.i } };
+      },
+    );
+
+    // "Duplicate": a new board with the same cards, kept in the place, for who may make pages.
+    app.post(
+      '/analytics/boards/:pageId/duplicate',
+      { preHandler: [app.requireAuth], schema: { params: z.object({ pageId: z.string().min(1).max(64) }), body: z.object({ title: z.string().trim().min(1).max(120) }), response: { 200: createdReply } } },
+      async (request) => {
+        if (!(await request.can(PAGES_MANAGE))) throw new ForbiddenError('You may not make boards.', 'FORBIDDEN', { permission: PAGES_MANAGE });
+        const page = await pages.findById(request.params.pageId);
+        if (page === null || page.type !== 'page-dashboard' || !page.isEnabled) throw new NotFoundError('No such board.', { pageId: request.params.pageId });
+        const board = boardOf(page);
+        if ('refused' in board) throw new ValidationFailedError(board.refused, { pageId: page.id });
+        const { title } = request.body;
+        const copy = await createPlaceBoard(app, request, deps, { connectionId: page.connectionId, title, slugBase: slugOf(title), layout: board.layout, place: 'analytics' });
+        return { data: { pageId: copy.id, slug: copy.slug } };
       },
     );
 

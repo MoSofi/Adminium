@@ -127,6 +127,7 @@ export function AnalyticsPlace(): ReactNode {
                     <BoardViewLazy
                       key={search.board}
                       slug={search.board}
+                      openHistory={search.history === '1'}
                       period={
                         <PeriodControl
                           period={period}

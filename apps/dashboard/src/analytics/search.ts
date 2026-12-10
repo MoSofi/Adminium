@@ -21,6 +21,8 @@ export interface AnalyticsSearch {
   compare?: Exclude<Compare, 'prior'> | undefined;
   connection?: string | undefined;
   board?: string | undefined;
+  /** The board's History opens over it (a link from a change Milo cannot undo). */
+  history?: '1' | undefined;
 }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
@@ -38,6 +40,7 @@ export function validateAnalyticsSearch(search: Record<string, unknown>): Analyt
     ...(compare === 'prior' ? {} : { compare }),
     ...(connection === undefined ? {} : { connection }),
     ...(board === undefined ? {} : { board }),
+    ...(board !== undefined && search['history'] === '1' ? { history: '1' as const } : {}),
   };
 }
 

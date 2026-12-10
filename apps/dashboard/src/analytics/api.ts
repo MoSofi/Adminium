@@ -117,3 +117,116 @@ export function boardChangesQuery(pageId: string) {
 export async function undoBoardChange(pageId: string, changeId: string): Promise<void> {
   await api.post(`/api/v1/pages/${encodeURIComponent(pageId)}/board-changes/${encodeURIComponent(changeId)}/undo`, {});
 }
+
+export interface FigureAlert {
+  id: string;
+  title: string;
+  connectionId: string;
+  crosses: 'above' | 'below' | 'change';
+  line: number;
+  everyMinutes: number;
+  by: { notice: boolean; email: boolean };
+  pageId: string | null;
+  widgetId: string | null;
+  enabled: boolean;
+  paused: string | null;
+  createdAt: number;
+}
+
+export interface NewFigureAlert {
+  title: string;
+  connectionId: string;
+  descriptor: Record<string, unknown>;
+  crosses: 'above' | 'below' | 'change';
+  line: number;
+  everyMinutes: 15 | 60 | 1440;
+  by: { notice: boolean; email: boolean };
+  pageId?: string | undefined;
+  widgetId?: string | undefined;
+}
+
+export const ALERTS_QUERY_KEY = ['analytics', 'alerts'] as const;
+
+/** A person's own figure alert, in their name. */
+export async function createFigureAlert(alert: NewFigureAlert): Promise<FigureAlert> {
+  return (await api.post<{ data: FigureAlert }>('/api/v1/analytics/alerts', alert)).data;
+}
+
+/** A board as it was right after one change (History › a version), read-only. */
+export function boardVersionQuery(pageId: string, changeId: string) {
+  return queryOptions({
+    queryKey: ['analytics', 'board-version', pageId, changeId] as const,
+    queryFn: async () =>
+      (await api.get<{ data: { layout: { items?: { i: string; widget: string; x: number; y: number; w: number; h: number; config?: { title?: unknown } }[] } } }>(
+        `/api/v1/pages/${encodeURIComponent(pageId)}/board-changes/${encodeURIComponent(changeId)}/version`,
+      )).data.layout,
+  });
+}
+
+/** Puts a version back as a new one ("Restore"). */
+export async function restoreBoardVersion(pageId: string, changeId: string): Promise<void> {
+  await api.post(`/api/v1/pages/${encodeURIComponent(pageId)}/board-changes/${encodeURIComponent(changeId)}/restore`, {});
+}
+
+/** A new board with the same cards, kept in the place. */
+export async function duplicateBoard(pageId: string, title: string): Promise<{ pageId: string; slug: string }> {
+  return (await api.post<{ data: { pageId: string; slug: string } }>(`/api/v1/analytics/boards/${encodeURIComponent(pageId)}/duplicate`, { title })).data;
+}
+
+/** What a board email carries to each person, read under their own access, before anything is saved. */
+export interface BoardEmailPreview {
+  pageId: string;
+  figures: { id: string; title: string }[];
+  recipients: {
+    userId: string;
+    name: string | null;
+    state: 'all' | 'some' | 'none' | 'no-board' | 'gone';
+    shown: string[];
+    leftOut: string[];
+    /** Only in the asker's own row: another person's figures are theirs. */
+    values?: Record<string, { value: number | null; deltaPct: number | null }>;
+  }[];
+}
+
+export function boardEmailPreviewQuery(pageId: string, recipients: readonly string[]) {
+  return queryOptions({
+    queryKey: ['analytics', 'board-email-preview', pageId, recipients.join(',')] as const,
+    enabled: recipients.length > 0,
+    retry: false,
+    queryFn: async () => (await api.post<{ data: BoardEmailPreview }>('/api/v1/scheduled-reports/board-preview', { pageId, recipients: [...recipients] })).data,
+  });
+}
+
+/** Colleagues by name, for a recipient picker. */
+export function peopleNamedQuery(q: string) {
+  return queryOptions({
+    queryKey: ['analytics', 'people', q] as const,
+    staleTime: 60_000,
+    queryFn: async () => (await api.get<{ people: { id: string; name: string; sample: boolean }[] }>(`/api/v1/people?limit=8&q=${encodeURIComponent(q)}`)).people,
+  });
+}
+
+/** Starts the board email: weekly, to staff; listed in Scheduled reports. An empty zone is the business's. */
+export async function startBoardEmail(input: { pageId: string; name: string; recipients: string[]; dayOfWeek: number; time: string }): Promise<void> {
+  await api.post('/api/v1/scheduled-reports', {
+    pageId: input.pageId,
+    name: input.name,
+    kind: 'board',
+    recipients: input.recipients,
+    schedule: { frequency: 'weekly', dayOfWeek: input.dayOfWeek, time: input.time, timezone: '' },
+  });
+}
+
+/** A figure to put on a board: its card, size and configuration with the figure's `binding`. */
+export interface BoardFigure {
+  title: string;
+  widget: string;
+  w: number;
+  h: number;
+  config: Record<string, unknown>;
+}
+
+/** Puts a figure on a board, at its bottom. */
+export async function addFigureToBoard(pageId: string, figure: BoardFigure): Promise<{ pageId: string; slug: string; instanceId: string }> {
+  return (await api.post<{ data: { pageId: string; slug: string; instanceId: string } }>(`/api/v1/analytics/boards/${encodeURIComponent(pageId)}/figures`, figure)).data;
+}

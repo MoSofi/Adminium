@@ -50,6 +50,7 @@ import { watchesFor } from '../api.js';
 import type { Sources } from '../api.js';
 import type { Graph, RecordEvent, Trigger } from '../model/graph.js';
 import { ACTION_STEPS } from '../model/vocabulary.js';
+import { FigurePick, lineOf, type FigureChoice } from './FigurePick.js';
 
 export interface NewRuleSubmission {
   name: string;
@@ -77,15 +78,16 @@ const EVENT_WORD: Record<RecordEvent, { key: string; fallback: string }> = {
 };
 
 /** What the first dropdown offers: the event, never the table. */
-type TriggerKind = RecordEvent | 'schedule';
+type TriggerKind = RecordEvent | 'schedule' | 'figure';
 
-const KINDS: TriggerKind[] = [...EVENTS, 'schedule'];
+const KINDS: TriggerKind[] = [...EVENTS, 'schedule', 'figure'];
 
 const KIND_LABEL: Record<TriggerKind, { key: string; fallback: string }> = {
   created: { key: 'automations:modal.trigger.recordCreated', fallback: 'A record is created' },
   updated: { key: 'automations:modal.trigger.recordUpdated', fallback: 'A record is updated' },
   deleted: { key: 'automations:modal.trigger.recordDeleted', fallback: 'A record is deleted' },
   schedule: { key: 'automations:modal.trigger.schedule', fallback: 'On a schedule' },
+  figure: { key: 'automations:modal.trigger.figure', fallback: 'A figure crosses a line' },
 };
 
 const EMAIL_LABEL = { key: 'automations:pick.email', fallback: 'Send email' } as const;
@@ -100,7 +102,21 @@ const ACTION_LABEL: Record<string, { key: string; fallback: string }> = {
 };
 
 /** The two controls, back into one trigger. `tableValue` is `<cnx>|<table>`. */
-function buildTrigger(kind: TriggerKind, tableValue: string, sources: Sources | null): Trigger | null {
+function buildTrigger(kind: TriggerKind, tableValue: string, sources: Sources | null, watched: { figure: FigureChoice | null; crosses: 'above' | 'below' | 'change'; line: string }): Trigger | null {
+  if (kind === 'figure') {
+    const line = lineOf(watched.line, watched.crosses);
+    if (watched.figure === null || line === null) return null;
+    return {
+      kind: 'figure',
+      connectionId: watched.figure.connectionId,
+      descriptor: watched.figure.descriptor,
+      crosses: watched.crosses,
+      line,
+      schedule: { kind: 'interval', everyMinutes: '15' },
+      pageId: watched.figure.pageId,
+      widgetId: watched.figure.widgetId,
+    };
+  }
   if (kind === 'schedule') {
     return {
       kind: 'schedule',
@@ -130,14 +146,20 @@ export function NewRuleModal({ open, sources, onClose, onCreate, onDone }: NewRu
   const [kind, setKind] = useState<TriggerKind | ''>('');
   // Kept across a change of event: created → updated is the same table.
   const [tableValue, setTableValue] = useState('');
+  // A figure kind: its board, its card, the side and the line.
+  const [figurePage, setFigurePage] = useState('');
+  const [figure, setFigure] = useState<FigureChoice | null>(null);
+  const [crosses, setCrosses] = useState<'above' | 'below' | 'change'>('above');
+  const [line, setLine] = useState('');
   const [actionKey, setActionKey] = useState('email');
   const [enable, setEnable] = useState(true);
   const [done, setDone] = useState<{ enabled: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const several = (sources?.connections.length ?? 0) > 1;
-  const needsTable = kind !== '' && kind !== 'schedule';
-  const ready = name.trim() !== '' && kind !== '' && (!needsTable || tableValue !== '');
+  const needsTable = kind !== '' && kind !== 'schedule' && kind !== 'figure';
+  const figureReady = kind !== 'figure' || (figure !== null && lineOf(line, crosses) !== null);
+  const ready = name.trim() !== '' && kind !== '' && (!needsTable || tableValue !== '') && figureReady;
   const Check = automationIcon('check');
   const Plus = automationIcon('plus');
   const Workflow = automationIcon('workflow');
@@ -147,13 +169,16 @@ export function NewRuleModal({ open, sources, onClose, onCreate, onDone }: NewRu
     setName('');
     setKind('');
     setTableValue('');
+    setFigurePage('');
+    setFigure(null);
+    setLine('');
     setEnable(true);
     onClose();
   };
 
   async function submit(): Promise<void> {
     if (kind === '') return;
-    const trigger = buildTrigger(kind, tableValue, sources);
+    const trigger = buildTrigger(kind, tableValue, sources, { figure, crosses, line });
     if (trigger === null || name.trim() === '') return;
     const definition = ACTION_STEPS.find((step) => step.key === actionKey) ?? ACTION_STEPS[0];
     if (definition === undefined) return;
@@ -164,7 +189,9 @@ export function NewRuleModal({ open, sources, onClose, onCreate, onDone }: NewRu
           id: 'n1',
           kind: 'trigger',
           title:
-            trigger.kind !== 'record'
+            trigger.kind === 'figure'
+              ? t('automations:node.trigger.figure', 'When {figure} crosses a line', { figure: figure?.title ?? '' })
+              : trigger.kind !== 'record'
               ? t('automations:trig.schedule', 'On a schedule')
               : t('automations:node.trigger.record', 'When a record is {event} in {table}', {
                   event: t(EVENT_WORD[trigger.event].key, EVENT_WORD[trigger.event].fallback),
@@ -245,6 +272,19 @@ export function NewRuleModal({ open, sources, onClose, onCreate, onDone }: NewRu
                 ))}
               </Select>
             </label>
+
+            {kind === 'figure' ? (
+              <FigurePick
+                pageId={figurePage}
+                onPage={setFigurePage}
+                figure={figure}
+                onFigure={setFigure}
+                crosses={crosses}
+                onCrosses={setCrosses}
+                line={line}
+                onLine={setLine}
+              />
+            ) : null}
 
             {needsTable ? (
               <div data-testid="new-rule-table">

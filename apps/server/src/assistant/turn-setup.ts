@@ -49,6 +49,8 @@ export interface TurnSetupInput {
   addOns?: (() => Promise<AssistantAddOn[]>) | undefined;
   /** What is installed where; see {@link AssistantToolDeps.installs}. */
   installs?: (() => Promise<AddOnInstalls>) | undefined;
+  /** A tool changed a board; see {@link AssistantToolDeps.onBoardChanged}. */
+  onBoardChanged?: ((connectionId: string | null) => void) | undefined;
 }
 
 export interface TurnSetup {
@@ -111,6 +113,7 @@ export async function toolDepsFor(input: TurnSetupInput): Promise<AssistantToolD
     host: input.host,
     ...(input.addOns === undefined ? {} : { addOns: input.addOns }),
     ...(input.installs === undefined ? {} : { installs: input.installs }),
+    ...(input.onBoardChanged === undefined ? {} : { onBoardChanged: input.onBoardChanged }),
   };
 }
 

@@ -36,7 +36,7 @@ import { resolveSource } from '../../widget-data/compiler.js';
 import { readDescriptorAs } from '../../widget-data/read-as.js';
 import { visitorFiguresOf } from '../../widget-data/visitor-figures.js';
 import { dataPageOf } from '../data-page.js';
-import type { AssistantTool, AssistantToolDeps, AssistantToolOutcome } from '../types.js';
+import type { AssistantBoardChange, AssistantTool, AssistantToolDeps, AssistantToolOutcome } from '../types.js';
 import { viewOrError } from './schema.js';
 
 type LayoutItem = PageLayout['items'][number];
@@ -140,9 +140,15 @@ function describe(board: Board): Record<string, unknown> {
 
 const figureOf = (board: Board, id: string): LayoutItem | undefined => board.layout.items.find((item) => item.i === id);
 
+/** The card under the answer: which board, what changed, and the change to undo. */
+function changeCard(page: Page, change: BoardChange): AssistantBoardChange {
+  return { pageId: page.id, slug: page.slug, title: page.title, changeId: change.id, tool: change.tool, summary: { figures: [...change.summary.figures], fields: [...change.summary.fields] } };
+}
+
 /** The board after a change, and the change's id for its Undo. */
 function changed(board: Board, page: Page, change: BoardChange, layout: PageLayout): AssistantToolOutcome {
   return {
+    boardChange: changeCard(page, change),
     result: {
       ...describe({ ...board, page, layout }),
       change: { id: change.id, tool: change.tool, summary: change.summary, undo: 'Undo is offered on the card for a day, while nobody changes the board after it.' },
@@ -153,6 +159,7 @@ function changed(board: Board, page: Page, change: BoardChange, layout: PageLayo
 async function save(deps: AssistantToolDeps, board: Board, layout: PageLayout, tool: string, summary: BoardChangeSummary): Promise<AssistantToolOutcome> {
   const saved = await saveBoardChange(deps.meta, { board, layout, userId: deps.userId as string, tool, summary, at: Date.now() });
   if (!saved.ok) return fail(saved.code, saved.message);
+  deps.onBoardChanged?.(saved.page.connectionId);
   return changed(board, saved.page, saved.change, layout);
 }
 
@@ -286,7 +293,9 @@ export const makeBoardTool: AssistantTool = {
     );
     await seedPageGrants(deps.meta, page);
     const change = await recordBoardMade(deps.meta, { page, userId: deps.userId, summary: { figures: [], fields: ['board'] }, at });
+    deps.onBoardChanged?.(page.connectionId);
     return {
+      boardChange: changeCard(page, change),
       result: {
         board: { id: page.id, title: page.title, path: `/p/${page.slug}`, revision: page.revision },
         figures: [],

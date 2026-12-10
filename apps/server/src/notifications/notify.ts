@@ -89,6 +89,11 @@ export interface NotifyOptions {
    * the app, marked silent, and its email is held until the hours end.
    */
   urgent?: boolean | undefined;
+  /**
+   * How this one notice goes, said by the person themselves for it (their own figure alert: a notice, an email, or
+   * both): it stands in for their settings for this kind of notice.
+   */
+  channels?: { inApp: boolean; email: boolean } | undefined;
 }
 
 /**
@@ -125,7 +130,8 @@ export async function notify(
   input: CreateNotificationInput,
   opts: NotifyOptions = {},
 ): Promise<Notification | null> {
-  const channels = await notificationPrefsRepo(meta).channelsFor(input.userId, input.kind);
+  const prefs = await notificationPrefsRepo(meta).channelsFor(input.userId, input.kind);
+  const channels = opts.channels === undefined ? prefs : { ...prefs, ...opts.channels };
   // In the person's quiet hours: the notice is there to be read, quietly, and its email waits for the hours to end.
   const held = await heldUntil(meta, input.userId, input.kind, opts.at ?? Date.now(), opts).catch(() => null);
 
@@ -143,7 +149,7 @@ export async function notify(
     await deliverEmail(meta, input, opts, held, place);
   }
 
-  if ((opts.respectPrefs ?? true) && !channels.inApp) return null;
+  if (((opts.respectPrefs ?? true) || opts.channels !== undefined) && !channels.inApp) return null;
 
   const row = await notificationsRepo(meta).create(input, opts.at);
   opts.hub?.publish(notificationsChannel(row.userId), NOTIFICATION_CREATED_EVENT, {

@@ -2300,7 +2300,11 @@ export const automationFigureTriggerSchema = z.object({
   connectionId: z.string().min(1),
   /** The figure: a `single-metric` (or `metric+delta`) query descriptor, as a card binds it. */
   descriptor: z.record(z.string(), z.unknown()),
-  crosses: z.enum(['above', 'below']),
+  /**
+   * `above` / `below`: the figure comes over or under `line`. `change`: the figure moved by `line` percent or more
+   * against the period before (up or down), its descriptor a `metric+delta`.
+   */
+  crosses: z.enum(['above', 'below', 'change']),
   line: z.number().finite(),
   schedule: automationFigureScheduleSchema,
   /** The board and card it was set on, for the way back; absent when set elsewhere. */
@@ -2537,6 +2541,11 @@ export const automationActionSchema = z.discriminatedUnion('kind', [
       .optional(),
     /** Told at once, also in the person's quiet hours. */
     urgent: z.boolean().optional(),
+    /**
+     * How each person is told: in Adminium and/or by email. Absent: as each person's own notification settings say.
+     * A person's own figure alert says it (their notice, their email, or both).
+     */
+    by: z.object({ notice: z.boolean(), email: z.boolean() }).optional(),
   }),
   z.object({
     kind: z.literal('record.create'),

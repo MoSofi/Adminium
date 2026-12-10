@@ -34,7 +34,10 @@ import { appSectionsOf, bootstrapQuery } from '../app/bootstrap.js';
 import { hrefForPage } from '../app/links.js';
 import { getI18nInstance, t } from '../i18n/t.js';
 import { BOARDS_QUERY_KEY, boardsQuery, createBoard, moveBoard, type BoardSummary } from './api.js';
+import { whenText } from './boardWords.js';
 import { PlaceEmpty } from './PlaceEmpty.js';
+
+export { whenText };
 
 const BoardHistoryLazy = lazy(() => import('./BoardHistory.js'));
 
@@ -49,19 +52,6 @@ function locale(): string {
   return getI18nInstance()?.language ?? 'en-US';
 }
 
-/** "2 hours ago", "yesterday", "28 Nov". */
-export function whenText(at: number, now: number, lang: string): string {
-  const minutes = Math.round((now - at) / 60_000);
-  const relative = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-  if (minutes < 1) return relative.format(0, 'minute');
-  if (minutes < 60) return relative.format(-minutes, 'minute');
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return relative.format(-hours, 'hour');
-  const days = Math.round(hours / 24);
-  if (days < 2) return relative.format(-1, 'day');
-  const sameYear = new Date(at).getUTCFullYear() === new Date(now).getUTCFullYear();
-  return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).format(at);
-}
 
 /** The card's line under its name: how many figures, and its last change or where it came from. */
 export function boardLine(board: BoardSummary, appName: string | null, now: number, lang: string): string {
