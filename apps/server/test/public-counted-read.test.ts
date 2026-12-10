@@ -306,6 +306,60 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     await h.meta.db.deleteFrom('adminium_view_days').execute();
   });
 
+  it.skipIf(!available)('remembers a visitor after a yes on the app\'s own host, never without one, and keeps the screens they saw', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    const settings = settingsRepo(h.meta);
+    // The install's own pages are elsewhere: the customer side's host is not one of them.
+    await settings.set('system.publicOrigin', 'https://admin.studio.example');
+    const remembering = trackingWith(['views', 'appScreens', 'perVisitor'], Date.now() - 60_000);
+    await settings.set('analytics.tracking', remembering);
+    await flush();
+    const page = { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME, 'content-type': 'application/json' };
+    let at = 0;
+    const answer = (groups: Record<string, string>, opts: { host?: string; door?: string } = {}) => {
+      at += 1;
+      const host = opts.host ?? 'shop.example';
+      return served.composed.app.inject({
+        method: 'POST',
+        url: '/x/choice',
+        remoteAddress: `10.13.0.${String(at)}`,
+        headers: { ...page, host, origin: `http://${host}` },
+        payload: { door: opts.door ?? 'app:studio', groups },
+      });
+    };
+    const cookieOf = (res: { headers: Record<string, unknown> }, name: string): string | undefined =>
+      ([] as string[]).concat((res.headers['set-cookie'] as string | string[] | undefined) ?? []).find((one) => new RegExp(`^${name}=[A-Za-z0-9_.-]+;`).test(one))?.split(';')[0];
+
+    // No yes to being remembered, a host no surface of the app answers, another app's door: no visitor cookie.
+    for (const said of [await answer({ measure: 'yes' }), await answer({ remember: 'no' }), await answer({ remember: 'yes' }, { host: 'gone.example' }), await answer({ remember: 'yes' }, { host: 'other.example' }), await answer({ remember: 'yes' }, { door: 'app:elsewhere' })]) {
+      expect(said.statusCode, said.body).toBe(200);
+      expect(cookieOf(said, 'adm_v')).toBeUndefined();
+    }
+
+    // A yes on the app's own host: the visitor cookie, and the screens they see are kept on them.
+    const yes = await answer({ measure: 'yes', remember: 'yes' });
+    expect(yes.statusCode, yes.body).toBe(200);
+    const visitor = cookieOf(yes, 'adm_v');
+    expect(visitor).toBeDefined();
+    const cookie = `${cookieOf(yes, 'adm_choice')!}; ${visitor!}`;
+    const seen = await served.composed.app.inject({ method: 'POST', url: '/x/m', remoteAddress: '10.13.1.1', headers: { ...page, cookie }, payload: { door: 'app:studio', screen: 'book' } });
+    expect(seen.statusCode, seen.body).toBe(204);
+    // Without the visitor cookie a screen counts, and is kept on nobody.
+    const unknown = await served.composed.app.inject({ method: 'POST', url: '/x/m', remoteAddress: '10.13.1.2', headers: { ...page, cookie: cookieOf(yes, 'adm_choice')! }, payload: { door: 'app:studio', screen: 'visits' } });
+    expect(unknown.statusCode, unknown.body).toBe(204);
+    await flush();
+    const visits = await h.meta.db.selectFrom('adminium_visits').select(['kind', 'thing']).execute();
+    expect(visits).toEqual([{ kind: 'app-screen', thing: 'book' }]);
+    expect((await h.meta.db.selectFrom('adminium_visitors').select('host').execute()).map((row) => row.host)).toEqual(['shop.example']);
+
+    // Remembering turned off at the app's door alone: what was kept there goes.
+    await settings.set('analytics.tracking', { ...remembering, doors: { 'app:studio': { perVisitor: { on: false } } } });
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_visits').selectAll().execute()).toEqual([]);
+    await h.meta.db.deleteFrom('adminium_visitors').execute();
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+  });
+
   it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {
     await h.meta.db.deleteFrom('adminium_view_days').execute();
     await settingsRepo(h.meta).set('analytics.tracking', trackingWith([], null));

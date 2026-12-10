@@ -350,6 +350,49 @@ describe('the view counter', () => {
     expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0, visitors: 0, activity: 0 });
   });
 
+  it('keeps the visits of an app\'s customer side, and drops an app\'s door\'s once it stops remembering visitors', async () => {
+    let tracking = trackingWith(['views', 'perVisitor', 'appScreens'], T0);
+    const asked: boolean[][] = [];
+    const views = createViewCounter({
+      add: async (count) => void written.push(count),
+      addVisits: async (list) => {
+        visits.push(...list);
+        return list.length;
+      },
+      dropAppVisits: async (offered) => void asked.push([offered('app:shop'), offered('app:desk')]),
+      zoneOf: async () => 'UTC',
+      readTracking: async () => tracking,
+      visitorOf: () => ({ id: 'v'.repeat(64), saidYesAt: T0, wordingVersion: 'w-0' }),
+      now: () => at,
+    });
+    await views.refresh();
+    views.count({ installId: INSTALL, kind: 'app-screen', thing: 'book', door: 'app:shop', request: req('198.51.100.1') });
+    views.count({ installId: INSTALL, kind: 'row-view', thing: '7', place: 'products', door: 'app:shop', request: req('198.51.100.1') });
+    // A site's page keeps no visit yet.
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: req('198.51.100.1') });
+    await views.flush();
+    expect(visits.map((one) => [one.kind, one.thing])).toEqual([
+      ['app-screen', 'book'],
+      ['row-view', '7'],
+    ]);
+    // Apps' doors are checked after the setting is first taken, then only when it changes.
+    expect(asked).toEqual([[true, true]]);
+    await views.flush();
+    expect(asked).toEqual([[true, true]]);
+    tracking = { ...tracking, doors: { 'app:shop': { perVisitor: { on: false } } } };
+    at += LEVEL_FRESH_MS;
+    await views.flush();
+    expect(asked).toEqual([
+      [true, true],
+      [false, true],
+    ]);
+    // Remembering off everywhere: every visitor goes another way, and apps' doors are not asked again.
+    tracking = trackingWith(['views'], T0);
+    at += LEVEL_FRESH_MS;
+    await views.flush();
+    expect(asked).toHaveLength(2);
+  });
+
   it('counts a site\'s page at the site\'s own door, never with no door, never as a visit, and not where that site is off', async () => {
     level = 'visitor';
     const views = counter({ visitor: 'v'.repeat(64) });

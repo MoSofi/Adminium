@@ -6,14 +6,14 @@
  * to the doors (`counter`, `visitors`), the pages' HTML (`arrivals`), the privacy routes (`counter`) and the
  * scheduler ({@link registerCountingSchedules}).
  */
-import { connectionTenantConfig, customerActivityRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, customerActivityRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type DoorKey, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
 import { createChoices, type Choices } from './choice.js';
-import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
-import { rollMonths } from './months.js';
+import { APP_KINDS, createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
+import { doorOfThing, rollMonths } from './months.js';
 import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
 
@@ -95,6 +95,17 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     // Going down from "Per visitor", once more at this process's next flush; or, at one place alone, its visits.
     dropVisitors: () => kept.deleteAll(),
     dropDoorVisits: (door) => kept.deleteVisitsOfKinds(kindsOfDoor(door)),
+    // An app's door no longer remembering visitors: the visits kept of its installs go (an install removed since, too).
+    dropAppVisits: async (offered) => {
+      const doorOf = doorOfThing(meta);
+      const gone: string[] = [];
+      for (const installId of await kept.installsWithVisits(APP_KINDS)) {
+        const door = await doorOf(installId, 'app-screen');
+        // Not '' it is the install's app's door (`app:<key>`).
+        if (door === '' || !offered(door as DoorKey)) gone.push(installId);
+      }
+      await kept.deleteVisitsOfKinds(APP_KINDS, gone);
+    },
     zoneOf: zoneOfInstall(meta, now),
     readTracking: () => settings.get('analytics.tracking'),
     readNoticeReady: () => privacyNoticeReady(meta),

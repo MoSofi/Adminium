@@ -49,6 +49,8 @@ import { deriveKey } from '../config/secrets.js';
 import { storedPublicOrigin } from '../email/door-reach.js';
 import { loadOverrideMap } from '../i18n/server-i18n.js';
 import { normalizeHost } from '../security/csrf.js';
+import { addressOfMapping, customerSurfaceOf } from '../surfaces/customer-surfaces.js';
+import type { SurfaceSettings } from '../surfaces/settings.js';
 import type { TrackingLevel } from './level.js';
 
 /** The cookie's name on an https address, and on a plain-http one. */
@@ -232,7 +234,8 @@ export function clearVisitorCookie(request: Pick<FastifyRequest, 'protocol'>, re
  * Whether the request is on one of the install's own addresses: the public
  * address's host, or a host mapped to the add-on pages. Anything else (a
  * host an app's side is mapped to, a name the server merely answers on) is
- * no page of Adminium's own, and asks nothing.
+ * no page of Adminium's own, and asks nothing here; an app's customer side
+ * asks on its own host with its own banner ({@link appSurfaceHost}).
  */
 export async function ownPagesHost(meta: MetaDb, request: Pick<FastifyRequest, 'host'>): Promise<boolean> {
   const host = normalizeHost(request.host);
@@ -240,6 +243,22 @@ export async function ownPagesHost(meta: MetaDb, request: Pick<FastifyRequest, '
   if (origin !== null && normalizeHost(new URL(origin).host) === host) return true;
   const pageHosts = await settingsRepo(meta).get('surfaces.pageHosts');
   return Object.keys(pageHosts).some((mapped) => normalizeHost(mapped) === host);
+}
+
+/**
+ * Whether the request is on a host mapped to a customer surface of the app a
+ * door names (`app:<key>`), a surface the install still has: where that app's
+ * own customer side asks its visitors (`POST /x/choice`), and so where a yes to
+ * being remembered may make the visitor cookie. Any other door, and a host the
+ * server merely answers on, is not.
+ */
+export function appSurfaceHost(settings: SurfaceSettings | null | undefined, door: string, host: string | undefined): boolean {
+  if (settings === null || settings === undefined || !door.startsWith('app:') || host === undefined || host === '') return false;
+  const key = door.slice('app:'.length);
+  const wanted = normalizeHost(host);
+  return Object.entries(settings.domains).some(
+    ([mapped, target]) => target.side === 'customer' && target.appKey === key && normalizeHost(mapped) === wanted && customerSurfaceOf(settings, addressOfMapping(settings, target), target.surface) !== null,
+  );
 }
 
 /** The banner's language for a page's language tag: that one of the eight, else English. */

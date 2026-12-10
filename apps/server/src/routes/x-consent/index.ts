@@ -11,7 +11,8 @@
  *
  * `/x/choice` keeps the answers in the signed `adm_choice` cookie (`views/choice.ts`) and counts each answer in the
  * wording ledger by the version of the group's words it was given to: never a row per visitor. A "yes" to
- * being remembered also makes the visitor cookie, under the same rules as `POST /x/consent/visit`; a "no" to it
+ * being remembered also makes the visitor cookie, under the same rules as `POST /x/consent/visit` but on one more
+ * kind of host: for an app's door, a host one of that app's customer surfaces answers; a "no" to it
  * deletes the visitor and their visits and clears that cookie, as withdrawing does.
  *
  * "No" is never sent here: it is kept in the visitor's browser alone.
@@ -64,7 +65,7 @@ import { isKnownBot, isPrefetch } from '../../views/bots.js';
 import { appendCookie, choiceBlockOf, setChoiceCookie, storedChoiceOf, versionsOf, visitorChoiceOf, type Choices, type StoredChoice } from '../../views/choice.js';
 import type { TrackingLevel } from '../../views/level.js';
 import type { TrackingSnapshot } from '../../views/signals.js';
-import { bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, setVisitorCookieValue, visitorProofOf, visitorSince } from '../../views/visitor.js';
+import { appSurfaceHost, bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, setVisitorCookieValue, visitorProofOf, visitorSince } from '../../views/visitor.js';
 import type { ViewCounter } from '../../views/counter.js';
 import { xDoorHeaders } from '../x-door/headers.js';
 import { createMeasure, MEASURE_BODY_MAX, type MeasureDeps } from './measure.js';
@@ -218,6 +219,11 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
         return { state: 'ok', ...block, held, since, awaitingLegalRead: VISIT_WORDING_AWAITS_LEGAL_READ, ...words };
       });
 
+      // Where a yes to being remembered makes the visitor cookie: the install's own pages, or a host one of the app's
+      // customer surfaces answers when the door is that app's (its own customer side asks there).
+      const rememberedHere = async (request: FastifyRequest, door: DoorKey): Promise<boolean> =>
+        (await ownPagesHost(meta, request)) || appSurfaceHost(await request.server.surfaceSettings?.read(), door, request.host);
+
       app.post('/x/choice', { config, schema: { hide: true, body: choiceBody } }, async (request, reply) => {
         if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });
         if (!wider(request.ip)) return reply.status(429).send({ state: 'too-many' });
@@ -246,7 +252,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
           const proof = visitorProofOf(deps.key, request);
           if (proof !== null) await visitors.forget(proof.id);
           clearVisitorCookie(request, reply);
-        } else if (remember === 'yes' && snap.offered('perVisitor', door) && (await formsReach(meta, deps, request)).state === 'reachable' && (await ownPagesHost(meta, request))) {
+        } else if (remember === 'yes' && snap.offered('perVisitor', door) && (await formsReach(meta, deps, request)).state === 'reachable' && (await rememberedHere(request, door))) {
           const already = visitorProofOf(deps.key, request);
           if (already === null || (await visitors.find(already.id)) === null) {
             const banner = await bannerWords(meta, bannerLocaleOf(request.body.language));
