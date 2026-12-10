@@ -54,9 +54,12 @@ import { isRowLimited } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ForbiddenError, ValidationFailedError } from '../../errors.js';
+import { formsReach, type FormsReachFacts } from '../../forms/reach.js';
+import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { VIEW_KINDS, type ViewKind } from '../../views/counter.js';
 import { trackingSnapshot } from '../../views/signals.js';
+import { nameThings, type ThingNameDeps } from '../../views/thing-names.js';
 
 /**
  * The Analytics grant. Its catalog row, its role key (`analytics.view`) and
@@ -89,6 +92,17 @@ const visitorsQuery = z.object({
 
 export const analyticsVisitorsReply = z.object({
   data: z.object({
+    /**
+     * What each thing in `tops` is called (a page's title, a form's name, a counted row's own name as this reader reads
+     * it), and each install's name, its site's name and the names its counted rows are shown under; null wherever no
+     * name was found (`views/thing-names.ts`).
+     */
+    named: z.object({
+      things: z.array(z.object({ kind: z.enum(VIEW_KINDS), installId: z.string(), thing: z.string(), place: z.string(), name: z.string().nullable() })),
+      installs: z.array(z.object({ installId: z.string(), name: z.string().nullable(), site: z.string().nullable(), counted: z.array(z.object({ place: z.string(), label: z.string() })) })),
+    }),
+    /** Whether strangers can reach this server at all, as the forms door answers it (nothing is counted while they cannot); null where the server was not told how to check. */
+    reach: z.enum(REACHABILITY_STATES).nullable(),
     from: z.string(),
     to: z.string(),
     /** When counting was last turned on from Off; null when it never was. */
@@ -142,6 +156,10 @@ export interface AnalyticsVisitorsDeps {
   meta: MetaDb;
   /** Absent: the server's own ({@link readsCountedTable}). */
   tableKindCheck?: TableKindCheck | undefined;
+  /** How each kind of thing is named; absent, only an app's screens are (by their own name). */
+  names?: Omit<ThingNameDeps, 'meta'> | undefined;
+  /** The facts the forms door's reach answer reads; absent, `reach` is null. */
+  reach?: FormsReachFacts | undefined;
 }
 
 const KINDS: ReadonlySet<string> = new Set(VIEW_KINDS);
@@ -233,6 +251,9 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
           installs.push({ installId, key: found?.row.manifestKey ?? null, kind: kind === 'app' || kind === 'add-on' ? kind : null });
         }
 
+        const named = await nameThings({ meta, ...deps.names }, request, tops);
+        const reach = deps.reach === undefined ? null : (await formsReach(meta, deps.reach, request)).state;
+
         const settings = settingsRepo(meta);
         const [tracking, countingSince] = await Promise.all([settings.get('analytics.tracking'), settings.get('privacy.countingSince')]);
         const held = trackingSnapshot(tracking);
@@ -240,6 +261,8 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
 
         return {
           data: {
+            named,
+            reach,
             from,
             to,
             countingSince,

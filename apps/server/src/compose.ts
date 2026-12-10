@@ -153,6 +153,7 @@ import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
+import { thingNameSources } from './views/thing-names.js';
 import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
@@ -3523,7 +3524,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));
       // Every install's counts at once, for the Analytics place (plan 89 V0).
-      await api.register(analyticsVisitorsRoutes({ meta }));
+      await api.register(
+        analyticsVisitorsRoutes({
+          meta,
+          // Each thing listed by its own name, and whether strangers can reach this server at all.
+          names: thingNameSources({ landing: landingCatalog, forms: formsCatalog, surfaces: () => installedApps.current(), data: (connectionId) => manager.data(connectionId) }),
+          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+        }),
+      );
       // What is counted, read and changed with a typed sentence per lowering (plan 89 C3).
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsActivityRoutes({ meta }));

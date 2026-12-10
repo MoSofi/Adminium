@@ -109,6 +109,12 @@ for (const engine of META_ENGINES) {
       expect(data.tops.filter((one) => one.kind === 'form-opened')).toEqual([{ kind: 'form-opened', installId, thing: 'signup', place: '', views: 8 }]);
       expect(data.installs).toEqual(expect.arrayContaining([{ installId, key: 'visited', kind: 'app' }, { installId: GONE, key: null, kind: null }]));
       expect(data.left).toEqual([]);
+      // No live page or form by these keys: nothing is named, and the install by its manifest's name.
+      expect(data.named.things.filter((one) => one.installId === installId && one.kind === 'page').map((one) => one.name)).toEqual([null, null, null]);
+      expect(data.named.installs).toEqual(expect.arrayContaining([{ installId, name: 'Visited', site: null, counted: [] }, { installId: GONE, name: null, site: null, counted: [] }]));
+      // A server with no public address: strangers cannot reach it, so nothing is counted.
+      expect(data.reach).not.toBe('reachable');
+      expect(data.reach).not.toBeNull();
       expect(data.measures.map((one) => one.id)).toContain('views');
       expect(data.measures).toHaveLength(13);
     });
@@ -136,6 +142,14 @@ for (const engine of META_ENGINES) {
       ]);
       expect(data.totals).toEqual([{ kind: 'row-view', views: 5 }]);
       expect(data.left).toEqual([{ installId, kind: 'row-view', place: WIDE, reason: 'no-read' }]);
+      // A looked-at row is named by its own label column; a key with no row names nothing.
+      await s.rows(`INSERT INTO ${notes.split('.').map((part) => `"${part}"`).join('.')} (id, title) VALUES (5, 'Rye loaf')`);
+      const named = await read(s, 'owner', 'from=2026-12-01&to=2026-12-02&kind=row-view');
+      expect(named.named.things).toEqual([
+        { kind: 'row-view', installId, thing: '5', place: notes, name: 'Rye loaf' },
+        { kind: 'row-view', installId, thing: WIDE, place: notes, name: null },
+      ]);
+      expect(named.named.installs).toEqual([{ installId, name: 'Visited', site: null, counted: [] }]);
       // Where visitors came from to rows of a kind with a table left out is not told.
       await viewFacetsRepo(handle.meta).add([{ installId, kind: 'row-view', door: 'app:visited', day: '2026-12-01', dim: 'source', value: 'google', views: 4 }]);
       expect((await read(s, 'owner', 'from=2026-12-01&to=2026-12-02&kind=row-view')).breakdowns).toEqual([]);

@@ -158642,7 +158642,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "analytics"
               ]
             },
             "in": "path",
@@ -158785,7 +158786,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "analytics"
               ]
             },
             "in": "query",
@@ -158987,7 +158989,8 @@
                       "mailDoor",
                       "x",
                       "xChat",
-                      "xConnect"
+                      "xConnect",
+                      "analytics"
                     ]
                   },
                   "key": {
@@ -159137,7 +159140,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "analytics"
               ]
             },
             "in": "query",
@@ -159291,7 +159295,8 @@
                             "mailDoor",
                             "x",
                             "xChat",
-                            "xConnect"
+                            "xConnect",
+                            "analytics"
                           ]
                         },
                         "key": {
@@ -160824,6 +160829,130 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "named": {
+                          "type": "object",
+                          "properties": {
+                            "things": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "page",
+                                      "form-page",
+                                      "form-opened",
+                                      "form-sent",
+                                      "site-page",
+                                      "row-view",
+                                      "app-screen"
+                                    ]
+                                  },
+                                  "installId": {
+                                    "type": "string"
+                                  },
+                                  "thing": {
+                                    "type": "string"
+                                  },
+                                  "place": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "installId",
+                                  "thing",
+                                  "place",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "installs": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "installId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "site": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "counted": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "place": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "place",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "installId",
+                                  "name",
+                                  "site",
+                                  "counted"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "things",
+                            "installs"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "reach": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "operator-off",
+                                "network-off",
+                                "desktop",
+                                "not-set",
+                                "this-computer",
+                                "private-network",
+                                "dot-local",
+                                "not-https",
+                                "proxy-hidden",
+                                "reachable"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "from": {
                           "type": "string"
                         },
@@ -161166,6 +161295,8 @@
                         }
                       },
                       "required": [
+                        "named",
+                        "reach",
                         "from",
                         "to",
                         "countingSince",
