@@ -17,14 +17,16 @@
  *   the connection goes back to the pool. A connection that cannot be put back
  *   is killed, so the pool drops it rather than hand it on with a limit.
  * - **SQLite:** no limit. `better-sqlite3` has no interrupt; the heavy figures
- *   are refused before they run instead (N5), and the rest keep the caps they
- *   had (the group cap, the percentile scan's cap).
+ *   (cohorts, funnels, a percentile read by the scan) are refused before they
+ *   run over more than {@link SQLITE_FIGURE_ROWS_MAX} rows instead (N5,
+ *   {@link capSqliteFigure}), and the rest keep the caps they had (the group
+ *   cap, the percentile scan's cap).
  *
  * A statement stopped by its limit is "This figure took too long"
  * (`FIGURE_TOO_SLOW`), never the driver's words, and nothing is cached for it.
  */
 
-import { MysqlAdapter, PostgresAdapter, sql, type Compilable, type CompiledQuery, type Kysely } from 'kysely';
+import { MysqlAdapter, PostgresAdapter, SqliteAdapter, sql, type Compilable, type CompiledQuery, type Kysely } from 'kysely';
 
 import { AppError } from '../errors.js';
 
@@ -166,4 +168,34 @@ export async function readFigure<DB>(
 /** `analytics.queryMs`, or the default when it cannot be read. */
 export async function figureLimitOf(settings: { get(key: 'analytics.queryMs'): Promise<number> }): Promise<number> {
   return settings.get('analytics.queryMs').catch(() => FIGURE_LIMIT_DEFAULT_MS);
+}
+
+/** The most rows a heavy figure reads on a SQLite source (N5): above it, "This figure needs a bigger database". */
+export const SQLITE_FIGURE_ROWS_MAX = 200_000;
+
+/** A heavy figure refused on a SQLite source: it would hold the whole server while it ran (N5). */
+export class FigureNeedsBiggerDatabaseError extends AppError {
+  override readonly name = 'FigureNeedsBiggerDatabaseError';
+  constructor(rowsMax: number) {
+    super(422, 'FIGURE_NEEDS_BIGGER_DATABASE', 'This figure needs a bigger database.', { rowsMax });
+  }
+}
+
+/**
+ * Refuse a heavy figure on a SQLite source whose tables hold more than
+ * `rowsMax` rows between them. SQLite runs on this process's only thread and
+ * cannot be stopped, so the rows are counted first, each count itself stopped
+ * past the limit (`select 1 … limit max + 1`: a few milliseconds whatever the
+ * table's size). Nothing on PostgreSQL or MySQL, which the time limit stops.
+ * The engine is the driver's own, as for {@link withFigureLimit}.
+ */
+export async function capSqliteFigure<DB>(db: Kysely<DB>, tableIds: readonly string[], rowsMax = SQLITE_FIGURE_ROWS_MAX): Promise<void> {
+  const pool = db as unknown as Kysely<Record<string, never>>;
+  if (!(pool.getExecutor().adapter instanceof SqliteAdapter)) return;
+  let rows = 0;
+  for (const id of new Set(tableIds)) {
+    const counted = await sql<{ n: number | bigint }>`select count(*) as n from (select 1 from ${sql.table(id)} limit ${sql.lit(rowsMax + 1 - rows)}) as capped`.execute(pool);
+    rows += Number(counted.rows[0]?.n ?? 0);
+    if (rows > rowsMax) throw new FigureNeedsBiggerDatabaseError(rowsMax);
+  }
 }

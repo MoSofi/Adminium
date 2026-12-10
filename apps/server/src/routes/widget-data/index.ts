@@ -56,8 +56,9 @@ import { answerTeamFigures, type ShapedTeam } from '../../widget-data/team-figur
 import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
-import { figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
+import { capSqliteFigure, figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
 import { answerVisitorFigures } from '../../widget-data/visitor-figures.js';
+import { answerCohort } from '../../widget-data/cohorts.js';
 import { readsCountedTable } from '../analytics/visitors.js';
 import {
   linkFiltersBody,
@@ -384,6 +385,32 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         return { result: result.shaped, cached: false };
       }
 
+      /*
+       * Who comes back: the source's rows by the period of their first date,
+       * and the share seen again in a return table (`widget-data/cohorts.ts`).
+       * Over the rows this reader reaches of both tables; kept until either
+       * is written to.
+       */
+      if (descriptor.kind === 'cohort') {
+        const { db, dialect } = await manager.data(connectionId);
+        const tenant = await connectionTenantConfig(deps.meta, connectionId);
+        const { shaped, tables } = await answerCohort({
+          descriptor,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          timezone: tenant?.timezone ?? undefined,
+          now: deps.now?.() ?? new Date(),
+          reach: rowsCtx,
+          canReadTable: (tableId) => request.can(`table:${connectionId}:${tableId}:read`),
+          limitMs: await figureLimit(request),
+        });
+        cache.set(key, shaped as unknown as ShapedPayload, connectionId, table.id, [...tables, ...(rowsCtx === null ? [] : [table.id, ...tables].flatMap((id) => rowTestTables(view.model, id)))]);
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
       // Resolved here rather than in the compiler: whether each reached table
       // may be read is a question about THIS caller. A refused lookup degrades
       // to null + `_masked` rather than failing the widget (the CRUD rule).
@@ -431,6 +458,8 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         ...(rowsCtx === null ? {} : { rowTestFor }),
       });
 
+      // A percentile read by the scan on SQLite: refused above the heavy figures' rows (N5), as it cannot be stopped.
+      if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);
       const startedAt = Date.now();
       // The figure's own statements under its time limit (`widget-data/time-limit.ts`): stopped, it is "took too long", and nothing is kept.
       const read = await readFigure(db, await figureLimit(request), compiled);

@@ -666,7 +666,7 @@ function compareWithOf(window: QueryDescriptor['window'], params: Record<string,
 /** This process's own zone: what a zone-less timestamp column holds (`crud/write-values.ts`). */
 const serverZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-type Ref = ReturnType<DynamicModule<SourceDatabase>['ref']>;
+export type Ref = ReturnType<DynamicModule<SourceDatabase>['ref']>;
 
 /**
  * An hour or day bucket on the venue's clock, as `YYYY-MM-DD HH:MM:SS` text,
@@ -750,6 +750,30 @@ function bucketRange(bounds: { start: Date; end: Date | null } | null, now: Date
     from: new Date((bounds?.start.getTime() ?? now.getTime() - OPEN_RANGE_BACK_MS) - day),
     to: new Date((bounds?.end?.getTime() ?? now.getTime() + OPEN_RANGE_AHEAD_MS) + day),
   };
+}
+
+/**
+ * A row's period (a week or longer) on the venue's calendar, cut exactly as a
+ * figure's time bucket is: on the venue's clock where the connection names a
+ * zone other than UTC (and the column keeps times), else as a plain bucket.
+ * Cohorts and funnels over rows group by it (`cohorts.ts`, `funnels.ts`).
+ * Read it back with {@link periodDayOf}.
+ */
+export function periodBucketExpr(dialect: Dialect, ref: Ref, column: ResolvedColumn, unit: 'week' | 'month', timezone: string | undefined, range: { from: Date; to: Date }): RawBuilder<unknown> {
+  const venueZone = timezone !== undefined && timezone !== 'UTC' && column.logicalType !== 'date' ? timezone : null;
+  return venueZone === null ? bucketExpr(dialect, ref, unit, column) : venueBucketExpr(dialect, ref, column, unit, venueZone, range);
+}
+
+/** The first day of a period {@link periodBucketExpr} cut, `YYYY-MM-DD`, however the engine hands it back; null for none. */
+export function periodDayOf(value: unknown): string | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : null;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  return null;
+}
+
+/** The venue's day an instant falls on, `YYYY-MM-DD`. */
+export function venueDayOf(instant: Date, timezone: string): string {
+  return venueClock(instant, timezone).day;
 }
 
 /**
@@ -1298,6 +1322,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   }
   if (descriptor.kind === 'visitor-figures' || descriptor.visitors !== undefined) {
     reject('`visitors` belongs to a `visitor-figures` binding, answered from the visitor counts, not compiled into a query.', { kind: descriptor.kind });
+  }
+  if (descriptor.kind === 'cohort' || descriptor.cohort !== undefined) {
+    reject('`cohort` belongs to a `cohort` binding, read by its own two statements (`widget-data/cohorts.ts`).', { kind: descriptor.kind });
   }
   if (descriptor.counts !== undefined && descriptor.shape !== 'record-list') {
     reject('`counts` sits beside the rows of a "record-list".', { shape: descriptor.shape });

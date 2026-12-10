@@ -232,7 +232,8 @@ export const leaveFiguresSchema = z
  *
  * - 1 (or no `v`): everything before plan 89;
  * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
- *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`.
+ *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`,
+ *   `kind: 'cohort'`.
  */
 export const DESCRIPTOR_VERSION = 2;
 
@@ -251,7 +252,7 @@ export const queryDescriptorSchema = z.object({
    * read without the word it does not know.
    */
   v: z.number().int().min(1).max(99).optional(),
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -423,6 +424,23 @@ export const queryDescriptorSchema = z.object({
    *   (the page's period control); `compare` or `compareParam`.
    */
   visitors: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'cohort'` — who comes back: the rows of `source` (customers, say)
+   * grouped by the week or month of their first date, and in each later
+   * period the share of them (or how many) with a row in a return table
+   * (orders) that links to them. Answered as a `matrix` (`rowKeys` the
+   * cohorts' first days, `colKeys` `M0…`/`W0…`, `null` where a period has
+   * not come yet). Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/cohorts.ts`), not here: a browser only passes it on.
+   *
+   * - `first`: the date column of `source` a row's cohort is read from;
+   * - `returns`: `{ table, link, date }` — the return table, its column that
+   *   links to `source`, and its date column;
+   * - `unit`: `week` or `month` (`month` when absent); `periods`: 2–12 (12);
+   * - `value`: `percent` (of the cohort, the default) or `count`.
+   */
+  cohort: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type QueryDescriptor = z.infer<typeof queryDescriptorSchema>;
