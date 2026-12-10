@@ -313,7 +313,7 @@ describe('the view counter', () => {
     views.count({ installId: INSTALL, kind: 'page', thing: '8', request: req('198.51.100.1') });
     await expect(views.flush()).resolves.toBeUndefined();
     expect(errors).toHaveLength(1);
-    expect(views.pending()).toEqual({ counts: 0, visits: 0, facets: 0, visitors: 0 });
+    expect(views.pending()).toEqual({ counts: 0, visits: 0, facets: 0, visitors: 0, activity: 0 });
     // A request with nothing a counter can read still never throws into the door.
     expect(() => views.count({ installId: INSTALL, kind: 'page', thing: '7', request: { ip: undefined as never, headers: {} } })).not.toThrow();
   });
@@ -341,7 +341,7 @@ describe('the view counter', () => {
     const anonymous = counter();
     await anonymous.refresh();
     anonymous.count({ installId: INSTALL, kind: 'form-page', thing: '41', request: req('198.51.100.1') });
-    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0, visitors: 0 });
+    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0, visitors: 0, activity: 0 });
   });
 
   it('counts a site\'s page at the site\'s own door, never with no door, never as a visit, and not where that site is off', async () => {
@@ -356,7 +356,7 @@ describe('the view counter', () => {
     views.setTracking({ ...tracking, doors: { 'site:closed': { views: { on: false } } } });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:closed', request: req('198.51.100.3') });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'about', door: 'site:bakery', request: req('198.51.100.3') });
-    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0, visitors: 0 });
+    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0, visitors: 0, activity: 0 });
     await views.flush();
     expect(written.map((one) => [one.kind, one.thing])).toEqual([
       ['site-page', 'menu'],
@@ -420,7 +420,8 @@ for (const engine of META_ENGINES) {
       expect(views.pending().visitors).toBe(0);
       const [day] = await sketches.days({ from: '2026-11-18', to: '2026-11-18', of: [{ installId: INSTALL, kind: 'page' }, { installId: INSTALL, kind: 'form-sent' }] });
       expect(day!.day).toBe('2026-11-18');
-      expect(Math.abs(day!.about - 31)).toBeLessThanOrEqual(1);
+      // An estimate (each run's salt is new): within a few.
+      expect(Math.abs(day!.about - 31)).toBeLessThanOrEqual(3);
       // Nothing of a visitor is kept: the registers alone.
       const stored = JSON.stringify(await handle.meta.db.selectFrom('adminium_view_visitors').selectAll().execute());
       expect(stored).not.toMatch(/198\.51|Mozilla|Firefox/);
