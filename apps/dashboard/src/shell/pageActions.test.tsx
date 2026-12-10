@@ -5,7 +5,8 @@
  * from deep inside the routed outlet lands in the HEADER's DOM (not merely
  * somewhere on the page), that the subtitle reaches the header as a value, and
  * that both clear when the publishing page unmounts — the leak that would
- * otherwise show one page's controls on the next.
+ * otherwise show one page's controls on the next — handing a title back to the
+ * publisher before it rather than to nothing.
  */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -19,6 +20,7 @@ import {
   usePageAssistantHandlers,
   usePageAssistantHandlersRef,
   usePageSubtitle,
+  usePageTitle,
 } from './PageActionsProvider.js';
 
 /** Stands in for the Topbar: the slot plus a subtitle read from the channel. */
@@ -79,6 +81,44 @@ describe('page actions channel', () => {
 
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
     await waitFor(() => expect(screen.queryByText('public.tickets')).toBeNull());
+  });
+
+  it('gives a title back to the publisher before it when the newer one goes, never to nothing', async () => {
+    // An add-on's host names its page; the add-on's own loading screen names itself inside it, then makes way for
+    // the editor. Cleared by whichever went last, the top bar fell back to the shell's "Home".
+    function Title() {
+      return <output data-testid="title">{usePageTitle() ?? 'Home'}</output>;
+    }
+    function Page({ step }: { step: 'loading' | 'open' | 'gone' }) {
+      return (
+        <>
+          <PageActions title="Landing pages" />
+          {step === 'loading' ? <PageActions title="Page" /> : null}
+          {step === 'open' ? <PageActions title="Our story" /> : null}
+        </>
+      );
+    }
+    const { rerender } = render(
+      <PageActionsProvider>
+        <Title />
+        <Page step="loading" />
+      </PageActionsProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('title').textContent).toBe('Page'));
+    rerender(
+      <PageActionsProvider>
+        <Title />
+        <Page step="open" />
+      </PageActionsProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('title').textContent).toBe('Our story'));
+    rerender(
+      <PageActionsProvider>
+        <Title />
+        <Page step="gone" />
+      </PageActionsProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('title').textContent).toBe('Landing pages'));
   });
 
   it('is inert outside a provider, so a page renders standalone in tests', () => {

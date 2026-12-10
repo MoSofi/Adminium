@@ -25,7 +25,7 @@
  * One publisher per page: a second live `<PageActions>` overwrites the first's
  * subtitle and portals into the same container.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@adminium/ui';
 
@@ -149,16 +149,35 @@ interface PageActionsChannel {
   container: HTMLElement | null;
   setContainer: (element: HTMLElement | null) => void;
   subtitle: string | null;
-  setSubtitle: (subtitle: string | null) => void;
   title: string | null;
-  setTitle: (title: string | null) => void;
   documentTitle: string | null;
-  setDocumentTitle: (documentTitle: string | null) => void;
   backTo: string | null;
-  setBackTo: (backTo: string | null) => void;
+  /** A publisher's value for a field (null withdraws it); see {@link PublishedField}. Stable for the provider's life. */
+  publish: (field: PublishedField, publisher: symbol, value: string | null) => void;
   /** Mount point beside the topbar h1 for a page's title chip; null until the slot mounts. */
   titleContainer: HTMLElement | null;
   setTitleContainer: (element: HTMLElement | null) => void;
+}
+
+/**
+ * The texts a page publishes to the topbar. Each keeps its publishers in the
+ * order they began, and shows the newest still mounted: when one goes, the one
+ * before it shows again. (A field cleared by whichever publisher went last
+ * once let an add-on's loading screen leave its page reading "Home".)
+ */
+type PublishedField = 'subtitle' | 'title' | 'documentTitle' | 'backTo';
+const NOTHING_PUBLISHED: Record<PublishedField, string | null> = { subtitle: null, title: null, documentTitle: null, backTo: null };
+
+/** One publisher's value for a field while it is mounted: updated in place, withdrawn when it goes or stops naming one. */
+function usePublished(publish: PageActionsChannel['publish'] | undefined, field: PublishedField, value: string | undefined): void {
+  const [publisher] = useState(() => Symbol(field));
+  useEffect(() => {
+    if (publish === undefined) return undefined;
+    return () => publish(field, publisher, null);
+  }, [publish, field, publisher]);
+  useEffect(() => {
+    publish?.(field, publisher, value ?? null);
+  }, [publish, field, publisher, value]);
 }
 
 const PageActionsContext = createContext<PageActionsChannel | null>(null);
@@ -166,10 +185,19 @@ const PageActionsContext = createContext<PageActionsChannel | null>(null);
 /** Wraps the Topbar + routed outlet pair so the slot and its publishers share a channel. */
 export function PageActionsProvider({ children }: { children: ReactNode }) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
-  const [subtitle, setSubtitle] = useState<string | null>(null);
-  const [title, setTitle] = useState<string | null>(null);
-  const [documentTitle, setDocumentTitle] = useState<string | null>(null);
-  const [backTo, setBackTo] = useState<string | null>(null);
+  const [shown, setShown] = useState<Record<PublishedField, string | null>>(NOTHING_PUBLISHED);
+  const publishers = useRef<Record<PublishedField, { publisher: symbol; value: string }[]>>({ subtitle: [], title: [], documentTitle: [], backTo: [] });
+  const publish = useCallback((field: PublishedField, publisher: symbol, value: string | null) => {
+    const list = publishers.current[field];
+    const at = list.findIndex((one) => one.publisher === publisher);
+    if (value === null) {
+      if (at >= 0) list.splice(at, 1);
+    } else if (at >= 0) list[at] = { publisher, value };
+    else list.push({ publisher, value });
+    const next = list.at(-1)?.value ?? null;
+    setShown((before) => (before[field] === next ? before : { ...before, [field]: next }));
+  }, []);
+  const { subtitle, title, documentTitle, backTo } = shown;
   const [titleContainer, setTitleContainer] = useState<HTMLElement | null>(null);
   const assistant = useRef<AssistantStore | null>(null);
   assistant.current ??= createAssistantStore();
@@ -180,17 +208,14 @@ export function PageActionsProvider({ children }: { children: ReactNode }) {
       container,
       setContainer,
       subtitle,
-      setSubtitle,
       title,
-      setTitle,
       documentTitle,
-      setDocumentTitle,
       backTo,
-      setBackTo,
+      publish,
       titleContainer,
       setTitleContainer,
     }),
-    [assistantStore, container, subtitle, title, documentTitle, backTo, titleContainer],
+    [assistantStore, container, subtitle, title, documentTitle, backTo, publish, titleContainer],
   );
   return <PageActionsContext.Provider value={value}>{children}</PageActionsContext.Provider>;
 }
@@ -362,39 +387,17 @@ export function PageActions({
   children,
 }: PageActionsProps): ReactNode {
   const channel = useContext(PageActionsContext);
-  const setSubtitle = channel?.setSubtitle;
-  const setTitle = channel?.setTitle;
-  const setChannelDocumentTitle = channel?.setDocumentTitle;
-  const setBackTo = channel?.setBackTo;
+  const publish = channel?.publish;
 
-  useEffect(() => {
-    if (setSubtitle === undefined || subtitle === undefined) return;
-    setSubtitle(subtitle);
-    // Clearing on unmount is what stops one page's subtitle bleeding onto the
-    // next: React runs every destroy before any create in the same commit, so a
-    // route swap clears then republishes rather than the reverse.
-    return () => setSubtitle(null);
-  }, [setSubtitle, subtitle]);
-
-  // Same publish-and-clear contract as the subtitle, for the same reason: a
-  // stale title or back arrow surviving a route change is worse than none.
-  useEffect(() => {
-    if (setTitle === undefined || title === undefined) return;
-    setTitle(title);
-    return () => setTitle(null);
-  }, [setTitle, title]);
-
-  useEffect(() => {
-    if (setChannelDocumentTitle === undefined || documentTitle === undefined) return;
-    setChannelDocumentTitle(documentTitle);
-    return () => setChannelDocumentTitle(null);
-  }, [setChannelDocumentTitle, documentTitle]);
-
-  useEffect(() => {
-    if (setBackTo === undefined || backTo === undefined) return;
-    setBackTo(backTo);
-    return () => setBackTo(null);
-  }, [setBackTo, backTo]);
+  // Withdrawing on unmount is what stops one page's texts bleeding onto the
+  // next: React runs every destroy before any create in the same commit, so a
+  // route swap withdraws then republishes rather than the reverse. A
+  // publisher that goes gives the field back to the one before it (an add-on
+  // page's own state publishing inside its host's title), never to nothing.
+  usePublished(publish, 'subtitle', subtitle);
+  usePublished(publish, 'title', title);
+  usePublished(publish, 'documentTitle', documentTitle);
+  usePublished(publish, 'backTo', backTo);
 
   // By VALUE: a caller builds these objects as it renders, and an effect keyed on their identity
   // would publish on every render of the page.
