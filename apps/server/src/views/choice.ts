@@ -91,7 +91,8 @@ export function readChoiceValue(key: Buffer, value: string): StoredChoice | null
   if (dot < 1) return null;
   const body = value.slice(0, dot);
   const mac = Buffer.from(value.slice(dot + 1), 'base64url');
-  if (mac.length !== MAC_BYTES || !timingSafeEqual(mac, macOf(key, body))) return null;
+  // Only the MAC's own spelling: a base64 text's last character may carry bits a decoder never reads.
+  if (mac.length !== MAC_BYTES || mac.toString('base64url') !== value.slice(dot + 1) || !timingSafeEqual(mac, macOf(key, body))) return null;
   let json: unknown;
   try {
     json = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));

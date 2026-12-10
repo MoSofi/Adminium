@@ -167,7 +167,9 @@ for (const engine of META_ENGINES) {
       const days = await viewLedgerRepo(s.meta).days({ from: today, to: today });
       expect(days.filter((one) => one.group === 'measure').reduce((sum, one) => ({ yes: sum.yes + one.yes, no: sum.no + one.no }), { yes: 0, no: 0 })).toEqual({ yes: 1, no: 1 });
       // A cookie this server did not sign says nothing.
-      expect((await ask(`${CHOICE_COOKIE_PLAIN}=${cookie.split('=')[1]!.replace(/.$/, 'A')}`)).json()).toMatchObject({ said: {}, ask: ['measure'] });
+      // (The first character of its MAC changed: a base64 text's last character may carry bits no decoder reads.)
+      const forged = cookie.split('=')[1]!.replace(/\.(.)/, (_, first: string) => `.${first === 'A' ? 'B' : 'A'}`);
+      expect((await ask(`${CHOICE_COOKIE_PLAIN}=${forged}`)).json()).toMatchObject({ said: {}, ask: ['measure'] });
       expect((await s.app.inject({ method: 'GET', url: '/x/choice?door=nowhere', headers: { host: HOST } })).statusCode).toBe(422);
     });
 

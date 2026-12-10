@@ -60,6 +60,10 @@ describe('the choice cookie', () => {
     const changed = Buffer.from(body, 'base64url').toString('utf8').replace('"n"', '"y"');
     expect(readChoiceValue(KEY, `${Buffer.from(changed).toString('base64url')}.${mac}`)).toBeNull();
     expect(readChoiceValue(KEY, `${body}.${mac.slice(0, -2)}`)).toBeNull();
+    // The same MAC bits spelt otherwise (a last character's unread bits set) is not the MAC.
+    const last = 'AQgw'.indexOf(mac.slice(-1)) === -1 ? mac.slice(-1) : String.fromCharCode(mac.charCodeAt(mac.length - 1) + 1);
+    expect(Buffer.from(`${mac.slice(0, -1)}${last}`, 'base64url')).toEqual(Buffer.from(mac, 'base64url'));
+    expect(readChoiceValue(KEY, `${body}.${mac.slice(0, -1)}${last}`)).toBeNull();
     expect(readChoiceValue(KEY, 'x'.repeat(700))).toBeNull();
     expect(readChoiceValue(KEY, 'no-dot-here')).toBeNull();
     // Signed, but of another shape.
