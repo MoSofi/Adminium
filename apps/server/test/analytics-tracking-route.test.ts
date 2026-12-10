@@ -232,7 +232,8 @@ for (const engine of META_ENGINES) {
       expect(first.words).toBeUndefined();
       const worded = (await s.app.inject({ method: 'GET', url: '/x/choice?door=pages&language=de-DE', remoteAddress: '203.0.113.7', headers: { host: HOST } })).json() as Doc;
       if (VISIT_WORDING_AWAITS_LEGAL_READ) expect(worded.words).toBeUndefined();
-      else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: null });
+      // With them, the privacy notice's address the measures above were allowed by, for the banner's link.
+      else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: 'https://www.meridian.example/privacy' });
       expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'ask' });
       expect(JSON.stringify(first)).not.toMatch(/"id"/);
       const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>
