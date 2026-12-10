@@ -514,6 +514,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/landing/:addOn/draft': rows('all', 'Sends the model no row. It is told the live forms the person may read every row of, by name and key, and a link to a page is kept only for a person who reads every page; a person held to some rows is told of none.'),
   'GET /api/v1/landing/:addOn/forms': rows('all', 'Lists the live forms of each forms table the person reads every row of; a table they are held to some rows of is left out.'),
   'GET /api/v1/landing/:addOn/funnels/:key/rule': rows('all', 'Reads one funnel row as the system, refused to a person held to some funnels; the rule is meta, not a source row.'),
+  'GET /api/v1/landing/:addOn/visits': rows('whole', 'Counts per day of a site\'s pages under the analytics grant, of a counted table\'s rows only for a reader of that table whole, of the add-on\'s own pages\' clicks only for a reader of every page; no row is read out.'),
+  'GET /api/v1/landing/:addOn/visits/steps': rows('whole', 'Names a counted table\'s most seen rows only to a reader of that table whole, through the columns they read, and the add-on\'s own pages\' counted names only to a reader of every page; a table or pages they are held to some rows of are left out.'),
   'GET /api/v1/landing/page-format': noRows('Which landing pages add-ons write version 1 and which apps read pages the old way, from the installed manifests, the served contracts and a count of reads kept in memory: no source row.'),
   'GET /api/v1/landing/live-pages': rows('all', 'Lists the live pages of each pages table the person reads every row of; a table they are held to some rows of is left out.'),
   // --- /leads

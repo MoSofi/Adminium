@@ -201,6 +201,7 @@ import { sitesStudioRoutes } from './routes/sites-studio/index.js';
 import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
+import { landingVisitsRoutes } from './routes/landing/visits.js';
 import { createLedgerRuntime } from './ledgers/registry.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
@@ -5120,6 +5121,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalog: formsCatalog,
           endings: landingEndings,
           ai: { connections: opts.landingSeams?.drafts ?? aiConnections, offHere: chatAiOffHere(() => false, env.ADMINIUM_AI_OPERATOR_SCOPE ?? null, (connectionId) => aiConnections.isOperator(connectionId)) },
+        }),
+      );
+      // Its funnels' visit steps: a site's pages, product views and counted clicks, per day (`routes/landing/visits.ts`).
+      await api.register(
+        landingVisitsRoutes({
+          meta,
+          installs: () => addOnInstalls.fresh(),
+          catalog: landingCatalog,
+          siteApps: () => installedApps.current().flatMap((one) => (one.site === true && one.side === 'customer' ? [one.appKey] : [])),
+          names: thingNameSources({ landing: landingCatalog, forms: formsCatalog, surfaces: () => installedApps.current(), data: (connectionId) => manager.data(connectionId) }),
         }),
       );
     },
