@@ -44,6 +44,7 @@ import { isDateColumn } from './relative-time.js';
 import { isSlackWebhookUrl, WEBHOOKS_OFF } from './actions/webhook.js';
 import { linkTargetOf, personSource, personalInputs, type StepAnswer } from './add-on-steps.js';
 import { isAddressColumn, parseRelated, relatedTarget, relatedUses, type RelatedRef } from './related.js';
+import { figureDescriptorOf, figureSourceName, triggerTableOf } from './trigger-table.js';
 
 /** Every node, branch children included, in walk order. */
 export function flattenNodes(graph: AutomationGraph): AutomationNode[] {
@@ -708,6 +709,12 @@ export function resolveRule(
       }
     }
     for (const condition of trigger.when ?? []) checkCondition(condition, table, ctx, 'The trigger');
+  } else if (trigger.kind === 'figure') {
+    // A figure is a number, not a record: its table is read for the number only, and a step has no record to act on.
+    figureDescriptorOf(trigger);
+    const source = figureSourceName(trigger);
+    if (source === null) throw new ValidationFailedError('The figure names no table.', { descriptor: trigger.descriptor });
+    tableOrThrow(ctx, source, 'The figure');
   } else if (trigger.forEach !== undefined) {
     table = tableOrThrow(ctx, trigger.forEach.table, 'The schedule');
     if (trigger.forEach.once !== false && trigger.forEach.where.length === 0) {
@@ -853,7 +860,7 @@ export interface RuleWarning {
  */
 export function ruleWarnings(trigger: AutomationTrigger, graph: AutomationGraph, view: SnapshotView | null): RuleWarning[] {
   if (view === null) return [];
-  const subject = trigger.kind === 'record' ? trigger.table : (trigger.forEach?.table ?? null);
+  const subject = triggerTableOf(trigger);
   if (subject === null) return [];
   let table: ResolvedTable;
   try {
@@ -871,6 +878,15 @@ export function ruleWarnings(trigger: AutomationTrigger, graph: AutomationGraph,
     if (!holds) out.push({ nodeId: node.id, code: 'recipient-not-address', column: name });
   }
   return out;
+}
+
+/** A table's id as the view resolves its name; the name itself where the view does not know it (the save refuses that elsewhere). */
+function tableIdOr(view: SnapshotView, name: string): string {
+  try {
+    return view.table(name).id;
+  } catch {
+    return name;
+  }
 }
 
 /** The tables a save must prove the AUTHOR can reach, and with which verb. */
@@ -895,6 +911,10 @@ export function requiredGrants(
   if (trigger.kind === 'record') {
     subject = trigger.table;
     add(trigger.table, 'read');
+  } else if (trigger.kind === 'figure') {
+    // The figure's table is read as the person who saves the rule reads it, at every check too.
+    const source = figureSourceName(trigger);
+    if (source !== null) add(view === null ? source : tableIdOr(view, source), 'read');
   } else if (trigger.forEach !== undefined) {
     subject = trigger.forEach.table;
     add(trigger.forEach.table, 'read');
@@ -908,7 +928,7 @@ export function requiredGrants(
     if (typeof right === 'object' && right !== null && right.setting !== undefined) add(right.setting.table, 'read');
   };
   if (trigger.kind === 'record') for (const condition of trigger.when ?? []) besides(condition);
-  else if (trigger.forEach !== undefined) for (const condition of trigger.forEach.where) besides(condition);
+  else if (trigger.kind === 'schedule' && trigger.forEach !== undefined) for (const condition of trigger.forEach.where) besides(condition);
 
   for (const node of flattenNodes(graph)) {
     if (node.kind === 'condition' || node.kind === 'branch') besides(node.condition);

@@ -756,6 +756,10 @@ export interface AdminiumAutomationsTable {
   module: string | null;
   /** A fingerprint of what was written for the manifest: a rule that no longer matches it was edited (0051). */
   contentHash: string | null;
+  /** A figure rule's side of its line (`above`, `below`; `''` before its first read), compared and set (0163). */
+  figureSide: ColumnType<string, string | undefined, string>;
+  /** What a figure rule last read (`AutomationFigureState`); NULL for every other rule (0163). */
+  figureState: ColumnType<JsonColumn | null, JsonColumn | null | undefined, JsonColumn | null>;
   createdAt: Ts;
   updatedAt: Ts;
 }

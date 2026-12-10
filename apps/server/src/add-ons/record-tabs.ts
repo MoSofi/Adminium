@@ -37,6 +37,7 @@ import type { SnapshotView } from '../crud/identifiers.js';
 import type { ReadLimits } from '../rbac/read-limits.js';
 import { columnFactsFor, type ColumnFact } from '../routes/pages/column-facts.js';
 import { handedInOf } from './host-tables.js';
+import { triggerTableOf } from '../automations/trigger-table.js';
 
 export interface RecordTabFact {
   addOn: string;
@@ -122,7 +123,7 @@ function stepAddOnsOf(graph: AutomationGraph): Set<string> {
 export async function stepTablesOf(meta: MetaDb, view: SnapshotView): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
   for (const rule of await automationsRepo(meta).list({ connectionId: view.connectionId })) {
-    const named = rule.trigger.kind === 'record' ? rule.trigger.table : (rule.trigger.forEach?.table ?? null);
+    const named = triggerTableOf(rule.trigger);
     if (named === null) continue;
     let tableId: string;
     try {

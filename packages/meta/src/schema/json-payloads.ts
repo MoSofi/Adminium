@@ -2281,6 +2281,33 @@ export type AutomationSchedule = z.infer<typeof automationScheduleSchema>;
  * sign-up example becomes "a record is created in users", and `watch`
  * is what makes that true for rows the customer's own app wrote.
  */
+/** How often a figure is checked: a schedule, never more often than every 15 minutes (plan 89 R1). */
+export const automationFigureScheduleSchema = automationScheduleSchema.refine((schedule) => schedule.kind !== 'interval' || Number(schedule.everyMinutes) >= 15, {
+  message: 'a figure is checked at most every 15 minutes',
+  path: ['everyMinutes'],
+});
+
+/**
+ * Plan 89 R1 — "a figure crosses a line": a card's figure (its query
+ * descriptor, checked by the server: one number of one table) read on a
+ * schedule as the person who saved the rule reads it, and the rule run when
+ * it goes above (or below) `line`. Once per crossing: it runs again only after
+ * the figure has been back on the other side. Never in an app's manifest (its
+ * own trigger list has no such kind).
+ */
+export const automationFigureTriggerSchema = z.object({
+  kind: z.literal('figure'),
+  connectionId: z.string().min(1),
+  /** The figure: a `single-metric` (or `metric+delta`) query descriptor, as a card binds it. */
+  descriptor: z.record(z.string(), z.unknown()),
+  crosses: z.enum(['above', 'below']),
+  line: z.number().finite(),
+  schedule: automationFigureScheduleSchema,
+  /** The board and card it was set on, for the way back; absent when set elsewhere. */
+  pageId: z.string().max(64).optional(),
+  widgetId: z.string().max(128).optional(),
+});
+
 export const automationTriggerSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('record'),
@@ -2311,8 +2338,10 @@ export const automationTriggerSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
   }),
+  automationFigureTriggerSchema,
 ]);
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
+export type AutomationFigureTrigger = z.infer<typeof automationFigureTriggerSchema>;
 
 // --- actions -----------------------------------
 
@@ -2880,6 +2909,29 @@ export const automationWatchCursorSchema = z.object({
   frontierPk: z.record(z.string(), z.unknown()).nullable(),
 });
 export type AutomationWatchCursor = z.infer<typeof automationWatchCursorSchema>;
+
+/**
+ * What a figure rule (plan 89 R1) last read, kept beside it
+ * (`figure_state`, 0163). Its side is a column of its own (`figure_side`),
+ * so the flip is a compare-and-set.
+ */
+export const automationFigureStateSchema = z.object({
+  /** The figure last read; null when it had none (an empty table's average). */
+  value: z.number().nullable(),
+  /** When it was last read, and how long that took. */
+  at: z.number().int(),
+  durationMs: z.number().int().min(0),
+  /** Reads that failed one after another; three pause the rule. */
+  failures: z.number().int().min(0),
+  /** What the last failure said. */
+  error: z.string().max(500).nullable(),
+  /** The venue's day of `fired`, and how many times the rule ran on it (at most 10). */
+  day: z.string().max(10),
+  fired: z.number().int().min(0),
+  /** Why the rule was paused; null while it runs. */
+  paused: z.enum(['failures', 'lost-read', 'no-saver']).nullable(),
+});
+export type AutomationFigureState = z.infer<typeof automationFigureStateSchema>;
 
 // --- scheduled reports
 // ---------------------------------------------------------

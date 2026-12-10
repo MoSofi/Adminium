@@ -49,6 +49,7 @@ import { addressColumnsOf } from '../tools/rule-parts.js';
 import { inTabWorkspace, OUTSIDE_WORKSPACE } from '../tools/schema.js';
 import { ruleFormat } from './automation-format.js';
 import { diffPieces } from './format.js';
+import { figureSourceName, triggerTableOf } from '../../automations/trigger-table.js';
 
 const artefactSchema = z.object({
   name: z.string().min(1).max(120),
@@ -122,6 +123,7 @@ function triggerLines(trigger: unknown): string[] {
     const changed = typeof value.changedColumn === 'string' && value.changedColumn !== '' ? ` (${value.changedColumn} changed)` : '';
     return [`trigger: record ${String(value.event)} in ${String(value.table)}${changed}`, ...held(value, ['kind', 'event', 'table', 'changedColumn'])];
   }
+  if (value.kind === 'figure') return [`trigger: figure crosses ${String(value.crosses)} ${String(value.line)}`, ...held(value, ['kind', 'crosses', 'line'])];
   return ['trigger: schedule', ...held(value, ['kind'])];
 }
 
@@ -365,7 +367,7 @@ const automationDocument: AssistantDocument = {
         errors: [{ path: 'graph', code: 'TABLE_FORBIDDEN', message: `You do not have access to ${table}, so a rule cannot use it.` }],
       };
     }
-    const subject = trigger.kind === 'record' ? trigger.table : (trigger.forEach?.table ?? '');
+    const subject = triggerTableOf(trigger) ?? figureSourceName(trigger) ?? '';
     // A mail goes to a column that holds addresses. A person may point one elsewhere and is
     // warned; a draft may not, and is told which columns do, one hop away included, so it
     // writes to the order's customer and not to "customer_id".

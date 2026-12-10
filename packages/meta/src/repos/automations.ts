@@ -25,9 +25,11 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import {
+  automationFigureStateSchema,
   automationGraphSchema,
   automationTriggerSchema,
   automationWatchCursorSchema,
+  type AutomationFigureState,
   type AutomationGraph,
   type AutomationTrigger,
   type AutomationWatchCursor,
@@ -56,6 +58,10 @@ export interface Automation {
   contentHash: string | null;
   /** The part of its app a shipped rule belongs to: not run while that part is off. */
   module: string | null;
+  /** A figure rule's side of its line (`''` before its first read, and for every other rule); plan 89 R1. */
+  figureSide: string;
+  /** What a figure rule last read; null for every other rule. */
+  figureState: AutomationFigureState | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -97,15 +103,38 @@ export interface AdvanceAutomationInput {
   watchCursor?: AutomationWatchCursor | null | undefined;
 }
 
-function decode(row: Selectable<AdminiumAutomationsTable>): Automation {
+/** The rules already said to be unreadable, by id: each is said once a process, not once a minute. */
+const toldUnreadable = new Set<string>();
+
+/**
+ * A stored rule, or null for one this build cannot read: a trigger of a kind
+ * a newer build wrote (plan 89 R1's `figure`, read by an older process in a
+ * rolling deploy or after a rollback). Such a rule is left out of every list
+ * and tick, with a warning, rather than taking the whole list down.
+ */
+function decode(row: Selectable<AdminiumAutomationsTable>): Automation | null {
+  const trigger = automationTriggerSchema.safeParse(readJson(row.trigger));
+  if (!trigger.success) {
+    if (!toldUnreadable.has(row.id)) {
+      toldUnreadable.add(row.id);
+      const kind = (readJsonOrNull(row.trigger) as { kind?: unknown } | null)?.kind;
+      console.warn(`[adminium/meta] automation ${row.id} is left out: its trigger (${JSON.stringify(kind ?? null)}) is not one this version reads`);
+    }
+    return null;
+  }
+  return decodeReadable(row, trigger.data);
+}
+
+function decodeReadable(row: Selectable<AdminiumAutomationsTable>, trigger: AutomationTrigger): Automation {
   const cursor = readJsonOrNull(row.watchCursor);
+  const figure = readJsonOrNull(row.figureState ?? null);
   return {
     id: row.id,
     connectionId: row.connectionId,
     name: row.name,
     description: row.description,
     enabled: readBool(row.enabled),
-    trigger: automationTriggerSchema.parse(readJson(row.trigger)),
+    trigger,
     graph: automationGraphSchema.parse(readJson(row.graph)),
     lastRunAt: row.lastRunAt,
     nextRunAt: row.nextRunAt,
@@ -117,9 +146,16 @@ function decode(row: Selectable<AdminiumAutomationsTable>): Automation {
     templateKey: row.templateKey ?? null,
     contentHash: row.contentHash ?? null,
     module: row.module ?? null,
+    figureSide: row.figureSide ?? '',
+    figureState: figure === null ? null : (automationFigureStateSchema.safeParse(figure).data ?? null),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** The readable rules of some rows. */
+function decodeAll(rows: Selectable<AdminiumAutomationsTable>[]): Automation[] {
+  return rows.map(decode).filter((rule): rule is Automation => rule !== null);
 }
 
 export function automationsRepo(meta: MetaDb) {
@@ -142,7 +178,7 @@ export function automationsRepo(meta: MetaDb) {
       .orderBy('createdAt', 'asc')
       .orderBy('id', 'asc')
       .execute();
-    return rows.map(decode);
+    return decodeAll(rows);
   }
 
   return {
@@ -173,7 +209,7 @@ export function automationsRepo(meta: MetaDb) {
         updatedAt: at,
       };
       await db.insertInto('adminium_automations').values(row).execute();
-      return decode(row as unknown as Selectable<AdminiumAutomationsTable>);
+      return decodeReadable({ ...row, figureSide: '', figureState: null } as unknown as Selectable<AdminiumAutomationsTable>, automationTriggerSchema.parse(input.trigger));
     },
 
     /** The part of its app a shipped rule belongs to. Not an edit: the rule's own fingerprint does not read it. */
@@ -191,7 +227,7 @@ export function automationsRepo(meta: MetaDb) {
             : query.where('connectionId', '=', opts.connectionId);
       }
       const rows = await query.orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
-      return rows.map(decode);
+      return decodeAll(rows);
     },
 
     async update(
@@ -225,7 +261,7 @@ export function automationsRepo(meta: MetaDb) {
       let query = db.selectFrom('adminium_automations').selectAll().where('managedBy', '=', managedBy);
       query = connectionId === null ? query.where('connectionId', 'is', null) : query.where('connectionId', '=', connectionId);
       const rows = await query.orderBy('createdAt', 'asc').orderBy('id', 'asc').execute();
-      return rows.map(decode);
+      return decodeAll(rows);
     },
 
     /** The fingerprint of what was written for the manifest; `updatedAt` is left alone, so a re-hash is no edit. */
@@ -276,7 +312,55 @@ export function automationsRepo(meta: MetaDb) {
         .where('nextRunAt', '<=', at)
         .orderBy('nextRunAt', 'asc')
         .execute();
-      return rows.map(decode).filter((rule) => rule.trigger.kind === 'schedule');
+      return decodeAll(rows).filter((rule) => rule.trigger.kind === 'schedule');
+    },
+
+    /** Enabled figure rules (plan 89 R1) whose check is due: the figure scanner's worklist, oldest due first. */
+    async listDueFigures(at: number = Date.now()): Promise<Automation[]> {
+      const rows = await db
+        .selectFrom('adminium_automations')
+        .selectAll()
+        .where('enabled', '=', writeBool(meta, true))
+        .where('nextRunAt', 'is not', null)
+        .where('nextRunAt', '<=', at)
+        .orderBy('nextRunAt', 'asc')
+        .execute();
+      return decodeAll(rows).filter((rule) => rule.trigger.kind === 'figure');
+    },
+
+    /**
+     * Claim a figure rule's due check: its next check moved on only if it is
+     * still the one seen due. One process of several wins; the others see 0.
+     */
+    async claimFigureCheck(id: string, due: number, next: number): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_automations')
+        .set({ nextRunAt: next })
+        .where('id', '=', id)
+        .where('nextRunAt', '=', due)
+        .executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
+    /**
+     * What a figure rule read. With `from`, its side is set to `side` only if
+     * it still is `from` (a compare-and-set: of two readers that saw the same
+     * crossing, one wins and the other is told no). Without, the side is left.
+     */
+    async recordFigure(id: string, input: { state: AutomationFigureState; side?: { from: string; to: string } | undefined; lastRunAt?: number | undefined; pause?: boolean | undefined }): Promise<boolean> {
+      const set: Record<string, unknown> = { figureState: packJson(automationFigureStateSchema.parse(input.state)) };
+      if (input.side !== undefined) set['figureSide'] = input.side.to;
+      if (input.lastRunAt !== undefined) set['lastRunAt'] = input.lastRunAt;
+      if (input.pause === true) set['enabled'] = writeBool(meta, false);
+      let query = db.updateTable('adminium_automations').set(set).where('id', '=', id);
+      if (input.side !== undefined) query = query.where('figureSide', '=', input.side.from);
+      const res = await query.executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
+    /** A figure rule saved anew starts afresh: no side, nothing read. */
+    async resetFigure(id: string): Promise<void> {
+      await db.updateTable('adminium_automations').set({ figureSide: '', figureState: null }).where('id', '=', id).execute();
     },
 
     /**

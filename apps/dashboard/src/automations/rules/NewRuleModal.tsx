@@ -164,7 +164,7 @@ export function NewRuleModal({ open, sources, onClose, onCreate, onDone }: NewRu
           id: 'n1',
           kind: 'trigger',
           title:
-            trigger.kind === 'schedule'
+            trigger.kind !== 'record'
               ? t('automations:trig.schedule', 'On a schedule')
               : t('automations:node.trigger.record', 'When a record is {event} in {table}', {
                   event: t(EVENT_WORD[trigger.event].key, EVENT_WORD[trigger.event].fallback),

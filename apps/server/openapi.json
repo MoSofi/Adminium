@@ -33704,6 +33704,136 @@
                                   "schedule"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "figure"
+                                    ]
+                                  },
+                                  "connectionId": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "descriptor": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  },
+                                  "crosses": {
+                                    "type": "string",
+                                    "enum": [
+                                      "above",
+                                      "below"
+                                    ]
+                                  },
+                                  "line": {
+                                    "type": "number"
+                                  },
+                                  "schedule": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "interval"
+                                            ]
+                                          },
+                                          "everyMinutes": {
+                                            "type": "string",
+                                            "enum": [
+                                              "5",
+                                              "10",
+                                              "15",
+                                              "30",
+                                              "60"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "everyMinutes"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "daily",
+                                              "weekly",
+                                              "monthly"
+                                            ]
+                                          },
+                                          "time": {
+                                            "type": "string",
+                                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                          },
+                                          "dayOfWeek": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 6
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "dayOfMonth": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 28
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "timezone": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "time",
+                                          "timezone"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "pageId": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "widgetId": {
+                                    "type": "string",
+                                    "maxLength": 128
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "connectionId",
+                                  "descriptor",
+                                  "crosses",
+                                  "line",
+                                  "schedule"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -40185,6 +40315,133 @@
                           "connectionId",
                           "schedule"
                         ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "figure"
+                            ]
+                          },
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "descriptor": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "crosses": {
+                            "type": "string",
+                            "enum": [
+                              "above",
+                              "below"
+                            ]
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "interval"
+                                    ]
+                                  },
+                                  "everyMinutes": {
+                                    "type": "string",
+                                    "enum": [
+                                      "5",
+                                      "10",
+                                      "15",
+                                      "30",
+                                      "60"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "everyMinutes"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "daily",
+                                      "weekly",
+                                      "monthly"
+                                    ]
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "dayOfWeek": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "dayOfMonth": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 28
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timezone": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "time",
+                                  "timezone"
+                                ]
+                              }
+                            ]
+                          },
+                          "pageId": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "widgetId": {
+                            "type": "string",
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "connectionId",
+                          "descriptor",
+                          "crosses",
+                          "line",
+                          "schedule"
+                        ]
                       }
                     ]
                   },
@@ -46283,6 +46540,136 @@
                           "required": [
                             "kind",
                             "connectionId",
+                            "schedule"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "figure"
+                              ]
+                            },
+                            "connectionId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "descriptor": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "crosses": {
+                              "type": "string",
+                              "enum": [
+                                "above",
+                                "below"
+                              ]
+                            },
+                            "line": {
+                              "type": "number"
+                            },
+                            "schedule": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "interval"
+                                      ]
+                                    },
+                                    "everyMinutes": {
+                                      "type": "string",
+                                      "enum": [
+                                        "5",
+                                        "10",
+                                        "15",
+                                        "30",
+                                        "60"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "everyMinutes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                      ]
+                                    },
+                                    "time": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "dayOfWeek": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 6
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayOfMonth": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 28
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "time",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "pageId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "widgetId": {
+                              "type": "string",
+                              "maxLength": 128
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "connectionId",
+                            "descriptor",
+                            "crosses",
+                            "line",
                             "schedule"
                           ],
                           "additionalProperties": false
@@ -53588,6 +53975,136 @@
                             "schedule"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "figure"
+                              ]
+                            },
+                            "connectionId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "descriptor": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "crosses": {
+                              "type": "string",
+                              "enum": [
+                                "above",
+                                "below"
+                              ]
+                            },
+                            "line": {
+                              "type": "number"
+                            },
+                            "schedule": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "interval"
+                                      ]
+                                    },
+                                    "everyMinutes": {
+                                      "type": "string",
+                                      "enum": [
+                                        "5",
+                                        "10",
+                                        "15",
+                                        "30",
+                                        "60"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "everyMinutes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                      ]
+                                    },
+                                    "time": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "dayOfWeek": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 6
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayOfMonth": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 28
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "time",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "pageId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "widgetId": {
+                              "type": "string",
+                              "maxLength": 128
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "connectionId",
+                            "descriptor",
+                            "crosses",
+                            "line",
+                            "schedule"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -60056,6 +60573,133 @@
                           "connectionId",
                           "schedule"
                         ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "figure"
+                            ]
+                          },
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "descriptor": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "crosses": {
+                            "type": "string",
+                            "enum": [
+                              "above",
+                              "below"
+                            ]
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "interval"
+                                    ]
+                                  },
+                                  "everyMinutes": {
+                                    "type": "string",
+                                    "enum": [
+                                      "5",
+                                      "10",
+                                      "15",
+                                      "30",
+                                      "60"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "everyMinutes"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "daily",
+                                      "weekly",
+                                      "monthly"
+                                    ]
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "dayOfWeek": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "dayOfMonth": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 28
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timezone": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "time",
+                                  "timezone"
+                                ]
+                              }
+                            ]
+                          },
+                          "pageId": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "widgetId": {
+                            "type": "string",
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "connectionId",
+                          "descriptor",
+                          "crosses",
+                          "line",
+                          "schedule"
+                        ]
                       }
                     ]
                   },
@@ -66159,6 +66803,136 @@
                           "required": [
                             "kind",
                             "connectionId",
+                            "schedule"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "figure"
+                              ]
+                            },
+                            "connectionId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "descriptor": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "crosses": {
+                              "type": "string",
+                              "enum": [
+                                "above",
+                                "below"
+                              ]
+                            },
+                            "line": {
+                              "type": "number"
+                            },
+                            "schedule": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "interval"
+                                      ]
+                                    },
+                                    "everyMinutes": {
+                                      "type": "string",
+                                      "enum": [
+                                        "5",
+                                        "10",
+                                        "15",
+                                        "30",
+                                        "60"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "everyMinutes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                      ]
+                                    },
+                                    "time": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "dayOfWeek": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 6
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayOfMonth": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 28
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "time",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "pageId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "widgetId": {
+                              "type": "string",
+                              "maxLength": 128
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "connectionId",
+                            "descriptor",
+                            "crosses",
+                            "line",
                             "schedule"
                           ],
                           "additionalProperties": false
@@ -72725,6 +73499,136 @@
                             "schedule"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "figure"
+                              ]
+                            },
+                            "connectionId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "descriptor": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "crosses": {
+                              "type": "string",
+                              "enum": [
+                                "above",
+                                "below"
+                              ]
+                            },
+                            "line": {
+                              "type": "number"
+                            },
+                            "schedule": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "interval"
+                                      ]
+                                    },
+                                    "everyMinutes": {
+                                      "type": "string",
+                                      "enum": [
+                                        "5",
+                                        "10",
+                                        "15",
+                                        "30",
+                                        "60"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "everyMinutes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "daily",
+                                        "weekly",
+                                        "monthly"
+                                      ]
+                                    },
+                                    "time": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "dayOfWeek": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 6
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayOfMonth": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 28
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "maxLength": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "time",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "pageId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "widgetId": {
+                              "type": "string",
+                              "maxLength": 128
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "connectionId",
+                            "descriptor",
+                            "crosses",
+                            "line",
+                            "schedule"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -79188,6 +80092,133 @@
                         "required": [
                           "kind",
                           "connectionId",
+                          "schedule"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "figure"
+                            ]
+                          },
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "descriptor": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "crosses": {
+                            "type": "string",
+                            "enum": [
+                              "above",
+                              "below"
+                            ]
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "interval"
+                                    ]
+                                  },
+                                  "everyMinutes": {
+                                    "type": "string",
+                                    "enum": [
+                                      "5",
+                                      "10",
+                                      "15",
+                                      "30",
+                                      "60"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "everyMinutes"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "daily",
+                                      "weekly",
+                                      "monthly"
+                                    ]
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "dayOfWeek": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "dayOfMonth": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 28
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timezone": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "time",
+                                  "timezone"
+                                ]
+                              }
+                            ]
+                          },
+                          "pageId": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "widgetId": {
+                            "type": "string",
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "connectionId",
+                          "descriptor",
+                          "crosses",
+                          "line",
                           "schedule"
                         ]
                       }

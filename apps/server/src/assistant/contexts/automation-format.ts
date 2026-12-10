@@ -133,6 +133,18 @@ export const NOT_FOR_A_DRAFT: Readonly<Record<string, string>> = {
  */
 export const NOT_DRAFTED_STEPS: ReadonlySet<string> = new Set(['text']);
 
+/**
+ * Triggers a draft never takes. A figure crossing a line is saved from the
+ * card it watches ("Alert me"), the figure's own query with it; the format
+ * does not tell of it, and its fields are no draft's to write.
+ */
+export const NOT_DRAFTED_TRIGGERS: ReadonlySet<string> = new Set(['figure']);
+
+/** The trigger's variants a draft may take. */
+function triggerVariants(trigger: Json): Json[] {
+  return alternatives(trigger).filter((variant) => !kindsOf(variant).some((kind) => NOT_DRAFTED_TRIGGERS.has(kind)));
+}
+
 /** `, a: T, b?: T` — a field that may be left out, or that has a default, carries the `?`. */
 function fields(schema: Json, printer: Printer, skip: readonly string[] = [], inCondition = false): string {
   const properties = isJson(schema['properties']) ? schema['properties'] : {};
@@ -187,7 +199,7 @@ export function ruleFormat(): string {
   const { trigger, graph } = schemas();
   const printer: Printer = { condition: null };
   const lines: string[] = ['A rule is `{ name, description, trigger, graph }`. Notation: `a?:` may be left out; `text≤N` is at most N characters; `[T] ≤N` is a list of at most N.', '', 'trigger, one of (`connectionId` and `table` are ids from describe_schema, never names you make up):'];
-  for (const variant of alternatives(trigger)) lines.push(`- { kind: ${kindsOf(variant).map((kind) => JSON.stringify(kind)).join('|')}${fields(variant, printer, ['kind'])} }`);
+  for (const variant of triggerVariants(trigger)) lines.push(`- { kind: ${kindsOf(variant).map((kind) => JSON.stringify(kind)).join('|')}${fields(variant, printer, ['kind'])} }`);
   const nodes = isJson(graph['properties']) && isJson(graph['properties']['nodes']) ? graph['properties']['nodes'] : {};
   lines.push('', `graph is { version: 1, nodes: [Node] ${String(nodes['minItems'] ?? 1)}..${String(nodes['maxItems'] ?? '')} }. A Node, one of:`);
   for (const variant of nodeVariants(graph)) {
@@ -214,7 +226,7 @@ export function schemaFieldNames(): string[] {
     for (const [key, child] of Object.entries(value)) walk(key === 'properties' && isJson(child) ? Object.fromEntries(Object.entries(child).filter(([name]) => !(name in NOT_FOR_A_DRAFT))) : child);
   };
   const { trigger, graph } = schemas();
-  walk(trigger);
+  triggerVariants(trigger).forEach(walk);
   walk(graph);
   return [...out];
 }

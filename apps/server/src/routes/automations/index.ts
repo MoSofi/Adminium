@@ -92,6 +92,7 @@ import {
 } from './schema.js';
 import { dayBoundsFor, DAY_MS } from './time.js';
 import type { TrialPolicy } from '../../trial/policy.js';
+import { triggerTableOf } from '../../automations/trigger-table.js';
 
 export interface AutomationsRoutesDeps {
   meta: MetaDb;
@@ -377,9 +378,9 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     });
   }
 
-  /** A schedule rule's first tick; record rules park at null. */
+  /** A schedule rule's first tick, and a figure rule's first check (plan 89 R1); record rules park at null. */
   function firstTick(trigger: Automation['trigger'], at: number): number | null {
-    return trigger.kind === 'schedule' ? nextTickFor(trigger.schedule, at) : null;
+    return trigger.kind === 'schedule' || trigger.kind === 'figure' ? nextTickFor(trigger.schedule, at) : null;
   }
 
   async function changed(): Promise<void> {
@@ -694,6 +695,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           at,
         );
         if (body.trigger !== undefined) await forgetSpellsIfChosenAnew(deps.meta, rule.id, rule.trigger, next.trigger);
+        // A figure rule changed, or switched on again after a pause, starts afresh: no side, no failures.
+        if (next.trigger.kind === 'figure' && ((body.trigger !== undefined && JSON.stringify(body.trigger) !== JSON.stringify(rule.trigger)) || (body.enabled === true && !rule.enabled))) await rules.resetFigure(rule.id);
         if (updated === null) throw new NotFoundError('No such rule.', { id: rule.id });
         await app.rbac.audit(request, {
           category: 'automation',
@@ -858,8 +861,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     connectionId: string | null,
     chosen: string | undefined,
   ): Promise<{ ref: { connectionId: string; table: string; pk: Row; label: string } } | null> {
-    const tableId =
-      trigger.kind === 'record' ? trigger.table : (trigger.forEach?.table ?? null);
+    const tableId = triggerTableOf(trigger);
     if (tableId === null || connectionId === null) return null;
     const view = await loadSnapshotView(meta, connectionId);
     const table: ResolvedTable = view.table(tableId);

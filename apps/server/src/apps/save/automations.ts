@@ -180,6 +180,8 @@ class RuleWriter {
         watch: trigger.watch,
       };
     }
+    // A figure crossing its line is no app's: it reads as the person who saved it, whom no install has.
+    if (trigger.kind === 'figure') this.stays('RULE_FIGURE', 'This rule runs when a figure crosses a line, which an app cannot carry, so it is left out.');
     const schedule = trigger.schedule;
     return {
       kind: 'schedule',

@@ -352,6 +352,7 @@ import {
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
 import { scanDueSchedules } from './automations/schedule.js';
+import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
 import {
   SCHEDULED_REPORTS_POLL_CRON,
   SCHEDULED_REPORTS_POLL_NAME,
@@ -2769,6 +2770,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       if (tick.runsStarted > 0 || tick.capped > 0) app.log.info(tick, 'automation schedule tick');
     },
     { jitterMs: AUTOMATION_SCHEDULE_JITTER_MS },
+  );
+
+  // A figure crossing its line (plan 89 R1): due checks claimed every minute, each one a job of its own.
+  registerFigureCheckHandler(jobs.registry, { meta, manager, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input), hub: app.realtime });
+  jobs.scheduler.registerSchedule(
+    FIGURE_SCAN_NAME,
+    AUTOMATION_POLL_CRON,
+    async () => {
+      const tick = await scanDueFigures({ meta, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
+      if (tick.started > 0 || tick.waiting > 0) app.log.info(tick, 'automation figure tick');
+    },
+    { jitterMs: FIGURE_SCAN_JITTER_MS },
   );
 
   const undoStore = new UndoStore();
