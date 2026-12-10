@@ -215,6 +215,13 @@ export interface ViewCounterDeps {
   readTracking?: (() => Promise<AnalyticsTracking>) | undefined;
   /** The old level, read from the settings: used when {@link readTracking} is not given. */
   readLevel?: (() => Promise<TrackingLevel>) | undefined;
+  /**
+   * What every decision of a count reads (`choice.ts` `Choices.askOf`): the headers, the visitor's country and what
+   * they said, with the visitor cookie's proof (null where it is not read). Without it: no country, no choice.
+   */
+  askOf?: ((request: CountedRequest, proof: VisitorProof | null) => DecideRequest) | undefined;
+  /** Whether the privacy notice is set: without it every measure but plain views is held off (PL-8). Absent: set. */
+  readNoticeReady?: (() => Promise<boolean>) | undefined;
   /** What the request's visitor cookie proves, or null. Read only at "Per visitor", never in a frame. */
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
   now?: () => number;
@@ -277,6 +284,8 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   let reading: Promise<TrackingLevel> | null = null;
   /** Set when this process saw the level go down from "Per visitor": its next flush deletes every visitor once more. */
   let wentDown = false;
+  /** Whether the privacy notice was set at the last read (a save here keeps what was read). */
+  let noticeHeld = true;
   /** Places where remembering visitors went off alone: their visits go once more at the next flush. */
   let doorsDown = new Set<DoorKey>();
   let counts = new Map<string, Pending>();
@@ -324,7 +333,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     // is on their doors (C3).
     const remembers = kind !== 'form-sent' && doorOfKind(kind) !== null && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
     const proof = remembers ? deps.visitorOf!(input.request) : null;
-    const asked: DecideRequest = { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
+    // What the visitor said and where they are (C3): the signed choice, their country, the visitor cookie as a "yes".
+    const asked: DecideRequest =
+      deps.askOf !== undefined ? deps.askOf(input.request, proof) : { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
     if (snap.decide('views', door, asked) !== 'count') return;
     const at = now();
     if (kind !== 'form-sent') {
@@ -377,8 +388,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   }
 
   /** Takes a setting read; remembering visitors turned off (everywhere, or at a place) is remembered for the next flush. */
-  function take(tracking: AnalyticsTracking): TrackingLevel {
-    const next = trackingSnapshot(tracking);
+  function take(tracking: AnalyticsTracking, noticeReady = noticeHeld): TrackingLevel {
+    noticeHeld = noticeReady;
+    const next = trackingSnapshot(tracking, { noticeReady });
     if (held.onAnywhere('perVisitor') && !next.onAnywhere('perVisitor')) wentDown = true;
     else if (next.onAnywhere('perVisitor')) {
       for (const door of ['pages', 'forms'] as const) if (held.offered('perVisitor', door) && !next.offered('perVisitor', door)) doorsDown.add(door);
@@ -390,8 +402,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   async function refresh(): Promise<TrackingLevel> {
     // One await either way, so a view that asked is answered as soon as before.
     const tracking = deps.readTracking !== undefined ? await deps.readTracking() : trackingOfLevel(await deps.readLevel!());
+    const noticeReady = deps.readNoticeReady === undefined ? true : await deps.readNoticeReady().catch(() => false);
     readAt = now();
-    return take(tracking);
+    return take(tracking, noticeReady);
   }
 
   /** Read the level again when what is held is stale; one read at a time. */

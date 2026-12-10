@@ -9,10 +9,12 @@
 import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
+import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
+import { createChoices, type Choices } from './choice.js';
 import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
-import { startCounting, sweepCounting } from './tracking.js';
-import { createVisitorDoor, type VisitorDoor } from './visitor.js';
+import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
+import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
 
 /** Every minute: the counts and visits held in memory, written. */
 export const VIEW_COUNTS_FLUSH_NAME = 'view-counts-flush';
@@ -43,6 +45,8 @@ export interface Counting {
   visitors: VisitorDoor;
   /** Where visitors came from, noted at a public page's HTML and taken at its first counted read. */
   arrivals: Arrivals;
+  /** What a visitor said (`adm_choice`), where they are, and what a page tells them about asking (C3). */
+  choices: Choices;
 }
 
 export interface CountingLogger {
@@ -51,7 +55,7 @@ export interface CountingLogger {
 }
 
 /** The counter and the visitor door, with the level read and when counting started set (see the header). */
-export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; now?: () => number }): Promise<Counting> {
+export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; trustProxy?: boolean; now?: () => number }): Promise<Counting> {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(meta);
@@ -61,6 +65,7 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   const ring = addressKeyRing(meta, deps.secret);
   let visitors: VisitorDoor | null = null;
   let arrivals: Arrivals | null = null;
+  let choices: Choices | null = null;
   const counter = createViewCounter({
     add: (count) => views.add(count),
     addFacets: (counts) => facets.add(counts),
@@ -75,11 +80,14 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     dropDoorVisits: (door) => kept.deleteVisitsOfKinds(kindsOfDoor(door)),
     zoneOf: zoneOfInstall(meta, now),
     readTracking: () => settings.get('analytics.tracking'),
+    readNoticeReady: () => privacyNoticeReady(meta),
+    askOf: (request, proof) => (choices === null ? { headers: request.headers, country: null, choice: {} } : choices.askOf(request, proof)),
     visitorOf: (request) => (visitors === null || request.protocol === undefined ? null : visitors.proofOf({ headers: request.headers as never, protocol: request.protocol })),
     now,
     onError: (error) => deps.log.warn({ err: error }, 'view counts could not be written; this minute is dropped'),
   });
-  arrivals = createArrivals({ snapshot: () => counter.snapshot(), now });
+  choices = createChoices({ key: visitorKey(deps.secret), snapshot: () => counter.snapshot(), trustProxy: deps.trustProxy === true });
+  arrivals = createArrivals({ snapshot: () => counter.snapshot(), askOf: (request) => choices!.askOf(request), now });
   visitors = createVisitorDoor({
     meta,
     secret: deps.secret,
@@ -91,7 +99,9 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   });
   await startCounting(meta, now()).catch((error: unknown) => deps.log.warn({ err: error }, 'when counting started could not be written'));
   await counter.refresh().catch(() => counter.level());
-  return { counter, visitors, arrivals };
+  // The words each banner group shows now, in the ledger (a version never seen opens; the group's older one closes).
+  await showGroupWords(meta, counter.snapshot().tracking, now()).catch((error: unknown) => deps.log.warn({ err: error }, 'the banner groups\' words could not be written to the ledger'));
+  return { counter, visitors, arrivals, choices };
 }
 
 /** What `registerCountingSchedules` registers on. */

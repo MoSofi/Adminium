@@ -115,6 +115,7 @@ import { registerSiteMedia } from './media.js';
 import { sameOriginOf } from '../x-consent/index.js';
 import { rateAddress } from '../../public-api/limiter.js';
 import { siteDoor, type ViewCounter } from '../../views/counter.js';
+import type { Choices } from '../../views/choice.js';
 
 export interface SitesDoorDeps {
   meta: MetaDb;
@@ -150,6 +151,8 @@ export interface SitesDoorDeps {
   writes: RecordWriteService;
   /** A site's pages are counted (`views/counter.ts`); absent, nothing is counted. */
   views?: ViewCounter | undefined;
+  /** What a visitor said and what they are asked at the site (plan 89 C3): sent with the document's read as `choice`. */
+  choices?: Pick<Choices, 'block'> | undefined;
 }
 
 /** The most a `seen` beacon may weigh. */
@@ -327,7 +330,9 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         const shown = await shownWith(request.params.app, document);
         // The page this load shows is counted: a GET answered with the live document, at an address a page has.
         if (request.method === 'GET' && request.query.at !== undefined) await countPage(request, request.params.app, sitePageAt(document, request.query.at));
-        return reply.send({ state: 'live', document, ...shown });
+        // What this visitor is asked at the site, decided for them: the answer is `no-store` (FP-19).
+        const choice = deps.choices === undefined ? {} : { choice: deps.choices.block(request, siteDoor(request.params.app)) };
+        return reply.header('cache-control', 'no-store').send({ state: 'live', document, ...shown, ...choice });
       },
     );
 

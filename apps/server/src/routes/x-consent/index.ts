@@ -5,6 +5,13 @@
  *
  *   POST   /x/consent/visit    "Yes": a signed cookie carrying the yes (its visitor row comes with the first counted view)
  *   DELETE /x/consent/visit    withdraw ("Cookie choice", then "No"): the row and its visits go, the cookie is cleared
+ *   GET    /x/choice?door=…     what this browser said and what it is asked at a place (`public-client`, the banner)
+ *   POST   /x/choice            the banner's answers per group, and "Don't measure my visits" (plan 89 C3)
+ *
+ * `/x/choice` keeps the answers in the signed `adm_choice` cookie (`views/choice.ts`) and counts each answer in the
+ * wording ledger by the version of the group's words it was given to (N8): never a row per visitor. A "yes" to
+ * being remembered also makes the visitor cookie, under the same rules as `POST /x/consent/visit`; a "no" to it
+ * deletes the visitor and their visits and clears that cookie, as withdrawing does.
  *
  * "No" is never sent here: it is kept in the visitor's browser alone.
  *
@@ -40,7 +47,7 @@
  *   the moment and the banner's wording version. Never the address, the
  *   browser or the value itself.
  */
-import { visitorsRepo, type MetaDb } from '@adminium/meta';
+import { CHOICE_GROUPS, DOOR_KEY_RE, viewLedgerRepo, visitorsRepo, type DoorKey, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -51,8 +58,10 @@ import { ipv6Network, rateAddress } from '../../public-api/limiter.js';
 import { hostOf, normalizeHost } from '../../security/csrf.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { isKnownBot, isPrefetch } from '../../views/bots.js';
+import { appendCookie, choiceBlockOf, setChoiceCookie, storedChoiceOf, versionsOf, visitorChoiceOf, type Choices, type StoredChoice } from '../../views/choice.js';
 import type { TrackingLevel } from '../../views/level.js';
-import { bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, visitorProofOf, visitorSince } from '../../views/visitor.js';
+import type { TrackingSnapshot } from '../../views/signals.js';
+import { bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, setVisitorCookieValue, visitorProofOf, visitorSince } from '../../views/visitor.js';
 import { xDoorHeaders } from '../x-door/headers.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
@@ -62,6 +71,10 @@ export interface XConsentDeps extends FormsReachFacts {
   key: Buffer;
   /** The level, read again at most a few seconds ago (`ViewCounter.levelNow`). */
   levelNow: () => Promise<TrackingLevel>;
+  /** What is counted, as the counter holds it (`ViewCounter.snapshot`); without it `/x/choice` is not served. */
+  snapshot?: (() => TrackingSnapshot) | undefined;
+  /** What a visitor said and where they are (`views/choice.ts`). */
+  choices?: Choices | undefined;
   now?: () => number;
 }
 
@@ -75,6 +88,17 @@ export const CONSENT_PER_48_MINUTE = 10 * CONSENT_PER_ADDRESS_MINUTE;
 const NETWORKS_MAX = 50_000;
 
 const yesBody = z.object({ language: z.string().max(20).optional() }).strict();
+
+const doorQuery = z.object({ door: z.string().regex(DOOR_KEY_RE).max(96) }).strict();
+const answerEnum = z.enum(['yes', 'no']);
+const choiceBody = z
+  .object({
+    door: z.string().regex(DOOR_KEY_RE).max(96),
+    groups: z.object({ measure: answerEnum.optional(), remember: answerEnum.optional(), link: answerEnum.optional() }).strict().optional(),
+    optOut: z.boolean().optional(),
+    language: z.string().max(20).optional(),
+  })
+  .strict();
 
 /**
  * Whether a request is a browser's own page on this host asking. The host is
@@ -156,6 +180,62 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
       setVisitorCookie(request, reply, made.value);
       return { state: 'yes' };
     });
+
+    // ── /x/choice (plan 89 C3) ─────────────────────────────────────────────
+    const choices = deps.choices;
+    const snapshot = deps.snapshot;
+    if (choices !== undefined && snapshot !== undefined) {
+      const ledger = viewLedgerRepo(meta);
+      const blockOf = (request: FastifyRequest, door: DoorKey) => choices.block({ ip: request.ip, headers: request.headers, protocol: request.protocol }, door);
+
+      // A read: no origin asked (a page's script on this host reads it; another site's cannot read the answer).
+      app.get('/x/choice', { config: { rateLimitBucket: 'x-consent' as const }, schema: { hide: true, querystring: doorQuery } }, async (request) => {
+        // What is counted, read again when what is held is a few seconds old.
+        await deps.levelNow().catch(() => undefined);
+        return { state: 'ok', ...blockOf(request, request.query.door as DoorKey) };
+      });
+
+      app.post('/x/choice', { config, schema: { hide: true, body: choiceBody } }, async (request, reply) => {
+        if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });
+        if (!wider(request.ip)) return reply.status(429).send({ state: 'too-many' });
+        const door = request.body.door as DoorKey;
+        await deps.levelNow().catch(() => undefined);
+        const snap = snapshot();
+        const versions = versionsOf(snap);
+        const held = storedChoiceOf(deps.key, request) ?? { groups: {}, optOut: false };
+        const next: StoredChoice = { groups: { ...held.groups }, optOut: request.body.optOut ?? held.optOut };
+        const at = now();
+        const day = new Date(at).toISOString().slice(0, 10);
+        for (const group of CHOICE_GROUPS) {
+          const said = request.body.groups?.[group];
+          if (said === undefined) continue;
+          const before = held.groups[group];
+          next.groups[group] = { said, at, version: versions[group] };
+          // One answer counted per change of mind: the same answer to the same words again counts nothing.
+          if (before === undefined || before.said !== said || before.version !== versions[group]) {
+            await ledger.answer(group, versions[group], day, said).catch((error: unknown) => request.log.warn({ err: error }, 'a banner answer could not be counted in the ledger'));
+          }
+        }
+        setChoiceCookie(request, reply, deps.key, next);
+        const remember = request.body.groups?.remember;
+        if (remember === 'no') {
+          // Being remembered withdrawn: the visitor and their visits go, as "Cookie choice" then "No" does.
+          const proof = visitorProofOf(deps.key, request);
+          if (proof !== null) await visitors.forget(proof.id);
+          clearVisitorCookie(request, reply);
+        } else if (remember === 'yes' && snap.offered('perVisitor', door) && (await formsReach(meta, deps, request)).state === 'reachable' && (await ownPagesHost(meta, request))) {
+          const already = visitorProofOf(deps.key, request);
+          if (already === null || (await visitors.find(already.id)) === null) {
+            const banner = await bannerWords(meta, bannerLocaleOf(request.body.language));
+            const made = newVisitor(deps.key, { at, wordingVersion: banner.version });
+            appendCookie(reply, setVisitorCookieValue(request, made.value));
+          }
+        }
+        // What the page is told now: decided on the answers just given.
+        const asked = choices.askOf({ ip: request.ip, headers: request.headers, protocol: request.protocol }, null);
+        return { state: 'ok', ...choiceBlockOf(snap, door, { ...asked, choice: visitorChoiceOf(next, versions, null) }) };
+      });
+    }
 
     app.delete('/x/consent/visit', { config, schema: { hide: true } }, async (request, reply) => {
       if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });

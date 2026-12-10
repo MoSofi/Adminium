@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What is counted (plan 89 §4.3, §4.4, C3): the setting `analytics.tracking`, read and changed.
+ *
+ *   GET /api/v1/analytics/tracking   the setting, its lowerings with their sentences, whether the notice is set
+ *   PUT /api/v1/analytics/tracking   the whole setting, with one typed sentence per new lowering
+ *
+ * ─── Who may ───────────────────────────────────────────────────────────────
+ * Changing it: `system:privacy:manage`. Reading it: that grant, or `system:analytics:view` (the marketer's read-only
+ * "What is counted"); the answer says which (`editable`). Staff only.
+ *
+ * ─── A LOWERING IS CONFIRMED HERE, NOT IN THE BROWSER (PL-10) ──────────────
+ * An asking set below where its measure's class starts it (at the server, at a place, or by a region rule), or Global
+ * Privacy Control no longer honoured, is a lowering. The server works out the whole set itself, from the setting
+ * sent: every lowering the stored setting did not already hold needs its own sentence (`loweringSentence`), typed and
+ * sent under the lowering's key; one missing or wrong refuses the whole change (422 `TRACKING_SENTENCE_NEEDED`, with
+ * each sentence the change needs). A known customer's activity is never lowered (O1 B): refused. The audit row holds
+ * the lowerings before and after and every sentence typed. A lowering applies only to visitors known to be outside
+ * the EU, the EEA, the UK and Switzerland (`signals.ts`).
+ *
+ * ─── THE NOTICE (PL-8) ─────────────────────────────────────────────────────
+ * A measure other than plain views turned on while the privacy notice is not set is refused (409
+ * `TRACKING_NEEDS_NOTICE`); the counter also holds them off while it is not set.
+ *
+ * The setting is never portable (an import or a template never carries it), so no imported value lowers anything
+ * without a sentence typed here.
+ */
+import {
+  SIGNAL_IDS,
+  analyticsTrackingSchema,
+  loweringKey,
+  loweringSentence,
+  loweringsOf,
+  sentenceMatches,
+  settingsRepo,
+  type AnalyticsTracking,
+  type Lowering,
+  type MetaDb,
+} from '@adminium/meta';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import { audited } from '../../audit/coverage.js';
+import { AppError, ForbiddenError, ValidationFailedError } from '../../errors.js';
+import { privacyNoticeReady } from '../../privacy/business.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
+import { tagRoutes } from '../../security/route-audience.js';
+import { countryTable } from '../../views/geo.js';
+import { trackingSnapshot } from '../../views/signals.js';
+import { writeTracking } from '../../views/tracking.js';
+import { ANALYTICS_VIEW_PERMISSION } from './visitors.js';
+
+export interface AnalyticsTrackingDeps {
+  meta: MetaDb;
+  /** The counter's own copy, changed at once after a save (`ViewCounter.setTracking`). */
+  counting?: { setTracking(tracking: AnalyticsTracking): void; refresh?: () => Promise<unknown> } | undefined;
+}
+
+const loweringView = z.object({ key: z.string(), sentence: z.string(), signal: z.string().nullable(), door: z.string().nullable(), region: z.string().nullable(), to: z.string().nullable() });
+
+const trackingReply = z.object({
+  data: z.object({
+    /** The setting as stored (a newer server's value reads as Off). */
+    tracking: z.unknown(),
+    lowerings: z.array(loweringView),
+    noticeReady: z.boolean(),
+    editable: z.boolean(),
+    /** The country table: whether one is read, and the month it was built. */
+    countryTable: z.object({ state: z.enum(['ready', 'missing', 'unreadable']), month: z.string().nullable() }),
+  }),
+});
+
+const trackingBody = z
+  .object({
+    tracking: z.unknown(),
+    /** A typed sentence per lowering, by its key. */
+    sentences: z.record(z.string().max(200), z.string().max(400)).optional(),
+  })
+  .strict();
+
+function viewOf(lowering: Lowering): z.infer<typeof loweringView> {
+  const base = { key: loweringKey(lowering), sentence: loweringSentence(lowering) };
+  return lowering.kind === 'gpc' ? { ...base, signal: null, door: null, region: null, to: null } : { ...base, signal: lowering.signal, door: lowering.door, region: lowering.region, to: lowering.to };
+}
+
+/** The lowerings of `after` that `before` did not already hold: each needs its own sentence. */
+export function newLowerings(before: AnalyticsTracking, after: AnalyticsTracking): Lowering[] {
+  const held = new Set(loweringsOf(before).map(loweringKey));
+  return loweringsOf(after).filter((one) => !held.has(loweringKey(one)));
+}
+
+/** The signed-in person changing it; null for a key. */
+const actingUserId = (request: { apiKeyPrincipal?: unknown; user?: unknown }): string | null =>
+  request.apiKeyPrincipal == null ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null) : null;
+
+export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPluginAsyncZod {
+  const { meta } = deps;
+  const settings = settingsRepo(meta);
+  return async (app) => {
+    tagRoutes(app, 'staff');
+    const manage = app.rbac.require(PERMISSIONS.privacyManage);
+
+    const now = async (editable: boolean): Promise<z.infer<typeof trackingReply>> => {
+      const tracking = await settings.get('analytics.tracking');
+      const table = countryTable();
+      return {
+        data: {
+          tracking,
+          lowerings: loweringsOf(tracking).map(viewOf),
+          noticeReady: await privacyNoticeReady(meta),
+          editable,
+          countryTable: { state: table.state, month: table.state === 'ready' ? table.table.month : null },
+        },
+      };
+    };
+
+    app.get('/analytics/tracking', { preHandler: [app.requireAuth], schema: { response: { 200: trackingReply } } }, async (request) => {
+      const editable = await request.can(PERMISSIONS.privacyManage);
+      if (!editable && !(await request.can(ANALYTICS_VIEW_PERMISSION))) throw new ForbiddenError('You may not see what is counted.', 'FORBIDDEN', { permission: ANALYTICS_VIEW_PERMISSION });
+      return now(editable);
+    });
+
+    app.put(
+      '/analytics/tracking',
+      { preHandler: manage, config: { audit: audited('rbac') }, schema: { body: trackingBody, response: { 200: trackingReply } } },
+      async (request) => {
+        const raw = request.body.tracking;
+        // Only this server's version is taken: a newer one would read as Off.
+        if (typeof raw !== 'object' || raw === null || (raw as { v?: unknown }).v !== 1) throw new ValidationFailedError('Send what is counted as version 1.', { field: 'tracking.v' });
+        const read = analyticsTrackingSchema.safeParse(raw);
+        if (!read.success) throw new ValidationFailedError('That is not a setting of what is counted.', { field: 'tracking', issues: read.error.issues.slice(0, 20).map((issue) => ({ path: issue.path.join('.'), message: issue.message })) });
+        const next = read.data;
+        const before = await settings.get('analytics.tracking');
+
+        // A known customer's activity never goes below a "yes" (O1 B).
+        const all = loweringsOf(next);
+        if (all.some((one) => one.kind === 'consent' && one.signal === 'customer')) {
+          throw new ValidationFailedError('A signed-in customer\'s activity is always asked first.', { field: 'tracking.signals.customer.consent' });
+        }
+        // Every new lowering, confirmed by its own sentence.
+        const needed = newLowerings(before, next);
+        const typed = request.body.sentences ?? {};
+        const missing = needed.filter((one) => !sentenceMatches(typed[loweringKey(one)] ?? '', one));
+        if (missing.length > 0) {
+          throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map(viewOf) });
+        }
+        // Anything beyond plain views needs the privacy notice (PL-8).
+        const was = trackingSnapshot(before);
+        const will = trackingSnapshot(next);
+        const turnedOn = SIGNAL_IDS.filter((id) => id !== 'views' && will.onAnywhere(id) && !was.onAnywhere(id));
+        if (turnedOn.length > 0 && !(await privacyNoticeReady(meta))) {
+          throw new AppError(409, 'TRACKING_NEEDS_NOTICE', 'Set the privacy notice first: visitors must be able to read what is counted.', { field: 'tracking', measures: turnedOn });
+        }
+
+        const at = app.rbac.now();
+        const written = await writeTracking(meta, next, { by: actingUserId(request), at });
+        deps.counting?.setTracking(written.after);
+        // Read again whole (the notice with it), so this process decides on the new setting at once.
+        await deps.counting?.refresh?.().catch(() => undefined);
+        const on = (tracking: AnalyticsTracking) => SIGNAL_IDS.filter((id) => trackingSnapshot(tracking).onAnywhere(id));
+        await app.rbac.audit(request, {
+          category: 'settings',
+          action: 'analytics.tracking.update',
+          changes: {
+            before: { preset: written.before.preset, on: on(written.before), lowerings: loweringsOf(written.before).map(loweringKey) },
+            after: {
+              preset: written.after.preset,
+              on: on(written.after),
+              lowerings: loweringsOf(written.after).map(loweringKey),
+              sentences: needed.map((one) => ({ key: loweringKey(one), sentence: typed[loweringKey(one)] })),
+              ...(written.deleted === null ? {} : { deleted: written.deleted }),
+            },
+          },
+        });
+        return now(true);
+      },
+    );
+  };
+}

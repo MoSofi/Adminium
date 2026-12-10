@@ -2992,6 +2992,25 @@ export interface AdminiumViewFacetsTable {
   views: number;
 }
 
+/** Wave 0168 — one version of a visitor banner group's words (plan 89 N8): when it was shown, and what it covered. */
+export interface AdminiumViewLedgerTable {
+  choiceGroup: string;
+  version: string;
+  fromAt: number;
+  toAt: number | null;
+  /** JSON as text: the setting's part the version covered. */
+  snapshot: string;
+}
+
+/** Wave 0168 — how many said yes and no to one version of a group's words, on one day (UTC). */
+export interface AdminiumViewLedgerDaysTable {
+  choiceGroup: string;
+  version: string;
+  day: string;
+  yesCount: number;
+  noCount: number;
+}
+
 /** Wave 0097 — a visitor who said yes to "Per visitor": a keyed hash of their cookie's random id, never the id. */
 export interface AdminiumVisitorsTable {
   id: string;
@@ -3336,6 +3355,8 @@ export interface MetaDB {
   adminium_chat_ai_addresses: AdminiumChatAiAddressesTable;
   adminium_view_days: AdminiumViewDaysTable;
   adminium_view_facets: AdminiumViewFacetsTable;
+  adminium_view_ledger: AdminiumViewLedgerTable;
+  adminium_view_ledger_days: AdminiumViewLedgerDaysTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3488,6 +3509,8 @@ export const META_TABLE_NAMES = [
   'adminium_chat_ai_addresses',
   'adminium_view_days',
   'adminium_view_facets',
+  'adminium_view_ledger',
+  'adminium_view_ledger_days',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

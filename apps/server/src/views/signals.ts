@@ -62,6 +62,10 @@ export interface TrackingSnapshot {
   /** The old level it reads as (what the visitor door's gates and the mirror still ask). */
   readonly level: TrackingLevel;
   decide(signal: SignalId, door: DoorKey, request: DecideRequest): Decision;
+  /** The asking that holds for this visitor's region at a place, the floor (O1 B) applied: before what they said. */
+  askingOf(signal: SignalId, door: DoorKey, request: Pick<DecideRequest, 'country'>): ConsentMode;
+  /** The banner group a measure is answered with, if any. */
+  groupOf(signal: SignalId): ChoiceGroup | null;
   /** Whether a measure is on at a place and the place is not left out: what offering it there asks, before any visitor. */
   offered(signal: SignalId, door: DoorKey): boolean;
   /** Whether a measure is on anywhere: at the server or at any place. */
@@ -87,16 +91,20 @@ export function sendsGpc(headers: DecideRequest['headers']): boolean {
   return one('sec-gpc') === '1' || one('dnt') === '1';
 }
 
-/** The snapshot of one setting (see the header). */
-export function trackingSnapshot(tracking: AnalyticsTracking): TrackingSnapshot {
+/**
+ * The snapshot of one setting (see the header). `noticeReady` false (the privacy notice not set) holds every measure
+ * but plain views off (PL-8): a visitor must be able to read what is counted before anything about them is.
+ */
+export function trackingSnapshot(tracking: AnalyticsTracking, opts: { noticeReady?: boolean } = {}): TrackingSnapshot {
   const held = deepFreeze(structuredClone(tracking));
+  const noticeReady = opts.noticeReady !== false;
   const leftOut: ReadonlySet<string> = new Set(held.leaveOut.doors);
 
   const on = (signal: SignalId, door: DoorKey): boolean => held.doors[door]?.[signal]?.on ?? held.signals[signal].on;
 
   const offered = (signal: SignalId, door: DoorKey): boolean => {
     if (leftOut.has(door) || !on(signal, door)) return false;
-    return signal === 'views' || on('views', door);
+    return signal === 'views' || (noticeReady && on('views', door));
   };
 
   /** The asking for a visitor, before the floor: the place's, then the region's (unknown: the strictest of all). */
@@ -109,13 +117,18 @@ export function trackingSnapshot(tracking: AnalyticsTracking): TrackingSnapshot 
     return rule?.consent[signal] ?? base;
   };
 
-  const decide = (signal: SignalId, door: DoorKey, request: DecideRequest): Decision => {
-    if (!offered(signal, door)) return 'skip';
+  const askingOf = (signal: SignalId, door: DoorKey, request: Pick<DecideRequest, 'country'>): ConsentMode => {
     const country = typeof request.country === 'string' && /^[A-Z]{2}$/.test(request.country) ? request.country : null;
     const def = SIGNALS[signal];
-    let asking = askingFor(signal, door, country);
+    const asking = askingFor(signal, door, country);
     // The floor (O1 B): a lowering stops at the border of the strict countries, and unknown is inside.
-    if (consentRank(asking) < consentRank(def.consent) && (country === null || STRICT.has(country) || def.class === 'known-person')) asking = def.consent;
+    return consentRank(asking) < consentRank(def.consent) && (country === null || STRICT.has(country) || def.class === 'known-person') ? def.consent : asking;
+  };
+
+  const decide = (signal: SignalId, door: DoorKey, request: DecideRequest): Decision => {
+    if (!offered(signal, door)) return 'skip';
+    const def = SIGNALS[signal];
+    const asking = askingOf(signal, door, request);
     const choice = request.choice ?? {};
     if (choice.optOut === true && signal !== 'views') return 'skip';
     if (asking === 'none') return 'count';
@@ -128,7 +141,7 @@ export function trackingSnapshot(tracking: AnalyticsTracking): TrackingSnapshot 
 
   const onAnywhere = (signal: SignalId): boolean => held.signals[signal].on || Object.values(held.doors).some((door) => door?.[signal]?.on === true);
 
-  return { tracking: held, level: oldLevelOf(held), decide, offered, onAnywhere };
+  return { tracking: held, level: oldLevelOf(held), decide, askingOf, groupOf: (signal) => SIGNALS[signal].group, offered, onAnywhere };
 }
 
 /** Every measure that is on somewhere: what the counter's second pass compares. */

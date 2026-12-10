@@ -203,14 +203,29 @@ function cookieAttributes(request: Pick<FastifyRequest, 'protocol'>, maxAge: num
     : `Path=${VISITOR_COOKIE_PATH_PLAIN}; Max-Age=${String(maxAge)}; HttpOnly; SameSite=Lax`;
 }
 
+/** The visitor cookie's `Set-Cookie` value for a cookie's value. */
+export function setVisitorCookieValue(request: Pick<FastifyRequest, 'protocol'>, value: string): string {
+  return `${visitorCookieName(request)}=${value}; ${cookieAttributes(request, VISITOR_COOKIE_MAX_AGE_S)}`;
+}
+
+/** Adds a `Set-Cookie` without dropping one the reply already sets (the choice cookie may go with it). */
+export function appendCookie(reply: FastifyReply, cookie: string): void {
+  const held = typeof reply.getHeader === 'function' ? reply.getHeader('set-cookie') : undefined;
+  if (held === undefined) {
+    void reply.header('set-cookie', cookie);
+    return;
+  }
+  void reply.header('set-cookie', [...(Array.isArray(held) ? held.map(String) : [String(held)]), cookie]);
+}
+
 /** Sets the visitor's cookie on a reply. */
 export function setVisitorCookie(request: Pick<FastifyRequest, 'protocol'>, reply: FastifyReply, value: string): void {
-  void reply.header('set-cookie', `${visitorCookieName(request)}=${value}; ${cookieAttributes(request, VISITOR_COOKIE_MAX_AGE_S)}`);
+  appendCookie(reply, setVisitorCookieValue(request, value));
 }
 
 /** Clears the visitor's cookie. */
 export function clearVisitorCookie(request: Pick<FastifyRequest, 'protocol'>, reply: FastifyReply): void {
-  void reply.header('set-cookie', `${visitorCookieName(request)}=; ${cookieAttributes(request, 0)}`);
+  appendCookie(reply, `${visitorCookieName(request)}=; ${cookieAttributes(request, 0)}`);
 }
 
 /**

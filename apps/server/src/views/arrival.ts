@@ -27,7 +27,7 @@ import type { DoorKey } from '@adminium/meta';
 
 import { rateAddress } from '../public-api/limiter.js';
 import { isKnownBot, isPrefetch } from './bots.js';
-import type { TrackingSnapshot } from './signals.js';
+import type { DecideRequest, TrackingSnapshot } from './signals.js';
 
 /** How long an arrival waits for its first counted read: thirty minutes. */
 export const ARRIVAL_MS = 30 * 60_000;
@@ -56,6 +56,8 @@ export interface ArrivalRequest {
   url: string;
   headers: Readonly<Record<string, string | readonly string[] | undefined>>;
   host?: string | undefined;
+  /** How it came in: the visitor's choice cookie is named for it. */
+  protocol?: 'http' | 'https' | undefined;
 }
 
 /**
@@ -152,7 +154,7 @@ export interface Arrivals {
   size(): number;
 }
 
-export function createArrivals(deps: { snapshot: () => TrackingSnapshot; now?: () => number }): Arrivals {
+export function createArrivals(deps: { snapshot: () => TrackingSnapshot; askOf?: ((request: ArrivalRequest) => DecideRequest) | undefined; now?: () => number }): Arrivals {
   const now = deps.now ?? Date.now;
   const key = randomBytes(32);
   const held = new Map<string, { at: number; arrival: Arrival }>();
@@ -168,7 +170,8 @@ export function createArrivals(deps: { snapshot: () => TrackingSnapshot; now?: (
         if ((request.method ?? 'GET') !== 'GET' || doors.length === 0) return;
         // The decision first: nothing is read where no place of the page measures where visitors come from.
         const snap = deps.snapshot();
-        const asked = { headers: request.headers, country: null, choice: {} };
+        // The visitor's own "no", Global Privacy Control, a region that asks: decided before anything is held (PL-11).
+        const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(request) : { headers: request.headers, country: null, choice: {} };
         if (!doors.some((door) => snap.decide('source', door, asked) === 'count' || snap.decide('campaign', door, asked) === 'count')) return;
         if (isKnownBot(request.headers['user-agent']) || isPrefetch(request.headers)) return;
         const at = now();

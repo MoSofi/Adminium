@@ -28,12 +28,16 @@
  * them once more at its next flush (`counter.ts`).
  */
 import {
+  CHOICE_GROUPS,
   SIGNAL_IDS,
+  groupSnapshot,
+  groupVersion,
   oldLevelOf,
   presetOf,
   settingsRepo,
   viewDaysRepo,
   viewFacetsRepo,
+  viewLedgerRepo,
   FACET_DIMS,
   FACET_MEASURE,
   visitorsRepo,
@@ -176,7 +180,17 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
   if ((await settings.get('privacy.viewCountsMonths')) !== after.signals.views.months) await settings.set('privacy.viewCountsMonths', after.signals.views.months, write);
   if ((await settings.get('privacy.visitsMonths')) !== after.signals.perVisitor.months) await settings.set('privacy.visitsMonths', after.signals.perVisitor.months, write);
   const deleted = await signalChanged(meta, before, after);
+  await showGroupWords(meta, after, opts.at);
   return { before, after, deleted, countingSince };
+}
+
+/**
+ * The words each banner group shows under a setting, in the ledger (N8): a version never seen opens from `at`, and the
+ * group's older version closes. Every writer of the setting calls it, and so does every start.
+ */
+export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, at: number): Promise<void> {
+  const ledger = viewLedgerRepo(meta);
+  for (const group of CHOICE_GROUPS) await ledger.show(group, groupVersion(tracking, group), groupSnapshot(tracking, group), at);
 }
 
 /**

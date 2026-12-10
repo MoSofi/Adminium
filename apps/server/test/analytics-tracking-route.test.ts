@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What is counted, read and changed (plan 89 C3), and what a visitor said (`/x/choice`), on the whole server over each
+ * meta engine:
+ *
+ * - `GET /api/v1/analytics/tracking` answers the privacy grant's holder as editable and a holder of the analytics
+ *   grant alone read-only; nobody else.
+ * - `PUT` refuses a measure beyond plain views while the privacy notice is not set (PL-8); refuses a new lowering
+ *   without its typed sentence, naming each sentence it needs; takes it with the sentence, and does not ask again
+ *   for a lowering already held; never lowers a signed-in customer's activity; refuses a version it does not write;
+ *   writes one audit row with the lowerings before and after and the sentences typed; and puts the groups' words in
+ *   the ledger (a version changed closes the old one).
+ * - `GET /x/choice` tells a page what its visitor is asked at a place, decided for them, and never an id; `POST
+ *   /x/choice` from the page's own origin keeps the answers in the signed cookie and counts each in the ledger by its
+ *   words' version, once per change of mind; another origin is refused; "Don't measure my visits" stops every measure
+ *   but plain views; the setting is never portable, so an import cannot lower anything.
+ */
+import { SETTINGS_REGISTRY, rolesRepo, settingsRepo, viewLedgerRepo, type AnalyticsTracking } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { CHOICE_COOKIE_PLAIN } from '../src/views/choice.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { said, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+const id = { ref: 'id', type: 'uuid', role: 'pk' };
+const app = (): Record<string, unknown> => ({
+  kind: 'app',
+  manifestVersion: 1,
+  key: 'counted',
+  name: 'Counted',
+  version: '1.0.0',
+  publisher: { id: 'local', name: 'Made here' },
+  license: 'AGPL-3.0-only',
+  description: { key: 'd', fallback: 'Counted.' },
+  categories: ['operations'],
+  compatibility: { minAdminiumVersion: '0.3.0' },
+  requiredSchema: { prefixed: true, tables: [{ ref: 'notes', keyField: 'title', columns: [id, { ref: 'title', type: 'text', maxLength: 80, nullable: true }] }] },
+  roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@notes:read', 'page:@notes:view'] }],
+  pages: [{ ref: 'notes', template: 'page-crud', title: { key: 't', fallback: 'Notes' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'notes' } }],
+  frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
+});
+
+const HOST = 'shop.meridian.example';
+type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a reply read freely
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`what is counted, and what a visitor said [meta ${engine.name}]`, () => {
+    let handle: MetaHandle;
+    let s: WholeServer;
+    const tracking = async (): Promise<AnalyticsTracking> => settingsRepo(s.meta).get('analytics.tracking');
+    const put = (body: unknown) => s.send('owner', 'PUT', '/api/v1/analytics/tracking', body);
+    const withOn = (base: AnalyticsTracking, ids: readonly string[]): AnalyticsTracking => {
+      const next = structuredClone(base);
+      for (const one of ids) next.signals[one as keyof AnalyticsTracking['signals']].on = true;
+      return next;
+    };
+
+    beforeAll(async () => {
+      handle = await engine.make();
+      s = await wholeServer('sqlite', app(), { meta: handle.meta, people: { ana: [], clerk: ['clerk'] } });
+    }, 180_000);
+    afterAll(async () => {
+      await s?.close();
+      await handle?.destroy();
+    });
+
+    it('is read by the privacy grant as editable, by the analytics grant alone read-only, and by nobody else', async () => {
+      const owner = await s.get('owner', '/api/v1/analytics/tracking');
+      expect(said(owner), owner.body).toBe('ok');
+      expect((owner.json() as Doc).data).toMatchObject({ editable: true, lowerings: [], noticeReady: false, countryTable: { month: null } });
+      expect(said(await s.get('ana', '/api/v1/analytics/tracking'))).toBe('403 FORBIDDEN');
+      const marketer = await rolesRepo(s.meta).create({ slug: 'marketer', name: 'Marketer' });
+      expect(said(await s.send('owner', 'PUT', `/api/v1/roles/${marketer.id}/permissions`, { grants: ['system:analytics:view'] }))).toBe('ok');
+      await rolesRepo(s.meta).assignToUser(s.ids['ana']!, marketer.id);
+      const ana = await s.get('ana', '/api/v1/analytics/tracking');
+      expect(said(ana), ana.body).toBe('ok');
+      expect((ana.json() as Doc).data.editable).toBe(false);
+      expect(said(await s.send('ana', 'PUT', '/api/v1/analytics/tracking', { tracking: await tracking() }))).toMatch(/^403/);
+      expect(said(await s.get('clerk', '/api/v1/analytics/tracking'))).toBe('403 FORBIDDEN');
+    });
+
+    it('refuses a measure beyond plain views while the privacy notice is not set', async () => {
+      // A fresh install starts on the full Counts: back to plain views (turning off needs no notice).
+      const plain = structuredClone(await tracking());
+      for (const one of Object.values(plain.signals)) one.on = false;
+      plain.signals.views.on = true;
+      expect(said(await put({ tracking: plain }))).toBe('ok');
+      const res = await put({ tracking: withOn(await tracking(), ['views', 'visitors']) });
+      expect(said(res)).toBe('409 TRACKING_NEEDS_NOTICE');
+      expect((res.json() as Doc).error.details.measures).toEqual(['visitors']);
+      await settingsRepo(s.meta).set('privacy.businessName', 'Meridian Workplace Ltd');
+      await settingsRepo(s.meta).set('privacy.noticeUrl', 'https://www.meridian.example/privacy');
+      expect(said(await put({ tracking: withOn(await tracking(), ['views', 'visitors']) }))).toBe('ok');
+      expect((await tracking()).signals.visitors.on).toBe(true);
+    });
+
+    it('asks a typed sentence for each new lowering, checked here, once', async () => {
+      const ledgerBefore = await viewLedgerRepo(s.meta).versions();
+      const next = withOn(await tracking(), ['measure', 'referrer']);
+      next.signals.measure.consent = 'none';
+      next.regions = [{ name: 'Americas', countries: ['US', 'CA'], consent: { referrer: 'none' } }];
+      const refused = await put({ tracking: next });
+      expect(said(refused)).toBe('422 TRACKING_SENTENCE_NEEDED');
+      const needed = (refused.json() as Doc).error.details.needed as { key: string; sentence: string }[];
+      expect(needed.map((one) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
+      expect(needed[0]!.sentence).toContain('I am the controller');
+      // One right and one wrong is still a refusal: the whole change waits.
+      const half = await put({ tracking: next, sentences: { [needed[0]!.key]: needed[0]!.sentence, [needed[1]!.key]: 'I accept.' } });
+      expect((half.json() as Doc).error.details.needed.map((one: Doc) => one.key)).toEqual([needed[1]!.key]);
+      // Typed with other spaces and case, without the last full stop: taken.
+      const sentences = Object.fromEntries(needed.map((one) => [one.key, `  ${one.sentence.toUpperCase().replace(/\.$/, '')}  `]));
+      const taken = await put({ tracking: next, sentences });
+      expect(said(taken), taken.body).toBe('ok');
+      expect((taken.json() as Doc).data.lowerings.map((one: Doc) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
+      // Held already: saving it again asks nothing.
+      expect(said(await put({ tracking: await tracking() }))).toBe('ok');
+      // The audit row: before, after, the sentences typed.
+      const rows = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.tracking.update').execute();
+      const last = rows.map((row) => (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) as Doc).find((one) => (one.after.sentences as unknown[]).length > 0)!;
+      expect(last.before.lowerings).toEqual([]);
+      expect(last.after.lowerings).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
+      expect(last.after.sentences.map((one: Doc) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
+      // The measure group asks for more now: its old words closed, the new ones open.
+      const ledger = await viewLedgerRepo(s.meta).versions();
+      const measure = ledger.filter((one) => one.group === 'measure');
+      expect(measure.filter((one) => one.toAt === null)).toHaveLength(1);
+      expect(measure.length).toBeGreaterThan(ledgerBefore.filter((one) => one.group === 'measure').length);
+      expect(ledger.filter((one) => one.group === 'remember' && one.toAt === null)).toHaveLength(1);
+    });
+
+    it('never lowers a signed-in customer\'s activity, and takes only its own version', async () => {
+      const next = structuredClone(await tracking());
+      next.signals.customer.consent = 'notice';
+      const res = await put({ tracking: next, sentences: {} });
+      expect(said(res)).toBe('422 VALIDATION_FAILED');
+      expect(said(await put({ tracking: { ...(await tracking()), v: 2 } }))).toBe('422 VALIDATION_FAILED');
+      expect(said(await put({ tracking: { v: 1, preset: 'off' } }))).toBe('422 VALIDATION_FAILED');
+    });
+
+    it('is never carried by an export or an import', () => {
+      expect(SETTINGS_REGISTRY['analytics.tracking'].portable).not.toBe(true);
+    });
+
+    it('tells a page what its visitor is asked, and keeps their answers in the signed cookie and the ledger', async () => {
+      const ask = (cookie?: string) => s.app.inject({ method: 'GET', url: '/x/choice?door=pages', remoteAddress: '203.0.113.7', headers: { host: HOST, ...(cookie === undefined ? {} : { cookie }) } });
+      const first = (await ask()).json() as Doc;
+      expect(first).toMatchObject({ state: 'ok', ask: ['measure'], footer: true, optOut: false, said: {} });
+      expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'count' });
+      expect(JSON.stringify(first)).not.toMatch(/"id"/);
+      const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>
+        s.app.inject({ method: 'POST', url: '/x/choice', remoteAddress: '203.0.113.7', headers: { host: HOST, ...headers, ...(cookie === undefined ? {} : { cookie }) }, payload });
+      expect((await answer({ door: 'pages', groups: { measure: 'yes' } }, {})).statusCode).toBe(403);
+      expect((await answer({ door: 'pages', groups: { measure: 'yes' } }, { origin: 'https://elsewhere.example' })).statusCode).toBe(403);
+      const yes = await answer({ door: 'pages', groups: { measure: 'yes' } });
+      expect(yes.statusCode, yes.body).toBe(200);
+      expect((yes.json() as Doc).decisions.measure).toBe('count');
+      const set = ([] as string[]).concat(yes.headers['set-cookie'] as string | string[]).find((one) => one.startsWith(`${CHOICE_COOKIE_PLAIN}=`))!;
+      expect(set).toMatch(/HttpOnly; SameSite=Lax/);
+      const cookie = set.split(';')[0]!;
+      expect((await ask(cookie)).json()).toMatchObject({ ask: [], said: { measure: 'yes' }, decisions: { measure: 'count' } });
+      // The same answer again counts nothing more; a change of mind counts once.
+      await answer({ door: 'pages', groups: { measure: 'yes' } }, undefined, cookie);
+      const no = await answer({ door: 'pages', groups: { measure: 'no' }, optOut: true }, undefined, cookie);
+      const after = ([] as string[]).concat(no.headers['set-cookie'] as string | string[]).find((one) => one.startsWith(`${CHOICE_COOKIE_PLAIN}=`))!.split(';')[0]!;
+      expect((await ask(after)).json()).toMatchObject({ optOut: true, said: { measure: 'no' }, decisions: { views: 'count', visitors: 'skip', measure: 'skip' } });
+      const today = new Date().toISOString().slice(0, 10);
+      const days = await viewLedgerRepo(s.meta).days({ from: today, to: today });
+      expect(days.filter((one) => one.group === 'measure').reduce((sum, one) => ({ yes: sum.yes + one.yes, no: sum.no + one.no }), { yes: 0, no: 0 })).toEqual({ yes: 1, no: 1 });
+      // A cookie this server did not sign says nothing.
+      expect((await ask(`${CHOICE_COOKIE_PLAIN}=${cookie.split('=')[1]!.replace(/.$/, 'A')}`)).json()).toMatchObject({ said: {}, ask: ['measure'] });
+      expect((await s.app.inject({ method: 'GET', url: '/x/choice?door=nowhere', headers: { host: HOST } })).statusCode).toBe(422);
+    });
+  });
+}

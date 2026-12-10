@@ -67,6 +67,9 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     await h.rows(`insert into ${h.real('notices')} (title) values ('Legal notice')`);
     const settings = settingsRepo(h.meta);
     await settings.set('analytics.tracking', trackingWith(['views', 'source', 'campaign'], Date.now()));
+    // Every measure beyond plain views waits for the privacy notice (plan 89 PL-8).
+    await settings.set('privacy.businessName', 'Studio Shop Ltd');
+    await settings.set('privacy.noticeUrl', 'https://shop.example/privacy');
     await settings.set('surfaces.domains', {
       'shop.example': { appKey: 'studio', side: 'customer' },
       // A host whose surface was taken away by hand: it serves nothing.

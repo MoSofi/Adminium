@@ -149,6 +149,7 @@ import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
 import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
+import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
@@ -2970,7 +2971,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * visitor" the pages one visitor saw. Counted in memory by the doors,
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
-  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log });
+  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
   // The country table, read and checked whole once (plan 89 S1): a missing or damaged one is said here, once.
   startCountryTable(app.log);
   // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
@@ -3500,6 +3501,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(viewCountsRoutes({ meta }));
       // Every install's counts at once, for the Analytics place (plan 89 V0).
       await api.register(analyticsVisitorsRoutes({ meta }));
+      // What is counted, read and changed with a typed sentence per lowering (plan 89 C3).
+      await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));
       // Managing the public surface. Always registered, even when the public
@@ -4778,6 +4781,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A live form's views and sends are counted; at "Per visitor" its own page asks first.
       views: counting.counter,
       visitors: counting.visitors,
+      choices: counting.choices,
       // A form block's `?on=`: the live landing page that holds it.
       landing: landingCatalog,
     }),
@@ -4791,6 +4795,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       key: counting.visitors.key,
       // Read again within the last few seconds: another process's change reaches this one's "yes" at once.
       levelNow: () => counting.counter.levelNow(),
+      // What is counted and what each visitor said: `/x/choice` (plan 89 C3).
+      snapshot: () => counting.counter.snapshot(),
+      choices: counting.choices,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
@@ -4813,6 +4820,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A live page's views are counted, and at "Per visitor" its data says what the banner reads.
       views: counting.counter,
       visitors: counting.visitors,
+      choices: counting.choices,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
@@ -4844,6 +4852,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       writes: recordWrites,
       storage,
       views: counting.counter,
+      choices: counting.choices,
     }),
   );
   // The customer sides that read pages the old way on a server with sites, for Studio to name (`landing/format-notes.ts`).
