@@ -7,8 +7,8 @@
  * that waits on its card; the card says what the site shows, takes and sends
  * and the add-ons it needs, none installed unless ticked; a file's template
  * says it was not reviewed; a taken key says so and asks for another; a no
- * leaves the session; where the Designer does not run, the card says where a
- * remix is made.
+ * leaves the session; a yes reads the session's site again; where the
+ * Designer does not run, the card says where a remix is made.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -18,7 +18,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse } from '../../test/fixtures.js';
-import type { RemixCard, SiteTemplate } from '../api.js';
+import { AppToastProvider } from '../../pages/toasts.js';
+import type { DesignerSession, RemixCard, SiteTemplate } from '../api.js';
+import { PendingRemix } from './PendingRemix.js';
 import { RemixCardSheet } from './RemixCardSheet.js';
 import { RemixNeedsDesigner, remixCommand } from './RemixTemplateAction.js';
 import { matchingTemplates, StartASite } from './StartASite.js';
@@ -147,6 +149,24 @@ describe('the Remix card', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(onDeclined).toHaveBeenCalled());
     expect(posted.at(-1)?.body).toEqual({ accept: false });
+  });
+});
+
+describe('a remix made from its card', () => {
+  it('reads the session’s site again: the page behind the card read it before there was one', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    answers.push(jsonResponse(200, { card: { ...CARD, addOns: [] } }), jsonResponse(200, { session: { id: 'ds_remix', appKey: 'pizzeria' }, appKey: 'pizzeria', applied: true, problems: [] }));
+    const session = { id: 'ds_remix', site: { appKey: 'pizzeria', remix: { state: 'asking', key: 'template-pizzeria', version: '1.2.0' } } } as unknown as DesignerSession;
+    render(
+      <QueryClientProvider client={client}>
+        <AppToastProvider>
+          <PendingRemix session={session} />
+        </AppToastProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Remix' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['designer', 'site', 'ds_remix'] }));
   });
 });
 

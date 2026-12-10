@@ -38,6 +38,8 @@ export function PendingRemix({ session }: { session: DesignerSession }): ReactNo
         queryClient.setQueryData(designerKeys.session(session.id), (before: { session: DesignerSession } | undefined) => (before === undefined ? before : { ...before, session: made }));
         void queryClient.invalidateQueries({ queryKey: designerKeys.session(session.id) });
         void queryClient.invalidateQueries({ queryKey: designerKeys.apps });
+        // The page behind the card read the site before there was one: it reads it again now.
+        void queryClient.invalidateQueries({ queryKey: ['designer', 'site', session.id] });
         if (problems.length > 0) toasts.push({ variant: 'error', title: t('designer:remix.notApplied', 'The remix was made, but not applied yet'), description: problems.join(' ') });
       }}
       onDeclined={() => {
