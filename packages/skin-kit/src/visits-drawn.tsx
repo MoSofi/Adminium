@@ -30,7 +30,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { createPortal } from 'react-dom';
 
 import { VISITS_CSS } from './visits-css.js';
-import type { VisitAnswers, VisitDrawn, VisitGroup, VisitStore, VisitWords } from './visits.js';
+import type { VisitAnswers, VisitDrawn, VisitGroup, VisitStore, VisitWords } from './visits-store.js';
 
 /** Right to left for the languages written so. */
 export function visitDirOf(language: string): 'ltr' | 'rtl' {
