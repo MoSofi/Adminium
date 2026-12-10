@@ -322,12 +322,24 @@ export interface ButtonElement extends SiteNodeBase {
   link: SiteLink;
   look?: (typeof SITE_BUTTON_LOOKS)[number];
   icon?: SiteIcon;
+  /** Count its clicks, under this name (see {@link CLICK_NAME_MAX}). */
+  measure?: string;
 }
 export interface LinkElement extends SiteNodeBase {
   kind: 'link';
   label: WordKey;
   link: SiteLink;
+  /** Count its clicks, under this name (see {@link CLICK_NAME_MAX}). */
+  measure?: string;
 }
+
+/**
+ * The longest name a counted button or link carries. The name is the
+ * person's own, written on the page: a click is counted under it, and under
+ * nothing a browser says, so the names in the breakdown are only ever the
+ * page's.
+ */
+export const CLICK_NAME_MAX = 40;
 export interface IconElement extends SiteNodeBase {
   kind: 'icon';
   icon: SiteIcon;

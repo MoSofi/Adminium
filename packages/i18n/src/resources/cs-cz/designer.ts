@@ -2012,7 +2012,10 @@ export default {
       "reset": "Vrátit podle zobrazení Počítač",
       "swapPicture": "Vyměnit obrázek",
       "playing": "Pohyb se jednou přehraje.",
-      "play": "Přehrát"
+      "play": "Přehrát",
+      "countClicks": "Počítat kliknutí",
+      "countedAs": "Počítáno jako",
+      "countClicksHint": "Po zveřejnění stránky se počítá pod tímto názvem, jen u návštěvníků, kteří s měřením souhlasili. Uvidíte je v Analytice › Návštěvníci."
     },
     "theme": {
       "system": "Písmo návštěvníka",

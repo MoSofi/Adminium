@@ -14391,6 +14391,18 @@
     "status": "mt",
     "srcHash": "f1fb1395d195"
   },
+  "designer.canvas.style.countClicks": {
+    "status": "mt",
+    "srcHash": "8658d22faf3d"
+  },
+  "designer.canvas.style.countClicksHint": {
+    "status": "mt",
+    "srcHash": "b1662918996f"
+  },
+  "designer.canvas.style.countedAs": {
+    "status": "mt",
+    "srcHash": "ae6769059e8a"
+  },
   "designer.canvas.style.cover": {
     "status": "mt",
     "srcHash": "00018f6a3e02"

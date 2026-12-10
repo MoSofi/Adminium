@@ -17,8 +17,12 @@
  * - A screen is counted as a view (`app-screen`) only where the `appScreens` measure counts; the measures go to the
  *   breakdowns, each a bucket of a closed list, only where `measure` counts (`ViewCounter.measure`).
  * - The install is the app's one install (`listByKey`); a key installed twice is not told apart here (204).
+ * - `{ door: 'site:<app>', click: '<name>' }` is a click on a button or link of the app's site, counted only where
+ *   `clicks` counts and only under a name the published site gives one of its buttons or links (with the host an
+ *   outside link leads to, from the page, never from the send): any other name is answered 204 and kept nowhere.
  */
 import { DOOR_KEY_RE, manifestsRepo, type DoorKey, type FacetDim, type MetaDb } from '@adminium/meta';
+import { CLICK_NAME_MAX } from '@adminium/site';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -68,6 +72,7 @@ const sentShape = z.object({
   width: z.number().int().min(0).max(100_000).optional(),
   time: z.number().int().min(0).max(86_400_000).optional(),
   scroll: z.number().int().min(0).max(100).optional(),
+  click: z.string().min(1).max(CLICK_NAME_MAX).optional(),
 });
 
 /** The body as sent: JSON, or JSON as text (`navigator.sendBeacon` with a string). */
@@ -85,7 +90,7 @@ export function readSent(body: unknown): z.infer<typeof sentShape> | null {
 }
 
 /** An app's one install and the screens its customer side names (its `frontends[].routes`). */
-interface AppInstall {
+export interface AppInstall {
   installId: string;
   screens: ReadonlySet<string>;
 }
@@ -110,20 +115,42 @@ export interface MeasureDeps {
   choices: Choices;
   snapshot: () => TrackingSnapshot;
   now: () => number;
+  /**
+   * The buttons and links an app's published site counts the clicks of, by their names, each with the host an
+   * outside link leads to (`clicksOf`); null when the app has no published site. Without it no click is counted.
+   */
+  clicks?: ((appKey: string) => Promise<ReadonlyMap<string, string | null> | null>) | undefined;
+  /** An app's one install and its customer screens; read from the manifests unless given (a test seam). */
+  installs?: ((appKey: string) => Promise<AppInstall | null>) | undefined;
 }
 
 /** What `POST /x/m` answers, once the origin was checked: 403 without a yes, 204 otherwise. */
 export function createMeasure(deps: MeasureDeps): (request: FastifyRequest) => Promise<204 | 403> {
+  const readInstall = async (key: string): Promise<AppInstall | null> => {
+    const found = await manifestsRepo(deps.meta, NO_SECRETS).listByKey(key);
+    return found.length === 1 ? { installId: found[0]!.row.id, screens: customerScreensOf(found[0]!.document) } : null;
+  };
   const held = new Map<string, { at: number; install: AppInstall | null }>();
   const installOf = async (key: string): Promise<AppInstall | null> => {
     const at = deps.now();
     const kept = held.get(key);
     if (kept !== undefined && at - kept.at < INSTALL_FRESH_MS) return kept.install;
-    const found = await manifestsRepo(deps.meta, NO_SECRETS).listByKey(key);
-    const install = found.length === 1 ? { installId: found[0]!.row.id, screens: customerScreensOf(found[0]!.document) } : null;
+    const install = deps.installs !== undefined ? await deps.installs(key) : await readInstall(key);
     if (held.size >= INSTALLS_HELD_MAX) held.clear();
     held.set(key, { at, install });
     return install;
+  };
+
+  const heldClicks = new Map<string, { at: number; names: ReadonlyMap<string, string | null> | null }>();
+  const clicksOf = async (key: string): Promise<ReadonlyMap<string, string | null> | null> => {
+    if (deps.clicks === undefined) return null;
+    const at = deps.now();
+    const kept = heldClicks.get(key);
+    if (kept !== undefined && at - kept.at < INSTALL_FRESH_MS) return kept.names;
+    const names = await deps.clicks(key).catch(() => null);
+    if (heldClicks.size >= INSTALLS_HELD_MAX) heldClicks.clear();
+    heldClicks.set(key, { at, names });
+    return names;
   };
 
   return async (request) => {
@@ -148,6 +175,16 @@ export function createMeasure(deps: MeasureDeps): (request: FastifyRequest) => P
     }
     const values = measureValues(sent);
     if (values.length > 0) deps.counter.measure({ installId: install.installId, kind, door, request, values });
+    // A click on a site's button or link, counted under the name the published page gives it and nothing else.
+    if (sent.click !== undefined && shape === 'site') {
+      const names = await clicksOf(door.slice(colon + 1));
+      if (names?.has(sent.click) === true) {
+        const host = names.get(sent.click) ?? null;
+        const clicked: [FacetDim, string][] = [['click', sent.click]];
+        if (host !== null) clicked.push(['outlink', host]);
+        deps.counter.measure({ installId: install.installId, kind, door, request, values: clicked, measure: 'clicks' });
+      }
+    }
     return 204;
   };
 }

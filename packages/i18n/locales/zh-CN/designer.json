@@ -2002,7 +2002,10 @@
       "reset": "重置为桌面",
       "swapPicture": "替换图片",
       "playing": "动效播放一次。",
-      "play": "播放"
+      "play": "播放",
+      "countClicks": "统计点击",
+      "countedAs": "统计名称",
+      "countClicksHint": "页面发布后以此名称统计，仅限同意测量的访客。在“分析 › 访客”中查看。"
     },
     "theme": {
       "system": "访客自己的字体",

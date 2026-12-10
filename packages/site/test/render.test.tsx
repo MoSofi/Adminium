@@ -207,3 +207,21 @@ describe('static rendering', () => {
     expect(themeCss(noTheme)).toBe('');
   });
 });
+
+describe('a counted button or link', () => {
+  const counted = (): SiteDocument => {
+    const doc = site();
+    doc.pages[0]!.sections[0]!.children.push({ id: 'cta', kind: 'button', label: 'home.hero.button', link: { kind: 'url', href: 'https://maps.example.com/' }, measure: 'Our map' } as SiteElement);
+    return doc;
+  };
+
+  it('carries its name for the page to count, for a visitor only', () => {
+    expect(draw({ document: counted() })).toContain('data-measure="Our map"');
+    expect(draw({ document: counted(), mode: 'canvas' })).not.toContain('data-measure');
+  });
+
+  it('carries it on a box round a link the host draws', () => {
+    const html = draw({ document: counted(), slots: { ...slots, link: (_link, { className, children }) => <i className={className}>{children}</i> } });
+    expect(html).toContain('<span class="site-measure" data-measure="Our map"><i class="site-button');
+  });
+});

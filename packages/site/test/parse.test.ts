@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { SITE_CAPS, type SiteDocument, type SiteElement } from '../src/document.js';
 import { parseSite, siteProblems, unknownInWords, type SiteParseOptions } from '../src/parse.js';
+import { isClickName } from '../src/links.js';
 import { partSettingsInWords } from '../src/parts.js';
+import { clicksOf } from '../src/walk.js';
 import { landing, served, site } from './fixtures.js';
 
 const SITE: SiteParseOptions = { profile: 'site' };
@@ -346,5 +348,42 @@ describe('parseSite: profiles', () => {
       'theme.fonts.heading theme',
       'theme.radius theme',
     ]);
+  });
+});
+
+describe('parseSite: a counted button or link', () => {
+  // A served page: no theme, which a test above changes in the shared fixture.
+  const SERVED: SiteParseOptions = { profile: 'served' };
+  const counted = (measure: unknown) => {
+    const doc = served();
+    kids(doc).push({ id: 'cta', kind: 'button', label: 't', link: { kind: 'url', href: 'https://www.maps.example.com/forno' }, measure } as SiteElement);
+    return doc;
+  };
+
+  it('carries a name of one line, up to 40 characters, on a button or a link', () => {
+    expect(codes(counted('Order now'), SERVED)).toEqual([]);
+    expect(codes(counted('x'.repeat(40)), SERVED)).toEqual([]);
+    for (const bad of ['', ' padded ', 'two\nlines', 'x'.repeat(41), 7, 'a‮b']) expect(codes(counted(bad), SERVED)).toEqual(['pages.0.sections.0.children.2.measure measure']);
+    const doc = served();
+    kids(doc).push({ id: 'div', kind: 'divider', measure: 'Nope' } as unknown as SiteElement);
+    expect(codes(doc, SERVED)).toEqual(['pages.0.sections.0.children.2.measure unknown-key']);
+  });
+
+  it('lists an odd name when read, and keeps it, counting nothing under it', () => {
+    const read = parseSite(counted(' padded '), { profile: 'served', mode: 'read' });
+    expect(read).toMatchObject({ ok: true, unknown: ['pages.0.sections.0.children.2.measure'] });
+    if (read.ok) expect(clicksOf(read.document).size).toBe(0);
+  });
+
+  it('lists the names a document counts, each once, with the host an outside link leads to', () => {
+    const doc = counted('Our map');
+    kids(doc).push({ id: 'cta2', kind: 'link', label: 't', link: { kind: 'page', page: 'about-us' }, measure: 'Our map' } as SiteElement);
+    kids(doc).push({ id: 'cta3', kind: 'link', label: 't', link: { kind: 'url', href: 'mailto:x@example.com' }, measure: 'Book' } as SiteElement);
+    expect([...clicksOf(doc)]).toEqual([
+      ['Our map', 'maps.example.com'],
+      ['Book', null],
+    ]);
+    expect(isClickName('Book')).toBe(true);
+    expect(isClickName('Book ')).toBe(false);
   });
 });

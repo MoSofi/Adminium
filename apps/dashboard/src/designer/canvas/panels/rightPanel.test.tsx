@@ -13,6 +13,7 @@
  *     chosen from the list joins the theme's faces.
  *  4b. Motion: an appear is set, and Play runs the motion once.
  *  5. While the Designer works, nothing can be changed and the panel says so.
+ *  6. "Count clicks" on a button: counted under its words to start with, under the name written after.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -185,6 +186,21 @@ describe('Style', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Link' })).toBeNull();
     expect(document.activeElement?.textContent).toBe('E-mail from a setting: contact.email');
+  });
+
+  it('counts a button\'s clicks under its words, a name that can be changed, and stops', async () => {
+    const user = userEvent.setup();
+    render(<Harness start={withButton()} />);
+    act(() => latest!.view.select('hero-b'));
+    await user.click(screen.getByRole('switch', { name: 'Count clicks' }));
+    expect(node('hero-b')).toMatchObject({ measure: 'Book a table' });
+    const name = screen.getByRole('textbox', { name: 'Counted as' });
+    await user.clear(name);
+    await user.type(name, '  Book from the hero  ');
+    expect(node('hero-b')).toMatchObject({ measure: 'Book from the hero' });
+    await user.click(screen.getByRole('switch', { name: 'Count clicks' }));
+    expect('measure' in node('hero-b')).toBe(false);
+    expect(screen.queryByRole('textbox', { name: 'Counted as' })).toBeNull();
   });
 });
 

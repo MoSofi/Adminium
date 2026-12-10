@@ -161204,7 +161204,9 @@
                                   "referrer",
                                   "width",
                                   "time",
-                                  "scroll"
+                                  "scroll",
+                                  "click",
+                                  "outlink"
                                 ]
                               },
                               "views": {

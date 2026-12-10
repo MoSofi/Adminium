@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react';
 
 import type { FormElement, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
+import { isClickName } from '../links.js';
 import { styleClasses } from '../resolve.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
 import { hostLink, hrefOf, isExternal } from './href.js';
@@ -267,11 +268,12 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
         </>
       );
       const drawn = hostLink(node.link, ctx, attrs.className, inner);
-      if (drawn !== undefined) return drawn;
+      // A counted one drawn by the host's own link: its name on a box that draws nothing of its own.
+      if (drawn !== undefined) return drawn !== null && !ctx.canvas && isClickName(node.measure) ? <span className="site-measure" data-measure={node.measure}>{drawn}</span> : drawn;
       const href = hrefOf(node.link, ctx);
       if (href === undefined && !ctx.canvas) return null;
       return (
-        <a {...attrs} href={href} {...(isExternal(node.link) ? { rel: 'noopener noreferrer' } : {})}>
+        <a {...attrs} href={href} {...(isExternal(node.link) ? { rel: 'noopener noreferrer' } : {})} {...(!ctx.canvas && isClickName(node.measure) ? { 'data-measure': node.measure } : {})}>
           {inner}
         </a>
       );

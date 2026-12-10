@@ -2002,7 +2002,10 @@
       "reset": "Auf Desktop zurücksetzen",
       "swapPicture": "Bild austauschen",
       "playing": "Die Bewegung wird einmal abgespielt.",
-      "play": "Abspielen"
+      "play": "Abspielen",
+      "countClicks": "Klicks zählen",
+      "countedAs": "Gezählt als",
+      "countClicksHint": "Wird nach dem Veröffentlichen unter diesem Namen gezählt, nur bei Besuchern, die dem Messen zugestimmt haben. Zu sehen unter Analytics › Besucher."
     },
     "theme": {
       "system": "Die der Besucher",

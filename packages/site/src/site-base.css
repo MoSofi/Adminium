@@ -136,6 +136,8 @@
   outline-offset: 2px;
 }
 .site-link, .site-paragraph a, .site-list a { color: var(--site-accent); text-underline-offset: 0.2em; }
+/* A counted link the host draws: its name rides on this box, which draws nothing. */
+.site-measure { display: contents; }
 .site-icon { display: inline-flex; inline-size: 1.25em; block-size: 1.25em; }
 .site-icon svg { inline-size: 100%; block-size: 100%; }
 .site-divider { border: 0; border-block-start: 1px solid var(--site-border); margin: 0; inline-size: 100%; }
