@@ -16,13 +16,15 @@
  */
 import { Link } from '@tanstack/react-router';
 import { CalendarClock, ChevronDown, Filter, Globe, GlobeLock, Info, Minus, Monitor, MoreHorizontal, Radar, Table2, TrendingDown, TrendingUp } from 'lucide-react';
-import { Suspense, lazy, useId, useState, type ReactNode } from 'react';
+import { Suspense, createContext, lazy, useContext, useId, useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger, Skeleton } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
+import { useAddToBoard } from '../addToBoardMenu.js';
+import { boardFigureOf, pagesKind, type VisitorsAsk } from './boardFigures.js';
 import { ChartTable, LineChart, Sparkline, type Series } from './charts.js';
 import { formatChange, formatCount, formatDay, formatShare } from './format.js';
-import { isFew, type Breakdown, type CampaignRow, type Change, type FormRow, type Row, type Tile, type VisitorsModel, type Where } from './model.js';
+import { BREAKDOWN_CARDS, isFew, type Breakdown, type CampaignRow, type Change, type FormRow, type Row, type Tile, type VisitorsModel, type Where } from './model.js';
 import type { Compare, DayRange } from './period.js';
 import type { ReachState } from './visitorsApi.js';
 import { breakdownSub, breakdownTitle, measureWord, sourceKindWord, valueWord } from './words.js';
@@ -171,9 +173,11 @@ function Ready({ model, range, compare, locale, rtl, managesPrivacy, where, coun
   const [allBreakdowns, setAllBreakdowns] = useState(false);
   const [countedOpen, setCountedOpen] = useState(openAtFirst);
   const countedId = useId();
+  const board = useAddToBoard();
+  const addItem = (ask: VisitorsAsk, words: { title: string; sub: string }): ReactNode => board.item(boardFigureOf(ask, words, where.value));
   const [first, ...rest] = model.breakdowns;
   return (
-    <>
+    <BoardItem.Provider value={addItem}>
       <div className="flex flex-wrap items-center gap-3">
         <WhereControl where={where} />
         <span className="grow" />
@@ -219,6 +223,7 @@ function Ready({ model, range, compare, locale, rtl, managesPrivacy, where, coun
             compare={compare}
             empty={t('analytics:visitors.pages.none', 'No page was opened in this period.')}
             testId="visitors-pages"
+            board={{ ask: { figure: 'tops', kind: pagesKind(model.pages) }, sub: t('analytics:visitors.pages.sub', 'Landing pages and site pages · views') }}
           />
         </div>
         {model.countedLabel !== null ? (
@@ -251,6 +256,7 @@ function Ready({ model, range, compare, locale, rtl, managesPrivacy, where, coun
                 empty={t('analytics:visitors.sources.none', 'No source was counted in this period.')}
                 foot={t('analytics:visitors.sources.foot', 'Sources are estimates per network: with several server processes a few visits count as direct.')}
                 testId="visitors-sources"
+                board={{ ask: { figure: 'breakdown', dim: 'source' }, sub: t('analytics:visitors.sources.sub', 'Views by the site they came from') }}
               />
             </div>
             <div className="@3xl:col-span-6">
@@ -292,7 +298,8 @@ function Ready({ model, range, compare, locale, rtl, managesPrivacy, where, coun
         </>
       ) : null}
       <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-fg-muted">{t('analytics:visitors.fewFoot', '“few” means fewer than 3 views: small counts are never shown exactly.')}</p>
-    </>
+      {board.dialog}
+    </BoardItem.Provider>
   );
 }
 
@@ -467,8 +474,19 @@ function CardHead({ title, sub, right }: { title: string; sub: string; right?: R
   );
 }
 
-/** A card's ⋯: its rows as a CSV file. */
-function CardMenu({ name, csv }: { name: string; csv: () => string }): ReactNode {
+/** "Add to a board" for a card's ⋯, given the place the figures are narrowed to; none outside Ready. */
+const BoardItem = createContext<((ask: VisitorsAsk, words: { title: string; sub: string }) => ReactNode) | null>(null);
+
+/** What a card puts on a board: what it reads, and its words there (the card's title unless given). */
+interface OnBoard {
+  ask: VisitorsAsk;
+  sub: string;
+  title?: string;
+}
+
+/** A card's ⋯: "Add to a board" first, then its rows as a CSV file. */
+function CardMenu({ name, csv, board }: { name: string; csv: () => string; board?: OnBoard | undefined }): ReactNode {
+  const addItem = useContext(BoardItem);
   const download = (): void => {
     const blob = new Blob([csv()], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -486,6 +504,7 @@ function CardMenu({ name, csv }: { name: string; csv: () => string }): ReactNode
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {board === undefined || addItem === null ? null : addItem(board.ask, { title: board.title ?? name, sub: board.sub })}
         <DropdownMenuItem onSelect={download}>{t('analytics:visitors.card.downloadCsv', 'Download CSV')}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -583,6 +602,7 @@ function ListCard({
   empty,
   foot,
   testId,
+  board,
 }: {
   title: string;
   sub: string;
@@ -595,11 +615,12 @@ function ListCard({
   empty: string;
   foot?: string;
   testId: string;
+  board?: OnBoard | undefined;
 }): ReactNode {
   const csv = (): string => csvOf([title, t('analytics:visitors.col.views', 'Views')], rows.map((row) => [nameOf === undefined ? row.name : nameOf(row), row.views]));
   return (
     <section className={`${CARD} h-full`} aria-label={title} data-testid={testId}>
-      <CardHead title={title} sub={sub} right={<>{since === null || since === undefined ? null : <SinceChip since={since} locale={locale} />}<CardMenu name={title} csv={csv} /></>} />
+      <CardHead title={title} sub={sub} right={<>{since === null || since === undefined ? null : <SinceChip since={since} locale={locale} />}<CardMenu name={title} csv={csv} board={board} /></>} />
       <div className="px-[15px] pb-[15px] pt-3">
         {since === null || since === undefined ? null : <SinceNote since={since} locale={locale} />}
         {rows.length === 0 ? <p className="text-[12.5px] text-fg-muted">{empty}</p> : <BarList rows={rows} locale={locale} rtl={rtl} compare={compare !== 'none' && rows.some((row) => row.change !== null)} nameOf={nameOf} />}
@@ -661,7 +682,7 @@ function OverTime({ model, range, locale, rtl }: { model: VisitorsModel; range: 
               <Table2 aria-hidden className="size-3.5" />
               {t('analytics:visitors.overTime.showTable', 'Show as table')}
             </button>
-            <CardMenu name={title} csv={csv} />
+            <CardMenu name={title} csv={csv} board={{ ask: { figure: 'series' }, title: t('analytics:visitors.products.perDay', 'Views per day'), sub: t('analytics:visitors.pages.sub', 'Landing pages and site pages · views') }} />
           </>
         }
       />
@@ -690,7 +711,7 @@ function ProductsCard({ model, range, locale, rtl }: { model: VisitorsModel; ran
   const csv = (): string => csvOf([title, views], model.products.map((row) => [row.name, row.views]));
   return (
     <section className={`${CARD} h-full`} aria-label={title} data-testid="visitors-products">
-      <CardHead title={title} sub={t('analytics:visitors.products.sub', 'Views on your apps’ customer sides')} right={<CardMenu name={title} csv={csv} />} />
+      <CardHead title={title} sub={t('analytics:visitors.products.sub', 'Views on your apps’ customer sides')} right={<CardMenu name={title} csv={csv} board={{ ask: { figure: 'tops', kind: 'row-view' }, sub: t('analytics:visitors.products.sub', 'Views on your apps’ customer sides') }} />} />
       <div className="px-[15px] pb-[15px] pt-3">
         <div className="flex flex-col gap-1 text-[12px]">
           <b>{t('analytics:visitors.products.perDay', 'Views per day')}</b>
@@ -715,7 +736,7 @@ function FormsCard({ forms, locale }: { forms: readonly FormRow[]; locale: strin
   const csv = (): string => csvOf([title, opened, sent], forms.map((row) => [row.name, row.opened, row.sent]));
   return (
     <section className={`${CARD} h-full`} aria-label={title} data-testid="visitors-forms">
-      <CardHead title={title} sub={t('analytics:visitors.forms.sub', 'Opened / sent')} right={<CardMenu name={title} csv={csv} />} />
+      <CardHead title={title} sub={t('analytics:visitors.forms.sub', 'Opened / sent')} right={<CardMenu name={title} csv={csv} board={{ ask: { figure: 'tops', kind: 'form-sent' }, sub: sent }} />} />
       <div className="px-[15px] pb-[15px] pt-3">
         {forms.length === 0 ? (
           <p className="text-[12.5px] text-fg-muted">{t('analytics:visitors.forms.none', 'No form was opened in this period.')}</p>
@@ -772,7 +793,7 @@ function CampaignsCard({ rows, since, locale }: { rows: readonly CampaignRow[]; 
   const captionId = useId();
   return (
     <section className={`${CARD} h-full`} aria-label={title} data-testid="visitors-campaigns">
-      <CardHead title={title} sub={t('analytics:visitors.campaigns.sub', 'From the utm_ tags in the address')} right={<>{since === null ? null : <SinceChip since={since} locale={locale} />}<CardMenu name={title} csv={csv} /></>} />
+      <CardHead title={title} sub={t('analytics:visitors.campaigns.sub', 'From the utm_ tags in the address')} right={<>{since === null ? null : <SinceChip since={since} locale={locale} />}<CardMenu name={title} csv={csv} board={{ ask: { figure: 'breakdown', dim: 'utm_campaign' }, sub: t('analytics:visitors.campaigns.sub', 'From the utm_ tags in the address') }} /></>} />
       <div className="px-[15px] pb-[15px] pt-3">
         {since === null ? null : <SinceNote since={since} locale={locale} />}
         {rows.length === 0 ? (
@@ -809,13 +830,19 @@ function CampaignsCard({ rows, since, locale }: { rows: readonly CampaignRow[]; 
   );
 }
 
+/** A breakdown on a board: its dimension's values, or for app screens the screens most opened. */
+function breakdownAsk(breakdown: Breakdown): VisitorsAsk {
+  const dim = BREAKDOWN_CARDS.find((card) => card.id === breakdown.id)?.dim ?? null;
+  return dim === null ? { figure: 'tops', kind: 'app-screen' } : { figure: 'breakdown', dim };
+}
+
 function BreakdownCard({ breakdown, locale, rtl }: { breakdown: Breakdown; locale: string; rtl: boolean }): ReactNode {
   const title = breakdownTitle(breakdown.id);
   const nameOf = (row: Row): string => (breakdown.id === 'appScreens' ? row.name : valueWord(locale, breakdown.id, row.name));
   const csv = (): string => csvOf([title, t('analytics:visitors.col.views', 'Views')], breakdown.rows.map((row) => [nameOf(row), row.views]));
   return (
     <section className={`${CARD} h-full`} aria-label={title} data-testid={`visitors-breakdown-${breakdown.id}`}>
-      <CardHead title={title} sub={breakdownSub(breakdown.id)} right={<>{breakdown.since === null ? null : <SinceChip since={breakdown.since} locale={locale} />}<CardMenu name={title} csv={csv} /></>} />
+      <CardHead title={title} sub={breakdownSub(breakdown.id)} right={<>{breakdown.since === null ? null : <SinceChip since={breakdown.since} locale={locale} />}<CardMenu name={title} csv={csv} board={{ ask: breakdownAsk(breakdown), sub: breakdownSub(breakdown.id) }} /></>} />
       <div className="px-[15px] pb-[15px] pt-3">
         {breakdown.since === null ? null : <SinceNote since={breakdown.since} locale={locale} />}
         {breakdown.rows.length === 0 ? (

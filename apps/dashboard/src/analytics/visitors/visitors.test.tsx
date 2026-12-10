@@ -10,7 +10,10 @@ import { bootstrapQuery } from '../../app/bootstrap.js';
 import { createQueryClient } from '../../app/query.js';
 import { makeBootstrap } from '../../test/fixtures.js';
 import { sampleCustom, stateOf } from '../../tracking/trackingSamples.js';
-import { visitorsModel } from './model.js';
+import { queryDescriptorSchema } from '@adminium/engine/config';
+
+import { BREAKDOWN_CARDS, visitorsModel } from './model.js';
+import { boardFigureOf, pagesKind, type VisitorsAsk } from './boardFigures.js';
 import { periodRanges } from './period.js';
 import { sampleVisitors } from './samples.js';
 import type { VisitorsData } from './visitorsApi.js';
@@ -201,6 +204,56 @@ describe('what the tab decides to show', () => {
   it('offers everywhere public, then each counted place by its name', () => {
     const { current } = sampleVisitors();
     expect(whereOptions(current).map((one) => one.label)).toEqual(['Everywhere public', 'Landing pages', 'Marrow Lane', 'Bakery shop']);
+  });
+});
+
+describe('a Visitors figure on a board', () => {
+  it('reads as a board figure: the board\'s period, one kind per top list, the place it was narrowed to', () => {
+    const words = { title: 'Sources', sub: 'Views by the site they came from' };
+    const asks: VisitorsAsk[] = [{ figure: 'series' }, { figure: 'tops', kind: 'row-view' }, { figure: 'tops', kind: 'app-screen' }, ...BREAKDOWN_CARDS.flatMap((card): VisitorsAsk[] => (card.dim === null ? [] : [{ figure: 'breakdown', dim: card.dim }])), { figure: 'breakdown', dim: 'utm_campaign' }];
+    for (const ask of asks) {
+      const figure = boardFigureOf(ask, words, null);
+      const binding = queryDescriptorSchema.parse(figure.config['binding']);
+      expect(binding).toMatchObject({ kind: 'visitor-figures', connectionId: '', shape: ask.figure === 'series' ? 'timeseries' : 'categorical', visitors: { figure: ask.figure, param: 'period', compareParam: 'compare' } });
+      expect(figure.widget).toBe(ask.figure === 'series' ? 'chart-line-area' : 'chart-bar');
+    }
+    expect(boardFigureOf({ figure: 'tops', kind: 'page' }, words, 'shop').config['binding']).toMatchObject({ visitors: { figure: 'tops', kinds: ['page'], top: 10, installId: 'shop' } });
+    expect(boardFigureOf({ figure: 'breakdown', dim: 'country' }, words, null).config['binding']).toMatchObject({ visitors: { dim: 'country', top: 10 } });
+    expect(boardFigureOf({ figure: 'series' }, words, null).config['binding']).not.toHaveProperty('visitors.kinds');
+    const row = (views: number, site: boolean) => ({ key: String(views), name: 'p', where: site ? { kind: 'site' as const, site: null } : { kind: 'landing' as const }, views, share: 1, change: null });
+    expect(pagesKind([row(5, true), row(3, false)])).toBe('site-page');
+    expect(pagesKind([row(2, true), row(3, false)])).toBe('page');
+  });
+
+  it('puts "Add to a board" first in a card\'s ⋯, and adds the card\'s figure to the board chosen', async () => {
+    const user = userEvent.setup();
+    const posted: { url: string; body: unknown }[] = [];
+    const boards = {
+      boards: [{ pageId: 'page_w', slug: 'weekly', title: 'Weekly', connectionId: null, figures: 2, createdAt: 0, updatedAt: 0, editedBy: null, place: 'analytics', appKey: null, canEdit: true, canMove: true }],
+      canCreate: false,
+    };
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost').pathname;
+      if (init?.body !== undefined) posted.push({ url, body: JSON.parse(String(init.body)) });
+      const data = url === '/api/v1/analytics/boards' ? boards : { pageId: 'page_w', slug: 'weekly', instanceId: 'f-1' };
+      return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    });
+    const client = createQueryClient();
+    const where = { options: [{ id: null, label: 'Everywhere public' }, { id: 'shop', label: 'Bakery shop' }], value: 'shop', onChange: () => {} };
+    drawIn(() => <VisitorsView state={ready()} locale="en-US" rtl={false} managesPrivacy where={where} />, client);
+    await user.click(await screen.findByRole('button', { name: 'Sources: more' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Add to a board', 'Download CSV']);
+    await user.click(items[0]!);
+    const dialog = await screen.findByTestId('add-to-board');
+    await user.click(await within(dialog).findByRole('radio', { name: /Weekly/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Add to board/ }));
+    await waitFor(() => expect(posted.map((one) => one.url)).toContain('/api/v1/analytics/boards/page_w/figures'));
+    expect(posted.find((one) => one.url.endsWith('/figures'))!.body).toMatchObject({
+      title: 'Sources',
+      widget: 'chart-bar',
+      config: { binding: { kind: 'visitor-figures', shape: 'categorical', visitors: { figure: 'breakdown', dim: 'source', installId: 'shop' } } },
+    });
   });
 });
 
