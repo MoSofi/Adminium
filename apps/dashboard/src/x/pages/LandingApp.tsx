@@ -7,8 +7,7 @@
  *
  * THE SHELL is the `/x/` shell every stranger's page has (`../Shell.tsx`):
  * the business's logo and name over the page, the fixed footer under it
- * (its legal name, where to write, the privacy notice, and "Cookie choice" at
- * "Per visitor"). No language menu: a page is written in one language, and
+ * (its legal name, where to write, the privacy notice). No language menu: a page is written in one language, and
  * the page is drawn in it, its direction with it. Light only, as its owner
  * sees it in the editor.
  *
@@ -24,16 +23,16 @@
  *  - a link to another page, by the address the door gave (null while that
  *    page is not live).
  *
- * THE BANNER, at "Per visitor", is the visitor banner every `/x/` page
- * mounts (`../banner/VisitorBanner.tsx`), docked under the page the same way
- * as on a form's page.
+ * VISIT COUNTING is the slot every `/x/` page mounts after its footer
+ * (`../banner/VisitCountingSlot.tsx`), as on a form's page, its banner docked
+ * under the page; never in a preview.
  *
  * WHILE IT LOADS, the header and footer frames and three quiet blocks, with
  * "Loading the page…" said once. A page that is not there, a draft, one
  * switched off: "This page isn't available." A page that cannot be reached
  * says so, with "Try again".
  */
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { switchLocale } from '@adminium/i18n/page';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
@@ -42,6 +41,7 @@ import { LandingPageView } from '@adminium/add-on-contracts/landing/render';
 import '@adminium/add-on-contracts/landing/landing.css';
 
 import type { XBusiness } from '../api.js';
+import { VisitCountingSlot } from '../banner/VisitCountingSlot.js';
 import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
@@ -53,7 +53,6 @@ import { featureIcon } from './icons.js';
 import { PagePicture } from './Picture.js';
 import './pages.css';
 
-const VisitorBanner = lazy(() => import('../banner/VisitorBanner.js'));
 // A page in the site format (a format 2 install's, or any page on a server with sites) draws with the site renderer.
 const LandingSite = lazy(() => import('./LandingSite.js'));
 
@@ -72,8 +71,9 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
   const [data, setData] = useState<XLandingPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState('');
+  // Visit counting's banner docks the page above it.
   const [docked, setDocked] = useState(false);
-  const [reopen, setReopen] = useState(0);
+  const root = useRef<HTMLDivElement | null>(null);
 
   async function load(): Promise<void> {
     setFailed(false);
@@ -103,8 +103,6 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
 
   const business = data?.business ?? NOBODY;
   const page = data?.state === 'live' ? data : null;
-  // Never in a preview: the server says nothing of it there.
-  const visitor = page !== null && page.preview !== true ? page.visitor : undefined;
 
   let body: ReactNode;
   if (page !== null && isSiteFormat(page.page)) {
@@ -188,19 +186,15 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
   }
 
   return (
-    <div className="x-page xp-page" data-docked={docked ? '' : undefined}>
+    <div className="x-page xp-page" data-docked={docked ? '' : undefined} ref={root}>
       <div role="status" aria-live="polite" className="x-sr">
         {live}
       </div>
       <XHeader business={business} />
-      {visitor === undefined ? null : (
-        <Suspense fallback={null}>
-          <VisitorBanner visitor={visitor} privacyNotice={business.privacyNotice} reopen={reopen} onDocked={setDocked} />
-        </Suspense>
-      )}
       <div className="x-scroll">
         {body}
-        <XFooter business={business} onCookieChoice={visitor === undefined ? undefined : () => setReopen((n) => n + 1)} />
+        <XFooter business={business} />
+        {page !== null && page.preview !== true ? <VisitCountingSlot door="pages" language={page.language} privacyNotice={business.privacyNotice} onDocked={setDocked} bandHost={() => root.current} /> : null}
       </div>
     </div>
   );

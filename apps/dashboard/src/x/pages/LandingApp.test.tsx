@@ -11,6 +11,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@adminium/i18n/react';
+import { visitBannerWords } from '@adminium/legal-kit';
 import type { FormDefinition } from '@adminium/add-on-contracts/forms';
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
 import { siteFromV1 } from '@adminium/site';
@@ -84,6 +85,8 @@ let pages: Record<string, XLandingPage>;
 let formReply: { status: number; body: unknown } | 'offline';
 let answerReply: { status: number; body: unknown } | 'offline';
 let calls: Call[];
+/** What `GET /x/choice` answers; null: no answer (404). */
+let choiceRead: Record<string, unknown> | null = null;
 /** The block watchers the page made, to bring a block near the screen by hand. */
 let watchers: { callback: IntersectionObserverCallback; targets: Element[]; options: IntersectionObserverInit | undefined }[];
 
@@ -115,6 +118,7 @@ function stubFetch(): void {
       calls.push({ url, method, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined, credentials: init.credentials });
       const path = url.split('?')[0]!;
       if (path === '/x/consent/visit') return new Response(JSON.stringify({ state: 'yes' }), { status: 200 });
+      if (path === '/x/choice') return choiceRead === null ? new Response('{}', { status: 404 }) : new Response(JSON.stringify(choiceRead), { status: 200 });
       if (path.startsWith('/x/forms/api/')) {
         if (path.endsWith('/challenge')) return new Response(JSON.stringify({ id: 'eyJ2IjoxfQ~sig', salt: 'salt', difficulty: 1, expiresAt: Date.now() + 60_000 }), { status: 200 });
         const reply = path.endsWith('/answers') ? answerReply : formReply;
@@ -149,6 +153,7 @@ async function show(address: string, tag = 'en-US', strict = false): Promise<voi
 const formCalls = () => calls.filter((call) => call.url.startsWith('/x/forms/api/showroom-visit') && !call.url.includes('/challenge'));
 
 beforeEach(() => {
+  choiceRead = null;
   pages = { 'acoustic-booths': livePage() };
   calls = [];
   watchers = [];
@@ -196,11 +201,11 @@ describe('a live landing page', () => {
     expect(screen.getByText('We hear ourselves think again.').closest('blockquote')).not.toBeNull();
     expect(screen.getByText('How long does fitting take?').closest('details')).not.toBeNull();
     expect(document.querySelectorAll('.lp-feature-icon svg')).toHaveLength(2);
-    // The shell: the business, the footer with the privacy notice; no language menu, no Cookie choice at Counts only.
+    // The shell: the business, the footer with the privacy notice; no language menu, and nothing of visit counting.
     expect(screen.getByRole('banner').textContent).toContain('Meridian');
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Privacy notice' }).getAttribute('href')).toBe(BUSINESS.privacyNotice);
     expect(screen.queryByRole('button', { name: /Language/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cookie choice' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Visit counting' })).toBeNull();
     expect(document.title).toBe('Acoustic booths for open offices');
     expect(document.documentElement.dataset['accent']).toBe('teal');
     const root = document.querySelector('.lp')!;
@@ -404,28 +409,30 @@ describe('a Form block', () => {
   });
 });
 
-describe('the visitor banner on a landing page', () => {
-  const visitor = { banner: { language: 'en-US', title: 'Can we remember your visit?', text: 'If you say yes, we remember which of our pages you look at.', yes: 'Yes', no: 'No', version: 'w-1' }, said: null };
+describe('visit counting on a landing page', () => {
+  const WORDS = visitBannerWords('en-US');
+  const READ = { ask: ['measure'], groups: ['measure'], said: {}, optOut: false, gpc: false, footer: true, notice: false, decisions: { measure: 'ask' }, held: false, since: {}, awaitingLegalRead: false, words: WORDS, privacyNotice: null };
 
-  it('at Per visitor: docked as on a form page, with Cookie choice in the footer; nothing stored before an answer', async () => {
-    pages['acoustic-booths'] = livePage({ visitor });
+  it('asks at the landing pages\' place, in the page\'s language, after the footer; nothing stored before an answer', async () => {
+    pages['acoustic-booths'] = livePage();
+    choiceRead = READ;
     await show('/x/pages/acoustic-booths');
-    const banner = await screen.findByRole('region', { name: 'Can we remember your visit?' });
-    expect(banner).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('.x-page')!.hasAttribute('data-docked')).toBe(true));
+    const banner = await screen.findByRole('region', { name: WORDS.title });
+    expect(calls.find((call) => call.url.startsWith('/x/choice'))!.url).toBe('/x/choice?door=pages&language=en-US');
+    const footer = document.querySelector('footer')!;
+    expect(footer.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No privacy notice from the read: the page's own.
+    expect(within(banner).getByRole('link', { name: WORDS.privacyNotice }).getAttribute('href')).toBe(BUSINESS.privacyNotice);
     expect(window.localStorage.length).toBe(0);
-    await userEvent.setup().click(within(banner).getByRole('button', { name: 'No' }));
-    expect(await screen.findByText('Saved: no. Change it any time under Cookie choice.')).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cookie choice' }));
-    const title = await screen.findByRole('heading', { name: 'Can we remember your visit?' });
-    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.getByRole('button', { name: WORDS.footerLink })).toBeTruthy();
   });
 
-  it('never in a preview, even when told', async () => {
-    pages['acoustic-booths'] = livePage({ visitor, preview: true });
+  it('never in a preview', async () => {
+    pages['acoustic-booths'] = livePage({ preview: true });
+    choiceRead = READ;
     await show('/x/pages/acoustic-booths?preview=1');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'Can we remember your visit?' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cookie choice' })).toBeNull();
+    expect(calls.some((call) => call.url.startsWith('/x/choice'))).toBe(false);
+    expect(screen.queryByRole('region', { name: WORDS.title })).toBeNull();
   });
 });

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Visit counting drawn on its own, as a site's page mounts it: the measuring script is loaded only on a site's page,
+ * only after a yes to measuring, and only where the server says its measures or clicks count; and the slot draws nothing until
+ * its read has words and something to show.
+ */
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { visitBannerWords } from '@adminium/legal-kit';
+
+import VisitCounting from './VisitCounting.js';
+import { drawsAnything, VisitCountingSlot } from './VisitCountingSlot.js';
+import type { VisitChoice } from './visitChoice.js';
+
+const startMeasuring = vi.fn();
+vi.mock('./measure.js', () => ({ startMeasuring: (door: string, what: unknown) => startMeasuring(door, what) }));
+
+const WORDS = visitBannerWords('en-US');
+const HELD: VisitChoice & { words: typeof WORDS } = {
+  ask: [],
+  groups: ['measure'],
+  said: { measure: 'yes' },
+  optOut: false,
+  gpc: false,
+  footer: true,
+  notice: false,
+  decisions: { views: 'count', measure: 'count' },
+  held: true,
+  since: {},
+  awaitingLegalRead: false,
+  words: WORDS,
+};
+
+beforeEach(() => {
+  startMeasuring.mockClear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the measuring script', () => {
+  it('is loaded on a site\'s page after a yes, where measuring counts', async () => {
+    render(<VisitCounting first={HELD} door="site:marrow-lane" language="en-US" privacyNotice={null} />);
+    await waitFor(() => expect(startMeasuring).toHaveBeenCalledWith('site:marrow-lane', { sizes: true, clicks: false }));
+  });
+
+  it('measures clicks alone where only clicks count', async () => {
+    render(<VisitCounting first={{ ...HELD, decisions: { views: 'count', measure: 'ask', clicks: 'count' } }} door="site:marrow-lane" language="en-US" privacyNotice={null} />);
+    await waitFor(() => expect(startMeasuring).toHaveBeenCalledWith('site:marrow-lane', { sizes: false, clicks: true }));
+  });
+
+  it('is never loaded on a form\'s page, without a yes, where measuring is not counted, or after "Don\'t measure my visits"', async () => {
+    for (const [door, first] of [
+      ['forms', HELD],
+      ['site:marrow-lane', { ...HELD, said: { measure: 'no' as const } }],
+      ['site:marrow-lane', { ...HELD, decisions: { views: 'count', measure: 'ask' } }],
+      ['site:marrow-lane', { ...HELD, optOut: true }],
+    ] as const) {
+      render(<VisitCounting first={first} door={door} language="en-US" privacyNotice={null} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      cleanup();
+    }
+    expect(startMeasuring).not.toHaveBeenCalled();
+  });
+});
+
+describe('the slot', () => {
+  it('draws only a read with words and something to show', () => {
+    expect(drawsAnything(null)).toBe(false);
+    expect(drawsAnything({ ...HELD, words: undefined })).toBe(false);
+    expect(drawsAnything({ ...HELD, held: false, footer: false })).toBe(false);
+    expect(drawsAnything({ ...HELD, held: false, footer: false, notice: true })).toBe(true);
+    expect(drawsAnything(HELD)).toBe(true);
+  });
+
+  it('on a site\'s page, without a shell to dock in, the band stands at the foot of the page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...HELD, ask: ['measure'], said: {}, held: false }), { status: 200 })));
+    render(<VisitCountingSlot door="site:marrow-lane" language="en-US" privacyNotice={null} />);
+    const band = await screen.findByTestId('x-banner');
+    expect(band.hasAttribute('data-docked')).toBe(false);
+    expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('/x/choice?door=site%3Amarrow-lane&language=en-US');
+  });
+});

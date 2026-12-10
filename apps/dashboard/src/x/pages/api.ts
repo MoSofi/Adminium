@@ -16,7 +16,7 @@
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
 import type { SiteDocument } from '@adminium/site';
 
-import { XApiError, type XBusiness, type XForm, type XVisitor } from '../api.js';
+import { XApiError, type XBusiness, type XForm } from '../api.js';
 
 /** A form a Form block draws, as the forms door serves it, in the page's language. */
 export interface PageForm {
@@ -42,7 +42,6 @@ export type XLandingPage =
       pictures: Record<string, string>;
       /** Each linked page's address, by its key; null while that page is not live. */
       links: Record<string, string | null>;
-      visitor?: XVisitor;
       preview?: true;
     }
   | { state: 'unavailable'; business: XBusiness; accent: string };
