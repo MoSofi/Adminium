@@ -11,13 +11,36 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4438 entries. */
+/** `namespace:key` — 4461 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
   'addOns:notInstalled.title',
   'addOns:tooOld.title',
   'addOns:unknown.title',
+  'analytics:visitors.campaigns.title',
+  'analytics:visitors.card.more',
+  'analytics:visitors.col.day',
+  'analytics:visitors.desktop.title',
+  'analytics:visitors.estimate.button',
+  'analytics:visitors.fewTitle',
+  'analytics:visitors.forms.title',
+  'analytics:visitors.noReach.title',
+  'analytics:visitors.off.title',
+  'analytics:visitors.overTime.aria',
+  'analytics:visitors.overTime.title',
+  'analytics:visitors.pages.title',
+  'analytics:visitors.products.aria',
+  'analytics:visitors.products.title',
+  'analytics:visitors.products.titleMany',
+  'analytics:visitors.sources.title',
+  'analytics:visitors.tile.counted',
+  'analytics:visitors.tile.countedMany',
+  'analytics:visitors.tile.formsSent',
+  'analytics:visitors.tile.views',
+  'analytics:visitors.tile.visitors',
+  'analytics:visitors.where.everywhere',
+  'analytics:visitors.where.label',
   'apiDocs:badge.anon',
   'apiDocs:badge.authenticated',
   'apiDocs:badge.public',

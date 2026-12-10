@@ -39,6 +39,7 @@ export const NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  'analytics',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -223,6 +224,12 @@ export const DEFERRED_NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  /*
+   * The Analytics place: what visitors looked at, where they came from and
+   * the figures on its boards. Lazy screens behind a grant most sessions do
+   * not hold, which wait for these words before they render.
+   */
+  'analytics',
 ] as const;
 export type DeferredNamespace = (typeof DEFERRED_NAMESPACES)[number];
 
