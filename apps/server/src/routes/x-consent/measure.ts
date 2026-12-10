@@ -20,8 +20,12 @@
  * - `{ door: 'site:<app>', click: '<name>' }` is a click on a button or link of the app's site, counted only where
  *   `clicks` counts and only under a name the published site gives one of its buttons or links (with the host an
  *   outside link leads to, from the page, never from the send): any other name is answered 204 and kept nowhere.
+ * - `{ door: 'pages', page: '<slug>', click: '<name>' }` is a click on a button or link of a live landing page, held
+ *   to the same rules under the name that page gives it, counted under the page's add-on install (kind `page`).
+ *   Nothing else is read at the pages door: a width, a time or a scroll sent there is answered 204 and kept nowhere.
  */
 import { DOOR_KEY_RE, manifestsRepo, type DoorKey, type FacetDim, type MetaDb } from '@adminium/meta';
+import { isLandingSlug } from '@adminium/add-on-contracts/landing';
 import { CLICK_NAME_MAX } from '@adminium/site';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -73,6 +77,8 @@ const sentShape = z.object({
   time: z.number().int().min(0).max(86_400_000).optional(),
   scroll: z.number().int().min(0).max(100).optional(),
   click: z.string().min(1).max(CLICK_NAME_MAX).optional(),
+  /** The landing page a click at the pages door was on, by its address (`/x/pages/<slug>`). */
+  page: z.string().min(1).max(80).optional(),
 });
 
 /** The body as sent: JSON, or JSON as text (`navigator.sendBeacon` with a string). */
@@ -120,6 +126,11 @@ export interface MeasureDeps {
    * outside link leads to (`clicksOf`); null when the app has no published site. Without it no click is counted.
    */
   clicks?: ((appKey: string) => Promise<ReadonlyMap<string, string | null> | null>) | undefined;
+  /**
+   * A live landing page's counted buttons and links, by its slug, with the install its clicks are counted under;
+   * null when no page is live there. Without it no click on a landing page is counted.
+   */
+  landingClicks?: ((slug: string) => Promise<{ installId: string; names: ReadonlyMap<string, string | null> } | null>) | undefined;
   /** An app's one install and its customer screens; read from the manifests unless given (a test seam). */
   installs?: ((appKey: string) => Promise<AppInstall | null>) | undefined;
 }
@@ -160,6 +171,19 @@ export function createMeasure(deps: MeasureDeps): (request: FastifyRequest) => P
     if (asked.choice?.groups?.measure !== 'yes') return 403;
     if (sent === null) return 204;
     const door = sent.door as DoorKey;
+    // A click on a landing page: under the name the live page at that address gives it, and nothing else.
+    if (door === 'pages') {
+      if (sent.click === undefined || sent.page === undefined || !isLandingSlug(sent.page) || deps.landingClicks === undefined) return 204;
+      // The pages door's own lookup, kept a few seconds: a page just published counts its new names at once.
+      const page = await deps.landingClicks(sent.page).catch(() => null);
+      if (page?.names.has(sent.click) === true) {
+        const host = page.names.get(sent.click) ?? null;
+        const clicked: [FacetDim, string][] = [['click', sent.click]];
+        if (host !== null) clicked.push(['outlink', host]);
+        deps.counter.measure({ installId: page.installId, kind: 'page', door, request, values: clicked, measure: 'clicks' });
+      }
+      return 204;
+    }
     const colon = door.indexOf(':');
     const shape = colon < 0 ? door : door.slice(0, colon);
     if (shape !== 'app' && shape !== 'site') return 204;

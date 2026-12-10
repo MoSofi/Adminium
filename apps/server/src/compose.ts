@@ -159,7 +159,7 @@ import { analyticsPlaceRoutes } from './routes/analytics/place.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import { thingNameSources } from './views/thing-names.js';
-import { siteClicks } from './views/site-clicks.js';
+import { landingClicks, siteClicks } from './views/site-clicks.js';
 import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
@@ -4865,6 +4865,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       trustProxy: env.ADMINIUM_TRUST_PROXY,
       // A click is counted only under a name the app's published site gives the button or link.
       clicks: siteClicks(() => installedApps.current()),
+      // And on a landing page, only under a name the live page gives it.
+      landingClicks: landingClicks(landingCatalog),
     }),
   );
 

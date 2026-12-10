@@ -24,6 +24,8 @@ const VisitCounting = lazy(() => import('./VisitCounting.js'));
 export interface VisitCountingSlotProps {
   /** The place the page is: `forms`, `pages`, `site:<app>`. */
   door: string;
+  /** A landing page's address (`/x/pages/<slug>`): its marked buttons' and links' clicks are counted under it. */
+  page?: string | undefined;
   /** The page's language: the words come in it. */
   language: string;
   /** The business's privacy notice, linked from the banner and the panel. */
@@ -39,7 +41,7 @@ export function drawsAnything(choice: VisitChoice | null): choice is VisitChoice
   return choice?.words !== undefined && (choice.ask.length > 0 || choice.footer || choice.held || choice.notice);
 }
 
-export function VisitCountingSlot({ door, language, privacyNotice, onDocked, bandHost }: VisitCountingSlotProps): ReactNode {
+export function VisitCountingSlot({ door, page, language, privacyNotice, onDocked, bandHost }: VisitCountingSlotProps): ReactNode {
   const [choice, setChoice] = useState<VisitChoice | null>(null);
   useEffect(() => {
     let live = true;
@@ -56,7 +58,7 @@ export function VisitCountingSlot({ door, language, privacyNotice, onDocked, ban
   if (!drawsAnything(choice)) return null;
   return (
     <Suspense fallback={null}>
-      <VisitCounting first={choice} door={door} language={language} privacyNotice={privacyNotice} onDocked={onDocked} bandHost={bandHost?.() ?? null} />
+      <VisitCounting first={choice} door={door} page={page} language={language} privacyNotice={privacyNotice} onDocked={onDocked} bandHost={bandHost?.() ?? null} />
     </Suspense>
   );
 }

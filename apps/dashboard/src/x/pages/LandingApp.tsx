@@ -194,7 +194,7 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
       <div className="x-scroll">
         {body}
         <XFooter business={business} />
-        {page !== null && page.preview !== true ? <VisitCountingSlot door="pages" language={page.language} privacyNotice={business.privacyNotice} onDocked={setDocked} bandHost={() => root.current} /> : null}
+        {page !== null && page.preview !== true ? <VisitCountingSlot door="pages" page={route.slug} language={page.language} privacyNotice={business.privacyNotice} onDocked={setDocked} bandHost={() => root.current} /> : null}
       </div>
     </div>
   );

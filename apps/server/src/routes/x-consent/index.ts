@@ -86,6 +86,8 @@ export interface XConsentDeps extends FormsReachFacts {
   now?: () => number;
   /** The buttons and links an app's published site counts the clicks of (`POST /x/m`'s `click`). */
   clicks?: MeasureDeps['clicks'];
+  /** A live landing page's counted buttons and links (`POST /x/m`'s `click` at the pages door). */
+  landingClicks?: MeasureDeps['landingClicks'];
 }
 
 /** "Yes" and "Cookie choice" one network address (an IPv4 address, an IPv6 /64) may send in a minute: the bucket's. */
@@ -267,7 +269,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
 
       // ── /x/m: what a page showed and measured, after a "yes" ──
       if (deps.counter !== undefined) {
-        const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now, clicks: deps.clicks });
+        const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now, clicks: deps.clicks, landingClicks: deps.landingClicks });
         const measureConfig = { ...config, rateLimitBucket: 'x-measure' as const, audit: auditExempt('a stranger\'s page saying what it showed: counted, never a record of anyone') };
         app.post('/x/m', { config: measureConfig, bodyLimit: MEASURE_BODY_MAX, schema: { hide: true } }, async (request, reply) => {
           if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });

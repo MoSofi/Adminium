@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Visit counting drawn on its own, as a site's page mounts it: the measuring script is loaded only on a site's page,
- * only after a yes to measuring, and only where the server says its measures or clicks count; and the slot draws nothing until
+ * Visit counting drawn on its own, as a site's page mounts it: the measuring script is loaded only on a site's page
+ * (and, for its clicks alone, on a landing page it can name), only after a yes to measuring, and only where the server
+ * says its measures or clicks count; and the slot draws nothing until
  * its read has words and something to show. The panel marks a "yes" apart from a "no", and "Say no" is a full-size
  * target, as the comp draws them.
  */
@@ -14,7 +15,7 @@ import { drawsAnything, VisitCountingSlot } from './VisitCountingSlot.js';
 import type { VisitChoice } from './visitChoice.js';
 
 const startMeasuring = vi.fn();
-vi.mock('./measure.js', () => ({ startMeasuring: (door: string, what: unknown) => startMeasuring(door, what) }));
+vi.mock('./measure.js', () => ({ startMeasuring: (door: string, what: unknown, _now: unknown, page?: string) => (page === undefined ? startMeasuring(door, what) : startMeasuring(door, what, page)) }));
 
 const WORDS = visitBannerWords('en-US');
 const HELD: VisitChoice & { words: typeof WORDS } = {
@@ -50,6 +51,26 @@ describe('the measuring script', () => {
   it('measures clicks alone where only clicks count', async () => {
     render(<VisitCounting first={{ ...HELD, decisions: { views: 'count', measure: 'ask', clicks: 'count' } }} door="site:marrow-lane" language="en-US" privacyNotice={null} />);
     await waitFor(() => expect(startMeasuring).toHaveBeenCalledWith('site:marrow-lane', { sizes: false, clicks: true }));
+  });
+
+  it('measures a landing page\'s clicks alone, sent with its address, where clicks count', async () => {
+    render(<VisitCounting first={{ ...HELD, decisions: { views: 'count', measure: 'count', clicks: 'count' } }} door="pages" page="open-day" language="en-US" privacyNotice={null} />);
+    await waitFor(() => expect(startMeasuring).toHaveBeenCalledWith('pages', { sizes: false, clicks: true }, 'open-day'));
+  });
+
+  it('is not loaded on a landing page where clicks are not counted, nor on one it cannot name', async () => {
+    for (const [page, first] of [
+      ['open-day', HELD],
+      [undefined, { ...HELD, decisions: { views: 'count', clicks: 'count' } }],
+      ['open-day', { ...HELD, said: { measure: 'no' as const }, decisions: { views: 'count', clicks: 'count' } }],
+    ] as const) {
+      render(<VisitCounting first={first} door="pages" page={page} language="en-US" privacyNotice={null} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      cleanup();
+    }
+    expect(startMeasuring).not.toHaveBeenCalled();
   });
 
   it('is never loaded on a form\'s page, without a yes, where measuring is not counted, or after "Don\'t measure my visits"', async () => {
