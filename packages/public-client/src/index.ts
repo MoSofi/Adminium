@@ -1231,6 +1231,100 @@ export interface ForgetMeResult {
   giftsNotLinked: boolean;
 }
 
+/** What a visitor is asked about, grouped as the visit banner asks: measuring, being remembered, linking to an account. */
+export type VisitGroup = 'measure' | 'remember' | 'link';
+
+/** A visitor's answer for each group they answered. */
+export type VisitAnswers = Partial<Record<VisitGroup, 'yes' | 'no'>>;
+
+/**
+ * The visit banner's words, in the language asked for: the server's (the same
+ * ones its own pages use), never the app's. `{list}` in `withYes` and `{date}`
+ * in `yesSince` are filled in by whoever draws them.
+ */
+export interface VisitBannerWords {
+  title: string;
+  text: string;
+  acceptAll: string;
+  rejectAll: string;
+  choose: string;
+  save: string;
+  groups: Record<VisitGroup, { name: string; text: string; doing: string }>;
+  footerLink: string;
+  optOut: string;
+  deleteHistory: string;
+  lead: string;
+  withYes: string;
+  sheetTitle: string;
+  sheetText: string;
+  sheetFoot: string;
+  close: string;
+  panelText: string;
+  yes: string;
+  yesSince: string;
+  no: string;
+  panelHelp: string;
+  change: string;
+  noticeLine: string;
+  how: string;
+  sayNo: string;
+  saved: string;
+  optedOut: string;
+  deleted: string;
+  failed: string;
+  privacyNotice: string;
+}
+
+/** What this browser said, and what it is asked, on this app's customer side. */
+export interface VisitChoiceHere {
+  state: 'ok';
+  /** Where the app's customer side is counted (`app:<key>`). */
+  door: string;
+  /** Groups that ask this visitor first and that they have not answered: what a banner asks. */
+  ask: VisitGroup[];
+  /** Groups that ask or tell at all here, for this visitor's region: the Choose sheet's rows. */
+  groups: VisitGroup[];
+  said: VisitAnswers;
+  /** "Don't measure my visits" is on. */
+  optOut: boolean;
+  /** Global Privacy Control or Do Not Track was sent and is honoured. */
+  gpc: boolean;
+  /** A measure beyond plain page views is on here: "Visit counting" belongs in the footer. */
+  footer: boolean;
+  /** A measure here only tells the visitor and lets them say no. */
+  notice: boolean;
+  /** What each measure does for this visitor now: `count`, `ask` or `skip`. */
+  decisions: Partial<Record<string, string>>;
+  /** This browser holds an answer. */
+  held: boolean;
+  /** When each "yes" was given (epoch ms). */
+  since: Partial<Record<VisitGroup, number>>;
+  /** The server holds its banner words back until they have had a legal read: nothing is drawn meanwhile. */
+  awaitingLegalRead: boolean;
+  /** The banner's words, when a language was asked for and the server gives them. */
+  words?: VisitBannerWords;
+  /** The business's privacy notice (an https page), sent with the words. */
+  privacyNotice?: string | null;
+}
+
+/**
+ * Visits are not counted here, so there is nothing to ask: outside a browser
+ * (`no-browser`), off a customer surface or on a server before 0.3.97, whose
+ * config names no door (`no-door`), or a server that does not serve the
+ * choice (`not-served`).
+ */
+export interface VisitChoiceNotCounted {
+  state: 'not-counted';
+  reason: 'no-browser' | 'no-door' | 'not-served';
+}
+
+/** The read or the answer did not go through (offline, refused, too many): nothing changed. */
+export interface VisitChoiceFailed {
+  state: 'failed';
+}
+
+export type VisitChoice = VisitChoiceHere | VisitChoiceNotCounted | VisitChoiceFailed;
+
 export interface PublicClient {
   /** The scope, fetched once and cached. */
   config: () => Promise<PublicConfig>;
@@ -1249,6 +1343,30 @@ export interface PublicClient {
    * that cookie. Answers whether the server took it. From Adminium 0.3.97.
    */
   deleteMyHistory: () => Promise<boolean>;
+  /**
+   * What this browser said and is asked on this app's customer side
+   * (`GET /x/choice` on the page's own host, with its cookies): the groups
+   * asked, the answers held, and, with `language`, the banner's words in that
+   * language and the privacy notice. `not-counted` where visits are not
+   * counted (no browser, no door in the config, a server before 0.3.97);
+   * `failed` when the read did not go through. Never throws. From Adminium
+   * 0.3.97.
+   */
+  visitChoice: (options?: { language?: string }) => Promise<VisitChoice>;
+  /**
+   * The visit banner's answers (`POST /x/choice`): each group given, yes or
+   * no; the others are kept as they were. Answers what is asked now, as
+   * {@link PublicClient.visitChoice} would (`held` true, `since` moved, the
+   * words of the last read kept). `pageSeen` asks the choice again after it,
+   * so a yes to measuring counts the next screen. Never throws.
+   */
+  answerVisitChoice: (groups: VisitAnswers) => Promise<VisitChoice>;
+  /**
+   * "Don't measure my visits" (`POST /x/choice` with `optOut`): on by
+   * default, `false` takes it back. Answers as
+   * {@link PublicClient.answerVisitChoice} does.
+   */
+  dontMeasureMyVisits: (optOut?: boolean) => Promise<VisitChoice>;
   /**
    * The install's legal texts: the newest published version, or, with
    * `version`, that one (`PUBLIC_REF_NOT_FOUND` when the install never
@@ -1803,7 +1921,82 @@ export function createPublicClient(
     return door;
   };
 
+  /** The last visit-choice read or answer: an answer keeps its words, and is sent in its language. */
+  let lastChoice: VisitChoiceHere | null = null;
+  let choiceLanguage: string | undefined;
+  /** Where the visit choice is asked on this page, or why it is not. */
+  const visitDoor = async (): Promise<{ origin: string; door: string } | VisitChoiceNotCounted | VisitChoiceFailed> => {
+    const origin = pageOrigin();
+    if (origin === null) return { state: 'not-counted', reason: 'no-browser' };
+    let told: unknown;
+    try {
+      told = (await client.config()).door;
+    } catch {
+      return { state: 'failed' };
+    }
+    return typeof told === 'string' && told !== '' ? { origin, door: told } : { state: 'not-counted', reason: 'no-door' };
+  };
+  /** A `/x/choice` reply, read: a server that does not serve it answers 404, or a page that is not its answer. */
+  const choiceOf = async (res: Response, door: string): Promise<VisitChoiceHere | VisitChoiceNotCounted | VisitChoiceFailed> => {
+    if (res.status === 404 || res.status === 405) return { state: 'not-counted', reason: 'not-served' };
+    if (!res.ok) return { state: 'failed' };
+    const body = (await res.json().catch(() => null)) as Partial<VisitChoiceHere> | null;
+    if (body?.state !== 'ok' || !Array.isArray(body.ask) || !Array.isArray(body.groups)) return { state: 'not-counted', reason: 'not-served' };
+    return { ...body, state: 'ok', door, held: body.held === true, since: body.since ?? {} } as VisitChoiceHere;
+  };
+  const answerChoice = async (body: { groups?: VisitAnswers; optOut?: boolean }): Promise<VisitChoice> => {
+    const where = await visitDoor();
+    if (!('door' in where)) return where;
+    try {
+      const res = await doFetch(`${where.origin}/x/choice`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({ door: where.door, ...body, ...(choiceLanguage === undefined ? {} : { language: choiceLanguage }) }),
+      });
+      const reply = await choiceOf(res, where.door);
+      // Asked again: a yes to measuring counts the next screen, a no stops it.
+      seenDoor = null;
+      if (reply.state !== 'ok') return reply;
+      const at = Date.now();
+      const since = { ...lastChoice?.since };
+      for (const [group, said] of Object.entries(body.groups ?? {}) as [VisitGroup, 'yes' | 'no'][]) {
+        if (said === 'yes') since[group] ??= at;
+        else delete since[group];
+      }
+      const kept = lastChoice?.words === undefined ? {} : { words: lastChoice.words, privacyNotice: lastChoice.privacyNotice ?? null };
+      lastChoice = { ...reply, held: true, since, ...kept };
+      return lastChoice;
+    } catch {
+      return { state: 'failed' };
+    }
+  };
+
   const client: PublicClient = {
+    async visitChoice(options) {
+      const where = await visitDoor();
+      if (!('door' in where)) return where;
+      const language = options?.language;
+      choiceLanguage = language;
+      const query = `door=${encodeURIComponent(where.door)}${language === undefined ? '' : `&language=${encodeURIComponent(language)}`}`;
+      try {
+        const res = await doFetch(`${where.origin}/x/choice?${query}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+        const read = await choiceOf(res, where.door);
+        if (read.state === 'ok') lastChoice = read;
+        return read;
+      } catch {
+        return { state: 'failed' };
+      }
+    },
+
+    answerVisitChoice(groups) {
+      return answerChoice({ groups });
+    },
+
+    dontMeasureMyVisits(optOut = true) {
+      return answerChoice({ optOut });
+    },
+
     pageSeen(name) {
       const origin = pageOrigin();
       if (origin === null || typeof name !== 'string' || name === '' || name.length > 64) return;
