@@ -124,7 +124,7 @@ Try:
 Turns a site app into a template: its tables, staff pages, its site and made-up sample rows and
 pictures, as a folder of data that someone else remixes into an app of their own. It checks the
 template as a remix does, shows it on a throwaway Adminium with its sample rows, and packs it into
-one file. Sites are still being built: they need `ADMINIUM_EXPERIMENTAL_SITES=on`.
+one file. Sites are on from Adminium 0.3.96, unless the server sets `ADMINIUM_EXPERIMENTAL_SITES=off`.
 
 Try:
 

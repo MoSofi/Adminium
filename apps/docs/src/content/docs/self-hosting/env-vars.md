@@ -77,7 +77,7 @@ half-configured and fail later.
 | `ADMINIUM_PACKAGE_UPLOADS_PER_DAY` | No | `10` | With `ADMINIUM_PACKAGE_REVIEW=operator`: uploads the installation takes in 24 hours, since each one costs your check. `0` refuses every upload. |
 | `ADMINIUM_SCHEDULER` | No | `on` | `off` starts the server without its job scheduler and job queue: no scheduled automation, report or watch runs, and no queued job (mail, an instance event) is sent; jobs asked for meanwhile wait. For a one-off check that a copied instance starts, so nothing due runs on the copy and again on the original. Never for a server people use. See [Moving the instance](/self-hosting/for-other-people/#6-moving-the-instance-or-handing-it-over). |
 | `ADMINIUM_PRESENCE` | No | `off` | `on`: while a dashboard tab is visible and its person moved, typed or scrolled in the last 5 minutes, it sends `GET /api/v1/presence` once a minute (an empty `204`). For your proxy, when it puts idle instances to sleep and counts any request as use. A hidden tab sends nothing. See [Waking it](/self-hosting/for-other-people/#waking-it). |
-| `ADMINIUM_EXPERIMENTAL_SITES` | No | `off` | `on`: sites (an app whose customer side is a page document the server draws), their canvas and templates, while they are being built. Off, nothing of theirs shows. |
+| `ADMINIUM_EXPERIMENTAL_SITES` | No | `on` | Sites (an app whose customer side is a page document the server draws), their canvas and templates, and Landing pages in the site format. `off` gives back 0.3.95's Landing pages and hides the rest. Once a Landing pages add-on has moved its pages to the site format, `off` leaves those pages unshown and unpublishable. [More](#adminium_experimental_sites) |
 | `ADMINIUM_SITES` | No | `on` | `off`: no site answers a visitor, whatever an app or a project says. |
 | `ADMINIUM_TEMPLATES_CATALOG_URL` | No | `https://adminium.dev/api/v1/marketplace/templates` | Where the site templates' list is read: a staging or a local catalog. `https://`, or `http://127.0.0.1` on a test or development server only (`NODE_ENV=development` or `test`). A template from a list moved here is credited as not reviewed by Adminium. Never read from a project's `.env`. |
 | `ADMINIUM_TEMPLATES_DOWNLOAD_URL` | No | `https://downloads.adminium.dev` | Where site template packages are downloaded from, under the same rules. Each is checked against the fingerprint its list gives. |
@@ -1006,6 +1006,28 @@ Together with `ADMINIUM_TELEMETRY=off` and `updates.checkEnabled` left at its
 default, that is a complete no-phone-home configuration for the server.
 `ADMINIUM_MAP_SERVER=off` is the line for the browsers: without it a staff
 member who opens a map fetches its pictures from the map server.
+
+## `ADMINIUM_EXPERIMENTAL_SITES`
+
+Accepts `on`, `true`, `1` (and `off`, `false`, `0`). Default `on` from 0.3.96; it was `off` before.
+The name keeps its word "experimental" so a value you already set still holds.
+
+On, the server has sites (an app whose customer side is a page document the server draws), the
+Designer's canvas, site templates (Studio › Templates, `adminium template`, `adminium new --from`),
+and Landing pages in the site format: a Landing pages add-on that asks for the site format keeps
+its pages in it, and visitors' pages are drawn in it.
+
+`off` gives back what 0.3.95 did with Landing pages, and nothing of sites: no site, canvas or
+template, no Studio tab or start choice, and every Landing pages install reads and writes its pages
+in version 1 only. The server says so in its log when it starts.
+
+**Off is a bridge, not a way back.** It helps only before your Landing pages add-on moves to the
+site format: while it is off, an app not yet updated for the site format keeps showing its shop's
+pages. Once the add-on's update has moved an install's pages to the site format, `off` leaves those
+pages unshown, at `/x/pages/` and in every shop, and they cannot be published. Turn it on again to
+bring them back. See [Sites and Landing pages from 0.3.96](/self-hosting/upgrades/#sites-and-landing-pages-from-0396).
+
+To keep sites but close every one of them to visitors, set `ADMINIUM_SITES=off` instead.
 
 ## The `ADMINIUM_AI_*` block
 

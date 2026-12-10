@@ -11,8 +11,8 @@ own, under a key of their own, which they then change as they like.
 Nothing in a template runs. It carries no code, no screens and no roles, and it reaches no one but
 the remixer's staff, so a remix works on a server where an app's own code is off.
 
-Sites, their canvas and templates are still being built. They are off unless the server starts with
-`ADMINIUM_EXPERIMENTAL_SITES=on`, and the `template` commands are left out of `adminium --help`.
+Sites, their canvas and templates are on from Adminium 0.3.96. A server started with
+`ADMINIUM_EXPERIMENTAL_SITES=off` has none of them, and the `template preview` command refuses there.
 Each command is described in [the CLI reference](/reference/cli/#template).
 
 ## The loop

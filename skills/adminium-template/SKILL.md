@@ -12,8 +12,8 @@ page document the server draws), sample rows and pictures, beside the template's
 new app of theirs, which never takes an update. Read `references/guides/site-templates--*.md`
 before making one. The verbs are in `commands.md`.
 
-Sites are still being built: the server needs `ADMINIUM_EXPERIMENTAL_SITES=on`, and the `template`
-commands are left out of `adminium --help`. Say so to the person.
+Sites are on from Adminium 0.3.96. A server or a shell that sets `ADMINIUM_EXPERIMENTAL_SITES=off`
+has none: `template preview` and `new --from` refuse there. Say so to the person.
 
 ## The loop
 

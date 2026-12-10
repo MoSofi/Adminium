@@ -175,6 +175,34 @@ refused from 0.3.53; after an upgrade from an earlier release, check them:
 
 Rehearsing the upgrade (below) shows all three before production does.
 
+## Sites and Landing pages from 0.3.96
+
+From 0.3.96 sites, the Designer's canvas and site templates are on by default, and Landing pages
+move to the site format. **Back up first** (above): this update has no way back to 0.3.95. Its
+migrations make the meta store one that 0.3.95 refuses, and an add-on only ever moves up.
+
+What you see, in the order it happens:
+
+- **After the engine update alone.** Landing pages keep working at `/x/pages/`, drawn in the
+  site format from the pages you have. The Landing pages editor keeps saving. **Each app not yet
+  updated for the site format shows no Landing pages in its shop** until you update it; it keeps
+  its skin, and the skin's own pages still show. Studio names those apps, and any copy of an app
+  that must be rebuilt.
+- **After the Landing pages add-on's update** (the version that keeps its pages in the site
+  format, which needs 0.3.96): its stored pages are rewritten in the site format, with their
+  publish and edit dates kept, and a version 1 copy of each is kept in the meta store. Its editor
+  becomes the canvas.
+- **After each app's update**, its shop shows the pages again.
+
+To keep the time a shop has no pages short, update the engine, then the apps, then the Landing
+pages add-on, in one sitting.
+
+If the switch ever has to be undone, it is undone forward: a later release puts the kept version 1
+pages back with [`adminium pages restore-v1`](/reference/cli/#pages), with an add-on update whose
+editor reads them. [`ADMINIUM_EXPERIMENTAL_SITES=off`](/self-hosting/env-vars/#adminium_experimental_sites)
+is no way back: once the add-on has moved its pages, they are neither shown nor published while it
+is off.
+
 ## Keep read notifications longer
 
 Every day at 03:00 UTC, Adminium permanently deletes notifications that were

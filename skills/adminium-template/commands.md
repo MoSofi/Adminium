@@ -2,7 +2,7 @@
 
 This skill's verbs are `adminium template` commands, run in the project folder (the one holding
 `adminium.config.ts`). `<app>` is a site app's key; `[name]` is a template folder under
-`templates/`, or a path to one. The server and the commands need `ADMINIUM_EXPERIMENTAL_SITES=on`.
+`templates/`, or a path to one. The server and the commands need sites, on unless `ADMINIUM_EXPERIMENTAL_SITES=off`.
 
 | Verb | Command |
 |---|---|
