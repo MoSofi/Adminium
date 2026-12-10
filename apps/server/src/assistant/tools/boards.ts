@@ -417,14 +417,18 @@ export const removeFigureTool: AssistantTool = {
   },
 };
 
-/** A figure's binding over `period`, held against `compare`; null when it has no dates to hold to one. */
-function overPeriod(binding: QueryDescriptor, period: string, compare: (typeof COMPARES)[number] | undefined): QueryDescriptor | null {
+/**
+ * A figure's binding over `period`, held against `compare`; null when it has no dates to hold to one. A figure drawn
+ * over time with no window of its own (orders per month, all time) is dated by its bucket's column: it is held to the
+ * period on that column, as a figure with a window is on its own.
+ */
+export function overPeriod(binding: QueryDescriptor, period: string, compare: (typeof COMPARES)[number] | undefined): QueryDescriptor | null {
   if (binding.kind === 'visitor-figures') {
     const { param: _param, compareParam: _compareParam, compare: was, ...visitors } = (binding.visitors ?? {}) as Record<string, unknown>;
     const held = compare === undefined ? was : compare === 'none' ? undefined : compare;
     return { ...binding, visitors: { ...visitors, period, ...(held === undefined ? {} : { compare: held }) } } as QueryDescriptor;
   }
-  const window = binding.window;
+  const window = binding.window ?? (binding.bucket === undefined ? undefined : { column: binding.bucket.column, last: 1, unit: 'day' as const, compareToPrior: false });
   if (window === undefined || window.ahead === true) return null;
   const span = PERIOD_WINDOWS[period]!;
   const { param: _param, compareParam: _compareParam, offset: _offset, compare: was, ...kept } = window;
@@ -504,5 +508,6 @@ export const BOARD_TOOLS_NOTE = [
   'You can change boards with the board tools, as the person could by hand. Call read_board first; change one thing per call.',
   'Every figure you add is read as the person: when they may not read a table, say so ("I can\'t add Orders because you may not read it") and add nothing in its place.',
   'Each change comes back with a change id: the person can undo it for a day. Say in a sentence what you changed and where.',
+  'A figure with no window has no dates and keeps all time when the board\'s period is set: when its table has a date the person would count by (an order date, an arrival), give the figure a `window` on that column.',
   'For "why did it move", read the figure\'s table with aggregate, broken down by a column, over this period and the one before, and say which part moved most.',
 ].join('\n');

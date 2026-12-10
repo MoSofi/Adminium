@@ -22,7 +22,7 @@ import {
 } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { freeSlug } from '../src/assistant/tools/boards.js';
+import { freeSlug, overPeriod } from '../src/assistant/tools/boards.js';
 import type { TurnSetup } from '../src/assistant/turn-setup.js';
 import { executeAssistantTurn } from '../src/jobs/assistant-turn.js';
 import { boardOf, saveBoardChange, type Board } from '../src/pages/board-edits.js';
@@ -77,6 +77,21 @@ for (const engine of META_ENGINES) {
     });
   });
 }
+
+describe('a board period over a figure drawn over time', () => {
+  // Seen on the live run (12-10): Milo's own "orders per month" (a bucket, no window) was left out of the period.
+  const perMonth = { shape: 'timeseries', source: { name: 'orders' }, aggregations: [{ fn: 'count', alias: 'value' }], bucket: { column: 'order_date', unit: 'month' } } as never;
+  const total = { shape: 'single-metric', source: { name: 'orders' }, aggregations: [{ fn: 'count', alias: 'value' }] } as never;
+
+  it('dates a figure with a bucket and no window by its bucket column', () => {
+    expect(overPeriod(perMonth, '30d', 'prior')).toMatchObject({ bucket: { column: 'order_date', unit: 'month' }, window: { column: 'order_date', last: 30, unit: 'day', calendar: true, compareToPrior: true, compare: 'prior' } });
+    expect(overPeriod(perMonth, 'month', undefined)).toMatchObject({ window: { column: 'order_date', last: 1, unit: 'month', compareToPrior: false } });
+  });
+
+  it('still leaves a figure with neither a window nor a bucket as it is', () => {
+    expect(overPeriod(total, '30d', 'prior')).toBeNull();
+  });
+});
 
 describe('a board address from a title', () => {
   it('is kebab-case, at most 31, and made free with a number', () => {
