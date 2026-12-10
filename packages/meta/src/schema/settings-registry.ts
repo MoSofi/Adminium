@@ -1128,6 +1128,11 @@ export const SETTINGS_REGISTRY = {
   // are given theirs once at boot (`seedSystemSettings`). Instance state, not portable: an import never changes what a
   // server counts.
   'analytics.tracking': def<AnalyticsTracking>(analyticsTrackingSchema, TRACKING_OFF, 'What visitors are counted, per measure, place and region'),
+  // How long one figure on a board may run on its source before it is stopped and reads "This figure took too long"
+  // (plan 89 D3, `apps/server/src/widget-data/time-limit.ts`), in milliseconds: 2 to 60 seconds. PostgreSQL and MySQL
+  // only; SQLite has no way to stop a statement and refuses the heavy figures instead. Instance state: what one
+  // server's databases bear says nothing of another's.
+  'analytics.queryMs': def<number>(z.number().int().min(2_000).max(60_000), 10_000, 'How long one figure may run on its source, in ms (2–60 s)'),
   // When counting last started: set the first time counting is on (on boot,
   // when unset) and each time it goes up from Off. What "Counting started on"
   // reads, since a day with no views has no row. Instance state: not portable.

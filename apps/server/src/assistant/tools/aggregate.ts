@@ -15,7 +15,7 @@
  * than aggregating personal data behind a total.
  */
 
-import { connectionTenantConfig } from '@adminium/meta';
+import { connectionTenantConfig, settingsRepo } from '@adminium/meta';
 import { queryDescriptorSchema } from '@adminium/engine/config';
 
 import { AppError } from '../../errors.js';
@@ -24,6 +24,7 @@ import { compileWidgetQuery, resolveSource } from '../../widget-data/compiler.js
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { rowsForAsker } from './row-reach.js';
 import { shapeRows, toNumber } from '../../widget-data/shapers.js';
+import { figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
 import type { AssistantTool, AssistantToolOutcome } from '../types.js';
 import { ROW_LIMIT_MAX } from './rows.js';
 import { dataPageOf, SCOPE_ARG, scopeArg, scopeFilter } from '../data-page.js';
@@ -172,13 +173,11 @@ export const aggregateTool: AssistantTool = {
         dialect,
         timezone: (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? undefined,
       });
-      const rows = (await compiled.query.execute()) as Row[];
-      const priorRows = compiled.prior === null ? undefined : ((await compiled.prior.execute()) as Row[]);
-      let total: number | undefined;
-      if (compiled.count !== null) {
-        const countRow = (await compiled.count.executeTakeFirst()) as { total?: unknown } | undefined;
-        total = toNumber(countRow?.total);
-      }
+      // Under the same time limit as a card (`widget-data/time-limit.ts`).
+      const read = await readFigure(db, await figureLimitOf(settingsRepo(deps.meta)), compiled);
+      const rows = read.rows as Row[];
+      const priorRows = read.priorRows as Row[] | undefined;
+      const total = compiled.count === null ? undefined : toNumber(read.total);
       const shaped = shapeRows({ compiled, rows, priorRows, total, canReadPii: false, connectionId });
       return {
         result: { table: tableId, shape: compiled.shape, data: shaped, ...(wanted === null ? {} : { scope: wanted }) },

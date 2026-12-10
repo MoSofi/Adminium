@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { appTablesRepo, connectionTenantConfig, overridesRepo, realTableOf, snapshotsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, connectionTenantConfig, overridesRepo, realTableOf, settingsRepo, snapshotsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import type { DatabaseModel } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';
 
@@ -56,6 +56,7 @@ import { answerTeamFigures, type ShapedTeam } from '../../widget-data/team-figur
 import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
+import { figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
 import {
   linkFiltersBody,
   linkFiltersReply,
@@ -164,6 +165,16 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
       unnamedWords.set(request, word);
     }
     return word;
+  }
+  /** How long one figure may run on its source (`analytics.queryMs`), read once a request however many cards a batch carries. */
+  const figureLimits = new WeakMap<FastifyRequest, Promise<number>>();
+  function figureLimit(request: FastifyRequest): Promise<number> {
+    let limit = figureLimits.get(request);
+    if (limit === undefined) {
+      limit = figureLimitOf(settingsRepo(meta));
+      figureLimits.set(request, limit);
+    }
+    return limit;
   }
   /** A person signed in, who the people list answers; an API key is nobody and is told no name. */
   const namesPeople = (request: FastifyRequest): boolean => request.user?.id !== undefined && (request.apiKeyPrincipal === null || request.apiKeyPrincipal === undefined);
@@ -406,14 +417,11 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
       });
 
       const startedAt = Date.now();
-      const rows = (await compiled.query.execute()) as Row[];
-      const priorRows =
-        compiled.prior === null ? undefined : ((await compiled.prior.execute()) as Row[]);
-      let total: number | undefined;
-      if (compiled.count !== null) {
-        const countRow = (await compiled.count.executeTakeFirst()) as { total?: unknown } | undefined;
-        total = toNumber(countRow?.total);
-      }
+      // The figure's own statements under its time limit (`widget-data/time-limit.ts`): stopped, it is "took too long", and nothing is kept.
+      const read = await readFigure(db, await figureLimit(request), compiled);
+      const rows = read.rows as Row[];
+      const priorRows = read.priorRows as Row[] | undefined;
+      const total = compiled.count === null ? undefined : toNumber(read.total);
       // What each foreign-key group is called, read like a lookup: this caller's read, this caller's mask.
       const groupLabels = await groupLabelsFor({
         path: descriptor.groupLabel,
