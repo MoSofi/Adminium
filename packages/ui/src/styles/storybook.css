@@ -36,6 +36,7 @@
 @source "../../../../apps/dashboard/src/studio/templates/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/shown-in/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/analytics/visitors/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/tracking/**/*.{ts,tsx}";
 
 /* Paint the theme onto the preview surface.
 

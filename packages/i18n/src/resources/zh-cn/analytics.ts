@@ -83,7 +83,9 @@ export default {
       "joiner": "、",
       "line": "统计内容：{list}。",
       "none": "没有统计任何内容。",
-      "seeInTracking": "在“跟踪”中查看"
+      "seeInTracking": "在“跟踪”中查看",
+      "see": "查看统计内容",
+      "hide": "隐藏统计内容"
     },
     "delta": {
       "new": "新"

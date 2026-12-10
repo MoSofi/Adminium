@@ -83,7 +83,9 @@ export default {
       "joiner": ", ",
       "line": "Det tælles: {list}.",
       "none": "Intet tælles.",
-      "seeInTracking": "Se i Sporing"
+      "seeInTracking": "Se i Sporing",
+      "see": "Se, hvad der tælles",
+      "hide": "Skjul, hvad der tælles"
     },
     "delta": {
       "new": "ny"

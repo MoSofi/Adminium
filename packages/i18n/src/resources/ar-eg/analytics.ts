@@ -83,7 +83,9 @@ export default {
       "joiner": "، ",
       "line": "ما يُعدّ: {list}.",
       "none": "لا يُعدّ أي شيء.",
-      "seeInTracking": "عرض في التتبّع"
+      "seeInTracking": "عرض في التتبّع",
+      "see": "عرض ما يُعدّ",
+      "hide": "إخفاء ما يُعدّ"
     },
     "delta": {
       "new": "جديد"

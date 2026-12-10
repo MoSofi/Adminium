@@ -283,6 +283,10 @@
     "status": "mt",
     "srcHash": "24be61285e09"
   },
+  "analytics.visitors.counted.hide": {
+    "status": "mt",
+    "srcHash": "27ee486a6cd5"
+  },
   "analytics.visitors.counted.joiner": {
     "status": "mt",
     "srcHash": "d3bc9a378daa"
@@ -294,6 +298,10 @@
   "analytics.visitors.counted.none": {
     "status": "mt",
     "srcHash": "ebb71f5861e7"
+  },
+  "analytics.visitors.counted.see": {
+    "status": "mt",
+    "srcHash": "59f1ceacda46"
   },
   "analytics.visitors.counted.seeInTracking": {
     "status": "mt",

@@ -83,7 +83,9 @@ export default {
       "joiner": ", ",
       "line": "Gezählt wird: {list}.",
       "none": "Es wird nichts gezählt.",
-      "seeInTracking": "In „Tracking“ ansehen"
+      "seeInTracking": "In „Tracking“ ansehen",
+      "see": "Ansehen, was gezählt wird",
+      "hide": "Ausblenden, was gezählt wird"
     },
     "delta": {
       "new": "neu"

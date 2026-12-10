@@ -83,7 +83,9 @@ export default {
       "joiner": ", ",
       "line": "Co se počítá: {list}.",
       "none": "Nic se nepočítá.",
-      "seeInTracking": "Zobrazit ve Sledování"
+      "seeInTracking": "Zobrazit ve Sledování",
+      "see": "Zobrazit, co se počítá",
+      "hide": "Skrýt, co se počítá"
     },
     "delta": {
       "new": "nové"

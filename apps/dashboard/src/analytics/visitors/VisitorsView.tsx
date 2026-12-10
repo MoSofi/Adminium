@@ -16,7 +16,7 @@
  */
 import { Link } from '@tanstack/react-router';
 import { CalendarClock, ChevronDown, Filter, Globe, GlobeLock, Info, Minus, Monitor, MoreHorizontal, Radar, Table2, TrendingDown, TrendingUp } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useId, useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger, Skeleton } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
@@ -52,11 +52,13 @@ export interface VisitorsViewProps {
   /** May change what is counted: draws "See in Tracking", "Turn on in Tracking" and the reach check. */
   managesPrivacy: boolean;
   where: { options: readonly WhereOption[]; value: string | null; onChange: (id: string | null) => void };
+  /** Starts with the read-only "What is counted" open (for whoever may not change it). */
+  countedOpen?: boolean | undefined;
 }
 
 const CARD = 'relative rounded-lg border border-border bg-surface shadow-card';
 
-export function VisitorsView({ state, locale, rtl, managesPrivacy, where }: VisitorsViewProps): ReactNode {
+export function VisitorsView({ state, locale, rtl, managesPrivacy, where, countedOpen }: VisitorsViewProps): ReactNode {
   return (
     <div className="@container [--visitors-s2:#b45309] [--visitors-s4:#b9b9c6] dark:[--visitors-s2:#f0a04b] dark:[--visitors-s4:#4d4d5a]" data-testid="analytics-visitors">
       <div className="flex flex-col gap-3.5 px-3.5 pb-6 pt-3.5 leading-[normal] text-fg @3xl:gap-4 @3xl:px-6 @3xl:pb-7 @3xl:pt-[18px]">
@@ -64,7 +66,7 @@ export function VisitorsView({ state, locale, rtl, managesPrivacy, where }: Visi
       {state.kind === 'error' ? <Failed retry={state.retry} /> : null}
       {state.kind === 'no-reach' ? <NoReach reach={state.reach} managesPrivacy={managesPrivacy} /> : null}
       {state.kind === 'off' ? <CountingOff managesPrivacy={managesPrivacy} /> : null}
-      {state.kind === 'ready' ? <Ready model={state.model} range={state.range} compare={state.compare} locale={locale} rtl={rtl} managesPrivacy={managesPrivacy} where={where} /> : null}
+      {state.kind === 'ready' ? <Ready model={state.model} range={state.range} compare={state.compare} locale={locale} rtl={rtl} managesPrivacy={managesPrivacy} where={where} countedOpen={countedOpen === true} /> : null}
       </div>
     </div>
   );
@@ -154,7 +156,7 @@ function CountingOff({ managesPrivacy }: { managesPrivacy: boolean }): ReactNode
       {managesPrivacy ? (
         <>
           <p className="text-[13px] leading-[1.55]">{t('analytics:visitors.off.body', 'Nothing is counted about the people who open your public pages. Turn counting on to see visits here.')}</p>
-          <Link to="/studio/privacy" search={{ tab: 'counting' } as never} className="font-bold text-accent" data-testid="visitors-turn-on">
+          <Link to="/studio/privacy" search={{ tab: 'tracking' } as never} className="font-bold text-accent" data-testid="visitors-turn-on">
             {t('analytics:visitors.off.turnOn', 'Turn on in Tracking')}
           </Link>
         </>
@@ -165,16 +167,25 @@ function CountingOff({ managesPrivacy }: { managesPrivacy: boolean }): ReactNode
   );
 }
 
-function Ready({ model, range, compare, locale, rtl, managesPrivacy, where }: { model: VisitorsModel; range: DayRange; compare: Compare; locale: string; rtl: boolean; managesPrivacy: boolean; where: VisitorsViewProps['where'] }): ReactNode {
+function Ready({ model, range, compare, locale, rtl, managesPrivacy, where, countedOpen: openAtFirst }: { model: VisitorsModel; range: DayRange; compare: Compare; locale: string; rtl: boolean; managesPrivacy: boolean; where: VisitorsViewProps['where']; countedOpen: boolean }): ReactNode {
   const [allBreakdowns, setAllBreakdowns] = useState(false);
+  const [countedOpen, setCountedOpen] = useState(openAtFirst);
+  const countedId = useId();
   const [first, ...rest] = model.breakdowns;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <WhereControl where={where} />
         <span className="grow" />
-        <CountedLine measures={model.measuresOn} managesPrivacy={managesPrivacy} />
+        <CountedLine measures={model.measuresOn} managesPrivacy={managesPrivacy} open={countedOpen} panelId={countedId} onToggle={() => setCountedOpen((was) => !was)} />
       </div>
+      {!managesPrivacy && countedOpen ? (
+        <div id={countedId} data-testid="visitors-what-is-counted">
+          <Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
+            <WhatIsCountedReadOnly />
+          </Suspense>
+        </div>
+      ) : null}
       {model.empty ? (
         <p className="rounded-lg border border-dashed border-border-strong bg-surface-2 px-4 py-3 text-[12.5px] text-fg-muted" data-testid="visitors-empty">
           {t('analytics:visitors.empty', 'Nothing was counted in this period yet. Visits show here within a minute of the first one.')}
@@ -317,7 +328,10 @@ function WhereControl({ where }: { where: VisitorsViewProps['where'] }): ReactNo
   );
 }
 
-function CountedLine({ measures, managesPrivacy }: { measures: readonly VisitorsModel['measuresOn'][number][]; managesPrivacy: boolean }): ReactNode {
+/** Tracking's own "What is counted", without its controls, for whoever may not change it; loaded on first open. */
+const WhatIsCountedReadOnly = lazy(async () => ({ default: (await import('../../tracking/WhatIsCounted.js')).WhatIsCountedReadOnly }));
+
+function CountedLine({ measures, managesPrivacy, open, panelId, onToggle }: { measures: readonly VisitorsModel['measuresOn'][number][]; managesPrivacy: boolean; open: boolean; panelId: string; onToggle: () => void }): ReactNode {
   const list = measures.map(measureWord).join(t('analytics:visitors.counted.joiner', ', '));
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted @max-3xl:basis-full" data-testid="visitors-counted">
@@ -325,10 +339,14 @@ function CountedLine({ measures, managesPrivacy }: { measures: readonly Visitors
       <span>
         {measures.length === 0 ? t('analytics:visitors.counted.none', 'Nothing is counted.') : t('analytics:visitors.counted.line', 'What is counted: {list}.', { list })}{' '}
         {managesPrivacy ? (
-          <Link to="/studio/privacy" search={{ tab: 'counting' } as never} className="font-bold text-accent">
+          <Link to="/studio/privacy" search={{ tab: 'tracking' } as never} className="font-bold text-accent">
             {t('analytics:visitors.counted.seeInTracking', 'See in Tracking')}
           </Link>
-        ) : null}
+        ) : (
+          <button type="button" className="font-bold text-accent" aria-expanded={open} aria-controls={panelId} onClick={onToggle} data-testid="visitors-counted-toggle">
+            {open ? t('analytics:visitors.counted.hide', 'Hide what is counted') : t('analytics:visitors.counted.see', 'See what is counted')}
+          </button>
+        )}
       </span>
     </span>
   );

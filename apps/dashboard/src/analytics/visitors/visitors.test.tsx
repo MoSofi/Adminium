@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapQuery } from '../../app/bootstrap.js';
 import { createQueryClient } from '../../app/query.js';
 import { makeBootstrap } from '../../test/fixtures.js';
+import { sampleCustom, stateOf } from '../../tracking/trackingSamples.js';
 import { visitorsModel } from './model.js';
 import { periodRanges } from './period.js';
 import { sampleVisitors } from './samples.js';
@@ -117,6 +118,39 @@ describe('the Visitors tab, drawn', () => {
     const line = await screen.findByTestId('visitors-counted');
     expect(line.textContent).toContain('What is counted: views, visitors, sources, campaigns, country, device, language.');
     expect(within(line).queryByRole('link')).toBeNull();
+  });
+
+  it('opens Tracking\'s own list of what is counted, without its controls, for who may not change it', async () => {
+    const user = userEvent.setup();
+    const tracking = stateOf(sampleCustom().tracking, { editable: false });
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      asked.push(new URL(String(input), 'http://localhost').pathname);
+      return Promise.resolve(new Response(JSON.stringify({ data: tracking }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    });
+    const client = createQueryClient();
+    const props: VisitorsViewProps = { state: ready(), locale: 'en-US', rtl: false, managesPrivacy: false, where: { options: [{ id: null, label: 'Everywhere public' }], value: null, onChange: () => {} } };
+    drawIn(() => <VisitorsView {...props} />, client);
+    const toggle = await screen.findByRole('button', { name: 'See what is counted' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('visitors-what-is-counted')).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.textContent).toBe('Hide what is counted');
+    const list = await screen.findByTestId('what-is-counted');
+    expect(screen.getByTestId('visitors-what-is-counted').id).toBe(toggle.getAttribute('aria-controls'));
+    expect(list.textContent).toContain('Ask the people who look after privacy to change this.');
+    expect(within(list).queryAllByRole('switch')).toHaveLength(0);
+    expect(asked).toEqual(['/api/v1/analytics/tracking']);
+    await user.click(toggle);
+    expect(screen.queryByTestId('visitors-what-is-counted')).toBeNull();
+  });
+
+  it('leads who manages privacy to Tracking instead', async () => {
+    view(ready());
+    const line = await screen.findByTestId('visitors-counted');
+    expect(within(line).getByRole('link', { name: 'See in Tracking' }).getAttribute('href')).toBe('/studio/privacy?tab=tracking');
+    expect(within(line).queryByRole('button')).toBeNull();
   });
 
   it('says why nothing is counted when strangers cannot reach the server', async () => {

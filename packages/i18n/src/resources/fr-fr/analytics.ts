@@ -83,7 +83,9 @@ export default {
       "joiner": ", ",
       "line": "Ce qui est compté : {list}.",
       "none": "Rien n’est compté.",
-      "seeInTracking": "Voir dans Suivi"
+      "seeInTracking": "Voir dans Suivi",
+      "see": "Voir ce qui est compté",
+      "hide": "Masquer ce qui est compté"
     },
     "delta": {
       "new": "nouveau"

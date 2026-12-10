@@ -83,7 +83,9 @@ export default {
       "joiner": ", ",
       "line": "What is counted: {list}.",
       "none": "Nothing is counted.",
-      "seeInTracking": "See in Tracking"
+      "seeInTracking": "See in Tracking",
+      "see": "See what is counted",
+      "hide": "Hide what is counted"
     },
     "delta": {
       "new": "new"
