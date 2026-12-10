@@ -10,6 +10,9 @@
  *    page, never from here. Clicks wait for the page to be left and go with the measures: the first in the same
  *    send, each other in its own (the door reads one click a send); at most {@link CLICKS_MAX} a page.
  *
+ * On a landing page (the pages door) only clicks are measured, each sent with the page's address, under which the
+ * server finds the names that page gives.
+ *
  * Every send is `POST /x/m`, by `sendBeacon` (a fetch kept alive where there is none). Nothing names the visitor;
  * nothing is stored in the browser. A page shown again from the back-forward cache measures again from then.
  */
@@ -49,7 +52,7 @@ function send(body: object): void {
   void fetch('/x/m', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'text/plain' }, body: text }).catch(() => undefined);
 }
 
-export function startMeasuring(door: string, what: Measuring = { sizes: true, clicks: false }, now: () => number = () => performance.now()): void {
+export function startMeasuring(door: string, what: Measuring = { sizes: true, clicks: false }, now: () => number = () => performance.now(), page?: string): void {
   if (running !== null || (!what.sizes && !what.clicks)) return;
   running = new AbortController();
   const signal = running.signal;
@@ -86,8 +89,9 @@ export function startMeasuring(door: string, what: Measuring = { sizes: true, cl
       const [first, ...rest] = clicks;
       clicks = [];
       const sizes = what.sizes ? { width: Math.round(window.innerWidth), time: Math.min(DAY, Math.max(0, Math.round(now() - from))), scroll: deepest } : {};
-      if (what.sizes || first !== undefined) send({ door, ...sizes, ...(first === undefined ? {} : { click: first }) });
-      for (const click of rest) send({ door, click });
+      const on = page === undefined ? {} : { page };
+      if (what.sizes || first !== undefined) send({ door, ...on, ...sizes, ...(first === undefined ? {} : { click: first }) });
+      for (const click of rest) send({ door, ...on, click });
     },
     { signal },
   );

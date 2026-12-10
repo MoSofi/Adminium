@@ -2,7 +2,8 @@
 /**
  * The measuring script: one send when the page is left, with the window's width, the time looked at and the deepest
  * scroll; the marked buttons and links clicked, by name, the first with the measures and each other in its own send;
- * nothing more until the page is shown again from the back-forward cache; nothing stored.
+ * nothing more until the page is shown again from the back-forward cache; nothing stored. On a landing page each click
+ * goes with the page's address.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -113,6 +114,18 @@ describe('the measuring script', () => {
     expect(sent()).toEqual([
       { door: 'site:marrow-lane', width: 1280, time: 2_000, scroll: 0, click: 'book' },
       { door: 'site:marrow-lane', click: 'menu' },
+    ]);
+  });
+
+  it('on a landing page, sends each click with the page\'s address', () => {
+    document.body.replaceChildren(el('a', { id: 'book', 'data-measure': 'Book a visit' }, 'Book a visit'), el('a', { id: 'map', 'data-measure': 'Our map' }, 'Our map'));
+    startMeasuring('pages', { sizes: false, clicks: true }, () => clock, 'open-day');
+    document.getElementById('book')!.click();
+    document.getElementById('map')!.click();
+    leave();
+    expect(sent()).toEqual([
+      { door: 'pages', page: 'open-day', click: 'Book a visit' },
+      { door: 'pages', page: 'open-day', click: 'Our map' },
     ]);
   });
 

@@ -16,7 +16,7 @@
  *  - Each answer goes to `POST /x/choice`; "Delete my history" to `DELETE /x/consent/visit`. What was saved is said
  *    in one polite status line; a failure in an alert.
  *  - The measuring script (`./measure.ts`) is loaded on a site's page once this browser said yes to measuring and
- *    the server says its measures (width, time, scroll) or clicks count here.
+ *    the server says its measures (width, time, scroll) or clicks count here; on a landing page, for its clicks only.
  *  - Right to left in Arabic: the page's language sets the direction of every part.
  *
  * The sheet and the panel are dialogs: focus moves to their title when they open, Escape and Close shut them, and
@@ -31,6 +31,8 @@ import './banner.css';
 export interface VisitCountingProps {
   first: VisitChoice & { words: VisitBannerWords };
   door: string;
+  /** A landing page's address: its clicks are sent with it. */
+  page?: string | undefined;
   language: string;
   privacyNotice: string | null;
   onDocked?: ((docked: boolean) => void) | undefined;
@@ -57,15 +59,20 @@ function dayOf(at: number, language: string): string {
   }
 }
 
-/** What a site's page's script measures here: nothing without a yes to measuring, or off a site's page. */
-function measuresHere(choice: VisitChoice, door: string): { sizes: boolean; clicks: boolean } | null {
-  if (!door.startsWith('site:') || choice.said.measure !== 'yes' || choice.optOut) return null;
-  const sizes = choice.decisions['measure'] === 'count';
+/**
+ * What a page's script measures here: nothing without a yes to measuring; on a site's page its measures and clicks,
+ * on a landing page (named by its address) its clicks alone; nothing on any other page.
+ */
+export function measuresHere(choice: VisitChoice, door: string, page?: string): { sizes: boolean; clicks: boolean } | null {
+  const site = door.startsWith('site:');
+  const landing = door === 'pages' && page !== undefined && page !== '';
+  if ((!site && !landing) || choice.said.measure !== 'yes' || choice.optOut) return null;
+  const sizes = site && choice.decisions['measure'] === 'count';
   const clicks = choice.decisions['clicks'] === 'count';
   return sizes || clicks ? { sizes, clicks } : null;
 }
 
-export default function VisitCounting({ first, door, language, privacyNotice, onDocked, bandHost = null }: VisitCountingProps): ReactNode {
+export default function VisitCounting({ first, door, page, language, privacyNotice, onDocked, bandHost = null }: VisitCountingProps): ReactNode {
   const words = first.words;
   const [choice, setChoice] = useState<VisitChoice>(first);
   const [open, setOpen] = useState<'sheet' | 'panel' | null>(null);
@@ -83,8 +90,8 @@ export default function VisitCounting({ first, door, language, privacyNotice, on
   useEffect(() => () => onDocked?.(false), []);
 
   useEffect(() => {
-    const what = measuresHere(choice, door);
-    if (what !== null) void import('./measure.js').then(({ startMeasuring }) => startMeasuring(door, what));
+    const what = measuresHere(choice, door, page);
+    if (what !== null) void import('./measure.js').then(({ startMeasuring }) => startMeasuring(door, what, undefined, page));
   }, [choice.said.measure, choice.decisions['measure'], choice.decisions['clicks'], choice.optOut]);
 
   function close(): void {

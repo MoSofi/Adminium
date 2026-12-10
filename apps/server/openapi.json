@@ -223796,6 +223796,368 @@
         }
       }
     },
+    "/api/v1/landing/{addOn}/visits/steps": {
+      "get": {
+        "summary": "What visits a funnel may take as steps",
+        "tags": [
+          "landing"
+        ],
+        "description": "Each app's site with its pages and the names its counted buttons and links are counted under, each app's counted entries (product views) with their most seen rows, and the names the add-on's own live pages count clicks under; each with whether it is counted now. Only what this person may see: a site's pages and clicks with the Analytics grant, an entry's rows with that grant and the read of their table, the add-on's own clicks with the read of its pages. For someone who may read the add-on's funnels, of an add-on that asks for Adminium 0.3.97 or later.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sites": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "installId": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "counting": {
+                                "type": "object",
+                                "properties": {
+                                  "pages": {
+                                    "type": "boolean"
+                                  },
+                                  "clicks": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "pages",
+                                  "clicks"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "pages": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "title"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "clicks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "installId",
+                              "app",
+                              "name",
+                              "counting",
+                              "pages",
+                              "clicks"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "installId": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": "string"
+                              },
+                              "place": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "counting": {
+                                "type": "boolean"
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "installId",
+                              "app",
+                              "place",
+                              "label",
+                              "counting",
+                              "rows"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "own": {
+                          "type": "object",
+                          "properties": {
+                            "counting": {
+                              "type": "boolean"
+                            },
+                            "clicks": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "counting",
+                            "clicks"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "sites",
+                        "entries",
+                        "own"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing/{addOn}/visits": {
+      "get": {
+        "summary": "Visit counts a funnel step reads",
+        "tags": [
+          "landing"
+        ],
+        "description": "One kind's counts per day, each thing's days that had views, summed over every visitor: a site's pages (`site-page`, by page id, under the app's install), looks at a counted entry's rows (`row-view`, by row key at its table; no key reads every row of the table together), or clicks on a marked button or link (`click`, by the name the page gives it, one a line, on an app's site or, with no install named, on the add-on's own pages). Says whether the measure is counted now. For someone who may read the add-on's funnels and what the things are (as the steps read says), of an add-on that asks for Adminium 0.3.97 or later.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "site-page",
+                "row-view",
+                "click"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "installId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 3250
+            },
+            "in": "query",
+            "name": "things",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "place",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "counting": {
+                          "type": "boolean"
+                        },
+                        "since": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "things": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "thing": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": "string"
+                                    },
+                                    "views": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "views"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "thing",
+                              "days"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "counting",
+                        "since",
+                        "things"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/config": {
       "get": {
         "responses": {

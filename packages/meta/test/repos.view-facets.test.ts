@@ -126,6 +126,29 @@ for (const dialect of TEST_DIALECTS) {
       expect(await facets.tops({ ...ALL, dim: 'source', of: [], limit: 10 })).toEqual([]);
     });
 
+    it('reads some values of one install, kind and dimension day by day, every door summed', async () => {
+      const facets = viewFacetsRepo(meta());
+      const click = { ...ROW, dim: 'click' as const, value: 'Book a visit' };
+      await facets.add([
+        { ...click, views: 2 },
+        { ...click, door: 'site:cafe', views: 3 },
+        { ...click, day: '2026-12-08', views: 1 },
+        { ...click, value: 'Call us', views: 4 },
+        { ...click, value: 'Not asked', views: 9 },
+        { ...click, installId: 'mf_other', views: 7 },
+        { ...click, kind: 'page', views: 7 },
+        { ...click, dim: 'outlink', views: 7 },
+        { ...click, day: '2026-11-30', views: 7 },
+      ]);
+      const days = await facets.days({ installId: ROW.installId, kind: ROW.kind, dim: 'click', values: ['Book a visit', 'Call us', 'Never clicked'], from: '2026-12-01', to: '2026-12-31' });
+      expect(days).toEqual([
+        { day: '2026-12-08', value: 'Book a visit', views: 1 },
+        { day: '2026-12-10', value: 'Book a visit', views: 5 },
+        { day: '2026-12-10', value: 'Call us', views: 4 },
+      ]);
+      expect(await facets.days({ installId: ROW.installId, kind: ROW.kind, dim: 'click', values: [], ...ALL })).toEqual([]);
+    });
+
     it('sweeps one dimension\'s days before its cutoff and leaves the rest', async () => {
       const facets = viewFacetsRepo(meta());
       await facets.add([{ ...ROW, day: '2025-01-01' }, { ...ROW, day: '2026-01-01' }, { ...ROW, dim: 'utm_source', day: '2025-01-01' }]);
