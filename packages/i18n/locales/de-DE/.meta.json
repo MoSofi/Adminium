@@ -1127,6 +1127,42 @@
     "status": "mt",
     "srcHash": "51567e0f22f7"
   },
+  "assistant.board.change.added": {
+    "status": "mt",
+    "srcHash": "d4728096af52"
+  },
+  "assistant.board.change.changed": {
+    "status": "mt",
+    "srcHash": "b4a1be9fd4d8"
+  },
+  "assistant.board.change.changedOne": {
+    "status": "mt",
+    "srcHash": "68b5961ad287"
+  },
+  "assistant.board.change.made": {
+    "status": "mt",
+    "srcHash": "ea5064a4afba"
+  },
+  "assistant.board.change.moved": {
+    "status": "mt",
+    "srcHash": "1ce35ccdd853"
+  },
+  "assistant.board.change.movedOne": {
+    "status": "mt",
+    "srcHash": "139cf247c62e"
+  },
+  "assistant.board.change.period": {
+    "status": "mt",
+    "srcHash": "b46507b5e528"
+  },
+  "assistant.board.change.removed": {
+    "status": "mt",
+    "srcHash": "d9bc3cd9afa9"
+  },
+  "assistant.board.change.restoredVersion": {
+    "status": "mt",
+    "srcHash": "bb09d883c4ac"
+  },
   "assistant.board.changed": {
     "status": "mt",
     "srcHash": "99240dd8cfc5"
@@ -3423,6 +3459,14 @@
     "status": "mt",
     "srcHash": "a16bc58219d6"
   },
+  "automations.modal.figure.above": {
+    "status": "mt",
+    "srcHash": "9fbb397449fa"
+  },
+  "automations.modal.figure.below": {
+    "status": "mt",
+    "srcHash": "489c7fc8339f"
+  },
   "automations.modal.figure.board": {
     "status": "src",
     "srcHash": "e879b0be0190"
@@ -3430,6 +3474,18 @@
   "automations.modal.figure.card": {
     "status": "mt",
     "srcHash": "1f20e66b17a6"
+  },
+  "automations.modal.figure.change": {
+    "status": "mt",
+    "srcHash": "db8ac7a19dd4"
+  },
+  "automations.modal.figure.direction": {
+    "status": "mt",
+    "srcHash": "fd8e45bac7d3"
+  },
+  "automations.modal.figure.line": {
+    "status": "mt",
+    "srcHash": "ea9676003762"
   },
   "automations.modal.figure.none": {
     "status": "mt",

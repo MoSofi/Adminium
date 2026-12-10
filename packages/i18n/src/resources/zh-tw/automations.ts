@@ -391,7 +391,12 @@ export default {
       "pickBoard": "選擇看板",
       "card": "數字",
       "pick": "選擇數字",
-      "none": "此看板沒有單一數字"
+      "none": "此看板沒有單一數字",
+      "direction": "方向",
+      "above": "高於",
+      "below": "低於",
+      "change": "變化幅度達 %",
+      "line": "界線"
     }
   },
   "logs": {

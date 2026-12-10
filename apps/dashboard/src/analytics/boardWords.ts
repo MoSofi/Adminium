@@ -1,25 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What one change to a board did, in words: History's rows and Milo's change cards. */
+/** What one change to a board did, in the Analytics place's words: History's rows. */
 import { t } from '../i18n/t.js';
 import type { BoardChangeView } from './api.js';
+import { boardChangeOf } from './boardChange.js';
 
 /** What a version did, in a few words. */
 export function changeText(change: Pick<BoardChangeView, 'tool' | 'summary'>): string {
-  const first = change.summary.figures[0]?.title ?? '';
-  const count = change.summary.figures.length;
-  const fields = change.summary.fields;
-  if (change.tool === 'make_board') return t('analytics.history.made', 'Made the board');
-  if (change.tool === 'restore') return t('analytics.history.restoredVersion', 'Put an earlier version back');
-  if (change.tool === 'set_board_period') return t('analytics.history.period', 'Changed the period');
-  if (change.tool === 'add_figure' || change.tool === 'add_to_board' || (fields.length === 1 && fields[0] === 'added' && count === 1)) {
-    return t('analytics.history.added', 'Added “{title}”', { title: first });
+  const { kind, title, n } = boardChangeOf(change);
+  switch (kind) {
+    case 'made':
+      return t('analytics.history.made', 'Made the board');
+    case 'restoredVersion':
+      return t('analytics.history.restoredVersion', 'Put an earlier version back');
+    case 'period':
+      return t('analytics.history.period', 'Changed the period');
+    case 'added':
+      return t('analytics.history.added', 'Added “{title}”', { title });
+    case 'removed':
+      return t('analytics.history.removed', 'Took off “{title}”', { title });
+    case 'movedOne':
+      return t('analytics.history.movedOne', 'Moved “{title}”', { title });
+    case 'moved':
+      return t('analytics.history.moved', 'Moved {n} figures', { n: String(n) });
+    case 'changedOne':
+      return t('analytics.history.changedOne', 'Changed “{title}”', { title });
+    default:
+      return t('analytics.history.changed', 'Changed the board');
   }
-  if (fields.length === 1 && fields[0] === 'removed' && count === 1) return t('analytics.history.removed', 'Took off “{title}”', { title: first });
-  if (fields.length === 1 && fields[0] === 'moved') {
-    return count === 1 ? t('analytics.history.movedOne', 'Moved “{title}”', { title: first }) : t('analytics.history.moved', 'Moved {n} figures', { n: String(count) });
-  }
-  if (count === 1) return t('analytics.history.changedOne', 'Changed “{title}”', { title: first });
-  return t('analytics.history.changed', 'Changed the board');
 }
 
 /** "2 hours ago", "yesterday", "28 Nov". */

@@ -391,7 +391,12 @@ export default {
       "pickBoard": "Pick a board",
       "card": "Figure",
       "pick": "Pick a figure",
-      "none": "This board has no single numbers"
+      "none": "This board has no single numbers",
+      "direction": "Direction",
+      "above": "above",
+      "below": "below",
+      "change": "changes by %",
+      "line": "Line"
     }
   },
   "logs": {

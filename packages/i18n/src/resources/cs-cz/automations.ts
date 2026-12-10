@@ -391,7 +391,12 @@ export default {
       "pickBoard": "Vyberte nástěnku",
       "card": "Číslo",
       "pick": "Vyberte číslo",
-      "none": "Tato nástěnka nemá žádná samostatná čísla"
+      "none": "Tato nástěnka nemá žádná samostatná čísla",
+      "direction": "Směr",
+      "above": "nad",
+      "below": "pod",
+      "change": "změní o %",
+      "line": "Hranice"
     }
   },
   "logs": {

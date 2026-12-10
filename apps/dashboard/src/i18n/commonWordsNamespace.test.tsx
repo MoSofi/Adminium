@@ -133,6 +133,26 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'pages/PageRecordBinding.tsx': [],
   'pages/projectActions.tsx': [],
   'pages/views/ViewSwitcher.tsx': [],
+  // The Analytics place (`analytics`): the lazy place and everything it draws.
+  'analytics/AnalyticsPlace.tsx': [
+    'analytics/AddToBoard.tsx',
+    'analytics/AlertMe.tsx',
+    'analytics/BoardHistory.tsx',
+    'analytics/BoardView.tsx',
+    'analytics/Boards.tsx',
+    'analytics/EmailWeekly.tsx',
+    'analytics/Overview.tsx',
+    'analytics/PeriodControl.tsx',
+    'analytics/PlaceEmpty.tsx',
+    'analytics/YourAlerts.tsx',
+    'analytics/addToBoardMenu.tsx',
+    'analytics/boardWords.ts',
+    'analytics/figureMenu.tsx',
+  ],
+  // The Visitors tab's cards: each one's "Add to a board".
+  'analytics/visitors/VisitorsView.tsx': ['analytics/addToBoardMenu.tsx'],
+  // A board page outside the place: its figures' ⋯ menu and the Alert me it opens.
+  'pages/PageDashboardBinding.tsx': ['analytics/figureMenu.tsx', 'analytics/AlertMe.tsx'],
   'pages/dashboard-builder/DashboardBuilder.tsx': [
     'pages/dashboard-builder/BuilderGrid.tsx',
     'pages/dashboard-builder/ConfigInspector.tsx',
@@ -231,7 +251,8 @@ describe('the modules that read a deferred group of common', () => {
     // `audit.read` is spelled like a key of the `audit` group and is a permission's name (the router, the sidebar);
     // `chat.budget`, `chat.waiting`, `chat.paused` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
     // `settings.manage` is a permission's name; `settings.defaults.updated` and `settings.branding.updated` are realtime events.
-    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated']);
+    // `analytics.view` is a permission's name (the rail, the bootstrap, the place's own gate).
+    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated', 'analytics.view']);
     const missing = sourceFiles(SRC).flatMap((file) => keysIn(file).filter((key) => !notWords.has(key) && catalogued(key) === undefined).map((key) => `${relative(SRC, file)}: ${key}`));
     expect(missing).toEqual([]);
   });
