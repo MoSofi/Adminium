@@ -311,6 +311,10 @@ const ALLOWED_HOSTS = [
     why: 'the map\'s "open this place on a map" link for a device with no maps app (widgets families/geo/map-shapes.ts mapsSiteHref). An anchor the person presses, opened outside the app (shell.openExternal, same as the docs); nothing is requested from it. The map\'s TILES are a different host, named by the operator and switched off in the desktop build',
   },
   {
+    test: /^db-ip\.com$/,
+    why: 'the credit the country table\'s licence (DB-IP Lite, CC BY 4.0) asks for, on "What is counted" and the About screen: an anchor the person presses, opened outside the app (shell.openExternal, same as the docs). The table itself ships inside the server; nothing is requested from this host',
+  },
+  {
     test: /^(react\.dev|www\.i18next\.com|locize\.com)$/,
     why: 'error-message and attribution strings baked into React and i18next. Printed to a console, never requested',
   },
