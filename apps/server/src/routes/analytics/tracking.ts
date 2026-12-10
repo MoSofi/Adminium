@@ -2,7 +2,9 @@
 /**
  * What is counted: the setting `analytics.tracking`, read and changed.
  *
- *   GET /api/v1/analytics/tracking   the setting, its lowerings with their sentences, whether the notice is set
+ *   GET /api/v1/analytics/tracking   the setting, its lowerings with their sentences, whether the notice is set, and
+ *                                    whether the business is established where the GDPR follows it (with the
+ *                                    warning the screen shows beside every lowering, in `?locale=`)
  *   PUT /api/v1/analytics/tracking   the whole setting, with one typed sentence per new lowering
  *
  * ─── Who may ───────────────────────────────────────────────────────────────
@@ -14,9 +16,12 @@
  * Privacy Control no longer honoured, is a lowering. The server works out the whole set itself, from the setting
  * sent: every lowering the stored setting did not already hold needs its own sentence (`loweringSentence`), typed and
  * sent under the lowering's key; one missing or wrong refuses the whole change (422 `TRACKING_SENTENCE_NEEDED`, with
- * each sentence the change needs). A known customer's activity is never lowered (O1 B): refused. The audit row holds
- * the lowerings before and after and every sentence typed. A lowering applies only to visitors known to be outside
- * the EU, the EEA, the UK and Switzerland (`signals.ts`).
+ * each sentence the change needs). A sentence names a place in plain words, by its app's own name ("your site Marrow
+ * Lane"), never by its key. A known customer's activity is never lowered (O1 B): refused. The audit row holds the
+ * lowerings before and after, every sentence typed, and whether the business is established in the EU, the EEA, the
+ * UK or Switzerland (its country, `businessCountry`): there the GDPR applies to its visitors anywhere (Art. 3(1)), so
+ * every lowering comes with a warning the server writes and the screen shows. A lowering applies only to visitors known
+ * to be outside the EU, the EEA, the UK and Switzerland (`signals.ts`).
  *
  * ─── THE NOTICE ─────────────────────────────────────────────────────
  * A measure other than plain views turned on while the privacy notice is not set is refused (409
@@ -25,9 +30,11 @@
  * The setting is never portable (an import or a template never carries it), so no imported value lowers anything
  * without a sentence typed here.
  */
+import { LOCALES, localeOf, visitLoweringWarning, type Locale } from '@adminium/legal-kit';
 import {
   DOOR_KEY_RE,
   SIGNAL_IDS,
+  STRICT_COUNTRIES,
   analyticsTrackingSchema,
   loweringKey,
   loweringSentence,
@@ -35,6 +42,7 @@ import {
   sentenceMatches,
   settingsRepo,
   type AnalyticsTracking,
+  type DoorKey,
   type Lowering,
   type MetaDb,
 } from '@adminium/meta';
@@ -43,7 +51,7 @@ import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { AppError, ForbiddenError, ValidationFailedError } from '../../errors.js';
-import { privacyNoticeReady } from '../../privacy/business.js';
+import { businessCountry, privacyNoticeReady } from '../../privacy/business.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { countryTable } from '../../views/geo.js';
@@ -69,8 +77,17 @@ const trackingReply = z.object({
     editable: z.boolean(),
     /** The country table: whether one is read, and the month it was built. */
     countryTable: z.object({ state: z.enum(['ready', 'missing', 'unreadable']), month: z.string().nullable() }),
+    /**
+     * The business's own country, and whether it is in the EU, the EEA, the UK or Switzerland: then `warning` is what
+     * the screen shows beside every lowering and in the sentence dialog, in the language asked; else null.
+     */
+    business: z.object({ country: z.string().nullable(), inStrictRegion: z.boolean(), warning: z.string().nullable() }),
+    /** The language of `business.warning`. */
+    locale: z.enum(LOCALES),
   }),
 });
+
+const trackingQuery = z.object({ locale: z.string().max(20).optional() }).strict();
 
 const historyDeletedReply = z.object({
   data: z.object({ door: z.string(), deleted: z.object({ months: z.number(), days: z.number(), breakdowns: z.number(), visitors: z.number() }) }),
@@ -81,11 +98,44 @@ const trackingBody = z
     tracking: z.unknown(),
     /** A typed sentence per lowering, by its key. */
     sentences: z.record(z.string().max(200), z.string().max(400)).optional(),
+    /** The language the reply's warning is written in. */
+    locale: z.string().max(20).optional(),
   })
   .strict();
 
-function viewOf(lowering: Lowering): z.infer<typeof loweringView> {
-  const base = { key: loweringKey(lowering), sentence: loweringSentence(lowering) };
+/** An app's own name by a place's key (`site:<app>`, `app:<app>`); null for any other place, or an app not found. */
+type PlaceNames = (door: DoorKey) => string | null;
+
+/** The names of the installed apps, by key: what a sentence names a site's or a customer side's place by. */
+export async function placeNamesOf(meta: MetaDb): Promise<PlaceNames> {
+  const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'manifest']).where('kind', '=', 'app').execute();
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    let manifest: unknown = row.manifest;
+    if (typeof manifest === 'string') {
+      try {
+        manifest = JSON.parse(manifest);
+      } catch {
+        manifest = null;
+      }
+    }
+    const name = (manifest as { name?: unknown } | null)?.name;
+    if (typeof name === 'string' && name.trim() !== '' && !names.has(row.manifestKey)) names.set(row.manifestKey, name.trim());
+  }
+  return (door) => (door.startsWith('site:') || door.startsWith('app:') ? (names.get(door.slice(door.indexOf(':') + 1)) ?? null) : null);
+}
+
+const STRICT: ReadonlySet<string> = new Set(STRICT_COUNTRIES);
+
+/** The business's country and whether the GDPR follows it to visitors anywhere, with the warning in a language. */
+async function businessOf(meta: MetaDb, locale: Locale): Promise<{ country: string | null; inStrictRegion: boolean; warning: string | null }> {
+  const country = await businessCountry(meta);
+  const inStrictRegion = country !== null && STRICT.has(country);
+  return { country, inStrictRegion, warning: inStrictRegion ? visitLoweringWarning(locale) : null };
+}
+
+function viewOf(lowering: Lowering, nameOf: PlaceNames): z.infer<typeof loweringView> {
+  const base = { key: loweringKey(lowering), sentence: loweringSentence(lowering, nameOf) };
   return lowering.kind === 'gpc' ? { ...base, signal: null, door: null, region: null, to: null } : { ...base, signal: lowering.signal, door: lowering.door, region: lowering.region, to: lowering.to };
 }
 
@@ -106,24 +156,27 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
     tagRoutes(app, 'staff');
     const manage = app.rbac.require(PERMISSIONS.privacyManage);
 
-    const now = async (editable: boolean): Promise<z.infer<typeof trackingReply>> => {
+    const now = async (editable: boolean, locale: Locale): Promise<z.infer<typeof trackingReply>> => {
       const tracking = await settings.get('analytics.tracking');
       const table = countryTable();
+      const nameOf = await placeNamesOf(meta);
       return {
         data: {
           tracking,
-          lowerings: loweringsOf(tracking).map(viewOf),
+          lowerings: loweringsOf(tracking).map((one) => viewOf(one, nameOf)),
           noticeReady: await privacyNoticeReady(meta),
           editable,
           countryTable: { state: table.state, month: table.state === 'ready' ? table.table.month : null },
+          business: await businessOf(meta, locale),
+          locale,
         },
       };
     };
 
-    app.get('/analytics/tracking', { preHandler: [app.requireAuth], schema: { response: { 200: trackingReply } } }, async (request) => {
+    app.get('/analytics/tracking', { preHandler: [app.requireAuth], schema: { querystring: trackingQuery, response: { 200: trackingReply } } }, async (request) => {
       const editable = await request.can(PERMISSIONS.privacyManage);
       if (!editable && !(await request.can(ANALYTICS_VIEW_PERMISSION))) throw new ForbiddenError('You may not see what is counted.', 'FORBIDDEN', { permission: ANALYTICS_VIEW_PERMISSION });
-      return now(editable);
+      return now(editable, localeOf(request.query.locale));
     });
 
     app.put(
@@ -143,12 +196,15 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
         if (all.some((one) => one.kind === 'consent' && one.signal === 'customer')) {
           throw new ValidationFailedError('A signed-in customer\'s activity is always asked first.', { field: 'tracking.signals.customer.consent' });
         }
-        // Every new lowering, confirmed by its own sentence.
+        // Every new lowering, confirmed by its own sentence, its place named as the screen names it.
+        const locale = localeOf(request.body.locale);
+        const nameOf = await placeNamesOf(meta);
+        const business = await businessOf(meta, locale);
         const needed = newLowerings(before, next);
         const typed = request.body.sentences ?? {};
-        const missing = needed.filter((one) => !sentenceMatches(typed[loweringKey(one)] ?? '', one));
+        const missing = needed.filter((one) => !sentenceMatches(typed[loweringKey(one)] ?? '', one, nameOf));
         if (missing.length > 0) {
-          throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map(viewOf) });
+          throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map((one) => viewOf(one, nameOf)), warning: business.warning });
         }
         // Anything beyond plain views needs the privacy notice.
         const was = trackingSnapshot(before);
@@ -174,11 +230,14 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
               on: on(written.after),
               lowerings: loweringsOf(written.after).map(loweringKey),
               sentences: needed.map((one) => ({ key: loweringKey(one), sentence: typed[loweringKey(one)] })),
+              // Where the business is, as the lowering was made: the GDPR follows a business established there.
+              businessCountry: business.country,
+              businessInStrictRegion: business.inStrictRegion,
               ...(written.deleted === null ? {} : { deleted: written.deleted }),
             },
           },
         });
-        return now(true);
+        return now(true, locale);
       },
     );
 

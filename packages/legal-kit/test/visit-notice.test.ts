@@ -11,12 +11,14 @@ import {
   parse,
   VISIT_BANNER_WORDS,
   VISIT_GROUPS,
+  VISIT_LOWERING_WARNING,
   VISIT_MEASURE_GROUP,
   VISIT_MEASURES,
   VISIT_MONTH_FEW,
   VISIT_NOTICE_WORDS,
   visitBannerWords,
   visitGroupWords,
+  visitLoweringWarning,
   visitNotice,
   visitNoticeVersion,
   visitWordingDigest,
@@ -54,6 +56,9 @@ describe('the words', () => {
     expect(Object.keys(VISIT_MEASURE_GROUP)).toEqual([...VISIT_MEASURES]);
     expect(visitBannerWords('de-DE').acceptAll).toBe('Alle annehmen');
     expect(visitBannerWords('xx').acceptAll).toBe('Accept all');
+    expect(Object.keys(VISIT_LOWERING_WARNING).sort()).toEqual([...LOCALES].sort());
+    expect(visitLoweringWarning('de-DE')).toContain('DSGVO');
+    expect(visitLoweringWarning('xx')).toBe('Your business is in the EU, the EEA, the UK or Switzerland. The GDPR, and possibly your own country\'s cookie rules, still apply to visitors elsewhere. Lowering this is your decision as the controller.');
   });
 });
 

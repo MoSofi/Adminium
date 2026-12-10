@@ -68,6 +68,7 @@ export {
 export {
   VISIT_BANNER_WORDS,
   VISIT_GROUPS,
+  VISIT_LOWERING_WARNING,
   VISIT_MEASURE_GROUP,
   VISIT_MEASURES,
   VISIT_MONTH_FEW,
@@ -77,6 +78,7 @@ export {
   VISIT_WORDING_REVISION,
   visitBannerWords,
   visitGroupWords,
+  visitLoweringWarning,
   visitNotice,
   visitNoticeVersion,
   visitWordingDigest,

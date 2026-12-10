@@ -709,6 +709,27 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
   },
 };
 
+/**
+ * What the admin of a business established in the EU, the EEA, the UK or Switzerland reads beside every lowering
+ * and in the typed-sentence dialog: the GDPR follows the business, so a lowering for visitors elsewhere is still
+ * the controller's own decision under it (Art. 3(1) GDPR), and possibly under its own country's cookie rules.
+ */
+export const VISIT_LOWERING_WARNING: InEvery<string> = {
+  'en-US': 'Your business is in the EU, the EEA, the UK or Switzerland. The GDPR, and possibly your own country\'s cookie rules, still apply to visitors elsewhere. Lowering this is your decision as the controller.',
+  'de-DE': 'Ihr Unternehmen hat seinen Sitz in der EU, im EWR, im Vereinigten Königreich oder in der Schweiz. Die DSGVO und möglicherweise die Cookie-Regeln Ihres eigenen Landes gelten auch für Besucher anderswo. Dies abzusenken ist Ihre Entscheidung als Verantwortlicher.',
+  'fr-FR': 'Votre entreprise est établie dans l’UE, l’EEE, au Royaume-Uni ou en Suisse. Le RGPD, et peut-être les règles de votre propre pays sur les cookies, s’appliquent aussi aux visiteurs d’ailleurs. L’abaisser est votre décision en tant que responsable du traitement.',
+  'da-DK': 'Din virksomhed er etableret i EU, EØS, Storbritannien eller Schweiz. GDPR og muligvis dit eget lands cookieregler gælder stadig for besøgende andre steder. At sænke dette er din beslutning som dataansvarlig.',
+  'cs-CZ': 'Vaše firma sídlí v EU, EHP, Spojeném království nebo Švýcarsku. GDPR a možná i pravidla vaší vlastní země pro cookies platí i pro návštěvníky odjinud. Toto snížení je vaše rozhodnutí jako správce.',
+  'ar-EG': 'نشاطك التجاري قائم في الاتحاد الأوروبي أو المنطقة الاقتصادية الأوروبية أو المملكة المتحدة أو سويسرا. تظل اللائحة العامة لحماية البيانات، وربما قواعد ملفات تعريف الارتباط في بلدك، سارية على الزوار في أماكن أخرى. وخفض هذا قرارك بصفتك المتحكم في البيانات.',
+  'zh-CN': '您的企业位于欧盟、欧洲经济区、英国或瑞士。GDPR，以及可能还有您本国的 Cookie 规则，仍然适用于其他地区的访客。降低此项是您作为数据控制者的决定。',
+  'zh-TW': '您的企業位於歐盟、歐洲經濟區、英國或瑞士。GDPR，以及可能還有您本國的 Cookie 規則，仍然適用於其他地區的訪客。降低此項是您作為資料控制者的決定。',
+};
+
+/** The lowering warning in a language, English for one this package does not know. */
+export function visitLoweringWarning(tag: Locale | string): string {
+  return VISIT_LOWERING_WARNING[localeOf(tag)];
+}
+
 /** FNV-1a, 32 bits, as 8 hex digits: a fingerprint of words, never of a secret. */
 function fnv(text: string): string {
   let hash = 0x811c9dc5;

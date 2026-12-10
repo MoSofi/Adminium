@@ -8,16 +8,20 @@
  * - `PUT` refuses a measure beyond plain views while the privacy notice is not set; refuses a new lowering
  *   without its typed sentence, naming each sentence it needs; takes it with the sentence, and does not ask again
  *   for a lowering already held; never lowers a signed-in customer's activity; refuses a version it does not write;
- *   writes one audit row with the lowerings before and after and the sentences typed; and puts the groups' words in
- *   the ledger (a version changed closes the old one).
+ *   writes one audit row with the lowerings before and after, the sentences typed and whether the business is
+ *   established in the strict regions; and puts the groups' words in the ledger (a version changed closes the old
+ *   one). A sentence names a site by its app's own name; a business in the EU gets the warning the screen shows, in
+ *   the language asked; a person-level measure is kept at most 13 months.
  * - `GET /x/choice` tells a page what its visitor is asked at a place, decided for them, and never an id; `POST
  *   /x/choice` from the page's own origin keeps the answers in the signed cookie and counts each in the ledger by its
  *   words' version, once per change of mind; another origin is refused; "Don't measure my visits" stops every measure
  *   but plain views; the setting is never portable, so an import cannot lower anything.
  */
-import { SETTINGS_REGISTRY, rolesRepo, settingsRepo, viewLedgerRepo, type AnalyticsTracking } from '@adminium/meta';
+import { visitLoweringWarning } from '@adminium/legal-kit';
+import { SETTINGS_REGISTRY, paymentSettingsRepo, rolesRepo, settingsRepo, viewLedgerRepo, type AnalyticsTracking } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PAY_PAGE_DOC, payPageSchema } from '../src/routes/payments/ways.js';
 import { CHOICE_COOKIE_PLAIN } from '../src/views/choice.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -103,7 +107,12 @@ for (const engine of META_ENGINES) {
       expect(said(refused)).toBe('422 TRACKING_SENTENCE_NEEDED');
       const needed = (refused.json() as Doc).error.details.needed as { key: string; sentence: string }[];
       expect(needed.map((one) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
-      expect(needed[0]!.sentence).toContain('I am the controller');
+      expect(needed.map((one) => one.sentence)).toEqual([
+        'Outside the EU, the EEA, the UK and Switzerland, count screen size, time on page and scrolling without asking first. I am the controller and this is my decision.',
+        'Outside the EU, the EEA, the UK and Switzerland, count the full referring address in the region "Americas" without asking first. I am the controller and this is my decision.',
+      ]);
+      // No business country: no warning.
+      expect((refused.json() as Doc).error.details.warning).toBeNull();
       // One right and one wrong is still a refusal: the whole change waits.
       const half = await put({ tracking: next, sentences: { [needed[0]!.key]: needed[0]!.sentence, [needed[1]!.key]: 'I accept.' } });
       expect((half.json() as Doc).error.details.needed.map((one: Doc) => one.key)).toEqual([needed[1]!.key]);
@@ -120,12 +129,47 @@ for (const engine of META_ENGINES) {
       expect(last.before.lowerings).toEqual([]);
       expect(last.after.lowerings).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
       expect(last.after.sentences.map((one: Doc) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
+      expect(last.after).toMatchObject({ businessCountry: null, businessInStrictRegion: false });
       // The measure group asks for more now: its old words closed, the new ones open.
       const ledger = await viewLedgerRepo(s.meta).versions();
       const measure = ledger.filter((one) => one.group === 'measure');
       expect(measure.filter((one) => one.toAt === null)).toHaveLength(1);
       expect(measure.length).toBeGreaterThan(ledgerBefore.filter((one) => one.group === 'measure').length);
       expect(ledger.filter((one) => one.group === 'remember' && one.toAt === null)).toHaveLength(1);
+    });
+
+    it('names a site by its app\'s own name, and warns a business established where the GDPR follows it', async () => {
+      const next = structuredClone(await tracking());
+      next.doors = { ...next.doors, 'site:counted': { clicks: { consent: 'none' } } };
+      const refused = await put({ tracking: next, locale: 'de-DE' });
+      expect(said(refused)).toBe('422 TRACKING_SENTENCE_NEEDED');
+      const [needed] = (refused.json() as Doc).error.details.needed as { key: string; sentence: string }[];
+      expect(needed).toMatchObject({ key: 'clicks|door:site:counted|none' });
+      expect(needed!.sentence).toBe('Outside the EU, the EEA, the UK and Switzerland, count clicks on your site Counted without asking first. I am the controller and this is my decision.');
+      // A business in Ireland: the warning comes with every read, in the language asked, and with the audit row.
+      await paymentSettingsRepo(s.meta).set(PAY_PAGE_DOC, payPageSchema, { shopName: 'Meridian', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry: 'IE', showLines: true });
+      const read = (await s.get('owner', '/api/v1/analytics/tracking?locale=de-DE')).json() as Doc;
+      expect(read.data).toMatchObject({ locale: 'de-DE', business: { country: 'IE', inStrictRegion: true, warning: visitLoweringWarning('de-DE') } });
+      expect(((await put({ tracking: next, locale: 'fr-FR' })).json() as Doc).error.details.warning).toBe(visitLoweringWarning('fr-FR'));
+      const taken = await put({ tracking: next, sentences: { [needed!.key]: needed!.sentence } });
+      expect(said(taken), taken.body).toBe('ok');
+      expect((taken.json() as Doc).data).toMatchObject({ locale: 'en-US', business: { warning: visitLoweringWarning('en-US') } });
+      const rows = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.tracking.update').execute();
+      const changes = rows.map((row) => (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) as Doc);
+      expect(changes.find((one) => (one.after.sentences as Doc[]).some((typed) => typed.key === needed!.key))!.after).toMatchObject({ businessCountry: 'IE', businessInStrictRegion: true });
+      // A business in the United States: no warning.
+      await paymentSettingsRepo(s.meta).set(PAY_PAGE_DOC, payPageSchema, { shopName: 'Meridian', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry: 'US', showLines: true });
+      expect(((await s.get('owner', '/api/v1/analytics/tracking')).json() as Doc).data.business).toEqual({ country: 'US', inStrictRegion: false, warning: null });
+    });
+
+    it('keeps a person-level measure at most 13 months, whatever is sent', async () => {
+      const next = structuredClone(await tracking());
+      next.signals.perVisitor.months = 36;
+      next.signals.customer.months = 24;
+      expect(said(await put({ tracking: next }))).toBe('ok');
+      const kept = await tracking();
+      expect([kept.signals.perVisitor.months, kept.signals.customer.months]).toEqual([13, 13]);
+      expect(await settingsRepo(s.meta).get('privacy.visitsMonths')).toBe(13);
     });
 
     it('never lowers a signed-in customer\'s activity, and takes only its own version', async () => {
@@ -145,7 +189,7 @@ for (const engine of META_ENGINES) {
       const ask = (cookie?: string) => s.app.inject({ method: 'GET', url: '/x/choice?door=pages', remoteAddress: '203.0.113.7', headers: { host: HOST, ...(cookie === undefined ? {} : { cookie }) } });
       const first = (await ask()).json() as Doc;
       expect(first).toMatchObject({ state: 'ok', ask: ['measure'], footer: true, optOut: false, said: {} });
-      expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'count' });
+      expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'ask' });
       expect(JSON.stringify(first)).not.toMatch(/"id"/);
       const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>
         s.app.inject({ method: 'POST', url: '/x/choice', remoteAddress: '203.0.113.7', headers: { host: HOST, ...headers, ...(cookie === undefined ? {} : { cookie }) }, payload });

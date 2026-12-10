@@ -161195,6 +161195,17 @@
     },
     "/api/v1/analytics/tracking": {
       "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "in": "query",
+            "name": "locale",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -161283,6 +161294,45 @@
                             "month"
                           ],
                           "additionalProperties": false
+                        },
+                        "business": {
+                          "type": "object",
+                          "properties": {
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "inStrictRegion": {
+                              "type": "boolean"
+                            },
+                            "warning": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "country",
+                            "inStrictRegion",
+                            "warning"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "locale": {
+                          "type": "string",
+                          "enum": [
+                            "en-US",
+                            "de-DE",
+                            "fr-FR",
+                            "da-DK",
+                            "cs-CZ",
+                            "ar-EG",
+                            "zh-CN",
+                            "zh-TW"
+                          ]
                         }
                       },
                       "required": [
@@ -161290,7 +161340,9 @@
                         "lowerings",
                         "noticeReady",
                         "editable",
-                        "countryTable"
+                        "countryTable",
+                        "business",
+                        "locale"
                       ],
                       "additionalProperties": false
                     }
@@ -161324,6 +161376,10 @@
                       "type": "string",
                       "maxLength": 400
                     }
+                  },
+                  "locale": {
+                    "type": "string",
+                    "maxLength": 20
                   }
                 },
                 "required": [
@@ -161422,6 +161478,45 @@
                             "month"
                           ],
                           "additionalProperties": false
+                        },
+                        "business": {
+                          "type": "object",
+                          "properties": {
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "inStrictRegion": {
+                              "type": "boolean"
+                            },
+                            "warning": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "country",
+                            "inStrictRegion",
+                            "warning"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "locale": {
+                          "type": "string",
+                          "enum": [
+                            "en-US",
+                            "de-DE",
+                            "fr-FR",
+                            "da-DK",
+                            "cs-CZ",
+                            "ar-EG",
+                            "zh-CN",
+                            "zh-TW"
+                          ]
                         }
                       },
                       "required": [
@@ -161429,7 +161524,9 @@
                         "lowerings",
                         "noticeReady",
                         "editable",
-                        "countryTable"
+                        "countryTable",
+                        "business",
+                        "locale"
                       ],
                       "additionalProperties": false
                     }
