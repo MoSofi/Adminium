@@ -42,6 +42,7 @@ export default {
     { area: 'guides', page: 'guides/apps/shared-menu.md' },
     { area: 'guides', page: 'guides/apps/emails.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
     { area: 'guides', page: 'guides/apps/maps.md' },
     { area: 'guides', page: 'guides/apps/working-days.md' },
     { area: 'guides', page: 'guides/apps/quantity-prices.md' },
@@ -59,6 +60,7 @@ export default {
   'adminium-template': [
     { area: 'guides', page: 'guides/apps/site-templates.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-surface': [
@@ -66,6 +68,7 @@ export default {
     { area: 'guides', page: 'guides/apps/from-an-html-site.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
     { area: 'guides', page: 'guides/apps/identity-and-own-links.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
     { area: 'guides', page: 'guides/apps/public-pictures.md' },
     { area: 'guides', page: 'guides/apps/public-assets.md' },
     { area: 'guides', page: 'guides/apps/guest-uploads.md' },

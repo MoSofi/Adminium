@@ -4,6 +4,13 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
+| `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |
+| `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
+| `references/guides/public-assets--the-kinds.md` | The kinds | 2312 |
+| `references/guides/public-assets--declaring-them.md` | Declaring them | 2058 |
+| `references/guides/public-assets--what-a-page-loads.md` | What a page loads | 1371 |
+| `references/guides/public-assets--when-an-asset-is-served.md` | When an asset is served | 790 |
 | `references/guides/public-assets--sizes.md` | Sizes | 709 |
 | `references/guides/public-assets--headers.md` | Headers | 1079 |
 | `references/guides/public-assets--cleaned-svg.md` | Cleaned SVG | 2573 |

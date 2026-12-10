@@ -68,6 +68,11 @@
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
 | `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1403 |
+| `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2516 |
+| `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2566 |
+| `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 401 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
 | `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |
 | `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
@@ -75,12 +80,5 @@
 | `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
 | `references/guides/public-pictures--caching.md` | Caching | 1121 |
 | `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
-| `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
-| `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |
-| `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
-| `references/guides/public-assets--the-kinds.md` | The kinds | 2312 |
-| `references/guides/public-assets--declaring-them.md` | Declaring them | 2058 |
-| `references/guides/public-assets--what-a-page-loads.md` | What a page loads | 1371 |
-| `references/guides/public-assets--when-an-asset-is-served.md` | When an asset is served | 790 |
 
 More: `references/guides/INDEX-2.md`

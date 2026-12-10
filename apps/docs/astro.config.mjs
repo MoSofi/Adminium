@@ -239,6 +239,7 @@ export default defineConfig({
                 { label: 'An app’s screens on your website', link: '/guides/apps/on-your-website/' },
                 { label: 'A phone app for an app', link: '/guides/apps/phone-app/' },
                 { label: 'An app’s public access', link: '/guides/apps/public-access/' },
+                { label: 'Counting what visitors look at', link: '/guides/apps/counting-visits/' },
                 { label: 'An order with its lines', link: '/guides/apps/orders-with-lines/' },
                 {
                   label: 'Guests, their details and their own links',

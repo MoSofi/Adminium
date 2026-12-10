@@ -1,0 +1,159 @@
+---
+title: Counting what visitors look at
+description: What an app does so the owner's Visitors tab can count it — rows marked counted in access.json, pageSeen for a customer side's own screens, and the measure mark on a site's buttons and links — and what the app never decides.
+---
+
+From Adminium 0.3.97.
+
+The owner of a server sees how their public pages are used in **Analytics › Visitors**, and
+decides in **Studio › Privacy › Tracking** what is counted and whether visitors are asked first.
+An app takes no part in that choice. It only says **what there is to count**:
+
+- [**rows marked `counted`**](#rows-marked-counted): a look at one product, one room, one event;
+- [**`pageSeen(name)`**](#a-customer-sides-own-screens-pageseen): a screen of the app's own
+  customer side;
+- [**the `measure` mark**](#buttons-and-links-on-a-site-measure): a button or link on the app's
+  site.
+
+The server decides the rest: whether Tracking counts this at all, whether this visitor said yes,
+bots, prefetches, the owner's left-out addresses, and how long anything is kept. An app never
+counts on its own, never reads or sets a cookie for it, and nothing it marks is sent anywhere
+but the server it runs on.
+
+Each place an app's visitors arrive at is a **place** in Tracking: "{app}: customer side" for its
+own screens, "Your site {app}" for its site. The owner can give each place its own switches.
+
+## Rows marked counted
+
+Say `counted` on an entry of `access.json`'s `publicAccess`, with the name its rows go by on the
+Visitors tab:
+
+```json
+{
+  "table": "products",
+  "methods": ["GET"],
+  "select": ["id", "name", "price"],
+  "counted": "Products"
+}
+```
+
+Then each time the app's customer side reads **one row** of that entry, the server counts a view
+of that row. The Visitors tab shows them as "Products: views" (a tile) and "Top: Products" (the
+most looked-at rows, each by its own name, with the views per day). Two apps or two entries that
+count are shown together as "Views on your apps". While no installed app marks an entry, the tab
+shows an empty **Product views** tile that says how one gets there.
+
+What is counted, exactly:
+
+- **A read of one row**, by its key: `client.get(ref, id)`, which is
+  `GET /api/v1/public/records/<ref>/<id>`, counted after the row was found. A list is never
+  counted, nor a row that is not there.
+- **Only from the app's own customer side**: a same-origin request on a host one of the app's
+  customer surfaces answers. A call from a script on another site, or from a server, is not.
+- **Only while Tracking counts page views at that place.** At Off, or for a place the owner left
+  out, nothing is counted.
+- **The row's key is the thing counted.** A key longer than 64 characters is not counted.
+
+The name is one line of 1 to 40 characters. `adminium app check` refuses `counted`:
+
+- on an entry that does anything but read (its `methods` must be `["GET"]`);
+- on an `availability` entry (it answers no row);
+- on an entry a person must prove, sign in for, or claim (`claim`, `claimedBy`, `visibleWith`,
+  `level`): a look at a person's own order is that person's, never a product view;
+- under the `site` and `forms` keys, which are read through their own doors.
+
+`counted` needs `compatibility.minAdminiumVersion` in `manifest/app.json` to be `0.3.97` or later.
+
+**A signed-in customer.** When the owner turns on "What a signed-in customer looked at" in
+Tracking, a look by a signed-in customer is also kept on that customer's own row, at most 500 of
+them. It is kept only after the customer said yes to "Link to my account", in every country, and
+it is found and erased with the person (see [A person's data](/guides/email/privacy/)). The owner
+reads it at `GET /api/v1/analytics/activity`.
+
+## A customer side's own screens: pageSeen
+
+`pageSeen(name)` tells the server that the page now shows one of the customer side's screens. Call
+it each time your screen changes, with the screen's name as the manifest gives it: a key of the
+customer side's `routes`.
+
+```json
+"frontends": [
+  { "side": "customer", "kind": "spa", "routes": { "book": "/", "manage": "/manage" } }
+]
+```
+
+```tsx
+import { useEffect } from 'react';
+import type { PublicClient } from '@adminiumjs/public-client';
+
+function Manage({ client }: { client: PublicClient }) {
+  useEffect(() => {
+    client.pageSeen('manage');
+  }, [client]);
+  // …
+}
+```
+
+It is shown in Visitors under **App screens**, by name.
+
+- **It never waits and never throws.** It returns at once and sends at most one small request.
+- **It sends nothing unless the server says so.** It reads `door` from the client's
+  `config()` (`app:<key>`, where this customer side is counted), then the page's own
+  `GET /x/choice` for that place. Only when that says app screens are counted here, **and** this
+  browser said yes to "Measure the site", does it post the name. It asks again at most once a
+  minute. Asking the visitor is the server's work, not the app's: do not keep a consent of your
+  own.
+- **Off a customer surface it does nothing**: outside a browser, in a preview, on a page served
+  from somewhere else, and on a server before 0.3.97, whose `config()` has no `door`.
+- **A name the manifest does not give is not counted.** The server answers it with 204 and writes
+  nothing. A name is 1 to 64 characters.
+- **App screens are off until the owner turns them on**, and they always ask first: no visitor is
+  counted this way without a yes.
+
+Adminium draws its banner (Accept all, Reject all, Choose) on landing pages, forms and sites, not
+on an app's own screens, and the yes is kept per address. So `pageSeen` counts only a visitor who
+said yes to "Measure the site" on one of those pages, on the same address as the customer side.
+
+### Delete my history
+
+`client.deleteMyHistory()` deletes what this browser was remembered for (the pages a visitor saw,
+when the owner counts per visitor) and its visitor cookie. It answers whether the server took it.
+A visitor remembered only by a cookie cannot be found by name or address, so this is how they
+delete their own history. Offer it where your customer side has a privacy or account screen.
+
+## Buttons and links on a site: measure
+
+On an app's site, a `button` or a `link` may carry `measure`, the name its clicks are counted under:
+
+```json
+{
+  "id": "n-book",
+  "kind": "button",
+  "label": "w.bookNow",
+  "link": { "kind": "url", "href": "https://booking.example.com" },
+  "measure": "Book now"
+}
+```
+
+In the canvas this is **Style › Count clicks**, with **Counted as** (it starts as the button's words).
+
+- The name is one line of 1 to 40 characters, with no spaces at its ends. The check refuses any
+  other. A server reading a document it did not write keeps an odd one and counts nothing under
+  it.
+- On the published page the element carries `data-measure`. In the canvas and its preview it
+  does not.
+- A click is counted only under a name the **published** site gives. A name given twice is one
+  name: its clicks add up.
+- A link to another site also counts its host, taken from the page, never from the browser:
+  Visitors shows it under **Links to other sites**. Named clicks show under **Clicks**.
+- Clicks are sent by Adminium's small measuring script, which loads only on a site page, only
+  after the visitor said yes to "Measure the site", and only where the owner counts **Clicks and
+  outside links**. Landing pages and forms do not count clicks.
+
+A site document with `measure` needs Adminium 0.3.97 or later: an older server's check refuses
+the key.
+
+## What the owner sees and decides
+
+Everything here is the owner's to switch on, ask about and keep, in Tracking. See
+[Visitor counting](/guides/privacy/visitor-counting/) for what each measure means for a visitor.
