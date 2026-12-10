@@ -7,7 +7,20 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LEDGER_GROUP_WIDTH, LEDGER_VERSION_WIDTH, loweringKey, loweringSentence, loweringsOf, placeWords, sentenceMatches, trackingWith, viewLedgerRepo } from '../src/index.js';
+import {
+  LEDGER_GROUP_WIDTH,
+  LEDGER_VERSION_WIDTH,
+  SENTENCE_LOCALES,
+  SIGNAL_IDS,
+  loweringKey,
+  loweringSentence,
+  loweringsOf,
+  placeWords,
+  sentenceLocaleOf,
+  sentenceMatches,
+  trackingWith,
+  viewLedgerRepo,
+} from '../src/index.js';
 import { TEST_DIALECTS, migrateOnly, useMetaDb } from './helpers/db.js';
 
 const V1 = `g-${'1'.repeat(24)}`;
@@ -102,5 +115,45 @@ describe('a setting\'s lowerings', () => {
     expect(placeWords('app:shop', '  ')).toBe('the customer side of shop');
     expect(sentenceMatches(loweringSentence(at('site:marrow-lane'), names), at('site:marrow-lane'), names)).toBe(true);
     expect(sentenceMatches(loweringSentence(at('site:marrow-lane')), at('site:marrow-lane'), names)).toBe(false);
+  });
+
+  it('writes each sentence in the admin\'s language, and takes it only in the language it was sent in', () => {
+    const names = (door: string): string | null => (door === 'site:marrow-lane' ? 'Marrow Lane' : null);
+    const site = { kind: 'consent' as const, signal: 'referrer' as const, door: 'site:marrow-lane' as const, region: null, to: 'none' as const };
+    const region = { kind: 'consent' as const, signal: 'measure' as const, door: null, region: 'Americas', to: 'notice' as const };
+    expect(loweringSentence(site, names, 'de-DE')).toBe(
+      'Außerhalb der EU, des EWR, des Vereinigten Königreichs und der Schweiz die vollständige verweisende Adresse auf Ihrer Website Marrow Lane ohne vorher zu fragen zählen. Ich bin der Verantwortliche und dies ist meine Entscheidung.',
+    );
+    expect(loweringSentence(region, names, 'fr-FR')).toBe(
+      'Hors de l’UE, de l’EEE, du Royaume-Uni et de la Suisse, compter la taille d’écran, le temps passé sur la page et le défilement dans la région « Americas » après avoir informé les visiteurs, qui peuvent refuser. Je suis le responsable du traitement et c’est ma décision.',
+    );
+    expect(loweringSentence({ kind: 'gpc' }, undefined, 'ar-EG')).toBe(
+      'خارج الاتحاد الأوروبي والمنطقة الاقتصادية الأوروبية والمملكة المتحدة وسويسرا، توقف عن قراءة Global Privacy Control وDo Not Track على أنها رفض. أنا المتحكم في البيانات وهذا قراري.',
+    );
+    // Chinese puts the place before what is counted, with a space beside a Latin name.
+    expect(loweringSentence(site, names, 'zh-CN')).toBe('在欧盟、欧洲经济区、英国和瑞士以外，不先征求同意就统计你的网站 Marrow Lane 上的完整来源地址。我是数据控制者，这是我的决定。');
+    expect(loweringSentence(region, names, 'zh-TW')).toBe('在歐盟、歐洲經濟區、英國和瑞士以外，在告知訪客（可拒絕）後統計區域「Americas」中的螢幕尺寸、頁面停留時長和捲動。我是資料控制者，這是我的決定。');
+    // Every language says who decides, names the place, and never a liability; each has words for every measure.
+    for (const locale of SENTENCE_LOCALES) {
+      const sentence = loweringSentence(site, names, locale);
+      expect(sentence).toContain('Marrow Lane');
+      expect(sentence).not.toContain('site:');
+      expect(sentence).not.toMatch(/liab|haft|responsabilit/i);
+      expect(sentenceMatches(sentence, site, names, locale)).toBe(true);
+      for (const signal of SIGNAL_IDS) expect(loweringSentence({ ...site, signal }, names, locale)).not.toContain('undefined');
+      // Taken only in its own language.
+      if (locale !== 'en-US') expect(sentenceMatches(sentence, site, names, 'en-US')).toBe(false);
+    }
+    // Typed as people type: other quotes, the comma and full stop of the keyboard, no space beside Chinese.
+    expect(sentenceMatches(loweringSentence(region, names, 'fr-FR').replace('« Americas »', '"Americas"'), region, names, 'fr-FR')).toBe(true);
+    expect(sentenceMatches(loweringSentence(region, names, 'cs-CZ').replace('„Americas“', '"Americas"'), region, names, 'cs-CZ')).toBe(true);
+    expect(sentenceMatches(loweringSentence({ kind: 'gpc' }, undefined, 'ar-EG').replace('،', ','), { kind: 'gpc' }, undefined, 'ar-EG')).toBe(true);
+    expect(sentenceMatches('在欧盟、欧洲经济区、英国和瑞士以外,不先征求同意就统计你的网站Marrow Lane上的完整来源地址.我是数据控制者,这是我的决定', site, names, 'zh-CN')).toBe(true);
+    // A tag of a language, or of none of the eight.
+    expect(sentenceLocaleOf('de_AT')).toBe('de-DE');
+    expect(sentenceLocaleOf('zh-Hant')).toBe('zh-TW');
+    expect(sentenceLocaleOf('pt-BR')).toBe('en-US');
+    expect(sentenceLocaleOf(undefined)).toBe('en-US');
+    expect(placeWords('forms', null, 'cs-CZ')).toBe('formulářích');
   });
 });

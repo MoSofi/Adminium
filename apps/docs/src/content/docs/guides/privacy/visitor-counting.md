@@ -139,9 +139,11 @@ one per change, for example:
 > Outside the EU, the EEA, the UK and Switzerland, count screen size, time on page and scrolling
 > on your site Marrow Lane without asking first. I am the controller and this is my decision.
 
-Confirm stays off until it matches (case, spaces and a last full stop aside). The change is saved
-in the audit log with your name, the time, and before and after, and the measure shows **Lowered
-by** *name* **on** *date*. The sentence is in English for now.
+Confirm stays off until it matches (case, spaces, the kind of quote marks and a last full stop
+aside). The sentence is written in the language you use Adminium in, one of its eight (English for
+any other), and must be typed in that language. The change is saved in the audit log with your
+name, the time, before and after, each sentence as you typed it and its language, and the measure
+shows **Lowered by** *name* **on** *date*.
 
 **You are the controller.** The sentence records your decision; it does not move responsibility to
 Adminium or to anyone else.
